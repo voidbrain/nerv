@@ -1155,7 +1155,8 @@ test(
         // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
         // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
         // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
-        assert.equal(recorded.length, win32 ? 128 : 132);
+        // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+        assert.equal(recorded.length, win32 ? 132 : 136);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1217,7 +1218,8 @@ test(
     // F-126-T10 (deliberate): the four real-work packs add sixteen model cases.
     // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
     // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
-    assert.equal(listed.stdout.trim().split('\n').length, 347);
+    // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+    assert.equal(listed.stdout.trim().split('\n').length, 351);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1595,7 +1597,8 @@ test(
       // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
       // F-238-T04 (deliberate): browser-workshop-l and -m are two more system cases.
       // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
-      assert.equal(scenarioChanged.pendingLines.length, 337);
+      // F-216-T10 (deliberate): browser-workshop-q..t are four more system cases.
+      assert.equal(scenarioChanged.pendingLines.length, 341);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

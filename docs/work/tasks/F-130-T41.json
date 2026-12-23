@@ -9,7 +9,8 @@
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan shows started by and its status, Advised by, the planning rounds, timings and each action's duration, and Misato's reply; a sortie with no actions says why",
     "A sortie forwarded to another base has Inspect on that base (GET /api/bases/:id/sorties/:id) and the words for forwarded and answered; a base that does not answer is said",
-    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px",
+    "Found in the review of #2544, 2026-12-23: a sortie that has ended while its request for another base has no answer yet says so in its plan and offers to cancel that request (the service already can: POST /api/sorties/:id/spear); today the plan of an ended sortie has no button"
   ],
   "dependsOn": [
     "F-130-T06",

@@ -422,7 +422,6 @@ it('B-558: a store in memory makes its photo folder only for a photo', (t) => {
     rmSync(temp, { recursive: true, force: true });
   });
   const store = new Store(':memory:');
-  t.after(() => store.close());
   assert.equal(store.photos.get('none'), undefined);
   assert.equal(store.photos.remove('none'), false);
   assert.deepEqual(readdirSync(temp), []);
@@ -432,4 +431,6 @@ it('B-558: a store in memory makes its photo folder only for a photo', (t) => {
   assert.deepEqual(store.photos.get(ids[0]!)?.bytes, PNG_HEADER);
   assert.equal(store.photos.remove(ids[1]!), true);
   assert.equal(store.photos.get(ids[1]!), undefined);
+  store.close();
+  assert.deepEqual(readdirSync(temp), [], 'the folder goes with its store');
 });

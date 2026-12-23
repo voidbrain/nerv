@@ -425,10 +425,15 @@ test(
       );
       await evaluate(readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'));
       await evaluate(
-        `{const flicker=document.querySelector('.wrap').getAnimations().find(a=>a.animationName==='crt-flicker');flicker.pause();flicker.currentTime=21100}`,
+        `{const flicker=document.querySelector('.wrap').getAnimations().find(a=>a.animationName==='crt-flicker');flicker.pause();flicker.currentTime=0}`,
+      );
+      // B-592: the picked sortie replays step by step, and its result is a dash until the replay reaches the MAGI:
+      // measure once the pattern and the reason are there, whatever the machine's speed.
+      await until(
+        `!state.replay&&!!document.querySelector('#mres-pattern .badge')&&document.querySelector('#mres-reason').textContent.trim().length>1`,
       );
       assert.deepEqual(await evaluate(axeRun('.s-magi', MAGI_SEATS)), NO_FINDINGS, 'MAGI axe with CRT');
-      // B-154: MAGI in every Theme · Mode · Colour, CRT off and on (paused at its deepest dip, as above), with each
+      // B-154: MAGI in every Theme · Mode · Colour, CRT off and on (its flicker paused outside a dip, B-592), with each
       // seat verdict. axe cannot measure text over the seat polygons (SVG), so textContrast measures it, and the
       // timeline with its MAGI step, through the CRT scanline rows.
       const pick = async (id, value) => {
@@ -455,7 +460,7 @@ test(
                 await evaluate(`document.querySelector('#btn-crt').click()`);
               if (crt)
                 await evaluate(
-                  `{const flicker=document.querySelector('.wrap').getAnimations().find(a=>a.animationName==='crt-flicker');if(flicker){flicker.pause();flicker.currentTime=21100}}`,
+                  `{const flicker=document.querySelector('.wrap').getAnimations().find(a=>a.animationName==='crt-flicker');if(flicker){flicker.pause();flicker.currentTime=0}}`,
                 );
               for (const vote of ['none', 'approve', 'reject', 'pending', 'abstain']) {
                 await evaluate(
@@ -616,8 +621,9 @@ test(
       });
       await until(`document.querySelector('#budget')?.textContent.includes('pushed-model')`);
       // Navigate away and Back: a restored tab must resume authenticated reads/notifications.
+      // Requirement changed (B-601): signed out here, Home starts in the language it had last, Italian above.
       await page('Page.navigate', { url: origin });
-      await until(`!!document.querySelector('nerv-home')`);
+      await until(`!!document.querySelector('nerv-home') && document.documentElement.lang === 'it'`);
       const navigation = await page('Page.getNavigationHistory');
       await page('Page.navigateToHistoryEntry', { entryId: navigation.entries[navigation.currentIndex - 1].id });
       await until(`document.querySelector('#tab-battery')!==null`);

@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "id": "B-597",
+  "id": "B-573",
   "kind": "bug",
-  "title": "An inbox message on screen for a moment counts as read",
+  "title": "A coding job that changes only a submodule reads as if it changed nothing",
   "priority": "P2",
   "opened": "2026-12-23",
   "reviewed": "2026-12-23"

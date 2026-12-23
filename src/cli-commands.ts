@@ -1,3 +1,5 @@
+import { createInterface } from 'node:readline/promises';
+import { markOwnServer, ownServers, unmarkOwnServer } from './own-servers.ts';
 import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { batchBrief } from './batch-brief.ts';
@@ -1061,7 +1063,8 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
+    const mine = ownServers(home, tools.mcp);
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
@@ -1099,7 +1102,7 @@ export async function tryRunCliCommand(
           );
           continue;
         }
-        console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)`);
+        console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)${mine.has(s.id) ? ' · yours' : ''}`);
         for (const t of [...list].sort(byName)) {
           const g = tools.grants.find((x) => x.server === s.id && x.tool === t.name);
           const fp = toolFingerprint(t);
@@ -1136,6 +1139,7 @@ export async function tryRunCliCommand(
         // A server replaced under the same id keeps no grant made for the old one.
         grants: tools.grants.filter((g) => g.server !== target),
       });
+      unmarkOwnServer(home, target);
       console.log(
         `MCP server ${target} added. Its tools are not offered to Misato until you grant them: nerv tools${remote ? '\nNothing is sent to it until NERV lists or calls its tools.' : ''}`,
       );
@@ -1160,7 +1164,33 @@ export async function tryRunCliCommand(
         grants: tools.grants.filter((g) => g.server !== target),
       });
       removeMcpTokens(home, target);
+      unmarkOwnServer(home, target);
       console.log(`MCP server ${target} removed, with its grants and token.`);
+    } else if (sub === 'mine') {
+      // B-585: only the owner, in a terminal: no tool, message, job or API route marks a server.
+      if (!target || rest.length > 1 || (rest[0] !== undefined && rest[0] !== 'off')) throw new Error(usage);
+      if (rest[0] === 'off')
+        console.log(
+          unmarkOwnServer(home, target)
+            ? `${target} is no longer marked as yours: after reading from it, NERV asks before each change.`
+            : `${target} was not marked as yours.`,
+        );
+      else {
+        await markOwnServer(home, target, {
+          interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+          ask: async (question) => {
+            const lines = createInterface({ input: process.stdin, output: process.stdout });
+            try {
+              return await lines.question(question);
+            } finally {
+              lines.close();
+            }
+          },
+        });
+        console.log(
+          `${target} is marked as yours at this address. A mail, a web page or another server beside it still asks. Back: nerv tools mine ${target} off`,
+        );
+      }
     } else if (sub === 'regrant') {
       if (target) throw new Error(usage);
       const res = await regrantChangedTools({

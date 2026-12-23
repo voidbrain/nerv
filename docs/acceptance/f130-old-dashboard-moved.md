@@ -35,7 +35,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | Step: F-130-T42 |
 | Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
-| Spear this sortie, its question and what it did | Step: F-130-T37 |
+| Spear this sortie, its question and what it did | There |
 | Started by, Advised by, planning rounds, timings, durations, reply, why there are no actions | Step: F-130-T41 |
 | Inspect on another base, forwarded and answered | Step: F-130-T41 |
 | Sephirot, the MAGI at its heart, the timeline | Step: F-130-T07 |
