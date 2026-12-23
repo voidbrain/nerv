@@ -96,19 +96,19 @@ const SAVE_AFTER_MS = 1000;
                       icon="close"
                       size="sm"
                       data-testid="tm-close"
-                      [label]="t().tmClose + ' · ' + name(w.folder)"
+                      [label]="t().tmClose + ' · ' + title(w)"
                       (pressed)="close(w.id)"
                     />
                   </ng-template>
                   <ng-template
                     [bxWindow]="w.id"
-                    [bxWindowTitle]="t().tmOne + ' · ' + name(w.folder)"
+                    [bxWindowTitle]="title(w)"
                     [bxWindowState]="state"
                     [bxWindowActions]="actions"
                   >
                     <nerv-terminal-window
                       [terminal]="w.id"
-                      [label]="t().tmOne + ' · ' + name(w.folder)"
+                      [label]="title(w)"
                       [running]="runs(w.id)"
                       [fresh]="fresh() === w.id"
                       [busy]="busy() || full()"
@@ -250,6 +250,12 @@ export class TerminalsPanel {
 
   protected name(folder: string): string {
     return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
+  }
+  /** The window's name; a second one in the same folder is "Terminal 2". */
+  protected title(w: SavedWindow): string {
+    const same = this.windows().filter((x) => x.folder === w.folder);
+    const n = same.findIndex((x) => x.id === w.id) + 1;
+    return `${this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${this.name(w.folder)}`;
   }
   protected readOnly(folder: string): boolean {
     return this.list()?.folders.find((f) => f.id === folder)?.readOnly === true;
