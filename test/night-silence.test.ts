@@ -3,10 +3,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { approvalsInTheWay, runsInTheWay } from '../src/approval-pages.ts';
+import { allApprovals, approvalsInTheWay, runsInTheWay } from '../src/approval-pages.ts';
 import { databasePath, readConfig } from '../src/config.ts';
 import { sanitizeRelay } from '../src/kaji-link.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { TelegramApi, TelegramChannel, type OneChannel } from '../src/telegram.ts';
 import { watchQuiet } from '../src/watch.ts';
@@ -307,6 +308,31 @@ describe('F-249-T03: quiet hours', () => {
     await until(() => f.bot.sent.length === 26);
     const buttons = f.bot.bodies.flatMap((b) => b.reply_markup?.inline_keyboard[0]?.[0]?.callback_data ?? []);
     assert.equal(new Set(buttons).size, 24);
+  });
+
+  it('through the real processes: many large cards are all read, held once and not in the way of the update', async () => {
+    const h = makeHome();
+    const seed = new Store(databasePath(h.home), undefined, { home: h.home });
+    const sortie = seed.ledger.openSortie('misato', 'Night work', 'trusted');
+    for (let i = 0; i < 24; i++) await card(seed, sortie, `${i} ${'x'.repeat(7500)}`);
+    seed.ledger.note(sortie, 'misato.waiting', { approvalIds: seed.approvals(20).map((a) => a.id) });
+    seed.close();
+    const runtime = new Runtime(databasePath(h.home), undefined, h.home);
+    try {
+      await runtime.ready();
+      await assert.rejects(runtime.approvals(20), /IPC bound/);
+      const all = await allApprovals(runtime);
+      assert.equal(all.length, 24);
+      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [24, 1]);
+      await runtime.holdApprovals(all.map((a) => a.id));
+      const held = await allApprovals(runtime);
+      assert.ok(held.every((a, i) => a.expires > all[i]!.expires));
+      await runtime.holdApprovals(all.map((a) => a.id));
+      assert.deepEqual(await allApprovals(runtime), held);
+      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [0, 0]);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('a held card does not hold back the update of the night, and is the same after it; what still runs does', async () => {
