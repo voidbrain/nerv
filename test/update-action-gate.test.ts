@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { codingJobArgs } from '../src/coding-job-start.ts';
 import { databasePath } from '../src/config.ts';
 import { activeDrain, clearDrain, drainUpdating, requestDrain } from '../src/eva-jobs.ts';
 import { executeManualUpdate, type ManualUpdateDeps } from '../src/manual-update.ts';
@@ -16,6 +17,7 @@ import {
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { drainForUpdate, drainingLine, drainingStep, type DrainWait } from '../src/update-drain.ts';
+import { withUpdaterSteps } from '../src/updater-status.ts';
 
 // F-249-T05: a stand-in host and the real database, so the join between the updater and the service is the real one.
 const STOP_FIRST = 'Stop the selected service and descendants first.';
@@ -26,12 +28,19 @@ afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c();
 });
 
-function service(language: 'en' | 'it' = 'en') {
+function service(language: 'en' | 'it' = 'en', more: object = {}) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-gate-'));
   cleanups.push(() => rmSync(home, { recursive: true, force: true }));
   writeFileSync(
     join(home, 'config.json'),
-    JSON.stringify({ port: 4317, language, timeZone: 'UTC', models: {}, base: { id: 'NERV-01', name: 'NERV-01' } }),
+    JSON.stringify({
+      port: 4317,
+      language,
+      timeZone: 'UTC',
+      models: {},
+      base: { id: 'NERV-01', name: 'NERV-01' },
+      ...more,
+    }),
   );
   const start = () => {
     const store = new Store(databasePath(home), undefined, { home });
@@ -90,9 +99,12 @@ async function update(
         blockers: action === 'update' && !down() ? [STOP_FIRST] : [],
         digest: 'd'.repeat(64),
       }) as unknown as ServicePlan,
-    applyPlan: async (_h, p) => {
-      if (p.action === 'stop') await o.onStop?.();
-      else await o.onUpdate?.();
+    applyPlan: async (_h, p, _confirm, _onStep, beforeStop) => {
+      if (p.action === 'stop') {
+        await o.onStop?.();
+        const held = beforeStop?.() ?? [];
+        if (held.length) return { state: 'refused', digest: p.digest, recovery: held } as unknown as ServiceReceipt;
+      } else await o.onUpdate?.();
       applied.push(p.action);
       return { state: 'completed', digest: p.digest } as unknown as ServiceReceipt;
     },
@@ -264,6 +276,110 @@ describe('F-249-T05: no action starts once the updater has decided', () => {
     s.approve(id);
     assert.equal(s.store.memory.list()[0]!.text, 'Cofee at 8');
   });
+
+  it('after a sleep the gate is closed again before the updater trusts it', async (t) => {
+    const s = service();
+    const [mail, late] = [s.card(), s.card()];
+    const first = s.approve(mail).pending!;
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const result = await update(s, {
+      sleep: async () => {
+        t.mock.timers.tick(20 * 60_000);
+        s.mails[0]!('sent-1');
+        await first;
+      },
+      onStop: () => assert.throws(() => s.approve(late), /about to stop/),
+    });
+    assert.equal(result.outcome, 'completed', JSON.stringify(result));
+  });
+
+  it('looks once more right before the stop: an action that started after a sleep there is not cut off', async (t) => {
+    for (const language of ['en', 'it'] as const) {
+      const s = service(language);
+      const [mail, late] = [s.card(), s.card()];
+      t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+      const result = await update(s, {
+        language,
+        onStop: () => {
+          t.mock.timers.tick(20 * 60_000);
+          s.approve(mail);
+        },
+      });
+      t.mock.timers.reset();
+      assert.deepEqual([result.outcome, result.applied], ['refused', []], JSON.stringify(result));
+      assert.match(
+        result.reasons.join(' '),
+        language === 'it' ? /^gmail\.send non è ancora finito/ : /^gmail\.send has not ended yet/,
+      );
+      assert.match(result.recovery.join(' '), language === 'it' ? /Non ho fermato nulla/ : /not stopped/);
+      s.approve(late);
+      assert.equal(s.mails.length, 2, 'the service works as before');
+    }
+  });
+
+  it('waits for a pause that is on its way to the printer of another base', async () => {
+    const s = service('en', { prints: { slicer: 'NERV-02' } });
+    let pause: Awaited<ReturnType<Store['pausePrinter']>> | undefined;
+    const paused = async () => (pause = await s.store.pausePrinter({ words: 'pause the print', conversation: 'cli' }));
+    await paused();
+    const result = await update(s, {
+      sleep: () => s.store.ledger.finished(pause!.sortieId, pause!.actionId, 'printer.pause', { result: 'paused' }),
+    });
+    assert.deepEqual([result.outcome, result.polls], ['completed', 1], JSON.stringify(result));
+    // One that starts after the updater's wait is seen by the last look.
+    const again = await update(s, { onStop: paused });
+    assert.deepEqual([again.outcome, again.applied], ['refused', []], JSON.stringify(again));
+  });
+
+  it("the updater's steps pass the last look on to the stop", async () => {
+    const s = service();
+    const seen: unknown[] = [];
+    const look = () => [];
+    const deps = withUpdaterSteps(s.home, {
+      resolveUpdate: async () => ({}) as never,
+      applyPlan: async (...args) => {
+        seen.push(args[4]);
+        return { state: 'completed' } as unknown as ServiceReceipt;
+      },
+    });
+    await deps.applyPlan!({} as ServiceHost, { action: 'stop' } as ServicePlan, 'd', undefined, look);
+    assert.deepEqual(seen, [look]);
+  });
+
+  it('approving again after the grant expired is still written in the log', () => {
+    const s = service();
+    const id = s.card();
+    s.store.ledger.decide(id, 'approve', 'owner');
+    s.store.db.prepare('UPDATE grants SET expires=?').run('2000-01-01T00:00:00.000Z');
+    assert.throws(() => s.approve(id), /expired/);
+    assert.equal(s.store.db.prepare("SELECT count(*) AS n FROM events WHERE kind='grant.denied'").get()!.n, 1);
+  });
+
+  for (const [language, words] of [
+    [
+      'en',
+      /^NERV is draining for an update since \d\d:\d\d: .*The card stays pending: approve it once the update is done\.$/,
+    ],
+    [
+      'it',
+      /^NERV si sta svuotando per un aggiornamento dalle \d\d:\d\d: .*La card resta in attesa: approvala dopo l’aggiornamento\.$/,
+    ],
+  ] as const)
+    it(`through the real processes: a coding job's card says why it waits while the update waits for jobs (${language})`, async () => {
+      const s = service(language);
+      const sortie = s.store.ledger.openSortie('owner', 'Start a job', 'trusted');
+      const args = codingJobArgs({ repoId: 'nerv', stepId: 'F-153-T06', agent: 'claude' });
+      const id = s.store.runAction(sortie, { tool: 'coding.start_job', stage: 'production', args }).approvalId!;
+      const runtime = new Runtime(databasePath(s.home), undefined, s.home);
+      cleanups.push(() => runtime.close());
+      await runtime.ready();
+      requestDrain(s.store.db, 'update');
+      await assert.rejects(runtime.decide(id, 'approve', 'dashboard'), { message: words });
+      assert.equal(s.waits(id), true);
+      drainUpdating(s.store.db);
+      await assert.rejects(runtime.decide(id, 'approve', 'dashboard'), { message: /about to stop|sta per fermarsi/ });
+      assert.equal(s.waits(id), true);
+    });
 
   it('through the real processes: the owner reads why, no card and no open run is left, and a pause goes through', async () => {
     const s = service('it');
