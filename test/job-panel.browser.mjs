@@ -299,6 +299,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('${old} .toggle button').click()`);
             await until(`${text(old + ' [role=tabpanel]')} === ${JSON.stringify(W.gone)}`, 10000);
             assert.equal(await evaluate(text(old + ' [role=tab][aria-selected=true]')), W.tabs[0]);
+            // It cannot be asked for changes after a restart (F-216-T11), so nothing offers it.
+            await evaluate(`document.querySelectorAll('${old} [role=tab]')[2].click()`);
+            await until(
+              `document.querySelectorAll('${old} [role=tab]')[2].getAttribute('aria-selected') === 'true'`,
+              5000,
+            );
+            assert.equal(
+              await evaluate(`document.querySelector('${old} [data-testid=cj-ask-changes]') === null`),
+              true,
+            );
           }
           if (width === 1440) {
             // The running action ends in its place; a new one comes after it.
