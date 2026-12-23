@@ -3,6 +3,7 @@
  * approval. What the page sends, which queues a Save changed, and the terms an approval is bound to. Plain TypeScript.
  */
 import { isDeepStrictEqual } from 'node:util';
+import type { QueueGrants } from './queue-grants.ts';
 import { queueName, RUNNERS, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
 
 /** A Save of the queues from the owner's page or phone. */
@@ -70,6 +71,14 @@ export function queueTerms(
     steps: run?.until && 'steps' in run.until ? run.until.steps : null,
     capUsd: run?.capUsd ?? null,
   };
+}
+
+/**
+ * B-602: the jobs a queue limited to N may still start; null with no limit. A queue on opencode-local runs on no Save's
+ * grant, each batch on a card of its own: its limit is the size of a batch.
+ */
+export function jobsLeft(terms: Pick<QueueTerms, 'runner' | 'steps'>, grants: QueueGrants, queue: number, now: Date) {
+  return terms.runner === 'opencode-local' ? terms.steps : (grants.jobLimit(queue, terms.steps, now)?.left ?? null);
 }
 
 /** The queues that run after a Save and did not run, or ran otherwise, before it. */

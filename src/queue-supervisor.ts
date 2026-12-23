@@ -40,10 +40,11 @@ import {
   type StartStepReply,
 } from './queue-start.ts';
 import { nearWhen } from './dates.ts';
-import { queueTerms } from './queue-setting.ts';
+import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
+  JOBS_USED_UP,
   QueueStore,
   VERIFY_BRIEF,
   type QueueBatch,
@@ -723,6 +724,12 @@ export class QueueSupervisor {
         st,
         health,
       });
+      // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
+      const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
+      if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
+        st.wait = this.words.runEnded;
+        st.causes = ['approval-limit'];
+      }
     }
     await this.lateSweep(now, graph);
     await this.verifyLanded();
@@ -892,6 +899,14 @@ export class QueueSupervisor {
       return;
     }
     if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+    // B-602: a queue whose limit is used up freezes nothing more; the owner's next Save ends that at the next pass.
+    if (this.jobsLeft(queue, now) === 0) {
+      this.freezeWait.delete(queue);
+      const said = this.store.closing(queue, b.batch)?.report;
+      const text = said && reportByNerv(said) ? withNextBatch(said, nextBatchText(JOBS_USED_UP, [])) : said;
+      if (text && text !== said) this.store.reportNext(queue, b.batch, text);
+      return;
+    }
     const nodes = await graph();
     const startable = nodes
       ? nodes
@@ -1558,6 +1573,11 @@ export class QueueSupervisor {
         g.reason ?? '',
       )
     );
+  }
+
+  /** B-602: the jobs the queue may still start under its limit; null with no limit. */
+  private jobsLeft(queue: number, now: Date): number | null {
+    return jobsLeft(this.queueTerms(queue, this.deps.settings(), now), this.store.grants, queue, now);
   }
 
   /** Review of #1888: every step the grant may start has started. */
