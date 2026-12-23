@@ -524,6 +524,8 @@ export interface StoreApi {
   codingRuns?(
     query: import('./coding-job-history.ts').CodingRunsQuery,
   ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
+  /** F-216-T11: the owner's own press on a coding job: no card. */
+  pressJob?(ask: import('./job-press.ts').JobPress): Promise<import('./job-press.ts').JobPressed>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,

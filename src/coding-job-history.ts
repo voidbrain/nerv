@@ -89,6 +89,8 @@ export interface CodingRunsPage {
   next?: string;
   /** On the first page: how many runs the questions find and how many of them run, and every run's projects and agents. */
   of?: { total: number; running: number; projects: string[]; agents: string[] };
+  /** F-216-T11, on the first page: the projects where a job can start. */
+  startIn?: string[];
 }
 
 export interface CodingRunEnd {

@@ -156,6 +156,7 @@ import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
 import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
+import { pressAction, type JobPress, type JobPressed } from './job-press.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -757,7 +758,11 @@ export class Store {
     const jobs = this.codingJobs;
     if (!jobs) return page;
     // What it takes to start a job again goes to that job's page only.
-    return { ...page, runs: page.runs.map((r) => (query.run ? jobs.withRetry(jobs.marked(r)) : jobs.marked(r))) };
+    return {
+      ...page,
+      ...(page.of ? { startIn: jobs.projects() } : {}),
+      runs: page.runs.map((r) => (query.run ? jobs.withRetry(jobs.marked(r)) : jobs.marked(r))),
+    };
   }
   codingJobOutput(jobId: string, after: number) {
     return this.codingJobs?.output(jobId, after);
@@ -1597,6 +1602,13 @@ export class Store {
       if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
       throw e;
     }
+  }
+  /** F-216-T11: the owner's own press on a coding job, without a card (StoreSorties.pressJob). */
+  async pressJob({ press, from, ...ask }: JobPress): Promise<JobPressed> {
+    this.assertActiveCoordinator();
+    const action = pressAction(ask, (run) => this.codingJobs?.startedWith(run));
+    const proposal = await this.prepareProposal({ ...action, stage: 'production' });
+    return this.sortiesController.pressJob(proposal, press, from);
   }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
   async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {

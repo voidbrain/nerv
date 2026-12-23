@@ -264,8 +264,22 @@ times per job.
 
 ## Gate and ledger
 
-- **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
-  model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **Starting** a job that anyone else proposes (Misato, chat, `nerv job start`, a queue, a lane, another base) is an
+  owner approval card (repo, step, agent, model, limits, the prompt's first lines), unless an approved lane or queue
+  already covers it. A local model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **The owner's own press starts a job at once, without a card** (F-216-T11, owner, 2026-12-23): New job, Try again and
+  Ask for changes on the page.
+  - One address takes it, `POST /api/coding/press`: from a dashboard session or a paired phone (which can approve the
+    same card), never with the admin token, nor from another web page (its origin is compared, and told as an attack).
+    It is not a tool, so nothing that proposes actions can reach it.
+  - It names a project and an agent with a step or a task, a run to try again (NERV takes the words from its own
+    history), or a job and what to change; a lane, a start commit or a queue cannot be named.
+  - All else holds: `codingRepos`, one job per repository, the dollar and time limits, the drain before an update, the
+    votes of the gate. The page says a refusal in plain words. What needs a card later (`coding.push_pr`) still does.
+  - The ledger keeps it as a sortie of its own (source `owner-press`, page or phone) with project, agent, model and
+    task. Each press has an ID: sent twice, it starts one job.
+  - The limit of this: a program on this computer that can read the admin token can make itself a dashboard session and
+    press, as it could approve cards before. This neither opens nor closes that.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
 - **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
   no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
@@ -348,7 +362,8 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
   has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
-  again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
+  again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
+  `coding.stop_job`.
 
 ## What NERV keeps of a job
 
@@ -370,7 +385,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
   listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
 - **What a job was started with** stays with its first run (`prompt`, secrets hidden, up to a size), so a failed or
-  stopped job can be tried again (F-216-T11): **Try again** sends the same `coding.start_job` to the approval gate, a new
+  stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
   job from the newest main in a new folder. A job without it (older, or its task too long) does not offer it.
 - **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
   gone or whose PR is merged, and the page does not offer it.

@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { explainActionFailure } from '../src/action-failure.ts';
 import { CodingAgentError } from '../src/coding-job.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -49,8 +50,8 @@ const WORDS = {
       'Ask for changes',
       "You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.",
     ],
-    sending: 'Sending…',
-    waits: 'Waits for your approval card.',
+    sending: 'Starting…',
+    busy: 'Not started. Another coding job already works in this project. Wait until it ends or stop it, then start this one again.',
   },
   it: {
     finished: 'Finito',
@@ -78,8 +79,8 @@ const WORDS = {
       'Chiedi modifiche',
       'Scrivi che cosa cambiare. Lo stesso agente continua nella cartella e nel ramo di questo lavoro, con quello che ha già fatto.',
     ],
-    sending: 'Invio…',
-    waits: 'Aspetta la tua scheda di approvazione.',
+    sending: 'Avvio…',
+    busy: 'Non avviato. Un altro lavoro di codice è già in corso in questo progetto. Aspetta che finisca o fermalo, poi avvia di nuovo questo.',
   },
 };
 
@@ -203,12 +204,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const facts = `[...document.querySelectorAll('nerv-job-page .facts > *')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
       const came = '[data-testid="jg-came"]';
       const offers = `[...document.querySelectorAll('[data-testid="jg-offers"] > *')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`;
-      /** What the page sent to the gate; its answer comes when the test says so. */
+      /** What the owner pressed; its answer comes when the test says so. */
       const sent = /** @type {any[]} */ ([]);
       let answer = (/** @type {object} */ _reply) => {};
       Object.assign(store, {
-        act: (/** @type {any} */ input) => {
-          sent.push([input.tool, input.args]);
+        pressJob: (/** @type {any} */ { press, from, ...ask }) => {
+          sent.push([press, from, ask]);
           return new Promise((resolve) => (answer = resolve));
         },
       });
@@ -305,23 +306,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.activeElement?.matches('[data-testid="cj-change-text"]')`, 5000);
           await check('job-page-ask');
           if (wide) {
-            // Each goes to the gate for the owner's card, and says so while it is sent and after.
+            // Each starts at once on the owner's press (no card), says so while it is sent, and says a refusal in words.
             const note = text('[data-testid="cj-act-note"]');
             const goes = async (/** @type {string} */ button, /** @type {any[]} */ what) => {
               await evaluate(`document.querySelector('[data-testid="${button}"] button').click()`);
               await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
               assert.equal(await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`), true);
-              assert.deepEqual(sent.at(-1), what);
-              answer({ outcome: 'approval' });
-              await until(`${note} === ${JSON.stringify(W.waits)}`, 10000);
+              assert.deepEqual(sent.at(-1).slice(1), ['dashboard', what]);
+              answer({ sortieId: 's', failure: explainActionFailure('coding:bricks is held by EVA job x (running);') });
+              await until(`${note} === ${JSON.stringify(W.busy)}`, 10000);
               assert.equal(
                 await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`),
                 false,
               );
             };
             await evaluate(`document.querySelector('[data-testid="cj-change-text"]').value = 'Only the types.'`);
-            await goes('cj-ask-changes', ['coding.followup_job', { jobId: failed, prompt: 'Only the types.' }]);
-            await goes('jg-retry', ['coding.start_job', { ...sdk, stepId: 'F-901-T04' }]);
+            await goes('cj-ask-changes', { changes: { jobId: failed, prompt: 'Only the types.' } });
+            await goes('jg-retry', { again: failed });
+            assert.equal(new Set(sent.map(([press]) => press)).size, sent.length, 'each press has its own ID');
+            await evaluate(`document.querySelector('[data-testid="jg-retry"] button').click()`);
+            await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
+            answer({ sortieId: 's', started: done });
+            await until(`location.pathname === '/coding/jobs/${done}'`, 10000);
+            await open(failed);
+            await until(`${text('nerv-job-panel .state')} === ${JSON.stringify(W.failed)}`, 30000);
           }
           // Where the work is stands in the PR tab, not in the result.
           await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[2].click()`);

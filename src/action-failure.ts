@@ -13,6 +13,59 @@ export interface ActionFailure {
 }
 
 const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
+  // F-216-T11: why a coding job did not start.
+  {
+    test: /^coding:\S+ is held by EVA job \S+ \(uncertain\)/,
+    failure: {
+      en: {
+        reason: 'NERV does not know how the last job in this project ended.',
+        next: 'Say how it ended in Coding jobs, then start this one again.',
+      },
+      it: {
+        reason: 'NERV non sa come è finito l’ultimo lavoro in questo progetto.',
+        next: 'Indica come è finito in Lavori di codice, poi avvia di nuovo questo.',
+      },
+    },
+  },
+  {
+    test: /^coding:\S+ is held by EVA job/,
+    failure: {
+      en: {
+        reason: 'Another coding job already works in this project.',
+        next: 'Wait until it ends or stop it, then start this one again.',
+      },
+      it: {
+        reason: 'Un altro lavoro di codice è già in corso in questo progetto.',
+        next: 'Aspetta che finisca o fermalo, poi avvia di nuovo questo.',
+      },
+    },
+  },
+  {
+    test: /^NERV is draining for /,
+    failure: {
+      en: {
+        reason: 'NERV starts no new jobs now: it is about to stop, for an update for example.',
+        next: 'Start the job again when NERV is back.',
+      },
+      it: {
+        reason: 'NERV ora non avvia nuovi lavori: sta per fermarsi, per esempio per un aggiornamento.',
+        next: 'Avvia di nuovo il lavoro quando NERV è tornato.',
+      },
+    },
+  },
+  {
+    test: /has no folder any more; start a new job|is merged; start a new job|is not known; start a new job/,
+    failure: {
+      en: {
+        reason: 'This job cannot go on: its folder is gone or its pull request is merged.',
+        next: 'Start a new job.',
+      },
+      it: {
+        reason: 'Questo lavoro non può continuare: la sua cartella non c’è più o la sua pull request è unita.',
+        next: 'Avvia un nuovo lavoro.',
+      },
+    },
+  },
   {
     test: /GitHub CLI \(gh\) is not installed|spawnSync gh ENOENT|spawn gh ENOENT/i,
     failure: {

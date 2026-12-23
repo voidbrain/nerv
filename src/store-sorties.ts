@@ -13,6 +13,8 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
+import { explainActionFailure } from './action-failure.ts';
+import type { JobPressed } from './job-press.ts';
 import {
   builtinTools,
   CONTENT_TRUST,
@@ -103,6 +105,9 @@ const actsAs = ({ tool, args }: Proposal): string => {
   const plain = (name: unknown) => String(name).trim().toLowerCase();
   return plain(tool) === 'kaji.run' ? plain(args.tool) : plain(tool);
 };
+/** F-216-T11: what the owner's own press may do without a card, and the source of its sortie. */
+const OWNER_PRESS = new Set(['coding.start_job', 'coding.followup_job']);
+const PRESS_SOURCE = 'owner-press';
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
@@ -710,6 +715,61 @@ export class StoreSorties {
       askReason: resumeCardReason(name),
     });
     return { reading, card };
+  }
+
+  /**
+   * F-216-T11: a coding job without an approval card (owner, 2026-12-23), on the owner's own press on the page or a
+   * paired phone: only the server's /api/coding/press reaches it. It opens its own sortie, so nothing NERV read is in
+   * it. The gate still votes and may refuse, and the job keeps every limit; its card is approved by the press (source
+   * owner-press) and is never sent. The same press again answers with the run it started.
+   */
+  async pressJob(proposal: Proposal, press: string, from: string): Promise<JobPressed> {
+    const { ledger, db } = this.host;
+    if (!OWNER_PRESS.has(proposal.tool)) throw new Error('A press only starts a coding job.');
+    const before = db
+      .prepare(
+        "SELECT s.id FROM sorties s JOIN events e ON e.sortie_id=s.id WHERE s.source=? AND e.kind='owner.press' AND json_extract(e.payload,'$.press')=?",
+      )
+      .get(PRESS_SOURCE, press) as { id: string } | undefined;
+    if (before) return this.pressed(before.id);
+    const { tool, args } = proposal;
+    const what = String(args.stepId ?? args.jobId ?? 'a task in words');
+    const sortieId = ledger.openSortie(PRESS_SOURCE, `${tool} ${what}`.slice(0, 500), 'trusted');
+    ledger.note(sortieId, 'owner.press', { press, from });
+    const drain = activeDrain(db);
+    if (drain) return this.unstarted(sortieId, new EvaDrainingError(drain).message);
+    let proposed: ReturnType<typeof ledger.propose>;
+    try {
+      proposed = ledger.propose(sortieId, proposal);
+    } catch (e) {
+      // Too long for the ledger, say: nothing ran, and the sortie does not stay open.
+      return this.unstarted(sortieId, e instanceof Error ? e.message : String(e));
+    }
+    const { actionId, ballot, approvalId } = proposed;
+    const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-press') : { grantId: undefined };
+    if (ballot.outcome === 'reject' || !grantId) return this.unstarted(sortieId, ballot.reason);
+    const ran = await this.run(sortieId, actionId, grantId, tool, args, { ownerApproved: true, approvalId });
+    if ('error' in ran) return this.unstarted(sortieId, ran.error);
+    ledger.close(sortieId, 'done');
+    return this.pressed(sortieId);
+  }
+
+  /** Ends a press that started nothing, and keeps why. */
+  private unstarted(sortieId: string, reason: string): JobPressed {
+    this.host.ledger.note(sortieId, 'owner.press_refused', { reason });
+    this.host.ledger.close(sortieId, 'failed');
+    return this.pressed(sortieId);
+  }
+
+  /** What a press came to, from the ledger. */
+  private pressed(sortieId: string): JobPressed {
+    const events = this.host.ledger.events(sortieId);
+    const done = events.find((e) => e.kind === 'action.done')?.payload as
+      { result?: { runId?: string; jobId?: string } } | undefined;
+    const started = done?.result?.runId ?? done?.result?.jobId;
+    if (started) return { sortieId, started };
+    const refused = events.find((e) => e.kind === 'owner.press_refused')?.payload as { reason?: string } | undefined;
+    return { sortieId, failure: explainActionFailure(refused?.reason ?? '') };
   }
 
   /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */

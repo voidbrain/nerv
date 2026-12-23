@@ -1020,6 +1020,17 @@ export class CodingJobs {
     return run.state === 'running' || this.hasFolder(run) ? run : { ...run, noFolder: true };
   }
 
+  /** F-216-T11: the projects where a job can start. */
+  projects(): string[] {
+    return this.deps.allowlist().map((r) => r.id);
+  }
+
+  /** F-216-T11: what a failed or stopped run's job was started with, for the owner's Try again. */
+  startedWith(runId: string): CodingJobRetry | undefined {
+    const run = this.history.page({ run: runId }).runs[0];
+    return run && this.withRetry(run).retry;
+  }
+
   /** F-216-T11: with what a failed or stopped run's job was started, to start it once more; its steps too. */
   withRetry(run: CodingRun): CodingRun {
     if (run.result !== 'failed' && run.result !== 'stopped') return run;

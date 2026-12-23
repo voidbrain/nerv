@@ -647,6 +647,8 @@ process.on('message', (value: unknown) => {
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
         return store.ledger.preview(params.sortieId as string, params.tool as string);
+      case 'coding.press':
+        return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
         return store.pausePrinter(params as unknown as PauseAsk);
       case 'printer.resume':

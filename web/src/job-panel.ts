@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   BxBadge,
   BxButton,
@@ -27,15 +27,16 @@ import {
   NOT_KEPT_REASON,
   offersJobActions,
   readOutputEvents,
-  type CodingJobRetry,
   type CodingJobSummary,
   type OutputRead,
 } from '../../src/coding-job-output.ts';
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
+import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
 import type { jobOffers, resultOf } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
+import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { SW_BYPASS, Session } from './session.ts';
@@ -123,7 +124,7 @@ const AGAIN_MS = 3000;
       @if (o.retry || o.ask) {
         <div class="offers" data-testid="jg-offers">
           @if (o.retry; as again) {
-            <bx-button size="sm" variant="primary" data-testid="jg-retry" [disabled]="busy()" (pressed)="tryAgain(again)">{{ t().jgRetry }}</bx-button>
+            <bx-button size="sm" variant="primary" data-testid="jg-retry" [disabled]="busy()" (pressed)="press({ again: j.jobId })">{{ t().jgRetry }}</bx-button>
             <span class="meta">{{ t().jgRetryWhat }}</span>
           }
           @if (o.ask) {
@@ -251,7 +252,7 @@ const AGAIN_MS = 3000;
           size="sm"
           data-testid="cj-ask-changes"
           [disabled]="busy()"
-          (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
+          (pressed)="change.value.trim() && press({ changes: { jobId: j.worktreeJob, prompt: change.value.trim() } })"
         >
           {{ offers() ? t().wcSend : t().cjAskChanges }}
         </bx-button>
@@ -476,6 +477,8 @@ export class JobPanel {
   protected readonly refused = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
+  private readonly presser = new JobPresser();
+  private readonly router = inject(Router);
   /** A request is on its way. */
   protected readonly busy = signal(false);
   protected readonly asking = signal(false);
@@ -531,8 +534,16 @@ export class JobPanel {
     if (this.asking()) setTimeout(() => this.host.querySelector<HTMLElement>('.changes textarea')?.focus());
   }
 
-  protected tryAgain(retry: CodingJobRetry): void {
-    void this.act('coding.start_job', { ...retry });
+  /** F-216-T11: the owner's own press: the job starts at once; its page then shows the new run. */
+  protected async press(ask: JobAsk): Promise<void> {
+    if (this.busy()) return;
+    const t = this.t();
+    this.busy.set(true);
+    this.actNote.set(t.jgStarting);
+    const done = await this.presser.send(this.session, ask, this.language.lang());
+    this.busy.set(false);
+    this.actNote.set('started' in done ? t.jgStarted : `${t.jgNotStarted} ${done.why}`);
+    if ('started' in done && this.offers()) void this.router.navigate(['/coding/jobs', done.started]);
   }
 
   /** F-090-T12: an action is proposed to the service; the owner's card decides it ("Waiting for you"). */

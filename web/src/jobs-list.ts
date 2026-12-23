@@ -24,6 +24,7 @@ import {
   type JobsFilter,
 } from '../../src/jobs-list.ts';
 import { projectName } from '../../src/running-agents.ts';
+import { JobForm } from './job-form.ts';
 import { Language } from './language.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
@@ -39,12 +40,12 @@ const TYPING_MS = 300;
  */
 @Component({
   selector: 'nerv-jobs-list',
-  imports: [BxBadge, BxButton, BxCard, BxDataTable, BxFilterBar, BxIcon, Panel, RouterLink],
+  imports: [BxBadge, BxButton, BxCard, BxDataTable, BxFilterBar, BxIcon, JobForm, Panel, RouterLink],
   template: `
     <nerv-panel [heading]="t().cjTitle" headingId="jobs-list">
       <div class="head">
         <p class="counts" role="status" data-testid="jl-counts">{{ counts() }}</p>
-        <a routerLink="/coding">{{ t().jlBack }}</a>
+        <span class="go"><a routerLink="/coding">{{ t().jlBack }}</a> <nerv-job-form [projects]="startIn()" [icons]="icons()" /></span>
       </div>
       <div class="filters" [class.phone]="narrow()">
         <bx-filter-bar [filters]="filters()" [values]="filter()" (valuesChange)="choose($event)" />
@@ -116,6 +117,11 @@ const TYPING_MS = 300;
     }
     a {
       color: var(--accent);
+    }
+    .go {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
     .head,
     .line {
@@ -210,12 +216,14 @@ export class JobsList {
   protected readonly filter = signal<JobsFilter>(jobsFilter(this.address()));
   private readonly runs = signal<readonly CodingRun[]>([]);
   protected readonly of = signal<CodingRunsPage['of']>(undefined);
+  /** F-216-T11: the projects where a job can start. */
+  protected readonly startIn = signal<readonly string[]>([]);
   protected readonly next = signal<string | undefined>(undefined);
   protected readonly failed = signal(false);
   protected readonly more = signal(false);
   protected readonly narrow = signal(false);
   private readonly now = signal(new Date());
-  private readonly icons = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly icons = signal<ReadonlyMap<string, string>>(new Map());
   private readonly asked = new Set<string>();
   /** The list that is asked for: an answer for another one is dropped. */
   private list = 0;
@@ -380,6 +388,7 @@ export class JobsList {
       if (runs.length === page.runs.length) this.next.set(page.next);
       this.runs.set(runs);
       this.of.set(page.of);
+      this.startIn.set(page.startIn ?? []);
       this.now.set(now);
       this.failed.set(false);
       for (const { repoId } of page.runs) void this.readIcon(repoId);

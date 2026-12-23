@@ -68,7 +68,8 @@ it('a press starts the job at once, without a card, and the ledger keeps it as t
   const events = store.ledger.events(done.sortieId);
   const press = events.find((e) => e.kind === 'owner.press')!.payload as Record<string, unknown>;
   assert.equal(press.from, 'dashboard');
-  assert.deepEqual(press.args, {
+  const kept = store.db.prepare('SELECT args FROM actions WHERE sortie_id=?').get(done.sortieId) as { args: string };
+  assert.deepEqual(JSON.parse(kept.args), {
     repoId: 'alpha',
     agent: 'claude-sdk',
     model: 'claude-sonnet-5-5',
@@ -88,7 +89,10 @@ it('a double press starts one job, and says the same one', posix, async (t) => {
     start: { repoId: 'alpha', agent: 'claude', stepId: 'F-001-T02' },
   };
   const both = await Promise.all([store.pressJob(ask), store.pressJob(ask)]);
-  assert.deepEqual(both.map((d) => d.started), ['job-1', 'job-1']);
+  assert.deepEqual(
+    both.map((d) => d.started),
+    ['job-1', 'job-1'],
+  );
   assert.equal((await store.pressJob(ask)).started, 'job-1');
   assert.equal(asked.length, 1);
   assert.match(JSON.stringify(asked[0]), /Work on backlog step F-001-T02/);
@@ -147,97 +151,106 @@ it('what Misato, a queue or another base proposes still makes a card, and no too
   );
 });
 
-it('over HTTP: the page and a paired phone may press; the admin token and another web page may not', {
-  ...posix,
-  timeout: 120_000,
-}, async (t) => {
-  const base = mkdtempSync(join(tmpdir(), 'nerv-job-press-repo-'));
-  t.after(() => rmSync(base, { recursive: true, force: true }));
-  const repo = join(base, 'alpha');
-  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-  writeFileSync(join(repo, 'a.txt'), '1\n');
-  execFileSync('git', ['-C', repo, 'add', '.']);
-  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
-  const home = homeWith(t, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }]);
-  const token = 'p'.repeat(32);
-  const attacks: string[] = [];
-  const runtime = new Runtime(databasePath(home), undefined, home, {
-    codingAgentLog: join(home, 'agents.log'),
-    freeGB: () => 100,
-  });
-  const api = makeServer(runtime, token, {
-    language: 'en',
-    timeZone: 'Europe/Rome',
-    onAttack: (what) => void attacks.push(what),
-  });
-  await runtime.ready();
-  await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
-  const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
-  const post = async (path: string, bearer: string | undefined, value: object, headers: object = {}) => {
-    const res = await fetch(url + path, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
-        ...headers,
-      },
-      body: JSON.stringify(value),
+it(
+  'over HTTP: the page and a paired phone may press; the admin token and another web page may not',
+  {
+    ...posix,
+    timeout: 120_000,
+  },
+  async (t) => {
+    const base = mkdtempSync(join(tmpdir(), 'nerv-job-press-repo-'));
+    t.after(() => rmSync(base, { recursive: true, force: true }));
+    const repo = join(base, 'alpha');
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'a.txt'), '1\n');
+    execFileSync('git', ['-C', repo, 'add', '.']);
+    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+    const home = homeWith(t, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }]);
+    const token = 'p'.repeat(32);
+    const attacks: string[] = [];
+    const runtime = new Runtime(databasePath(home), undefined, home, {
+      codingAgentLog: join(home, 'agents.log'),
+      freeGB: () => 100,
     });
-    return { status: res.status, body: (await res.json()) as Record<string, string> };
-  };
-  try {
-    const login = await post('/api/session/codes', token, {});
-    const session = (await post('/api/session/exchange', undefined, { code: login.body.code })).body.token!;
-    const pairing = await post('/api/device/codes', token, {});
-    const phone = (await post('/api/device/pair', undefined, { code: pairing.body.code, name: 'Phone' })).body.credential!;
-    const start = { repoId: 'alpha', agent: 'claude', task: 'Sort the list.' };
-    const jobs = async () => (await runtime.codingJobList()).length;
+    const api = makeServer(runtime, token, {
+      language: 'en',
+      timeZone: 'Europe/Rome',
+      onAttack: (what) => void attacks.push(what),
+    });
+    await runtime.ready();
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+    const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const post = async (path: string, bearer: string | undefined, value: object, headers: object = {}) => {
+      const res = await fetch(url + path, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
+          ...headers,
+        },
+        body: JSON.stringify(value),
+      });
+      return { status: res.status, body: (await res.json()) as Record<string, string> };
+    };
+    try {
+      const login = await post('/api/session/codes', token, {});
+      const session = (await post('/api/session/exchange', undefined, { code: login.body.code })).body.token!;
+      const pairing = await post('/api/device/codes', token, {});
+      const phone = (await post('/api/device/pair', undefined, { code: pairing.body.code, name: 'Phone' })).body
+        .credential!;
+      const start = { repoId: 'alpha', agent: 'claude', task: 'Sort the list.' };
+      const jobs = async () => (await runtime.codingJobList()).length;
 
-    assert.equal((await post('/api/coding/press', undefined, { press: randomUUID(), start })).status, 401);
-    assert.equal((await post('/api/coding/press', token, { press: randomUUID(), start })).status, 403);
-    const elsewhere = { origin: 'https://elsewhere.example' };
-    assert.equal((await post('/api/coding/press', session, { press: randomUUID(), start }, elsewhere)).status, 403);
-    assert.equal(attacks.filter((a) => a.includes('elsewhere.example')).length, 1, 'and it is told as an attack');
-    const plain = { 'content-type': 'text/plain' };
-    assert.equal((await post('/api/coding/press', session, { press: randomUUID(), start }, plain)).status, 415);
-    for (const wrong of [
-      { start },
-      { press: 'x', start },
-      { press: randomUUID() },
-      { press: randomUUID(), start, again: 'a' },
-      { press: randomUUID(), start: { ...start, stepId: 'F-001-T02' } },
-      { press: randomUUID(), start: { repoId: 'alpha', agent: 'claude' } },
-      { press: randomUUID(), start: { ...start, laneId: 'l', startRef: 'main' } },
-      { press: randomUUID(), start: { ...start, prompt: 'x' } },
-      { press: randomUUID(), start: { ...start, agent: 'agy' } },
-      { press: randomUUID(), start: { ...start, task: 'x'.repeat(8000) } },
-      { press: randomUUID(), changes: { jobId: 'a' } },
-      { press: randomUUID(), start, from: 'phone' },
-    ])
-      assert.equal((await post('/api/coding/press', session, wrong)).status, 400, JSON.stringify(wrong).slice(0, 120));
-    assert.equal(await jobs(), 0, 'nothing started so far');
+      assert.equal((await post('/api/coding/press', undefined, { press: randomUUID(), start })).status, 401);
+      assert.equal((await post('/api/coding/press', token, { press: randomUUID(), start })).status, 403);
+      const elsewhere = { origin: 'https://elsewhere.example' };
+      assert.equal((await post('/api/coding/press', session, { press: randomUUID(), start }, elsewhere)).status, 403);
+      assert.equal(attacks.filter((a) => a.includes('elsewhere.example')).length, 1, 'and it is told as an attack');
+      const plain = { 'content-type': 'text/plain' };
+      assert.equal((await post('/api/coding/press', session, { press: randomUUID(), start }, plain)).status, 415);
+      for (const wrong of [
+        { start },
+        { press: 'x', start },
+        { press: randomUUID() },
+        { press: randomUUID(), start, again: 'a' },
+        { press: randomUUID(), start: { ...start, stepId: 'F-001-T02' } },
+        { press: randomUUID(), start: { repoId: 'alpha', agent: 'claude' } },
+        { press: randomUUID(), start: { ...start, laneId: 'l', startRef: 'main' } },
+        { press: randomUUID(), start: { ...start, prompt: 'x' } },
+        { press: randomUUID(), start: { ...start, agent: 'agy' } },
+        { press: randomUUID(), start: { ...start, task: 'x'.repeat(8000) } },
+        { press: randomUUID(), changes: { jobId: 'a' } },
+        { press: randomUUID(), start, from: 'phone' },
+      ])
+        assert.equal(
+          (await post('/api/coding/press', session, wrong)).status,
+          400,
+          JSON.stringify(wrong).slice(0, 120),
+        );
+      assert.equal(await jobs(), 0, 'nothing started so far');
 
-    const once = { press: randomUUID(), start };
-    const [a, b] = await Promise.all([
-      post('/api/coding/press', session, once, { origin: url }),
-      post('/api/coding/press', session, once, { origin: url }),
-    ]);
-    assert.equal(a.status, 200);
-    assert.ok(a.body.started);
-    assert.equal(b.body.started, a.body.started);
-    assert.equal(await jobs(), 1);
-    assert.equal((await runtime.approvals(5)).length, 0, 'no card');
-    for (const end = Date.now() + 60_000; Date.now() < end;) {
-      if ((await runtime.codingJobList())[0]?.state !== 'running') break;
-      await new Promise((r) => setTimeout(r, 100));
+      const once = { press: randomUUID(), start };
+      const [a, b] = await Promise.all([
+        post('/api/coding/press', session, once, { origin: url }),
+        post('/api/coding/press', session, once, { origin: url }),
+      ]);
+      assert.equal(a.status, 200);
+      assert.ok(a.body.started);
+      assert.equal(b.body.started, a.body.started);
+      assert.equal(await jobs(), 1);
+      assert.equal((await runtime.approvals(5)).length, 0, 'no card');
+      for (const end = Date.now() + 60_000; Date.now() < end;) {
+        if ((await runtime.codingJobList())[0]?.state !== 'running') break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const fromPhone = await post('/api/coding/press', phone, { press: randomUUID(), start });
+      assert.ok(fromPhone.body.started, JSON.stringify(fromPhone.body));
+    } finally {
+      await new Promise<void>((done) => {
+        api.close(() => done());
+        api.closeAllConnections();
+      });
+      await runtime.close();
     }
-    const fromPhone = await post('/api/coding/press', phone, { press: randomUUID(), start });
-    assert.ok(fromPhone.body.started, JSON.stringify(fromPhone.body));
-  } finally {
-    await new Promise<void>((done) => {
-      api.close(() => done());
-      api.closeAllConnections();
-    });
-    await runtime.close();
-  }
-});
+  },
+);

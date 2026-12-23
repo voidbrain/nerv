@@ -10,10 +10,11 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
+import { explainActionFailure } from '../src/action-failure.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const SHOTS = process.env.JOBS_LIST_SHOTS;
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -33,6 +34,10 @@ const WORDS = {
     none: 'No coding job matches these filters.',
     card: `🧱 Bricks F-901-T04 Failed Week numbers in the calendar`,
     cardEnd: `14 min 412k tokens · $0.84 ${WHY}`,
+    starting: 'Starting…',
+    draining:
+      'Not started. NERV starts no new jobs now: it is about to stop, for an update for example. Start the job again when NERV is back.',
+    task: 'Show the week number beside each Monday in the calendar. A test covers the first week of the year.',
     filters: ['Search', 'Project', 'Agent', 'State', 'Started by', 'Period'],
   },
   it: {
@@ -49,6 +54,10 @@ const WORDS = {
     none: 'Nessun lavoro di codice corrisponde a questi filtri.',
     card: `🧱 Bricks F-901-T04 Fallito Week numbers in the calendar`,
     cardEnd: `14 min 412k token · $0.84 ${WHY}`,
+    starting: 'Avvio…',
+    draining:
+      'Non avviato. NERV ora non avvia nuovi lavori: sta per fermarsi, per esempio per un aggiornamento. Avvia di nuovo il lavoro quando NERV è tornato.',
+    task: 'Mostra il numero della settimana accanto a ogni lunedì del calendario. Un test copre la prima settimana dell’anno.',
     filters: ['Cerca', 'Progetto', 'Agente', 'Stato', 'Avviato da', 'Periodo'],
   },
 };
@@ -244,6 +253,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       if (refuse) throw new Error('invented');
       return runs.call(store, query);
     };
+    /** What the owner pressed; its answer comes when the test says so. */
+    const pressed = /** @type {any[]} */ ([]);
+    let answer = (/** @type {object} */ _reply) => {};
+    Object.assign(store, {
+      pressJob: (/** @type {any} */ { press, from, ...ask }) => {
+        pressed.push([press, from, ask]);
+        return new Promise((resolve) => (answer = resolve));
+      },
+    });
     const token = 'p'.repeat(32);
     const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -281,20 +299,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await page('Page.navigate', { url: `${origin}/coding/jobs${query}${code}` });
             code = '';
           };
-          const check = async (name) => {
+          /** With `dialog`: axe looks at that part only, and the picture is what the window shows. */
+          const check = async (name, dialog = '') => {
             assert.ok(
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
               `no sideways scroll at ${width} px: ${name}`,
             );
             await evaluate(AXE_SOURCE);
-            assert.deepEqual(await evaluate(axeRun('nerv-jobs-list')), NO_FINDINGS, `axe at ${width} px: ${name}`);
+            // axe cannot tell a dialog's colours from the page below it: they are measured on their own.
+            const run = dialog ? axeRun(dialog, { [`${dialog} dialog`]: 'textContrast' }) : axeRun('nerv-jobs-list');
+            assert.deepEqual(await evaluate(run), NO_FINDINGS, `axe at ${width} px: ${name}`);
+            if (dialog) assert.deepEqual(await evaluate(textContrast(`${dialog} dialog`)), [], `colours: ${name}`);
             if (!SHOTS) return;
             mkdirSync(SHOTS, { recursive: true });
             const { cssContentSize: size } = await page('Page.getLayoutMetrics');
             const shot = await page('Page.captureScreenshot', {
               format: 'png',
-              captureBeyondViewport: true,
-              clip: { x: 0, y: 0, width, height: Math.min(size.height, 1400), scale: 1 },
+              ...(dialog
+                ? {}
+                : {
+                    captureBeyondViewport: true,
+                    clip: { x: 0, y: 0, width, height: Math.min(size.height, 1400), scale: 1 },
+                  }),
             });
             writeFileSync(join(SHOTS, `built-${name}-${width}-${language}.png`), Buffer.from(shot.data, 'base64'));
           };
@@ -396,6 +422,55 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('nerv-job-page nerv-job-panel')`, 20000);
           await evaluate('history.back()');
           await until(`location.search === '?q=week' && ${counts} === ${JSON.stringify(W.one)}`, 20000);
+
+          // F-216-T11: New job: a project, an agent and a step or a task in words; Start starts it at once, no card.
+          await open();
+          await until(`${counts} === ${JSON.stringify(W.counts)}`, 30000);
+          const click = (/** @type {string} */ id) =>
+            evaluate(`document.querySelector('[data-testid="${id}"] button').click()`);
+          const set = (/** @type {string} */ id, /** @type {string} */ value) =>
+            evaluate(
+              `(() => { const f = document.querySelector('[data-testid="${id}"]'); const e = f.matches('textarea') ? f : f.querySelector('select, input'); e.value = ${JSON.stringify(value)}; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true })); })()`,
+            );
+          const off = `document.querySelector('[data-testid="jf-send"] button')?.disabled`;
+          const note = text('[data-testid="jf-note"]');
+          await click('jf-open');
+          await until(`${off} === true`, 10000);
+          assert.deepEqual(
+            await evaluate(`[...document.querySelectorAll('[data-testid="jf-project"] option')].map((o) => o.value)`),
+            ['', 'nerv'],
+            'only the projects where a job can start',
+          );
+          await set('jf-project', 'nerv');
+          await set('jf-step', 'F-900-T05');
+          await until(`${off} === false`, 5000);
+          await check('new-job-step', 'nerv-job-form');
+          await set('jf-agent', 'claude-sdk');
+          await evaluate(`document.querySelectorAll('nerv-job-form [role=tab]')[1].click()`);
+          await until(`${off} === true`, 5000);
+          await set('jf-task', W.task);
+          await until(`${off} === false`, 5000);
+          await check('new-job-task', 'nerv-job-form');
+          const before = pressed.length;
+          await evaluate(
+            `(() => { const b = document.querySelector('[data-testid="jf-send"] button'); b.click(); b.click(); })()`,
+          );
+          await until(`${note} === ${JSON.stringify(W.starting)} && ${off} === true`, 10000);
+          assert.equal(pressed.length, before + 1, 'a double press is sent once');
+          const [first, from, ask] = pressed.at(-1);
+          assert.equal(from, 'dashboard');
+          assert.equal(ask.start.task, W.task);
+          assert.deepEqual([ask.start.repoId, ask.start.agent], ['nerv', 'claude-sdk']);
+          answer({ sortieId: 's', failure: explainActionFailure('NERV is draining for an update') });
+          await until(`${note} === ${JSON.stringify(W.draining)}`, 10000);
+          await check('new-job-refused', 'nerv-job-form');
+          await click('jf-send');
+          await until(`${note} === ${JSON.stringify(W.starting)}`, 10000);
+          assert.notEqual(pressed.at(-1)[0], first, 'a new press after an answer');
+          answer({ sortieId: 's', started: running });
+          await until(`location.pathname === '/coding/jobs/${running}'`, 10000);
+          await evaluate('history.back()');
+          await until(`${counts} === ${JSON.stringify(W.counts)}`, 20000);
         }
         // /coding keeps the running job and the last few, and leads here.
         await evaluate(`document.querySelector('nerv-jobs-list .head a').click()`);
