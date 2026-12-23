@@ -12,6 +12,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -693,6 +694,42 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     }
   });
 
+  it('copies only the shared part that a split index names', async () => {
+    const p = project();
+    git(p.lane, 'update-index', '--split-index');
+    // Another one, left from before, that is larger than NERV reads.
+    const old = join(p.repo, '.git', 'worktrees', 'lane', `sharedindex.${'a'.repeat(40)}`);
+    writeFileSync(old, '');
+    truncateSync(old, 65 * 1024 * 1024);
+    writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(states(r.files), ['modified index.ts']);
+  });
+
+  it(
+    'lists a file it was told not to look at, whose name is not UTF-8, as not compared',
+    { skip: windows },
+    async () => {
+      const p = project();
+      const name = Buffer.from([0x63, 0xe9, 0x2e, 0x74, 0x78, 0x74, 0]); // "cé.txt" in Latin-1
+      const blob = git(p.repo, 'rev-parse', 'main:index.ts');
+      const feed = (args: string[], input: Buffer) =>
+        execFileSync('git', ['-C', p.lane, 'update-index', ...args], { input });
+      feed(['-z', '--index-info'], Buffer.concat([Buffer.from(`100644 ${blob}\t`), name]));
+      git(p.lane, 'commit', '-qm', 'a name of another encoding');
+      feed(['--skip-worktree', '-z', '--stdin'], name);
+      writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+      const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+      assert.deepEqual(
+        r.files.map((f) => [f.path, f.state, f.missing]),
+        [
+          ['c\uFFFD.txt', 'modified', 'name'],
+          ['index.ts', 'modified', undefined],
+        ],
+      );
+    },
+  );
+
   it('follows no graft: the common commit is the one that the commits name', async () => {
     const p = project();
     const main = git(p.repo, 'rev-parse', 'main');
@@ -747,10 +784,10 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     const asked = await compareVersions(p.allowed, ask('main', `branch:fix-${token()}`));
     assert.ok(!JSON.stringify(asked).includes('gh' + 'p_'));
 
-    // No disk holds such a name, a commit does.
+    // No disk holds such names, a commit does. The second is longer than a path can be.
     const blob = git(p.repo, 'rev-parse', 'main:index.ts');
     const list = join(p.root, 'tree');
-    writeFileSync(list, `100644 blob ${blob}\t${'n'.repeat(200_000)}\0`);
+    writeFileSync(list, [3000, 200_000].map((n) => `100644 blob ${blob}\t${'n'.repeat(n)}\0`).join(''));
     const tree = execFileSync('git', ['-C', p.repo, 'mktree', '-z'], {
       input: readFileSync(list),
       encoding: 'utf8',
@@ -759,10 +796,19 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     const request = ask('main', 'branch:long');
     const r = await compareVersions(p.allowed, request);
     const n = r.files.findIndex((f) => f.path.startsWith('nnn'));
-    assert.equal(r.files[n]!.path, 'n'.repeat(1000) + '…');
+    const cut = 'n'.repeat(1000) + '…';
+    assert.deepEqual(
+      r.files.slice(n, n + 2).map((f) => [f.path, f.missing]),
+      [
+        [cut, undefined],
+        [cut, 'name'],
+      ],
+    );
     assert.ok(JSON.stringify(r).length < 10_000);
     const file = await compareFile(p.allowed, { ...request, list: r.list, n });
     assert.equal(text(file.after), 'one\ntwo\nthree\n', 'it opens all the same');
+    const longest = await compareFile(p.allowed, { ...request, list: r.list, n: n + 1 });
+    assert.deepEqual([longest.before, longest.after], [{ missing: 'absent' }, { missing: 'name', size: 14 }]);
   });
 
   it('asks no other machine for an object that is missing', async () => {
