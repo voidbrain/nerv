@@ -198,15 +198,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: 'about:blank' });
           // The service has eight places to follow a job; with all of them taken the panel says that it cannot read.
           const taken = new AbortController();
+          // Kept: Node closes the connection of an answer nobody holds, and its place would be free.
+          const held = [];
           if (width === 1440)
             for (let i = 0; i < 8; i++)
-              await fetch(`${origin}/api/coding/jobs/${running}/output`, {
-                headers: { authorization: 'Bearer ' + token },
-                signal: taken.signal,
-              });
+              held.push(
+                await fetch(`${origin}/api/coding/jobs/${running}/output`, {
+                  headers: { authorization: 'Bearer ' + token },
+                  signal: taken.signal,
+                }),
+              );
           await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
           if (width === 1440) {
             await until(`${text(li(running) + ' [data-testid="cj-refused"]')} === ${JSON.stringify(W.refused)}`, 60000);
+            assert.equal(held.filter((r) => r.ok).length, 8);
             taken.abort();
             await until(`!document.querySelector('${li(running)} [data-testid="cj-refused"]')`, 15000);
           }
