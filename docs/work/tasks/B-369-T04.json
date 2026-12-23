@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-369-T04",
+  "parent": "B-369",
+  "title": "Spread the browser tests so no group passes about 100 s on a slow runner",
+  "goal": "A slow runner or one more test no longer fails a pull request on a browser group's time",
+  "status": "implemented",
+  "acceptance": [
+    "Evidence, 2026-12-23: train #2572 (job 158919108910) failed because group I took 167 s of 150 s with every test passed, after train #2560 failed on J (164 s). On the slowest runs of that day groups A to I and K to N took 114 to 167 s",
+    "Six more groups (P and V to Z) in the same three CI jobs; 34 files moved, and the phone line test left test/workshop-river-queue-feedback.browser.mjs for a file of its own. By each file's slowest time that day, with what #2550, #2549, #2469, #2543 and #2545 add, no group passes 104 s. The limit stays; main's 453 tests still run once each",
+    "minimumTests is the real number of tests in every group touched; the evaluation says when a group took over 80% of the limit",
+    "Still to see: the groups' times in CI on a slow runner"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "evals/suite.json",
+    "evals/gauntlet/system-v1.json",
+    "evals/gauntlet/runners.json",
+    ".github/workflows/ci.yml",
+    "tools/evaluate.mjs",
+    "test/workshop-river-queue-phone.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2576,
+      "note": "implements the step"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
