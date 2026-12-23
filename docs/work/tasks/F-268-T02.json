@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "Measure what past coding jobs used, by runner and model",
   "goal": "The limit per job stops runaways and not normal work",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Counts, median, 90th and 95th percentile and maximum of cost, tokens and minutes per runner and model, from a read-only read that prints no job text; the number of jobs that today's 2 dollar limit already cut is counted apart, because those jobs would have used more",
     "The coordinator gets the numbers and a proposed limit; if 3 is too low for normal claude jobs, that is said"
@@ -31,8 +31,19 @@
     "agentHours": 0.5
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2511,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "Read-only from the kept job lines (list price in dollars, median / 90th / 95th / most; longest job): queue claude sonnet 125 jobs, 0.42 / 0.87 / 1.06 / 1.44, 31 min; queue claude default model 47 jobs, 0.58 / 1.50 / 1.81 / 1.91, 18 min; queue claude-sdk 321 jobs, 0.23 / 0.66 / 0.87 / 1.74, 30 min; other claude-sdk 82 jobs, 0.28 / 0.49 / 0.77 / 0.91, 5 reached a limit. Codex (12 jobs) and opencode-local (2) kept no cost. The subscription claude jobs ran with a 2 dollar limit, and a job stopped by it left no cost (B-582), so those cannot be counted. The coordinator chose 3 dollars for every claude job, one number (apiCredit.jobUsd)."
+    }
   ]
 }

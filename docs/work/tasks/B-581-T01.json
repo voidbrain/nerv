@@ -4,7 +4,7 @@
   "parent": "B-581",
   "title": "Failing tests first, then a busy or late answer is tried again by itself",
   "goal": "Failing tests first, then a busy or late answer is tried again by itself",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2511,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

@@ -50,6 +50,8 @@ export interface CodingJobAgentOutput {
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it, as the runner's result says; never read from the agent's words. */
+  reachedLimit?: true;
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
@@ -105,6 +107,8 @@ export interface CodingJobResult {
     usage?: AgentUsage[];
   };
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it: failed, its work kept on its branch. */
+  reachedLimit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
 }
@@ -1609,9 +1613,9 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
  * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
  * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
-function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+function keepWork(worktreePath: string, branch: string, why: 'timed out' | 'failed' | 'reached its limit'): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
-  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  const message = `WIP: job ${why}`;
   try {
     const commit = commitOnJobTip(worktreePath, message, (add) => add('-A'));
     return commit
@@ -1916,6 +1920,20 @@ export async function runCodingJobInWorktree(
         spend,
       };
     }
+    if (out.reachedLimit)
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary: summarizeWorktreeDiff(worktreePath),
+        testResult: {
+          passed: false,
+          summary: `${out.testSummary}${note} ${keepWork(worktreePath, branch, 'reached its limit')}`,
+        },
+        spend,
+        reachedLimit: true,
+      };
     return {
       status: out.notStarted ? 'not_started' : 'completed',
       repoId: repo.id,
@@ -1950,7 +1968,7 @@ export async function runCodingJobInWorktree(
         passed: false,
         summary: commitsRefused
           ? `${why}.`
-          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why) ? 'timed out' : 'failed')}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
