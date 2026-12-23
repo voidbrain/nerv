@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-273-T10",
+  "parent": "F-273",
+  "title": "Ridiculous: every subscription to 100%, at most 20 dollars of paid API in any 24 hours, and an end by itself",
+  "goal": "The job gets done, and the level cannot be forgotten on",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, with a test clock: it ends after 24 hours or when the job it was set for is done, whichever is first, and the level before returns, also after a restart and after the Mac slept; a clock set back does not make it longer",
+    "It goes past 90% on every allowed subscription, then to paid API tokens: at most 20 dollars in any rolling 24 hours, over all providers, the normal 5 dollars included. Tested over midnight, with the level set twice in a row, and with 5 dollars already spent; subscription use is not counted",
+    "At the limit no new paid job starts; a running one goes on to its own job limit. What running jobs may still use is reserved beforehand, so the total never passes 20: tested with 6 queues starting together",
+    "A session writes the note of F-272-T03 at 90% and goes on; a subscription that cuts off at 100% loses only its running step, which another agent takes from the branch",
+    "At most 6 queues; no card about limits while it lasts, one message when it ends with what it used; every other question (printing, deleting, publishing) still comes, and extra use or credit is never bought"
+  ],
+  "dependsOn": [
+    "F-273-T09"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/queue-supervisor.ts",
+    "src/claude-sdk-runner.ts",
+    "src/config.ts",
+    "test/usage-level-ridiculous.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
