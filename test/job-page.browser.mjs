@@ -18,6 +18,8 @@ import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
+/** What the failed job was started with. */
+const WORDS = 'Show the week number beside each Monday in the calendar. The print view stays as it is.';
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SHOTS = process.env.JOB_PAGE_SHOTS;
 const DONE = 'Reminders are listed by due day, the soonest first; those with no day come last. A test covers both.';
@@ -185,7 +187,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         reviewDecision: '',
         statusCheckRollup: [],
       });
-      const sdk = { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: 'p' };
+      const sdk = { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: WORDS };
       const failed = jobs.start(
         /** @type {any} */ ({ ...sdk, stepId: 'F-901-T04', onBehalfOf: 'queue 2' }),
         sortie,
@@ -301,6 +303,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(bad.slice(0, 3), W.failedFacts);
           assert.deepEqual(bad.slice(4), [W.failedCost, W.queue]);
           assert.deepEqual(await evaluate(offers), W.offers);
+          // Whoever wrote the job's words: the owner reads all of them beside the press that starts it.
+          assert.equal(await evaluate(text('[data-testid="jg-retry-text"]')), WORDS);
           await check('job-page-failed');
           await evaluate(`document.querySelector('[data-testid="jg-ask"] button').click()`);
           await until(`document.activeElement?.matches('[data-testid="cj-change-text"]')`, 5000);

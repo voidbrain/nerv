@@ -2,6 +2,7 @@
 // restart, and one row a run for the history. Across the runner, the store and the HTTP API; every secret is invented.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -467,6 +468,17 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     const again = { repoId: 'sample', agent: 'claude', model: 'opus', stepId: 'F-001-T01', prompt: 'Sort the list.' };
     assert.deepEqual((await one(s.store, failed)).retry, again);
     assert.ok(!(await runsOf(s.store)).runs.some((r) => r.retry), 'not in the list');
+    // The page shows the whole text a press sends: with the note the step has now.
+    s.store.stepNotes().save({ ref: 'sample:F-001-T01', text: 'By name first.' });
+    const noted = (await one(s.store, failed)).retry!;
+    assert.match(noted.prompt, /^Sort the list\.\n\nThe owner's note on this step \(.*\): By name first\.$/);
+    const sent = await s.store.pressJob({ press: randomUUID(), from: 'dashboard', again: failed });
+    const { args } = s.store.db.prepare('SELECT args FROM actions WHERE sortie_id=?').get(sent.sortieId) as {
+      args: string;
+    };
+    assert.deepEqual(JSON.parse(args), noted);
+    await s.store.codingJobs!.settled(sent.started!);
+    s.store.stepNotes().drop('sample:F-001-T01');
     // A run that was asked for changes tries the whole job again, not the change alone.
     const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
     const { runId } = s.store.codingJobs!.followUp({ jobId: failed, prompt: 'Only the names.' }, sortie);

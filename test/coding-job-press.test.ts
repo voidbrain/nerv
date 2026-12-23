@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,6 +149,53 @@ it('the daily API-credit limit refuses in the form, before anything starts', pos
   assert.match(full.failure!.en.reason, /limit for API credit today/);
   assert.match(full.failure!.it.reason, /limite di credito API di oggi/);
   assert.deepEqual(store.codingJobs!.list(), []);
+});
+
+it('a stop between the press and the start leaves nothing open, and the owner is told once', posix, async (t) => {
+  const { store, asked } = storeWith(t);
+  const stopped = join(store.home!, 'stopped.db');
+  // Another reader sees the whole press at once: never an open request without its decision.
+  const reader = new DatabaseSync(databasePath(store.home!), { readOnly: true });
+  t.after(() => reader.close());
+  const seen = () => reader.prepare("SELECT count(*) AS n FROM sorties WHERE source='owner-press'").get()!.n;
+  const { decide, authorize } = store.ledger;
+  store.ledger.decide = (...args) => {
+    assert.equal(seen(), 0);
+    return decide.apply(store.ledger, args);
+  };
+  store.ledger.authorize = (...args) => {
+    assert.equal(seen(), 1);
+    store.db.prepare('VACUUM INTO ?').run(stopped);
+    return authorize.apply(store.ledger, args);
+  };
+  const ask = {
+    press: randomUUID(),
+    from: 'dashboard' as const,
+    start: { repoId: 'alpha', agent: 'claude' as const, stepId: 'F-001-T02' },
+  };
+  await store.pressJob(ask);
+  assert.equal(asked.length, 1);
+
+  const after = new Store(stopped, undefined, { home: store.home! });
+  t.after(() => after.close());
+  after.closeUnrunApprovals();
+  after.closeUnrunApprovals();
+  const open = after.db.prepare("SELECT count(*) AS n FROM sorties WHERE status='open'").get()!.n;
+  assert.equal(open, 0);
+  assert.equal(after.inboxPage().items.filter((i) => i.kind === 'brief').length, 1);
+  const again = await after.pressJob(ask);
+  assert.equal(again.started, undefined, 'the same press never starts it later');
+  assert.ok(again.failure);
+});
+
+it('a refusal keeps no secret in the ledger', posix, async (t) => {
+  const { store, says } = storeWith(t);
+  const secret = 'ghp_inventedINVENTED0123456789ABCD';
+  says.refuses = new Error(`The agent said ${secret}.`);
+  const { sortieId } = await store.pressJob({ press: randomUUID(), from: 'dashboard', again: 'failed-1' });
+  const kept = store.ledger.events(sortieId).find((e) => e.kind === 'owner.press_refused')!;
+  assert.match(JSON.stringify(kept.payload), /The agent said/);
+  assert.ok(!JSON.stringify(kept.payload).includes(secret));
 });
 
 it('what Misato, a queue or another base proposes still makes a card, and no tool is a press', posix, async (t) => {
