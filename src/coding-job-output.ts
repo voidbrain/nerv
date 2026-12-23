@@ -203,6 +203,9 @@ const isLong = (text: string): boolean => text.length >= 40 && mixed(text);
 /** What a line is made of when it holds nothing but a key's lines; `short`: it ends with a key's last line. */
 function keyLine(line: string): { long: boolean; short: boolean; mixed: boolean } | undefined {
   const found = { long: false, short: false, mixed: false };
+  // A command and what follows it are words apart too: only a key's whole lines stand beside each other.
+  const words = line.split(/\s+/).filter((word) => /[A-Za-z0-9]/.test(word));
+  if (words.slice(0, -1).some((word) => word.length < 60 && !word.endsWith(','))) return undefined;
   for (const token of line.split(KEY_SPLIT)) {
     if (!/[A-Za-z0-9]/.test(token)) continue;
     const bare = token.replace(KEY_LEAD, '');
@@ -285,8 +288,10 @@ function secretSpans(text: string): [from: number, to: number][] {
     const from = at + begin.index + begin[0].length;
     const end = ends && KEY_END.exec(text.slice(from));
     if (!end) ends = false;
-    at = end ? from + end.index : from;
-    spans.push(...keySpans(text, from, end ? at : text.length, !end));
+    // With no last line only up to the next first one, so no line is read twice.
+    const next = end || KEY_FIRST.exec(text.slice(from));
+    at = next ? from + next.index : text.length;
+    spans.push(...keySpans(text, from, at, !end));
   }
   let at = 0;
   let run: [number, number][] = [];
