@@ -9,6 +9,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { escapeSbString } from './eva-runner.ts';
 
 const SANDBOX = '/usr/bin/sandbox-exec';
 
@@ -21,26 +22,27 @@ export interface GuardPlaces {
   primaries: readonly string[];
 }
 
-/** A path as the profile's string; one that could end the string is refused, so it cannot add a rule. */
-function quoted(path: string): string {
-  if (/["\\\p{Cc}]/u.test(path)) throw new Error('A protected folder has a name the guard cannot hold.');
-  return `"${path}"`;
-}
+/** A path as the profile's string: whatever its name, it cannot end the string and add a rule. */
+const quoted = (path: string): string => `"${escapeSbString(path)}"`;
 const real = (path: string): string => (existsSync(path) ? realpathSync(path) : path);
 
 /**
  * What a commit, a branch, a worktree and a fetch write in the repository's `.git`. Not the config, the hooks, the index
- * and HEAD of the primary checkout, nor its `main`. `packed-refs` has to be here, so a program that edits that file by
- * hand can still move `main`: `mainMoved` looks for it afterwards.
+ * and HEAD of the primary checkout, nor its `main`, also not by a prepared folder in the place of `refs/heads`.
+ * `packed-refs` has to be here, so a program that edits that file by hand can still move `main`: `mainMoved` looks for
+ * it afterwards.
  */
 const gitWrites = (repo: string): string => {
   const git = join(repo, '.git');
-  const folders = ['objects', 'refs', 'logs', 'worktrees'].map((x) => `(subpath ${quoted(join(git, x))})`);
+  const folders = ['objects', 'refs', 'logs', 'worktrees'].map((x) => join(git, x));
+  const inside = folders.map((p) => `(subpath ${quoted(p)})`);
+  const whole = [...folders, join(git, 'refs/heads')].map((p) => `(literal ${quoted(p)})`);
   const files = ['packed-refs', 'packed-refs.lock', 'packed-refs.new'].map((x) => `(literal ${quoted(join(git, x))})`);
   const main = ['main', 'main.lock'].map((x) => `(literal ${quoted(join(git, 'refs/heads', x))})`);
   return [
-    `(allow file-write* ${[...folders, ...files].join(' ')})`,
+    `(allow file-write* ${[...inside, ...files].join(' ')})`,
     `(deny file-write* ${main.join(' ')})`,
+    `(deny file-write-unlink ${whole.join(' ')})`,
     ...pointers(git),
   ].join('\n');
 };
@@ -81,7 +83,14 @@ function above(path: string): string[] {
   return out;
 }
 
-const refusals = ({ installs, data, primaries }: GuardPlaces): string[] => {
+/**
+ * Nothing outside the terminal gets a signal from it: SIGUSR1 makes a Node process, NERV's service too, open its
+ * debugger, and whoever connects there runs code outside this guard.
+ */
+const NO_SIGNALS = ['(deny signal)', '(allow signal (target same-sandbox))'];
+
+/** What every profile refuses; of the primary checkouts, those in `open` get the git writes their worktrees need. */
+const refusals = ({ installs, data, primaries }: GuardPlaces, open: readonly string[] = primaries): string[] => {
   const kept = [...new Set([...installs, data, ...primaries])];
   const parents = [...new Set(kept.flatMap(above))];
   return [
@@ -89,12 +98,13 @@ const refusals = ({ installs, data, primaries }: GuardPlaces): string[] => {
     `(deny file-read-data (subpath ${quoted(data)}))`,
     `(deny file-write-unlink ${parents.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
     // An install that is also a primary checkout stays closed as a whole.
-    ...primaries.filter((p) => !installs.includes(p)).map(gitWrites),
+    ...open.filter((p) => !installs.includes(p)).map(gitWrites),
+    ...NO_SIGNALS,
   ];
 };
 
 /** The profile of an ordinary terminal: everything a shell may do, except writing to the protected places. */
-export const guardProfile = (places: GuardPlaces): string =>
+const guardProfile = (places: GuardPlaces): string =>
   ['(version 1)', '(allow default)', ...refusals(places)].join('\n');
 
 /**
@@ -102,7 +112,7 @@ export const guardProfile = (places: GuardPlaces): string =>
  * macOS refuses one sandbox inside another, so this one lets it write only in the chosen worktree, that repository's git
  * data, Codex's own folder and the temporary folders.
  */
-export function codexProfile(places: GuardPlaces, worktree: string, repo: string, codexHome: string): string {
+function codexProfile(places: GuardPlaces, worktree: string, repo: string, codexHome: string): string {
   const temporary = [tmpdir(), '/private/tmp', '/private/var/tmp'].map(real);
   const open = [worktree, codexHome, ...temporary].map((p) => `(subpath ${quoted(real(p))})`);
   const devices = '(literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/ttys[0-9]+$")';
@@ -111,8 +121,7 @@ export function codexProfile(places: GuardPlaces, worktree: string, repo: string
     '(allow default)',
     '(deny file-write*)',
     `(allow file-write* ${open.join(' ')} ${devices})`,
-    ...refusals(places),
-    gitWrites(repo),
+    ...refusals(places, [repo]),
   ].join('\n');
 }
 

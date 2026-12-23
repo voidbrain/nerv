@@ -225,6 +225,13 @@ export class Terminals {
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
+    const env = terminalEnv(this.deps.env ?? process.env);
+    let command: string[];
+    try {
+      command = guard([loginShell(env), '-l']);
+    } catch {
+      throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
+    }
     const id = randomUUID();
     let opened!: Entry['opened'];
     const running = new Promise<void>((done, fail) => (opened = { done, fail }));
@@ -260,12 +267,11 @@ export class Terminals {
       throw new TerminalRefused(503, 'NERV is stopping.');
     }
     this.host ??= this.deps.startHost((e) => this.heard(e));
-    const env = terminalEnv(this.deps.env ?? process.env);
     this.host.send({
       type: 'open',
       id,
       cwd: place.path,
-      command: guard([loginShell(env), '-l']),
+      command,
       env,
       cols: cols as number,
       rows: rows as number,
