@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-439",
-  "kind": "bug",
-  "title": "The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit",
-  "priority": "P1",
-  "opened": "2026-12-17",
-  "reviewed": "2026-12-17"
-}
