@@ -19,6 +19,7 @@ import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts'
 import { pressFailure } from './action-failure.ts';
 import type { JobPress, JobPressed } from './job-press.ts';
 import {
+  OutcomeUnknown,
   builtinTools,
   CONTENT_TRUST,
   ERROR_FROM_GITHUB,
@@ -185,6 +186,8 @@ export class StoreSorties {
   private settledOnce = false;
   /** B-552: the worker jobs whose approved action runs in this process now. */
   private readonly runningLeases = new Set<string>();
+  /** B-436-T03: the approved actions that run, or wait to, in this process now. */
+  private readonly runningActions = new Set<string>();
 
   constructor(host: StoreSortiesHost) {
     this.host = host;
@@ -613,7 +616,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const log = (what: string, e: unknown) =>
       console.error(`${tool} in ${sortieId}: ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
+      this.runningActions.delete(actionId);
+      if (this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -1125,7 +1131,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     const execT0 = performance.now();
-    const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
+    const failed = (e: unknown): RunOutcome => ({
+      error: e instanceof Error ? e.message : 'Executor failed.',
+      ...(e instanceof OutcomeUnknown ? { unknown: true } : {}),
+    });
     let raw: unknown;
     try {
       raw = execute(this.host.store, tool, args, {
@@ -1135,6 +1144,20 @@ export class StoreSorties {
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
+        line: {
+          wait: (ms) => this.host.ledger.waitInLine(actionId, ms),
+          leave: () =>
+            !this.host.store.stopping() &&
+            this.host.store.queueGrantHolds(approvalId) &&
+            this.host.ledger.leaveLine(actionId),
+          late: (outcome) => {
+            try {
+              this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
+            } catch (e) {
+              console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
+            }
+          },
+        },
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -1144,12 +1167,10 @@ export class StoreSorties {
     if (raw instanceof Promise) {
       const bound = this.host.store.executorTimeoutMs ?? lateExecutorMs(tool);
       let timer: NodeJS.Timeout | undefined;
-      let timedOut = false;
       const late = new Promise<never>((_, fail) => {
         timer = setTimeout(() => {
-          timedOut = true;
           fail(
-            new Error(
+            new OutcomeUnknown(
               `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
             ),
           );
@@ -1158,7 +1179,7 @@ export class StoreSorties {
       return Promise.race([raw, late])
         .then(
           (result: unknown) => this.ran(sortieId, actionId, tool, { result }, execT0, deferRemote),
-          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote, timedOut),
+          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote),
         )
         .finally(() => clearTimeout(timer));
     }
@@ -1173,8 +1194,9 @@ export class StoreSorties {
     ranOutcome: RunOutcome,
     execT0: number,
     deferRemote: boolean,
-    timedOut = false,
   ): RunOutcome {
+    if (this.host.store.leftToNextStart(actionId)) return ranOutcome;
+    if (this.host.ledger.waits(actionId)) this.host.ledger.dropFromLine(actionId);
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
     // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
@@ -1189,7 +1211,8 @@ export class StoreSorties {
     // B-413-T02: and so does its error (a server message, the page's control names, a window title).
     if (outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
-    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-436-T03: its sortie may have closed meanwhile (stopped, or its time was over).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.taintLate(sortieId, 'tool:' + tool);
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
     if ('result' in outcome && judge) {
@@ -1236,8 +1259,7 @@ export class StoreSorties {
       // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
       outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
     }
-    const recorded = 'error' in outcome && timedOut ? { ...outcome, unknown: true as const } : outcome;
-    this.host.ledger.finished(sortieId, actionId, tool, recorded, new Date(), durationMs);
+    this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
   }
 
@@ -1358,8 +1380,23 @@ export class StoreSorties {
           });
         }
       });
+    if (!this.settledOnce)
+      // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
+      for (const { sortieId, actionId, tool } of this.host.ledger.running())
+        if (!this.runningActions.has(actionId))
+          transaction(this.host.db, () => {
+            this.host.ledger.finished(
+              sortieId,
+              actionId,
+              tool,
+              { error: effectUnknown(tool, this.language()), unknown: true },
+              now,
+            );
+            this.host.store.tellCutOffGrantPush(actionId);
+          });
     if (n || !this.settledOnce) {
       this.settledOnce = true;
+      const busy = this.host.ledger.busySorties();
       const stuck = this.host.db
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
@@ -1371,6 +1408,7 @@ export class StoreSorties {
         // B-536-T02: a request whose approved action has not run stays open until the owner is told, by the main base.
         .all(OWNER_SOURCE, this.host.store.unrunSettled() ? 1 : 0) as { id: string; source: string }[];
       for (const s of stuck) {
+        if (busy.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
         this.host.ledger.close(s.id, s.source === OWNER_SOURCE && !ran ? 'failed' : 'done', now);

@@ -66,6 +66,7 @@ import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
 import { stepLandings } from './step-landing.ts';
+import { gateCallTimeoutMs } from './executors.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -627,6 +628,9 @@ export function makeServer(
           ('useSuggestedFix' in b && typeof b.useSuggestedFix !== 'boolean')
         )
           throw new Error('Decision must be approve, reject or edit.');
+        // B-436-T03: an approved push and its PR answer after minutes; the idle limit would close this connection first.
+        req.setTimeout(gateCallTimeoutMs(undefined)! + 5000);
+        res.once('finish', () => req.socket.setTimeout(15000));
         // F-066-T02: the admin token is the API client; a dashboard session is the dashboard.
         const decided = await store.decide(
           path.split('/').at(-1)!,
