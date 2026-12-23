@@ -651,7 +651,8 @@ export class Ledger {
       | 'kaji.answered'
       | 'misato.print-route'
       | 'owner.press'
-      | 'owner.press_refused',
+      | 'owner.press_refused'
+      | 'terminal.closed',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }

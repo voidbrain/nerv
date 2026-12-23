@@ -176,6 +176,7 @@ const WORDS = {
       'ttl': 'expiry',
       'owner-words': 'your own words in chat, without a card',
       'owner-press': 'your own press on the page, without a card',
+      'owner-click': 'your click on the dashboard, without a card',
     } as Record<string, string>,
   },
   it: {
@@ -209,6 +210,7 @@ const WORDS = {
       'ttl': 'scadenza',
       'owner-words': 'le tue parole in chat, senza card',
       'owner-press': 'il tuo tocco sulla pagina, senza card',
+      'owner-click': 'il tuo clic sulla dashboard, senza card',
     } as Record<string, string>,
   },
 };

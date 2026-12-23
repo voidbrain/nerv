@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-174-T30",
+  "parent": "F-174",
+  "title": "Check a real Codex conversation in the window of the Codex button",
+  "goal": "Check a real Codex conversation in the window of the Codex button",
+  "status": "planned",
+  "acceptance": [
+    "After 27 December 12:59, when the Codex plan has credit again: on a throwaway repository, Codex edits a file, runs a command and commits in the guarded window, and a write outside the chosen folder is refused. Until then only its commands were tried, through its app server without a model (2026-12-22)"
+  ],
+  "dependsOn": [
+    "F-174-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

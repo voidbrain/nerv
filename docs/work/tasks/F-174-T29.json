@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-174-T29",
+  "parent": "F-174",
+  "title": "The guard: no terminal can write to NERV's own folders or the primary checkouts",
+  "goal": "The guard: no terminal can write to NERV's own folders or the primary checkouts",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"3 y\" (a sandbox that refuses writes in ~/.nerv-app and the primary checkouts). It covers every terminal, also one opened in the home folder: until this step is done F-174-T02 refuses every terminal, so nothing goes live without it",
+    "With the guard in place ~/.nerv-app and the primary checkouts are offered in the folder list, marked read-only and never the default",
+    "A failing test first per refused place: a file of the install folder, a file, a hook, the git config, the index and the branch main of a primary checkout; and what must still work from a worktree: commit, new branch, new worktree, fetch. A base without the macOS sandbox keeps its terminals off with the reason",
+    "Owner 2026-12-22 in chat: \"1a\" to the Codex question: the window of the Codex button starts with Codex's own sandbox off, inside a tighter guard that lets it write only in the chosen folder, that repository's git data, Codex's own folder and the temporary folder; they were told that Codex's network block for its commands is lost. Only that window: NERV refuses to start it without the guard, with a test for that and a failing test per refused place",
+    "Known gap, tried in a throwaway repository: .git/packed-refs must stay writable, so a program that edits it by hand can move main of a primary checkout. Tried here: after each terminal ends, compare main with what it was and warn the owner when it moved",
+    "Coordinator 2026-12-23, from the security review of F-174-T02: a paired phone may type, so a terminal neither reads nor writes NERV's data folder (~/.nerv: tokens, keys, conversations). nerv commands do not work in these terminals",
+    "Said in the page and the design: it stops mistakes, it is not a wall against a program that asks another app to write; git pull in a primary checkout and changes to ~/.nerv-app are refused in these terminals. Security review",
+    "Seen 2026-12-23: inside any macOS sandbox `sudo`, `ps` and `top` do not start (\"Operation not permitted\"), because they run with raised rights. The page says so",
+    "Security review 2026-12-23, each with a test that failed first: `main` cannot be moved by a prepared folder in the place of `.git/refs/heads`; the Codex window writes only in its own repository's git data; a folder with an odd name is protected and closes no terminal; no signal leaves a terminal",
+    "Coordinator 2026-12-23: OpenCode's background service and Codex's second socket are closed in both profiles, for reading, writing and connecting, each with a test that failed first; the page says to start OpenCode with `opencode --standalone`. Read in OpenCode 2.1.2's program, not tried with the real one",
+    "Coordinator 2026-12-23: Claude's background service is closed too, socket and folder, with a test that failed first. Known limit, said in the page and the design: Claude's agent view and `--bg` do not work in NERV's terminals. Tried with Claude Code 2.1.357: `claude -p` answers; the window was seen up to its trust question only"
+  ],
+  "dependsOn": [
+    "F-174-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/web-terminals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2469,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
