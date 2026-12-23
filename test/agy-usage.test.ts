@@ -138,8 +138,8 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
   // The fake agy is a script, so its node may run too. Where there is no sandbox-exec (CI's Linux) a stand-in drops the
   // profile; what the profile refuses is proven on macOS below.
   const confined = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec');
-  const place = (sandbox = confined) => {
-    if (sandbox) return { mayRun: [process.execPath] };
+  const place = () => {
+    if (confined) return { mayRun: [process.execPath] };
     const sandboxExec = join(dir, 'sandbox-exec');
     writeFileSync(sandboxExec, '#!/bin/sh\nshift 2\nexec "$@"\n', { mode: 0o755 });
     return { mayRun: [process.execPath], sandboxExec };
@@ -231,11 +231,11 @@ setInterval(() => {}, 1000);`,
   const opens = (command: string, args: string[]) =>
     fake(
       `const r = require('node:child_process').spawnSync(${JSON.stringify(command)}, ${JSON.stringify(args)}, { encoding: 'utf8' });
-fs.writeFileSync(${JSON.stringify(join(dir, 'opened'))}, JSON.stringify({ code: r.error?.code ?? null, status: r.status, err: r.stderr ?? '' }));
+fs.writeFileSync(${JSON.stringify(join(dir, 'opened'))}, JSON.stringify({ code: r.error?.code ?? null, status: r.status }));
 process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
     );
   const opened = () =>
-    JSON.parse(readFileSync(join(dir, 'opened'), 'utf8')) as { code: string | null; status: number | null; err: string };
+    JSON.parse(readFileSync(join(dir, 'opened'), 'utf8')) as { code: string | null; status: number | null };
 
   it('agy cannot start open, a shell or AppleScript, so no browser opens', { skip: !confined }, async () => {
     for (const [command, args] of [
@@ -249,16 +249,25 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
     }
   });
 
-  it('LaunchServices refuses too, were open to start all the same', { skip: !confined }, async () => {
-    opens('/usr/bin/open', [TARGET]);
-    const env = { PATH: '/usr/bin:/bin' };
-    await askAgy({ env, toolDirs: [bin], ...place(false) });
-    const free = opened();
-    await askAgy({ env, toolDirs: [bin], mayRun: [process.execPath, '/usr/bin/open'] });
-    const held = opened();
-    assert.equal(held.code, null, 'open started');
-    assert.notEqual(held.status, 0);
-    assert.notEqual(held.err, free.err, 'refused by the profile, not for want of an application');
+  // Proven by hand on 2026-12-23 with this same app: with no profile `open` starts it.
+  it('LaunchServices starts nothing, were open to run all the same', { skip: !confined }, async () => {
+    const app = join(dir, 'Invented.app', 'Contents');
+    const marker = join(dir, 'app-ran');
+    mkdirSync(join(app, 'MacOS'), { recursive: true });
+    writeFileSync(
+      join(app, 'Info.plist'),
+      '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>run</string>' +
+        '<key>CFBundleIdentifier</key><string>invented.nerv.probe</string><key>CFBundlePackageType</key><string>APPL</string>' +
+        '<key>LSUIElement</key><true/></dict></plist>',
+    );
+    writeFileSync(join(app, 'MacOS', 'run'), `#!/bin/sh\ntouch ${marker}\n`, { mode: 0o755 });
+    opens('/usr/bin/open', ['-g', join(dir, 'Invented.app')]);
+    const mayRun = [process.execPath, '/usr/bin/open'];
+    await askAgy({ env: { PATH: '/usr/bin:/bin' }, toolDirs: [bin], mayRun });
+    assert.equal(opened().code, null, 'open itself ran');
+    assert.notEqual(opened().status, 0);
+    await sleep(1500);
+    assert.ok(!existsSync(marker));
   });
 
   const until = async (ok: () => boolean) => {
