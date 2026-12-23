@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 13 | 6 | 54 | 34 |
+| **This week** | 13 | 6 | 55 | 34 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 132 | 190 |
+| **Open** | 132 | 191 |
 | **Require Human 🧑** | 27 | 14 |
 
 ### Require Human 🧑
@@ -43,7 +43,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1034.75 h agent + 34 h owner across 707 open steps of 128 features and 147 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1042.75 h agent + 34 h owner across 713 open steps of 128 features and 148 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2284,7 +2284,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 5.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-555-T01 — Start NERV again after every refused end of an update that stopped it (Implemented; verification pending).
 
@@ -2299,9 +2299,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-555-t01"></a>B-555-T01 — Start NERV again after every refused end of an update that stopped it | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-555-T02](#b-555-t02) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
-| 🟡 Medium | <a id="b-555-t02"></a>B-555-T02 — Start NERV again after a failed backup, and check the disk before the stop | — | 0 h | 3 h | Implemented; verification pending | [B-555-T01](#b-555-t01) | [B-555-T03](#b-555-t03) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
+| 🟡 Medium | <a id="b-555-t02"></a>B-555-T02 — Start NERV again after a failed backup, and check the disk before the stop | — | 0 h | 3 h | Implemented; verification pending | [B-555-T01](#b-555-t01) | [B-555-T03](#b-555-t03), [B-555-T04](#b-555-t04) | updates-and-reliability | [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded |
+| 🟢 Small | <a id="b-555-t04"></a>B-555-T04 — The notice that an update left NERV off goes out also when the base's right to use the bot has run out, and says so | — | 0 h | 1 h | Implemented; verification pending | [B-555-T02](#b-555-t02) | — | updates-and-reliability | [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded |
 | 🟢 Small | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | 1 h | Planned | [B-555-T02](#b-555-t02) | — | updates-and-reliability | — |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5.5 h | 0 of 3 completed | | | | |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -2310,7 +2311,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded. — |
+| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -3120,6 +3121,97 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-538"></a>[🐞 B-538](#top)
+
+**NERV's lander gives up on a PR that needs a full test run, and asks for it again and again**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | [F-262-T01](#f-262-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-538-T02 — Say once that a PR waits to land and once how it ended, and hold both in quiet hours (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Harness B-206 (project-harness#678, approved, not landed) lets a PR whose green run was only a selection of the tests land only through a train of its own; with --one, which builds no train, the lander stops with exit 11. NERV always runs --one for one PR (github.land_pr and the queue's landings: src/lander.ts, src/queue-land.ts) and does not know exit 11, so the PR would come back as not-ready, the queue would ask for it every 10 minutes and could stay at its open-PR limit. Found 2026-12-22, before NERV takes that release. The same loop would repeat a full CI run for a green PR whose own train fails. |
+| **Reproduce** | Run test/lander-full-run.test.ts without the fix: a stub lander that exits 11 with --one leaves the PR not-ready, and a second pass of the queue asks for the same head again. |
+| **Check** | One PR asked for alone lands through the lander's own train when it needs a full run, and no other PR joins it, with today's lander and the one of project-harness#678; a green PR sent back on its head (its train failed or conflicts, exit 11) is named with the reason and not asked for again until its head changes. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-538-t02"></a>B-538-T02 — Say once that a PR waits to land and once how it ended, and hold both in quiet hours | — | 0 h | 0 h | Implemented; verification pending | — | [B-538-T03](#b-538-t03), [F-262-T01](#f-262-t01) | updates-and-reliability | [PR #2443](https://github.com/voidbrain/nerv/pull/2443) implemented |
+| 🟡 Medium | <a id="b-538-t03"></a>B-538-T03 — NERV closes a train it started itself when a restart leaves it behind | — | 0 h | 2 h | Planned | [B-538-T02](#b-538-t02) | — | updates-and-reliability | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2 h | 1 of 3 completed | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-538-t01"></a>B-538-T01 — Land one PR with --no-join, and do not ask again for one sent back on the same head | — | 0 h | Verified | [PR #2399](https://github.com/voidbrain/nerv/pull/2399) implemented |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-538.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-538-T01: [PR #2399](https://github.com/voidbrain/nerv/pull/2399) implemented; step review: Fresh-context review: CHANGES at 6a3a24d9, then APPROVE at 584805e3 (posted on #2399) · B-538-T02: [PR #2443](https://github.com/voidbrain/nerv/pull/2443) implemented; step review: Fresh-context review: CHANGES at f8419f4a and 13422bd5, each fixed with failing tests first; APPROVE at f2f7b2eb. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-553"></a>[🐞 B-553](#top)
+
+**A coding job's git logs are lost with its run, so its merged worktree is never freed**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | [B-501-T01](#b-501-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-553-T01 — Write the branch's entry and then the worktree's HEAD log when a run's commits are taken (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Since B-452-T03 a run's commits are taken into the repository without the worktree's HEAD log and without a commit entry in the branch's log. The worktree sweep reads both: a landed job looks active and without commits of its own, so its folder stays for good. |
+| **Reproduce** | Run test/job-worktree-sweep.test.ts on main before the fix: the landed job's worktree is kept. |
+| **Check** | A landed, clean and idle job worktree goes with the sweep; a dirty, used, interrupted, never committed or still open one stays. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-553-t01"></a>B-553-T01 — Write the branch's entry and then the worktree's HEAD log when a run's commits are taken | — | 0 h | 2 h | Implemented; verification pending | — | [B-501-T01](#b-501-t01) | coding-agents | [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-553.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-553-T01: [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
 
 </details>
 
@@ -7556,56 +7648,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-501"></a>[🐞 B-501](#top)
-
-**Job worktrees stay on disk after their PR merges**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees (Planned).
-
-| | |
-|---|---|
-| **Issue** | Evidence 2026-12-21 about 01:30 CET. Coding-job worktrees in ~/Projects/NERV/NERV.worktrees/job-* (and old lane worktrees) stay on disk after their PR merges. There were about 300 worktrees; 191 were clean, idle more than 6 h, used by no process and had HEAD already in origin/main, holding 19.0 GB. Free disk had fallen to 13.1 GB, under the queue supervisor's DISK_MIN_FREE_GB = 20 (src/queue-supervisor.ts, B-440-T01), so all five queues held at 'waits for disk space' for the evening. tools/worktree-sweep.mjs (dry run, also with --idle 1) removed nothing: it only drops installs and kept every worktree ('no installs: kept'); it never removes merged worktrees. The keeper removed the 191 by hand (git worktree remove --force, branches kept); free disk went 15 GB to 34 GB. Related, not duplicated: B-407 (install-deps disk guard), B-440 (disk guard), F-239 (three jobs per repo multiplies worktrees). No existing record covers job worktree cleanup (searched records 2026-12-21). |
-| **Reproduce** | Let a few coding jobs merge their PRs, then run node tools/worktree-sweep.mjs (dry run, also --idle 1): every merged, clean, idle job worktree is listed as kept and stays under NERV.worktrees/. |
-| **Check** | A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-501-t01"></a>B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees | — | 0 h | 4 h | Planned | coding-agents | [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-501.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-501-T01: [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-21 |
-| Verification | Pending |
-| Reviewed | 2026-12-21 |
-
-</details>
-
----
-
 ### <a id="b-505"></a>[🐞 B-505](#top)
 
 **River completion times count only step estimates: landing trains, the PR limit and repository locks are left out**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-505-T02 — River times: a drained or Stuck queue's wait moves its batches' times (Planned).
+💻 **→** Next: B-505-T02 — River times: a drained or Stuck queue's wait moves its batches' times (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -7617,8 +7668,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-505-t02"></a>B-505-T02 — River times: a drained or Stuck queue's wait moves its batches' times | — | 0 h | 2 h | Planned | workshop-and-planning | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 1 of 2 completed | | |
+| 🟢 Small | <a id="b-505-t02"></a>B-505-T02 — River times: a drained or Stuck queue's wait moves its batches' times | — | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #2447](https://github.com/voidbrain/nerv/pull/2447) recorded |
+| 🟡 Medium | <a id="b-505-t03"></a>B-505-T03 — The River gives no made-up day to what depends on a queue with no known end | — | 0 h | 2 h | Planned | workshop-and-planning | — |
+| 🟢 Small | <a id="b-505-t04"></a>B-505-T04 — A drained queue's open steps are not drawn in another queue's next batch while its job may still run | — | 0 h | 1 h | Planned | workshop-and-planning | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 3 h | 1 of 4 completed | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -7635,7 +7688,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-505-T01: [PR #2269](https://github.com/voidbrain/nerv/pull/2269) step recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2276](https://github.com/voidbrain/nerv/pull/2276) opened by NERV; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22. — |
+| PR / evidence | Steps: B-505-T01: [PR #2269](https://github.com/voidbrain/nerv/pull/2269) step recorded; [PR #2298](https://github.com/voidbrain/nerv/pull/2298) ready; [PR #2276](https://github.com/voidbrain/nerv/pull/2276) opened by NERV; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-505-T02: [PR #2447](https://github.com/voidbrain/nerv/pull/2447) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -7886,56 +7939,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-535-T01: [PR #2392](https://github.com/voidbrain/nerv/pull/2392) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="b-538"></a>[🐞 B-538](#top)
-
-**NERV's lander gives up on a PR that needs a full test run, and asks for it again and again**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-538-T02 — Say once that a PR waits to land and once how it ended, and hold both in quiet hours (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Harness B-206 (project-harness#678, approved, not landed) lets a PR whose green run was only a selection of the tests land only through a train of its own; with --one, which builds no train, the lander stops with exit 11. NERV always runs --one for one PR (github.land_pr and the queue's landings: src/lander.ts, src/queue-land.ts) and does not know exit 11, so the PR would come back as not-ready, the queue would ask for it every 10 minutes and could stay at its open-PR limit. Found 2026-12-22, before NERV takes that release. The same loop would repeat a full CI run for a green PR whose own train fails. |
-| **Reproduce** | Run test/lander-full-run.test.ts without the fix: a stub lander that exits 11 with --one leaves the PR not-ready, and a second pass of the queue asks for the same head again. |
-| **Check** | One PR asked for alone lands through the lander's own train when it needs a full run, and no other PR joins it, with today's lander and the one of project-harness#678; a green PR sent back on its head (its train failed or conflicts, exit 11) is named with the reason and not asked for again until its head changes. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-538-t02"></a>B-538-T02 — Say once that a PR waits to land and once how it ended, and hold both in quiet hours | — | 0 h | 0 h | Implemented; verification pending | — | [B-538-T03](#b-538-t03) | updates-and-reliability | [PR #2443](https://github.com/voidbrain/nerv/pull/2443) implemented |
-| 🟡 Medium | <a id="b-538-t03"></a>B-538-T03 — NERV closes a train it started itself when a restart leaves it behind | — | 0 h | 2 h | Planned | [B-538-T02](#b-538-t02) | — | updates-and-reliability | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2 h | 1 of 3 completed | | | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-538-t01"></a>B-538-T01 — Land one PR with --no-join, and do not ask again for one sent back on the same head | — | 0 h | Verified | [PR #2399](https://github.com/voidbrain/nerv/pull/2399) implemented |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-538.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-538-T01: [PR #2399](https://github.com/voidbrain/nerv/pull/2399) implemented; step review: Fresh-context review: CHANGES at 6a3a24d9, then APPROVE at 584805e3 (posted on #2399) · B-538-T02: [PR #2443](https://github.com/voidbrain/nerv/pull/2443) implemented; step review: Fresh-context review: CHANGES at f8419f4a and 13422bd5, each fixed with failing tests first; APPROVE at f2f7b2eb. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -8891,6 +8894,89 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-262"></a>[✨ F-262](#top)
+
+**The verification planner names its level, and records-only PRs keep skipping the heavy jobs**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | [B-538-T02](#b-538-t02), `project-harness:F-164-T01` | [B-501-T01](#b-501-t01), [F-264-T01](#f-264-t01) | 🤖 | — | — |
+
+💻 **→** Next: F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | NERV runs the planner with groups and its own docs-only step. The Harness gives the planner two levels (records, groups) on by default (project-harness F-164). Owner 2026-12-22 in chat: "on on all". |
+| **Reproduce** | .harness.json has verification.enabled true with groups and no level. |
+| **Check** | After the Harness release NERV is on the groups level by name; trains, unclear and risky changes run everything; the docs-only rule stays. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-262-t01"></a>F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs | — | 0 h | 0.5 h | Implemented; verification pending | `project-harness:F-164-T01`, [B-538-T02](#b-538-t02) | [B-501-T01](#b-501-t01), [F-264-T01](#f-264-t01) | ci-and-tests | [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-262.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-262-T01: [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-501"></a>[🐞 B-501](#top)
+
+**Job worktrees stay on disk after their PR merges**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | [F-262-T01](#f-262-t01), [B-553-T01](#b-553-t01) | — | 🤖 | — | — |
+
+💻 **→** Next: B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Evidence 2026-12-21 about 01:30 CET. Coding-job worktrees in ~/Projects/NERV/NERV.worktrees/job-* (and old lane worktrees) stay on disk after their PR merges. There were about 300 worktrees; 191 were clean, idle more than 6 h, used by no process and had HEAD already in origin/main, holding 19.0 GB. Free disk had fallen to 13.1 GB, under the queue supervisor's DISK_MIN_FREE_GB = 20 (src/queue-supervisor.ts, B-440-T01), so all five queues held at 'waits for disk space' for the evening. tools/worktree-sweep.mjs (dry run, also with --idle 1) removed nothing: it only drops installs and kept every worktree ('no installs: kept'); it never removes merged worktrees. The keeper removed the 191 by hand (git worktree remove --force, branches kept); free disk went 15 GB to 34 GB. Related, not duplicated: B-407 (install-deps disk guard), B-440 (disk guard), F-239 (three jobs per repo multiplies worktrees). No existing record covers job worktree cleanup (searched records 2026-12-21). |
+| **Reproduce** | Let a few coding jobs merge their PRs, then run node tools/worktree-sweep.mjs (dry run, also --idle 1): every merged, clean, idle job worktree is listed as kept and stays under NERV.worktrees/. |
+| **Check** | A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-501-t01"></a>B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees | — | 0 h | 4 h | Implemented; verification pending | [F-262-T01](#f-262-t01), [B-553-T01](#b-553-t01) | [B-501-T02](#b-501-t02) | coding-agents | [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟡 Medium | <a id="b-501-t02"></a>B-501-T02 — A landed job with a follow-up still waiting keeps its folder | — | 0 h | 2 h | Planned | [B-501-T01](#b-501-t01) | — | coding-agents | [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 6 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-501.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-501-T01: [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded · B-501-T02: [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
 ### <a id="f-172"></a>[✨ F-172](#top)
 
 **Red team and blue team: attack NERV's own surfaces, alert on attacks**
@@ -9341,8 +9427,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-260-t01"></a>F-260-T01 — Failing tests first: a queue starts no new step while more than 40 checks wait on GitHub | — | 0 h | 3 h | Implemented; verification pending | — | [F-260-T02](#f-260-t02) | workshop-and-planning | [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded |
+| 🟢 Small | <a id="f-260-t03"></a>F-260-T03 — Failing test first: a GitHub hold over 2 hours is said at night when a night queue should be working | — | 0 h | 0.5 h | Implemented; verification pending | [F-249-T02](#f-249-t02) | — | workshop-and-planning | [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded |
 | 🟢 Small | <a id="f-260-t02"></a>F-260-T02 — Agent check: a day with the waiting checks limit at 40, then propose keeping or changing it | — | 0 h | 1 h | Planned | [F-260-T01](#f-260-t01) | — | workshop-and-planning | — |
-| 🟢 Small | <a id="f-260-t03"></a>F-260-T03 — Failing test first: a GitHub hold over 2 hours is said at night when a night queue should be working | — | 0 h | 0.5 h | Planned | [F-249-T02](#f-249-t02) | — | workshop-and-planning | — |
 | 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 4.5 h | 0 of 3 completed | | | | |
 
 <details>
@@ -9352,7 +9438,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded. — |
+| PR / evidence | Steps: F-260-T01: [PR #2381](https://github.com/voidbrain/nerv/pull/2381) recorded · F-260-T03: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -13523,47 +13609,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-262"></a>[✨ F-262](#top)
-
-**The verification planner names its level, and records-only PRs keep skipping the heavy jobs**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | `project-harness:F-164-T01` | — | ⏳ | — | — |
-
-💻 **→** Next: F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs (Planned).
-
-| | |
-|---|---|
-| **Issue** | NERV runs the planner with groups and its own docs-only step. The Harness gives the planner two levels (records, groups) on by default (project-harness F-164). Owner 2026-12-22 in chat: "on on all". |
-| **Reproduce** | .harness.json has verification.enabled true with groups and no level. |
-| **Check** | After the Harness release NERV is on the groups level by name; trains, unclear and risky changes run everything; the docs-only rule stays. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-262-t01"></a>F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs | — | 0 h | 0.5 h | Planned | `project-harness:F-164-T01` | — | ci-and-tests | [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-262.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-262-T01: [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
 ### <a id="b-210"></a>[🐞 B-210](#top)
 
 **Graph view lines run behind the cards between their ends, so they seem to join the wrong cards**
@@ -14500,9 +14545,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | [F-262-T01](#f-262-t01), `project-harness:B-221-T01` | — | 🤖 | — | — |
 
-💻 **→** Next: F-264-T01 — ci.yml skips on main the jobs that passed on the same tree (failing workflow test first) (Planned).
+💻 **→** Next: F-264-T01 — ci.yml skips on main the jobs that passed on the same tree (failing workflow test first) (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -14512,10 +14557,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-264-t01"></a>F-264-T01 — ci.yml skips on main the jobs that passed on the same tree (failing workflow test first) | — | 0 h | 2 h | Planned | ci-and-tests | [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-264-t01"></a>F-264-T01 — ci.yml skips on main the jobs that passed on the same tree (failing workflow test first) | — | 0 h | 2 h | Implemented; verification pending | [F-262-T01](#f-262-t01) | [F-264-T02](#f-264-t02) | ci-and-tests | [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟡 Medium | <a id="f-264-t02"></a>F-264-T02 — On a push, main runs what the merged change touches | — | 0 h | 2 h | Planned | [F-264-T01](#f-264-t01), `project-harness:B-221-T01` | — | ci-and-tests | [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -14524,7 +14570,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-264-T01: [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded. — |
+| PR / evidence | Steps: F-264-T01: [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded; [PR #2412](https://github.com/voidbrain/nerv/pull/2412) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded · F-264-T02: [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
