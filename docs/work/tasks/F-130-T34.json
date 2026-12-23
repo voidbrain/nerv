@@ -4,12 +4,13 @@
   "parent": "F-130",
   "title": "Voice inside Home's chat: speak, confirm, hear the reply",
   "goal": "Speaking to NERV works from the chat, with the same confirmation as before",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat approved the drawing with Speak beside Send and Read replies aloud under it. Speak listens, shows the words for a yes before anything runs, and the reply is a line of the chat; Read replies aloud speaks it and can be stopped",
     "Hands-free cooking stays (F-083-T08): a spoken cooking-session command runs with no confirmation tap; every other request keeps it; a refused draft cannot be confirmed",
     "A failed draft, confirm or spoken reply is said in the chat; the separate push-to-talk card is removed with its code",
-    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width"
+    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width",
+    "2026-12-23, implemented on branch feat/f-130-home, in one PR with F-130-T33 (coordinator, 2026-12-23): Speak and Read replies aloud side-by-side with the drawing: docs/design/F-130/home-built-1440.png beside docs/design/F-130/home-1440.png. Tests with a fake microphone: test/home-voice.browser.mjs"
   ],
   "dependsOn": [
     "F-130-T33"
