@@ -55,7 +55,8 @@ const WORDS = {
       casper: (eva: boolean) => (eva ? 'Casper · MAGI' : 'Review'),
       direct: (eva: boolean) => (eva ? 'Ask' : 'Direct question'),
     },
-    granted: (source: string, eva?: string) => `granted · ${source}${eva ? ` · EVA-${eva}` : ''}`,
+    granted: (source: string, eva?: string, mine?: boolean) =>
+      `granted · ${source}${eva ? ` · EVA-${eva}` : ''}${mine ? ' · your server' : ''}`,
     version: (v: string) => `version ${v}`,
     suspended: 'suspended',
     regrant: 'Grant again',
@@ -84,7 +85,8 @@ const WORDS = {
       casper: (eva: boolean) => (eva ? 'Casper · MAGI' : 'Revisione'),
       direct: (eva: boolean) => (eva ? 'Domanda' : 'Domanda diretta'),
     },
-    granted: (source: string, eva?: string) => `concesso · ${source}${eva ? ` · EVA-${eva}` : ''}`,
+    granted: (source: string, eva?: string, mine?: boolean) =>
+      `concesso · ${source}${eva ? ` · EVA-${eva}` : ''}${mine ? ' · server tuo' : ''}`,
     version: (v: string) => `versione ${v}`,
     suspended: 'sospeso',
     regrant: 'Concedi di nuovo',
@@ -178,7 +180,7 @@ export function toolsView(body: unknown, language: PilotsLanguage) {
   const tools = list((body as Entry | null)?.tools);
   const row = (t: Entry): ToolRow => ({
     name: str(t.name),
-    line: w.granted(str(t.source), str(t.eva) || undefined),
+    line: w.granted(str(t.source), str(t.eva) || undefined, t.mine === true),
     detail: `${str(t.effect)} · ${w.version(String(t.version ?? '').slice(0, 12))}`,
   });
   const granted = tools.filter((t) => t.grant === 'granted').map(row);

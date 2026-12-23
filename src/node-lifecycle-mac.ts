@@ -184,7 +184,7 @@ export function macServiceAdapter(
             : 'unknown';
       else {
         // Something answered the port without OK: never stopped, as before (B-135 only names it).
-        if (answer.unanswered.outcome === 'http') runtime = 'unknown';
+        if (answer.unanswered.status) runtime = 'unknown';
         if (runtime === 'unknown') unanswered = answer.unanswered;
       }
       safe(databasePath(context.home), context.uid);

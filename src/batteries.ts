@@ -696,7 +696,7 @@ interface ParsedBatteryRegisterPhrase {
 }
 
 /** Parses Italian/English battery registration phrases such as "nuova batteria 9 blu LiPo 6S 1300 mAh" (F-008-T13). */
-function parseBatteryRegisterPhrase(text: string): ParsedBatteryRegisterPhrase | null {
+export function parseBatteryRegisterPhrase(text: string): ParsedBatteryRegisterPhrase | null {
   const trimmed = text.trim();
   const itMatch = /^(?:nuova|registra|aggiungi)\s+(?:la\s+)?batteria\s+(.+)$/i.exec(trimmed);
   const enMatch = /^(?:new|register|add)\s+battery\s+(.+)$/i.exec(trimmed);
