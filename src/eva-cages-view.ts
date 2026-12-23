@@ -12,14 +12,14 @@ export interface EvaInstanceInfo {
   sortieId?: string;
 }
 export interface EvaInstancesSnapshot {
-  machines: {
+  machines: readonly {
     machineId: string;
     machineName: string;
     self: boolean;
     online: boolean;
     reported: boolean;
     limits?: { instances: number };
-    instances: EvaInstanceInfo[];
+    instances: readonly EvaInstanceInfo[];
   }[];
 }
 export type CagesLanguage = 'en' | 'it';
