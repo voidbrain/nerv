@@ -1,8 +1,9 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { openedJobs } from '../../src/job-panel.ts';
+import { jobAbout, openedJobs } from '../../src/job-panel.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -61,6 +62,9 @@ export class CodingJobsCard {
   private readonly asked = new Set<string>();
 
   constructor() {
+    // F-250-T01: the open job is what the chat with Misato is about; of several, the one opened last.
+    const chat = inject(MisatoChat);
+    effect(() => chat.item.set(jobAbout(this.jobs().find((j) => j.jobId === this.open().at(-1)))));
     void this.readList();
     const timer = setInterval(() => void this.readList(), LIST_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

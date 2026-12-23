@@ -3,12 +3,15 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.9.1",
+  "version": "14.14.0",
   "stacks": [
     "core",
     "angular"
   ],
   "copied": {
+    "tools/passed-tree.mjs": "core/tools/passed-tree.mjs",
+    "docs/agents/verification-groups.md": "core/docs/agents/verification-groups.md",
+    "docs/agents/verification-main.md": "core/docs/agents/verification-main.md",
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
     "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
@@ -880,6 +883,7 @@
   },
   "verification": {
     "enabled": true,
+    "level": "groups",
     "workflow": "ci.yml",
     "fullJob": "full-suite",
     "days": 7,
@@ -1109,6 +1113,9 @@
     },
     "repository": "voidbrain/nerv",
     "categoryRequired": true
+  },
+  "worktreeSweep": {
+    "jobsDatabase": "~/.nerv/nerv.sqlite"
   },
   "workUsage": {
     "enabled": true,

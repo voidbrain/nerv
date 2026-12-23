@@ -1,3 +1,4 @@
+import { MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { HISTORY_LIMIT } from './history.ts';
 
@@ -444,6 +445,14 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'deliveries.unread': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 64 } },
+    },
+    additionalProperties: false,
+  },
   'deliveries.state': {
     type: 'object',
     required: ['id'],
@@ -459,7 +468,7 @@ export const methodSchemas = {
       day: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       beforeStop: { type: 'boolean' },
       inboxOnly: { type: 'boolean' },
-      level: { enum: ['important', 'info', 'debug'] },
+      level: { enum: ['urgent', 'important', 'info', 'debug'] },
     },
     additionalProperties: false,
   },
@@ -499,9 +508,20 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'approvals.hold': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, uniqueItems: true, items: { type: 'string', pattern: '^[a-f0-9-]{36}$' } },
+    },
+    additionalProperties: false,
+  },
   'approvals.pending': {
     type: 'object',
-    properties: { limit: { type: 'integer', minimum: 1, maximum: 20 } },
+    properties: {
+      limit: { type: 'integer', minimum: 1, maximum: 20 },
+      offset: { type: 'integer', minimum: 0, maximum: 10_000 },
+    },
     additionalProperties: false,
   },
   'batteries.cards': {
@@ -647,6 +667,7 @@ export const methodSchemas = {
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       text: { type: 'string', maxLength: 8000 },
       error: { type: 'string', maxLength: 1000 },
+      unknown: { type: 'boolean' },
       durationMs: { type: 'number', minimum: 0 },
     },
     additionalProperties: false,
@@ -676,6 +697,12 @@ export const methodSchemas = {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       reason: { type: 'string', minLength: 1, maxLength: 500 },
     },
+    additionalProperties: false,
+  },
+  'sorties.retry': {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
   'context.intake': {
@@ -803,7 +830,7 @@ export const methodSchemas = {
       codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
         maxItems: 80,
@@ -1094,7 +1121,7 @@ export const methodSchemas = {
       clarification: { type: 'boolean' },
       // F-155-T03: one re-ask of this step on the cloud route after a measurable local failure (Misato only).
       fallbackRoute: { enum: ['cloud'] },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },
       context: { type: 'array', maxItems: 3, items: { type: 'object' } },
@@ -1248,7 +1275,7 @@ export const methodSchemas = {
       cloudSpend,
       codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       args: { type: 'object', maxProperties: 50 },
       effect: { enum: ['read', 'write-local', 'write-external', 'irreversible', 'physical'] },
@@ -1279,6 +1306,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'models.reload': empty,
+  'models.discover': empty,
   'model.warm': empty,
   'inbox.page': {
     type: 'object',

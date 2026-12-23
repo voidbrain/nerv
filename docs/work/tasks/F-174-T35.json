@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-174-T35",
+  "parent": "F-174",
+  "title": "Owner: is a preview window for the apps of this Mac useful?",
+  "goal": "Decide whether NERV shows a running app beside its code",
+  "status": "closed",
+  "acceptance": [
+    "The owner asked on 22 December 2026, about 23:15, in chat: \"browser in nerv too (useful)?\". What follows is the coordinator's proposal in answer",
+    "The question: do you want a Preview window on the Coding page that shows an app running on this Mac, such as an app of the Apps page or the page a coding job is working on? You would see a change next to its code, without another tab",
+    "Not a general browser: many sites refuse to be shown inside another page, so it would often stay empty. For those a link opens your own browser",
+    "It needs a security design first (F-174-T36, 1.5 h agent). A yes starts only that design; you see it before anything is built. A no closes both steps",
+    "Closed 2026-12-22, owner in chat, about 23:15: \"ok\". It answered three questions of the coordinator at once: the Changes tab of a job, having this preview window designed, and five heavy jobs at a time. It is a yes to the design only (F-174-T36), not to building it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Answered by the owner in chat on 2026-12-22; owner time not measured.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

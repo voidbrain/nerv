@@ -7,7 +7,7 @@ import { CHOSEN_MODELS, OLLAMA_URL, defaultModel, detectOllama, planModels } fro
  */
 /** Writes models into config.json, keeping every other setting; validated before anything is written. */
 export function writeModels(home: string, models: Models): void {
-  const valid = validateModels(models);
+  const valid = validateModels(models, true); // planModels checked the new choice
   updateConfig(home, (current) => ({ ...current, models: valid }), {});
 }
 /** The model step of `init` (F-038): when nothing is set yet and Ollama is running, both roles start on its largest model. */

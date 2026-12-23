@@ -2,7 +2,13 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { gitCommandEnv, lendJobGitFolder, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import {
+  gitCommandEnv,
+  lendJobGitFolder,
+  NO_CODING_ON_WINDOWS,
+  toolDirs,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 
@@ -109,6 +115,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     args.push(
       // As the Agent SDK passes an empty list.
       '--setting-sources=',
+      // B-561: a prompt that starts with a slash command would start a helper with no Skill call for the hook to refuse.
+      '--disable-slash-commands',
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
@@ -174,10 +182,34 @@ const tokensIn = (u: Record<string, unknown>): number | null => {
   return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
 };
 
+/**
+ * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
+ * of those entries, in `usage`'s names; a count one entry lacks is left out (unknown). Without them, or with an entry that
+ * has no count at all, `usage` itself.
+ */
+function claudeUsage(result: Record<string, unknown>): Record<string, unknown> {
+  const names = {
+    input_tokens: 'inputTokens',
+    output_tokens: 'outputTokens',
+    cache_read_input_tokens: 'cacheReadInputTokens',
+    cache_creation_input_tokens: 'cacheCreationInputTokens',
+  };
+  const models = Object.values((result.modelUsage ?? {}) as Record<string, Record<string, unknown> | null>).map(
+    (m) => m ?? {},
+  );
+  if (!models.length || models.some((m) => Object.values(names).every((name) => count(m[name]) === null)))
+    return (result.usage ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(names)
+      .filter(([, name]) => models.every((m) => count(m[name]) !== null))
+      .map(([key, name]) => [key, models.reduce((sum, m) => sum + (m[name] as number), 0)]),
+  );
+}
+
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
     const j = JSON.parse(stdout.trim()) as Record<string, unknown>;
-    const usage = (j.usage ?? {}) as Record<string, unknown>;
+    const usage = claudeUsage(j);
     const tokens =
       num(usage.input_tokens) +
       num(usage.output_tokens) +
@@ -376,9 +408,8 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return async (worktree, prompt, signal, onOutput, onMessage) => {
-    // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-    if (platform === 'win32') throw new Error('setup: coding jobs run on macOS and Linux bases, not Windows');
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+    if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -531,4 +562,7 @@ export function createAgentRunner(
       });
     });
   };
+  // B-556: asked before the job's worktree is made, so a refused job leaves none.
+  run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);
+  return run;
 }

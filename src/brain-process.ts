@@ -1,3 +1,6 @@
+import { fetchClaudeModels, readModelLists } from './model-discovery.ts';
+import { underTestRunner } from './slicer.ts';
+import { provideModelLists } from './runner-models.ts';
 import { parseCodingJobRequest } from './coding-job-start.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,6 +72,11 @@ import { ThinkingRegistry, type ThinkingStart } from './thinking.ts';
 // Execution boundary: model routes, the Casper seat and Misato's planning step. It plans and reviews; it never executes a tool.
 // The data home arrives as argv; the cloud key is read here from its private file, never passed in env or argv.
 const home = process.argv[2];
+// F-259-T03: under the test runner only, a fake Models API's address.
+const modelsApi = underTestRunner()
+  ? process.argv.find((arg) => arg.startsWith('--models-api='))?.slice('--models-api='.length)
+  : undefined;
+if (home) provideModelLists(() => readModelLists(home)); // F-259-T03: which efforts a model takes
 let models: Models = {};
 let key: string | undefined;
 let prices: Price[] = [];
@@ -269,6 +277,15 @@ process.on('message', (value: unknown) => {
           return !!budget.active[model] || !!budget.queued[model];
         }).finally(() => (warming = undefined));
         return { outcome: await warming };
+      }
+      if (method === 'models.discover') {
+        // F-259-T03: which Claude models exist; the key stays here. Null: no key, so nothing was asked.
+        if (!key) return { models: null };
+        try {
+          return { models: await fetchClaudeModels(key, fetch, modelsApi) };
+        } catch (e) {
+          throw new RpcFault(-32010, e instanceof ModelError ? e.message : 'The Models API could not be asked.');
+        }
       }
       if (method === 'models.reload') {
         const result = load();

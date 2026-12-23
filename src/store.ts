@@ -16,7 +16,13 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
+import {
+  inOtherPr,
+  standingPushRefusal,
+  type CodingJobAgentRunner,
+  type CodingJobPrOpener,
+  type PrNaming,
+} from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -30,7 +36,8 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import { LinkLoadTracker } from './link-load.ts';
-import { EvaJobs } from './eva-jobs.ts';
+import { EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
   exportCoordinatorSnapshot,
@@ -143,7 +150,7 @@ import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
 import type { PushSubscriptionRecord } from './push.ts';
-import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
+import { addDaysToDayKey, localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
@@ -155,7 +162,13 @@ import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
 import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
-import { StoreSorties, type PauseAsk, type PausedPrinter, type ResumeAsked } from './store-sorties.ts';
+import {
+  StoreSorties,
+  type PauseAsk,
+  type PausedPrinter,
+  type ResumeAsked,
+  type RetriedSortie,
+} from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -194,6 +207,8 @@ export interface InboxEntry {
   notice?: CodingJobNotice;
   /** F-249-T02: below the owner's notice level: no channel sends it. */
   held?: true;
+  /** F-249-T03: also sent in quiet hours. */
+  urgent?: true;
   /** F-249-T02: the daily digest, for Telegram only: the Mac app shows no banner for it. */
   digest?: true;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
@@ -230,10 +245,11 @@ export interface DecideResult {
   decision: string;
   result?: unknown;
   error?: string;
+  unknown?: true;
   pending?: Promise<RunOutcome>;
 }
-/** What a granted executor came to. */
-export type RunOutcome = { result: unknown } | { error: string };
+/** What a granted executor came to. `unknown` (B-552): it ran and its result was lost, so it may have taken effect. */
+export type RunOutcome = { result: unknown } | { error: string; unknown?: true };
 /** Waits for an executor that answers later and folds its result or error into the reply (F-089-T06). */
 export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }>(
   value: T,
@@ -247,8 +263,27 @@ const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
+/** F-169-T02: what comes before the owner's note in a coding job's prompt. */
+export const STEP_NOTE = "\n\nThe owner's note on this step (";
 /** Sorties Misato plans hold several actions; the coordinator closes them when the loop ends. */
 export const MISATO_SOURCE = 'misato';
+/** How long the switch to WAL is tried again: as long as the connection's own busy timeout. */
+const WAL_WAIT_MS = 5_000;
+/** B-444-T12: SQLite answers "database is locked" (5) at once at the switch to WAL, without its busy timeout, when another
+ process writes the same new database; the switch is tried again until that process is done. */
+function switchToWal(db: DatabaseSync): boolean {
+  const end = performance.now() + WAL_WAIT_MS;
+  for (;;) {
+    try {
+      const row = db.prepare('PRAGMA journal_mode=WAL').get() as { journal_mode: string };
+      return row.journal_mode.toLowerCase() === 'wal';
+    } catch (e) {
+      if ((e as { errcode?: number }).errcode !== 5 || performance.now() >= end) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+}
+
 export class Store {
   readonly db: DatabaseSync;
   /** F-213-T02: the API-credit proxy, started by the first claude-sdk job. */
@@ -438,7 +473,7 @@ export class Store {
     if (!end.laneId || !end.stepId) return;
     const res = end.result;
     if (res?.status === 'not_started') {
-      this.lanes.refused(end.laneId, end.repoId, end.stepId);
+      this.lanes.refused(end.laneId, end.repoId, end.stepId, res.testResult.summary);
       this.deliverLaneNotices();
       return;
     }
@@ -493,9 +528,14 @@ export class Store {
       if (!m) throw new Error(`"${ref}" is not repo:STEP-ID.`);
       return { repo: m[1]!, step: m[2]! };
     });
+    const today = localDay(now.toISOString(), config.timeZone);
+    const dayEnd = (day: string) => localDayTimeToUtc(day, '23:59', config.timeZone);
+    // B-569: in the last minute of the day its 23:59 is past.
     const until = input.until
       ? new Date(input.until)
-      : localDayTimeToUtc(localDay(now.toISOString(), config.timeZone), '23:59', config.timeZone);
+      : dayEnd(today) > now
+        ? dayEnd(today)
+        : dayEnd(addDaysToDayKey(today, 1));
     if (Number.isNaN(until.getTime())) throw new Error('until must be a time.');
     const blobs = new Map<string, Record<string, string | null>>();
     for (const repo of new Set(parsed.map((r) => r.repo))) {
@@ -662,7 +702,7 @@ export class Store {
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>
       this.settleGrantPush(jobId, 'failed', {
-        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
+        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)}${inOtherPr(error) ? '' : ' Open it from the job view.'}`,
       });
     const opened = (result: unknown) => {
       const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
@@ -819,6 +859,17 @@ export class Store {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     // B-126: wait for a briefly held lock from the first statement; busy_timeout below came too late for the reads.
     this.db = new DatabaseSync(path, { timeout: 5000 });
+    // B-574: whatever stops the opening closes the file (disposed at the end of this constructor, also after an error).
+    let opened = false;
+    using _file = {
+      [Symbol.dispose]: () => {
+        try {
+          if (!opened && this.db.isOpen) this.db.close();
+        } catch {
+          // the error that stopped the opening is the one to say
+        }
+      },
+    };
     let version: { user_version: number };
     step('first reads');
     try {
@@ -849,9 +900,7 @@ export class Store {
     // power loss can corrupt the file), so it is set only once the switch to WAL has taken; the switch itself is still
     // reported as part of "first reads". The connection's own setting returns once the Store is open.
     const durability = (this.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous;
-    const wal =
-      (this.db.prepare('PRAGMA journal_mode=WAL').get() as { journal_mode: string }).journal_mode.toLowerCase() ===
-      'wal';
+    const wal = switchToWal(this.db);
     const lowered = durability > 1 && wal;
     if (lowered) this.db.exec('PRAGMA synchronous=NORMAL');
     step('journal mode and core schema');
@@ -871,8 +920,11 @@ export class Store {
     );
     step('schema migrations');
     // Schema 3: events record the event schema version they were written under (F-024); earlier rows read as version 1.
-    if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
-      this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    // B-444-T12: the look and the ALTER are one write transaction, so a second process cannot add the column between them.
+    transaction(this.db, () => {
+      if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
+        this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    });
     // Schema 4: Lilith's facts, their append-only history and the FTS5 index (F-022).
     this.db.exec(MEMORY_SCHEMA);
     this.db.exec(DOCUMENTS_SCHEMA);
@@ -942,12 +994,14 @@ export class Store {
     );
     // B-170, additive: the paired device that made a subscription (its next one replaces it, a revoke removes it), and
     // when the owner marked a delivered reminder done.
-    if (
-      !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
-        (c) => c.name === 'device_id',
+    transaction(this.db, () => {
+      if (
+        !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
+          (c) => c.name === 'device_id',
+        )
       )
-    )
-      this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+        this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+    });
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS reminder_done(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id), at TEXT NOT NULL)',
     );
@@ -971,6 +1025,16 @@ export class Store {
     this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
+    this.ledger.mayStart = (tool) => {
+      // The owner can always pause a print. Only his own words start this tool (StoreSorties.pausePrinter).
+      if (tool === 'printer.pause' || !stoppingForUpdate(this.db)) return;
+      throw new RpcFault(
+        REFUSED_BEFORE_GATE,
+        this.home && readConfig(this.home).language === 'it'
+          ? 'NERV sta per fermarsi per un aggiornamento: non ha fatto né inviato nulla. Riprova tra qualche minuto.'
+          : 'NERV is about to stop for an update: nothing was done or sent. Try again in a few minutes.',
+      );
+    };
     // F-223-T03: the lane question, with the lane's and the day's spend as the runner counts them.
     this.ledger.laneCover = (input) => {
       const caps = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
@@ -1047,6 +1111,7 @@ export class Store {
       for (const approval of pending) this.sortiesController.deliverApproval(approval.id);
     });
     if (lowered) this.db.exec(`PRAGMA synchronous=${durability}`);
+    opened = true;
   }
   private readonly watchStarted = new Date();
   private _watchController?: StoreWatch;
@@ -1247,6 +1312,7 @@ export class Store {
     return (this._pushController ??= new StorePush({
       db: this.db,
       deliveries: this.deliveryChannels,
+      mayPush: (id, now) => !this.watchController.watchIsQuiet(now) || this.noticeLevels.urgent(id),
       getPushFetch: () => this.pushFetch,
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
       // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
@@ -1302,7 +1368,12 @@ export class Store {
   /** F-004-T09: claims, once, the reminders queued for the phone that Telegram must now send. */
   pushFallback(deadlineMs: number): FallbackItem[] {
     this.assertActiveCoordinator();
-    return this.deliveryChannels.claimFallback(deadlineMs);
+    return this.deliveryChannels
+      .claimFallback(deadlineMs)
+      .map((i) => ({ ...i, ...(this.noticeLevels.urgent(i.id) ? { urgent: true as const } : {}) }));
+  }
+  unreadDeliveries(ids: string[]): string[] {
+    return this.deliveryChannels.unread(ids);
   }
   /** F-124-T01: every channel's state for one inbox item. */
   deliveryState(deliveryId: string): DeliveryState {
@@ -1459,15 +1530,21 @@ export class Store {
   inboxPage(after = 0, limit = 5, afterId?: string): InboxPage {
     return this.inboxController.inboxPage(after, limit, afterId);
   }
-  approvals(limit = 5) {
-    return this.inboxController.approvals(limit);
+  /** F-249-T03: cards held in quiet hours count their time from when these end; nothing changes outside them. */
+  holdApprovals(ids: string[], now = new Date()): void {
+    this.assertActiveCoordinator();
+    const end = this.watchController.watchQuietEnds(now);
+    if (end) this.ledger.holdApprovals(ids, end, now);
+  }
+  approvals(limit = 5, offset = 0) {
+    return this.inboxController.approvals(limit, offset);
   }
   waitingQuestions(now = new Date()) {
     return this.inboxController.waitingQuestions(now);
   }
   /** F-172-T03: attack alerts raised in this process, told to the owner through the inbox. */
   private readonly attackAlert = attackAlerts(
-    (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
+    (message) => void this.addBrief(message, new Date(), undefined, { level: 'urgent' }),
   );
   private _sortiesController?: StoreSorties;
   private get sortiesController(): StoreSorties {
@@ -1580,7 +1657,7 @@ export class Store {
           ...proposal,
           args: {
             ...proposal.args,
-            prompt: `${proposal.args.prompt}\n\nThe owner's note on this step (${note.updated.slice(0, 10)}): ${note.text}`,
+            prompt: `${proposal.args.prompt}${STEP_NOTE}${note.updated.slice(0, 10)}): ${note.text}`,
           },
         };
     }
@@ -1642,6 +1719,14 @@ export class Store {
   sortie(id: string) {
     return this.sortiesController.sortie(id);
   }
+  /** F-257-T01: sends a failed sortie's action again, through the same checks as any action; null for an unknown ID. */
+  async retrySortie(id: string): Promise<RetriedSortie | null> {
+    this.assertActiveCoordinator();
+    const failed = this.sortiesController.failedAction(id);
+    if (!failed) return null;
+    const { tool, args } = failed;
+    return this.sortiesController.retry(id, await this.prepareProposal({ tool, args, stage: 'production' }));
+  }
   closedSince(since: string) {
     return this.sortiesController.closedSince(since);
   }
@@ -1653,7 +1738,7 @@ export class Store {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { text: string } | { error: string },
+    outcome: { text: string } | { error: string; unknown?: true },
     durationMs?: number,
   ) {
     return this.sortiesController.finishedExternal(sortieId, actionId, tool, outcome, durationMs);

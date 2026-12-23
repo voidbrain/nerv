@@ -161,6 +161,10 @@ export function span(ms: number): string {
 export const tokenCount = (n: number, language: DateLanguage): string =>
   `${n < 1000 ? n : `${Math.round(n / 1000)}k`} ${WORDS[language].tokens(n)}`;
 
+/** F-250-T01: how the chat with Misato names a job: its step, or the job itself. */
+export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
+  job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
+
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
   job: CodingJobSummary,

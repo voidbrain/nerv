@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-563-T01",
+  "parent": "B-563",
+  "title": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
+  "goal": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
+  "status": "planned",
+  "acceptance": [
+    "A browser test holds the read of the earlier messages, sends a message, then releases the read: the exchange is shown once, in its order."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/misato-chat.ts",
+    "test/misato-follows.browser.mjs",
+    "docs/work/tasks/B-563-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

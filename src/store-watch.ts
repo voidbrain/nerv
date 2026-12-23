@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { watchQuiet, type Watch, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, type Watch, type WatchWork } from './watch.ts';
 import { drainNotices } from './drain-notices.ts';
 
 export interface StoreWatchHost {
@@ -65,6 +65,16 @@ export class StoreWatch {
       return watchQuiet(now, s.timeZone, s.definition.quietHours);
     } catch {
       return true;
+    }
+  }
+
+  /** F-249-T03: when the quiet hours running now end; null outside them, or while the config cannot be read. */
+  watchQuietEnds(now: Date): Date | null {
+    try {
+      const s = this.watchSettings();
+      return watchQuietEnd(now, s.timeZone, s.definition.quietHours);
+    } catch {
+      return null;
     }
   }
 

@@ -82,12 +82,18 @@ export const lifecycleGit: UpdateGitRunner = retryFetchOnce(async (args, cwd) =>
 
 /** The dependencies of the updater outside the service, shared by `nodes self-update` and `nerv update`. */
 export function outsideUpdaterDeps(
-  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'language' | 'progress'>,
+  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
-    drain: () => drainLive(deps.host.context.home, 'update', deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+    drain: (stopped) =>
+      drainLive(deps.host.context.home, 'update', {
+        stopped,
+        ...(deps.language ? { language: deps.language } : {}),
+        ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+      }),
+    ...(deps.language ? { language: deps.language } : {}),
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,
@@ -97,6 +103,12 @@ export function outsideUpdaterDeps(
     fetchRevision: async (revision) => {
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);
       if (r.status !== 0) throw Error((r.err || r.out).trim() || 'git fetch failed');
+    },
+    releaseOf: async (revision) => {
+      const shallow = await deps.git(['rev-parse', '--is-shallow-repository'], source);
+      if (shallow.status !== 0 || shallow.out.trim() !== 'false') return null;
+      const count = await deps.git(['rev-list', '--first-parent', '--count', revision], source);
+      return count.status === 0 && /^[1-9]\d*$/.test(count.out.trim()) ? `1.${count.out.trim()}` : null;
     },
     ...(deps.plan ? { plan: deps.plan } : {}),
     ...(deps.applyPlan ? { applyPlan: deps.applyPlan } : {}),

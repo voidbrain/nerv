@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T46",
+  "parent": "F-174",
+  "title": "The Coding page layout saved per screen",
+  "goal": "The Coding page layout saved per screen",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "F-174-T03 saves one layout per device. Kept per device and per set of screen sizes instead, so the desk with two screens and the laptop alone each get their own back",
+    "Windows that were on a second screen come back in the page with \"Open it on the second screen\": a browser opens no windows by itself. Without a layout for this set, the last one is fitted in"
+  ],
+  "dependsOn": [
+    "F-174-T45",
+    "F-174-T03",
+    "F-174-T37"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2495,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
