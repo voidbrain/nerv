@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-130-T34",
+  "parent": "F-130",
+  "title": "Voice inside Home's chat: speak, confirm, hear the reply",
+  "goal": "Speaking to NERV works from the chat, with the same confirmation as before",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat approved the drawing with Speak beside Send and Read replies aloud under it. Speak listens, shows the words for a yes before anything runs, and the reply is a line of the chat; Read replies aloud speaks it and can be stopped",
+    "Hands-free cooking stays (F-083-T08): a spoken cooking-session command runs with no confirmation tap; every other request keeps it; a refused draft cannot be confirmed",
+    "A failed draft, confirm or spoken reply is said in the chat; the separate push-to-talk card is removed with its code",
+    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width"
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "web/src/home-page.ts",
+    "web/src/voice.ts",
+    "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "ui",
+    "accessibility",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-266-T10",
+      "kind": "overlaps",
+      "why": "F-266-T10 moves Home's actions to the shared way of showing progress and failure; this step moves voice into the chat and says its failures there"
+    }
+  ]
+}

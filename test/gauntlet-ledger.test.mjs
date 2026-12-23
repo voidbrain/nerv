@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { caseHash, executeWithEvidence } from '@voidbrain/gauntlet-protocol';
 import { main, readSystemPackWithInputs, systemSourceKey } from '../tools/gauntlet.mjs';
+import { sourceInputs } from '../tools/evaluate.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const trackedLedger = join(root, 'evals/gauntlet/ledger.json');
@@ -61,6 +62,7 @@ async function runSmoke(dir, ledger, onExecute = () => {}) {
   process.env.NERV_GAUNTLET_CONSUMPTION = consumption;
   process.env.NERV_GAUNTLET_LEDGER = ledger;
   const system = readSystemPackWithInputs().pack;
+  const inputs = sourceInputs(); // B-444-T14: one reading of the source tree for every entry below.
   writeFileSync(
     ledger,
     JSON.stringify({
@@ -77,7 +79,7 @@ async function runSmoke(dir, ledger, onExecute = () => {}) {
         modelDigest: null,
         runtimeHash: 'a'.repeat(64),
         scenarioHash: null,
-        sourceKey: systemSourceKey(system, c.id),
+        sourceKey: systemSourceKey(system, c.id, inputs),
       })),
     }),
   );

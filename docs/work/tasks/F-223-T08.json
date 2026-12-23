@@ -4,12 +4,13 @@
   "parent": "F-223",
   "title": "nerv lane propose --next N --category code: the next steps in Workshop order",
   "goal": "A lane can be proposed as the next N steps of a category in Workshop order, resolved and printed at proposal",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "nerv lane propose --next N --category code [--repo R] resolves the next N steps from the live work graph rank (Workshop order), prints them and proposes them as frozen refs (never resolved again on approval); a test with an invented order. Split from F-223-T05, 2026-12-14",
     "2026-12-21, implemented on the job branch (queue Q-03, batch 28; its PR is opened by NERV after the owner approves): src/lane-next.ts (nextLaneRefs, parseLaneNext), the service resolves --next in Runtime.proposeLane from the live work graph, the CLI prints the frozen steps; test/lane-next.test.ts with an invented order. Checks: that test and check:fast pass; test/lanes.test.ts needs git inside a sandbox and runs in CI.",
     "2026-12-22, after the review of #2262: test/lane-next-join.test.ts, committed failing first, runs the CLI, POST /api/lanes, Runtime.proposeLane and the lane store together. A step held by a running job, a queue's current batch or another lane is left out, and so is a repository outside codingRepos (one at the head of the order made every proposal fail). A lane whose card was not made is rejected and holds nothing. --next takes 1 to 30; --category or --repo without --next is refused.",
-    "2026-12-22, second review of #2262: the lane and the queues' own freeze share one rule for held steps (QueueStore.heldSteps, moved out of plan() unchanged): a step done in any batch in the last 7 days unless its PR closed unmerged, a skip that still holds, a night's draft, another queue's batch. Proposals run one at a time from the read to the stored lane. Failing tests first for each."
+    "2026-12-22, second review of #2262: the lane and the queues' own freeze share one rule for held steps (QueueStore.heldSteps, moved out of plan() unchanged): a step done in any batch in the last 7 days unless its PR closed unmerged, a skip that still holds, a night's draft, another queue's batch. Proposals run one at a time from the read to the stored lane. Failing tests first for each.",
+    "2026-12-23, closed (closing sweep): #2262 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-223-T05"
@@ -21,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +53,10 @@
     {
       "pr": 2262,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

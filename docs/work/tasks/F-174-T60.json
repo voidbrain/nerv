@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-174-T60",
+  "parent": "F-174",
+  "title": "Give the picture of a page to Misato in the chat",
+  "goal": "The owner can ask Misato about the page he sees",
+  "status": "planned",
+  "acceptance": [
+    "Uses the pictures in chat of F-142 as they are: a model on this Mac only, untrusted (tainted), no second way in. F-142 is parked until the owner picks a use (F-142-T09)",
+    "The button appears only once F-142 is built; it puts the picture above an empty message, the owner writes and sends"
+  ],
+  "dependsOn": [
+    "F-174-T58",
+    "F-142-T04",
+    "F-142-T05"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

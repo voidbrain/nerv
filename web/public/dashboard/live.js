@@ -417,7 +417,7 @@
     if (data.error) return "<div class='small danger'>" + esc(data.error) + "</div>";
     const tools = data.tools || [];
     const granted = tools.filter(t => t.grant === "granted"), own = tools.filter(t => t.grant !== "granted");
-    const card = t => "<div class='card'><div class='row'><span class='b'>" + esc(t.name) + "</span><span class='tiny muted'>" + esc("granted · " + t.source + (t.eva ? " · EVA-" + t.eva : "") + (t.allowTainted ? " · runs after tool results" : "")) + "</span></div><div class='row tiny muted'><span>" + esc(t.effect) + "</span><span>version " + esc(String(t.version).slice(0, 12)) + "</span></div></div>";
+    const card = t => "<div class='card'><div class='row'><span class='b'>" + esc(t.name) + "</span><span class='tiny muted'>" + esc("granted · " + t.source + (t.eva ? " · EVA-" + t.eva : "") + (t.allowTainted ? " · runs after tool results" : "") + (t.mine ? " · your server" : "")) + "</span></div><div class='row tiny muted'><span>" + esc(t.effect) + "</span><span>version " + esc(String(t.version).slice(0, 12)) + "</span></div></div>";
     const suspended = (data.suspended || []).map(s => {
       const btn = /changed since it was granted/i.test(s.why || "")
         ? "<div class='row' style='margin-top:4px'><button type='button' class='btn' data-regrant>Grant again</button></div>"

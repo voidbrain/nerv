@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-390",
-  "kind": "bug",
-  "title": "A job can still make NERV run its code through git: the job view and approve card run in its worktree, and a planted commondir redirects the checkout",
-  "priority": "P1",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

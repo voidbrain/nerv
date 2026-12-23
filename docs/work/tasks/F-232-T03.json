@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-232-T03",
+  "parent": "F-232",
+  "title": "Check whether one shared connection (Agent Client Protocol) can serve Antigravity, Codex and OpenCode jobs",
+  "goal": "Know, before more agy work, whether NERV should speak the Agent Client Protocol (ACP) to coding agents instead of one adapter per agent",
+  "status": "ready",
+  "acceptance": [
+    "Owner 2026-12-23 in chat, on borrowing this from OpenHands (github.com/OpenHands/OpenHands, which runs other agents through ACP): \"Worth borrowing yes.\"",
+    "From primary sources, with version and date, for agy, Codex, OpenCode and Claude Code: does it speak ACP itself, through an adapter (whose, licence, upkeep), or not at all",
+    "For each, whether NERV keeps what its jobs have today: the sandbox and file limits (B-377, B-389; for agy the deny list and self-check of B-493-T06), approval cards, stop and resume, the chosen model, usage and live output. Anything not verified is named as such",
+    "An evaluation page (npm run new -- evaluation) with one recommendation: keep the adapters, or use ACP for named agents; it says what happens to what is already built for agy (the adapter of F-232-T01, the self-check in draft PR #2379, B-493-T06). Reading and invented test agents only: no real agent run, no install on the owner's Mac. The choice goes to the owner; if yes, its build steps are recorded",
+    "Before the agy security review (B-493-T09), which waits for this step: what is reviewed is then what will run"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2553,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

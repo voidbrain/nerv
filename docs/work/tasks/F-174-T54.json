@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-174-T54",
+  "parent": "F-174",
+  "title": "Preview window: the window on the Coding page, with Reload, the port list and what it says when the job ends",
+  "goal": "The owner sees a running job's page beside its code",
+  "status": "planned",
+  "acceptance": [
+    "The owner, 2026-12-23 in chat: \"ok\" to the window as drawn (docs/design/F-174-T36/preview-1440.png). The built page is compared with the picture side by side",
+    "A failing test first for the attacks 1, 2, 6 and 7 of section 7, in a real browser",
+    "Two previews at once; on the phone and by the Tailscale name it says that the preview works on the Mac. English and Italian, browser test with axe; Bricks first",
+    "Not switched on for the owner before the security review of the code (F-174-T56)"
+  ],
+  "dependsOn": [
+    "F-174-T53",
+    "F-174-T03"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-486-T03",
+  "parent": "B-486",
+  "title": "One gate job fewer in a row: validate merges the coverage itself",
+  "goal": "A green pull request does not wait for a runner twice after its tests have passed",
+  "status": "planned",
+  "acceptance": [
+    "Measured in F-270-T01 (docs/evaluations): tests and validate work for seconds, and each waits for a runner of its own. On 28 green full PR runs of 2026-12-23 the tests job waited 9.1 min and both together 19.6 min (medians); in 19 of the 28 validate was the last required check",
+    "A failing test first, in test/ci-pins.test.mjs: validate needs the plan, checks and the test shards directly and does the work of the tests job (every shard passed, one LCOV, the coverage table against main), and no tests job is left. validate stays the required check under its name, and a failed, cancelled or missing shard still fails it",
+    "The number of tests run and the coverage check stay the same. After it lands, the time from the last real job to the last required check is measured again over at least 10 full PR runs; the gain is at most the wait of the tests job",
+    "#2549 changes ci.yml too: start after it lands"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/ci.yml",
+    "test/ci-pins.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2565,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-463",
-  "kind": "bug",
-  "title": "The night allow card is proposed once per supervisor pass, not once per night",
-  "priority": "P2",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}
