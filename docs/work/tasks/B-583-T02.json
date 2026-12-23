@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-583-T02",
+  "parent": "B-583",
+  "title": "Owner: keep or remove the invented jobs already in the usage store",
+  "goal": "The owner decides about local data; nothing is deleted before that",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers A (keep them; reports leave them out by repository name) or B (move them to a dated folder beside the store, so it can be undone); the answer and its date are recorded here. No agent deletes or moves a row before",
+    "How to tell them apart: `repository` in jobs/<id>.json is exactly `alpha` or `sample`; no repository of the solution has that name. On 2026-12-23 at 08:37 UTC: 2717 alpha and 578 sample of 3654 jobs, first on 2026-12-15, most since 2026-12-21; 0 token events belong to them, so token totals are not changed, only counts of jobs. 24 have no jobs/<id>.finished.json",
+    "With B, a step is added that moves exactly those jobs and their finished files, after a dry run that prints the count"
+  ],
+  "dependsOn": [
+    "B-583-T01"
+  ],
+  "resources": [
+    "docs/work/records/B-583.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2513,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
