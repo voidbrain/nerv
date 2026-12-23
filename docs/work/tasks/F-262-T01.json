@@ -9,6 +9,7 @@
     "Reconciled with the Harness release that carries project-harness:F-164-T01; verification.level is groups; check:freshness names nothing about the planner",
     "No change in what a train, a code PR and a records-only PR run, shown by one CI run of each",
     "2026-12-22, implemented: Harness 14.9.1 -> 14.13.0. verification.level is groups; copied files byte for byte with v14.13.0, adapted files carry the template diff with every project line kept. tools/check-conventions.mjs and docs/agents/angular.md stay held (F-245-T01). worktreeSweep.jobsDatabase set. Must land after B-538-T02 (one message per waiting PR). Open: one train, one code and one records-only CI run",
+    "2026-12-24, the three CI runs that were still to show: train run 51456566208 ran the full suite; code PR run 51447531391 ran it for a risk-sensitive file, as run 51165545060 did before the release; records-only PR run 51460029142 skipped the heavy jobs",
     "2026-12-24, closed (derived closing, F-034-T02): #2389 merged 2026-12-22 and #2452 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [

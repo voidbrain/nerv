@@ -4,12 +4,12 @@
   "parent": "B-501",
   "title": "The sweep and the lander keep a folder whose own log alone names a commit",
   "goal": "Freeing landed folders never loses a commit",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Harness 14.14.0 in NERV (project-harness B-224): the sweep and the lander keep a landed worktree whose own HEAD log is the only place that names a commit, and say which commit. The failing tests are the Harness's, tools/test-worktree-sweep.mjs there",
     "The lander writes each landing into the history of the steps it lands (project-harness F-155-T03); the reconciliation log names only the members that no step names. 🚦 Coordinator's running service is on 14.13.0 since 2026-12-22 19:01, read on 2026-12-23",
     "2026-12-23, implemented: Harness 14.13.0 -> 14.14.0. Copied tools and pages byte for byte; docs/archive/README.md and tools/check-pr-record.mjs carry the template diff with every project line kept; tools/check-conventions.mjs stays held (F-245-T01). Open: the checkout ~/Projects/NERV/NERV, where NERV starts its own sweep, takes this release only after a fresh dry run",
-    "2026-12-24, closed (derived closing, F-034-T02): #2477 merged 2026-12-23, on green CI; validation automated"
+    "2026-12-24, kept implemented: the primary checkout has 14.14.0 (read at 3f19d5dc3), but no record of the fresh dry run that was to come first was found. Missing: a dry run of the sweep there, with what it would remove"
   ],
   "dependsOn": [
     "B-501-T01",
@@ -57,10 +57,6 @@
     {
       "pr": 2477,
       "note": "recorded"
-    },
-    {
-      "pr": 2585,
-      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [

@@ -8,6 +8,7 @@
   "acceptance": [
     "test/sqlite-no-fsync.test.ts: under npm test the process of a started base runs with the same setting; without the preload it does not. No limit changes: a call that never answers still fails after 5 s",
     "2026-12-23, measured (macOS, 8 new bases): the first inbox.brief takes 1.2 to 3 ms, the second 0.3 to 0.6 ms; it is one transaction of 8 pages, so the call itself is not slow. That the disk made it pass 5 s on Windows is inferred, not measured there: compare the time of test/stall-watch.test.ts on Windows (27.4 s in #2475 and 21.0 s in #2484, both failed) with the runs after this change",
+    "2026-12-24, compared on Windows: test/stall-watch.test.ts took 9.2 to 18.0 s and passed in nine full runs after this change (27.4 and 21.0 s, both failed, before it). That the disk was the cause stays inferred",
     "2026-12-24, closed (derived closing, F-034-T02): #2487 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
