@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { BxBadge, BxButton, BxCard, BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askWords, expiryLine } from '../../src/home-view.ts';
 import { needCards, type NeedCard, type SingleCard } from '../../src/needs-view.ts';
@@ -8,8 +8,8 @@ import { LiveFeed } from './live-feed.ts';
 
 /**
  * F-130-T33: Needs you on Home: the cards of Misato's apartment (needs-panel.ts) in plain words, decided the same way
- * (approvals.ts). Every argument shows whole; the MAGI votes and the Sync Ratio stay on the Dashboard. Said here: that
- * the owner asked for it in the chat, a vote against, a warning. F-191-T10: on a phone the Land card is a swipe that stands in for Approve once.
+ * (approvals.ts). Every argument shows whole; the MAGI votes and the Sync Ratio stay on the Dashboard. Said here: the
+ * request it comes from, that it cannot be undone, a vote against, a warning. F-191-T10: on a phone the Land card is a swipe that stands in for Approve once.
  */
 @Component({
   selector: 'nerv-home-needs',
@@ -25,12 +25,22 @@ import { LiveFeed } from './live-feed.ts';
               <b>{{ ask.title }}</b>
               <bx-badge tone="warn">{{ c.approveOnlyIn ?? t().hmYourYes }}</bx-badge>
             </p>
-            <p class="detail">{{ ask.detail }}</p>
+            <dl class="fields">
+              @for (f of ask.fields; track $index) {
+                @if (f.name) {
+                  <dt>{{ f.name }}:</dt>
+                }
+                <dd class="detail" [class.alone]="!f.name">{{ f.value }}</dd>
+              }
+            </dl>
             @if (c.fix) {
               <p class="acts">
                 {{ t().ndFix }} <strong>{{ c.fix }}</strong>
                 <bx-button size="sm" variant="secondary" [disabled]="busy()" (pressed)="decide([c.id], 'use-fix')">{{ t().ndUseFix }}</bx-button>
               </p>
+            }
+            @if (ask.undo) {
+              <p class="undo">{{ ask.undo }}</p>
             }
             <p class="muted">{{ ask.why }} {{ expiry(c.expires) }}</p>
             <p class="acts">
@@ -40,11 +50,11 @@ import { LiveFeed } from './live-feed.ts';
                     class="swipe"
                     [label]="t().ndLand.replace('{pr}', '#' + c.land)"
                     [hint]="t().ndSwipeLand"
-                    [disabled]="busy()"
+                    [disabled]="busy() || over(c.expires)"
                     (confirm)="decide([c.id], 'approve')"
                   />
                 }
-                <bx-button class="approve" [class.wide]="c.land" size="sm" variant="primary" [disabled]="busy()" (pressed)="decide([c.id], 'approve')">{{ t().ndApprove }}</bx-button>
+                <bx-button class="approve" [class.wide]="c.land" size="sm" variant="primary" [disabled]="busy() || over(c.expires)" (pressed)="decide([c.id], 'approve')">{{ t().ndApprove }}</bx-button>
               }
               <bx-button size="sm" variant="secondary" [disabled]="busy()" (pressed)="decide([c.id], 'edit')">{{ t().hmChange }}</bx-button>
               <bx-button class="reject" size="sm" variant="secondary" [disabled]="busy()" (pressed)="decide([c.id], 'reject')">{{ t().ndReject }}</bx-button>
@@ -124,6 +134,28 @@ import { LiveFeed } from './live-feed.ts';
       gap: 8px;
       align-items: center;
     }
+    /* Each value stands beside its name, so a line of a value never reads as a field. */
+    .fields {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 2px 8px;
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .fields dt {
+      color: var(--muted);
+    }
+    .fields dd {
+      margin: 0;
+    }
+    .fields .alone {
+      grid-column: 1 / -1;
+    }
+    .undo {
+      color: var(--warn);
+      font-weight: 600;
+    }
     .detail {
       white-space: pre-line;
       overflow-wrap: anywhere;
@@ -164,6 +196,8 @@ import { LiveFeed } from './live-feed.ts';
 export class HomeNeeds {
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
+  /** The page's clock: the time left moves with it. */
+  readonly now = input.required<Date>();
   protected readonly approvals = inject(Approvals);
   protected readonly t = this.lang.t;
   protected readonly busy = this.approvals.busy;
@@ -181,7 +215,10 @@ export class HomeNeeds {
     return askWords(row, this.lang.lang(), undefined, sortie);
   }
   protected expiry(expires: number): string {
-    return expiryLine(expires, Date.now(), this.lang.lang());
+    return expiryLine(expires, this.now().getTime(), this.lang.lang());
+  }
+  protected over(expires: number): boolean {
+    return expires <= this.now().getTime();
   }
   protected decide(...[ids, decision]: Parameters<Approvals['decide']>): void {
     void this.approvals.decide(ids, decision);

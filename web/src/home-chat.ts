@@ -80,12 +80,15 @@ interface Tick {
         >
           <span bx-composer-actions class="acts">
             @if (voice.canListen) {
-              <bx-button class="speak" size="sm" variant="secondary" [disabled]="voice.listening()" (pressed)="voice.listen()">{{
-                voice.listening() ? t().voListening : t().voSpeak
+              <bx-button class="speak" size="sm" variant="secondary" (pressed)="voice.listening() ? voice.deafen() : voice.listen()">{{
+                voice.listening() ? t().voStopListening : t().voSpeak
               }}</bx-button>
             }
           </span>
         </bx-composer>
+        @if (voice.listening()) {
+          <p class="listening" role="status">● {{ t().voListening }}</p>
+        }
         @if (voice.unheard(); as why) {
           <p class="warn" role="status">{{ why === 'blocked' ? t().voBlocked : t().voNothing }}</p>
         }
@@ -95,6 +98,9 @@ interface Tick {
             <bx-button class="stop" size="sm" variant="secondary" (pressed)="voice.stop()">{{ t().voStop }}</bx-button>
           }
         </p>
+        @if (voice.canListen) {
+          <p class="muted">{{ t().voMaker }}</p>
+        }
       </div>
     </bx-card>
   `,
@@ -121,6 +127,10 @@ interface Tick {
     }
     .warn {
       color: var(--warn);
+      font-size: 13px;
+    }
+    .listening {
+      color: var(--accent);
       font-size: 13px;
     }
     .wait:empty {
@@ -230,7 +240,10 @@ export class HomeChat {
       this.tabs.onmessage = ({ data }: MessageEvent<Partial<Tick> | null>) => {
         if (typeof data?.itemId === 'string' && typeof data.done === 'boolean') this.mark(data.itemId, data.done);
       };
-    inject(DestroyRef).onDestroy(() => this.tabs?.close());
+    inject(DestroyRef).onDestroy(() => {
+      this.tabs?.close();
+      this.voice.leave();
+    });
   }
 
   protected name(m: Said): string {

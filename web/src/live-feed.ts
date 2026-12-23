@@ -189,6 +189,13 @@ export class LiveFeed {
     return this.reading;
   }
 
+  /** Reads these pages from now: a read already under way may be older than what the caller changed. */
+  async fresh(parts: readonly DashboardPart[]): Promise<void> {
+    const older = this.reading;
+    await this.refresh(parts);
+    if (older) await this.reading;
+  }
+
   private active() {
     return this.running && !this.paused;
   }

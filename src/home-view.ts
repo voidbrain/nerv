@@ -23,7 +23,8 @@ const WORDS = {
     until: 'until',
     says: 'says no:',
     seats: { melchior: 'Rules', balthasar: 'Protection', casper: 'Intent' } as Record<string, string>,
-    asked: 'You asked for it in the chat.',
+    asked: (words: string) => `The request: “${words}”.`,
+    undo: 'This cannot be undone.',
     waits: 'waits for your yes',
     waited: 'asked for your yes',
     nothing: 'Nothing happens until you decide.',
@@ -45,7 +46,8 @@ const WORDS = {
     until: 'entro le',
     says: 'dice no:',
     seats: { melchior: 'Regole', balthasar: 'Protezione', casper: 'Intento' } as Record<string, string>,
-    asked: 'L’hai chiesto nella chat.',
+    asked: (words: string) => `La richiesta: “${words}”.`,
+    undo: 'Non si può annullare.',
     waits: 'aspetta il tuo sì',
     waited: 'ha chiesto il tuo sì',
     nothing: 'Non succede niente finché non decidi.',
@@ -122,38 +124,46 @@ export function stateLine(health: HealthGlance, degraded: readonly string[], lan
 const STANDARD_REASON =
   /^(Sync Ratio \d+% below \d+%\.|Pattern Blue always needs the owner\.|Every call of this tool waits for the owner\.)$/;
 
+/** The length NERV keeps of a request as its sortie's title (runtime-chat.ts). */
+const REQUEST_KEPT = 500;
+
 /** A moment as the tools write it, on a whole minute; one with seconds stays as it is, so nothing is left out. */
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:00(\.0+)?)?(Z|[+-]\d\d:\d\d)$/;
 
 /**
- * An approval in plain words. `detail` holds every argument, whole: what the owner approves is never shortened, and a moment is
- * told in the owner's time. `why` says that the owner asked for it in the chat (only of a sortie that Misato opened there
- * and that read nothing untrusted), a reason worth knowing and each seat that voted no.
+ * An approval in plain words. `fields` holds every argument, whole: what the owner approves is never shortened, a moment is
+ * told in the owner's time, and a value keeps its lines to itself; '' names a text that stands alone. `why` quotes the
+ * request that Misato is working on, then a reason worth knowing and each seat that voted no. `undo` says when the
+ * action cannot be undone.
  */
 export function askWords(
   row: ApprovalRow,
   language: DateLanguage,
   timeZone?: string,
-  sortie?: Pick<SortieRow, 'pilot' | 'trust'>,
-): { title: string; detail: string; why: string } {
+  sortie?: Pick<SortieRow, 'pilot' | 'title'>,
+): { title: string; fields: { name: string; value: string }[]; undo: string; why: string } {
   const w = WORDS[language];
   const entries = Object.entries(row.args);
   const value = (v: unknown) =>
     typeof v !== 'string' ? JSON.stringify(v) : INSTANT.test(v) ? formatDate(v, language, { timeZone }).full : v;
-  const args =
-    entries.length === 1
-      ? value(entries[0]![1])
-      : entries.map(([name, v]) => `${plain(NAMES, name, language)}: ${value(v)}`).join('\n');
+  const card = githubCardText(row.tool, row.args, language);
+  const fields =
+    card !== null
+      ? [{ name: '', value: card }]
+      : entries.map(([name, v]) => ({
+          name: entries.length === 1 ? '' : plain(NAMES, name, language),
+          value: value(v),
+        }));
+  const colour = startColourText(row.tool, row.args, language);
   const against = row.verdicts
     .filter((v) => v.vote === 'reject')
     .map((v) => `${w.seats[v.seat] ?? v.seat.replace(/^extra:/, '')} ${w.says} ${v.reason}`);
   return {
     title: plain(ASKS, row.tool, language),
-    detail: [githubCardText(row.tool, row.args, language) ?? args, startColourText(row.tool, row.args, language)]
-      .filter((line) => line !== null)
-      .join('\n'),
+    fields: colour === null ? fields : [...fields, { name: '', value: colour }],
+    undo: row.effect === 'irreversible' ? w.undo : '',
     why: [
-      sortie?.pilot === 'misato' && sortie.trust === 'trusted' ? w.asked : '',
+      sortie?.pilot === 'misato' ? w.asked(sortie.title.length < REQUEST_KEPT ? sortie.title : sortie.title + '…') : '',
       [STANDARD_REASON.test(row.reason) ? '' : row.reason, ...against].filter(Boolean).join(' · '),
     ]
       .filter(Boolean)

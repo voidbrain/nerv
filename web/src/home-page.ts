@@ -75,7 +75,7 @@ import { UpdatePrompt } from './update-prompt';
         </section>
         <div class="cols">
           <div class="side">
-            <nerv-home-needs />
+            <nerv-home-needs [now]="page.now()" />
             <nerv-reminders />
             <nerv-inbox />
           </div>

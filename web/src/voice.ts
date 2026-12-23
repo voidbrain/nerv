@@ -19,6 +19,7 @@ interface Recognition {
   onerror: ((ev: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
+  abort: () => void;
 }
 
 const recognition = () => {
@@ -39,6 +40,7 @@ export class Voice {
   /** Whether this browser can listen; without it there is no Speak. */
   readonly canListen = !!recognition();
   readonly listening = signal(false);
+  private ear: Recognition | null = null;
   /** The heard words that wait for a yes, or a refused request. */
   readonly draft = signal<Draft | null>(null);
   /** The microphone did not hear: not allowed, or nothing understood. */
@@ -56,19 +58,45 @@ export class Voice {
   listen(): void {
     const Listener = recognition();
     if (!Listener || this.listening()) return;
-    const ear = new Listener();
+    const ear = (this.ear = new Listener());
     ear.lang = this.language.lang() === 'it' ? 'it-IT' : 'en-US';
     ear.interimResults = false;
     this.draft.set(null);
     this.unheard.set('');
     this.listening.set(true);
-    ear.onresult = (ev) => void this.heard(ev.results[0]?.[0]?.transcript.trim() ?? '');
+    ear.onresult = (ev) => {
+      if (this.ear === ear) void this.heard(ev.results[0]?.[0]?.transcript.trim() ?? '');
+    };
     ear.onerror = (ev) => {
+      if (this.ear !== ear) return;
       this.listening.set(false);
       this.unheard.set(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'blocked' : 'nothing');
     };
-    ear.onend = () => this.listening.set(false);
-    ear.start();
+    ear.onend = () => {
+      if (this.ear === ear) this.listening.set(false);
+    };
+    try {
+      ear.start();
+    } catch {
+      this.deafen();
+      this.unheard.set('nothing');
+    }
+  }
+
+  /** Stops listening: what the microphone still hears is dropped. */
+  deafen(): void {
+    const ear = this.ear;
+    this.ear = null;
+    this.listening.set(false);
+    ear?.abort();
+  }
+
+  /** The chat left the page: no microphone, no voice and no heard words stay behind. */
+  leave(): void {
+    this.deafen();
+    this.setAloud(false);
+    this.draft.set(null);
+    this.unheard.set('');
   }
 
   private async heard(transcript: string): Promise<void> {

@@ -153,13 +153,13 @@ test(
         // While it listens there is a sign, and the same button stops it.
         await evaluate(`window.__micOpen = true`);
         await evaluate(press('nerv-home-chat .speak'));
-        await until(`${button} === 'Stop listening' && !!${card('nerv-home-chat .listening')}`);
+        await until(`${button} === 'Stop' && !!${card('nerv-home-chat .listening')}`);
         await evaluate(press('nerv-home-chat .speak'));
         await until(`${button} === 'Speak' && window.__aborted === 1 && !${card('nerv-home-chat .listening')}`);
 
         // Leaving the page stops it, and words that still arrive go nowhere.
         await evaluate(press('nerv-home-chat .speak'));
-        await until(`${button} === 'Stop listening'`);
+        await until(`${button} === 'Stop'`);
         await evaluate(`document.querySelector('nerv-home nav a[href="/gauntlet"]').click()`);
         await until(`!document.querySelector('nerv-home') && window.__aborted === 2`, 15000);
         await evaluate(`window.__ear.onresult?.({ results: [[{ transcript: 'Words on another page' }]] })`);
