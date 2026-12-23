@@ -4,15 +4,19 @@
   "parent": "B-576",
   "title": "An approved action that NERV has no record of is not said to have done nothing",
   "goal": "The owner checks the request before he asks again, because a restored copy can hide that it ran",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first"
+    "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first",
+    "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536"
   ],
   "dependsOn": [
     "B-576-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/design/telegram-notice-levels.md",
+    "src/action-failure.ts",
+    "src/unrun-approval.ts",
+    "test/unrun-approval.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
