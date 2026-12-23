@@ -68,8 +68,11 @@ for (const { name, path, cards, approve, reject } of [
               args: { title: 'Neutral ' + title, due: '2099-01-01T08:00:00Z' },
               stage: 'prototype',
             });
+          // By id: the cards of the case before can look the same and still be on the page.
+          const ids = (await store.approvals(20)).map((a) => /** @type {{ id: string }} */ (a).id);
+          assert.equal(ids.length, 3);
           await until(
-            `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c[0].textContent.includes('Neutral one'); })()`,
+            `(() => { const c = [...document.querySelectorAll('${cards}')]; return c.length === 3 && c.every((e) => ${JSON.stringify(ids)}.includes(e.dataset.card)) && c[0].textContent.includes('Neutral one'); })()`,
             20000,
           );
           await evaluate(`document.querySelector('${cards}').scrollIntoView({ block: 'center' })`);
