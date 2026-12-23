@@ -9,7 +9,7 @@ export interface EvaInstanceInfo {
   evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
   pilot: string | null;
   state: 'running' | 'waiting' | 'uncertain';
-  sortieId?: string;
+  sortieId?: string | null;
 }
 export interface EvaInstancesSnapshot {
   machines: readonly {
