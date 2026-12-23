@@ -21,7 +21,7 @@ import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-jo
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
-import { JobOutput, redactFile, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -210,9 +210,6 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
   if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
   return {};
 }
-
-/** What went wrong, in the words of whoever threw: an agent's can hold a secret. */
-const whyOf = (e: unknown): string => redactFile(e instanceof Error ? e.message : String(e)).text;
 
 /** F-216-T08: what a run came to, for its row in the history. */
 function jobCameTo(
@@ -570,8 +567,8 @@ export class CodingJobs {
       freeLease();
       ended('failed');
       void closeUsage(undefined, 'failed');
-      record({ state: 'failed', result: 'failed', detail: whyOf(e) });
-      this.jobs.finish(`coding-${runId}`, 'failed', `${whyOf(e)} ${actedBy}`);
+      record({ state: 'failed', result: 'failed', detail: e instanceof Error ? e.message : String(e) });
+      this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
       throw e;
     }
     const options = {
@@ -596,10 +593,7 @@ export class CodingJobs {
             );
       })
       .then(
-        async (ran) => {
-          // F-216-T06: the agent's words go into receipts, notices and the history: its secrets into none.
-          const said = redactFile(ran.testResult.summary).text;
-          const res = { ...ran, testResult: { ...ran.testResult, summary: said } };
+        async (res) => {
           freeLease();
           summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
           // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
@@ -732,7 +726,7 @@ export class CodingJobs {
           freeLease();
           ended('failed');
           await closeUsage(undefined, 'failed');
-          const why = whyOf(err);
+          const why = err instanceof Error ? err.message : String(err);
           record({ state: 'failed', result: 'failed', detail: why });
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
@@ -747,7 +741,7 @@ export class CodingJobs {
       )
       .catch((err: unknown) => {
         // B-410-T01: a throw in the success handler (handOff, notify, proposePr) still reports the job's end to its lane.
-        const why = whyOf(err);
+        const why = err instanceof Error ? err.message : String(err);
         console.error(`Coding job ${runId}: its end handling threw: ${why}`);
         record({ state: 'failed', result: 'failed', detail: why });
         if (!reported) end({ error: why });
