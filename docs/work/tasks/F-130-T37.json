@@ -4,12 +4,14 @@
   "parent": "F-130",
   "title": "Stop one sortie (the Spear) from its plan on /full",
   "goal": "The owner can stop a running or waiting sortie from the full dashboard",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "The plan of a sortie that is active or waits has Spear this sortie; it asks once, in words that say what stays done, then POST /api/sorties/:id/spear; no button once the sortie has ended",
     "After it the plan says how many grants were revoked and cards stood down, and what had already happened with what undoes it (or that nothing does); a refusal is said with its reason",
-    "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px"
+    "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px",
+    "2026-12-23, implemented on branch feat/f-130-t37-spear: test/sortie-spear.browser.mjs (English and Italian, axe in Simple and Eva, dark and light, 390 px), test/sorties-view.test.ts",
+    "Review of #2544, 2026-12-23: a stop of a sortie that has ended writes no event and lowers no pilot's trust, in the page, Telegram and the command line, and says so; only a card or a grant it left live is withdrawn, and its requests for another base are still cancelled; the answer tells apart what is done, still runs and failed, and names requests for another base, whose cancellation the service already asks for (it may still happen there); a question left open is asked again"
   ],
   "dependsOn": [
     "F-130-T06"
@@ -19,12 +21,28 @@
     "src/sorties-view.ts",
     "test/sortie-spear.browser.mjs",
     "test/sorties-view.test.ts",
-    "docs/acceptance/f130-old-dashboard-moved.md"
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "src/store-kaji-outbox.ts",
+    "src/runtime.ts",
+    "src/runtime-api.ts",
+    "src/speared.ts",
+    "src/telegram.ts",
+    "test/pilots.test.ts",
+    "test/worker-outbox.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2544,
+      "train": 2567,
+      "commit": "2643ef17ae5ef8b25ee256057469297d34f6d7c0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -41,7 +59,7 @@
   "category": "code",
   "prs": [
     {
-      "pr": 2540,
+      "pr": 2544,
       "note": "recorded"
     }
   ],
