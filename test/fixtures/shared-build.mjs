@@ -11,8 +11,9 @@ const identity = (path) => (existsSync(path) ? statSync(path, { bigint: true }).
  * B-127: watches the shared browser build (dist/web/browser), which browser tests in the same `node --test` serve. The
  * returned check fails when it was renamed, created or removed since: `t.after(watchSharedBuild())`.
  * @param {string} [root] the checkout
+ * @param {(dir: string, report: (event: string, file: string | null) => void) => { close(): void }} [follow]
  */
-export function watchSharedBuild(root = resolve('.')) {
+export function watchSharedBuild(root = resolve('.'), follow = watch) {
   const levels = [
     { dir: root, name: 'dist' },
     { dir: join(root, 'dist'), name: 'web' },
@@ -23,7 +24,7 @@ export function watchSharedBuild(root = resolve('.')) {
   const watchers = levels
     .filter(({ dir }) => existsSync(dir))
     .map(({ dir, name, path }) =>
-      watch(dir, (_event, file) => {
+      follow(dir, (_event, file) => {
         if (file === name) touched.add(path);
       }),
     );

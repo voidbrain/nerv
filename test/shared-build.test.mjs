@@ -64,3 +64,24 @@ for (const [what, built, change] of /** @type {[string, boolean, (browser: strin
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+// Windows reports a folder's new date or attributes as a change of that folder, on its own time (#2538, windows-1).
+// The event is sent by hand: macOS names a new date like a rename.
+for (const [event, fails] of /** @type {const} */ ([
+  ['change', false],
+  ['rename', true],
+]))
+  test(`B-568-T03: the watch ${fails ? 'fails' : 'passes'} when the system reports a ${event} of the folder`, async () => {
+    const root = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-shared-build-'));
+    mkdirSync(join(root, 'dist/web/browser'), { recursive: true });
+    try {
+      const untouched = watchSharedBuild(root, (dir, report) => {
+        if (dir === join(root, 'dist')) report(event, 'web');
+        return { close() {} };
+      });
+      if (fails) await assert.rejects(untouched(), /shared build folder/);
+      else await untouched();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
