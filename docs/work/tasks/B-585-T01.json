@@ -4,9 +4,10 @@
   "parent": "B-585",
   "title": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
   "goal": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "While outside text is in the request or the carried context, every change inside NERV waits for the owner's card, which shows what changes and the source; reads, answers and the owner's own requests without outside text run as before."
+    "While outside text is in the request or the carried context, every change inside NERV waits for the owner's card, which shows what changes and the source; reads, answers and the owner's own requests without outside text run as before.",
+    "2026-12-23, test/outside-text-writes.test.ts: on the code before the change 5 cases fail and the two that must not ask pass"
   ],
   "dependsOn": [],
   "resources": [
