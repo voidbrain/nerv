@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-268-T07",
+  "parent": "F-268",
+  "title": "At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on",
+  "goal": "The owner keeps the rest of the window, and can override it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat, to \"Should the queues stop at 90% of the subscription window\": \"OK but i can override\". Failing tests first: at 90% of the five-hour window no queue on that subscription starts a job, a running one finishes, and they go on by themselves when it renews; a queue on another subscription or on the API key is not touched",
+    "One rule and one number for the queues and Misato's keeper jobs (decided 2026-12-21, F-192-T01; not in code yet, so it is written here once and the keeper jobs read it)",
+    "When the usage cannot be read, or the reading is old, the queues run and NERV says so once",
+    "Go on anyway, for that subscription until its window renews, only from a page or phone session, written in the Ledger, and it can be taken back; no card and no question"
+  ],
+  "dependsOn": [
+    "F-268-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

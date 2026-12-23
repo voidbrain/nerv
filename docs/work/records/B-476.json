@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-476",
-  "kind": "bug",
-  "title": "Queue jobs commit a bug fix and its failing test in one commit",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}
