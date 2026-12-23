@@ -9,7 +9,9 @@ import { WebSocket } from 'ws';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
+import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
 import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
+import type { SavedWindow } from '../src/terminal-view.ts';
 import {
   KEEP_BYTES,
   MAX_TERMINALS,
@@ -34,6 +36,7 @@ interface Answer {
   mainMoved: string[];
   terminals: { id: string; folder: string; label: string; started: string }[];
   devices: { id: string }[];
+  windows: SavedWindow[];
 }
 
 const TOKEN = 't'.repeat(32);
@@ -73,6 +76,10 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
     record: {
       open: async (x) => recordTerminalOpen(store.ledger, x),
       close: async (x) => recordTerminalClosed(store.ledger, x),
+    },
+    layouts: {
+      read: async (device) => readTerminalLayout(store.db, device),
+      save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
     },
     startHost: host.start,
     guard: (command) => ['guard', ...command],
@@ -530,4 +537,58 @@ test('the RPC socket still refuses a browser, and /terminal is unknown without t
     });
     assert.equal(status, 401, path);
   }
+});
+
+const LEFT = { id: '00000000-0000-4000-8000-000000000001', folder: 'home', x: 0, y: 0, width: 0.5, height: 1 };
+const RIGHT = { ...LEFT, id: '00000000-0000-4000-8000-000000000002', x: 0.5 };
+const LAYOUT = '/api/terminals/layout';
+
+test('F-174-T03: each device keeps its own window layout, until it is removed', async (t) => {
+  const b = await base(t);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, []);
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [LEFT, RIGHT] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [LEFT, RIGHT]);
+
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const phone = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  assert.deepEqual((await b.call('GET', LAYOUT, phone)).body.windows, [], 'the phone does not get the desktop’s');
+  assert.equal((await b.call('PUT', LAYOUT, phone, { windows: [RIGHT] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, phone)).body.windows, [RIGHT]);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [LEFT, RIGHT], 'nor does it change it');
+
+  const kept = () => b.store.db.prepare('SELECT device FROM terminal_layouts ORDER BY device').all();
+  assert.equal(kept().length, 2);
+  const { devices } = (await b.call('GET', '/api/devices', b.session)).body;
+  assert.equal((await b.call('DELETE', `/api/devices/${devices[0]!.id}`, b.session)).status, 200);
+  assert.deepEqual(
+    kept().map((x) => x.device),
+    ['dashboard'],
+  );
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [] })).status, 200);
+  assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
+});
+
+test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
+  const b = await base(t);
+  const bad: unknown[] = [
+    undefined,
+    'x',
+    [null],
+    [{ ...LEFT, id: 'one' }],
+    [{ ...LEFT, folder: '' }],
+    [{ ...LEFT, folder: 'x'.repeat(201) }],
+    [{ ...LEFT, x: -0.1 }],
+    [{ ...LEFT, width: 1.1 }],
+    [{ ...LEFT, height: '1' }],
+    [{ ...LEFT, y: null }],
+    [{ ...LEFT, more: 1 }],
+    [LEFT, LEFT],
+    Array.from({ length: 17 }, (_, i) => ({ ...LEFT, id: LEFT.id.slice(0, -2) + String(10 + i) })),
+  ];
+  for (const windows of bad)
+    assert.equal((await b.call('PUT', LAYOUT, b.session, { windows })).status, 400, JSON.stringify(windows));
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [LEFT], more: 1 })).status, 400);
+  assert.equal((await b.call('PUT', LAYOUT, TOKEN, { windows: [LEFT] })).status, 403);
+  assert.equal((await b.call('GET', LAYOUT, 'x'.repeat(64))).status, 401);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, []);
 });
