@@ -215,9 +215,10 @@ once. A plain crop (`CropTarget`) would also show what lies over the frame, such
 - Chrome only. In a browser without `RestrictionTarget` there is no button. On the phone there is no preview, so no button.
 
 Tried on 2026-12-23 in Chrome for Testing 159 with two throwaway pages: a frame with section 3's sandbox under a
-`nerv-preview.localhost` name, inside a page of another colour. The image held the frame and no pixel of that colour.
-Not tried: Chrome's question to the owner (a test switch answered it), another tab picked by hand, and the owner's own
-Chrome. In two of three runs the image was up to 7 % less high than the frame: F-174-T58 finds out why.
+`nerv-preview-….localhost` name, inside a page of another colour, with a box of that colour lying over the frame. With
+`restrictTo`, three runs held the frame and no pixel of the page or the box; with `cropTo` the box was in the picture. Not
+tried: Chrome's question to the owner (a test switch answered it), another tab picked by hand, and the owner's own Chrome.
+The image was 5 to 7 % less high than the frame: F-174-T52 finds out why.
 
 | Other way | Why not |
 |---|---|
