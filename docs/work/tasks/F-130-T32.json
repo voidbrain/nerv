@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Bases topology map on /full",
   "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
     "A test across the bases handler and the component",
-    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the topology map is bricks:F-075-T01 (bx-topology-map). The map already built for this step is kept in commit 36de89511 on branch queue/nod (not merged); it is the reference for the Bricks part"
+    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the topology map is bricks:F-075-T01 (bx-topology-map). The map already built for this step is kept in commit 36de89511 on branch queue/nod (not merged); it is the reference for the Bricks part",
+    "2026-12-23: can start: bx-topology-map (bricks:F-075-T01, closed) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)"
   ],
   "dependsOn": [
     "F-130-T30",
