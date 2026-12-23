@@ -12,7 +12,8 @@
     "2026-12-22 (from F-216-T01): an ordinary claude job runs with --output-format stream-json --verbose and feeds the parser as it works; its end result, tokens, cost, session and usage limit are read as before (a test with an invented stream), and secrets are hidden before anything reaches the page (B-550)",
     "2026-12-22, implemented: failing tests first in their own commit (d3d7ab4f5, test/job-actions-stream.test.ts: a fake claude printing an invented stream, the real runner, the store and the HTTP stream). GET /api/coding/jobs/<id>/output also sends `actions` events: all kept actions on connect, in parts of about 32 KB, then each new or changed one; an action keeps its number (seq) while it runs and once it ended. The job view says parsed, or not and why. The nervous process answers coding.actions. Each action is cut to size after secrets are hidden. The raw output of a claude job is now the agent's words as they come, as for claude-sdk, no longer the one JSON result at the end. One real claude job (haiku, a scratch repository, through NERV's own job runner, 2026-12-22) had the invented stream's shape: 3 actions, 2 of them first seen running, the end result and cost read. It showed two faults, fixed with failing tests first (test/job-events.test.ts): Node's own report ('ℹ pass 1') was counted as 0 passed, and files carried the whole path of the job's folder. A test report with no count we know now has none",
     "2026-12-22, review of 2e2fdd8e, fixed with failing tests first (test/job-actions-stream.test.ts): the fold key is hidden and cut like the rest; a part of the actions is measured in bytes, so other alphabets fit between the processes; a failed read of the actions leaves the words and the end; a message of an unexpected shape is passed over; a failed run with no result says what went to stderr; a line over 16 million characters is passed over at once. A secret split over two text messages is F-216-T07",
-    "2026-12-22, second review (approved at 8f09acd2, one should-fix): a run that fails with a warning on stderr keeps the words the agent wrote on stdout (\"Invalid API key\"), and a read of the actions that fails as the job ends is tried up to five times before the end is said. Two tests, committed failing first, pass after it; 113 tests pass in the touched files"
+    "2026-12-22, second review (approved at 8f09acd2, one should-fix): a run that fails with a warning on stderr keeps the words the agent wrote on stdout (\"Invalid API key\"), and a read of the actions that fails as the job ends is tried up to five times before the end is said. Two tests, committed failing first, pass after it; 113 tests pass in the touched files",
+    "2026-12-23, third review: APPROVE at 54ddf9c75. With main merged (67a7b91bf) the touched and guard tests pass. In a first run on a busy Mac a timer in test/coding-job-event-loop.test.ts was 165 ms late (limit 150) and test/coding-job.test.ts ran 204 s against that run's limit of 180 s; run alone, both pass. A long stderr that pushes a failed run's own words out is F-216-T16, in the next PR"
   ],
   "dependsOn": [
     "F-216-T01"
@@ -41,6 +42,10 @@
   "prs": [
     {
       "pr": 1601,
+      "note": "recorded"
+    },
+    {
+      "pr": 2471,
       "note": "recorded"
     }
   ],

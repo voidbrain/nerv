@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-565-T03",
+  "parent": "B-565",
+  "title": "A private key's first line in the raw output or an action hides the rest of it",
+  "goal": "A job's output hides its secrets and nothing else",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-23, found while fixing the review of F-216-T04: JobOutput and the actions (src/coding-job-output.ts redactFrom, src/job-events.ts) hide everything after a lone BEGIN line until an END line comes. A job that prints the marker hides the rest of its raw output. The changes, the documents and the comments no longer do (keySpans)",
+    "The same rule for a stream: between the markers only what looks like a key is hidden, also when the key comes in pieces; every form of a key in test/coding-job-output.test.ts stays hidden however the chunks fall; B-550's tests pass",
+    "A failing test first: the marker, then ordinary lines, in the raw output and in an action"
+  ],
+  "dependsOn": [
+    "B-565-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

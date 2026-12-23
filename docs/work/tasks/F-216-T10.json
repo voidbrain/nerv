@@ -11,7 +11,9 @@
     "The page of an old job shows what F-216-T06 and F-216-T08 kept and says what is gone; an unknown id says so",
     "A failing browser test first; Italian and English; axe; 390 px; compared side by side with the approved drawing",
     "To change from the drawing: on the phone the Cost tile breaks \"Subscription\" over two lines, so it says the tokens large and the subscription small",
-    "The PR and what one can do follow the job's state, as F-216-T11 says; a merged job shows only the link to its PR"
+    "The PR and what one can do follow the job's state, as F-216-T11 says; a merged job shows only the link to its PR",
+    "2026-12-22 about 23:48, owner on the pictures: \"tokens in the subscription too\". The page says the same line as the panel (F-216-T03)",
+    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved as drawn in job-page-1440.png, job-page-failed-1440.png and job-page-390.png, without Delete work folder. Before it lands, a real screenshot beside the picture at 1440 and 390 px"
   ],
   "dependsOn": [
     "F-216-T04",

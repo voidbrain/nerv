@@ -316,7 +316,7 @@ export function makeServer(
         const others = (store.dashboards?.().origins ?? []).filter((o) => plainHttpsOrigin(o));
         res.setHeader(
           'Content-Security-Policy',
-          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+          `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'${others.map((o) => ' ' + o).join('')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
         );
         // B-310: read before the head, so a file that cannot be read still answers 404 once.
         const content = req.method === 'HEAD' ? undefined : await readFile(file);
@@ -1623,6 +1623,22 @@ export function makeServer(
             clearInterval(timer);
             outputStreams--;
           });
+        }
+      } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/changes(\/\d{1,6})?$/.test(path)) {
+        // F-216-T04: a job's changed files, then one of them, by its place in that list, as its two texts.
+        const [, , , , id, , n] = path.split('/');
+        const jobId = decodeURIComponent(id!);
+        const head = url.searchParams.get('head') ?? '';
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.codingJobChanges || !store.codingJobFile) reply(503, { error: 'Coding jobs unavailable.' });
+        else if (n === undefined) {
+          const changes = await store.codingJobChanges(jobId);
+          reply(changes ? 200 : 404, changes ?? { error: 'No such coding job.' });
+        } else if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) reply(400, { error: 'head must be a full commit.' });
+        else {
+          const file = await store.codingJobFile(jobId, head, Number(n));
+          if (file === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(file ? 200 : 404, file ?? { error: 'No such changed file.' });
         }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
         // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).

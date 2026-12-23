@@ -541,6 +541,13 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
+  codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
+  codingJobFile?(
+    jobId: string,
+    head: string,
+    n: number,
+  ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
