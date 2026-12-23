@@ -359,7 +359,7 @@ test(
         await page('Page.navigate', { url: origin + '/workshop' });
         await until(`!!${line} && window.refused > 0`, 30000);
         await evaluate(`document.querySelector('a.dash-brand').click()`);
-        await until(`location.pathname === '/' && !!document.querySelector('a.full-link')`, 30000);
+        await until(`location.pathname === '/' && !!document.querySelector('nerv-home header nav a[href="/full"]')`, 30000);
         const before = await evaluate('window.refused');
         await until(`window.refused > ${before}`, 30000);
         assert.equal(await evaluate(`!!${line}`), false, 'the home page does not say what the Workshop waits for');

@@ -1,4 +1,4 @@
-// B-583: runs before the first paint (web/src/index.html): the background of the theme chosen last on this device, kept by
+// B-588: runs before the first paint (web/src/index.html): the background of the theme chosen last on this device, kept by
 // web/src/theme.ts, so the page does not start in another colour. Without one, styles.css has the default theme's.
 try {
   const kept = JSON.parse(localStorage.getItem('nerv.workspace.start'));

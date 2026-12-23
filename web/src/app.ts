@@ -71,7 +71,7 @@ export const routes: Routes = [
 })
 export class App {
   constructor() {
-    // B-583: the chosen theme goes on the document root, for every page and for the lines above it.
+    // B-588: the chosen theme goes on the document root, for every page and for the lines above it.
     inject(ThemeService);
     const session = inject(Session);
     const router = inject(Router);

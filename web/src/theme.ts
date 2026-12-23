@@ -3,14 +3,14 @@ import { palette, themeChoice, tokenStyle, type Mode, type ThemeSetting } from '
 
 /**
  * F-130-T01: the workspace theme, Theme · Mode · Accent from the dashboard (F-047), plain by default and EVA optional.
- * B-583: it sets the tokens on the document root, so every `var(--…)` reads the chosen palette: each page, and what
+ * B-588: it sets the tokens on the document root, so every `var(--…)` reads the chosen palette: each page, and what
  * stands outside one. The choice is a per-viewer convenience kept in this browser only; without storage the page
  * starts on the default.
  */
 const PREFS = 'nerv.workspace.theme';
 /** F-130-T12: the Eva theme's CRT overlay, off by default, kept in this browser like the theme. */
 const CRT = 'nerv.workspace.crt';
-/** B-583: the chosen mode and its two backgrounds, read by public/theme-start.js before the first paint. */
+/** B-588: the chosen mode and its two backgrounds, read by public/theme-start.js before the first paint. */
 const START = 'nerv.workspace.start';
 
 @Service()
