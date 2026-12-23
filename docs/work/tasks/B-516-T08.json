@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-516-T08",
+  "parent": "B-516",
+  "title": "One rule holds a step from its job's end until its PR is seen or the owner lets it go",
+  "goal": "A finished job's step never starts again while its work is on the way to a PR, or after a push that failed",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: (a) an approved Open PR card whose push still runs holds its step; (b) an approved card whose push failed holds its step until the owner decides; (c) a nervous process that ends between a job's end and its card leaves the step held",
+    "The hold is one stored row for the step and its job, written in the transaction that frees the repository's lock, when the job ended with a commit to open. The supervisor's pass and queue.startStep read it where they read the lock. The River names why the step is held (en, it) and offers the owner a way to let it go",
+    "The hold ends when the job's PR is known (from then on GitHub's open and merged PRs hold the step, B-516-T01), when the card is rejected or expires, or when the owner lets the step go. A test for each: a hold nothing ends would stop the step for ever",
+    "The checks it replaces go, with their state: waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07). Their tests stay and pass unchanged"
+  ],
+  "dependsOn": [
+    "B-516-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
