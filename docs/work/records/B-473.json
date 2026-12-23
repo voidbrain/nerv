@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-473",
-  "kind": "bug",
-  "title": "An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on",
-  "priority": "P2",
-  "opened": "2026-12-20",
-  "reviewed": "2026-12-20"
-}
