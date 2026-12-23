@@ -44,7 +44,7 @@ test("a job's changed files with their state and lines, its own only, names with
   const { head, files } = await readCodingJobChanges(location());
   assert.equal(head, git(folder, 'rev-parse', 'HEAD'));
   assert.deepEqual(files, [
-    { path: 'a.ts', state: 'modified', added: 2, removed: 1 },
+    { path: 'a.ts', state: 'modified', added: 2, removed: 1, hides: true },
     { path: '[redacted].txt', state: 'added', added: 1, removed: 0 },
     { path: 'new.md', state: 'added', added: 1, removed: 0 },
     { path: 'old.ts', state: 'deleted', added: 0, removed: 1 },

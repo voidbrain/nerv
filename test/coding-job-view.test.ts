@@ -191,7 +191,9 @@ describe('F-090-T11 coding job view data', () => {
     assert.match(view.diff, /\+after the key\n/);
     assert.match(view.diff, /\+\+\+ b\/z\.ts\n@@ .*\n\+export const shown = 1;/);
     assert.doesNotMatch(view.diff, /Inv\dented/);
-    assert.equal(view.hidden, 2);
+    // The line that only names the marker hides nothing (review of F-216-T04).
+    assert.match(view.diff, /\+Text naming the line -----BEGIN PRIVATE KEY----- only\n/);
+    assert.equal(view.hidden, 1);
   });
 
   it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
