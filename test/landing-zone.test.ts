@@ -438,6 +438,24 @@ describe('F-238-T12 the test that failed, from the job’s log', () => {
     assert.ok(long.length <= 60 && long.endsWith('…'), long);
   });
 
+  it('an odd log does not hold the service up, and a hidden character does not keep a secret in view', () => {
+    const from = performance.now();
+    const gap = ' '.repeat(100_000);
+    assert.equal(
+      failedTest(log('tests-2', `✖ a${gap}b`, '✖ failing tests:', `✖ a${gap}b`, '✖ keeps a sum (1ms)')),
+      'a',
+    );
+    assert.equal(failedTest(log('windows-2', `✖ a${gap}b`, '✖ keeps a sum (test\\sums.test.ts:56)')), 'keeps a sum');
+    assert.equal(failedTest(log('browser-3', `not ok 1 - a${gap}b`)), 'a');
+    assert.ok(performance.now() - from < 1000, 'under a second');
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    const split = `${secret.slice(0, 12)}\u200b${secret.slice(12)}`;
+    assert.doesNotMatch(failedTest(log('browser-3', `not ok 1 - opens ${split}`))!, /a1B2/);
+    // cut in the middle, a secret leaves no piece
+    assert.doesNotMatch(failedTest(log('browser-3', `not ok 1 - ${secret} ${'x'.repeat(940)} ${secret}`))!, /a1B2/);
+    assert.equal(failedTest(log('browser-3', `not ok 1 - ${secret.repeat(30)}`)), null);
+  });
+
   it('is read once per failed job and kept with its train; a log that cannot be read is asked again', async () => {
     const rollup = [
       { name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: RUN },
