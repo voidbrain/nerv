@@ -1,6 +1,6 @@
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { jobAbout, openedJobs } from '../../src/job-panel.ts';
+import { jobAbout, jobInFocus, openedJobs } from '../../src/job-panel.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
@@ -57,22 +57,29 @@ export class CodingJobsCard {
   protected readonly now = signal(Date.now());
   protected readonly icons = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly open = signal<readonly string[]>([]);
+  /** The jobs that the owner opened, the last one last. */
+  private readonly chosen = signal<readonly string[]>([]);
   /** The jobs already shown: only a new one opens by itself. */
   private readonly seen = new Set<string>();
   private readonly asked = new Set<string>();
 
   constructor() {
-    // F-250-T01: the open job is what the chat with Misato is about; of several, the one opened last.
+    // F-250-T01: the open job is what the chat with Misato is about; of several, the one the owner opened last.
     const chat = inject(MisatoChat);
-    effect(() => chat.item.set(jobAbout(this.jobs().find((j) => j.jobId === this.open().at(-1)))));
+    effect(() => {
+      const id = jobInFocus(this.open(), this.chosen());
+      chat.item.set(jobAbout(this.jobs().find((j) => j.jobId === id)));
+    });
     void this.readList();
     const timer = setInterval(() => void this.readList(), LIST_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   protected toggle(jobId: string): void {
+    const closes = this.open().includes(jobId);
+    this.chosen.update((all) => [...all.filter((id) => id !== jobId), ...(closes ? [] : [jobId])]);
     this.open.update((open) =>
-      open.includes(jobId) ? open.filter((id) => id !== jobId) : openedJobs([...open, jobId], this.jobs()),
+      closes ? open.filter((id) => id !== jobId) : openedJobs([...open, jobId], this.jobs()),
     );
   }
 

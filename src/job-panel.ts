@@ -251,6 +251,14 @@ export function timelineWords(language: DateLanguage) {
   };
 }
 
+/**
+ * The open job that Misato's chat is about: the one the owner opened last, `chosen` in the order they did. With none of
+ * those open, the first that opened by itself: the newest at page load, and one that starts later does not take over.
+ */
+export function jobInFocus(open: readonly string[], chosen: readonly string[]): string | undefined {
+  return chosen.filter((id) => open.includes(id)).at(-1) ?? open[0];
+}
+
 /** Running jobs followed at once: each holds one of the few connections a browser opens to a server. */
 const LIVE = 3;
 
