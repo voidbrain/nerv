@@ -466,7 +466,7 @@ export const messages = {
     vcSwap: 'Scambia',
     vcWay: 'Che cosa confrontare',
     vcEverything: 'tutto ciò che è diverso',
-    vcSinceSplit: 'ciò che questo ramo ha aggiunto da quando si è separato',
+    vcSinceSplit: 'aggiunte di questo ramo dal distacco',
     vcCommit: 'Numero del commit',
     vcCommitUse: 'Usa',
     vcCommitWrong: 'Il numero di un commit ha da 7 a 64 cifre, da 0 a 9 e da a ad f.',

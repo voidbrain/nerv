@@ -20,6 +20,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const NO_FINDINGS = { violations: [], undecided: [] };
 const MEASURED = {
   'bx-code-view': 'test/dashboard-theme.test.ts measures each code colour on each tint, in every theme',
+  'li:has(bx-code-view) + li':
+    'the list with every file closed is measured: a part of the editor that is cut off reaches under this row',
 };
 const SHOTS = process.env.COMPARE_SHOTS;
 const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
@@ -68,7 +70,7 @@ const WORDS = {
     open: 'Confronta',
     title: 'Confronto · 𖣂 NERV',
     main: /^main \(scaricato \d+ \w+ \d\d:\d\d\)$/,
-    ways: ['ciò che questo ramo ha aggiunto da quando si è separato', 'tutto ciò che è diverso'],
+    ways: ['aggiunte di questo ramo dal distacco', 'tutto ciò che è diverso'],
     sum: '9 file diversi · +20.004 −4',
     everything: '10 file diversi · +20.004 −5',
     files: [
@@ -281,17 +283,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 const drawn = () => [...document.querySelectorAll('.view-lines')].map((e) => e.innerHTML).join();
                 for (let was = null, now = drawn(); was !== now; was = now, now = drawn()) await new Promise((done) => setTimeout(done, 500));
               })()`);
-            // The chat's button floats over the page: axe cannot measure the row that is under it just then.
-            const chat = (seen) =>
-              evaluate(`document.querySelectorAll('.bx-chat-fab').forEach((e) => (e.style.visibility = '${seen}'))`);
-            await chat('hidden');
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun('nerv-compare-panel', MEASURED)),
               NO_FINDINGS,
               `axe ${width} px: ${what}`,
             );
-            await chat('');
           };
           const signIn = async () => {
             const login = await (
