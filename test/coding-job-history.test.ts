@@ -354,6 +354,37 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('the leftover work is only what NERV says of a failed run, and nothing around it', () => {
+    const store = new Store(newDb());
+    const history = new CodingJobHistory(store.db);
+    const where = '(branch coding/job-0000000a, worktree /w/sample.worktrees/job-0000000a)';
+    const cost =
+      'API credit: $1.20 counted by the proxy; the $3.00 reservation stays unsettled for the day cap (no result).';
+    const lefts = [
+      `No uncommitted work was left ${where}.`,
+      `The work in progress is committed as "WIP: job timed out" ${where}; nothing was pushed.`,
+      `The work in progress could not be committed (index.lock exists): it stays uncommitted in ${where.slice(1, -1)}.`,
+    ];
+    const came = (detail: string, state: 'failed' | 'completed') => {
+      const row = { jobId: 'a', worktreeJob: 'a', repoId: 's', agent: 'claude', model: null, stepId: null };
+      history.begin({ ...row, started: '2026-12-20T10:00:00.000Z', state: 'running' });
+      history.end('a', { state, result: state === 'failed' ? 'failed' : 'finished', detail });
+      const [run] = history.page({ run: 'a' }).runs;
+      return [run!.detail, run!.leftover];
+    };
+    try {
+      for (const left of lefts) {
+        assert.deepEqual(came(`It broke. ${left}`, 'failed'), ['It broke.', left]);
+        assert.deepEqual(came(`It broke. ${left} ${cost}`, 'failed'), [`It broke. ${cost}`, left]);
+        assert.deepEqual(came(left, 'completed'), [left, undefined], "an agent's own words stay");
+      }
+      came(`It broke. ${lefts[0]}`, 'failed');
+      assert.equal(history.page({ q: 'coding/job-0000000a' }).runs.length, 1, 'found by its branch');
+    } finally {
+      store.close();
+    }
+  });
+
   it('Stop names its run: the page of an ended run never stops the follow-up that runs now', async () => {
     let waiting = false;
     const s = open(newDb(), async (_w, _say, signal) => {
@@ -407,6 +438,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
         return [run!.pr, run!.prUrl, run!.prState];
       };
       assert.deepEqual(await pr(), [7, url, 'open']);
+      assert.equal((await runsOf(s.store)).runs[0]!.pushed, true, 'a branch with a PR was pushed');
       s.store.prThreads.record('example/sample#7', {
         state: 'MERGED',
         mergeable: '',
