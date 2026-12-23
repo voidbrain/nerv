@@ -6,15 +6,12 @@
   "goal": "What each level may use, and what saving it approves, is agreed before any code",
   "status": "planned",
   "acceptance": [
-    "docs/decisions/usage-levels.md has the owner's table. Low: local models, then subscriptions; at 90% of the five hours pause until the reset; at 90% of the week ask; no paid API; at most 1 queue. Normal (the default): subscriptions, local for small jobs; pause; ask; paid API only after a yes; at most 3 queues. High: subscriptions, moving to another with room, otherwise pause (five hours) or ask (week); paid API up to the daily 5 dollars; at most 5 queues. Ridiculous: every subscription to 100%, then paid API up to its own maximum; keeps going; at most 6 queues; ends after 24 hours or when its job is done, back to the level before",
-    "The maximum of Ridiculous (owner, 2026-12-24: \"ridiculous max 20$ a day only token api?\"): at most 20 dollars of paid API tokens in any 24 hours, over all providers together; the normal 5 dollars are part of it, not on top. The 24 hours roll, so a run over midnight cannot spend it twice. Subscriptions are not counted, as they cost nothing extra; buying extra subscription use or credit is never automatic, at any level",
-    "At every level: a level says what a job may use, never what it may do (printing, deleting, publishing and the like still ask); no work goes to a model too weak for it, it waits and says why (tiers of docs/design/F-248.md; security reviews need a strong model); only agents the owner allowed",
-    "Consent: saving a level is the owner's approval of what that level may use, up to its maximum and no further. Only a page or phone session may change it; a chat message, a model's tool call, an MCP call, a job, a peer and the admin token are refused, as in F-268-T03. A restored copy or a changed row approves nothing",
-    "The rule \"never a silent switch\" (F-221-T02): kept as it is on Low and Normal, where another agent is only offered. Replaced on High and Ridiculous: saving the level is the yes to a move between allowed agents, and each move is shown where the work is and in the Ledger, with its reason",
-    "The rule \"a count change approves only the added queue\" (B-479, F-268, #2530): kept for a queue's own setting (agent, model, limits, permissions), so a new or changed queue still needs its Save. Replaced only for how many of the approved queues may run, which the level's maximum covers. A level never adds a queue and never approves an unsaved one; a lower level makes queues wait, it removes none",
-    "A queue's or a job's own level: what it overrides, that the number of queues and the money stay global, and that going above the global level is its own Save",
-    "A lower level never stops a running job; it applies from the next step. On Ridiculous a session writes the note of F-272-T03 at 90%, so a cut-off at 100% loses only its running step",
-    "One window for both paid limits, the 5 and the 20 dollars, named in the page: today's code counts the 5 by calendar day, the 20 needs any 24 hours in a row. Recommended (coordinator, 2026-12-24): the rolling 24 hours for both. Goes in the page with the security review's findings, then in F-273-T09 and F-273-T10"
+    "docs/decisions/usage-levels.md has the owner's table of the four levels, and his maximum for Ridiculous (2026-12-24: \"ridiculous max 20$ a day only token api?\")",
+    "The first security review's points are in the page: every paid request reserved at its most before it is sent; paid use only through NERV's proxy and at a known price; one window of any 24 hours for the 5 and the 20 dollars; clock, restored database, one paying base; the check before 90% is passed; the sandbox and the allowed list; the tier at every move; cards never read the level",
+    "The rules it changes, each with what stays: \"never a silent switch\" (F-221-T02), \"a count change approves only the added queue\" (B-479, F-268, #2530), and the step down from mid to small (docs/design/F-248.md)",
+    "A level moves only new jobs, or a queue between two jobs, never a running job or a session (F-272-T10 is not designed)",
+    "A smaller first part with its hours: Low, Normal, the most queues at once and the switch, with no paid use beyond today's",
+    "The questions for F-273-T03, each with a recommendation"
   ],
   "dependsOn": [
     "F-272-T01"

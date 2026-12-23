@@ -6,7 +6,7 @@
   "goal": "One urgent job can go on while the rest stays careful, and the other way round",
   "status": "planned",
   "acceptance": [
-    "Failing tests first: the queue's menu and the job's panel set a level or \"as NERV\"; a level above the global one is its own Save by the owner; the global number of queues and the money limits still hold",
+    "Failing tests first: the queue's menu and the job's panel set a level or \"as NERV\"; a level above the global one is its own Save by the owner; the global number of queues, the money and the allowed list still hold",
     "Ridiculous on one job ends with that job and touches no other; the River shows the level only where it differs"
   ],
   "dependsOn": [

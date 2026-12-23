@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-273-T16",
+  "parent": "F-273",
+  "title": "When paid use stops by itself: the clock, a restored database, and one paying base",
+  "goal": "The limit holds when the record of spending cannot be trusted",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: a clock that runs backwards, or differs from the provider's by more than 10 minutes, ends Ridiculous and stops paid use until the owner says go on, from a page or phone session",
+    "After a restored database no paid use for 24 hours, also after restarts",
+    "One NERV base may use paid API, named by the owner; the others never do, and none does while it is away. Another becomes the paying base only by the owner's choice on it, and starts after 24 hours. Tested with two bases that cannot reach each other",
+    "Each stop is one message with its reason, and the switch shows it"
+  ],
+  "dependsOn": [
+    "F-273-T09"
+  ],
+  "resources": [
+    "src/api-credit-proxy.ts",
+    "src/usage-level.ts",
+    "src/store.ts",
+    "test/usage-level-money-stop.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

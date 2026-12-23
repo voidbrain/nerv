@@ -1,7 +1,8 @@
 # Four levels for how much NERV may use (F-273)
 
-Status: the levels, their limits and the 20 dollars are **decided** by the owner (chat, 2026-12-23 and 24). The consent
-rules are **proposed** and wait for the security review (F-273-T02) and the owner's two answers (F-273-T03). No code before.
+Status: the levels and their limits are **decided** by the owner (chat, 2026-12-23 and 24). The consent and money rules are
+**proposed**: the first security review (F-273-T02, 2026-12-24) asked for changes, which are in here; it reads them again.
+Three questions to the owner are open. No code before.
 
 ## The levels
 
@@ -9,36 +10,72 @@ One switch in the header, beside the usage rings. Normal is the default.
 
 | | Low | Normal | High | Ridiculous |
 |---|---|---|---|---|
-| Order | Local models, then subscriptions | Subscriptions; local for small jobs | Subscriptions, moving to another with room | Every subscription to 100%, then paid API |
-| 90% of the five hours | Pause until the reset | Pause until the reset | Move; with no room elsewhere, pause | Go on |
-| 90% of the week | Ask | Ask | Move; with no room elsewhere, ask | Go on |
-| Paid API | None | After a yes, inside 5 dollars a day | Up to 5 dollars a day | Up to 20 dollars in any 24 hours |
+| Order for new jobs | Local models, then subscriptions | Subscriptions; local for small jobs | Subscriptions, moving to another with room | Every subscription to 100%, then paid API |
+| 90% of the five hours | Pause until the reset | Pause until the reset | New jobs move; with no room elsewhere, pause | Go on, if the check below allows it |
+| 90% of the week | Ask | Ask | New jobs move; with no room elsewhere, ask | Go on, if the check below allows it |
+| Paid API in any 24 hours | None | After a yes, up to 5 dollars | Up to 5 dollars | Up to 20 dollars |
 | Queues at most | 1 | 3 | 5 | 6 |
 | Ends | When changed | When changed | When changed | After 24 hours or when its job is done; the level before returns |
 
-"Pause" and "ask" are the pause and the one card of [session limits](session-limits.md), for sessions, queues and keeper
-jobs together. On Low the card does not offer paid API. The yes on Normal lasts until that subscription's window renews.
+"Pause" and "ask" are those of [session limits](session-limits.md), for sessions, queues and keeper jobs together. The yes on
+Normal lasts until that subscription's window renews.
+
+**Only new jobs move,** and a queue only between two jobs. A running job never moves, and a coding session never does: that
+could put two sessions on one branch, and the guards against it are not designed (F-272-T09, F-272-T10). So at 90% a session
+pauses or asks on High too, and no session gets paid API use from a level.
+
+## Built in two parts
+
+| Part | What | Hours |
+|---|---|---|
+| First | Low and Normal, the most queues at once, the switch. Every queue keeps its own agent. **No paid use beyond today's:** a queue the owner saved on the API agent works as now on Normal and waits on Low. Local models are not yet chosen by a level | 16.5 |
+| Later | The allowed list and moves, High, the new money rules, Ridiculous, a level for one queue or job | 20 |
+
+Before the review the whole was 26.5 hours. It is now 36.5, and 0.5 of the owner's. The switch shows High and Ridiculous as
+not available until they are built.
 
 ## At every level
 
-- **What may be used, never what may be done.** Printing, deleting, publishing and every other card still ask.
-- **No work goes to a model too weak for it.** It waits and says why. The tiers are those of
-  [Misato's page](../design/F-248.md); security reviews need a strong model. The paid API agent has no strong model
-  today, so on Ridiculous a strong job waits for a subscription even with money left.
-- **Only agents the owner allowed** (first question below), and local models only after their trial. Until then Low uses the
-  subscriptions.
+- **What may be used, never what may be done.** The code that decides about cards never reads the level. Printing, deleting,
+  publishing and every other card ask as before.
+- **No work goes to a model too weak for it.** The tier is checked at every move, and again against the model that really
+  answered; another model stops the job. Work with no strong enough model waits and says why. The paid API agent has no
+  strong model today, so a strong job waits for a subscription even with money left.
+- **Only allowed agents.** The owner's list names agent, provider and model, for each project. Nothing is on it by default.
+- **A sandbox at least as strict.** Work moves only to an agent whose sandbox allows no more than the one it leaves: files,
+  network and commands. `opencode-local` has none, so it keeps its own card for each job (B-447-T06) at every level. On Low,
+  "local first" therefore asks for each job, and only after the local model's trial.
 - **Never buys.** No extra subscription use, credit or plan is bought or turned on.
-- **No reading is no permission:** with unknown use, work may go on where it is, as today, but does not move to paid API.
 - The limits per job, free disk, GitHub's load and the open-PR limit hold as before.
 
 ## Money
 
-- One total for queues, keeper jobs and sessions, over all providers. Subscriptions are not counted.
-- What running jobs may still use is reserved before a new one starts, so the total cannot pass the limit. At the limit no
-  new paid job starts; a running one goes on to its own job limit.
-- 5 dollars is per calendar day, as today (`apiCredit.dayUsd`). 20 dollars is for any 24 hours in a row, with the 5 inside
-  it, so a run over midnight cannot spend it twice. Setting Ridiculous again does not start it afresh.
-- A cost that is not known counts as the job's whole limit.
+One total for queues, keeper jobs and every other coding job, over all providers and all the owner's NERV bases. The cloud
+models of chat are **not** in it: they keep their own spend window (F-140-T03).
+
+1. **One window: any 24 hours in a row,** for the 5 and for the 20 dollars; the 5 are part of the 20. Today's code counts the
+   5 by calendar day; this replaces it. Spending counts until 24 hours after its request ended. An entry dated in the
+   future counts too. No level ever allows more than 20.
+2. **The amount** on Normal and High is the lower of `apiCredit.dayUsd` (which may be up to 100) and 5. Ridiculous has its own
+   amount, 20 at most.
+3. **Reserved before it is sent.** Before each paid request NERV reserves the most it can cost, its input and its largest
+   possible answer, in one transaction with the total, for all processes. What does not fit is not sent. When the answer is
+   counted, the rest is given back. A cut-off or uncounted answer costs the most it could.
+4. **Only through NERV's proxy,** and only to a model with a known price. No price, no count or a spending record that cannot
+   be read: no paid use.
+5. **The clock.** If the Mac's clock runs backwards, or differs from the provider's by more than 10 minutes, Ridiculous ends and
+   paid use stops until the owner says go on.
+6. **A restored database** may have lost spending: no paid use for 24 hours after it.
+7. **One paying base.** The owner names one NERV base that may use paid API; the others never do, so nothing must be agreed
+   between bases that cannot reach each other. If that base is away, there is no paid use. Another base becomes the paying
+   one only by the owner's choice on it, and starts paying after 24 hours.
+8. **A second guard outside NERV:** the owner sets a spending limit at each provider (F-273-T17).
+
+Today's proxy checks the budget only before each request, so requests sent together pass it: in the review six at once with a
+1 dollar budget counted 6.24. That fault is fixed on its own; F-273-T09 builds on the fix.
+
+**Past 90% of a subscription** NERV first checks that extra paid use is turned off there. If it is on, or cannot be read, the
+90% holds and one card asks.
 
 ## What saving a level approves
 
@@ -46,70 +83,69 @@ Saving a level is the owner's approval of what the table says for it, up to its 
 
 - **Who:** only a page or phone session, by the rules of [the queue setting](queue-setting-approval.md). Refused: a chat
   message, a model's tool call, MCP, a job, another base, the admin token.
-- **How:** the level, its approval and its Ledger entry are written together. Going up shows what is approved and asks for
-  one confirmation; each raise also sends one message to the phone. Going down works at once.
-- **What approves nothing:** a restored copy, a changed row, an old page. Without a valid approval the level is Normal, or
-  Low if Low was stored.
-- **Running jobs** are never stopped by a lower level; it applies from their next step.
+- **How:** the level, its approval and its Ledger entry are written together. The page sends the level it saw, and the save is
+  refused if that has changed. Going up asks for one confirmation that shows what is approved, and sends one message to the
+  phone. Going down works at once.
+- **What approves nothing:** a restored copy, a changed row, an old page. A level without a valid approval counts as Normal,
+  or Low if it was Low. A level that cannot be read counts as Low.
+- **Running jobs** are never stopped by a lower level; it applies to the next job.
 
-### The two rules it changes
+### The rules it changes
 
 | Rule | Kept | Replaced |
 |---|---|---|
-| "Never a silent switch" of agent, subscription or payment (F-221-T02) | On Low and Normal: another agent is only offered | On High and Ridiculous: the saved level is the yes, for allowed agents only. Not silent: each move is on the River and in the Ledger, with from, to and why |
-| "A count change approves only the added queue" (B-479, F-268, #2530) | For each queue's own setting: a new or changed queue needs its own Save | For how many approved queues run at once: the level's maximum covers it. A level adds no queue, approves none, removes none; those over the maximum wait and say so |
+| "Never a silent switch" of agent, subscription or payment (F-221-T02) | On Low and Normal: another agent is only offered | On High and Ridiculous: the saved level is the yes, for new jobs and agents on the list only. Each move is on the River and in the Ledger, with from, to and why |
+| "A count change approves only the added queue" (B-479, F-268, #2530) | For each queue's own setting: a new or changed queue needs its own Save | For how many approved queues run at once. A level adds no queue, approves none, removes none; those over the maximum wait and say so |
+| A mid job steps down to a small model when nothing else is left ([F-248](../design/F-248.md), "Runner choice per job") | The tiers and the pay order | The step down, for queues and keeper jobs: the job waits |
 
-A job that moves takes the queue's limits and permissions with it. Permissions never grow with a move: an agent that cannot
-keep them is not used for that job.
+What a queue's Save already allows, to push its branch and open its PR, also holds after a move, with the queue's limits. The
+PR names the agent that did the work.
 
 ### Ridiculous
 
-- It is set for one job, or until the 24 hours end. The end is stored as a time when it is set; a restart, a sleep or a
-  clock set back does not move it later.
-- At 90% a session writes its note and goes on. If the subscription then stops it, only the running step is lost, and
-  another agent takes the branch from the note.
-- One message at the end: what was done, and what was spent.
+- It is set for one job, or until 24 hours are over. The end is stored as a time when it is set; a restart, a sleep or setting
+  it again does not give more money, and only the owner can set it again.
+- **After the end** no new paid request is sent, except by jobs already running, up to what was reserved for them. Sessions
+  pause at their next step if they are over 90%.
+- **The level before** returns only if its approval is still valid; otherwise Normal.
+- At 90% a session writes its note and goes on. If the subscription stops it at 100%, it stays stopped with its note. A queue's
+  job that is cut off is started again by another agent only after NERV has seen the first one end.
+- One message when the last job is counted: what was done and what was spent.
 
 ### One queue or one job with its own level
 
-It changes the order, the moves and the use of paid API for that queue or job. The number of queues and the money stay
-global: one job on Ridiculous spends from the same 20 dollars. Whether it may be higher than the global level is the second
-question.
+It changes the order, the moves and the paid use of that queue or job. The number of queues, the money and the allowed list
+stay global: one job on Ridiculous spends from the same 20 dollars.
 
 ## What gets weaker
 
-- On High and Ridiculous work reaches an agent and a provider the owner did not pick for that job, so the code of a private
-  project goes to that provider. The list of allowed agents is what limits this.
+- On High and Ridiculous the code of a project goes to a provider the owner did not pick for that job. The list, for each
+  project, is what limits this.
 - An agent program that runs as the owner, outside the sandbox, can open a page session (known from F-268). With a level it
-  could reach 20 dollars in 24 hours and every allowed subscription. The message to the phone at each raise shows it.
+  could reach the 20 dollars and the agents on the list. The message to the phone shows a raise; the tap in question 3 would
+  stop it.
 - On Ridiculous the subscriptions can be empty for the owner's own sessions, up to the end of the week.
-
-## For the security review (F-273-T02)
-
-Try to: raise a level without a page or phone session; use a queue's own level to pass the global money; keep Ridiculous
-alive, or shorten its 24 hours, by the clock, a restart or by setting it again; pass the limit with six jobs that start
-together; move to an agent that is not allowed or has fewer guards; use the level's approval for a queue nobody saved; read
-a level as permission to do something. Also judge whether a raise to Ridiculous needs more than one confirmation.
 
 ## Questions for the owner
 
-1. Which agents may work move to? **Recommended:** only those signed in whose trial is done.
+1. Which agents may work move to? **Recommended:** a list for each project with agent, provider and model; only those signed in,
+   whose trial is done and whose sandbox is at least as strict as the agent they replace.
 2. May one queue or job have a higher level than the global one? **Recommended:** yes, with its own Save, inside the global
-   number of queues and money.
+   number of queues, money and list.
+3. Does a raise to Ridiculous also need a tap in Telegram? **Recommended:** yes. Asked on 2026-12-24, not decided.
 
 ## For the builder
 
-- One function gives use, wait or ask, with the reason, for queues, keeper jobs and sessions (F-273-T06). It reuses the
-  90% of `src/window-hold.ts` (F-268-T07) and the pay order of F-248.
-- `runnersWithRoom` (`src/queue-health.ts`) counts a subscription as having room up to 100%. High needs room under 90%, and
-  Ridiculous 100%: give it the limit, do not copy it.
-- The 5 dollars is counted by day in `src/claude-sdk-runner.ts`, with held amounts. The 24 hours need the time of each
-  spend, not its day.
-- How many queues run inside the maximum is F-274, later.
+- One function gives use, wait or ask, with the reason (F-273-T06). It reuses the holds of `src/window-hold.ts` (F-268-T07,
+  F-272-T11) and the pay order of F-248. How many queues run inside the maximum is F-274.
+- `runnersWithRoom` (`src/queue-health.ts`) counts room up to 100%. High needs room under 90%: give it the limit, do not copy it.
+- The build must not pass on the word of this page: each numbered money rule and each refused source has its own test.
 
 ## Rejected
 
 - A level that also loosens cards: what may be done and what may be used are different questions.
-- 20 dollars a calendar day: 40 could go in one night.
+- A calendar day: twice the amount could go in one night.
+- Splitting the 20 dollars between bases: it works too, but the owner must keep the shares right. One paying base is simpler.
+- Moving a running session at 90%: two sessions could work on one branch.
 - Stopping jobs when the level goes down: work would be lost to save little.
 - Ridiculous without an end: it would be forgotten on.

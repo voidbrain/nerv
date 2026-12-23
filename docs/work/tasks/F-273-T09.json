@@ -2,20 +2,23 @@
   "version": 1,
   "id": "F-273-T09",
   "parent": "F-273",
-  "title": "Paid API by level: one total for queues, keeper jobs and sessions",
+  "title": "Paid API: every request reserved at its most, in one total for any 24 hours",
   "goal": "All paid use together stays inside the level's limit",
   "status": "planned",
   "acceptance": [
-    "Failing tests first: Low none; Normal after a yes; High without a question up to `apiCredit.dayUsd` (5 dollars), after the subscriptions",
-    "One total over all providers and all kinds of job. What running jobs may still use is reserved before a new one starts (as claude-sdk-runner.ts holds it now), so two that start together cannot pass the limit",
-    "The limit per job (`apiCredit.jobUsd`, F-268-T05) holds at every level; an unknown cost counts as possibly over. The per-route window of cloud chat routes stays F-140-T03's",
-    "Raising the level gives no new allowance: what was already spent counts. No level buys extra subscription use or credit"
+    "Starts after the fix of today's proxy, which another agent makes: it checks the budget only before each request, and six at once with a 1 dollar budget counted 6.24. Add that bug's step to dependsOn when it has a number",
+    "Failing tests first: before each request the most it can cost (its input and its largest answer) is reserved in one transaction with the total, for all processes; what does not fit is not sent; the rest is given back when the answer is counted. Tested with many requests at once from several processes",
+    "Paid use only through the proxy and to a model with a known price. No price, no count or an unreadable record: none. A cut-off answer costs the most it could",
+    "One window for the 5 and the 20 dollars: any 24 hours in a row, counted until 24 hours after a request ended; an entry dated in the future counts. It replaces the calendar day of today's code. Tested over midnight",
+    "Low none; Normal after a yes; High up to the lower of apiCredit.dayUsd and 5, after the subscriptions. The limit per job holds (F-268-T05). Raising the level gives no new money. Cloud chat is not in this total (F-140-T03)",
+    "Queues, keeper jobs and other coding jobs share the total. A coding session gets no paid use here; if it ever does, only through the same proxy with a limit of its own"
   ],
   "dependsOn": [
-    "F-273-T08",
+    "F-273-T07",
     "F-268-T05"
   ],
   "resources": [
+    "src/api-credit-proxy.ts",
     "src/claude-sdk-runner.ts",
     "src/usage-level.ts",
     "src/config.ts",
@@ -33,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2
+    "agentHours": 3
   },
   "category": "code",
   "prs": [],

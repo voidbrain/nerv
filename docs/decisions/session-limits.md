@@ -1,7 +1,12 @@
 # A coding session at its subscription's limits (F-272)
 
-Status: the thresholds and the order of the choices are **decided** by the owner (chat, 2026-12-23 and 24). How a paused
-session starts again is **proposed**, in two steps; the second has a question to the owner. Nothing here is built.
+Status: the thresholds and the order of the choices are **decided** by the owner (chat, 2026-12-23 and 24). The **first step** of
+the restart is **decided and ready to build** (by the coordinator, after two reviews, 2026-12-24). The later step is **not designed yet**. Nothing is built.
+
+| | Steps | Hours |
+|---|---|---|
+| First step | F-272-T01 to T06, T08, T11 | 14 |
+| Later, not designed yet | F-272-T07, T09, T10, after the owner's yes (T12) | about 9, and 0.25 of the owner's |
 
 This page is the level Normal of [the four levels](usage-levels.md). It holds for the coordinator session and its agents
 together: they use the same subscription.
@@ -16,16 +21,16 @@ together: they use the same subscription.
 The card's choices, in the owner's order: 1 wait for the reset; 2 hand over to another subscription; 3 paid API use inside
 the daily 5 dollars; 4 go on with the last 10%. Never a silent switch (F-221-T02).
 **No answer starts nothing,** also after the week has renewed: everything on that subscription stays paused and the question
-stays open. It goes on after the weekly reset only if the owner chose 1.
+stays open. It goes on after the weekly reset only if the owner chose 1. In the first step the card shows 2 and 3 as not
+available yet for a session; a queue's agent the owner changes as today.
 
 Queues and keeper jobs hold at both 90% lines too and follow the same card. This was a line of the coordinator's proposal of
 2026-12-24, to which the owner said "yes, add the four levels and the balancing to the backlog". F-272-T11 builds the weekly
-hold. On a reading that is old or
-missing, the session goes on and says so once.
+hold. On a reading that is old or missing, the session goes on and says so once.
 
 ## How a paused session starts again
 
-**Proposed first step (F-272-T04): the session wakes itself in its own window, and NERV starts nothing.** If the window does
+**First step (F-272-T04): the session wakes itself in its own window, and NERV starts nothing.** If the window does
 not go on, NERV sends one message. So NERV never puts a second session on a branch.
 
 1. Pausing: every agent has saved, committed and stopped; the session records the pause and its note, then sets one wake-up
@@ -33,7 +38,8 @@ not go on, NERV sends one message. So NERV never puts a second session on a bran
    the week it sets the wake-up only once the owner has chosen to wait, and the pause cannot be taken before his answer.
 2. Waking, or when the owner writes in the window: it first reads the limits. Still over: the pause stays, and it moves to
    the new reset with a new wake-up. Under: it **takes** the pause in NERV, which works once, and goes on with its whole
-   conversation. If NERV does not answer, it does not go on, and says so.
+   conversation. If NERV does not answer, it does not go on, and says so. If the owner wrote first and the wake-up comes
+   later, it sees that its own session took the pause, and does nothing more.
 3. NERV counts 15 minutes after the reset in which the Mac was awake (it looks every minute; after a gap the count starts
    again). If nobody took the pause, one message: which session, where, and that it is closed, busy or waiting. It says to
    close the old window before opening a new session from the note.
@@ -41,30 +47,23 @@ not go on, NERV sends one message. So NERV never puts a second session on a bran
 
 The price: with the window closed or the Mac restarted, work stands still until the owner opens it.
 
-**Second step (F-272-T09, F-272-T10): NERV starts a new session from the note.** The hand-over to another subscription
-(F-272-T07) needs it. After a reset it runs by itself only if the owner says yes. "Taken once" is not enough for it: it stops
-two wake-ups, not two writers. Two guards are needed, both of them:
+**A risk that exists today and stays:** a session resumed in a second place, while its first window is open, gives two writers
+on one branch. This step neither causes nor removes it.
 
-- **A hook in the old session, not only its prompt.** A paused session has a mark on this Mac. While the mark is there, a hook
-  runs before every prompt (typed, scheduled, an agent's report, Claude Code's own continuation) and before every tool call,
-  those of its agents too. A prompt takes the pause or is blocked; a tool call is blocked once the pause is gone. NERV not
-  reachable, or the hook failing: blocked. A session with no mark is never held up, also when NERV is down.
-- **NERV looks, takes, looks again.** It starts only if the old session and every agent in the note are seen idle or ended,
-  before and after it takes the pause. Busy, waiting for an answer, not listed, or a program whose state it cannot read:
-  it starts nothing and sends the message.
+### Later, not designed yet: NERV starts a new session
 
-If NERV stops between taking and starting, it does not try again: one message, which says to look in the session list first.
-From that message or the page the owner can give the pause back to the old window, if no new session runs.
+The hand-over to another subscription (F-272-T07) needs it. It starts only if the message above proves to come often **and** the
+owner says yes (F-272-T12), and then with its own design and its own security review. The idea so far is two guards: a hook that
+blocks the old session once its pause is gone (T09), and NERV that looks, takes the pause and looks again (T10).
 
-### Which folder and branch
+Open points from the review, not solved:
 
-A coordinator works across several branches and repositories, so its note has a list: each worktree with its branch and head,
-and the agent that worked there. NERV checks each one: it exists, is on that branch and head, and has nothing uncommitted.
-One that differs: nothing starts, one message.
-
-The new session starts in the coordinator's **own** folder, named in the note, where it writes no code. This must be a linked
-worktree that is already trusted in Claude Code. NERV never answers the trust question. A main checkout is refused, because a
-background session there moves to a new worktree of its own before it edits.
+- A copy of the session with a new ID (`--fork-session`, `/branch`) and two windows on one ID both pass the hook.
+- A command that already runs in the background can still commit.
+- The hook must not hold up sessions without a mark, and must work without NERV's own files.
+- Its block message must name one command that removes the mark without NERV. Cancelling the pause removes the mark too.
+- Without the hook the hand-over (T07) can never be used.
+- Which folder and branches count: the note lists every worktree, but a main checkout or an untrusted folder needs an answer.
 
 ### The ways compared
 
@@ -73,7 +72,7 @@ background session there moves to a new worktree of its own before it edits.
 | What the owner sees | Nothing while it runs; then the last answer in NERV's inbox | A new session in the program's list, which he can open and answer | The same window goes on; he can type at any time |
 | What is lost | Work past the time limit; a permission question has nobody to answer it | The conversation; only what the note says is kept | Nothing |
 | Its cost | Reads the whole old conversation again | Reads the note: the least | Reads the whole old conversation again |
-| Old window still open | **Two writers on one branch** | **Two writers**, unless both guards hold | It is that window |
+| Old window still open | **Two writers on one branch** | **Two writers**, even with both guards for copies and background commands | It is that window |
 | Window closed, or Mac restarted | Works | Works | Does not start |
 | Mac asleep at the reset | Starts after waking: NERV looks every minute (not tested) | The same (not tested) | Started after waking in the test |
 
@@ -92,7 +91,7 @@ small **stand-in** for the agent, which writes a file and commits it, three time
 | Own wake-up, window closed | Nothing started |
 | Own wake-up, stopped over the reset, as in a sleep | Started when it went on again |
 
-**Second**, a small model of the second step that tries every order of its events: a turn in the old window, an old agent that
+**Second**, a small model of the later step that tries every order of its events: a turn in the old window, an old agent that
 still works, NERV's start. "Two writers" means the old side can still write after the new session started:
 
 | | Old window used | Old agent still working | Both |
@@ -100,10 +99,12 @@ still works, NERV's start. "Two writers" means the old side can still write afte
 | Taken once only | Two writers | Two writers | Two writers |
 | With the hook only | None | Two writers | Two writers |
 | With the two looks only | Two writers | None | Two writers |
-| With both | None | None | None |
+| With both | None* | None* | None* |
 
-The model shows the rules are enough if each guard works as written. It does not show that Claude Code's hook and session list
-do. F-272-T10 tests that with the real program, before it is used.
+*Only for what the model has: one old window and one old agent. It covers neither copies of the session nor commands that run in
+the background, so this "None" is not a proof of safety.
+
+It shows that "taken once" is not enough, which is why NERV starts nothing in the first step.
 
 ### What Claude Code does by itself
 
@@ -125,20 +126,17 @@ itself: it needs its own pause and wake-up like any other.
 
 ### What the build must do
 
-- **F-272-T03, T04 (first step):** the pause is taken in one transaction, once, also after a restart of NERV. A pause is
+- **F-272-T03, T04:** the pause is taken in one transaction, once, also after a restart of NERV. A pause is
   refused while an agent in the note has not stopped, or work is uncommitted.
 - **F-272-T11, before the card (F-272-T06):** the weekly hold for queues and keeper jobs, with the hold that F-268-T07 uses for
   the five hours.
 - **F-272-T04:** when the resume of F-090-T04 hits its time limit, its notice must say that work was cut off, not that
   nothing ran.
-- **F-272-T09, T10 (second step):** the two guards, the folder rules, and one new session at most, with the permissions a
-  session normally starts with, never more. Its prompt is the checked note, not free text. The hook goes in the owner's
-  Claude Code settings, so installing it is his choice.
+- **F-272-T04, T06:** a pause for the week can be taken only after the owner's answer, so T06 needs T04.
 
-## Question for the owner
+## Questions for the owner
 
-Not needed for the first step. Before F-272-T10 runs after a reset: may NERV start a new session by itself when the old one is
-seen closed? **Recommended: not yet.** Use the first step for some weeks; if the message comes often, say yes.
+None for the first step. Whether NERV may ever start a new session by itself is asked later (F-272-T12), if the message comes often.
 
 ## Not here
 

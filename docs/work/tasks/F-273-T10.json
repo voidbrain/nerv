@@ -6,14 +6,18 @@
   "goal": "The job gets done, and the level cannot be forgotten on",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, with a test clock: it ends after 24 hours or when the job it was set for is done, whichever is first, and the level before returns, also after a restart and after the Mac slept; a clock set back does not make it longer",
-    "It goes past 90% on every allowed subscription, then to paid API tokens: at most 20 dollars in any rolling 24 hours, over all providers, the normal 5 dollars included. Tested over midnight, with the level set twice in a row, and with 5 dollars already spent; subscription use is not counted",
-    "At the limit no new paid job starts; a running one goes on to its own job limit. What running jobs may still use is reserved beforehand, so the total never passes 20: tested with 6 queues starting together",
-    "A session writes the note of F-272-T03 at 90% and goes on; a subscription that cuts off at 100% loses only its running step, which another agent takes from the branch",
-    "At most 6 queues; no card about limits while it lasts, one message when it ends with what it used; every other question (printing, deleting, publishing) still comes, and extra use or credit is never bought"
+    "Failing tests first, with a test clock: it ends after 24 hours or when the job it was set for is done, whichever is first, also after a restart and a sleep. The level before returns only with a valid approval, else Normal",
+    "Before a subscription goes past 90% NERV checks that extra paid use is off there; if it is on or cannot be read, 90% holds and one card asks. How it is read, for each provider, is found first; a provider that cannot tell never goes past 90%",
+    "At most 20 dollars in any 24 hours, over all providers, the 5 included; its own amount, not above 20 whatever apiCredit says. Tested with the level set twice in a row, 5 dollars already spent and 6 queues starting together",
+    "After the end no new paid request, except by running jobs up to what was reserved for them; sessions over 90% pause at their next step; the message with what was done and spent comes after the last job is counted",
+    "At most 6 queues; no card about limits while it lasts, except the one above; every other question still comes, and extra use or credit is never bought. A session cut off at 100% stays stopped with its note",
+    "The tap in Telegram for the raise, if the owner says yes (F-273-T03)"
   ],
   "dependsOn": [
-    "F-273-T09"
+    "F-273-T08",
+    "F-273-T09",
+    "F-273-T16",
+    "F-273-T17"
   ],
   "resources": [
     "src/usage-level.ts",
@@ -34,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "4 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 3
+    "agentHours": 4
   },
   "category": "code",
   "prs": [],

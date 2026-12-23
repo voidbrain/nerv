@@ -6,6 +6,7 @@
   "goal": "The owner's choice 2 or 3 goes on without him copying anything",
   "status": "planned",
   "acceptance": [
+    "Later, not designed yet: first its own design in docs/decisions/session-limits.md, with the open points listed there, and its own security review. The lines below are the idea so far",
     "Failing tests first, with stand-ins for the agents: choice 2 starts one new session of the chosen agent from the note, only through the checked start of F-272-T10, after the claims are moved with the existing procedure; the first session is recorded as handed over and is not started again at the reset",
     "Choice 3 starts it on the claude-sdk runner inside the day's API limit and the limit per job (F-268-T05); at the day's limit it stops with a new note and waits for the next day, and never spends more",
     "The queues of that subscription follow the same answer, with no card for each; at the weekly reset they go back to their own agent",

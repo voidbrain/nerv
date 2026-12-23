@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Browser tests first; the page matches the picture of F-273-T04 side by side, English and Italian, 1440 and 390 px, keyboard and axe",
-    "A raise shows in one confirmation what is approved, with its maximum; a lower level needs no confirmation. A level whose step has not landed is shown as not available yet",
+    "A raise shows in one confirmation what is approved, with its maximum; a lower level needs no confirmation. A level whose step has not landed is shown as not available yet: with the first part, High and Ridiculous",
     "Ridiculous shows the time left, the money used of 20 dollars and a way to end it now; another open page follows the change without a reload"
   ],
   "dependsOn": [

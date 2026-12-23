@@ -6,6 +6,7 @@
   "goal": "NERV can hand work over without two sessions on one branch",
   "status": "planned",
   "acceptance": [
+    "Later, not designed yet: first its own design in docs/decisions/session-limits.md, with the open points listed there, and its own security review. The lines below are the idea so far",
     "Failing tests first, with stand-ins: NERV looks, takes the pause, looks again, then starts; busy, waiting, not listed, or a program whose state it cannot read starts nothing and sends one message. Every order of events of docs/decisions/session-limits.md, \"The tests\", is a test",
     "NERV stopped between taking and starting: one message, no second try, also after several restarts. The owner can give the pause back to the old window if no new session runs",
     "Every worktree in the note is on its branch and head with nothing uncommitted; the start folder is the coordinator's own, a linked worktree already trusted; a main checkout or an untrusted folder starts nothing. The prompt is the checked note; permissions are never more than a normal start",

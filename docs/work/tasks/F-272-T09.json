@@ -6,13 +6,15 @@
   "goal": "An old window or an old agent cannot write after another session has taken over",
   "status": "planned",
   "acceptance": [
+    "Later, not designed yet: first its own design in docs/decisions/session-limits.md, with the open points listed there, and its own security review. The lines below are the idea so far",
     "Failing tests first, with the hook run as a command on invented input: a paused session (a mark on this Mac, by session) takes the pause before each prompt or is blocked; each tool call, an agent's too, is blocked once the pause is gone; NERV not reachable, a timeout or a broken answer blocks",
     "A session with no mark passes at once, also when NERV is down or removed; the time it adds to a tool call is measured",
     "Still over the limit: the pause is not taken and moves to the new reset. The mark goes when the pause is taken by its own session, and stays while another has it",
-    "Installed only by the owner's own choice in his Claude Code settings, with `onFailure: block` (2.1.295 or later; an older version is refused), and removed in one step. Other hooks stay as they are"
+    "Installed only by the owner's own choice in his Claude Code settings, with `onFailure: block` (2.1.295 or later; an older version is refused), and removed in one step. Other hooks stay as they are",
+    "The design answers: copies with a new session ID and two windows on one ID; commands already running in the background; a block message that names one command to remove the mark without NERV; cancelling the pause removes the mark"
   ],
   "dependsOn": [
-    "F-272-T04"
+    "F-272-T12"
   ],
   "resources": [
     "src/session-limit-resume.ts",
@@ -32,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "3.5 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "agentHours": 3.5
   },
   "category": "code",
   "prs": [],

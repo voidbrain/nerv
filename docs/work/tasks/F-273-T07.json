@@ -7,9 +7,10 @@
   "status": "planned",
   "acceptance": [
     "Failing tests first: queues and keeper jobs hold at 90% of the five hours until the reset, and at 90% of the week until the owner answers F-272-T06's one card. The weekly hold is built by F-272-T11; this step ties it to the level (the coordinator's proposal of 2026-12-24, which the owner accepted with the four levels: \"yes, add the four levels and the balancing to the backlog\")",
-    "Low runs at most 1 queue and tries a local model first; Normal at most 3 and uses local only for small jobs. Local means a model whose trial batch is done; with none, the subscription is used",
+    "Low runs at most 1 queue, Normal at most 3; each queue keeps its own agent. Local models are not chosen by a level yet (F-273-T08); opencode-local keeps its own card for each job (B-447-T06), also on Low",
     "A queue over the maximum takes no new step and says why; its running step finishes, its setting and approval stay",
-    "No paid API use on Low; on Normal only after the owner's yes. Another agent is offered, never taken"
+    "No paid use beyond today's: on Normal a queue the owner saved on the API agent works as now, inside today's limits; on Low it waits and says why. Another agent is offered, never taken",
+    "With T04, T05, T06 and T11 this is the first part and is useful alone"
   ],
   "dependsOn": [
     "F-273-T06",

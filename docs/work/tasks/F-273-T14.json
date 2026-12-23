@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-273-T14",
+  "parent": "F-273",
+  "title": "The allowed list: agent, provider and model for each project, and only a sandbox at least as strict",
+  "goal": "Work never moves to an agent the owner did not name, or that may do more",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the list names agent, provider and model for each project, is empty until the owner saves it, and is saved only from a page or phone session, as the level",
+    "A written comparison of what each coding agent's sandbox lets a job read, write, reach on the network and run, checked by a test for each agent; a move goes only to one that allows no more in every row. Not known counts as looser",
+    "opencode-local has no sandbox: it is never a silent target and keeps its card for each job (B-447-T06) at every level",
+    "English and Italian, 1440 and 390 px. Security review"
+  ],
+  "dependsOn": [
+    "F-273-T05"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/coding-agents.ts",
+    "web/src/queue-form.ts",
+    "test/usage-level-agents.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
