@@ -13,6 +13,7 @@ import { McpClient, fingerprint } from '../src/mcp.ts';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => boolean | Promise<boolean>, describe: () => unknown | Promise<unknown>, ms = 15000) {
   const end = Date.now() + ms;
@@ -191,8 +192,8 @@ test(
     try {
       await a.ready();
       await b.ready();
-      await a.kaji.add(records);
-      await b.kaji.add(records);
+      await enrolBases(a, records);
+      await enrolBases(b, records);
       a.setBaseKey(A.publicKey);
       b.setBaseKey(B.publicKey);
       // Wired as serve does: offers from config, heard offers kept, actions run by runFromPeer.
@@ -385,7 +386,7 @@ test('B-094: kaji.run to a revoked base says it is revoked, not offline', { time
     rmSync(home, { recursive: true, force: true });
   });
   await a.ready();
-  await a.kaji.add([
+  await enrolBases(a, [
     rec({ kind: 'enrol', baseId: 'NERV-01', name: 'Neo Tokyo-3', publicKey: A.publicKey, address: '127.0.0.1:1' }),
     rec({ kind: 'enrol', baseId: 'NERV-03', name: 'Calvary', publicKey: C.publicKey, address: '127.0.0.1:2' }),
     rec({ kind: 'revoke', baseId: 'NERV-03', publicKey: C.publicKey }),
@@ -447,8 +448,8 @@ test("B-094: a kaji.result recorded before Misato's final reply is in that reply
   try {
     await a.ready();
     await b.ready();
-    await a.kaji.add(records);
-    await b.kaji.add(records);
+    await enrolBases(a, records);
+    await enrolBases(b, records);
     a.setBaseKey(A.publicKey);
     b.setBaseKey(B.publicKey);
     const la = new KajiLink({
@@ -588,8 +589,8 @@ async function withMcpBases(
   try {
     await a.ready();
     await b.ready();
-    await a.kaji.add(records);
-    await b.kaji.add(records);
+    await enrolBases(a, records);
+    await enrolBases(b, records);
     a.setBaseKey(A.publicKey);
     b.setBaseKey(B.publicKey);
     const la = new KajiLink({

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { signedHeaders } from '../src/kaji-auth.ts';
 import { fixture, item, keys, rawReady, until, wait } from './fixtures/worker-link.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 test(
   'F-014: invalid version and forbidden worker RPC never reach the destination gate',
   { timeout: 30000 },
@@ -123,20 +124,8 @@ test(
           }),
         );
       }
-      // B-076-T05: enrolling 15 signed records missed the fixed 5 s IPC timeout on a loaded Windows runner (run
-      // 47003850155). The budget now scales with this machine's measured cost of one enrolment (never under 5 s);
-      // all 15 peers are still enrolled before the bound is tested, so what the test proves is unchanged.
-      const started = performance.now();
-      await f.ra.kaji.add(records.slice(0, 1));
-      const budget = Math.max(5000, Math.ceil((performance.now() - started) * records.length * 4));
-      const call = f.ra.nervous.call.bind(f.ra.nervous);
-      f.ra.nervous.call = async (method, params = {}, timeout) =>
-        call(method, params, method === 'kaji.add' ? budget : timeout);
-      try {
-        await f.ra.kaji.add(records.slice(1));
-      } finally {
-        f.ra.nervous.call = call;
-      }
+      // B-076-T05: 15 signed records missed the fixed 5 s IPC timeout on a loaded Windows runner (run 47003850155).
+      await enrolBases(f.ra, records);
       f.main.start();
       const peers = await Promise.all(identities.map((identity) => rawReady(f, identity.id, identity.key)));
       const excess = await f.raw(signedHeaders('NERV-02', f.b.privateKey, 'req', 'GET', '/kaji/worker', ''));
