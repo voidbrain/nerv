@@ -18,6 +18,7 @@ export { signedHeaders, verifySigned, Nonces } from './kaji-auth.ts';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
 import { sanitizeHostUsage, type HostUsage } from './host-usage.ts';
 // Types only: common-settings.ts reads config.ts, whose imports lead back here.
@@ -1090,7 +1091,13 @@ export class KajiLink {
           return;
         }
         if (this.staleEpochReply(req.headers, reply)) return;
-        reply(200, { outcome: await this.onDecide(d.approvalId, d.decision, from) });
+        try {
+          reply(200, { outcome: await this.onDecide(d.approvalId, d.decision, from) });
+        } catch (e) {
+          // F-249-T05: refused with a reason for the owner; the card keeps waiting.
+          if (!(e instanceof RpcFault) || e.code !== REFUSED_BEFORE_GATE) throw e;
+          reply(409, { error: e.message });
+        }
         return;
       }
       // F-016-T18: any enrolled base pushes owner-signed records (a new main, a revoke). Each is verified against the
@@ -1288,15 +1295,19 @@ export class KajiLink {
     } catch (e) {
       const refused = e as { status?: unknown; text?: unknown };
       if (typeof refused.status !== 'number') throw Object.assign(new Error('not delivered'), { code: 'EUNREACHABLE' });
-      let reason = `refused (${refused.status})`;
-      try {
-        const error = (JSON.parse(String(refused.text)) as { error?: unknown }).error;
-        if (typeof error === 'string' && error) reason = error.slice(0, 500);
-      } catch {
-        /* the status is the reason */
-      }
-      throw Object.assign(new Error(reason), { code: 'EREFUSED', status: refused.status });
+      throw this.refusal(refused);
     }
+  }
+  /** The error of an answer that said no: the base's own reason, else its status. */
+  private refusal({ status, text }: { status?: unknown; text?: unknown }): Error {
+    let reason = `refused (${status})`;
+    try {
+      const { error } = JSON.parse(String(text)) as { error?: unknown };
+      if (typeof error === 'string' && error) reason = error.slice(0, 500);
+    } catch {
+      /* the status is the reason */
+    }
+    return Object.assign(new Error(reason), { code: 'EREFUSED', status });
   }
   /** Sends a relay to the main base (F-036 phase 2); false when there is none, it is this base, or it cannot be reached. */
   async relay(relay: Relay): Promise<boolean> {
@@ -1612,10 +1623,11 @@ export class KajiLink {
   async decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string> {
     const peer = (await this.bases()).find((b) => b.baseId === baseId && b.status === 'enrolled');
     if (!peer) throw new Error(`${baseId} is not an enrolled base.`);
-    return (
-      ((await this.call(peer, 'POST', '/kaji/decide', { approvalId, decision })) as { outcome?: string }).outcome ??
-      'No outcome.'
-    );
+    const answer = (await this.call(peer, 'POST', '/kaji/decide', { approvalId, decision }).catch((e: unknown) => {
+      const refused = e as { status?: unknown };
+      throw typeof refused.status === 'number' ? this.refusal(refused) : e;
+    })) as { outcome?: string };
+    return answer.outcome ?? 'No outcome.';
   }
   /** Inspects a sortie on an enrolled peer base over the signed Kaji link (F-051). */
   async inspectSortie(

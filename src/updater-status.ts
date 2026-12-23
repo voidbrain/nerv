@@ -257,7 +257,7 @@ export function withUpdaterSteps(
       if (action === 'update') step(w.plan);
       return plan(host, action, nextRevision);
     },
-    applyPlan: async (host, servicePlan, confirm) => {
+    applyPlan: async (host, servicePlan, confirm, _onStep, beforeStop) => {
       const rev = short(servicePlan.nextRevision ?? readRaw(home)?.revision ?? null);
       // The lifecycle's own steps (applyService); a short one belongs to the longer one after it.
       const parts: Record<string, string> = {
@@ -274,10 +274,16 @@ export function withUpdaterSteps(
       else if (servicePlan.action === 'start') step(w.start);
       else markUpdaterStep(home, w.install(rev)); // its parts follow at once
       let running: string | undefined;
-      const receipt = await apply(host, servicePlan, confirm, (name) => {
-        const part = name.endsWith(':started') ? parts[name.split(':')[0]!] : undefined;
-        if (part && part !== running && servicePlan.action === 'update') step((running = part));
-      });
+      const receipt = await apply(
+        host,
+        servicePlan,
+        confirm,
+        (name) => {
+          const part = name.endsWith(':started') ? parts[name.split(':')[0]!] : undefined;
+          if (part && part !== running && servicePlan.action === 'update') step((running = part));
+        },
+        beforeStop,
+      );
       progress?.done(receipt.state === 'completed');
       return receipt;
     },

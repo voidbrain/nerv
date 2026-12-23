@@ -657,7 +657,9 @@ process.on('message', (value: unknown) => {
           params.sortieId as string,
           params.actionId as string,
           params.tool as string,
-          typeof params.error === 'string' ? { error: params.error } : { text: String(params.text ?? '') },
+          typeof params.error === 'string'
+            ? { error: params.error, ...(params.unknown ? { unknown: true as const } : {}) }
+            : { text: String(params.text ?? '') },
           typeof params.durationMs === 'number' ? params.durationMs : undefined,
         );
       case 'actions.preview':

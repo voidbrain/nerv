@@ -924,18 +924,22 @@ export class TelegramChannel {
       }
       const far = /^k:([A-Z0-9-]{1,16}):([ar]):([a-f0-9-]{36})$/.exec(q.data ?? '');
       if (far && this.remote) {
+        let applied = true;
         const outcome = await this.remote
           .decide(far[1]!, far[3]!, far[2] === 'a' ? 'approve' : 'reject')
-          .catch(
-            (e: unknown) =>
-              `Not applied: ${far[1]} could not be reached (${e instanceof Error ? e.message : 'error'}). Try again when it is online.`,
-          );
+          .catch((e: unknown) => {
+            applied = false;
+            const why = e instanceof Error ? e.message : 'error';
+            // F-249-T05: a base that answered no was reached: its own reason.
+            return typeof (e as { status?: unknown } | undefined)?.status === 'number'
+              ? `Not applied: ${far[1]} answered: ${why}`
+              : `Not applied: ${far[1]} could not be reached (${why}). Try again when it is online.`;
+          });
         await this.api.call('answerCallbackQuery', { callback_query_id: q.id, text: outcome.slice(0, 180) });
         const rest = (q.message?.reply_markup?.inline_keyboard ?? []).filter(
           (row) => !row.some((b) => b.callback_data.endsWith(':' + far[3])),
         );
-        if (q.message && !outcome.startsWith('Not applied: ' + far[1] + ' could not'))
-          await this.markup(q.message.message_id, rest).catch(() => {});
+        if (q.message && applied) await this.markup(q.message.message_id, rest).catch(() => {});
         await this.sendLocal(`🛰 ${far[1]} · ${outcome}`);
         return;
       }

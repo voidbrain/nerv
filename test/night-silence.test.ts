@@ -3,10 +3,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { allApprovals, approvalsInTheWay } from '../src/approval-pages.ts';
+import { allApprovals, approvalsInTheWay, runsInTheWay } from '../src/approval-pages.ts';
 import { databasePath, readConfig } from '../src/config.ts';
+import { ItemLockManager, itemKeysForTool } from '../src/item-locks.ts';
 import { sanitizeRelay } from '../src/kaji-link.ts';
+import type { ProcessClient } from '../src/process-client.ts';
+import { RpcFault } from '../src/rpc.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { callGrantedMcp } from '../src/runtime-tools.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { TelegramApi, TelegramChannel, type OneChannel } from '../src/telegram.ts';
@@ -315,32 +319,52 @@ describe('F-249-T03: quiet hours', () => {
     const seed = new Store(databasePath(h.home), undefined, { home: h.home });
     const sortie = seed.ledger.openSortie('misato', 'Night work', 'trusted');
     for (let i = 0; i < 24; i++) await card(seed, sortie, `${i} ${'x'.repeat(7500)}`);
+    const { approvalId: remind } = seed.ledger.propose(sortie, {
+      tool: 'reminders.cancel',
+      args: { id: 'r1' },
+      stage: 'production',
+      alwaysAsk: true,
+    });
+    seed.ledger.note(sortie, 'misato.waiting', { approvalIds: seed.approvals(20).map((a) => a.id) });
     seed.close();
     const runtime = new Runtime(databasePath(h.home), undefined, h.home);
     try {
       await runtime.ready();
       await assert.rejects(runtime.approvals(20), /IPC bound/);
       const all = await allApprovals(runtime);
-      assert.equal(all.length, 24);
-      assert.equal(await approvalsInTheWay(runtime), 24);
+      assert.equal(all.length, 25);
+      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [25, 1]);
       await runtime.holdApprovals(all.map((a) => a.id));
       const held = await allApprovals(runtime);
       assert.ok(held.every((a, i) => a.expires > all[i]!.expires));
       await runtime.holdApprovals(all.map((a) => a.id));
       assert.deepEqual(await allApprovals(runtime), held);
-      assert.equal(await approvalsInTheWay(runtime), 0);
+      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [0, 0]);
+      // The owner answers one: its item is locked, whatever the size of the cards that wait beside it.
+      const locked: string[][] = [];
+      const { itemLocks } = runtime as unknown as { itemLocks: ItemLockManager };
+      const withLock = itemLocks.withLock.bind(itemLocks);
+      itemLocks.withLock = (keys, work, options) => {
+        locked.push([...keys]);
+        return withLock(keys, work, options);
+      };
+      await runtime.decide(remind!, 'reject', 'dashboard');
+      assert.deepEqual(locked, [itemKeysForTool('reminders.cancel', { id: 'r1' })]);
+      assert.equal(locked[0]!.length, 1);
     } finally {
       await runtime.close();
     }
   });
 
-  it('a held card is the same after a restart and is sent once; its run stays open, so the update waits for it', async () => {
+  it('a held card is the same after a restart and is sent once; the update does not wait for its run', async () => {
     const f = await fakes();
     const h = makeHome();
     const night = await serve(h.home, f);
     const sortie = night.store.ledger.openSortie('misato', 'Night work', 'trusted');
     const id = await card(night.store, sortie, 'one');
     await until(() => night.store.approvals(20)[0]!.card.heldUntil !== undefined);
+    assert.equal(await runsInTheWay(night.store), 1, 'its turn is not over');
+    night.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
     const before = night.store.approvals(20);
     await night.stop();
 
@@ -348,12 +372,153 @@ describe('F-249-T03: quiet hours', () => {
     await wait(300);
     assert.deepEqual(again.store.approvals(20), before, 'the same card, the same end');
     assert.equal(await approvalsInTheWay(again.store), 0);
-    assert.equal(again.store.sorties(50).filter((s) => s.closed === null).length, 1);
+    assert.equal(await runsInTheWay(again.store), 0);
+    assert.equal(again.store.sorties(50).filter((s) => s.closed === null).length, 1, 'still open');
     h.day();
     await until(() => f.bot.sent.length === 1);
     await wait(200);
     assert.equal(f.bot.sent.length, 1, 'sent once');
     assert.equal(f.bot.bodies[0]!.reply_markup!.inline_keyboard[0]![0]!.callback_data, `a:${id}`);
+  });
+
+  it('F-249-T04: a run with a held card still holds the update back while anything of it runs or is not known to have ended', async () => {
+    const h = makeHome();
+    const store = new Store(databasePath(h.home), undefined, { home: h.home });
+    cleanups.push(() => store.close());
+    const { ledger, db } = store;
+    /** A run whose turn is over, with the given cards, all held. */
+    const run = async (source: string, ...names: string[]) => {
+      const sortie = ledger.openSortie(source, 'Night work', 'trusted');
+      const ids: string[] = [];
+      for (const n of names) ids.push(await card(store, sortie, n));
+      store.holdApprovals(ids);
+      if (source === 'misato') ledger.note(sortie, 'misato.waiting', { approvalIds: ids });
+      return { sortie, ids };
+    };
+    const only = async (what: string, change: (r: Awaited<ReturnType<typeof run>>) => unknown, source = 'misato') => {
+      const r = await run(source, 'one', 'two');
+      assert.equal(await runsInTheWay(store), 0, `${what}: before`);
+      await change(r);
+      assert.equal(await runsInTheWay(store), 1, what);
+      ledger.spear(r.sortie, 'next case');
+      assert.equal(await runsInTheWay(store), 0);
+    };
+    const action = (id: string) =>
+      (db.prepare('SELECT action_id AS a FROM approvals WHERE id=?').get(id) as { a: string }).a;
+    const at = new Date().toISOString();
+
+    await only('approved at 03:59 and still running', (r) => ledger.decide(r.ids[0]!, 'approve', 'dashboard'));
+    await only("the same for the owner's own run", (r) => ledger.decide(r.ids[0]!, 'approve', 'dashboard'), 'owner');
+    await only('its grant is used, no outcome yet', (r) => {
+      const { grantId } = ledger.decide(r.ids[0]!, 'approve', 'dashboard');
+      ledger.authorize(grantId!, 'queue.allow', { id: 'one' });
+    });
+    await only('a new card that is not held', (r) => card(store, r.sortie, 'three'));
+    await only('it carries on', (r) => ledger.note(r.sortie, 'misato.request', { text: 'and more' }));
+    for (const state of ['running', 'uncertain'])
+      await only(`a job of it is ${state}`, (r) =>
+        db
+          .prepare("INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started) VALUES(?,?,?,'h',?,?)")
+          .run(state, r.sortie, state, state, at),
+      );
+    await only('its orchestration runs', (r) =>
+      db.prepare("INSERT INTO orchestration_runs VALUES('o',?,'running','{}','{}',?,?)").run(r.sortie, at, at),
+    );
+    // Other sources never say that their turn is over.
+    const other = await run('instrumentality', 'one');
+    assert.equal(await runsInTheWay(store), 1);
+    ledger.spear(other.sortie, 'next case');
+
+    // An answered card whose action ended leaves the rest as it was: held.
+    const ended = await run('misato', 'one', 'two', 'three');
+    ledger.decide(ended.ids[0]!, 'reject', 'dashboard');
+    ledger.decide(ended.ids[1]!, 'approve', 'dashboard');
+    ledger.finished(ended.sortie, action(ended.ids[1]!), 'queue.allow', { result: 'ok' });
+    assert.equal(await runsInTheWay(store), 0);
+    // Nothing waits any more: it is about to carry on.
+    ledger.decide(ended.ids[2]!, 'reject', 'dashboard');
+    assert.equal(await runsInTheWay(store), 1);
+  });
+
+  it('F-249-T04: an action without a known outcome holds the update back for an hour, also when its run is closed', async (t) => {
+    const h = makeHome();
+    const store = new Store(databasePath(h.home), undefined, { home: h.home });
+    cleanups.push(() => store.close());
+    let send = (): Promise<unknown> => new Promise(() => {});
+    Object.assign(store, { gmail: { send: () => send() }, executorTimeoutMs: 30 });
+    const mail = async (source: string) => {
+      const sortie = store.ledger.openSortie(source, 'Send the invoice mail', 'trusted');
+      const args = { to: 'someone@example.test', subject: 'Invoice', body: 'Neutral.' };
+      const { approvalId } = store.runAction(sortie, { tool: 'gmail.send', stage: 'production', args });
+      return { sortie, id: approvalId! };
+    };
+    const approve = async (id: string) => JSON.stringify(await store.decide(id, 'approve', 'owner').pending);
+    const closed = (sortie: string) => store.sorties(50).find((s) => s.id === sortie)!.closed !== null;
+
+    // One card: its run closes as failed when the time is up, but the mail may still go out.
+    const single = await mail('owner');
+    assert.match(await approve(single.id), /outcome unknown/);
+    assert.equal(closed(single.sortie), true);
+    assert.equal(await runsInTheWay(store), 1);
+
+    // Two held cards: the run would rest, but for the action that may still finish.
+    const pair = await mail('misato');
+    const other = await card(store, pair.sortie, 'one');
+    store.holdApprovals([pair.id, other]);
+    store.ledger.note(pair.sortie, 'misato.waiting', { approvalIds: [pair.id, other] });
+    assert.equal(await runsInTheWay(store), 1);
+    assert.match(await approve(pair.id), /outcome unknown/);
+    assert.equal(await runsInTheWay(store), 2);
+
+    // A failure with an answer has ended.
+    send = () => Promise.reject(new Error('SMTP refused the message.'));
+    const refused = await mail('owner');
+    assert.match(await approve(refused.id), /SMTP refused/);
+    assert.equal(await runsInTheWay(store), 2);
+
+    // The quiet hours of this test end in an hour, and with them the hold of the other card: only the two actions count.
+    store.ledger.spear(pair.sortie, 'next case');
+    const now = Date.now();
+    t.mock.timers.enable({ apis: ['Date'], now: now + 59 * 60_000 });
+    assert.equal(await runsInTheWay(store), 2);
+    t.mock.timers.setTime(now + 61 * 60_000);
+    assert.equal(await runsInTheWay(store), 0, 'never for longer than an hour');
+  });
+
+  it('F-249-T04: a call to an outside tool that did not answer in time holds the update back too', async () => {
+    const h = makeHome();
+    const seed = new Store(databasePath(h.home), undefined, { home: h.home });
+    const actions = ['late', 'late server', 'refused'].map((what) => {
+      const sortieId = seed.ledger.openSortie('owner', what, 'trusted');
+      return {
+        sortieId,
+        actionId: seed.ledger.propose(sortieId, { tool: 'mcp.x.y', args: {}, stage: 'production' }).actionId,
+      };
+    });
+    for (const a of actions) seed.ledger.spear(a.sortieId, 'next case');
+    seed.close();
+    const runtime = new Runtime(databasePath(h.home), undefined, h.home);
+    try {
+      await runtime.ready();
+      const { nervous } = runtime as unknown as { nervous: ProcessClient };
+      const call = (action: (typeof actions)[number], answer: () => Promise<unknown>) =>
+        callGrantedMcp({
+          ...action,
+          nervous,
+          toolsProcess: () => ({ call: answer }) as unknown as ProcessClient,
+          tool: 'mcp.x.y',
+          granted: { server: 'x', tool: 'y', fingerprint: 'f' },
+          args: {},
+        });
+      await call(actions[2]!, async () => ({ error: 'The tool reported an error.' }));
+      assert.equal(await runsInTheWay(runtime), 0);
+      await call(actions[0]!, () => Promise.reject(new RpcFault(-32001, 'tools tools.call timed out.')));
+      assert.equal(await runsInTheWay(runtime), 1);
+      await call(actions[1]!, async () => ({ error: 'MCP server did not answer tools/call in time.' }));
+      assert.equal(await runsInTheWay(runtime), 2);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('the owner writes at night: the answer and the card of that message come at once, another card does not', async () => {

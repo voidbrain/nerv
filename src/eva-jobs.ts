@@ -4,6 +4,7 @@ import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
 import { formatDate } from './dates.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 
 /**
  * F-049-T13: durable receipts for EVA-03 jobs (decisions/eva-runner.md, "Worker recovery join"). A receipt is written
@@ -62,15 +63,30 @@ export interface EvaDrain {
 }
 
 /** What a drain is for, as its notices and refusals name it. */
-export const drainFor = (reason: string): string =>
-  reason === 'stop' ? 'a service stop' : reason === 'uninstall' ? 'an uninstall' : 'an update';
+export const drainFor = (reason: string, language: 'en' | 'it' = 'en'): string => {
+  const [en, it] =
+    reason === 'stop'
+      ? ['a service stop', 'un arresto del servizio']
+      : reason === 'uninstall'
+        ? ['an uninstall', 'una disinstallazione']
+        : ['an update', 'un aggiornamento'];
+  return language === 'it' ? it! : en!;
+};
 
-export class EvaDrainingError extends Error {
+/** An `RpcFault`, so that its words reach the owner through the processes. `card`: a card that keeps waiting. */
+export class EvaDrainingError extends RpcFault {
   readonly drain: EvaDrain;
-  constructor(drain: EvaDrain, suffix = '') {
+  constructor(drain: EvaDrain, card?: 'en' | 'it') {
+    const why = drainFor(drain.reason, card);
+    const since = formatDate(drain.started, card ?? 'en').time;
     super(
-      `NERV is draining for ${drainFor(drain.reason)} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
-        `until it ends (\`nerv update --cancel-drain\` cancels the drain).${suffix}`,
+      REFUSED_BEFORE_GATE,
+      card === 'it'
+        ? `NERV si sta svuotando per ${why} dalle ${since}: nessun nuovo job di coding parte finché non finisce ` +
+            '(`nerv update --cancel-drain` annulla). La card resta in attesa: approvala quando ha finito.'
+        : `NERV is draining for ${why} since ${since}: no new coding job starts ` +
+            'until it ends (`nerv update --cancel-drain` cancels the drain).' +
+            (card ? ' The card stays pending: approve it once it is done.' : ''),
     );
     this.name = 'EvaDrainingError';
     this.drain = drain;
@@ -146,13 +162,32 @@ export function liveRunningJobs(db: DatabaseSync): { id: string; started: string
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
  */
-export function drainUpdating(db: DatabaseSync, owner = process.pid): 'updating' | 'jobs' | 'gone' {
+export function drainUpdating(db: DatabaseSync, owner = process.pid, now = new Date()): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
     if (liveRunningJobs(db).length) return 'jobs';
-    db.prepare("UPDATE eva_drain SET phase='updating' WHERE owner=?").run(owner);
+    db.prepare('UPDATE eva_drain SET phase=? WHERE owner=?').run('updating ' + now.toISOString(), owner);
     return 'updating';
   });
+}
+
+/** The longest an update keeps actions from starting: its wait for the running ones (5 minutes) and the stop. */
+const GATE_MS = 15 * 60_000;
+
+/**
+ * F-249-T05: an updater is about to stop the service, so no action starts, in any process of NERV. It ends when the
+ * service is stopped (`drainStopped`), when the updater gives up or dies, and after 15 minutes in any case: where start
+ * times cannot be read (Windows), another process can have a dead updater's id.
+ */
+export function stoppingForUpdate(db: DatabaseSync, now = Date.now()): boolean {
+  if (activeDrain(db)?.reason !== 'update') return false;
+  const { phase } = db.prepare('SELECT phase FROM eva_drain WHERE id=1').get() as { phase: string };
+  return phase.startsWith('updating ') && Math.abs(now - Date.parse(phase.slice('updating '.length))) < GATE_MS;
+}
+
+/** The service is stopped: what the update starts next may start actions. Coding jobs still wait for its end. */
+export function drainStopped(db: DatabaseSync, owner = process.pid): void {
+  db.prepare("UPDATE eva_drain SET phase='stopped' WHERE owner=?").run(owner);
 }
 
 interface Row {

@@ -82,12 +82,18 @@ export const lifecycleGit: UpdateGitRunner = retryFetchOnce(async (args, cwd) =>
 
 /** The dependencies of the updater outside the service, shared by `nodes self-update` and `nerv update`. */
 export function outsideUpdaterDeps(
-  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'language' | 'progress'>,
+  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
-    drain: () => drainLive(deps.host.context.home, 'update', deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+    drain: (stopped) =>
+      drainLive(deps.host.context.home, 'update', {
+        stopped,
+        ...(deps.language ? { language: deps.language } : {}),
+        ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+      }),
+    ...(deps.language ? { language: deps.language } : {}),
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,

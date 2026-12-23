@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "id": "F-249-T05",
+  "parent": "F-249",
+  "title": "The service starts no new action from the moment the updater decides, and no approval is lost",
+  "goal": "An update never cuts off an action that was approved between its check and the stop",
+  "status": "implemented",
+  "acceptance": [
+    "From the moment the updater decides to stop NERV, the service starts no action: an approval that comes then decides nothing, the card stays as it is, and the answer says so in English and Italian (press again in a few minutes). An approval is never lost silently. Failing test first",
+    "Right before the stop the updater looks at the database itself, at all runs: while an approved action runs or its outcome is not known it does not stop NERV; past a stated time it gives up and changes nothing",
+    "If the update is given up, or the updater dies, the service starts actions again by itself. Tests with a stand-in host; no real update",
+    "It lands only together with F-249-T04, which is what first lets a card wait during an update",
+    "B-536-T02 stays its own step: it tells the owner about an approved action that did not run because NERV stopped",
+    "2026-12-23, implemented, failing tests first (test/update-action-gate.test.ts): waits up to 5 minutes for running actions, then gives up; an unknown outcome refuses at once; also for an update by hand. After one hour the update goes ahead even if the action still runs",
+    "2026-12-23, after the review of d0aaa5a82: the owner reads the reason through the real processes, in Telegram also for a card of another base, whose buttons stay; a pause of the print goes through; the gate holds for every process of NERV until the stop is done, for 15 minutes at most; a stopped NERV is not waited for; the refusal names the action and the time, in English and Italian",
+    "2026-12-23, after the review of 9d0e4d8e1, failing tests first: a card that starts a coding job says why it waits, in English and Italian; the updater closes the gate again at each look, also after the Mac slept, and looks once more at the gate and the actions right before the service is stopped; approving again after the permission expired is written in the log again",
+    "2026-12-23, after the approval at 0d90fc3dc: a coding job found by the very last look has its test; a locked or broken database, a drain that ended and a running coding job are said in English and Italian. A database lock that outlasts the release of the drain keeps the gate closed until the updater ends, at most 15 minutes",
+    "Not covered: a new chat request without an action, made between the check and the stop, can lose its answer; a pause of the print that has started is waited for, but one sent after the updater's last look, right before the stop, can lose its answer, and for a printer on another base also its command; a coding job that ends in that moment under a queue's allowance does not open its PR by itself, and its notice says to open it from the job view; nerv service stop, a move and a promotion do not wait for actions. Not checked: a real update, Windows by hand"
+  ],
+  "dependsOn": [
+    "F-249-T04"
+  ],
+  "resources": [
+    "docs/design/telegram-notice-levels.md",
+    "docs/guides/updates.md",
+    "docs/work/records/F-249.md",
+    "src/drain-notices.ts",
+    "src/eva-jobs.ts",
+    "src/kaji-link.ts",
+    "src/ledger-queries.ts",
+    "src/ledger.ts",
+    "src/manual-update.ts",
+    "src/nerv-update.ts",
+    "src/node-lifecycle-apply.ts",
+    "src/node-lifecycle-execution.ts",
+    "src/nodes-cli.ts",
+    "src/store-sorties.ts",
+    "src/store.ts",
+    "src/telegram.ts",
+    "src/update-drain.ts",
+    "src/updater-status.ts",
+    "test/drain-stop.test.ts",
+    "test/one-channel.test.ts",
+    "test/printer-control.test.ts",
+    "test/update-action-gate.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2497,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
