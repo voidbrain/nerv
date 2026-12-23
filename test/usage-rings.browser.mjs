@@ -402,6 +402,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
             'no sideways scroll at 390 px with the windows open',
           );
+          // Antigravity last on its line, between phone and desktop: the panel opens inside the right edge.
+          await evaluate(`document.querySelector('${item} button.name').click()`);
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 800,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(
+            `document.querySelector('${item}').style.marginInlineStart = (document.documentElement.clientWidth - 40 - document.querySelector('${item}').getBoundingClientRect().right) + 'px'`,
+          );
+          await evaluate(`document.querySelector('${item} button.name').click()`);
+          await until(`!${panel}.hidden`);
+          assert.ok(
+            await evaluate(
+              `(({ left, right }) => left >= 0 && right <= document.documentElement.clientWidth)(${panel}.getBoundingClientRect())`,
+            ),
+            'the windows open inside the screen at 800 px',
+          );
           await phone(false);
           assert.deepEqual(
             await evaluate(
