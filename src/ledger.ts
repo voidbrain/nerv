@@ -113,6 +113,8 @@ export interface SortieSummary {
   patterns: string[];
   why: string;
   question?: { text: string; expires: string };
+  /** F-249-T04: open, and nothing of it runs or can start before the morning: it only waits for held cards. */
+  resting?: true;
 }
 export interface ActionDetail {
   id: string;

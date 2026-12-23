@@ -4,21 +4,24 @@
   "parent": "F-249",
   "title": "A card held for the morning does not stop the night's update, and large cards keep their item locks",
   "goal": "The 04:00 update runs although a card waits for the morning, and never while an approved action runs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A run is left out of the update's active runs only if its turn is over, it has no running or uncertain job, every card it waits for is held for the morning, and no action of it has an approval or a used grant without action.done or action.failed. Failing test first: with two held cards, one approved at 03:59 and still running, the update waits (review of #2476)",
     "Every other open run holds the update back as before; the held card is the same after the update and is sent once in the morning",
-    "Runtime.decide (src/runtime.ts) reads the waiting cards in small pages, as allApprovals does. Today it asks for 20 at once: with large cards the answer passes the 64 KB between the processes, the error is swallowed and the item locks are skipped in silence. Failing test first; older than F-249-T03"
+    "Runtime.decide (src/runtime.ts) reads the waiting cards in small pages, as allApprovals does. Today it asks for 20 at once: with large cards the answer passes the 64 KB between the processes, the error is swallowed and the item locks are skipped in silence. Failing test first; older than F-249-T03",
+    "2026-12-23, implemented, failing tests first (test/night-silence.test.ts). A run whose orchestration is planned or running, or with a grant that can still be used, holds the update back too. Not checked: a real update at 04:00"
   ],
   "dependsOn": [
     "F-249-T03"
   ],
   "resources": [
-    "AGENTS.md",
     "src/approval-pages.ts",
     "src/ledger-queries.ts",
     "src/server-update.ts",
-    "src/runtime.ts"
+    "src/runtime.ts",
+    "src/ledger.ts",
+    "test/night-silence.test.ts",
+    "docs/design/telegram-notice-levels.md"
   ],
   "capabilities": [
     "bounded-edit"

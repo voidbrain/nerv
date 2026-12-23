@@ -12,9 +12,9 @@ export async function allApprovals(store: Pick<StoreApi, 'approvals'>): Promise<
     if (page.length < PAGE) return [...all.values()];
   }
 }
-/** The cards that make the automatic update wait. F-249-T03: not one held for the morning; its open run still does. */
+/** The cards that make the automatic update wait. F-249-T03: not one held for the morning. */
 export const approvalsInTheWay = async (store: Pick<StoreApi, 'approvals'>, now = new Date()): Promise<number> =>
   (await allApprovals(store)).filter((a) => !(a.card.heldUntil && a.card.heldUntil > now.toISOString())).length;
-/** The open runs that make the automatic update wait. */
+/** The open runs that make the automatic update wait. F-249-T04: not one that only waits for held cards. */
 export const runsInTheWay = async (store: Pick<StoreApi, 'sorties'>): Promise<number> =>
-  (await store.sorties(50)).filter((s) => s.closed === null).length;
+  (await store.sorties(50)).filter((s) => s.closed === null && !s.resting).length;

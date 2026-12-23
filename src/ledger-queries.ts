@@ -50,11 +50,54 @@ export class LedgerQueries {
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
       actions: actions.length,
       waiting,
+      ...(r.status === 'open' && waiting && this.resting(r.id, r.source) ? { resting: true as const } : {}),
       patterns: ballots.map((b) => b.pattern),
       why: question
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
+  }
+  /**
+   * F-249-T04: a run with a waiting card that the automatic update may pass. Its turn is over (an owner's run is one
+   * action; Misato's says when it waits), every card it waits for is held for the morning, no job of it runs or ended
+   * uncertain, and every action the owner or the gate let through has its outcome.
+   */
+  private resting(id: string, source: string, now = new Date()): boolean {
+    const none = (sql: string, ...args: string[]) => !this.host.db.prepare(sql).get(id, ...args);
+    const unfinished =
+      "NOT EXISTS (SELECT 1 FROM events e WHERE e.action_id=x.id AND e.kind IN ('action.done','action.failed'))";
+    const turnOver =
+      source === 'owner' ||
+      ((source === 'misato' || source === 'hyuga') &&
+        !none("SELECT 1 FROM events WHERE sortie_id=? AND kind='misato.waiting'") &&
+        none(
+          `SELECT 1 FROM events e WHERE e.sortie_id=? AND e.kind LIKE 'misato.%' AND e.sequence>
+           (SELECT max(sequence) FROM events w WHERE w.sortie_id=e.sortie_id AND w.kind='misato.waiting')`,
+        ));
+    return (
+      turnOver &&
+      none(
+        `SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=? AND a.decision IS NULL
+         AND coalesce(json_extract(a.card,'$.heldUntil'),'')<=?`,
+        now.toISOString(),
+      ) &&
+      none(
+        `SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.sortie_id=? AND a.decision='approve' AND ${unfinished}`,
+      ) &&
+      none(
+        `SELECT 1 FROM actions x JOIN grants g ON g.action_id=x.id WHERE x.sortie_id=? AND ${unfinished}
+         AND (g.used IS NOT NULL OR (g.revoked IS NULL AND g.expires>?))`,
+        now.toISOString(),
+      ) &&
+      (this.missing('eva_jobs') ||
+        none("SELECT 1 FROM eva_jobs WHERE sortie_id=? AND state IN ('running','uncertain')")) &&
+      (this.missing('orchestration_runs') ||
+        none("SELECT 1 FROM orchestration_runs WHERE sortie_id=? AND status IN ('planned','running')"))
+    );
+  }
+  /** A ledger opened without the Store has only its own tables. */
+  private missing(table: string): boolean {
+    return !this.host.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
   }
   /** The facts explainSortie needs: the latest action's ballot, the owner's decision and what became of it. */
   why(
