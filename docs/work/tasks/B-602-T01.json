@@ -13,7 +13,6 @@
     "src/batch-river.ts",
     "src/server.ts",
     "web/src/river-view.ts",
-    "web/src/i18n.ts",
     "test/river-added-queue.test.ts",
     "test/workshop-river-added-queue.browser.mjs",
     "docs/work/records/B-602.md"
