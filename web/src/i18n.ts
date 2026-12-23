@@ -455,6 +455,7 @@ export const messages = {
     jcExplain: 'Spiega',
     jcExplainAll: 'Spiega tutte le modifiche',
     jcExplaining: 'Il modello locale sta scrivendo…',
+    jcExplainTurn: 'In attesa: il modello locale risponde a un’altra domanda…',
     jcExplainBy:
       'Scritto da un modello locale ({model}), da questa modifica e dallo scopo del passo. Può sbagliare: conta il codice qui sotto.',
     jcExplainByNoGoal:
@@ -465,6 +466,7 @@ export const messages = {
     jcExplainLargeFile: 'Questo file è troppo grande da spiegare.',
     jcExplainSlow: 'Il modello locale non ha risposto in tempo.',
     jcExplainFailed: 'Il modello locale non ha risposto.',
+    jcExplainStopped: 'Fermato.',
     cjPrOpen: 'aperta',
     cjPrMerged: 'unita',
     cjPrClosed: 'chiusa',
@@ -2183,6 +2185,7 @@ export const messages = {
     jcExplain: 'Explain',
     jcExplainAll: 'Explain all changes',
     jcExplaining: 'The local model is writing…',
+    jcExplainTurn: 'Waiting: the local model is answering another question…',
     jcExplainBy:
       "Written by a local model ({model}), from this change and the step's goal. It can be wrong: the code below is what counts.",
     jcExplainByNoGoal:
@@ -2193,6 +2196,7 @@ export const messages = {
     jcExplainLargeFile: 'This file is too large to explain.',
     jcExplainSlow: 'The local model did not answer in time.',
     jcExplainFailed: 'The local model did not answer.',
+    jcExplainStopped: 'Stopped.',
     cjPrOpen: 'open',
     cjPrMerged: 'merged',
     cjPrClosed: 'closed',

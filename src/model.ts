@@ -152,6 +152,8 @@ export const WORKER_MAX_INFER_SYSTEM_BYTES = 24576;
 export const WORKER_MAX_INFER_REPLY_BYTES = MAX_REPLY_BYTES;
 /** Coordinator wait for a brain model call; the route itself gives up 5 s earlier so the brain can answer. */
 export const MODEL_TIMEOUT_MS = 120000;
+/** F-216-T13: the same for a caller that can stop: its question may wait for its turn behind others. */
+export const MODEL_TURN_MS = 15 * 60_000;
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const BASE_ID = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 const ENDPOINT_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/i;
@@ -1033,6 +1035,8 @@ export function selectRoute(ask: Ask, models: Models, hasKey: boolean): RouteNam
 }
 export interface RouteOptions {
   timeoutMs: number;
+  /** F-216-T13: ends a local call when the owner stops it. */
+  signal?: AbortSignal;
   fetch?: typeof fetch;
   cloudBaseUrl?: string;
   observe?: (observation: UsageObservation) => void;

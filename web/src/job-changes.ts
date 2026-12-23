@@ -6,6 +6,7 @@ import type { ChangeAnswer } from '../../src/change-explain.ts';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
 import type { ChangedFile, FileText } from '../../src/file-texts.ts';
 import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../../src/job-changes.ts';
+import { ChangeExplains, type ExplainQuestion } from './change-explains.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -31,20 +32,26 @@ interface Shown {
   template: `
     <ng-template #explained let-file>
       @if (explanation(file); as e) {
-        <div class="explained" role="status" data-testid="jc-explained">
-          @if (e === 'asking') {
-            <bx-spinner class="by" [label]="t().jcExplaining" />
-          } @else if (e.state === 'failed') {
-            <p>{{ failure(e.reason, file) }}</p>
-            @if (e.reason !== 'large') {
-              <bx-button variant="secondary" size="sm" (pressed)="explain(file)">{{ t().jcAgain }}</bx-button>
+        <div class="explained" data-testid="jc-explained">
+          @if (e.state === 'working') {
+            <p class="by">
+              <bx-spinner [label]="e.writing ? t().jcExplaining : t().jcExplainTurn" />
+              <span role="timer">{{ seconds(e.ms) }}</span>
+            </p>
+          }
+          <div role="status">
+            @if (e.state === 'failed') {
+              <p>{{ failure(e.reason, file) }}</p>
+            } @else if (e.state === 'ready') {
+              <p class="text">{{ e.text }}</p>
+              @if (e.left.length) {
+                <p class="by">{{ leftOut(e.left) }}</p>
+              }
+              <p class="by">{{ (e.goal ? t().jcExplainBy : t().jcExplainByNoGoal).replace('{model}', e.model) }}</p>
             }
-          } @else {
-            <p class="text">{{ e.text }}</p>
-            @if (e.left.length) {
-              <p class="by">{{ leftOut(e.left) }}</p>
-            }
-            <p class="by">{{ (e.goal ? t().jcExplainBy : t().jcExplainByNoGoal).replace('{model}', e.model) }}</p>
+          </div>
+          @if (e.state === 'working' || (e.state === 'failed' && e.reason !== 'large')) {
+            <bx-button variant="secondary" size="sm" (pressed)="e.state === 'working' ? stopExplaining(file) : explain(file)">{{ e.state === 'working' ? t().cjStop : t().jcAgain }}</bx-button>
           }
         </div>
       }
@@ -60,7 +67,7 @@ interface Shown {
             · <span data-testid="cj-hidden">{{ hidden() }}</span>
           }
         </p>
-        <bx-button variant="secondary" size="sm" data-testid="jc-explain-all" [disabled]="explanation(null) === 'asking'" (pressed)="explain(null)">{{ t().jcExplainAll }}</bx-button>
+        <bx-button variant="secondary" size="sm" data-testid="jc-explain-all" [disabled]="explanation(null)?.state === 'working'" (pressed)="explain(null)">{{ t().jcExplainAll }}</bx-button>
         </div>
         <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: null }" />
         <ul class="files" data-testid="jc-files">
@@ -88,7 +95,7 @@ interface Shown {
                 } @else if (shown(); as s) {
                   <div class="bar">
                     <bx-tabs #bar [tablistOnly]="true" [label]="t().jcView" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="choose($event)" />
-                    <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index) === 'asking'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
+                    <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
                   </div>
                   <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
                   @if (s.hidden) {
@@ -297,8 +304,7 @@ export class JobChanges {
   protected readonly opened = signal<number | null>(null);
   protected readonly note = signal('');
   protected readonly shown = signal<Shown | null>(null);
-  /** F-216-T13: the answers of Explain, by a file's place in the list, null for all of them. */
-  private readonly explanations = signal<ReadonlyMap<number | null, ChangeAnswer | 'asking'>>(new Map());
+  private readonly explains = inject(ChangeExplains);
   private readonly wide = signal(false);
   private readonly kept = signal(localStorage.getItem(VIEW_KEY));
 
@@ -348,10 +354,7 @@ export class JobChanges {
     try {
       const changes = (await this.session.request(this.path(jobId))) as CodingJobChanges;
       if (jobId !== this.jobId()) return;
-      if (changes.head !== this.changes()?.head) {
-        this.opened.set(null);
-        this.explanations.set(new Map());
-      }
+      if (changes.head !== this.changes()?.head) this.opened.set(null);
       this.changes.set(changes);
     } catch {
       if (jobId === this.jobId()) this.failed.set(true);
@@ -366,37 +369,31 @@ export class JobChanges {
     if (open) void this.readFile(n);
   }
 
-  protected explanation(file: number | null): ChangeAnswer | 'asking' | undefined {
-    return this.explanations().get(file);
+  /** F-216-T13: Explain of a file by its place in the list, null for all of them. */
+  private question(file: number | null): ExplainQuestion {
+    return { jobId: this.jobId(), head: this.changes()!.head, file, language: this.language.lang() };
+  }
+
+  protected explanation(file: number | null): ChangeAnswer | undefined {
+    return this.explains.of(this.question(file));
   }
 
   protected async explain(file: number | null): Promise<void> {
-    const { head } = this.changes()!;
-    const jobId = this.jobId();
-    const tell = (answer: ChangeAnswer | 'asking') => {
-      if (jobId === this.jobId() && head === this.changes()?.head)
-        this.explanations.update((all) => new Map(all).set(file, answer));
-    };
-    tell('asking');
-    try {
-      const asked = { head, language: this.language.lang(), ...(file === null ? {} : { file }) };
-      tell(
-        (await this.session.request(`coding/jobs/${encodeURIComponent(jobId)}/explain`, {
-          method: 'POST',
-          body: JSON.stringify(asked),
-        })) as ChangeAnswer,
-      );
-    } catch {
-      tell({ state: 'failed', reason: 'model' });
-      // The job may have a newer commit: its list is read again.
-      void this.read();
-    }
+    if (!(await this.explains.ask(this.question(file)))) void this.read();
   }
 
-  protected failure(reason: 'large' | 'slow' | 'model', file: number | null): string {
+  protected stopExplaining(file: number | null): void {
+    void this.explains.stop(this.question(file));
+  }
+
+  protected seconds(ms: number): string {
+    return `${Math.floor(ms / 1000)} s`;
+  }
+
+  protected failure(reason: 'large' | 'slow' | 'model' | 'stopped', file: number | null): string {
     const t = this.t();
     const large = file === null ? t.jcExplainLarge : t.jcExplainLargeFile;
-    return { large, slow: t.jcExplainSlow, model: t.jcExplainFailed }[reason];
+    return { large, slow: t.jcExplainSlow, model: t.jcExplainFailed, stopped: t.jcExplainStopped }[reason];
   }
 
   protected leftOut(files: string[]): string {

@@ -20,7 +20,7 @@ import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
-import { ProcessClient } from './process-client.ts';
+import { ProcessClient, type ModelCall } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Reminder, ReminderInput, InboxEntry, InboxPage } from './store.ts';
@@ -315,6 +315,7 @@ export class Runtime implements StoreApi {
     params: Record<string, unknown>,
     timeoutMs: number,
     onUsage?: (observation: UsageObservation | null) => void,
+    model?: ModelCall,
   ): Promise<unknown> {
     return callModelWithUsage({
       home: this.home,
@@ -325,6 +326,7 @@ export class Runtime implements StoreApi {
       timeoutMs,
       onPromptMetrics: (m) => this.recordPromptSample(m),
       ...(onUsage ? { onUsage } : {}),
+      ...(model ? { model } : {}),
     });
   }
   async modelUsage(before?: number, limit?: number) {
@@ -1736,7 +1738,7 @@ export class Runtime implements StoreApi {
       home: this.home,
       nervous: this.nervous,
       brain: this.brain,
-      modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+      modelCall: (...call) => this.modelCall(...call),
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
@@ -1860,8 +1862,8 @@ export class Runtime implements StoreApi {
   async reloadModels() {
     return this.routesController.reloadModels();
   }
-  async ask(ask: Ask) {
-    return this.routesController.ask(ask);
+  async ask(ask: Ask, call?: ModelCall) {
+    return this.routesController.ask(ask, call);
   }
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */
   private async routes(): Promise<{ routes?: Record<RouteName, RouteHealth>; degraded: string[] }> {
@@ -1905,7 +1907,7 @@ export class Runtime implements StoreApi {
     const job = this.codingJob(jobId);
     if (!job) return undefined;
     const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
-    const from = { job, goal: stepGoal(job.repoPath, run?.stepId), ask: (ask: Ask) => this.ask(ask) };
+    const from = { job, goal: stepGoal(job.repoPath, run?.stepId), ask: this.ask.bind(this) };
     return explainChange(from, input, this.changeExplanations);
   }
   async codingJobFile(jobId: string, head: string, n: number) {

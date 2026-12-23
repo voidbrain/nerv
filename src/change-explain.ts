@@ -8,12 +8,17 @@ import { createHash } from 'node:crypto';
 import { readCodingJobDiff } from './coding-job-changes.ts';
 import type { CodingJobLocation } from './coding-job-view.ts';
 import type { Ask } from './model.ts';
+import type { ModelCall } from './process-client.ts';
 
 /** What the model gets of a change, at most, in characters: more of it does not fit a local model's context. */
 const CHANGE_MAX = 18_000;
 const ANSWER_MAX = 2000;
-/** A local model on a busy Mac took 75 to 90 s (2026-12-23); the model route itself gives up after 115 s. */
-const TIMEOUT_MS = 110_000;
+/** The model's time to answer, from its start; waiting for its turn does not count. The model route gives up at 115 s. */
+const LIMIT_MS = 110_000;
+/** A request is answered after this at the latest: the page asks again and shows how long it has been. */
+const HOLD_MS = 1000;
+/** The newest questions whose end is remembered, for a page that looks later. */
+const RUNS_MAX = 50;
 const LANGUAGES = { it: 'Italian', en: 'English' } as const;
 
 interface Explanation {
@@ -23,28 +28,54 @@ interface Explanation {
 
 export type ChangeAnswer =
   | ({ state: 'ready'; goal: boolean; left: string[] } & Explanation)
-  /** `large`: no file fits, or none has a text; `slow`: no answer in time; `model`: no answer. */
-  | { state: 'failed'; reason: 'large' | 'slow' | 'model' };
+  /** For `ms` so far; `writing`: the model has begun, before that the question waits for its turn. */
+  | { state: 'working'; ms: number; writing: boolean }
+  /** `large`: no file fits, or none has a text; `slow`: no answer in time; `model`: no answer; `stopped`: by the owner. */
+  | { state: 'failed'; reason: 'large' | 'slow' | 'model' | 'stopped' };
 
-/** The newest answers, by the question they were given to. */
-export class ChangeExplanations extends Map<string, Explanation> {
-  override set(key: string, value: Explanation): this {
-    super.set(key, value);
-    if (this.size > 200) this.delete(this.keys().next().value!);
-    return this;
+/** One question from its press to its end, whoever asks for it meanwhile. */
+interface Run {
+  since: number;
+  writing: boolean;
+  ended: boolean;
+  stop: AbortController;
+  answer: Promise<ChangeAnswer | 'moved'>;
+}
+
+/** The newest answers by what was asked, and the questions by the change they are about. */
+export class ChangeExplanations {
+  readonly answers = new Map<string, Explanation>();
+  readonly runs = new Map<string, Run>();
+  keep(key: string, value: Explanation): void {
+    this.answers.set(key, value);
+    if (this.answers.size > 200) this.answers.delete(this.answers.keys().next().value!);
+  }
+  begin(key: string, run: Run): void {
+    this.runs.delete(key);
+    this.runs.set(key, run);
+    for (const [old, { ended }] of this.runs) if (this.runs.size > RUNS_MAX && ended) this.runs.delete(old);
   }
 }
 
-function parse(value: unknown): { head: string; file: number | null; language: keyof typeof LANGUAGES } {
+interface Question {
+  head: string;
+  file: number | null;
+  language: keyof typeof LANGUAGES;
+  /** Only look at the question, or stop it; without it, ask. */
+  do: 'watch' | 'stop' | undefined;
+}
+
+function parse(value: unknown): Question {
   const v = value as Record<string, unknown> | null;
-  if (!v || typeof v !== 'object' || Object.keys(v).some((k) => !['head', 'file', 'language'].includes(k)))
-    throw new Error('Explain takes head, file and language.');
+  if (!v || typeof v !== 'object' || Object.keys(v).some((k) => !['head', 'file', 'language', 'do'].includes(k)))
+    throw new Error('Explain takes head, file, language and do.');
   if (typeof v.head !== 'string' || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(v.head))
     throw new Error('head must be a full commit.');
   if (v.file !== undefined && (!Number.isSafeInteger(v.file) || (v.file as number) < 0))
     throw new Error("file must be a place in the job's list of changed files.");
   if (v.language !== 'it' && v.language !== 'en') throw new Error('language must be it or en.');
-  return { head: v.head, file: (v.file as number | undefined) ?? null, language: v.language };
+  if (v.do !== undefined && v.do !== 'watch' && v.do !== 'stop') throw new Error('do must be watch or stop.');
+  return { head: v.head, file: (v.file as number | undefined) ?? null, language: v.language, do: v.do };
 }
 
 function question(language: keyof typeof LANGUAGES, goal: string | null, change: string) {
@@ -59,19 +90,21 @@ function question(language: keyof typeof LANGUAGES, goal: string | null, change:
   return { system, prompt: `Goal of the step: ${goal ?? 'not known'}\n\nThe change, as a git diff:\n${change}` };
 }
 
-/** Explains a job's change, or one of its files by its place in the list; `moved` when the job has a newer commit. */
-export async function explainChange(
-  from: {
-    job: CodingJobLocation;
-    /** The step's title and goal; null when the job has no step. */
-    goal: string | null;
-    ask(ask: Ask): Promise<Explanation>;
-  },
-  input: unknown,
+interface Asking {
+  job: CodingJobLocation;
+  /** The step's title and goal; null when the job has no step. */
+  goal: string | null;
+  ask(ask: Ask, call: ModelCall): Promise<Explanation>;
+}
+
+/** Asks the model once, and says how it ended. */
+async function answer(
+  from: Asking,
+  { head, file, language }: Question,
   kept: ChangeExplanations,
-  timeoutMs = TIMEOUT_MS,
+  run: Pick<Run, 'stop' | 'writing'>,
+  limitMs: number,
 ): Promise<ChangeAnswer | 'moved'> {
-  const { head, file, language } = parse(input);
   const change = await readCodingJobDiff(from.job, head, file, CHANGE_MAX);
   if (change === 'moved') return change;
   if (!change.text) return { state: 'failed', reason: 'large' };
@@ -80,23 +113,62 @@ export async function explainChange(
   const key = createHash('sha256')
     .update(JSON.stringify([change.base, head, asked]))
     .digest('hex');
-  const before = kept.get(key);
+  const before = kept.answers.get(key);
   if (before) return { ...about, ...before };
+  const { signal } = run.stop;
+  if (signal.aborted) return { state: 'failed', reason: 'stopped' };
+  let reason: 'slow' | 'stopped' = 'stopped';
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopped = new Promise<null>((done) => signal.addEventListener('abort', () => done(null), { once: true }));
+  const began = () => {
+    run.writing = true;
+    timer ??= setTimeout(() => {
+      reason = 'slow';
+      run.stop.abort();
+    }, limitMs);
+  };
   try {
     // F-216-T18 lets the owner allow a cloud model for code; until then the change stays on this machine.
-    const reply = await Promise.race([
-      from.ask({ ...asked, privacy: 'local-only' }),
-      new Promise<null>((done) => (timer = setTimeout(() => done(null), timeoutMs))),
-    ]);
-    if (!reply) return { state: 'failed', reason: 'slow' };
-    const answer = { text: reply.text.trim().slice(0, ANSWER_MAX), model: reply.model };
-    if (!answer.text) return { state: 'failed', reason: 'model' };
-    kept.set(key, answer);
-    return { ...about, ...answer };
+    const reply = await Promise.race([from.ask({ ...asked, privacy: 'local-only' }, { signal, began }), stopped]);
+    if (!reply) return { state: 'failed', reason };
+    const said = { text: reply.text.trim().slice(0, ANSWER_MAX), model: reply.model };
+    if (!said.text) return { state: 'failed', reason: 'model' };
+    kept.keep(key, said);
+    return { ...about, ...said };
   } catch {
-    return { state: 'failed', reason: 'model' };
+    return { state: 'failed', reason: signal.aborted ? reason : 'model' };
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Explains a job's change, or one of its files by its place in the list; `moved` when the job has a newer commit. A
+ * model takes a minute and more, so a question that is not answered soon is `working`: the page looks again with
+ * `do: 'watch'`. Asked again meanwhile, it is the same question.
+ */
+export async function explainChange(
+  from: Asking,
+  input: unknown,
+  kept: ChangeExplanations,
+  { limitMs = LIMIT_MS, holdMs = HOLD_MS } = {},
+): Promise<ChangeAnswer | 'moved'> {
+  const asked = parse(input);
+  const key = JSON.stringify([from.job.worktreePath, asked.head, asked.file, asked.language]);
+  let run = kept.runs.get(key);
+  if (asked.do === 'stop') run?.stop.abort();
+  // The service has started again since, or the question is an old one.
+  if (asked.do && !run) return { state: 'failed', reason: asked.do === 'stop' ? 'stopped' : 'model' };
+  if (!run || (!asked.do && run.ended)) {
+    const state = { since: Date.now(), writing: false, ended: false, stop: new AbortController() };
+    const end = answer(from, asked, kept, state, limitMs).finally(() => (state.ended = true));
+    // A wrong question fails for the one who waits; nobody may be.
+    end.catch(() => {});
+    run = Object.assign(state, { answer: end });
+    kept.begin(key, run);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = new Promise<null>((done) => (timer = setTimeout(() => done(null), holdMs)));
+  const said = await Promise.race([run.answer, soon]).finally(() => clearTimeout(timer));
+  return said ?? { state: 'working', ms: Date.now() - run.since, writing: run.writing };
 }

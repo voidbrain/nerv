@@ -45,7 +45,7 @@ import { listModules, type ModuleRow, type ServerListing } from './modules.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
-import type { ProcessClient } from './process-client.ts';
+import type { ModelCall, ProcessClient } from './process-client.ts';
 import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
@@ -61,6 +61,8 @@ export async function callModelWithUsage(options: {
   method: Method;
   params: Record<string, unknown>;
   timeoutMs: number;
+  /** F-216-T13: for a caller that follows its call. */
+  model?: ModelCall;
   onPromptMetrics?: (metrics: PromptMetrics) => void;
   /** F-211-T03: what the route reported for this call (tokens among it), for the step that logs it. */
   onUsage?: (observation: UsageObservation | null) => void;
@@ -77,6 +79,7 @@ export async function callModelWithUsage(options: {
     options.method,
     { ...options.params, cloudSpend, codingLeases },
     options.timeoutMs,
+    options.model,
   )) as {
     value?: unknown;
     failure?: string;

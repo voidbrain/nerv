@@ -59,6 +59,8 @@ export interface EngineProbeOptions {
 
 export interface EngineCompleteOptions {
   timeoutMs: number;
+  /** F-216-T13: ends the request, so a local model stops writing. */
+  signal?: AbortSignal;
   fetch?: typeof fetch;
   apiKey?: string;
   observe?: (observation: UsageObservation) => void;
@@ -210,6 +212,7 @@ export async function completeOpenAICompatible(
 
   const limit = new AbortController();
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
+  options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
   const cutOff = () =>
     new ModelError(
@@ -320,6 +323,7 @@ export async function completeOllamaNative(
   };
   const limit = new AbortController();
   const timer = setTimeout(() => limit.abort(), options.timeoutMs);
+  options.signal?.addEventListener('abort', () => limit.abort(), { once: true });
   let answering = false;
   const cutOff = () =>
     new ModelError(
