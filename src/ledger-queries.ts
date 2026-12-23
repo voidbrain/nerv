@@ -92,7 +92,7 @@ export class LedgerQueries {
   }
   /**
    * F-249-T04: an action whose time was up, or whose result was lost, may still run. An hour is far more than the
-   * longest limit (3 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
+   * longest limit (11 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
    */
   private unsettled(id: string, now = new Date()): boolean {
     return !!this.host.db
