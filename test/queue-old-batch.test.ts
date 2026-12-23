@@ -105,9 +105,9 @@ function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partia
     cancelled,
     supervisor,
     /** The owner adds queue 5 with a limit of one job, and Saves. */
-    save: () => {
+    save: (steps = 1) => {
       const { queues: n = 0, runs = [], ...rest } = store.forecastSettings().get();
-      const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps: 1 } };
+      const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps } };
       store.saveQueueSetting(
         {
           queues: 5,
@@ -351,5 +351,81 @@ describe('B-602-T02 a freeze takes at most the jobs its queue has left', () => {
     assert.match(r.note, /jobs are used up/);
     h.store.db.exec("DELETE FROM queue_jobs WHERE job_id = 'job-5'; UPDATE queue_standing SET state = 'approved'");
     assert.deepEqual(taken(h.next()), [id(6)], 'one of its two jobs is left');
+  });
+});
+
+// Second review of #2577: with its one job used, a Save with 3 jobs in place of 1 asked for nothing and left 0.
+describe('B-602-T02 a used-up queue gets more jobs from a Save, and only from one', () => {
+  /** Five steps frozen under a limit of 1, its one job done. */
+  const usedUp = async () => {
+    const h = queue({
+      4: { status: 'planned', remainingHours: 1 },
+      5: { state: 'available', status: 'planned', remainingHours: 1 },
+    });
+    for (const n of [1, 2, 3]) h.queues.progress(5, id(n), { state: 'open' }, NOW, h.nodes);
+    h.save(1);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((x) => x.step),
+      [id(1)],
+    );
+    h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+    h.queues.progress(5, id(1), { state: 'done', pr: 9 }, NOW, h.nodes);
+    await h.supervisor.tick();
+    assert.deepEqual(h.status().causes, ['approval-limit']);
+    assert.equal(h.queues.grants.jobLimit(5, 1, NOW)!.left, 0);
+    return h;
+  };
+  const finish = (h: Queue, n: number) => {
+    h.queues.grants.endJob(`job-${h.starts.length}`, 'ended', 'done', NOW);
+    h.queues.progress(5, id(n), { state: 'done', pr: 9 + n }, NOW, h.nodes);
+  };
+
+  it('3 jobs in place of 1: three more start, on the same batch, under a new approval', async () => {
+    const h = await usedUp();
+    const before = h.queues.grants.standing(5)!;
+    const old = h.queues.grants.get(5, 1)!;
+    h.save(3);
+    const now = h.queues.grants.standing(5)!;
+    assert.notEqual(now.id, before.id);
+    assert.notEqual(now.approval, before.approval);
+    assert.equal(h.queues.grants.standingById(before.id)!.state, 'ended', 'the old approval stays ended');
+    assert.equal(h.queues.grants.jobLimit(5, 3, NOW)!.left, 3);
+    for (const n of [2, 3, 4]) {
+      await h.supervisor.tick();
+      assert.equal(h.starts.at(-1)!.step, id(n));
+      assert.notEqual(h.starts.at(-1)!.approval, old.approval, 'no start under the old one');
+      finish(h, n);
+    }
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 4, 'one and then three');
+    assert.deepEqual(h.status().causes, ['approval-limit']);
+  });
+
+  it('the same limit saved again is a new consent for that many', async () => {
+    const h = await usedUp();
+    h.save(1);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+    finish(h, 2);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('nothing else gives it jobs: another pass, a Resume, a changed count or settings written without a Save', async () => {
+    const h = await usedUp();
+    const settings = h.store.forecastSettings();
+    const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps: 3 } };
+    await h.supervisor.tick();
+    await h.supervisor.control(5, 'pause');
+    await h.supervisor.control(5, 'resume');
+    settings.save({ ...settings.get(), queues: 6 });
+    await h.supervisor.settingsSaved(true);
+    settings.save({ ...settings.get(), queues: 5, runs: [run] });
+    await h.supervisor.settingsSaved(true);
+    h.supervisor.stop();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.queues.grants.jobLimit(5, 3, NOW)!.left, 0);
+    assert.deepEqual(h.status().causes, ['approval-limit']);
   });
 });
