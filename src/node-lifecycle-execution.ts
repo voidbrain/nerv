@@ -193,7 +193,12 @@ export interface ServiceReceipt {
   health?: ServiceHealthCheck;
   recovery?: string[];
   /** B-589-T02: the owner closed an uncertain update with `nerv update --confirm-running` after this fresh health check. */
-  confirmed?: { at: string; health: ServiceHealthCheck };
+  confirmed?: {
+    at: string;
+    health: ServiceHealthCheck;
+    /** Settings changed since the update began, by name. */
+    changed?: string[];
+  };
   restoredBackup?: { digest: string; schema: number; revision: string };
   /** B-290-T01: a stop's processes, each with its identity (start time and arguments) when it was read before the stop. */
   planned?: { pid: number; identity?: string }[];

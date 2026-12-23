@@ -18,8 +18,8 @@ import {
 import { SERVICE_STOPPED } from './service.ts';
 import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
-import { markUpdaterStep, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
-import { confirmRunningUpdate } from './lifecycle-confirm-running.ts';
+import { markUpdaterStep, settleUpdaterStatus, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
+import { confirmedUpdate, confirmRunningUpdate, ConfirmRefused } from './lifecycle-confirm-running.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -287,18 +287,40 @@ async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; line
   };
 }
 
+const CONFIRM_NEXT: Record<ConfirmRefused['next'], string> = {
+  again: 'Nothing was changed. Try again in a few minutes with the same command; NERV can keep running.',
+  repair: 'Nothing was changed. NERV runs: put that back as it was, then run the same command again.',
+  steps: 'Nothing was changed. The update is not healthy: go on with the next steps it printed.',
+};
 /** B-589-T02: `--confirm-running FENCE` closes an uncertain update of a healthy NERV; it updates and restarts nothing. */
 async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpdateReport> {
   try {
-    const { confirmed } = await confirmRunningUpdate(host, fence);
+    const already = confirmedUpdate(host, fence);
+    const { confirmed } = already ?? (await confirmRunningUpdate(host, fence));
+    const lines = [
+      already
+        ? `The update at fence ${fence} is already closed: you confirmed it at ${confirmed!.at}.`
+        : `The update at fence ${fence} is closed: NERV runs ${short(confirmed!.health.commit)} and passed its health check. NERV was not stopped.`,
+      ...(!already && confirmed!.changed
+        ? [`Changed since the update began, and accepted: ${confirmed!.changed.join(', ')}.`]
+        : []),
+    ];
+    try {
+      settleUpdaterStatus(host.context.home, confirmed!.health.commit!, confirmed!.at);
+    } catch (error) {
+      lines.push(
+        `The dashboard still shows the old outcome (${error instanceof Error ? error.message : String(error)}); run the same command again to clear it.`,
+      );
+    }
+    return { ok: true, lines };
+  } catch (error) {
     return {
-      ok: true,
+      ok: false,
       lines: [
-        `The update at fence ${fence} is closed: NERV runs ${short(confirmed!.health.commit)} and passed its health check. NERV was not stopped.`,
+        error instanceof Error ? error.message : String(error),
+        error instanceof ConfirmRefused ? CONFIRM_NEXT[error.next] : 'Nothing was changed.',
       ],
     };
-  } catch (error) {
-    return { ok: false, lines: [error instanceof Error ? error.message : String(error), 'Nothing was changed.'] };
   }
 }
 
