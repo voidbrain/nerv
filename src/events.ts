@@ -137,6 +137,16 @@ export interface EventPayloads {
     evaInstance?: EvaInstanceRef;
     executor?: Executor;
   };
+  /** F-174-T02: a terminal's end, on the sortie that opened it: counts and times, never what was typed or shown. */
+  'terminal.closed': {
+    folder: string;
+    device: string;
+    started: string;
+    ended: string;
+    exitCode: number | null;
+    bytesIn: number;
+    bytesOut: number;
+  };
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -188,6 +198,7 @@ export const EVENT_KINDS = [
   'misato.resumed',
   'action.done',
   'action.failed',
+  'terminal.closed',
   'sortie.done',
   'sortie.retried',
   'sortie.failed',

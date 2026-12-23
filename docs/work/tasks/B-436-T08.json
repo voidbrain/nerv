@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-436-T08",
+  "parent": "B-436",
+  "title": "Failing test, then fix: a tap on Approve or Reject in Telegram that the full queue refuses is tried again, not left to the owner",
+  "goal": "A tap on a card in Telegram that the full queue refuses is applied by itself within a few seconds, so the owner does not tap twice",
+  "status": "planned",
+  "acceptance": [
+    "Seen in the code, 2026-12-23 (B-436-T04): when the nervous process's queue is full, a tap answers 'Not applied: Process queue is full.' (src/telegram.ts), the card keeps its buttons and the owner has to tap again",
+    "A failing test first: a tap refused with -32004 (nothing was sent to the nervous process) is tried again for a few seconds and applied once; when the queue stays full the answer is as today and the card keeps its buttons",
+    "Never tried again after -32001 (timed out: the decision may have been applied) or any other error, and never once the card has expired; one approval runs its action once. Telegram's time limit for answering a tap is respected",
+    "Recorded only, on the coordinator's request; not built yet"
+  ],
+  "dependsOn": [
+    "B-436-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

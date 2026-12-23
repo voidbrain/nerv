@@ -265,7 +265,7 @@ function hued(theme: Theme, mode: Mode, a: (typeof ACCENTS)[Accent]): Record<str
   );
 }
 
-/** The tokens keyed by custom property (`--bg`), for a host `[style]` binding (set through CSSOM, CSP-safe). */
+/** The tokens keyed by custom property (`--bg`), for the document root (set through CSSOM by web/src/theme.ts, CSP-safe). */
 export function tokenStyle(choice: ThemeChoice): Record<string, string> {
   const p = palette(choice);
   const tokens = Object.fromEntries(Object.entries(p).map(([k, v]) => ['--' + k, v]));

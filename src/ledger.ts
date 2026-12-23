@@ -629,7 +629,7 @@ export class Ledger {
         actionId: row.id,
         tool: row.tool,
         args: JSON.parse(row.args) as Record<string, unknown>,
-        used: row.used !== null,
+        used: row.used !== null || this.approvals.waits(row.id),
       }
     );
   }
@@ -649,7 +649,8 @@ export class Ledger {
       | 'skill.refused'
       | 'kaji.forwarded'
       | 'kaji.answered'
-      | 'misato.print-route',
+      | 'misato.print-route'
+      | 'terminal.closed',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }
@@ -797,9 +798,10 @@ export class Ledger {
    AND NOT EXISTS (SELECT 1 FROM events q WHERE q.sortie_id=s.id AND q.kind='misato.asked' AND q.sequence>coalesce((SELECT max(sequence) FROM events a WHERE a.sortie_id=s.id AND a.kind='misato.answered'),0))
    AND (SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.waiting') > coalesce((SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.resumed'),0)
    AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)
+   AND s.id NOT IN (SELECT value FROM json_each(?))
    ORDER BY s.created LIMIT 20`,
         )
-        .all() as { id: string }[]
+        .all(JSON.stringify([...this.busySorties()])) as { id: string }[]
     ).map((r) => r.id);
   }
   /**
@@ -1105,6 +1107,41 @@ export class Ledger {
   }
   authorize(grantId: string, tool: string, args: Record<string, unknown>, now = new Date()): void {
     return this.approvals.authorize(grantId, tool, args, now);
+  }
+  waitInLine(actionId: string, ms: number): void {
+    this.approvals.waitInLine(actionId, ms);
+  }
+  waits(actionId: string): boolean {
+    return this.approvals.waits(actionId);
+  }
+  dropFromLine(actionId: string): void {
+    this.approvals.dropFromLine(actionId);
+  }
+  leaveLine(actionId: string): boolean {
+    return this.approvals.leaveLine(actionId);
+  }
+  /** B-436-T03: approved actions of open sorties that started and have no result yet. */
+  running(): { sortieId: string; actionId: string; tool: string }[] {
+    return this.db
+      .prepare(
+        // `e.sortie_id`: events have an index by sortie, none by action.
+        `SELECT s.id AS sortieId,x.id AS actionId,x.tool FROM sorties s JOIN actions x ON x.sortie_id=s.id
+   JOIN approvals a ON a.action_id=x.id AND a.decision='approve' JOIN grants g ON g.action_id=x.id AND g.used IS NOT NULL
+   WHERE s.status='open' AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+      )
+      .all() as { sortieId: string; actionId: string; tool: string }[];
+  }
+  /**
+   * The open sorties that wait for such an action of NERV's own, or for one still in line. An outside tool's call is the coordinator's: when its
+   * result could not be recorded, nothing here would ever end that wait.
+   */
+  busySorties(): Set<string> {
+    return new Set([
+      ...this.running()
+        .filter((r) => this.tools.has(r.tool))
+        .map((r) => r.sortieId),
+      ...this.approvals.sortiesInLine(),
+    ]);
   }
   spear(sortieId: string, reason: string, now = new Date()) {
     return this.approvals.spear(sortieId, reason, now);
