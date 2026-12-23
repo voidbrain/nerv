@@ -8,6 +8,7 @@ import {
   awaitsVerification,
   BATCH_SIZE,
   freezeBatch,
+  namedSteps,
   nextInQueue,
   skipMarkHolds,
   waitsOnPrerequisite,
@@ -203,17 +204,23 @@ export const APPROVAL_NEXT: Record<DateLanguage, string> = {
   it: 'sta per chiedere la tua approvazione',
 };
 
-/** B-602: that a queue stops after the `n` jobs its limit leaves of a larger batch; with none left, what goes on. */
+/** B-602: the same for a queue's head, where no card of it is drawn. */
+export const JOBS_USED: Record<DateLanguage, string> = { en: 'jobs used up', it: 'job finiti' };
+
+/**
+ * B-602: that a queue stops after the `n` jobs its limit leaves of a larger batch; with none left, what goes on: until
+ * B-602-T02 NERV asks again only once the number of queues changes, not at a save with more jobs.
+ */
 export const STOPS_AFTER: Record<DateLanguage, (n: number) => string> = {
   en: (n) =>
     n === 0
-      ? 'its jobs are used up: save the queue again to go on'
+      ? 'its jobs are used up: add or remove a queue and NERV asks you again'
       : n === 1
         ? 'stops after this job'
         : `stops after these ${n} jobs`,
   it: (n) =>
     n === 0
-      ? 'i suoi job sono finiti: salva di nuovo la coda per continuare'
+      ? 'i suoi job sono finiti: aggiungi o togli una coda e NERV te lo chiede di nuovo'
       : n === 1
         ? 'si ferma dopo questo job'
         : `si ferma dopo questi ${n} job`,
@@ -302,6 +309,25 @@ export function heldElsewhere(
 }
 
 /**
+ * B-602: the open steps a limited queue's frozen batch holds past its limit, by step: `plan` draws them nowhere and no
+ * other queue may take them.
+ */
+export function pastLimit(
+  current: ReadonlyMap<number, readonly KeptStep[]>,
+  limits: ReadonlyMap<number, number>,
+  plan: readonly RiverPlanBatch[],
+): Map<string, number> {
+  const drawn = new Set(plan.flatMap((b) => b.steps.map((s) => s.id)));
+  return new Map(
+    [...current]
+      .filter(([q]) => limits.has(q))
+      .flatMap(([q, steps]) =>
+        steps.filter((s) => s.state === 'open' && !drawn.has(s.step)).map((s) => [s.step, q] as const),
+      ),
+  );
+}
+
+/**
  * B-505-T03: the open steps with no day to give, each with the queue whose wait has no known end (`unknown`,
  * unknownWaitQueues): that queue's own open steps, those a queue without a lane holds (heldElsewhere), and every step
  * that needs one of them, also through others.
@@ -347,6 +373,7 @@ export function riverPlan(
     heldSkips = new Set(),
     limits = new Map(),
     started = new Set(),
+    named = new Map(),
   }: {
     /** B-445-T04: the steps whose latest skip still holds (heldSkipSteps): no batch of any queue carries or freezes them. */
     heldSkips?: ReadonlySet<string>;
@@ -371,6 +398,8 @@ export function riverPlan(
     limits?: ReadonlyMap<number, number>;
     /** B-602: the steps those queues started already, which count no more. */
     started?: ReadonlySet<string>;
+    /** B-602: the steps the owner named for a queue, by queue: its freezes take them first (namedSteps). */
+    named?: ReadonlyMap<number, readonly string[]>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -450,8 +479,8 @@ export function riverPlan(
   }
   const held = new Set([...kept.values()].flat());
   held.forEach((id) => taken.add(id));
-  // B-602: a frozen batch shows the open steps its queue will run: those it started, then the first that can start, up to
-  // the limit. The rest stay held and are drawn nowhere.
+  // B-602: a frozen batch shows the open steps its queue will run, up to the limit: those it started, then the ones the
+  // supervisor's own choice (nextInQueue) takes one after the other. The rest stay held and are drawn nowhere.
   const left = new Map(limits);
   const hidden = new Set<string>();
   const stopsAfter = new Map<number, number>();
@@ -464,11 +493,21 @@ export function riverPlan(
     );
     const work = (n: WorkGraphNode) => !isDone(n) || (n.state !== 'done' && checks.has(n.id));
     const own = (kept.get(queue) ?? []).filter((id) => !skipped.has(id) && work(byId.get(id)!));
-    const can = (id: string) => agentCanStart(byId.get(id)!) && !waitsOnPrerequisite(byId.get(id)!, byId);
-    const fresh = own.filter((id) => !started.has(id)).sort((a, b) => Number(can(b)) - Number(can(a)));
+    const fresh = own.filter((id) => !started.has(id));
     left.set(queue, Math.max(0, n - fresh.length));
-    const over = fresh.slice(n);
-    if (!over.length) continue;
+    if (fresh.length <= n) continue;
+    const ran = new Set(own.filter((id) => started.has(id)));
+    const runs: string[] = [];
+    while (runs.length < n) {
+      const after = nodes.map((x) => (ran.has(x.id) ? { ...x, state: 'done' as const } : x));
+      const batches = new Map([[queue, fresh.filter((id) => !ran.has(id))]]);
+      const { step } = nextInQueue(queue, after, { batches, running: new Map(), verify: checks });
+      if (!step) break;
+      runs.push(step);
+      ran.add(step);
+    }
+    // With none that can start now, the first ones in its order.
+    const over = [...runs, ...fresh.filter((id) => !runs.includes(id))].slice(n);
     over.forEach((id) => hidden.add(id));
     stopsAfter.set(queue, own.length - over.length);
     kept.set(
@@ -477,6 +516,14 @@ export function riverPlan(
     );
   }
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
+  // B-602: the steps a queue's freeze takes first for the owner naming them; one it had in its last batch is not again.
+  const namedFor = (queue: number) =>
+    namedSteps(named.get(queue) ?? [], nodes, {
+      taken: new Set([...taken, ...elsewhere.keys()]),
+      earlier: new Set([...(current.get(queue) ?? []), ...(closed.get(queue)?.steps ?? [])].map((s) => s.step)),
+    }).steps;
+  // The freeze leaves out a step with an open PR; for a queue with a limit it would be the wrong one of few.
+  const inPr = nodes.filter((n) => (n.prs ?? []).some((p) => p.state === 'open')).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set([...taken].filter((id) => !hidden.has(id)));
     const ready = (n: WorkGraphNode) =>
@@ -490,22 +537,27 @@ export function riverPlan(
       // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
       // verification shows only on the store batch that holds it.
       const size = Math.max(0, Math.min(BATCH_SIZE, left.get(queue) ?? BATCH_SIZE));
+      const wanted = round > 1 || !kept.has(queue) ? namedFor(queue) : [];
+      const out = new Set([...wanted, ...(limits.has(queue) ? inPr : [])]);
       const batch =
         round === 1
           ? (kept.get(queue) ??
             [
-              ...(first.get(queue) ?? []).filter((id) => !held.has(id)),
-              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1)]) }),
+              ...wanted,
+              ...(first.get(queue) ?? []).filter((id) => !held.has(id) && !out.has(id)),
+              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1), ...out]) }),
             ].slice(0, size))
           : [
+              ...wanted,
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
-                return !isDone(n) && n.block === null && !heldSkips.has(id);
+                return !isDone(n) && n.block === null && !heldSkips.has(id) && !out.has(id);
               }),
               ...nodes
                 .filter(
                   (n) =>
                     !taken.has(n.id) &&
+                    !out.has(n.id) &&
                     !heldFrom(queue, round).has(n.id) &&
                     !awaitsVerification(n) &&
                     (agentCanStart(n) || ready(n)),
@@ -976,6 +1028,8 @@ export function riverPool(
   parked: readonly string[],
   groupBy: PoolGroupBy = 'day',
   noEnd: ReadonlyMap<string, number> = new Map(),
+  /** B-602: the steps a queue holds past its limit (pastLimit): not free, so not in the pool. */
+  held: ReadonlyMap<string, number> = new Map(),
 ): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
@@ -990,6 +1044,7 @@ export function riverPool(
         n.block === null &&
         !awaitsVerification(n) &&
         !holder.has(n.id) &&
+        !held.has(n.id) &&
         !parkedSet.has(n.id),
     )
     .sort(byOrder);

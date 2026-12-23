@@ -76,12 +76,12 @@ const LIMIT = {
   en: {
     head: 'jobs used up',
     stops: 'stops after this job',
-    used: 'its jobs are used up: remove the queue and add it again to go on',
+    used: 'its jobs are used up: add or remove a queue and NERV asks you again',
   },
   it: {
     head: 'job finiti',
     stops: 'si ferma dopo questo job',
-    used: 'i suoi job sono finiti: togli la coda e aggiungila di nuovo per continuare',
+    used: 'i suoi job sono finiti: aggiungi o togli una coda e NERV te lo chiede di nuovo',
   },
 };
 

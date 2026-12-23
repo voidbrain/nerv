@@ -60,6 +60,8 @@ import {
   servedLanes,
   APPROVAL_NEXT,
   STOPS_AFTER,
+  JOBS_USED,
+  pastLimit,
   waitReason,
   tickState,
   type CarryBatch,
@@ -1589,6 +1591,7 @@ export class RiverView {
       numbers: this.numbers(),
       closed: this.closedLanes(),
       limits: this.runLimits(),
+      named: this.namedRuns(),
       started: new Set(this.served().flatMap((b) => b.limit?.started ?? [])),
       heldSkips: heldSkipSteps(
         this.skipMarks(),
@@ -1778,11 +1781,14 @@ export class RiverView {
       // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
       const health = this.health().get(b.queue);
       // B-602: a queue just resumed is read as paused until NERV's next pass.
-      const wait = state ?? (health && !this.resumedSince(health) ? queueHealthWait(health) : null);
+      // Its words for a used-up limit ask for a save, which alone does not go on yet (STOPS_AFTER says what does).
+      const usedUp = !!health?.causes.includes('approval-limit');
+      const wait = state ?? (health && !usedUp && !this.resumedSince(health) ? queueHealthWait(health) : null);
+      const stops = usedUp ? 0 : (b.stopsAfter ?? null);
       const why =
         reason === 'paused'
           ? t.rvQueuePaused
-          : reason === 'no-job' && b.stopsAfter !== 0
+          : reason === 'no-job' && stops !== 0
             ? (this.approvalWait(b.queue) ?? t.rvNoJob)
             : null;
       const next = open[0];
@@ -1799,9 +1805,7 @@ export class RiverView {
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(!wait && why ? [why] : []),
-        ...((b.stopsAfter ?? null) === null || (wait && b.stopsAfter === 0)
-          ? []
-          : [STOPS_AFTER[this.language()](b.stopsAfter!)]),
+        ...(stops === null ? [] : [STOPS_AFTER[this.language()](stops)]),
         ...(now ? [t.rvRunStepNow.replace('{step}', short(now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
@@ -1923,6 +1927,15 @@ export class RiverView {
         runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
           .flatMap((r) => r.agents)
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
+      ),
+  );
+  /** B-602: the steps the owner named for each queue's run, by queue: its freezes take them first. */
+  private readonly namedRuns = computed(
+    () =>
+      new Map(
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
+          .flatMap((r) => r.agents)
+          .flatMap((a) => (a.run?.steps ? [[a.queue, a.run.steps] as const] : [])),
       ),
   );
   /** B-602: the jobs a limited queue may still start: as NERV counts them, else its setting (+ Queue's "N jobs"). */
@@ -2232,6 +2245,9 @@ export class RiverView {
       return many
         ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
         : this.workingWords(action);
+    // B-602: with its jobs used up and no batch drawn, no card gives the reason.
+    if (this.runLimits().get(queue) === 0 && !this.plan().some((b) => b.queue === queue))
+      return JOBS_USED[this.language()];
     if (!this.health().get(queue)?.causes.includes('card')) return null;
     return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
@@ -2348,6 +2364,7 @@ export class RiverView {
       this.positions().parked ?? [],
       this.groupBy(),
       this.noEndIn(this.plan(), this.lanes()),
+      this.pastLimitIn(this.plan(), this.lanes()),
     ),
   );
   /** B-505-T04: the steps a queue without a lane holds (one above the count or stopped), each with its queue. */
@@ -2356,7 +2373,13 @@ export class RiverView {
   }
   /** B-505-T03: the steps with no day, for they wait on a queue whose wait has no known end, each with that queue. */
   private noEndIn(plan: readonly RiverPlanBatch[], queues: number) {
-    return noEndSteps(this.nodes(), plan, this.noEnd(), this.heldFor(queues));
+    const held = new Map([...this.pastLimitIn(plan, queues), ...this.heldFor(queues)]);
+    return noEndSteps(this.nodes(), plan, this.noEnd(), held);
+  }
+  /** B-602: the steps the drawn queues hold past their limits; one without a lane is said as before (heldFor). */
+  private pastLimitIn(plan: readonly RiverPlanBatch[], queues: number) {
+    const elsewhere = this.heldFor(queues);
+    return new Map([...pastLimit(this.kept(), this.runLimits(), plan)].filter(([id]) => !elsewhere.has(id)));
   }
   /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
   protected readonly groupBy = signal<RiverGroupBy>('day');
@@ -2503,6 +2526,7 @@ export class RiverView {
       this.positions().parked ?? [],
       this.groupBy(),
       this.noEndIn(plan, this.lanes() + this.extra()),
+      this.pastLimitIn(plan, this.lanes() + this.extra()),
     );
     return { fc, plan, pool };
   });
