@@ -4,13 +4,15 @@
   "parent": "B-369",
   "title": "Move two River test files from browser group J to Q",
   "goal": "Browser group J stays under its 150 s limit on a slow runner",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Evidence, 2026-12-23: train #2560 (run 51404076750) failed browser-extended-2 with all 31 tests passed: group J took 164 s of 150 s. The same group took 98 s and 115 s in runs 51391614617 and 51370930399. The runner was about 1.5 times slower (groups E to H 122 to 133 s, against 76 to 85 s), and #2550 adds four tests, 30 s there, to test/workshop-river-past.browser.mjs and test/river-queue-health.browser.mjs. Both files move to group Q (47 s, in browser-extended-3). By that slow run's times J falls to about 108 s; the limit is not raised and every test still runs once"
+    "Evidence, 2026-12-23: train #2560 (run 51404076750) failed browser-extended-2 with all 31 tests passed: group J took 164 s of 150 s. The same group took 98 s and 115 s in runs 51391614617 and 51370930399. The runner was about 1.5 times slower (groups E to H 122 to 133 s, against 76 to 85 s), and #2550 adds four tests, 30 s there, to test/workshop-river-past.browser.mjs and test/river-queue-health.browser.mjs. Both files move to group Q (47 s, in browser-extended-3). By that slow run's times J falls to about 108 s; the limit is not raised and every test still runs once",
+    "2026-12-23, implemented in #2564: groups J and Q run locally as CI does, 22 and 7 tests passed. Still to see: both groups' times in CI"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "evals/suite.json",
+    "evals/gauntlet/system-v1.json"
   ],
   "capabilities": [
     "bounded-edit"
