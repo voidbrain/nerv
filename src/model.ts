@@ -1077,6 +1077,7 @@ export function selectRoute(ask: Ask, models: Models, hasKey: boolean): RouteNam
 }
 export interface RouteOptions {
   timeoutMs: number;
+  signal?: AbortSignal;
   fetch?: typeof fetch;
   cloudBaseUrl?: string;
   observe?: (observation: UsageObservation) => void;

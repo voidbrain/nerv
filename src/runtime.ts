@@ -22,6 +22,7 @@ import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
+import { PieceModelRelay } from './orchestration-link.ts';
 import { ProcessClient } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
@@ -254,6 +255,8 @@ export class Runtime implements StoreApi {
       browserCdp?: boolean;
       /** F-185-T04 (tests only): coding jobs run a fake agent that writes each start to this file. */
       codingAgentLog?: string;
+      /** F-193-T13 (tests only): the nervous process runs this prepared orchestration run. */
+      orchestrationRun?: string;
       /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
       openPrs?: (repo: string) => OpenPrCount;
       /** B-500 (tests only): the queue supervisor's free disk in GB instead of the test home's volume. */
@@ -277,6 +280,7 @@ export class Runtime implements StoreApi {
             home,
             ...(test.bambuLaunchLog ? [`--bambu-launch-log=${test.bambuLaunchLog}`] : []),
             ...(test.browserCdp ? ['--browser-cdp-test'] : []),
+            ...(test.orchestrationRun ? [`--orchestration-run=${test.orchestrationRun}`] : []),
             ...(test.codingAgentLog ? [`--coding-agent-log=${test.codingAgentLog}`] : []),
           ]
         : [database],
@@ -293,6 +297,13 @@ export class Runtime implements StoreApi {
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
+    // F-193-T13: a plan piece asks its model through here: only the coordinator calls the brain.
+    const pieces = new PieceModelRelay({
+      call: (params) => this.modelCall('orchestration.turn', { ...params }, MODEL_TIMEOUT_MS),
+      abort: (callId) => void this.brain.call('orchestration.abort', { callId }).catch(() => undefined),
+      reply: (reply) => this.nervous.call('orchestration.modelReply', { ...reply }),
+    });
+    this.nervous.onPiece = (message) => void pieces.handle(message);
     // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
     if (home) {
       const auth = authFailures(
