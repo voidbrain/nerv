@@ -1,0 +1,272 @@
+// B-602-T02: a queue added again kept a batch from before, three steps skipped and two finished elsewhere: approved, it
+// started nothing, froze nothing and gave no reason. It closes that batch, freezes the next one and starts under its own
+// approval; while something still holds the old batch it stays, with the reason. The real store, ledger and Save, with
+// the job starts faked. Invented data only.
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { EvaJobs } from '../src/eva-jobs.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { startQueueStep, type StartStepParams } from '../src/queue-start.ts';
+import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
+import { TakenUnread, type TakenSteps } from '../src/step-taken.ts';
+import { Store } from '../src/store.ts';
+
+const id = (n: number) => `alpha:F-001-T0${n}`;
+const node = (n: number, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
+  ({
+    id: id(n),
+    repo: 'alpha',
+    stepId: `F-001-T0${n}`,
+    kind: 'step',
+    title: `Invented step ${n}`,
+    lane: 'agent',
+    state: 'available',
+    status: 'planned',
+    remainingHours: 1,
+    dependsOn: [],
+    category: 'code',
+    runner: null,
+    placement: n,
+    prs: [],
+    claim: null,
+    block: null,
+    ownerKind: null,
+    ...extra,
+  }) as unknown as WorkGraphNode;
+const NOW = new Date('2030-01-08T09:00:00.000Z');
+const LATER = '2030-01-09T09:00:00.000Z';
+
+const ends: (() => void)[] = [];
+afterEach(() => ends.splice(0).forEach((end) => end()));
+
+/** Queue 5 with its batch from before: T01 to T03 skipped, T04 implemented and T05 closed elsewhere, T06 and T07 to do. */
+function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partial<QueueSupervisorDeps> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-old-batch-'));
+  const store = new Store(join(dir, 'nerv.db'));
+  ends.push(() => {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  store.queueNow = () => NOW;
+  const finished: Record<number, Partial<WorkGraphNode>> = {
+    4: { status: 'implemented', remainingHours: 0 },
+    5: { state: 'done', status: 'closed', remainingHours: 0 },
+  };
+  const nodes = [1, 2, 3, 4, 5, 6, 7].map((n) => node(n, { ...finished[n], ...change[n] }));
+  const starts: StartStepParams[] = [];
+  const cancelled: string[] = [];
+  const queues = store.queues();
+  queues.freeze(5, [1, 2, 3, 4, 5].map(id), new Date('2030-01-05T09:00:00.000Z'));
+  for (const n of [1, 2, 3]) queues.progress(5, id(n), { state: 'skipped', note: 'waits on a design' }, NOW, nodes);
+  const supervisor = new QueueSupervisor({
+    db: store.db,
+    settings: () => store.forecastSettings().get(),
+    nodes: async () => nodes,
+    repos: () => ['alpha'],
+    queueRunner: () => ({ runner: 'claude', model: 'default' }),
+    localModel: () => undefined,
+    language: () => 'en',
+    note: () => undefined,
+    approval: (a) =>
+      (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(a) as
+        { decision: string | null; expires: string } | undefined) ?? null,
+    act: async () => assert.fail('no card is made'),
+    cancelCard: async (a) => cancelled.push(a),
+    // The nervous side's own checks (the grant, its steps, the batch); only the job itself is faked.
+    startStep: async (p) => {
+      const start = () => ({ jobId: `job-${starts.push(p)}` });
+      return startQueueStep({ db: store.db, grants: queues.grants, queues, count: 5, start }, p);
+    },
+    coverBatch: async (p) => store.queueCoverBatch(p),
+    next: async (q) => queues.next(q, nodes, NOW),
+    now: () => NOW,
+    ...deps,
+  });
+  return {
+    store,
+    queues,
+    nodes,
+    starts,
+    cancelled,
+    supervisor,
+    /** The owner adds queue 5 with a limit of one job, and Saves. */
+    save: () => {
+      const { queues: n = 0, runs = [], ...rest } = store.forecastSettings().get();
+      const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps: 1 } };
+      store.saveQueueSetting(
+        {
+          queues: 5,
+          runs: [run],
+          seen: { ...rest, ...(n ? { queues: n } : {}), ...(runs.length ? { runs } : {}) },
+          save: [5],
+        },
+        'page',
+      );
+    },
+    batch: () => queues.current(5)!,
+    status: () => supervisor.status().find((s) => s.queue === 5)!,
+  };
+}
+type Queue = ReturnType<typeof queue>;
+
+/** The old batch is as it was, nothing started, and the queue says why. */
+const held = (h: Queue, why: RegExp) => {
+  assert.equal(h.batch().batch, 1);
+  assert.deepEqual(
+    h.batch().steps.map((s) => s.state),
+    ['skipped', 'skipped', 'skipped', 'open', 'open'],
+  );
+  assert.equal(h.starts.length, 0);
+  assert.match(h.status().wait ?? 'no reason', why);
+  assert.ok(h.status().causes.length, 'with its cause');
+};
+
+describe('B-602-T02 a batch from before, finished elsewhere', () => {
+  it('closes, the next one freezes and one job starts, under the approval of the Save', async () => {
+    const h = queue();
+    h.save();
+    await h.supervisor.tick();
+    assert.equal(h.batch().batch, 2);
+    assert.deepEqual(
+      h.batch().steps.map((s) => s.step),
+      [id(6), id(7)],
+    );
+    const old = h.queues.current(5, 1)!;
+    assert.deepEqual(
+      old.steps.map((s) => s.state),
+      ['skipped', 'skipped', 'skipped', 'done', 'done'],
+    );
+    assert.match(old.steps[3]!.note!, /finished outside this queue: implemented/);
+    assert.match(old.steps[4]!.note!, /finished outside this queue: closed/);
+    assert.equal(h.queues.closing(5, 1)!.sweep, 'skipped');
+    assert.deepEqual(
+      h.starts.map((s) => [s.batch, s.step]),
+      [[2, id(6)]],
+    );
+    // One job was asked for: when it ends, no other starts.
+    h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+    h.queues.progress(5, id(6), { state: 'done', pr: 9 }, NOW, h.nodes);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.deepEqual(h.status().causes, ['approval-limit']);
+  });
+
+  it('with no Save the new batch waits for one, and says so', async () => {
+    const h = queue();
+    h.store.forecastSettings().save({ queues: 5 });
+    await h.supervisor.tick();
+    assert.equal(h.batch().batch, 2);
+    assert.equal(h.starts.length, 0);
+    assert.deepEqual(h.status().causes, ['needs-save']);
+  });
+
+  for (const state of ['approved', 'proposed'] as const)
+    it(`the old batch's own ${state} card never counts for the new one`, async () => {
+      const h = queue();
+      h.store.forecastSettings().save({ queues: 5 });
+      const old = h.batch();
+      const card = [4, 5].map((n) => ({ step: id(n), repo: 'alpha', runner: 'claude' as const, model: 'default' }));
+      const g = h.queues.grants.propose(5, 1, old.frozen, card, NOW)!;
+      h.queues.grants.setApproval(5, 1, g.round, 'old-card');
+      if (state === 'approved') assert.ok(h.queues.grants.approve(5, 1, 'old-card', NOW));
+      // The card still waits: the ledger says so to the supervisor.
+      const deps = { approval: () => ({ decision: null, expires: LATER }) };
+      if (state === 'proposed') Object.assign((h.supervisor as unknown as { deps: object }).deps, deps);
+      await h.supervisor.tick();
+      assert.equal(h.batch().batch, 2);
+      assert.equal(h.starts.length, 0);
+      assert.equal(h.queues.grants.get(5, 2), null, 'the new batch has no approval');
+      assert.equal(h.queues.grants.get(5, 1)!.state, state === 'approved' ? 'ended' : 'refused');
+      assert.equal(h.queues.grants.approve(5, 1, 'old-card', NOW), false, 'approved late, the old card does nothing');
+      assert.deepEqual(h.cancelled, state === 'approved' ? [] : ['old-card']);
+    });
+
+  for (const control of ['paused', 'stopped'] as const)
+    it(`a ${control} queue is left as it is`, async () => {
+      const h = queue();
+      h.save();
+      h.queues.setControl(5, control, NOW);
+      await h.supervisor.tick();
+      held({ ...h, status: () => ({ ...h.status(), causes: ['other'] }) }, /paused|stopped/);
+    });
+});
+
+describe('B-602-T02 what holds the old batch, and is said', () => {
+  const graph: [string, Record<number, Partial<WorkGraphNode>>, RegExp][] = [
+    ['an open PR on a step', { 4: { prs: [{ number: 12, state: 'open', ci: null }] } as never }, /T04.*PR #12/],
+    ['an open PR on a skipped step', { 2: { prs: [{ number: 13, state: 'open', ci: null }] } as never }, /T02.*PR #13/],
+    ['a claim', { 5: { claim: { owner: 'agent-x', branch: null, since: null, expires: LATER } } }, /T05.*agent-x/],
+  ];
+  for (const [name, change, why] of graph)
+    it(name, async () => {
+      const h = queue(change);
+      h.save();
+      await h.supervisor.tick();
+      held(h, why);
+    });
+
+  const none: TakenSteps = { prs: [], claims: new Map() };
+  const claims = new Map([[id(1), { owner: 'agent-y', branch: null, since: null, expires: LATER }]]);
+  const github: [string, () => Promise<TakenSteps>, RegExp][] = [
+    ['a claim only GitHub knows', async () => ({ ...none, claims }), /T01.*agent-y/],
+    ['GitHub not read', async () => Promise.reject(new TakenUnread('no answer', true)), /cannot be read/],
+  ];
+  for (const [name, taken, why] of github)
+    it(name, async () => {
+      const h = queue({}, { taken });
+      h.save();
+      await h.supervisor.tick();
+      held(h, why);
+    });
+
+  it('a job that runs on one of its steps outside the queue, or whose end is not known', async () => {
+    for (const state of ['running', 'uncertain']) {
+      const h = queue();
+      h.save();
+      new EvaJobs(h.store.db);
+      h.store.db
+        .prepare(
+          "INSERT INTO eva_jobs(id, sortie_id, lock_key, hash, state, started) VALUES('coding-f-001-t04-abcdef12', 's', 'coding:alpha', 'h', ?, ?)",
+        )
+        .run(state, NOW.toISOString());
+      await h.supervisor.tick();
+      held(h, /alpha/);
+    }
+  });
+
+  it('an agent outside NERV on it', async () => {
+    const h = queue();
+    h.save();
+    h.queues.start(5, id(4), 'claude', NOW);
+    await h.supervisor.tick();
+    held({ ...h, status: () => ({ ...h.status(), causes: ['other'] }) }, /claude/);
+  });
+
+  it('a claim or an agent that comes while GitHub is read', async () => {
+    const h = queue({}, { taken: async () => (h.queues.start(5, id(4), 'claude', NOW), none) });
+    h.save();
+    await h.supervisor.tick();
+    assert.equal(h.batch().batch, 1);
+    assert.equal(h.batch().steps[3]!.state, 'open');
+  });
+
+  it('a step still to do keeps the batch, and runs', async () => {
+    const h = queue({ 5: { state: 'available', status: 'planned', remainingHours: 1 } });
+    h.save();
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => [s.batch, s.step]),
+      [[1, id(5)]],
+    );
+  });
+
+  it('a step planned with no hours left is not finished: the queue says what to do', async () => {
+    const h = queue({ 4: { status: 'planned', remainingHours: 0 } });
+    h.save();
+    await h.supervisor.tick();
+    held(h, /T04.*done or skipped/);
+  });
+});
