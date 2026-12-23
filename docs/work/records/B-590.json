@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-588",
+  "id": "B-590",
   "kind": "bug",
   "title": "NERV's agent rules name removed files and disagree on local copies of a UI part",
   "priority": "P3",

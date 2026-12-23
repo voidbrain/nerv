@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-588-T01",
-  "parent": "B-588",
+  "id": "B-590-T01",
+  "parent": "B-590",
   "title": "Correct the four stale agent rule lines",
   "goal": "Correct the four stale agent rule lines",
   "status": "planned",
