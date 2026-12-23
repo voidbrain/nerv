@@ -29,6 +29,11 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
   const home = mkdtempSync(join(tmpdir(), 'nerv-eva-cols-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = new Store(':memory:', undefined, { home });
+  // The old page shows approvals only once its memory and usage answer.
+  Object.assign(store, {
+    modelUsage: async (/** @type {number} */ before, /** @type {number} */ limit) => store.usage.page(before, limit),
+    lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
+  });
   const facts = store.ledger.openSortie('owner', 'Neutral facts', 'trusted');
   store.runAction(facts, { tool: 'memory.remember', args: { text: 'Ada likes tea' }, stage: 'prototype' });
   const token = 'c'.repeat(32);

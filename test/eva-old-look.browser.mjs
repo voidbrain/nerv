@@ -39,6 +39,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['page header', 'header.top', '.dash-head', [...BOX, 'border-left', 'box-shadow']],
   ['name', '.brand-block', '.dash-brand', [...PART, 'font-weight']],
   ['clock', '#clock', '.clock b', TEXT],
+  ['header label', 'header.top label', '.dash-head .theme label', ['font-size', 'font-family', 'color']],
   ['header field', '#theme', '.dash-head select', PART],
   ['header button', '#btn-crt', '[data-testid=dash-crt]', PART],
   ['tile', '#q-next', '.glance-tile[data-tile=next] bx-stat', BOX],
@@ -73,6 +74,10 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['chat field', '.chat input', 'nerv-comms-panel bx-composer input', PART],
   ['send', '.chat button[type=submit]', 'nerv-comms-panel bx-composer bx-button button', PART],
   ['new conversation', '#chat-new', 'nerv-comms-panel .fresh', PART],
+  ['debrief text', '#away > .small', 'nerv-away-panel .aw-summary', TEXT],
+  ['health row', '#health .health-row', 'nerv-health-panel .row dt', [...TEXT, 'line-height']],
+  ['title bar button', '#btn-doctor', '[data-testid=hl-run-doctor]', PART],
+  ['settings label', '#settings .field-grid > span', 'nerv-settings-panel .grid > span', TEXT],
   [
     'settings field',
     '#p-settings input[type=number]',
