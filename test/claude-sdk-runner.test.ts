@@ -598,6 +598,26 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(spend.spentOn('2026-12-13'), 1.02);
   });
 
+  // Review of #2511: the rest of the day's credit says nothing about the job, so its step is not left out for it.
+  it('a job stopped by what was left of the day did not reach its own limit', async () => {
+    const sdk = fakeSdk(() => ({
+      subtype: 'error_max_budget_usd',
+      is_error: true,
+      errors: [],
+      total_cost_usd: 0.05,
+      session_id: 's1',
+      modelUsage: {},
+    }));
+    const { deps } = setup({ spent: 4.95, cost: 0.05 });
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$0\.05/);
+    assert.equal(out.reachedLimit, undefined);
+  });
+
   it('with no key set it starts nothing and names the command that sets it', async () => {
     const sdk = fakeSdk(() => success());
     const { deps } = setup({ key: undefined });

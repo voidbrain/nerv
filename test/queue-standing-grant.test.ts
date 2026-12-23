@@ -1943,4 +1943,50 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
       assert.ok(a1.note!.includes(`coding/${first.jobId}`), 'the note names the branch');
       assert.equal(h.opened.length, 1, 'the next step opened its PR');
     });
+
+  // Review of #2511: only the pass after the job's end wrote the skip, from that round's jobs, so a new round of the
+  // batch before it spent the whole limit again.
+  for (const cut of ['pause', 'restart'] as const)
+    it(`is not started again after a ${cut} before the next pass`, async () => {
+      const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const release = h.hold();
+      await h.supervisor.tick();
+      await h.started(1);
+      if (cut === 'pause') await h.supervisor.control(1, 'pause');
+      release();
+      await h.settled();
+      if (cut === 'restart') h.queues.grants.recover();
+      else {
+        await h.supervisor.control(1, 'resume');
+        await h.supervisor.tick();
+        approveAllow(h);
+      }
+      for (let i = 0; i < 4; i++) {
+        await h.supervisor.tick();
+        await h.settled();
+      }
+      const steps = h.queues.grants.jobs(1, 1).map((j) => j.step);
+      assert.deepEqual(steps, [A1, A2], 'each step started once');
+      assert.equal(h.queues.current(1, 1)!.steps.find((s) => s.step === A1)!.state, 'skipped');
+    });
+
+  it('starts again when its step is opened again', async () => {
+    const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    await h.supervisor.tick();
+    await h.settled();
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1, 1)!.steps[0]!.state, 'skipped');
+    await new Promise((r) => setTimeout(r, 5));
+    h.store.db.prepare("UPDATE queue_steps SET state = 'open', updated = ?").run(new Date().toISOString());
+    h.store.db.prepare("UPDATE queue_grants SET state = 'interrupted'").run();
+    await h.supervisor.tick();
+    await h.settled();
+    assert.equal(h.agents.length, 2);
+  });
 });
