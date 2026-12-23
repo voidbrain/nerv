@@ -60,7 +60,19 @@ const SAVE_AFTER_MS = 1000;
               </div>
             }
           </div>
-          <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+          <div class="row">
+            <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+            <bx-button
+              size="sm"
+              variant="ghost"
+              data-testid="tm-more"
+              controls="tm-guard-more"
+              [expanded]="more()"
+              (click)="more.set(!more())"
+              >{{ t().tmMore }}</bx-button
+            >
+          </div>
+          <p class="meta" id="tm-guard-more" [hidden]="!more()">{{ t().tmGuardMore }}</p>
           @if (list()?.mainMoved?.length) {
             <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ list()?.mainMoved?.join(', ') }}</p>
           }
@@ -164,8 +176,11 @@ const SAVE_AFTER_MS = 1000;
     .moved {
       color: var(--warn);
     }
+    /* Its end stays clear of the chat button in the page's corner, where a terminal prints: above it where the page fits
+       the screen, and with that room below where it scrolls. */
     .area {
-      height: max(calc(100dvh - 300px), var(--rows) * 240px);
+      height: max(calc(100dvh - 332px), var(--rows) * 240px);
+      margin-bottom: 72px;
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {
@@ -194,6 +209,7 @@ export class TerminalsPanel {
   protected readonly picked = signal('');
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
+  protected readonly more = signal(false);
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly folders = computed(() =>
