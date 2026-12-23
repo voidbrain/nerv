@@ -211,9 +211,10 @@ function validateEvaSandboxOptions(
 
 /**
  * F-049-T07: the Seatbelt profile for one job of a class (decisions/eva-runner.md). Every class: writes only in its
- * workspace, no NERV state, no $HOME, no Keychain, no inbound connections. EVA-03 and EVA-00: no network. EVA-01:
- * writes also in its granted paths, connections only to granted `localhost` ports. EVA-02: as EVA-01, plus granted
- * ports on any host. No class reaches NERV's admin ports. A class's network or writes it may not have are refused.
+ * workspace, no NERV state, no $HOME, no Keychain, no inbound connections, no signal to a process outside. EVA-03 and
+ * EVA-00: no network. EVA-01: writes also in its granted paths, connections only to granted `localhost` ports. EVA-02:
+ * as EVA-01, plus granted ports on any host. No class reaches NERV's admin ports. A class's network or writes it may
+ * not have are refused.
  */
 export function buildEvaSeatbeltProfile(
   evaClass: EvaClass,
@@ -237,6 +238,9 @@ export function buildEvaSeatbeltProfile(
     ...writable.map((w) => `(allow file-write* (subpath "${escapeSbString(w)}"))`),
     '(allow file-write* (literal "/dev/null"))',
     '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd"))',
+    // B-584: a job may end its own children, and signals nothing outside its sandbox.
+    '(deny signal)',
+    '(allow signal (target same-sandbox))',
   ];
 
   for (const p of deniedReads) {
