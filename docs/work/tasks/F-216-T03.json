@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "The job panel on /coding: header, action timeline on Bricks, raw output a click away",
   "goal": "Read a running or finished coding job as its actions, on the Coding page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
     "If /coding does not exist yet, this step creates the bare Coding page: the route, the nav entry beside Simple, Dashboard and Workshop (it and en), and an empty layout F-174's windows later fill (no F-174 step creates the page shell: F-174-T02 builds terminal windows, F-174-T08 the git graph); the coding job list moves there from the Dashboard. Owner 2026-12-14: 'this presumes the code page'. The job list shows the agents outside NERV's runner of B-368-T03 read-only, with no timeline",
@@ -12,7 +12,14 @@
     "The timeline on bricks:F-058 (bx-timeline action rows): vertical, one row per action, newest at the bottom with auto-scroll that stops when the owner scrolls up; an icon per action kind with a label and tooltip (read, edit, write, search, run command, test pass or fail, git or commit, PR, thinking or message, waiting for the owner, error); rows open to their details (command and output tail, failing test names and messages, an edit's diff hunk, a search's files); runs of one kind folded (\"read 12 files\"); expand all and collapse all; errors and failed tests start open",
     "The raw output one click away (a Raw output tab or toggle); a runner without parsed events opens on it with \"actions not parsed for this runner\"",
     "A browser test committed failing first with a fake running claude job; Italian and English; STYLE-GUIDE tokens only; axe; 390 px; a screenshot compared side by side with the approved design",
-    "2026-12-14: owner \"coding page up\": F-174-T11 builds the Coding page first (route, nav entry, job list and job view moved from the Dashboard); this step adds the job panel to it"
+    "2026-12-14: owner \"coding page up\": F-174-T11 builds the Coding page first (route, nav entry, job list and job view moved from the Dashboard); this step adds the job panel to it",
+    "2026-12-22, owner on the drawing: \"coding job nice\". It is docs/design/F-216/job-panel-1440.png and job-panel-390.png, with two fixes proposed by the Bricks lane: the project's icon before the step, and the four tabs on one line on the phone. The panel must also fit beside or inside a window layout: terminals and agent windows with magnets (F-174) come on the same page, so the page's outer layout stays open until the owner has seen the drawing of the whole page. For bricks:F-058-T02: a row's id is the action's `seq`; a command or git action that failed (exit code other than 0) is given to bx-timeline as kind `error`, or it is not red; the page itself says 'N earlier actions' from `earlier`",
+    "2026-12-22: the picture to build from is the second drawing, made with the real parts and both fixes: docs/design/F-216/job-panel-v2-1440.png and job-panel-v2-390.png. On the phone the running list cuts its first row at the top: align the scroll to a whole row if that is simple",
+    "2026-12-22 about 23:48, owner on the pictures: \"tokens in the subscription too\". The tokens stand beside the subscription, also while the job runs (\"Claude subscription · 41k tokens so far\"): claude reports them message by message; an agent that reports none before its end shows none, never a guess",
+    "2026-12-23, implemented on F-216-T02 (#2471) and B-565 (#2468). Failing tests first in their own commits: test/job-panel.test.ts and test/job-panel.browser.mjs (a running claude job and a failed API job, Italian and English, axe, 1440 and 390 px), and the tokens in test/job-events.test.ts. The panel is web/src/job-panel.ts, its words and rows src/job-panel.ts. It carries B-565's line about hidden values. 148 tests pass in eight files and 5 browser tests in three. Compared side by side with job-panel-v2-1440.png and job-panel-v2-390.png. Differences: the Changes and PR tabs come with F-216-T04, until then their content stands under the tabs as before; a Hide button per job, because at most three running jobs are followed at once (each holds a connection); on the phone the state and the buttons stand on a line under the name; the detail of a failed command starts with the whole command. The phone's list still cuts its first row at the top: that is bx-timeline's own scroll, so not simple here",
+    "2026-12-23, from the coordinator's comparison: Approve the PR, Open PR and Ask for changes are the same Bricks button as Stop and Hide. A search row says where it looked and how many files it found (\"dueDay in src/\", \"5 files\"): claude's Grep names one folder or pattern and gives the count in two of its three output forms; where it gives none, the row shows none",
+    "2026-12-23, review of a6540265d (CHANGES). It waits for bricks:F-058-T02: bx-timeline-ticks and the timeline's reveal(id) are in no Bricks next build yet, and the page does not build without them; the pin moves in this step once a build has them, then its checks run again. Fixed with failing tests first: the panel says when it cannot read the job (all places taken, signed out, no network) instead of waiting without a word; a search's file count is read only where claude puts it; after a break the output and the actions go on where they were, so an opened row stays open; an action's answer goes when the panel is hidden",
+    "2026-12-23, evidence for the review's two tests: with the old behaviour put back one point at a time, test/job-panel.browser.mjs fails at \"the opened row stays open\" after a break, and at the answer that stays after Hide. The Italian words follow 🧱 Bricks F-058-T02 as reviewed (`added` names what matters, `summary` gets failed, waiting and running); the drawing's package of 22 December had an older form"
   ],
   "dependsOn": [
     "F-216-T02",
@@ -26,6 +33,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2514,
+      "train": 2558,
+      "commit": "2aedfc3c0ecfa1d0656e365e7ab7091a0e58861a"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,10 +50,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-13 at agent speed, plus 1 h on 2026-12-14 for the bare Coding page: a new route and nav entry, the panel shell and header on released Bricks parts, browser tests. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 4.5
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +64,10 @@
     {
       "pr": 1703,
       "note": "depends on F-174-T11"
+    },
+    {
+      "pr": 2514,
+      "note": "recorded"
     }
   ],
   "areas": [

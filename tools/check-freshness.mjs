@@ -1,11 +1,21 @@
 // Is the backlog behind the default branch, are merged branches left over, does this branch change harness files or files
 // the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). Ordinary reminders are warnings; required maintenance and invalid/enforced audit evidence fail.
 // --github formats reminders for GitHub Actions.
-import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
-import { couplingsTouched, describe, plan } from './impact-map.mjs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join, posix, sep } from 'node:path';
+import { architectureProblems, architectureTouched, couplingsTouched, describe, plan } from './impact-map.mjs';
 
 const github = process.argv.includes('--github');
 // Quiet by default: findings, then one line for the maintenance evidence; --verbose prints its full JSON.
@@ -52,6 +62,48 @@ const branch =
 const tip = git('rev-parse', '--verify', '--quiet', `origin/${branch}`) ? `origin/${branch}` : branch;
 if (tip === branch) warn(`No origin/${branch}: comparing with the local ${branch}, which may be behind GitHub.`);
 
+// B-207: a checkout behind origin with no commits of its own has old records, audits and reviews: what is due is read
+// from origin's files instead, written to a temporary folder. A branch with commits of its own is judged as it stands.
+const here = new URL('..', import.meta.url);
+const lag =
+  tip !== branch && git('merge-base', '--is-ancestor', 'HEAD', tip) !== null
+    ? Number(git('rev-list', '--count', `HEAD..${tip}`))
+    : 0;
+let records = here;
+if (lag) {
+  let from = `the backlog, audit and review findings below are read from ${tip}`;
+  try {
+    records = publishedRecords();
+  } catch (e) {
+    from = `the backlog, audit and review findings below describe this old checkout, not ${tip}, whose files could not be read (${e.message})`;
+  }
+  notes.unshift(
+    `This checkout is ${lag} commit(s) behind ${tip}: ${from}. Bring it up to date: git merge --ff-only ${tip}.`,
+  );
+}
+/** The Markdown and JSON files of tip in a temporary folder that git reads as this repository; removed on exit. */
+function publishedRecords() {
+  const dir = mkdtempSync(join(tmpdir(), 'freshness-'));
+  process.on('exit', () => rmSync(dir, { recursive: true, force: true }));
+  const env = { ...process.env, GIT_INDEX_FILE: join(dir, '.index') }; // this checkout's own index stays as it is
+  const read = (args, input) =>
+    execFileSync('git', args, {
+      cwd: fileURLToPath(here),
+      env,
+      input,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  read(['read-tree', tip]);
+  const files = read(['ls-files', '-z'])
+    .split('\0')
+    .filter((f) => /(\.md|\.json|(^|\/)\.gitignore)$/.test(f));
+  read(['checkout-index', '-z', '--stdin', `--prefix=${dir}/`], files.join('\0'));
+  writeFileSync(join(dir, '.git'), `gitdir: ${read(['rev-parse', '--absolute-git-dir']).trim()}\n`);
+  return pathToFileURL(dir + sep);
+}
+
 // B-188: a merged-PR or run list passes Node's 1 MiB default; an overflow fails, never reads as "no PRs"
 const gh = (...args) => {
   try {
@@ -69,7 +121,7 @@ const gh = (...args) => {
   }
 };
 // 1. the backlog header names the default-branch commit it was last reconciled against
-const backlog = new URL('../docs/BACKLOG.md', import.meta.url);
+const backlog = new URL('docs/BACKLOG.md', records);
 // F-123-T02: with workItems.views "live" there is no header: a merged PR is matched to the step that names it
 const live = stamp.workItems?.enabled && stamp.workItems.views === 'live';
 // F-096-T04: with workItems.views "built" the header is read from a fresh build, never from an earlier one on disk.
@@ -77,7 +129,7 @@ const live = stamp.workItems?.enabled && stamp.workItems.views === 'live';
 if (stamp.workItems?.enabled && (stamp.workItems.views ?? 'built') === 'built')
   // F-140-T01: unset means built
   try {
-    (await import('./work-items.mjs')).buildView(fileURLToPath(new URL('..', import.meta.url)));
+    (await import('./work-items.mjs')).buildView(fileURLToPath(records));
   } catch (e) {
     warn(
       `Could not build the backlog view (workItems.views "built"): ${e.message}. The header below is read from what is on disk.`,
@@ -105,7 +157,7 @@ else if (live) {
   );
   const now = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
   const since = Math.floor((now - days * 86_400_000) / 1000);
-  const dir = (k, fallback) => fileURLToPath(new URL(`../${stamp.workItems[k] ?? fallback}/`, import.meta.url));
+  const dir = (k, fallback) => fileURLToPath(new URL(`${stamp.workItems[k] ?? fallback}/`, records));
   const files = (d) => (existsSync(d) ? readdirSync(d).map((f) => join(d, f)) : []);
   const steps = files(dir('tasks', 'docs/work/tasks'))
     .filter((f) => f.endsWith('.json'))
@@ -116,7 +168,10 @@ else if (live) {
         return [];
       }
     });
-  const archive = files(fileURLToPath(new URL('../docs/archive/', import.meta.url))).filter((f) => f.endsWith('.md'));
+  // F-155-T03: a step's history records them too: a train; a failed check once read (an entry with its PR and no train,
+  // since a landing says nothing about the check); a commit once reviewed
+  const history = steps.flatMap((t) => (Array.isArray(t.history) ? t.history : []));
+  const archive = files(fileURLToPath(new URL('docs/archive/', records))).filter((f) => f.endsWith('.md'));
   const log = archive
     .filter((f) => /reconciliation-\d{4}\.md$/.test(f))
     .map((f) => readFileSync(f, 'utf8'))
@@ -146,7 +201,8 @@ else if (live) {
       line.match(/\(#(\d+)\)$/)?.[1] ??
       gh('api', `repos/{owner}/{repo}/commits/${hash}/pulls`, '--jq', '.[0].number // empty');
     if (!pr) {
-      if (!evidenceOnly(hash, '') && !log.includes(hash.slice(0, 7))) commits.push(hash.slice(0, 7));
+      const reviewed = log.includes(hash.slice(0, 7)) || history.some((e) => e?.commit && hash.startsWith(e.commit));
+      if (!evidenceOnly(hash, '') && !reviewed) commits.push(hash.slice(0, 7));
       continue;
     }
     if (evidenceOnly(hash, '|work/')) continue;
@@ -157,7 +213,7 @@ else if (live) {
       warn(
         `Merged #${pr} names open step ${open.join(', ')}: mark ${open.length > 1 ? 'each' : 'it'} implemented, or record why it stays open.`,
       );
-    else if (!naming.length && !names(recordText, pr))
+    else if (!naming.length && !history.some((e) => String(e?.train) === pr) && !names(recordText, pr))
       warn(`Merged #${pr} is named by no step or record: name it in the step it implements.`);
   }
   // each merged PR's CI, in one gh call; a failed one is due until the reconciliation log names it
@@ -187,7 +243,8 @@ else if (live) {
       )
       .map((p) => String(p.number)),
   );
-  for (const pr of merged.filter((p) => failed.has(p) && !names(log, p)))
+  const read = (p) => names(log, p) || history.some((e) => String(e?.pr) === p && !e.train);
+  for (const pr of merged.filter((p) => failed.has(p) && !read(p)))
     warn(
       `Merged #${pr} failed CI: read it (npm run ci:status -- ${pr}), then record the outcome in docs/archive/reconciliation-<year>.md.`,
     );
@@ -317,6 +374,20 @@ for (const { coupling: c, files } of couplingsTouched(stamp.couplings, changed))
     `Coupled value "${c.value}": ${files.join(', ')} changed; it also lives in ${(c.places ?? []).map((p) => `${p.file}${p.what ? ` (${p.what})` : ''}`).join(', ')}: keep them equal${c.kept ? ` (kept by ${c.kept})` : ' (nothing keeps them equal)'}.`,
   );
 
+// the architecture sections a changed boundary file feeds (.harness.json "architecture"): the exact section, not only the
+// broad row; a generated one is left to its generator; an entry without file, heading or boundary is named (F-156-T02)
+for (const p of architectureProblems(stamp.architecture)) warn(`${p}.`);
+for (const { section: s, files } of architectureTouched(stamp.architecture, changed)) {
+  const shown = `${files.slice(0, 3).join(', ')}${files.length > 3 ? ` (+${files.length - 3})` : ''}`;
+  warn(
+    `Architecture section "${s.heading}" (${s.file}): ${shown} changed; ${
+      s.generated?.command
+        ? `generated: run ${s.generated.command}${s.generated.checked ? ` (checked by ${s.generated.checked})` : ' (nothing checks it)'}`
+        : 'reconcile that section with the change, or record why it stands'
+    }.`,
+  );
+}
+
 // 3c. evaluation dependencies (.harness.json "evaluations"): each names a project-owned command that exits 0 when every
 // case of the dependency's pinned test content has a covering run, and 1 listing the pending cases otherwise. Reported
 // only; a failing or slow command is reported, never fatal. The project decides whether CI also fails on it.
@@ -376,7 +447,7 @@ if (
   try {
     const { settings, taskCatalog, calibrate } = await import(workItemsHelper.href);
     if (typeof calibrate === 'function') {
-      const root = fileURLToPath(new URL('..', import.meta.url)),
+      const root = fileURLToPath(records),
         config = settings(root),
         result = calibrate(taskCatalog(root, config).tasks, config.estimation);
       if (result.due)
@@ -392,7 +463,7 @@ if (
 // 3d. dates that have come (F-126-T01): the ledger never reads the clock, so an open step whose notBefore is today or
 // earlier still reads as waiting there until notBefore is removed.
 if (stamp.workItems?.enabled) {
-  const tasksDir = fileURLToPath(new URL(`../${stamp.workItems.tasks ?? 'docs/work/tasks'}/`, import.meta.url));
+  const tasksDir = fileURLToPath(new URL(`${stamp.workItems.tasks ?? 'docs/work/tasks'}/`, records));
   const at = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
   const today = Number.isFinite(at) ? new Date(at).toISOString().slice(0, 10) : null;
   for (const f of today && existsSync(tasksDir)
@@ -463,7 +534,7 @@ function hasOpenRoadmapMilestone(markdown) {
 {
   // F-107-T05: projects plan by area (docs/areas.json); a roadmap is read only under the legacy workQueue.roadmap setting.
   // F-123-T02: with live views the record sources are the backlog
-  const recordsDir = fileURLToPath(new URL(`../${stamp.workItems?.records ?? 'docs/work/records'}/`, import.meta.url));
+  const recordsDir = fileURLToPath(new URL(`${stamp.workItems?.records ?? 'docs/work/records'}/`, records));
   const backlogText = live
     ? existsSync(recordsDir)
       ? readdirSync(recordsDir)
@@ -478,14 +549,14 @@ function hasOpenRoadmapMilestone(markdown) {
     typeof stamp.workQueue?.roadmap === 'string' && stamp.workQueue.roadmap ? stamp.workQueue.roadmap : '';
   if (!hasOpenBacklogRecord(backlogText))
     if (roadmapRel) {
-      const roadmapUrl = new URL(`../${roadmapRel}`, import.meta.url);
+      const roadmapUrl = new URL(roadmapRel, records);
       const roadmapText = existsSync(roadmapUrl) ? readFileSync(roadmapUrl, 'utf8') : '';
       if (!hasOpenRoadmapMilestone(roadmapText))
         warn(
           `🤔 Owner decision: no backlog record and no roadmap milestone is open (or ${roadmapRel} is missing); agree on the next milestone with the owner before creating planned records (docs/backlog/feature-plans.md).`,
         );
     } else {
-      const areasUrl = new URL('../docs/areas.json', import.meta.url);
+      const areasUrl = new URL('docs/areas.json', records);
       let areas;
       try {
         areas = existsSync(areasUrl) ? (JSON.parse(readFileSync(areasUrl, 'utf8')).areas ?? []) : [];
@@ -505,7 +576,7 @@ let last, days;
 if (existsSync(auditHelper)) {
   try {
     const { auditStatus } = await import(auditHelper.href);
-    const status = auditStatus(fileURLToPath(new URL('..', import.meta.url)));
+    const status = auditStatus(fileURLToPath(records));
     last = status.lastFull?.reviewed.slice(0, 10);
     days = last ? Math.floor((Date.now() - Date.parse(last)) / 86400000) : Infinity;
     if (status.due.length) {
@@ -524,7 +595,7 @@ if (existsSync(auditHelper)) {
   }
 } else {
   // Legacy adopters without the scope-aware helper retain their existing date-only reminder.
-  const auditDir = new URL('../docs/audits/', import.meta.url);
+  const auditDir = new URL('docs/audits/', records);
   const audits = (existsSync(auditDir) ? readdirSync(auditDir) : [])
     .map((f) => f.match(/^(\d{4}-\d{2}-\d{2})/)?.[1])
     .filter(Boolean)
@@ -556,8 +627,8 @@ if (stamp.reviews !== undefined) {
         continue;
       }
       const relDir = String(cfg.dir ?? 'docs/reviews').replace(/\/+$/, '') || 'docs/reviews';
-      const baseDir = new URL(`../${relDir}/`, import.meta.url);
-      const subDir = new URL(`../${relDir}/${name}/`, import.meta.url);
+      const baseDir = new URL(`${relDir}/`, records);
+      const subDir = new URL(`${relDir}/${name}/`, records);
       const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const subRe = /^(\d{4}-\d{2}-\d{2})\.md$/i;
       const flatRe = new RegExp(`^(\\d{4}-\\d{2}-\\d{2})-${escaped}\\.md$`, 'i');
@@ -669,6 +740,140 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
     console.error(github ? `::error title=Hand-built UI::${text}` : `✗ ${text}`);
     errors.push(text);
     process.exitCode = 1;
+  }
+}
+
+// F-164-T01: the verification planner is on in every project, or the project says why not; on, a workflow runs it.
+{
+  const { enabled, reason } = stamp.verification ?? {};
+  const flows = new URL('../.github/workflows/', import.meta.url);
+  const planned = () =>
+    existsSync(flows) &&
+    readdirSync(flows).some((f) => /^[^#\n]*verification\.mjs/m.test(readFileSync(new URL(f, flows), 'utf8')));
+  if (enabled !== true) {
+    if (!String(reason ?? '').trim())
+      warn(
+        'The verification planner is off without a recorded reason, so a PR that changes only records runs every test: set verification to { "enabled": true, "level": "records" } in .harness.json, or add verification.reason (docs/agents/verification.md).',
+      );
+  } else if (!planned())
+    warn(
+      'The verification planner is on, but no workflow runs it, so every PR still runs every test: add its step to CI (docs/agents/verification.md, "The records level").',
+    );
+}
+
+// 4g. F-167-T02: a README.md that went out of date. A commit that only adds or updates the line
+// `<!-- README checked YYYY-MM-DD: nothing to change -->` starts its age again (docs/agents/session-start.md).
+const readmeFile = new URL('README.md', records);
+if (existsSync(readmeFile)) {
+  const root = fileURLToPath(here);
+  const ref = records === here ? 'HEAD' : tip;
+  const json = (path) => {
+    try {
+      return JSON.parse(readFileSync(new URL(path, records), 'utf8'));
+    } catch {
+      return {}; // missing, or named by the tool that owns it
+    }
+  };
+  const list = (values) => {
+    const all = [...new Set(values)];
+    return all.slice(0, 10).join(', ') + (all.length > 10 ? ` and ${all.length - 10} more` : '');
+  };
+  // the text outside comments; one that never closes runs to the end
+  const readme = readFileSync(readmeFile, 'utf8');
+  const shown = [];
+  for (let at = 0; at < readme.length;) {
+    const open = readme.indexOf('<!--', at);
+    shown.push(readme.slice(at, open < 0 ? readme.length : open));
+    const close = open < 0 ? -1 : readme.indexOf('-->', open + 4);
+    at = close < 0 ? readme.length : close + 3;
+  }
+  const prose = shown.join('').replace(/^ {0,3}(`{3,}|~{3,})[\s\S]*?^ {0,3}\1.*$/gm, '');
+
+  // versions: only a number written right after this package's name, "Version" at the start of a
+  // paragraph, heading or list item, or project-harness
+  const text = prose.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`]/g, '');
+  const versions = (before) =>
+    [
+      ...text.matchAll(
+        new RegExp(
+          `${before}v?(\\d+\\.\\d+\\.\\d+)(?![\\w.]*\\d|\\s*\\+|\\s+(?:of|or (?:newer|later|above))\\b)`,
+          'gim',
+        ),
+      ),
+    ].map((m) => m[1]);
+  const { name, version } = json('package.json');
+  const own = String(version ?? '').match(/^\d+\.\d+\.\d+/)?.[0];
+  if (own && own !== '0.0.0') {
+    const escaped = String(name ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const listed = versions('(?:(?<![^\\n]\\n)^|^[ \\t]*[>#-]+[ \\t]+)(?:current |latest )?version:?[ \\t]+'); // may be a list of releases
+    const named = escaped ? versions(`(?<![\\w@/.-])${escaped}(?:@|[ \\t]+(?:version[ \\t]+)?)`) : [];
+    const old = [...(listed.includes(own) ? [] : listed), ...named.filter((v) => v !== own)];
+    if (old.length)
+      warn(`README.md names version ${list(old)} of this project; package.json says ${version}: correct the README.`);
+  }
+  const harnessVersion = json('.harness.json').version;
+  const old = versions(
+    '(?<!\\b(?:since|from|until|before|after)\\s+)(?<![\\w/.-])project[- ]harness[ \\t,:(]+(?:(?:version|release|template)[ \\t]+)?',
+  ).filter((v) => v !== harnessVersion);
+  if (harnessVersion && old.length)
+    warn(
+      `README.md names project-harness ${list(old)}; .harness.json says ${harnessVersion}: correct the README, or link to .harness.json instead of naming a number.`,
+    );
+
+  // relative links: the target is a file or folder that git has
+  const links = prose.replace(/(?<!`)(`+)(?!`)(?:(?!\n\s*\n)[\s\S])*?(?<!`)\1(?!`)/g, '');
+  const files = (
+    records === here ? git('-C', root, 'ls-files', '-z') : git('-C', root, 'ls-tree', '-r', '-z', '--name-only', tip)
+  )?.split('\0');
+  const targets = [
+    ...links.matchAll(/\]\(\s*(?:<([^>\n]+)>|([^\s)]+))/g),
+    ...links.matchAll(/^ {0,3}\[[^\]]+\]:\s*(?:<([^>\n]+)>|(\S+))/gm),
+    ...links.matchAll(/<(?:a|img)\b[^>]*?\b(?:href|src)="([^"]+)"/gi),
+  ]
+    .map((m) => m[1] ?? m[2])
+    .filter((l) => !/^([a-z][a-z\d+.-]*:|[/#?])/i.test(l))
+    .map((l) => {
+      const path = l.replace(/[?#].*$/, '');
+      try {
+        return posix.normalize(decodeURIComponent(path)).replace(/\/$/, '');
+      } catch {
+        return posix.normalize(path).replace(/\/$/, '');
+      }
+    })
+    .filter((l) => l !== '.' && l !== '..' && !l.startsWith('../')); // ../../issues is a GitHub page
+  const missing = files ? targets.filter((l) => !files.some((f) => f === l || f.startsWith(`${l}/`))) : [];
+  const local = missing.filter((l) => existsSync(join(root, l)));
+  const dead = missing.filter((l) => !local.includes(l));
+  if (dead.length) warn(`README.md links to files that do not exist (${list(dead)}): correct or remove the links.`);
+  if (local.length)
+    warn(
+      `README.md links to files that are not on ${branch} (${list(local)}): only this checkout has them (generated or not committed); link what readers can open.`,
+    );
+
+  // age: feature steps closed in the tree now and not yet when the README last changed
+  const [changedAt, time] = git('-C', root, 'log', '-1', '--format=%H %ct', ref, '--', 'README.md')?.split(' ') ?? [];
+  const now = process.env.FRESHNESS_TODAY ? Date.parse(process.env.FRESHNESS_TODAY) : Date.now();
+  const age = Math.floor((now - Number(time) * 1000) / 86_400_000);
+  if (stamp.workItems && age > 14) {
+    const closed = (at) =>
+      git(
+        '-C',
+        root,
+        'grep',
+        '-lE',
+        '"status": *"closed"',
+        at,
+        '--',
+        `${stamp.workItems.tasks ?? 'docs/work/tasks'}/F-*.json`,
+      )
+        ?.split('\n')
+        .map((l) => l.slice(at.length + 1)) ?? [];
+    const before = new Set(closed(changedAt));
+    const since = closed(ref).filter((f) => !before.has(f)).length;
+    if (since >= 10)
+      warn(
+        `README.md is unchanged for ${age} days while ${since} feature steps closed: compare it with what the project does now and correct it; when nothing changes, add or update its line <!-- README checked YYYY-MM-DD: nothing to change -->.`,
+      );
   }
 }
 

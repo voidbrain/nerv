@@ -63,6 +63,7 @@ import {
 import { groupProblems, type ProblemGroup } from '../../src/graph-problems.ts';
 import type { ActionFailure } from '../../src/action-failure.ts';
 import { Language } from './language.ts';
+import { oneAtATime } from './one-at-a-time.ts';
 import { Modules } from './modules-panel.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -1547,7 +1548,9 @@ export class LiveIndexCard implements OnInit {
       this.runningSteps.set([...runningStepIds(r.jobs)]);
       this.codingJobs.set(r.jobs);
       this.forecastStore.jobs.set(r.jobs);
+      this.forecastStore.jobsRead.set(true);
     } catch {
+      this.forecastStore.jobsRead.set(false);
       /* No job list: nothing shows In progress. */
     }
   }
@@ -1897,7 +1900,7 @@ export class LiveIndexCard implements OnInit {
 
   private startPolling(): void {
     this.stopPolling();
-    this.pollTimer = setInterval(() => void this.pollOutcome(), 3000);
+    this.pollTimer = setInterval(() => void this.pollOnce(), 3000);
   }
 
   private stopPolling(): void {
@@ -1906,6 +1909,7 @@ export class LiveIndexCard implements OnInit {
     this.following.set(false);
   }
 
+  private readonly pollOnce = oneAtATime(() => this.pollOutcome());
   private async pollOutcome(): Promise<void> {
     const p = this.pending;
     if (!p || this.saveState() !== 'waiting') return;
@@ -1916,6 +1920,7 @@ export class LiveIndexCard implements OnInit {
         actionId: string | null;
         payload: unknown;
       }[];
+      if (this.pending !== p) return;
       if (events.length) p.after = Math.max(...events.map((e) => e.sequence));
       const outcome = reorderOutcome(events, p.actionId, p.approvalId);
       if (outcome.state === 'done') this.finishSave(outcome.prUrl, p.refs);

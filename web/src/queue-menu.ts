@@ -1,3 +1,4 @@
+import { modelLabel } from './model-label.ts';
 import { Component, computed, inject, output, signal } from '@angular/core';
 import {
   BxButton,
@@ -13,7 +14,7 @@ import { RUNNERS, runnerModels, type QueueControls, type Runner } from '../../sr
 import { Language } from './language.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'pause' | 'resume' | 'stop';
+export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'pause' | 'resume' | 'stop' | 'card';
 
 /** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
 export interface QueueChoice {
@@ -22,6 +23,14 @@ export interface QueueChoice {
   model?: string;
   /** Change agent…'s runner, with its `model`. */
   runner?: Runner;
+}
+
+/** B-545: a queue's controls as the page knows them now. */
+export interface MenuControls extends QueueControls {
+  /** Whether the service said them; unknown, neither Pause, Resume nor Stop is offered. */
+  known: boolean;
+  /** The queue waits for the owner's approval: the menu opens the card. */
+  card: boolean;
 }
 
 /**
@@ -98,7 +107,7 @@ export class QueueMenu {
   protected readonly queue = signal('');
   private readonly kind = signal<'later' | 'stacked' | 'folded'>('stacked');
   /** Null for a what-if's preview queue: only Stack or Unstack and Ask Misato. */
-  private readonly controls = signal<QueueControls | null>(null);
+  private readonly controls = signal<MenuControls | null>(null);
   protected readonly picking = signal(false);
   protected readonly pickingAgent = signal(false);
   protected readonly runner = signal<Runner>('claude');
@@ -108,11 +117,11 @@ export class QueueMenu {
   private currentRunner: Runner = 'claude';
 
   protected readonly modelOptions = computed<SelectOption[]>(() =>
-    (this.controls()?.models ?? []).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+    (this.controls()?.models ?? []).map((m) => ({ value: m, label: modelLabel(this.currentRunner, m, this.t()) })),
   );
 
   protected readonly agentModelOptions = computed<SelectOption[]>(() =>
-    runnerModels(this.runner()).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+    runnerModels(this.runner()).map((m) => ({ value: m, label: modelLabel(this.runner(), m, this.t()) })),
   );
 
   protected readonly items = computed<MenuItem[]>(() => {
@@ -128,9 +137,14 @@ export class QueueMenu {
     if (kind === 'later') return [...model, { value: 'remove', label: t.rvRemoveQueue }];
     const controls: MenuItem[] = c
       ? [
+          ...(c.card ? [{ value: 'card', label: t.rvOpenCard }] : []),
           ...model,
-          c.control ? { value: 'resume', label: t.rvResume } : { value: 'pause', label: t.rvPause },
-          ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
+          ...(c.known
+            ? [
+                { value: c.control ? 'resume' : 'pause', label: c.control ? t.rvResume : t.rvPause },
+                ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
+              ]
+            : []),
         ]
       : [];
     return [
@@ -173,7 +187,7 @@ export class QueueMenu {
     kind: 'later' | 'stacked' | 'folded',
     x: number,
     y: number,
-    controls: QueueControls | null,
+    controls: MenuControls | null,
     model: string,
     runner: Runner,
   ): void {

@@ -58,6 +58,7 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
     start: 1000,
     since: null,
     dependsOn: [],
+    needs: [],
   };
   const g = batchGroup(batch);
   assert.equal(g.kind, 'batch');

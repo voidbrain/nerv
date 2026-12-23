@@ -1,3 +1,4 @@
+import { sortieRef } from './brief.ts';
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
@@ -10,7 +11,7 @@ import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, MAY_HAVE_RUN, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -111,6 +112,14 @@ export interface RuntimeApprovalsHost {
   /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
   githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
+
+/**
+ * B-542: an action was sent to its gate, or already granted, and no answer came back: it may have run, so nothing may
+ * run it again. ActionStillRunning (B-424) is the same for a timeout.
+ */
+export class ActionOutcomeUnknown extends RpcFault {}
+const outcomeUnknown = (e: unknown) =>
+  new ActionOutcomeUnknown(e instanceof RpcFault ? e.code : -32603, e instanceof Error ? e.message : 'No answer.');
 
 /**
  * Approval gating, extra/peer/pool seats, remote consultant, and sortie resume loop
@@ -541,11 +550,11 @@ export class RuntimeApprovals {
           }))
         : undefined;
     const itemKeys = itemKeysForTool(action.tool, action.args);
-    const acted = (await this.host.itemLocks
-      .withLock(
-        itemKeys,
-        () =>
-          this.host.nervous.call(
+    const acted = (await this.host.itemLocks.withLock(
+      itemKeys,
+      () =>
+        this.host.nervous
+          .call(
             'actions.act',
             {
               ...(worker ? { worker } : {}),
@@ -561,14 +570,21 @@ export class RuntimeApprovals {
               ...(action.lane && !worker ? { lane: action.lane } : {}),
             },
             gateCallTimeoutMs(action.tool),
-          ),
-        { owner: sortieId },
-      )
-      .catch((e: unknown) => {
-        // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
-        throw e instanceof RpcFault && e.code === -32001 ? new ActionStillRunning(sortieId, e.message) : e;
-      })) as ActResult;
-    const result = await this.completeRemote(sortieId, action, acted);
+          )
+          .catch((e: unknown) => {
+            // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+            if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
+            // B-542: an answer too large for the bus, a process that ended first, or a failure once the action had
+            // started: it may have run too.
+            if (!(e instanceof RpcFault) || [-32005, MAY_HAVE_RUN, PROCESS_GONE].includes(e.code))
+              throw outcomeUnknown(e);
+            throw e;
+          }),
+      { owner: sortieId },
+    )) as ActResult;
+    const result = await this.completeRemote(sortieId, action, acted).catch((e: unknown) => {
+      throw outcomeUnknown(e);
+    });
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)
@@ -686,7 +702,7 @@ export class RuntimeApprovals {
 
   /**
    * F-123: an MCP tool's call the owner approved on a card runs now, once, under the grant the approval issued, and only
-   * while the tool is still granted with the description the owner saw. Otherwise it did not run, and Misato is told why.
+   * while the tool is still granted with the description the owner saw. Otherwise it is not called, and Misato is told why.
    */
   private async runApprovedMcp(
     sortieId: string,
@@ -696,10 +712,13 @@ export class RuntimeApprovals {
     const granted = ext?.byName.get(d.tool);
     if (!granted || !this.host.toolsProcess) {
       const why = ext?.suspended.find((x) => x.name === d.tool)?.why ?? 'it is not granted on this base now';
-      return { error: `Approved, but it did not run: ${why}.`, notRun: true };
+      return { error: `Approved, but NERV did not call it now: ${why}.`, notRun: true };
     }
     if (granted.eva === '03')
-      return { error: 'Approved, but it did not run: EVA-03 needs a sandbox NERV does not have yet.', notRun: true };
+      return {
+        error: 'Approved, but NERV did not call it now: EVA-03 needs a sandbox NERV does not have yet.',
+        notRun: true,
+      };
     let args: Record<string, unknown>;
     try {
       ({ args } = (await this.host.nervous.call('actions.authorizeApproved', { sortieId, actionId: d.actionId })) as {
@@ -707,7 +726,7 @@ export class RuntimeApprovals {
       });
     } catch (e) {
       return {
-        error: `Approved, but it did not run: ${e instanceof Error ? e.message : 'the grant was refused'}`,
+        error: `Approved, but NERV did not call it now: ${e instanceof Error ? e.message : 'the grant was refused'}`,
         notRun: true,
       };
     }
@@ -735,14 +754,15 @@ export class RuntimeApprovals {
         decision: string;
         result?: unknown;
         error?: string;
+        notRun?: true;
       }[];
     } | null;
     if (!claim) return null;
     const steps = claim.steps.map((s) => s.step);
     for (const claimed of claim.decisions) {
-      const d: (typeof claim.decisions)[number] & { notRun?: true } =
+      const d: (typeof claim.decisions)[number] =
         claimed.decision === 'approve' && claimed.result === undefined && !claimed.error && !hasExecutor(claimed.tool)
-          ? { ...claimed, ...(await this.runApprovedMcp(sortieId, claimed)) }
+          ? { ...claimed, notRun: undefined, ...(await this.runApprovedMcp(sortieId, claimed)) }
           : claimed;
       const step: Step =
         d.decision === 'approve'
@@ -751,7 +771,7 @@ export class RuntimeApprovals {
               args: d.args,
               outcome: 'grant',
               reason: d.notRun
-                ? 'The owner approved it, but it did not run.'
+                ? `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${sortieRef(sortieId)}and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.`
                 : d.error
                   ? 'The owner approved it; it ran and failed.'
                   : 'The owner approved it; it ran.',

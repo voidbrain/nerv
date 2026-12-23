@@ -37,6 +37,10 @@ export class ActionStillRunning extends RpcFault {
 }
 /** F-089-T06: the nervous process refused an action before its gate (a browser click it cannot bind); the message is for Misato. */
 export const REFUSED_BEFORE_GATE = -32011;
+/** B-542-T03: an action was granted and started, then something failed (its result could not be recorded): it may have run. */
+export const MAY_HAVE_RUN = -32012;
+/** B-542-T03: the child process is gone: a call it had not answered may have run, a call not yet sent did not. */
+export const PROCESS_GONE = -32013;
 const ajv = new Ajv({ allErrors: false, strict: true });
 const validators = new Map(Object.entries(methodSchemas).map(([name, schema]) => [name, ajv.compile(schema)]));
 export function validateParams(method: string, params: unknown): asserts method is Method {
@@ -98,9 +102,12 @@ export const communicationGraph = [
       'usage.finish',
       'usage.page',
       'usage.cloudSpend',
+      'orchestration.modelReply',
       'coding.modelLeases',
       'coding.list',
+      'coding.runs',
       'coding.output',
+      'coding.actions',
       'lanes.next',
       'lanes.propose',
       'queue.startStep',
@@ -130,6 +137,7 @@ export const communicationGraph = [
       'push.status',
       'deliveries.record',
       'deliveries.state',
+      'deliveries.unread',
       'deliveries.fallback',
       'push.opened',
       'inbox.read',
@@ -143,6 +151,7 @@ export const communicationGraph = [
       'inbox.page',
       'approvals.pending',
       'approvals.pendingIds',
+      'approvals.hold',
       'approvals.expired',
       'approvals.decide',
       'events.page',
@@ -157,6 +166,7 @@ export const communicationGraph = [
       'sorties.timings',
       'sorties.explain',
       'sorties.spear',
+      'sorties.retry',
       'sorties.open',
       'sorties.finish',
       'sorties.remoteResults',
@@ -164,6 +174,8 @@ export const communicationGraph = [
       'actions.act',
       'printer.pause',
       'printer.resume',
+      'terminal.opened',
+      'terminal.closed',
       'misato.note',
       'misato.resumable',
       'misato.interrupted',
@@ -218,8 +230,11 @@ export const communicationGraph = [
       'misato.step',
       'consultant.advise',
       'models.reload',
+      'models.discover',
       'model.warm',
       'instrumentality.digest',
+      'orchestration.turn',
+      'orchestration.abort',
     ],
   },
 ] as const;
@@ -238,6 +253,14 @@ const error = (id: string | number | null, code: number, message: string): RpcRe
   id,
   error: { code, message },
 });
+/** Why a model call was stopped: the model took too long. */
+export const SLOW = 'slow';
+/** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
+export interface ModelCall {
+  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
+  signal: AbortSignal;
+  began(): void;
+}
 /** Sent by a child process once it handles requests; the coordinator sends nothing before it (B-007). */
 export const READY = { nerv: 'ready' } as const;
 /** B-126-T02: sent by a child before each start-up step, so a coordinator that waited in vain can say where it stopped. */

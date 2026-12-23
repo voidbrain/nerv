@@ -120,14 +120,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const x = `${panel}.querySelector('.bx-gp-head bx-icon-button button')`;
             assert.equal(await evaluate(`${x}.getAttribute('aria-label')`), w.close, `${at}: the X is Close`);
             // Hovered or focused, no tooltip in the panel reads Back.
-            await evaluate(`${x}.focus()`);
-            assert.equal(
-              await evaluate(
-                `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`,
-              ),
-              false,
-              `${at}: no tooltip reads Back`,
+            // B-519: show the tooltip as a person does. Since Bricks 0.39.0 (F-033-T39) focus by script shows nothing,
+            // so hover the X with the mouse, then focus it and send a Shift key-up as keyboard focus does.
+            const tipIsBack = `[...${panel}.querySelectorAll('[role="tooltip"]')].some((t) => !t.hidden && t.textContent.includes(${JSON.stringify(w.back)}))`;
+            const tipShown = `[...${panel}.querySelectorAll('.bx-gp-head [role="tooltip"]')].some((t) => !t.hidden)`;
+            const at2 = await evaluate(
+              `(() => { const b = ${x}.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
             );
+            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at2.x, y: at2.y });
+            await until(tipShown, 5000);
+            assert.equal(await evaluate(tipIsBack), false, `${at}: no tooltip reads Back on hover`);
+            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+            await until(`!(${tipShown})`, 5000);
+            await evaluate(`${x}.focus()`);
+            await page('Input.dispatchKeyEvent', {
+              type: 'rawKeyDown',
+              key: 'Shift',
+              code: 'ShiftLeft',
+              windowsVirtualKeyCode: 16,
+            });
+            await page('Input.dispatchKeyEvent', {
+              type: 'keyUp',
+              key: 'Shift',
+              code: 'ShiftLeft',
+              windowsVirtualKeyCode: 16,
+            });
+            await until(tipShown, 5000);
+            assert.equal(await evaluate(tipIsBack), false, `${at}: no tooltip reads Back on keyboard focus`);
             await evaluate(`${x}.blur()`);
             // No sideways scroll in the column or the page.
             assert.deepEqual(

@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
-import { CLOUD_MODELS, DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
+import { DEFAULT_OPUS, type CloudModel } from './cloud-models.ts';
+import { claudeModels, claudeShaped, effortRefusal, listedModel } from './runner-models.ts';
 import type { UsageObservation } from './model-usage.ts';
 import { CLOUD_CATEGORIES, type CloudCategories } from './cloud-privacy.ts';
 import {
@@ -74,8 +75,9 @@ export const DEFAULT_EFFORT: Record<CloudModel, Effort> = {
   'claude-opus-5-5': 'medium',
   'claude-opus-5-6': 'medium',
 };
-/** The effort a cloud call uses: the owner's choice, else the model's default. */
-export function effortFor(model: string, configured?: Effort): Effort {
+/** The effort a cloud call uses: the owner's choice, else the model's default; null when the model takes none (F-259-T03). */
+export function effortFor(model: string, configured?: Effort): Effort | null {
+  if (!configured && listedModel('claude', model)?.effort?.length === 0) return null;
   return configured ?? DEFAULT_EFFORT[model as CloudModel] ?? 'medium';
 }
 export interface RemoteInferenceEndpoint {
@@ -122,7 +124,12 @@ export interface Models {
   concurrency?: ModelConcurrency;
   /** F-161: owner category overrides by model name (general, coding, vision, embedding). */
   categories?: Record<string, ModelCategory>;
+  /** F-259-T03: what the owner made a short name mean; an unset one means the model named in the code. */
+  short?: ShortNames;
+  /** F-259-T03: the newest model of the line when the owner last decided its short name: a newer one is not decided yet. */
+  shortDecided?: ShortNames;
 }
+export type ShortNames = Partial<Record<'haiku' | 'sonnet' | 'opus', string>>;
 export interface Ask {
   prompt: string;
   system?: string;
@@ -136,6 +143,8 @@ export interface Ask {
    * the model decodes only JSON of that shape; other routes ignore it, and the reply is still parsed strictly.
    */
   schema?: { name: string; schema: Record<string, unknown> };
+  /** F-216-T13: false asks a local model to answer without thinking first, which takes it several times as long. */
+  think?: false;
 }
 export interface Reply {
   text: string;
@@ -152,6 +161,8 @@ export const WORKER_MAX_INFER_SYSTEM_BYTES = 24576;
 export const WORKER_MAX_INFER_REPLY_BYTES = MAX_REPLY_BYTES;
 /** Coordinator wait for a brain model call; the route itself gives up 5 s earlier so the brain can answer. */
 export const MODEL_TIMEOUT_MS = 120000;
+/** F-216-T13: the same for a caller that can stop: its question may wait for its turn behind others. */
+export const MODEL_TURN_MS = 15 * 60_000;
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const BASE_ID = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 const ENDPOINT_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/i;
@@ -343,7 +354,12 @@ export function paramsText(p: { effort?: Effort } & LocalParams): string {
     ...(p.temperature !== undefined ? [`temperature ${p.temperature}`] : []),
   ].join(', ');
 }
-export function validateModels(value: unknown): Models {
+/**
+ * Checks the models settings. `saved` (F-259-T03) is for settings read back from config.json: a cloud role's Claude
+ * model that is no longer listed still reads, so a lost or changed list never stops NERV; a new choice is checked
+ * against the list by planModels.
+ */
+export function validateModels(value: unknown, saved = false): Models {
   if (value === undefined) return {};
   const v = value as Record<string, unknown>;
   if (
@@ -351,10 +367,23 @@ export function validateModels(value: unknown): Models {
     typeof v !== 'object' ||
     Array.isArray(v) ||
     Object.keys(v).some(
-      (k) => !['local', 'cloud', 'roles', 'engines', 'remote', 'concurrency', 'categories'].includes(k),
+      (k) =>
+        ![
+          'local',
+          'cloud',
+          'roles',
+          'engines',
+          'remote',
+          'concurrency',
+          'categories',
+          'short',
+          'shortDecided',
+        ].includes(k),
     )
   )
-    throw new Error('Invalid models: use local, cloud, roles, engines, remote, concurrency and categories.');
+    throw new Error(
+      'Invalid models: use local, cloud, roles, engines, remote, concurrency, categories, short and shortDecided.',
+    );
   const out: Models = {};
   if (v.local !== undefined) {
     const l = v.local as Record<string, unknown>;
@@ -451,11 +480,16 @@ export function validateModels(value: unknown): Models {
     )
       throw new Error('Invalid models.roles: use misato, casper and/or consultant.');
     const roles: Roles = {};
-    // F-154: a cloud role picks among the three current Claude models by name; a local role keeps any local name.
+    // F-154: a cloud role picks a Claude model by name; a local role keeps any local name.
     const cloudModel = (role: string, m: Record<string, unknown>) => {
-      if (m.route === 'cloud' && m.model !== undefined && !CLOUD_MODELS.includes(m.model as CloudModel))
+      if (
+        m.route === 'cloud' &&
+        m.model !== undefined &&
+        !claudeModels().includes(m.model as string) &&
+        !(saved && claudeShaped(m.model as string))
+      )
         throw new Error(
-          `Invalid models.roles.${role}: a cloud model is one of ${CLOUD_MODELS.join(', ')}; got "${String(m.model)}".`,
+          `Invalid models.roles.${role}: a cloud model is one of ${claudeModels().join(', ')}; got "${String(m.model)}".`,
         );
     };
     const ROLE_PARAM_KEYS = ['effort', 'think', 'numPredict', 'numCtx', 'temperature', 'topP', 'top_p'];
@@ -507,6 +541,20 @@ export function validateModels(value: unknown): Models {
       roles.consultant = { route, model: c.model, ...roleParams('consultant', c, route) };
     }
     out.roles = roles;
+  }
+  for (const key of ['short', 'shortDecided'] as const) {
+    if (v[key] === undefined) continue;
+    const s = v[key] as Record<string, unknown>;
+    if (
+      !s ||
+      typeof s !== 'object' ||
+      Array.isArray(s) ||
+      Object.entries(s).some(
+        ([k, m]) => !['haiku', 'sonnet', 'opus'].includes(k) || typeof m !== 'string' || !claudeShaped(m),
+      )
+    )
+      throw new Error(`Invalid models.${key}: haiku, sonnet and opus, each a Claude model by its full name.`);
+    out[key] = { ...s } as ShortNames;
   }
   if (v.engines !== undefined) out.engines = validateEngineInstances(v.engines);
   if (v.remote !== undefined) out.remote = validateRemoteInference(v.remote);
@@ -1033,6 +1081,8 @@ export function selectRoute(ask: Ask, models: Models, hasKey: boolean): RouteNam
 }
 export interface RouteOptions {
   timeoutMs: number;
+  /** The caller gives the call up. */
+  signal?: AbortSignal;
   fetch?: typeof fetch;
   cloudBaseUrl?: string;
   observe?: (observation: UsageObservation) => void;
@@ -1069,13 +1119,20 @@ export async function complete(
       // F-154-T05: a parameterized local role calls Ollama's own /api/chat (think and options); without parameters
       // the OpenAI-compatible endpoint keeps the engine defaults.
       if (Object.keys(localParamsOf(local)).length)
-        return await completeOllamaNative(ask, local, { ...observed, route: 'local', routeLabel: 'Local route (S²)' });
+        return await completeOllamaNative(ask, ask.think === false ? { ...local, think: false } : local, {
+          ...observed,
+          route: 'local',
+          routeLabel: 'Local route (S²)',
+        });
       return await completeOpenAICompatible(ask, local, {
         ...observed,
         route: 'local',
         routeLabel: 'Local route (S²)',
       });
     }
+    // F-259-T03: an effort the model does not take is refused by name before the request.
+    const refused = models.cloud!.effort && effortRefusal(models.cloud!.model, models.cloud!.effort);
+    if (refused) throw new ModelError(`Cloud route refused: ${refused}`);
     return await completeAnthropicCompatible(
       ask,
       {

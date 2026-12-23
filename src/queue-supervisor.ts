@@ -6,8 +6,10 @@
  * job's end or a step's progress from the store on its next tick. A queue above the count drains: its running job
  * finishes, nothing new starts. Plain TypeScript; the runtime gives it the live index, the gate and the RPC.
  */
+import type { NoticeLevel } from './notice-levels.ts';
 import type { DatabaseSync } from 'node:sqlite';
-import { batchBrief } from './batch-brief.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { agentCanStart, type WorkGraphNode } from './live-index.ts';
 import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
@@ -16,6 +18,7 @@ import {
   classifyRunFailure,
   describeFailure,
   queueState,
+  allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
   type QueueState,
@@ -60,7 +63,15 @@ import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
-import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
+import {
+  TakenUnread,
+  unreadPr,
+  waitingJobCards,
+  withTaken,
+  type TakenSteps,
+  type WaitingJobCard,
+} from './step-taken.ts';
+import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -118,7 +129,7 @@ export interface QueueSupervisorDeps {
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
   waitingChecksLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
-  notify?(message: string): void;
+  notify?(message: string, level: NoticeLevel): void;
   /**
    * B-435-T04: NERV's quiet hours (the watch's `quietHours`, as stall notices use them): a stuck queue's card is held,
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
@@ -148,6 +159,9 @@ export interface QueueSupervisorDeps {
   agentAlive?(runner: string): boolean;
   now?(): Date;
 }
+
+/** B-490-T01, B-581: a full process queue (nothing sent) or a late answer (outcome unknown): no refusal, asked again. */
+const isBusy = (e: unknown): e is RpcFault => e instanceof RpcFault && (e.code === -32001 || e.code === -32004);
 
 /** B-449-T03: an outside agent's claim with no live process ends once it is this old. */
 export const OUTSIDE_AGENT_TIMEOUT_MS = 2 * 60 * 60_000;
@@ -181,6 +195,8 @@ export interface QueueStatus {
   held: string | null;
   /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
   heldStuck?: boolean;
+  /** B-505-T02: the queue is above the count: its running job finishes and nothing new starts. */
+  drains?: boolean;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -188,6 +204,8 @@ export interface QueueStatus {
   wait: string | null;
   /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
   causes: QueueCause[];
+  /** B-545: the approval id of the card behind the cause 'card'. */
+  approval?: string | null;
   waiting: QueueWait[];
 }
 
@@ -200,6 +218,8 @@ interface Health {
 /** Below the ledger's 8192-byte cap on an action's arguments. */
 const CARD_MAX_BYTES = 8000;
 
+/** B-492-T01: how long a window named without its share holds a queue. */
+const UNKNOWN_SHARE_MS = 60 * 60_000;
 const WORDS = {
   en: {
     noBatch: 'no batch frozen',
@@ -229,9 +249,15 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
+    jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
+    jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
-      `The queues start nothing since ${since}: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+      `The queues start nothing since ${since} because GitHub is busy: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
+    takenFilesCut: (step: string, pr: number) =>
+      `${step} may already be in PR #${pr}, which changes more files than GitHub lists: it waits until that PR merges or closes`,
     takenUnread: (repo: string, e: unknown) =>
       `the open PRs and claims of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
@@ -254,6 +280,8 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    usageReading: 'waits for the next reading of Antigravity’s limits',
+    usageUnknown: 'waits for the next reading of Antigravity’s limits: the last one gives no share for a window',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -287,6 +315,7 @@ const WORDS = {
         : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
+    releaseWait: (step: string, on: string) => `${step} waits for a release with ${on}`,
     release: (step: string, on: string) =>
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
@@ -331,9 +360,16 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
+    jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
+    jobOpeningWait: (step: string, job: string) =>
+      `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
-      `Le code non avviano nulla da ${since}: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+      `Le code non avviano nulla da ${since} perché GitHub è occupato: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
+    takenFilesCut: (step: string, pr: number) =>
+      `${step} potrebbe essere già nella PR #${pr}, che cambia più file di quanti GitHub ne elenca: aspetta che quella PR sia unita o chiusa`,
     takenUnread: (repo: string, e: unknown) =>
       `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
@@ -356,6 +392,8 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
+    usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -389,6 +427,7 @@ const WORDS = {
         : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
+    releaseWait: (step: string, on: string) => `${step} aspetta un rilascio con ${on}`,
     release: (step: string, on: string) =>
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
@@ -444,8 +483,6 @@ export class QueueSupervisor {
   private busyRead: Promise<Waiting | null> | undefined;
   private busy = false;
   private busyUnread = '';
-  /** F-260-T01: the hold the queues wait in: since when, when a queue last waited in it, and whether it was said. */
-  private busyHold: { since: number; seen: number; said: boolean } | undefined;
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
@@ -509,6 +546,12 @@ export class QueueSupervisor {
    * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
   async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+    this.setControl(queue, action);
+    return this.tick();
+  }
+
+  /** B-545: the control stored, without the pass that obeys it. */
+  setControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): void {
     const now = this.deps.now?.() ?? new Date();
     if (queue === 'all') {
       if (action === 'pause') this.store.pauseAll(now);
@@ -525,7 +568,6 @@ export class QueueSupervisor {
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
     else throw new Error('A queue takes pause, stop or resume.');
-    return this.tick();
   }
 
   /** One pass at a time; a tick asked for during a pass runs once after it. */
@@ -623,6 +665,7 @@ export class QueueSupervisor {
         if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : this.words.above;
+        st.drains = true;
         continue;
       }
       let outside = this.store.agent(queue, b.batch);
@@ -651,6 +694,7 @@ export class QueueSupervisor {
     await this.lateSweep(now, graph);
     await this.verifyLanded();
     this.trackHolds(out, now);
+    this.nameReleaseWaits(out);
     for (const [st, h] of healths) {
       st.state = queueState({
         paused: st.control !== null || (st.held !== null && !st.heldStuck),
@@ -869,6 +913,7 @@ export class QueueSupervisor {
           : []),
         ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
       ].join('\n'),
+      'info',
     );
     this.store.markLateSaid(
       unsaid.map((l) => l.step),
@@ -894,8 +939,21 @@ export class QueueSupervisor {
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')));
+        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')), 'info');
       }
+    }
+  }
+
+  /** B-441-T01: a queue with nothing to run whose last freeze left steps out for a release waits for that release. */
+  private nameReleaseWaits(out: QueueStatus[]): void {
+    for (const st of out) {
+      if (st.control || st.wait !== (st.batch === null ? this.words.noBatch : this.words.done(st.batch))) continue;
+      const waits = this.store
+        .keptStuck(st.queue)
+        .flatMap((r) => (r.kind === 'release' ? [this.words.releaseWait(r.step, r.on)] : []));
+      if (!waits.length) continue;
+      st.wait = waits.join('; ');
+      st.causes = ['release'];
     }
   }
 
@@ -938,12 +996,12 @@ export class QueueSupervisor {
     if (this.deps.notify && !this.deps.quiet?.(now)) {
       const still = this.diskStill !== null && !this.diskStillSaid;
       if (!this.diskSaid || still) {
-        const parts: string[] = [];
-        if (!this.diskSaid) parts.push(this.words.diskCard(free.toFixed(1)));
-        if (still) parts.push(this.words.diskStill(this.diskStill!.toFixed(1)));
         this.diskSaid = true;
-        if (still) this.diskStillSaid = true;
-        this.deps.notify(parts.join(' '));
+        // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
+        if (still) {
+          this.diskStillSaid = true;
+          this.deps.notify(this.words.diskStill(free.toFixed(1)), 'important');
+        } else this.deps.notify(this.words.diskCard(free.toFixed(1)), 'info');
       }
     }
     return free;
@@ -991,21 +1049,29 @@ export class QueueSupervisor {
       this.busyUnread = unread;
       this.busy = !!waiting && waiting.count > (this.busy ? Math.floor(limit * RESUME_SHARE) : limit);
       if (this.busy) return waiting;
-      this.busyHold = undefined;
+      // An unread or partly read count does not end the hold: after a restart no last count fills the gap. BUSY_GAP_MS ends it then.
+      if (waiting && !waiting.unread.length && this.store.busyHold()) this.store.setBusyHold(null);
       return null;
     })());
   }
 
-  /** F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. */
+  /**
+   * F-260-T01: a hold that went on for BUSY_SAID_AFTER_MS is said once, for all queues, out of quiet hours. F-249-T02:
+   * that is info; past QUEUE_HOLD_STUCK_MS it is said once as important, as NERV's own hold of a queue is. F-260-T03:
+   * the important one is said in quiet hours too while a night queue should be working, as the stall notices are.
+   */
   private sayBusy(waiting: Waiting, now: Date): void {
     const t = now.getTime();
-    if (!this.busyHold || t - this.busyHold.seen > BUSY_GAP_MS) this.busyHold = { since: t, seen: t, said: false };
-    const hold = this.busyHold;
-    hold.seen = t;
-    if (hold.said || t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify || this.deps.quiet?.(now)) return;
-    hold.said = true;
+    const kept = this.store.busyHold();
+    const hold = kept && t - kept.seen <= BUSY_GAP_MS ? { ...kept, seen: t } : { since: t, seen: t, said: null };
+    this.store.setBusyHold(hold);
+    if (t - hold.since < BUSY_SAID_AFTER_MS || !this.deps.notify) return;
+    const level = t - hold.since >= QUEUE_HOLD_STUCK_MS ? 'important' : 'info';
+    if (hold.said === 'important' || hold.said === level) return;
+    if (this.deps.quiet?.(now) && !(level === 'important' && this.store.nightCovers(now))) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
-    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)));
+    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
+    this.store.setBusyHold({ ...hold, said: level });
   }
 
   /**
@@ -1024,7 +1090,7 @@ export class QueueSupervisor {
       .then((result) => {
         const line = landGreenText(queue, wait.repo, open, wait.limit, result);
         this.deps.log?.(line);
-        if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
+        if (!this.deps.quiet?.(now)) this.deps.notify?.(line, 'debug');
       })
       .catch((error: unknown) =>
         console.error(
@@ -1058,7 +1124,19 @@ export class QueueSupervisor {
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
   health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
-    return queueHealth(this.statuses, this.idleSince, now, this.deps.language());
+    // B-545: a control changed since the last pass is said at once; what that pass knew of the wait is out of date.
+    const statuses = this.statuses.map((s) => {
+      const control = this.store.control(s.queue);
+      return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
+    });
+    return queueHealth(statuses, this.idleSince, now, this.deps.language());
+  }
+
+  /** B-545: the queue waits for the owner's card. */
+  private waitCard(st: QueueStatus, wait: string, approval: string | null): void {
+    st.wait = wait;
+    st.causes = ['card'];
+    st.approval = approval;
   }
 
   private async queuePass(
@@ -1087,8 +1165,7 @@ export class QueueSupervisor {
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
       if (decided === null) {
-        st.causes = ['card'];
-        return void (st.wait = this.words.card);
+        return this.waitCard(st, this.words.card, g.approval);
       }
       st.wait = decided;
       if (!ctx.resaved) return;
@@ -1151,7 +1228,7 @@ export class QueueSupervisor {
       const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
       const reasons = this.store.stuckNow(queue, nodes, now, named);
       if (!reasons) continue;
-      this.deps.notify(this.stuckCard(queue, reasons));
+      this.deps.notify(this.stuckCard(queue, reasons), 'important');
       this.store.markStuckSaid(queue, now);
     }
   }
@@ -1257,7 +1334,7 @@ export class QueueSupervisor {
     const s = this.store.grants.standing(queue);
     if (s?.state === 'proposed') {
       const decided = this.allowDecided(s, ctx.now);
-      if (decided === null) return void (st.wait = this.words.queueCard);
+      if (decided === null) return this.waitCard(st, this.words.queueCard, s.approval);
       st.wait = decided;
       return ctx.resaved ? this.proposeAllow(queue, ctx) : undefined;
     }
@@ -1283,9 +1360,9 @@ export class QueueSupervisor {
     try {
       await this.deps.coverBatch!({ grant: s.id, request: cardRequest(card, this.deps.language()), card });
     } catch (e) {
-      // B-490-T01: a timeout (outcome unknown) or a full process queue (nothing sent) is no refusal: the next pass
-      // covers the batch again; the nervous side refuses a second cover of a batch it already started.
-      if (e instanceof RpcFault && (e.code === -32001 || e.code === -32004)) {
+      // B-490-T01: the next pass covers the batch again; the nervous side refuses a second cover of a batch it already
+      // started.
+      if (isBusy(e)) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
         return void (st.wait = this.words.coverLate(e.message));
@@ -1393,6 +1470,8 @@ export class QueueSupervisor {
       if (!res.approvalId) throw new Error(res.reason);
       for (const c of claimed) this.store.grants.setStandingApproval(c.id, res.approvalId);
     } catch (e) {
+      // B-581: as proposeAllow; each queue may ask again.
+      if (isBusy(e)) return claimed.forEach((c) => this.store.grants.endStanding(c.queue, e.message, now));
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
     }
@@ -1453,7 +1532,7 @@ export class QueueSupervisor {
       ? { ...chosen, until: new Date(ctx.now.getTime() + STANDING_DEFAULT_MS).toISOString() }
       : chosen;
     const s = this.store.grants.proposeStanding(queue, choice, ctx.now);
-    if (!s) return void (st.wait = this.words.queueCard);
+    if (!s) return this.waitCard(st, this.words.queueCard, null);
     const args: AllowCard = {
       queue,
       runner: choice.runner,
@@ -1477,8 +1556,14 @@ export class QueueSupervisor {
       });
       if (!res.approvalId) throw new Error(res.reason);
       this.store.grants.setStandingApproval(s.id, res.approvalId);
-      st.wait = this.words.queueCard;
+      this.waitCard(st, this.words.queueCard, res.approvalId);
     } catch (e) {
+      // B-581: this grant ends and the next pass asks with a new one; a card made after all names the ended grant, so
+      // cancelOrphans declines it.
+      if (isBusy(e)) {
+        this.store.grants.endStanding(queue, e.message, ctx.now);
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuseStanding(s.id, reason, ctx.now);
       st.wait = reason;
@@ -1514,7 +1599,7 @@ export class QueueSupervisor {
       batch: b.batch,
       frozen: b.frozen,
       template: QUEUE_PROMPT,
-      brief: batchBrief(b),
+      brief: jobBrief(b),
       steps: b.steps
         .filter((s) => s.state === 'open')
         .map((s) => {
@@ -1559,6 +1644,12 @@ export class QueueSupervisor {
     const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
+    // B-581: the card of an earlier try whose answer came late is this batch's card.
+    const made = this.lateCard(card, ctx.now);
+    if (made) {
+      this.store.grants.setApproval(queue, b.batch, grant.round, made);
+      return void (st.wait = this.words.card);
+    }
     try {
       const res = await this.deps.act({
         request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
@@ -1569,11 +1660,28 @@ export class QueueSupervisor {
       this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
       st.wait = this.words.card;
     } catch (e) {
+      // A switch offer (F-221-T02) is refused as before: a new round would ask for the limited runner again.
+      if (isBusy(e) && !ctx.switchTo) {
+        this.store.grants.retry(queue, b.batch, e.message, ctx.now);
+        st.grant = 'interrupted';
+        return void (st.wait = this.words.coverLate(e.message));
+      }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
       st.wait = reason;
     }
+  }
+
+  /** B-581: a waiting queue.start_batch card with exactly this card's arguments; null when none. */
+  private lateCard(card: StartBatchCard, now: Date): string | null {
+    if (!this.keepsApprovals()) return null;
+    const rows = this.deps.db
+      .prepare(
+        "SELECT a.id, x.args FROM approvals a JOIN actions x ON x.id = a.action_id WHERE x.tool = 'queue.start_batch' AND a.decision IS NULL AND a.expires > ?",
+      )
+      .all(now.toISOString()) as { id: string; args: string }[];
+    return rows.find((r) => isDeepStrictEqual(JSON.parse(r.args), JSON.parse(JSON.stringify(card))))?.id ?? null;
   }
 
   /** An approved batch: the next step that can start now, with the card's runner, or why none can. */
@@ -1597,14 +1705,31 @@ export class QueueSupervisor {
       st.grant = 'ended';
       return void (st.wait = this.words.done(b.batch));
     }
-    const jobs = this.store.grants.jobs(queue, b.batch, g.round);
+    const every = this.store.grants.jobs(queue, b.batch);
+    const jobs = every.filter((j) => j.round === g.round);
     const tried = new Set(jobs.map((j) => j.step));
     // F-221-T01 (F-164-T92): an open step whose last job failed is retried, waits for a limit's reset, or stops the
     // queue as Stuck with one inbox message.
     const retry = new Set<string>();
+    let left = false;
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
+      // B-582: a job of any round reached its use limit since the step was last opened: the step is left out and the
+      // batch goes on without it.
+      const spent = every.find((j) => j.step === s.step && j.cause === 'use-limit' && j.ended! >= (s.updated ?? ''));
+      if (spent) {
+        const why = this.failure(spent)[this.deps.language()].reason;
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: `${why} (coding/${spent.jobId})` },
+          ctx.now,
+          (await ctx.graph()) ?? undefined,
+        );
+        left = true;
+        continue;
+      }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
       if (last?.state === 'failed' && last.stopped && last.cause === 'cancelled') {
         retry.add(s.step);
@@ -1634,8 +1759,8 @@ export class QueueSupervisor {
           // The line is the step's note, which the batch text shows, and the message.
           const line = this.words.fromPr(queueName(queue), s.step, pr.number);
           this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
-          this.deps.notify?.(line);
-        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
+          this.deps.notify?.(line, 'debug');
+        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step), 'info');
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -1644,10 +1769,20 @@ export class QueueSupervisor {
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
+      const reading = this.agyReadingDue(last, ctx.now);
+      if (reading) {
+        ctx.health.until = reading.until;
+        return void (st.wait = reading.unknown ? this.words.usageUnknown : this.words.usageReading);
+      }
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped).length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
-      if (action.do === 'retry' || (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())) {
+      // 'skip' here: the step was opened again after its job's use limit, so it starts again.
+      if (
+        action.do === 'retry' ||
+        action.do === 'skip' ||
+        (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())
+      ) {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
@@ -1677,12 +1812,14 @@ export class QueueSupervisor {
         const w = this.words;
         this.deps.notify?.(
           w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          'important',
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);
       st.grant = 'refused';
       return;
     }
+    if (left) return this.advance(queue, this.store.current(queue)!, g, ctx);
     const nodes = await ctx.graph();
     if (!nodes) {
       st.causes = ['index'];
@@ -1711,6 +1848,7 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
+    let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
@@ -1720,6 +1858,7 @@ export class QueueSupervisor {
         ...(openPrs ? { openPrs } : {}),
         ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
         now: ctx.now,
+        cards,
       });
     let next = pick(nodes);
     // F-260-T01: a step could start, and too many checks wait on GitHub: only a verify step that ends in a records-only
@@ -1735,7 +1874,9 @@ export class QueueSupervisor {
       next = pick(nodes);
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
-    // there gives way to the next. Unread is unknown ownership: nothing starts.
+    // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
+    // leaves uncertain gives way too; its reason shows when nothing else can start.
+    let uncertain: string | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
       const asked = new Set<string>();
@@ -1748,11 +1889,22 @@ export class QueueSupervisor {
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
-          return void (st.wait = this.words.takenUnread(repo, e));
+          return void (st.wait =
+            e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
+        }
+        const unread = unreadPr(step, taken.get(repo)!);
+        if (unread) {
+          uncertain ??= this.words.takenFilesCut(step, unread);
+          batches.set(
+            queue,
+            batches.get(queue)!.filter((c) => c !== step),
+          );
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
+        // A job may have ended meanwhile: its lock is gone and its Open PR card holds the step (locks first, then cards).
         running = this.locks();
+        cards = this.jobCards(ctx.now);
         next = pick(live);
       }
     }
@@ -1763,6 +1915,7 @@ export class QueueSupervisor {
       return void (st.wait = this.words.githubBusy(busyGithub.count));
     }
     st.waiting = next.waiting;
+    if (uncertain && !next.step) waits.push(uncertain);
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
@@ -1782,6 +1935,10 @@ export class QueueSupervisor {
       if (reply.state === 'running') {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
         st.wait = null;
+      } else if (reply.state === 'held') {
+        // B-516-T05: another queue took the repository in the same moment.
+        st.wait = this.words.busy(entry.repo);
+        st.causes = ['repo-held'];
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
@@ -1840,6 +1997,13 @@ export class QueueSupervisor {
       } else if (s.kind === 'claim') {
         waits.push(w.claimedWait(s.step, s.by));
         causes.add('claimed');
+      } else if (s.kind === 'card' && s.card!.opening) {
+        waits.push(w.jobOpeningWait(s.step, s.card!.job));
+        causes.add('in-pr');
+      } else if (s.kind === 'card') {
+        waits.push(w.jobCardWait(s.step, s.card!.job));
+        causes.add('card');
+        st.approval ??= s.card!.approval;
       } else {
         waits.push(w.notReadyWait(s.step));
         causes.add('not-ready');
@@ -1858,14 +2022,51 @@ export class QueueSupervisor {
    * reset is the job's own, else the allowance snapshots' kept on the job row the first time one is known.
    */
   private failure(job: QueueJob): RunFailure {
-    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
-    const cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+    let cause = this.cause(job);
     let resetAt = job.resetAt;
-    if (!resetAt && (cause === 'quota' || cause === 'rate-limit')) {
-      resetAt = quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
+    // B-492-T01: what agy prints at its quota is not known, so a crash with its window used up is the quota.
+    const agyCrash = job.runner === 'antigravity' && cause === 'crash';
+    if (!resetAt && (cause === 'quota' || cause === 'rate-limit' || agyCrash)) {
+      const provider = allowanceProvider(job.runner, job.model);
+      resetAt = quotaResetAt(provider, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
+    if (agyCrash && resetAt) cause = 'quota';
     return describeFailure(cause, job.runner, resetAt);
+  }
+
+  private cause(job: QueueJob): RunFailure['cause'] {
+    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
+    return known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+  }
+
+  /**
+   * B-492-T01: whether only a later reading can say if its quota stopped an Antigravity job, and until when to wait:
+   * the last reading is older than the job's end (two readings' time at most), or it names a window without its share,
+   * which may be used up (until that window's reset, an hour at most). Null when there is nothing to wait for, as with no reading.
+   */
+  private agyReadingDue(job: QueueJob, now: Date): { until: string; unknown: boolean } | null {
+    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
+    if (!['crash', 'quota', 'rate-limit'].includes(this.cause(job))) return null;
+    const provider = allowanceProvider(job.runner, job.model);
+    const reading = (this.deps.allowances?.() ?? []).find((s) => s.provider === provider);
+    if (!reading) return null;
+    const ended = Date.parse(job.ended);
+    const due = (until: number, unknown: boolean) =>
+      until > now.getTime() ? { until: new Date(until).toISOString(), unknown } : null;
+    if (Date.parse(reading.observedAt) < ended) return due(ended + 2 * AGY_USAGE_EVERY_MS, false);
+    if (quotaResetAt(provider, [reading], ended)) return null;
+    const reset = Math.max(0, ...(reading.unknown ?? []).map((w) => Date.parse(w.resetsAt ?? '') || 0));
+    return due(Math.min(reset, ended + UNKNOWN_SHARE_MS), true);
+  }
+
+  private keepsApprovals(): boolean {
+    return !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
+  }
+
+  /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
+  private jobCards(now: Date): Map<string, WaitingJobCard> {
+    return this.keepsApprovals() ? waitingJobCards(this.deps.db, now) : new Map();
   }
 
   /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */

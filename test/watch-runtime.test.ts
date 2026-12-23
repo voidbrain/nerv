@@ -261,35 +261,41 @@ test('F-026: absent opt-in creates no work, while a subscribed owner completion 
   }
 });
 
-test('F-026: production still uses its reserved-action budget through the real gate and cannot convert repeated budget denials to cards', async () => {
-  const due = new Date(Date.now() + 86400_000).toISOString();
-  const script = Array.from({ length: 6 }, (_, n) =>
-    JSON.stringify({ action: { tool: 'reminders.add', args: { title: 'Budget fixture ' + n, due } } }),
-  );
-  const t = await setup(script, { triggers: [{ ...trigger, pilot: 'fixture-pilot', maxSteps: 6 }] });
-  try {
-    t.config.pilots = [
-      {
-        id: 'fixture-pilot',
-        name: 'Fixture',
-        domain: 'Fixture',
-        keywords: ['fixture'],
-        model: 'fixture-specialist',
-        stage: 'production',
-      },
-    ];
-    t.save();
-    const run = await t.runtime.checkWatch();
-    assert.equal(run?.steps[0]?.outcome, 'grant');
-    assert.ok(run?.steps.slice(1).every((s) => s.outcome === 'reject'));
-    assert.equal(run?.waiting.length, 0);
-    assert.equal((await t.runtime.list()).length, 1);
-    assert.equal(t.calls.length, 6);
-    assert.equal((await t.runtime.approvals()).length, 0);
-  } finally {
-    await t.close();
-  }
-});
+// B-542-T02: 40 s of RPC allowance here, not the production 5000 ms: a stalled Windows runner (26 s in #2400) read the
+// stall at actions.preview as a refusal. The production timeout stays as it is.
+test(
+  'F-026: production still uses its reserved-action budget through the real gate and cannot convert repeated budget denials to cards',
+  { timeout: 120000 },
+  async () => {
+    const due = new Date(Date.now() + 86400_000).toISOString();
+    const script = Array.from({ length: 6 }, (_, n) =>
+      JSON.stringify({ action: { tool: 'reminders.add', args: { title: 'Budget fixture ' + n, due } } }),
+    );
+    const t = await setup(script, { triggers: [{ ...trigger, pilot: 'fixture-pilot', maxSteps: 6 }] }, 40000);
+    try {
+      t.config.pilots = [
+        {
+          id: 'fixture-pilot',
+          name: 'Fixture',
+          domain: 'Fixture',
+          keywords: ['fixture'],
+          model: 'fixture-specialist',
+          stage: 'production',
+        },
+      ];
+      t.save();
+      const run = await t.runtime.checkWatch();
+      assert.equal(run?.steps[0]?.outcome, 'grant');
+      assert.ok(run?.steps.slice(1).every((s) => s.outcome === 'reject'));
+      assert.equal(run?.waiting.length, 0);
+      assert.equal((await t.runtime.list()).length, 1);
+      assert.equal(t.calls.length, 6);
+      assert.equal((await t.runtime.approvals()).length, 0);
+    } finally {
+      await t.close();
+    }
+  },
+);
 
 test('F-026: nonproduction writes remain denied through the planner/gate join even when the model ignores its read-only catalogue', async () => {
   const t = await setup(

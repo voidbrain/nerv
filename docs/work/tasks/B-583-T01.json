@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-583-T01",
+  "parent": "B-583",
+  "title": "Failing test first: a test's coding job never lands in the machine's own work-usage store",
+  "goal": "Failing test first: a test's coding job never lands in the machine's own work-usage store",
+  "status": "implemented",
+  "acceptance": [
+    "Under the test runner a job is recorded only in a store the test names, also when one file is run without the preloads of npm test; outside it nothing changes. After the fix reaches main, no new alpha or sample row appears from up-to-date checkouts.",
+    "2026-12-23, done: test/usage-store-isolation.test.ts runs a real coding job in a real Store with a throwaway HOME; its first test failed before the fix and both pass after it. The fix is in src/usage-allowance.ts and src/store.ts: under the test runner no job usage is written, and none of the machine's own is read, unless NERV_WORK_USAGE_STORE names a store"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/usage-allowance.ts",
+    "src/store.ts",
+    "test/usage-store-isolation.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2513,
+      "train": 2535,
+      "commit": "b155edbb8ceb5b20d3c2ee9f50011c21e0714197"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2513,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

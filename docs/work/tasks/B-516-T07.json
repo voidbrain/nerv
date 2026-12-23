@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "B-516-T07",
+  "parent": "B-516",
+  "title": "queue.startStep refuses a step whose finished job's Open PR card waits",
+  "goal": "A queue never starts a finished step again in the moment between the job's end and its card",
+  "status": "closed",
+  "acceptance": [
+    "Failing test first, across the store and the start call: a coding.push_pr card for the step waits, and startQueueStep refuses it inside its own transaction; the queue waits with the cause card and stores no failed job",
+    "From the review of #2475 (2026-12-23), found by reading, not reproduced: the supervisor runs in the service and jobs run in the nervous process. Between the job's end, which frees the repository's lock, and its card, that process runs several git commands, so a pass can see neither the lock nor the card. The start call reaches the nervous process only after that, when the card exists",
+    "2026-12-23: reproduced with two real processes over one database, a git that waits holding the job between its end and its card (test/queue-start-two-processes.test.ts, failing first). The start now answers held, and the next pass names the card; for that one pass the queue still says that the repository is busy",
+    "2026-12-23, closed (closing sweep): #2488 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [
+    "B-516-T03"
+  ],
+  "resources": [
+    "src/queue-start.ts",
+    "test/queue-start-two-processes.test.ts",
+    "test/fixtures/nervous-queue-jobs.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2488,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

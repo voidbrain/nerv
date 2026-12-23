@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
-    "A failing test first; a file dropped from the Mac pastes its quoted absolute path; a file from NERV (a blueprint file or an upload) pastes its stored path; nothing is uploaded or run by the drop itself"
+    "A failing test first; a file dropped from the Mac pastes its quoted absolute path; a file from NERV (a blueprint file or an upload) pastes its stored path; nothing is uploaded or run by the drop itself",
+    "2026-12-23: what a terminal says while a file is dragged over it (\"paste the path\") and the other places of the page are F-174-T50; this step keeps the paste itself"
   ],
   "dependsOn": [
     "F-174-T02"

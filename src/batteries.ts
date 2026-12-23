@@ -413,7 +413,12 @@ export class BatteryRegistry {
     return due;
   }
 
-  deliverDueResistancePrompts(now = new Date(), language: 'it' | 'en' = 'en'): number {
+  /** `written` marks each inbox item in the transaction that writes it (its notice level). */
+  deliverDueResistancePrompts(
+    now = new Date(),
+    language: 'it' | 'en' = 'en',
+    written: (deliveryId: string) => void = () => {},
+  ): number {
     const due = this.dueResistanceChecks(now);
     if (due.length === 0) return 0;
     let delivered = 0;
@@ -424,11 +429,13 @@ export class BatteryRegistry {
         .get(check.battery.id) as { resistance_prompted_record_id: string | null } | undefined;
       if (row?.resistance_prompted_record_id === check.latestRecordId) continue;
       const message = formatDueResistancePrompt([check], language);
+      const id = randomUUID();
       this.db
         .prepare(
           "INSERT INTO deliveries(id, reminder_id, kind, message, created, read_at) VALUES (?, NULL, 'battery_resistance', ?, ?, NULL)",
         )
-        .run(randomUUID(), message, nowIso);
+        .run(id, message, nowIso);
+      written(id);
       this.db
         .prepare('UPDATE batteries SET resistance_prompted_record_id = ? WHERE id = ?')
         .run(check.latestRecordId, check.battery.id);
@@ -689,7 +696,7 @@ interface ParsedBatteryRegisterPhrase {
 }
 
 /** Parses Italian/English battery registration phrases such as "nuova batteria 9 blu LiPo 6S 1300 mAh" (F-008-T13). */
-function parseBatteryRegisterPhrase(text: string): ParsedBatteryRegisterPhrase | null {
+export function parseBatteryRegisterPhrase(text: string): ParsedBatteryRegisterPhrase | null {
   const trimmed = text.trim();
   const itMatch = /^(?:nuova|registra|aggiungi)\s+(?:la\s+)?batteria\s+(.+)$/i.exec(trimmed);
   const enMatch = /^(?:new|register|add)\s+battery\s+(.+)$/i.exec(trimmed);

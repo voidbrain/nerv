@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-570-T02",
+  "parent": "B-570",
+  "title": "The card-time browser test waits for its Italian words",
+  "goal": "test/card-time.browser.mjs no longer reads the page before the Italian words have loaded",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-23, group browser-workshop-b on a busy Mac: the Italian case read 'starts now', the English words; it waits for document.documentElement.lang, as B-570-T01 did for two others",
+    "2026-12-23, Implemented: the card-time test waits for the page's language, and so do two more that read English words that day on a busy Mac: test/workshop-river-assign.browser.mjs and test/workshop-landing-jobs.browser.mjs. A test's browser is new each time, so the page's own fix (B-601-T01) does not help them."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/card-time.browser.mjs",
+    "test/workshop-river-assign.browser.mjs",
+    "test/workshop-landing-jobs.browser.mjs",
+    "docs/work/tasks/B-570-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2555,
+      "train": 2571,
+      "commit": "e31c119851120c3fc5e3455160bc02846068b0e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2555,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

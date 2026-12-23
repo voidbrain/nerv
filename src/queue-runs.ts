@@ -3,7 +3,8 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS, SDK_MODELS } from './cloud-models.ts';
+import { SDK_MODELS } from './cloud-models.ts';
+import { claudeModels, claudeShaped } from './runner-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
@@ -13,10 +14,9 @@ export type Runner = (typeof RUNNERS)[number];
 /**
  * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
  * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity lists its Gemini 4
- * tiers (owner 2026-12-13, F-185-T24). opencode-local lists its default alone until the owner names its models.
+ * tiers (owner 2026-12-13, F-185-T24). Claude's come from the Models API (F-259-T03). opencode-local lists its default alone until the owner names its models.
  */
-const MODELS: Record<Runner, readonly string[]> = {
-  claude: ['default', ...CLOUD_MODELS],
+const MODELS: Record<Exclude<Runner, 'claude'>, readonly string[]> = {
   // F-213-T04: "default" is Sonnet (the job's own default); Haiku for mechanical work.
   'claude-sdk': ['default', ...SDK_MODELS],
   // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
@@ -27,7 +27,7 @@ const MODELS: Record<Runner, readonly string[]> = {
 };
 
 export function runnerModels(runner: Runner): readonly string[] {
-  return MODELS[runner];
+  return runner === 'claude' ? ['default', ...claudeModels()] : MODELS[runner];
 }
 
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
@@ -59,7 +59,10 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
     throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+  // F-259-T03: config.json is read at every start: a name the list no longer has still reads, so NERV starts without it.
+  const accepted =
+    runnerModels(runner).includes(v.model as string) || (runner === 'claude' && claudeShaped(String(v.model)));
+  if (typeof v.model !== 'string' || !accepted)
     throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
   return { runner, model: v.model };
 }
@@ -122,6 +125,11 @@ export interface QueueRun {
    * each to verify and close. It names no steps.
    */
   verify?: true;
+  /**
+   * B-479: the queue a "now" run belongs to, whatever the count. {@link bindRuns} sets it; a run from before has none
+   * and takes its place counted from the end.
+   */
+  queue?: number;
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -161,9 +169,9 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify', 'queue']);
 
-function parseRun(value: unknown): QueueRun {
+function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
     throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
@@ -175,7 +183,7 @@ function parseRun(value: unknown): QueueRun {
       runner,
       list: runnerModels(runner).join(', '),
     });
-  modelChoice(runner, [], v.model);
+  if (!(runner === 'claude' && kept.includes(v.model))) modelChoice(runner, [], v.model);
   if (v.start !== 'now' && !isTime(v.start))
     throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };
@@ -228,13 +236,24 @@ function parseRun(value: unknown): QueueRun {
       throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
     run.verify = true;
   }
+  if (v.queue !== undefined) {
+    if (v.start !== 'now' || !isTime(v.queue) || v.queue > MAX_QUEUES)
+      throw new QueueRunError('shape', `queue is a number from 1 to ${MAX_QUEUES}, on a run that starts now.`);
+    run.queue = v.queue;
+  }
   return run;
 }
-/** The saved runs, checked: at most {@link MAX_QUEUES}. */
-export function parseQueueRuns(value: unknown): QueueRun[] {
+/**
+ * The queue runs, checked: at most {@link MAX_QUEUES}. `kept` (F-259-T03): the Claude models the saved runs already
+ * name, which stay valid when the list no longer has them; any other must be on offer.
+ */
+export function parseQueueRuns(value: unknown, kept: readonly string[] = []): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
     throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
-  return value.map(parseRun);
+  const runs = value.map((run) => parseRun(run, kept));
+  const queues = runs.flatMap((r) => r.queue ?? []);
+  if (new Set(queues).size !== queues.length) throw new QueueRunError('shape', 'Each queue has one run.');
+  return runs;
 }
 
 export interface RunSettings {
@@ -242,15 +261,54 @@ export interface RunSettings {
   runs?: readonly QueueRun[];
 }
 
+/**
+ * B-479: the queue each run holds, by its place in `runs`: its own `queue`; the runs without one take the last free
+ * queues, in their order. Undefined for a run set for later and for one no queue is left for.
+ */
+function heldQueues(runs: readonly QueueRun[], queues: number): (number | undefined)[] {
+  const taken = new Set(runs.map((r) => r.queue));
+  const free = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !taken.has(q));
+  let unbound = runs.filter((r) => r.start === 'now' && r.queue === undefined).length;
+  return runs.map((r) => {
+    if (r.start !== 'now') return undefined;
+    if (r.queue !== undefined) return r.queue <= queues ? r.queue : undefined;
+    return free[free.length - unbound--];
+  });
+}
+
+/**
+ * B-479: the runs with the queue each belongs to, as they are saved, so a count change moves none. A run without one
+ * that `saved` holds keeps that queue (a page from before the change). A run above the count ends with its queue.
+ */
+export function bindRuns(runs: readonly QueueRun[], queues: number, saved: readonly QueueRun[] = []): QueueRun[] {
+  const same = (r: QueueRun) => JSON.stringify({ ...r, queue: undefined });
+  const known = saved.filter((s) => s.queue !== undefined && !runs.some((r) => r.queue === s.queue));
+  const named = runs.map((r) => {
+    if (r.start !== 'now' || r.queue !== undefined) return r;
+    const i = known.findIndex((s) => same(s) === same(r));
+    return i < 0 ? r : { ...r, queue: known.splice(i, 1)[0]!.queue! };
+  });
+  const held = heldQueues(named, queues);
+  return named.flatMap((r, i) => (r.start !== 'now' ? r : held[i] === undefined ? [] : { ...r, queue: held[i] }));
+}
+
 /** A queue added: one that starts now joins the queues in parallel at once; a later one waits as a planned queue. */
 export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & { queues: number; runs: QueueRun[] } {
   const queues = settings.queues ?? 1;
   if (run.start === 'now' && queues >= MAX_QUEUES)
     throw new QueueRunError('parallel', `At most ${MAX_QUEUES} queues run in parallel.`, { n: String(MAX_QUEUES) });
+  let runs = bindRuns(settings.runs ?? [], queues);
+  if (runs.length >= MAX_QUEUES) {
+    // B-479: the run set for the earliest time goes, never the run a queue holds now.
+    const oldest = runs.filter((r) => r.start !== 'now').sort((a, b) => Number(a.start) - Number(b.start))[0];
+    if (!oldest)
+      throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
+    runs = runs.filter((r) => r !== oldest);
+  }
   return {
     ...settings,
     queues: run.start === 'now' ? queues + 1 : queues,
-    runs: [...(settings.runs ?? []), run].slice(-MAX_QUEUES),
+    runs: [...runs, run.start === 'now' ? { ...run, queue: queues + 1 } : run],
   };
 }
 
@@ -385,17 +443,17 @@ export interface RunRow {
 }
 
 /**
- * F-181-T17: the Run block's rows: first the queues in parallel, which run now, the last of them the ones + Queue added
- * to start now (addRun counts them in); then each queue set for later, numbered after them as the river draws it.
+ * F-181-T17: the Run block's rows: first the queues in parallel, which run now, each with its own run if it has one
+ * (B-479: by the run's `queue`); then each queue set for later, numbered after them as the river draws it.
  */
 export function runRows(settings: RunSettings, now: number): RunRow[] {
   const queues = settings.queues ?? 1;
-  const added = (settings.runs ?? []).filter((r) => r.start === 'now').slice(-queues);
-  const first = queues - added.length;
+  const runs = settings.runs ?? [];
+  const held = heldQueues(runs, queues);
   return [
     {
       start: 'now',
-      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: i < first ? null : added[i - first]! })),
+      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: runs[held.indexOf(i + 1)] ?? null })),
     },
     ...laterRuns(settings, now).map((run, i) => ({
       start: run.start,

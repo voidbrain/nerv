@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-564-T03",
+  "parent": "B-564",
+  "title": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
+  "goal": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first through CodingJobs with the recorder of test/coding-job-event-loop.test.ts: after a job ends, jobBranchCommits (proposePr in src/coding-job-runner.ts and leaveOwnerCheck in src/design-doc-check.ts) and the list of changed files in leaveOwnerCheck still run git synchronously, found by reading on 2026-12-23. They become child processes the event loop does not wait for; the Open PR card and the owner's check stay the same.",
+    "The start guard of B-516-T07 relies on these calls blocking the nervous process between the job's end and its Open PR card. Before they stop blocking, the job keeps the repository until its card exists (or B-516-T08's hold does it); test/queue-start-two-processes.test.ts covers both."
+  ],
+  "dependsOn": [
+    "B-564-T02"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "src/coding-job.ts",
+    "src/design-doc-check.ts",
+    "test/coding-job-event-loop.test.ts",
+    "docs/work/tasks/B-564-T03.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

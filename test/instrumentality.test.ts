@@ -162,6 +162,22 @@ test("through every process: the day's exchanges become a summary and cards for 
     await t.close();
   }
 });
+test('B-585: a fact proposed at night names the outside text its day held', async () => {
+  const t = await setup(['{"reply":"ok"}'], '{"summary":"A greeting.","facts":["The owner says hello"]}');
+  try {
+    const { sortieId } = await t.runtime.chat('hello', 'cli');
+    const store = new Store(join(t.home, 'nerv.sqlite'));
+    try {
+      store.ledger.taintLate(sortieId, 'tool:gmail.read');
+    } finally {
+      store.close();
+    }
+    assert.ok((await t.runtime.consolidate!()).proposed > 0);
+    for (const a of await t.runtime.approvals()) assert.match(a.card.reason, /gmail\.read/);
+  } finally {
+    await t.close();
+  }
+});
 test('Instrumentality runs once a local day at its time, and a failed digest is not retried in a loop', async () => {
   const t = await setup(['{"reply":"ok"}'], 'not json');
   try {

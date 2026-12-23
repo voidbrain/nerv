@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "id": "B-548-T01",
+  "parent": "B-548",
+  "title": "A card's menu keeps a key pressed as Suggest runner's answer arrives",
+  "goal": "A card's menu keeps a key pressed as Suggest runner's answer arrives",
+  "status": "closed",
+  "acceptance": [
+    "A browser test, committed failing first, presses Escape and an arrow at the moment the answer arrives: Escape closes the menu and it stays closed, the arrow's move stays; English and Italian",
+    "The menu still fits the screen at 390 px when the answer makes an item longer",
+    "2026-12-23, closed (closing sweep): #2431 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/work-graph.ts",
+    "test/workshop-card-menu.browser.mjs",
+    "docs/work/records/B-548.md",
+    "docs/work/records/B-548.json",
+    "docs/work/tasks/B-548-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2431,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

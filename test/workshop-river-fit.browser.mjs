@@ -2,7 +2,7 @@
 // Owner 2026-12-13 (~10:00) on the live River: "day-week.. menu does nothing and is pushed down when ↕ Now button
 // appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom.
 // [...] resized windows and resized again: nothing visible." One test per defect, each committed failing first:
-// B-351 the Zoom regroups the pool at every level; B-352 the Zoom (and the Now button) sit on the River's one toolbar
+// B-351 Group by, on the pool's own head (F-238-T09), regroups it at every level; B-352 the Now button sits on the River's one toolbar
 // row; B-353 the queue heads start right under that row; B-354 the river's scroll area ends at the view's bottom, never
 // past the river; B-355 after resizing the window the river is drawn again at its full height. Italian and English, axe
 // clean. In Chrome (run `npm run build` first) on one fixed clock. Neutral invented data.
@@ -76,6 +76,7 @@ async function onRiver(language, work) {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',
+      prs: [],
       trains: [99, 100].map((n) => ({
         repo: 'alpha',
         number: n,
@@ -144,40 +145,46 @@ const box = (sel) =>
   `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height }; })()`;
 const RIVER = '[data-testid="wg-river"]';
 const AREA = `${RIVER} bx-river .bx-rv-scroll`;
-// The Zoom select: the River toolbar's (B-352), in the panel head since F-181-T35.
-const ZOOM = `document.querySelector('[data-testid="rv-zoom"] select')`;
+// F-238-T09: Group by, on the head of the list it regroups.
+const GROUP = (n) => `document.querySelectorAll('${RIVER} bx-river .bx-rv-group button')[${n}]`;
 const HEADS = `[...document.querySelectorAll('${RIVER} bx-river .bx-rv-pool .bx-rv-pool-label')].map((h) => h.textContent.trim().replace(/\\s+/g, ' '))`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`B-351: every Zoom level regroups the river's pool (${language})`, { timeout: 180000 }, async () => {
-    await onRiver(language, async ({ evaluate, until }) => {
-      /** @type {Record<string, string[]>} */
-      const heads = {};
-      for (const level of ['day', 'week', 'month', '3m', '6m', 'all']) {
-        await evaluate(
-          `(() => { const s = ${ZOOM}; s.value = '${level}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+  test(
+    `B-351, F-238-T09: every Group by choice regroups the river's pool (${language})`,
+    { timeout: 180000 },
+    async () => {
+      await onRiver(language, async ({ evaluate, until }) => {
+        /** @type {Record<string, string[]>} */
+        const heads = {};
+        for (const [n, level] of ['day', 'week', 'month', 'all'].entries()) {
+          await evaluate(`${GROUP(n)}.click()`);
+          await until(`${GROUP(n)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          await settle(evaluate);
+          heads[level] = await evaluate(HEADS);
+        }
+        const seen = Object.values(heads).map((h) => JSON.stringify(h));
+        assert.equal(
+          new Set(seen).size,
+          seen.length,
+          `each level groups the pool its own way: ${JSON.stringify(heads)}`,
         );
-        await until(`${ZOOM}.value === '${level}'`, 5000);
-        await settle(evaluate);
-        heads[level] = await evaluate(HEADS);
-      }
-      const seen = Object.values(heads).map((h) => JSON.stringify(h));
-      assert.equal(new Set(seen).size, seen.length, `each level groups the pool its own way: ${JSON.stringify(heads)}`);
-      const week = language === 'it' ? /settimana dal/ : /week of/;
-      assert.ok(
-        heads.week.some((h) => week.test(h)),
-        `Week groups by week: ${JSON.stringify(heads.week)}`,
-      );
-      assert.ok(
-        heads.month.some((h) => /(Dec|dic) 2026/.test(h)),
-        `Month groups by month: ${JSON.stringify(heads.month)}`,
-      );
-      assert.equal(heads.all.length <= 2, true, `All is one group (and later): ${JSON.stringify(heads.all)}`);
-    });
-  });
+        const week = language === 'it' ? /settimana dal/ : /week of/;
+        assert.ok(
+          heads.week.some((h) => week.test(h)),
+          `Week groups by week: ${JSON.stringify(heads.week)}`,
+        );
+        assert.ok(
+          heads.month.some((h) => /(Dec|dic) 2026/.test(h)),
+          `Month groups by month: ${JSON.stringify(heads.month)}`,
+        );
+        assert.equal(heads.all.length <= 2, true, `All is one group (and later): ${JSON.stringify(heads.all)}`);
+      });
+    },
+  );
 
   test(
-    `B-352, B-353: the Zoom and the Now button share the toolbar row, the queue heads under the now line (${language})`,
+    `B-352, B-353: the Now button shares the toolbar row, the queue heads under the now line (${language})`,
     {
       timeout: 180000,
     },
@@ -185,14 +192,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await onRiver(language, async ({ evaluate, until }) => {
         const tools = await evaluate(box(`[data-testid="rv-tools"]`));
         const find = await evaluate(box(`[data-testid="rv-search"]`));
-        const zoom = await evaluate(
-          `(() => { const b = ${ZOOM}.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; })()`,
-        );
-        assert.ok(
-          Math.abs((zoom.top + zoom.bottom) / 2 - (find.top + find.bottom) / 2) < 8,
-          `the Zoom on the Find row: ${JSON.stringify({ zoom, find })}`,
-        );
-        assert.ok(await evaluate(`!!${ZOOM}.closest('[data-testid="rv-tools"]')`), 'the Zoom is in the River toolbar');
         // B-353: the toolbar is one row of 32 px controls; 🧱 Bricks 0.32.0 (F-033-T21, the mock) draws the queue heads
         // right under the now line.
         const heads = await evaluate(box(`${RIVER} bx-river .bx-rv-head`));

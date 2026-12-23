@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-216-T11",
+  "parent": "F-216",
+  "title": "From the job list and page: start a job, ask for changes, try again, stop",
+  "goal": "Act on a coding job where it is read",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: what one can do with a job; what a job did is never edited",
+    "New job asks for the project, the agent and model, a step or a task in words, and goes through the existing coding.start_job approval card; Try again starts the same job again through the same card; Ask for changes and Stop exist (coding.followup_job, coding.stop_job)",
+    "A failing test first across the page and the approval card: nothing starts before the owner's yes; Italian and English; axe; 390 px",
+    "2026-12-22 about 23:28, owner on the pictures: \"coding jobs list / maybe an icon for state/result, a token col too? / code job page example, try again on a complete job is just for example?\" Buttons by state: running: Stop. Failed or stopped: Try again and Ask for changes. Finished with an open PR: Ask for changes. Finished and merged: neither, only the link to the PR",
+    "What NERV allows today, read in the code 2026-12-22: Stop only while running; Ask for changes on every ended job, also a merged one, and only while the job is among the newest 20 since the service started (CodingJobs.followUp); no Try again exists; a stepped job can go on where it stopped (resume), which is not a new try. So this step hides Ask for changes on a merged job, refuses it in the service too, and finds an older job's folder from F-216-T08's row",
+    "2026-12-22 about 23:32, owner: \"buttons what?\" Each button has a short line beside or under it. Try again: \"Starts the same job once more, from the newest main, in a new folder. This one stays in the list.\" Ask for changes: \"You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.\" Drawn in docs/design/F-216/job-page-failed-1440.png",
+    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved with the buttons by state; nothing is deleted"
+  ],
+  "dependsOn": [
+    "F-216-T09",
+    "F-216-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: one form and one new action on existing tools. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

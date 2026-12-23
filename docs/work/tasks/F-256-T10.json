@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2412,
+      "note": "recorded"
+    }
+  ],
+  "id": "F-256-T10",
+  "title": "One approval for several runs of a scheduled coding job: record, card and what ends it",
+  "goal": "One approval for several runs of a scheduled coding job: record, card and what ends it",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first. docs/design/F-256.md, \"One card for several runs\": the card shows repository and address, the full instruction, agent, exact model, effort, every covered time, the number (4 by default, at most 10), the last date (at most 60 days) and the money; a longer instruction, a short model name and values over the limits are refused, each with a test",
+    "The approval is approved only by its own card, unchanged; one test for each thing that ends it: a changed repository, address, instruction, agent, model, effort or time; pause, delete, Stop and a declined card; the last run, last date and money; a takeover and a restored backup. An ended one never becomes live again",
+    "Only a tap in Telegram approves any card that covers scheduled runs (the creating one of a coding schedule, the next ones, \"Ask again\", resuming): the dashboard, the command line and the admin API are refused with a test each, and may reject or change the number, which makes a new card",
+    "A schedule with stepId or steps is refused; the fingerprint is compared with the final arguments, so an owner's note added after the card ends the approval; the card says that files the instruction points to can change",
+    "The approval keeps its base and coordinator epoch: another base or epoch ends it. A file beside the database, outside the backups, holds the approval's ID and used runs: missing, or ahead of a restored older database, it ends the approval. The guide names what remains: a restore of the whole disk",
+    "A used-up approval does not block the next one, with a test on a daily schedule: after its last run the next card is proposed 24 hours ahead and approved while the old one is before its last date; the old one starts no run and covers only its own last run's resume; Stop, pause, delete, a change, a takeover and a restore end it too. The same when the last covered run is still waiting, late or held by a limit: the next card covers later times only, and one time is never covered twice",
+    "It reuses the queue grants' class and steps (src/queue-grants.ts), whose own tests stay unchanged and pass. It starts no job yet"
+  ],
+  "dependsOn": [
+    "F-256-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "concurrency-control",
+    "regression-design"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at 3 h; 4 h the same day after the security review. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  }
+}

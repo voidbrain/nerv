@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { LanguageControl } from '../language-control.ts';
@@ -6,6 +7,8 @@ import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
+import { JobPage } from '../job-page.ts';
+import { TerminalsPanel } from '../terminals-panel.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -13,6 +16,7 @@ import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { feedLabel } from '../../../src/feed-label.ts';
+import { UpdateWatch } from '../update-watch.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
@@ -21,6 +25,8 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
+import { MisatoChat } from '../misato-chat.ts';
+import { WorkshopChat } from '../workshop-chat.ts';
 import { AwayPanel } from '../away-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
@@ -30,6 +36,7 @@ import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
+import { shortId } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
@@ -83,8 +90,11 @@ const ACCENT_KEY = {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
+    JobPage,
+    TerminalsPanel,
     LanguageControl,
     CommsPanel,
+    WorkshopChat,
     AwayPanel,
     HealthPanel,
     NeedsPanel,
@@ -111,8 +121,6 @@ const ACCENT_KEY = {
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
-    '[style]': 'theme.tokens()',
-    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },
@@ -263,7 +271,15 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <nerv-coding-jobs-card />
+        <!-- A page of its own for each job: a link from one to another starts anew. -->
+        @for (id of codingJobs(); track id) {
+          <nerv-job-page [jobId]="id" />
+        } @empty {
+          <nerv-coding-jobs-card />
+          @defer (on immediate) {
+            <nerv-terminals-panel />
+          }
+        }
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -318,6 +334,10 @@ const ACCENT_KEY = {
         </nerv-panel>
       }
     </main>
+    <!-- After the page: a side panel shares the chat's layer, and the later one is on top. -->
+    @if (session.token()) {
+      <nerv-workshop-chat />
+    }
   `,
   styles: `
     :host {
@@ -565,6 +585,9 @@ export class DashboardShell {
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
+  /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
+  private readonly params = toSignal(this.route.paramMap, { requireSync: true });
+  protected readonly codingJobs = computed(() => this.params().getAll('job'));
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
@@ -610,7 +633,10 @@ export class DashboardShell {
       { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
     ];
   });
+  private readonly updates = inject(UpdateWatch);
   protected readonly feedLabel = computed(() => {
+    // F-267-T03: off for its own update, not a lost connection.
+    if (this.updates.off()) return this.t().feedUpdating;
     return feedLabel(this.t(), {
       signedIn: !!this.session.token(),
       mode: this.feed.mode(),
@@ -629,6 +655,17 @@ export class DashboardShell {
   });
 
   constructor() {
+    // F-250-T01: the chat's About line says the page and what is selected on it: here a sortie; the Workshop's step and
+    // the Coding page's job set it themselves.
+    const chat = inject(MisatoChat);
+    chat.item.set('');
+    effect(() => {
+      const t = this.t();
+      chat.page.set(this.workshop ? t.wsBrand : this.coding ? t.codingBrand : this.gauntlet ? t.gaTitle : t.dashBrand);
+      const sortie = this.picked();
+      if (sortie) chat.item.set(shortId(sortie));
+      else if (!this.workshop && !this.coding) chat.item.set('');
+    });
     effect(() => {
       const signedIn = !!this.session.token();
       untracked(() => (signedIn ? this.feed.start() : this.feed.stop()));

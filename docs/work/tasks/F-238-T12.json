@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-238-T12",
+  "parent": "F-238",
+  "title": "A failed train's line names the test that failed, not only its check",
+  "goal": "A failed train's line names the test that failed, not only its check",
+  "status": "implemented",
+  "acceptance": [
+    "The coordinator, 2026-12-22, on the reasons at the River's lines: the check's name first (F-238-T11); the failed test's name from the job's log is a later step, this one",
+    "The name is read once per failed job from its log on GitHub, cleaned and with secrets hidden as the review's finding is, and kept with the train; when the log has none or cannot be read, the check's name stays alone",
+    "Unit tests on invented logs of a unit, a browser and a format job; the River's tip shows '#17 failed: browser 3, <test>' in Italian and English",
+    "2026-12-23, Implemented: src/landing-zone.ts reads the failed job's log once (gh run view --log-failed) and keeps the first failed test with the train, cleaned, its secrets hidden and at most 60 characters so the tip keeps its two lines; a log that cannot be read is asked again with the lists. test/landing-zone.test.ts on invented unit, browser and format logs, test/river-reasons.test.ts, and the tip in test/workshop-river-line-reasons.browser.mjs, en and it. Also tried on six real failed logs of this repository: each gave its test."
+  ],
+  "dependsOn": [
+    "F-238-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2550,
+      "train": 2574,
+      "commit": "2f4df978ace9858626dea3de84abe06adaa2ec33"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2550,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

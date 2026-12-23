@@ -3,12 +3,15 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.9.1",
+  "version": "14.15.0",
   "stacks": [
     "core",
     "angular"
   ],
   "copied": {
+    "tools/passed-tree.mjs": "core/tools/passed-tree.mjs",
+    "docs/agents/verification-groups.md": "core/docs/agents/verification-groups.md",
+    "docs/agents/verification-main.md": "core/docs/agents/verification-main.md",
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
     "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
@@ -497,7 +500,7 @@
           "what": "Icon background, rendered by tools/render-icons.mjs"
         }
       ],
-      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token; icons are re-rendered with node tools/render-icons.mjs."
+      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token, test/old-palette.test.ts that the token is the default theme's and the icons stand on it; icons are re-rendered with node tools/render-icons.mjs."
     },
     {
       "value": "Node flags for every NERV process (--use-system-ca)",
@@ -880,6 +883,7 @@
   },
   "verification": {
     "enabled": true,
+    "level": "groups",
     "workflow": "ci.yml",
     "fullJob": "full-suite",
     "days": 7,
@@ -1083,6 +1087,19 @@
         ]
       },
       {
+        "id": "startup",
+        "paths": [
+          "src/nervous-process.ts",
+          "src/store.ts",
+          "src/model-usage.ts",
+          "test/startup-tables.test.ts"
+        ],
+        "tests": [
+          "test/startup-tables.test.ts",
+          "test/user-text-ids.test.ts"
+        ]
+      },
+      {
         "id": "tests",
         "paths": [
           "test/*.test.ts",
@@ -1109,6 +1126,9 @@
     },
     "repository": "voidbrain/nerv",
     "categoryRequired": true
+  },
+  "worktreeSweep": {
+    "jobsDatabase": "~/.nerv/nerv.sqlite"
   },
   "workUsage": {
     "enabled": true,

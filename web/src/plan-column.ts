@@ -184,6 +184,12 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
     bx-card {
       flex: none;
     }
+    /* 🧱 Bricks' square day takes its width from its height: in this column a day with a night and a session ran into the
+       next one. It keeps to its column. */
+    .rp-cal ::ng-deep .bx-cal-day {
+      box-sizing: border-box;
+      inline-size: 100%;
+    }
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;
@@ -329,6 +335,10 @@ export class PlanColumn {
   private items(g: SlotGroup): string[] {
     return g.steps.map((s) => `${refName(this.repos(), s.id)} · ${s.title}`);
   }
+  private slotTime(g: SlotGroup): { start: string; end: string } {
+    const clock = (at: number) => formatDate(new Date(at).toISOString(), this.language()).time;
+    return { start: clock(g.start), end: clock(g.start + slotFill(g).of * 3_600_000) };
+  }
   protected readonly calSessions = computed<CalendarSession[]>(() =>
     this.groups().flatMap((g) =>
       g.kind === 'session'
@@ -336,6 +346,7 @@ export class PlanColumn {
             {
               id: g.id,
               date: g.day,
+              time: this.slotTime(g),
               label: `${this.t().gpSession} · ${this.t().gpMinutes.replace('{n}', String(g.minutes))}`,
               items: this.items(g),
               state: this.stateOf(g),
@@ -351,6 +362,7 @@ export class PlanColumn {
             {
               id: g.id,
               date: g.day,
+              time: this.slotTime(g),
               items: this.items(g),
               hours: g.hours,
               model: g.model,
@@ -373,11 +385,10 @@ export class PlanColumn {
   private slotView(g: SlotGroup, withDay: boolean) {
     const t = this.t();
     const lang = this.language();
-    const at = formatDate(new Date(g.start).toISOString(), lang);
+    const { start, end } = this.slotTime(g);
     const fill = slotFill(g);
-    const end = formatDate(new Date(g.start + fill.of * 3_600_000).toISOString(), lang).time;
     const kind = g.kind === 'session' ? t.gpSession : t.gpNight;
-    const title = withDay ? `${kind} ${dayLabel(g.day, lang)} ${at.time}` : `${kind} ${at.time}–${end}`;
+    const title = withDay ? `${kind} ${dayLabel(g.day, lang)} ${start}` : `${kind} ${start}–${end}`;
     const state = this.stateOf(g) === 'kept' ? t.rpKept : t.rpPlannedSlot;
     const length =
       g.kind === 'session'

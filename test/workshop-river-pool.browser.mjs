@@ -128,7 +128,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(chips[0][1], /🧑/, 'the owner step is marked');
           assert.match(chips[0][1], new RegExp(w.owner), 'and says so in words');
-          // F-181-T29: the River opens with its dependency lines on (side rails); one ends at the chip.
+          // F-238-T08: the chip looked at shows its line. Changed with F-238-T11 (was: with the switch on): the switch
+          // draws the batches' lines, a pool step's only with its card (🧱 Bricks B-106-T01).
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          await evaluate(`${pool}.querySelector('[data-pool-step="Alpha:F-001-T03"]').focus()`);
           await until(`${q('[data-testid="wg-river"]')}.querySelectorAll('bx-river .bx-wg-line').length > 0`, 5000);
           const lines = await evaluate(
             `[...${q('[data-testid="wg-river"]')}.querySelectorAll('bx-river .bx-wg-line')].map((g) => g.dataset.line)`,

@@ -6,10 +6,10 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
@@ -25,6 +25,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -93,6 +94,12 @@ function setup(
     coverBatch?: (store: Store, p: Parameters<Store['queueCoverBatch']>[0]) => Promise<{ approvalId: string }>;
     /** B-476-T01: the fake agent makes these commits, in order, each writing its files (path -> content). */
     agentCommits?: Record<string, string>[];
+    /** B-551-T01: the fake agent then marks its own step so in the queue, as nerv queue N done or skip does. */
+    agentMarks?: { step: string; state: 'done' | 'skipped'; note: string };
+    /** B-582: the fake agent writes a file, commits nothing and ends so, by the number of its run (from 1). */
+    agentStops?: (run: number) => CodingJobAgentOutput | undefined;
+    /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
+    actFails?: (call: number, tool: string) => { error: Error; made?: true } | undefined;
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -123,6 +130,11 @@ function setup(
     runnerFor: () => async (worktree, prompt) => {
       agents.push(prompt);
       if (hold) await hold;
+      const stop = options.agentStops?.(agents.length);
+      if (stop) {
+        writeFileSync(join(worktree, 'half.txt'), 'half\n');
+        return stop;
+      }
       if (options.agentCommits) {
         for (const files of options.agentCommits) {
           for (const [file, content] of Object.entries(files)) {
@@ -131,6 +143,10 @@ function setup(
           }
           git(worktree, 'add', '.');
           git(worktree, 'commit', '-qm', `step ${agents.length}: ${Object.keys(files).join(', ')}`);
+        }
+        if (options.agentMarks) {
+          const { step, ...mark } = options.agentMarks;
+          store.queues().progress(1, step, mark);
         }
         return ok;
       }
@@ -184,13 +200,17 @@ function setup(
       // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
       act: async (action) => {
         requests.push({ tool: action.tool, request: action.request });
+        const fail = options.actFails?.(requests.length, action.tool);
+        if (fail && !fail.made) throw fail.error;
         const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
         const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
+        if (fail) throw fail.error;
         return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
       },
       // The nervous RPCs, called in-process here.
       startStep: async (p) => store.queueStartStep(p),
       stopJob: async (q) => store.queueStopJob(q),
+      cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
       coverBatch: options.coverBatch ? (p) => options.coverBatch!(store, p) : async (p) => store.queueCoverBatch(p),
       now: () => clock ?? new Date(),
       quietEnd: () => quietEnd,
@@ -971,6 +991,18 @@ describe(
       assert.equal(told(), 0, 'nothing more to tell the owner');
     });
 
+    it('B-576: after that the old card never says that nothing ran', async () => {
+      const h = setup();
+      const { restarted, opened, push } = await crashBeforePush(h);
+      restarted.resumeGrantPushes();
+      assert.equal(opened.length, 1);
+      assert.throws(() => restarted.decide(push.approvalId!, 'approve', 'dashboard'), {
+        message:
+          /^NERV did nothing with this answer: your approval of coding\.push_pr had been withdrawn\. .* newer ones for the same work\.$/,
+      });
+      assert.equal(opened.length, 1);
+    });
+
     it('review 3: a Stop from another connection between the resume check and its approval pushes nothing', async () => {
       const h = setup();
       const { restarted, opened, told } = await crashBeforePush(h);
@@ -1035,6 +1067,29 @@ describe(
       );
     });
 
+    it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) => {
+        if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
+          throw new Error('disk I/O error');
+        return decide(id, d, source);
+      }) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      h.store.decide = decide;
+      assert.match(h.notices()[0]!.summary!, /disk I\/O error/, 'the owner reads why');
+      const held = () => [...waitingJobCards(h.store.db, new Date()).keys()];
+      assert.equal(held().length, 1, 'its approval still stands, so no second job starts the step');
+      h.store.resumeGrantPushes();
+      h.store.resumeGrantPushes();
+      assert.equal(h.opened.length, 1, 'the restart opens the PR once');
+      assert.deepEqual(held(), []);
+    });
+
     it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -1061,6 +1116,42 @@ describe(
         /^Coding job f-001-t01-.* completed: agent reports success.*Its PR under a queue grant did not open/,
       );
     });
+
+    it(
+      'B-516-T02: a covered push whose step another PR did opens nothing, and the job line names that PR',
+      {
+        skip: process.platform === 'win32',
+      },
+      async () => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        approveAllow(h);
+        const bin = join(dirname(h.dbPath), 'other-pr-bin');
+        mkdirSync(bin);
+        const other = [
+          { number: 645, title: 'F-001-T01: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+        ];
+        writeFileSync(
+          join(bin, 'gh'),
+          `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(JSON.stringify(other))});\n`,
+        );
+        chmodSync(join(bin, 'gh'), 0o755);
+        const path = process.env.PATH;
+        process.env.PATH = bin + delimiter + path;
+        try {
+          await h.supervisor.tick();
+          await h.settled();
+        } finally {
+          process.env.PATH = path;
+        }
+        assert.equal(h.opened.length, 0, 'no PR opened');
+        const [notice] = h.notices();
+        assert.equal(notice!.outcome, 'failed');
+        assert.match(notice!.summary!, /PR #645/);
+        assert.doesNotMatch(notice!.summary!, /from the job view/, 'opening it again would be refused too');
+      },
+    );
 
     it('B-450 review: a restart during the push still writes the job line, with the PR it opens on resume', async () => {
       const h = setup();
@@ -1339,14 +1430,21 @@ describe(
 
     it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
       assert.throws(
-        () => parseNightCard({ queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until }] }),
+        () =>
+          parseNightCard({
+            queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until, grant: 'invented' }],
+          }),
         /opencode-local/,
       );
-      const it = nightRequest({ queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until }] }, 'it', {
-        now: new Date(),
-        timeZone: 'Europe/Rome',
-        own: [3],
-      });
+      const it = nightRequest(
+        { queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until, grant: 'invented' }] },
+        'it',
+        {
+          now: new Date(),
+          timeZone: 'Europe/Rome',
+          own: [3],
+        },
+      );
       assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
       assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
@@ -1382,7 +1480,7 @@ describe(
     // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
     // limited to fewer repositories names only those.
     it('the standing queue card names the repositories it covers, in English and Italian', () => {
-      const card = { queue: 1, runner: 'claude' as const, model: 'default' };
+      const card = { queue: 1, runner: 'claude' as const, model: 'default', grant: 'invented' };
       const now = new Date();
       assert.match(
         allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),
@@ -1644,3 +1742,363 @@ describe(
     });
   },
 );
+
+// B-551-T01: a queue job on a 'Failing test first' step that commits the failing test and no fix (gauntlet-protocol#253)
+// ended completed, its PR opened and its step stayed done.
+describe(
+  'B-551-T01 a Failing test first step: a job without the fix does not count as completed',
+  { skip: process.platform === 'win32' },
+  () => {
+    const B1 = 'alpha:B-001-T01';
+    const task = (resources: string[]) => ({
+      'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Failing test first: invented bug', resources }),
+    });
+    const later = { step: B1, state: 'done' as const, note: 'Only the test: the fix belongs to a later step' };
+    const run = async (options: Parameters<typeof setup>[0]) => {
+      const h = setup({ nodes: [node(B1)], baseFiles: task(['AGENTS.md']), ...options });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the step started');
+      return h;
+    };
+    const job = (h: ReturnType<typeof setup>) => h.queues.grants.jobs(1, 1)[0]!;
+    const step = (h: ReturnType<typeof setup>) => h.queues.current(1)!.steps[0]!;
+
+    it('only the test, marked done by the job itself: no PR, the step is open again, one retry, then Stuck', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'fails\n', 'docs/work/records/B-001.md': 'the fix comes later\n' }],
+        agentMarks: later,
+      });
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(h.of('coding.push_pr').length, 0, 'no Open PR card and no push');
+      assert.equal(job(h).state, 'failed');
+      assert.equal(job(h).cause, 'fix-missing');
+      assert.match(job(h).reason ?? '', /only the failing test, the fix is missing/);
+      assert.equal(step(h).state, 'open', 'the step the job marked done is open again');
+      assert.equal(step(h).note, null, "the job's own note is gone with its mark");
+      assert.equal(h.notices().find((n) => n.jobId === job(h).jobId)?.outcome, 'failed');
+
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'the step ran again');
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'nothing retries in a loop');
+      const st = h.supervisor.status().find((s) => s.queue === 1)!;
+      assert.equal(st.state, 'stuck');
+      assert.match(st.wait ?? '', /only the failing test, the fix is missing/);
+      assert.equal(step(h).state, 'open');
+      assert.equal(h.opened.length, 0, 'still no PR');
+    });
+
+    it('test and source in one commit, marked done by the job: the step is open again too (B-476-T01)', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'fails\n', 'src/invented.ts': 'fix\n' }],
+        agentMarks: later,
+      });
+      assert.equal(job(h).cause, 'test-first');
+      assert.equal(step(h).state, 'open');
+    });
+
+    it('a step the job skipped with its reason stays skipped', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'passes\n' }],
+        agentMarks: { step: B1, state: 'skipped', note: 'Already fixed on main' },
+      });
+      assert.equal(step(h).state, 'skipped');
+      assert.equal(step(h).note, 'Already fixed on main');
+    });
+
+    it('a changelog entry beside the test is not the fix', async () => {
+      for (const entry of ['changelog/unreleased/B-001.md', 'CHANGELOG.md']) {
+        const h = await run({
+          agentCommits: [{ 'test/invented.test.ts': 'fails\n', [entry]: 'fixed\n' }],
+          agentMarks: later,
+        });
+        assert.equal(job(h).cause, 'fix-missing', entry);
+        assert.equal(h.opened.length, 0, entry);
+      }
+    });
+
+    const opens = async (options: Parameters<typeof setup>[0]) => {
+      const h = await run({ agentMarks: { ...later, note: 'Done' }, ...options });
+      assert.equal(job(h).cause, null, 'not sent back');
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.equal(step(h).state, 'done');
+    };
+
+    it('a step whose resources are only tests and records is complete with the test alone', async () => {
+      await opens({
+        baseFiles: task(['test/invented.test.ts', 'docs/work/records/B-001.md', 'generated:backlog-views']),
+        agentCommits: [{ 'test/invented.test.ts': 'steady\n' }],
+      });
+    });
+
+    it('a job that changes only records is not refused', async () => {
+      await opens({ agentCommits: [{ 'docs/work/records/B-001.md': 'measured\n' }] });
+    });
+
+    it('a fix in a guide or a script counts as the fix', async () => {
+      for (const fix of ['docs/guides/invented.md', 'tools/invented.mjs'])
+        await opens({ agentCommits: [{ 'test/invented.test.ts': 'fails\n' }, { [fix]: 'fix\n' }] });
+    });
+  },
+);
+
+// B-581 (live 2026-12-23): a card proposed while the nervous process was busy was refused until a save, so three queues
+// stood still for a night. A full process queue sent nothing and a late answer leaves the outcome unknown: neither is a
+// refusal.
+describe(
+  'B-581 a queue whose card meets a busy NERV asks again by itself',
+  { skip: process.platform === 'win32' },
+  () => {
+    const full = () => new RpcFault(-32004, 'Process queue is full.');
+    const late = () => new RpcFault(-32001, 'nervous actions.run timed out after 5000 ms; outcome may be unknown.');
+
+    for (const [name, error] of [
+      ['a full process queue', full],
+      ['a late answer', late],
+    ] as const)
+      it(`${name}: the queue card is asked again on the next pass, with no save`, async () => {
+        const h = setup({ actFails: (call) => (call === 1 ? { error: error() } : undefined) });
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        assert.equal(h.pending().length, 0);
+        assert.notEqual(h.queues.grants.standing(1)?.state, 'refused', 'a busy NERV refuses nothing');
+        assert.match(h.supervisor.status()[0]!.wait ?? '', /Tried again on the next pass/);
+        await h.supervisor.tick();
+        approveAllow(h);
+        await h.supervisor.tick();
+        await h.settled();
+        assert.equal(h.agents.length, 1, 'the step started');
+      });
+
+    it('a queue card made after all, its answer late: one card waits, and it approves the queue', async () => {
+      const h = setup({ actFails: (call) => (call === 1 ? { error: late(), made: true } : undefined) });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.pending().length, 1, 'one card waits');
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1);
+    });
+
+    it("a batch's own card made after all, its answer late: the same card waits, no second one", async () => {
+      const h = setup({
+        runner: { runner: 'opencode-local', model: 'default' },
+        actFails: (call) => (call === 1 ? { error: late(), made: true } : undefined),
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.start_batch').length, 1, 'one card');
+      const card = h.pending()[0]!;
+      const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
+      assert.equal(out.error, undefined, 'it approves the batch');
+    });
+
+    it("a full process queue: a batch's own card is asked again on the next pass", async () => {
+      const h = setup({
+        runner: { runner: 'opencode-local', model: 'default' },
+        actFails: (call) => (call === 1 ? { error: full() } : undefined),
+      });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.pending().filter((r) => r.tool === 'queue.start_batch').length, 1);
+    });
+
+    it('the night card is asked again on the next pass', async () => {
+      const h = setup({ actFails: (call) => (call === 1 ? { error: full() } : undefined) });
+      h.queues.freeze(1, [A1]);
+      const now = new Date('2026-12-20T23:00:00.000Z');
+      h.setClock(now);
+      h.setQuietEnd(new Date('2026-12-21T07:00:00.000Z'), new Date('2026-12-20T22:00:00.000Z'));
+      await h.supervisor.tick();
+      // The same pass then asks with the queue's own card, as for any queue with no grant; either card lets it work.
+      await h.supervisor.tick();
+      assert.equal(h.pending().length, 1, 'one card waits');
+    });
+
+    it('any other answer still refuses until a save', async () => {
+      const h = setup({ actFails: () => ({ error: new Error('the gate answered reject') }) });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.requests.length, 1);
+      assert.equal(h.queues.grants.standing(1)?.state, 'refused');
+    });
+  },
+);
+
+// B-582: a job stopped by its own use limit is no crash and no finished job: its work stays on its branch, its step is
+// left out with the reason, and the queue goes on.
+describe('B-582 a job that reaches its use limit', { skip: process.platform === 'win32' }, () => {
+  const limited: CodingJobAgentOutput = {
+    testPassed: false,
+    testSummary: 'Stopped: it reached its limit of $3.00 (used $3.01).',
+    tokens: 20429,
+    costUsd: 3.01,
+    reachedLimit: true,
+  };
+  for (const language of ['en', 'it'] as const)
+    it(`keeps its work, is not started again, and the queue takes the next step (${language})`, async () => {
+      const h = setup({ language, agentStops: (run) => (run === 1 ? limited : undefined) });
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const first = h.queues.grants.jobs(1, 1)[0]!;
+      assert.equal(first.state, 'failed');
+      assert.equal(first.cause, 'use-limit');
+      assert.match(git(h.repo, 'log', '-1', '--format=%s', `coding/${first.jobId}`), /^WIP: job reached its limit/);
+      assert.equal(git(h.repo, 'show', `coding/${first.jobId}:half.txt`), 'half\n');
+      assert.equal(h.opened.length, 0, 'half work opens no PR');
+      const line = h.store.inboxPage(0, 20).items.find((i) => i.message.includes(first.jobId))!.message;
+      assert.match(line, /20429 tokens, \$3\.01\. Stopped: it reached its limit/);
+
+      for (let i = 0; i < 4; i++) {
+        await h.supervisor.tick();
+        await h.settled();
+      }
+      const steps = h.queues.grants.jobs(1, 1).map((j) => j.step);
+      assert.deepEqual(steps, [A1, A2], 'each step started once');
+      const a1 = h.queues.current(1, 1)!.steps.find((s) => s.step === A1)!;
+      assert.equal(a1.state, 'skipped');
+      assert.match(
+        a1.note ?? '',
+        language === 'en' ? /^Stopped: it reached its limit/ : /^Fermato: ha raggiunto il suo limite/,
+      );
+      assert.ok(a1.note!.includes(`coding/${first.jobId}`), 'the note names the branch');
+      assert.equal(h.opened.length, 1, 'the next step opened its PR');
+    });
+
+  // Review of #2511: only the pass after the job's end wrote the skip, from that round's jobs, so a new round of the
+  // batch before it spent the whole limit again.
+  for (const cut of ['pause', 'restart'] as const)
+    it(`is not started again after a ${cut} before the next pass`, async () => {
+      const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const release = h.hold();
+      await h.supervisor.tick();
+      await h.started(1);
+      if (cut === 'pause') await h.supervisor.control(1, 'pause');
+      release();
+      await h.settled();
+      if (cut === 'restart') h.queues.grants.recover();
+      else {
+        await h.supervisor.control(1, 'resume');
+        await h.supervisor.tick();
+        approveAllow(h);
+      }
+      for (let i = 0; i < 4; i++) {
+        await h.supervisor.tick();
+        await h.settled();
+      }
+      const steps = h.queues.grants.jobs(1, 1).map((j) => j.step);
+      assert.deepEqual(steps, [A1, A2], 'each step started once');
+      assert.equal(h.queues.current(1, 1)!.steps.find((s) => s.step === A1)!.state, 'skipped');
+    });
+
+  it('starts again when its step is opened again', async () => {
+    const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    await h.supervisor.tick();
+    await h.settled();
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1, 1)!.steps[0]!.state, 'skipped');
+    await new Promise((r) => setTimeout(r, 5));
+    h.store.db.prepare("UPDATE queue_steps SET state = 'open', updated = ?").run(new Date().toISOString());
+    h.store.db.prepare("UPDATE queue_grants SET state = 'interrupted'").run();
+    await h.supervisor.tick();
+    await h.settled();
+    assert.equal(h.agents.length, 2);
+  });
+});
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run.
+describe('B-479 a queue count change asks only for the queue it adds', { skip: process.platform === 'win32' }, () => {
+  it('two approved queues keep their approval when a third is added and removed again', async () => {
+    const h = setup();
+    const s = h.store.forecastSettings();
+    s.save({
+      queues: 2,
+      runs: [
+        { runner: 'claude', model: 'default', start: 'now' },
+        { runner: 'codex', model: 'default', start: 'now' },
+      ],
+    });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    h.hold();
+    await h.supervisor.tick();
+    for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+    const grants = () =>
+      h.store.db
+        .prepare("SELECT queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+        .all()
+        .map((g) => ({ ...g }));
+    const both = [
+      { queue: 1, runner: 'claude' },
+      { queue: 2, runner: 'codex' },
+    ];
+    assert.deepEqual(grants(), both);
+    const cards = h.of('queue.allow').length;
+
+    for (const queues of [3, 2]) {
+      s.save({ ...s.get(), queues });
+      await h.supervisor.settingsSaved(false);
+      await h.supervisor.tick();
+      assert.deepEqual(grants(), both, `with ${queues} queues both approvals hold`);
+      assert.equal(h.of('queue.allow').length, cards, `with ${queues} queues nothing is asked again`);
+    }
+  });
+
+  it('an added queue with a batch is the only one asked for; the count lowered again ends its approval alone', async () => {
+    const h = setup();
+    const s = h.store.forecastSettings();
+    // As an older NERV saved them: no run names its queue.
+    const run = (runner: string) => ({ runner, model: 'default', start: 'now' });
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    for (const [i, step] of [A1, A2, A3].entries()) h.queues.freeze(i + 1, [step]);
+    h.hold();
+    const pass = async () => {
+      await h.supervisor.settingsSaved(false);
+      await h.supervisor.tick();
+      for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
+        h.store.decide(card.approvalId, 'approve', 'telegram');
+    };
+    const approved = () =>
+      h.store.db
+        .prepare("SELECT queue, runner FROM queue_standing WHERE state = 'approved' ORDER BY queue")
+        .all()
+        .map((g) => `${g.queue} ${g.runner}`);
+    await pass();
+    assert.deepEqual(approved(), ['1 claude', '2 codex']);
+    const cards = h.of('queue.allow').length;
+
+    s.save({ ...s.get(), queues: 3 });
+    await pass();
+    assert.equal(h.of('queue.allow').length, cards + 1, 'one card, for the added queue');
+    assert.deepEqual(approved(), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+
+    s.save({ ...s.get(), queues: 2 });
+    await pass();
+    assert.deepEqual(approved(), ['1 claude', '2 codex']);
+    assert.equal(h.of('queue.allow').length, cards + 1, 'nothing is asked again');
+  });
+});

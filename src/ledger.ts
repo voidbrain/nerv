@@ -22,7 +22,9 @@ import {
   type Trust,
   type Verdict,
 } from './policy.ts';
+import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
+import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
@@ -61,6 +63,12 @@ export interface Proposal {
   approvalTtlMs?: number;
   /** B-447-T01: why this card asks although a standing approval might cover it; set only by NERV's own callers. */
   askReason?: string;
+  /** F-257-T01: the owner decides this one on a card, even where the gate would grant it; set only by NERV's own callers. */
+  alwaysAsk?: true;
+  /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
+  votesOnly?: true;
+  /** F-193-T13: called right before a granted executor runs; a throw stops it. In-process only. */
+  beforeRun?: () => void;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -81,10 +89,18 @@ export interface Card {
   sync: Ballot['sync'];
   verdicts: Verdict[];
   reason: string;
+  /** B-585: the reason's first sentence, when text from outside is in the request: for one message of several cards. */
+  outside?: string;
   expires: string;
+  /** F-249-T03: its end is fixed by the job that asked (a worker's lease): the night does not move it. */
+  fixedEnd?: true;
+  /** F-249-T03: held in quiet hours: the owner is not asked before this. */
+  heldUntil?: string;
 }
 export interface Approval {
   notify?: false;
+  /** F-249-T03: the conversation whose request it comes from, and when that was. */
+  asked?: { conversation: string; at: string };
   id: string;
   card: Card;
   expires: string;
@@ -103,6 +119,10 @@ export interface SortieSummary {
   patterns: string[];
   why: string;
   question?: { text: string; expires: string };
+  /** F-249-T04: open, and nothing of it runs or can start before the morning: it only waits for held cards. */
+  resting?: true;
+  /** F-249-T04: open or closed, an action of it ended without a known outcome in the last hour. */
+  unsettled?: true;
 }
 export interface ActionDetail {
   id: string;
@@ -151,10 +171,16 @@ export class Ledger {
   readonly approvalTtlMs: number;
   /** F-223-T03: set by the Store; without it no proposal is ever covered by a lane. */
   laneCover?: LaneCoverHook;
+  /** F-249-T05: set by the Store; throws when the tool may not start, so a card that is approved then keeps waiting. */
+  mayStart?: (tool: string) => void;
   /** Granted MCP tools (F-021), refreshed from config by the scheduler before each preview and action. */
   private external = new Map<string, Tool>();
   setExternal(tools: Tool[]): void {
     this.external = new Map(tools.map((t) => [t.name, t]));
+  }
+  /** A built-in tool or a granted MCP tool of this base. */
+  knows(tool: string): boolean {
+    return this.tools.has(tool) || this.external.has(tool);
   }
   isExternal(tool: string): boolean {
     return this.external.has(tool) && !this.tools.has(tool);
@@ -200,6 +226,7 @@ export class Ledger {
     return transaction(this.db, work);
   }
   private issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string {
+    this.mayStart?.(tool);
     const id = randomUUID();
     this.db
       .prepare('INSERT INTO grants VALUES(?,?,?,?,?,NULL,NULL)')
@@ -229,6 +256,10 @@ export class Ledger {
       this.event(id, null, 'sortie.opened', { source, title: title.trim(), trust }, now);
       return id;
     });
+  }
+  /** F-257-T01: links a new sortie to the failed one it re-sends. */
+  retried(sortieId: string, link: EventPayloads['sortie.retried'], now = new Date()): void {
+    this.event(sortieId, null, 'sortie.retried', link, now);
   }
   /** Scheduler-owned proactive limits are frozen at admission, outside planner arguments. */
   openProactive(
@@ -272,6 +303,15 @@ export class Ledger {
       if (trust === 'tainted') this.db.prepare("UPDATE sorties SET trust='tainted' WHERE id=?").run(sortieId);
       this.event(sortieId, null, 'context.intake', { source, trust }, now);
     });
+  }
+  /** The same source again adds no event: for a check that runs at every turn. */
+  intakeOnce(sortieId: string, source: string, trust: Trust): void {
+    const known = this.db
+      .prepare(
+        "SELECT 1 FROM events WHERE sortie_id=? AND kind='context.intake' AND json_extract(payload,'$.source')=? AND json_extract(payload,'$.trust')=?",
+      )
+      .get(sortieId, source, trust);
+    if (!known) this.intake(sortieId, source, trust);
   }
   /**
    * F-021-T04: outside content that reached a sortie after it may have closed (another base's MCP result): the sortie is
@@ -322,6 +362,109 @@ export class Ledger {
     };
     return tainted.length && tainted.every((e) => recalledOnly(e.source)) ? 'trusted' : 'tainted';
   }
+  /**
+   * B-585: the sources of text from outside in this request, followed through the conversation and the pieces it builds
+   * on; empty when there is none. Stricter than `trust`, which the owner's own data taints too (cloud privacy), so his
+   * everyday changes need no card. Text from a server he marked as his (`nerv tools mine`) counts as his own.
+   * Anything unknown counts as outside. `action`: the one being proposed, for a request that is sent again.
+   */
+  outsideText(sortieId: string, action?: Pick<Proposal, 'tool' | 'args'>, before = Number.MAX_SAFE_INTEGER): string[] {
+    const found = new Set<string>();
+    const seen = new Set<string>();
+    const queue = [sortieId];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const events = this.db
+        .prepare(
+          "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') AND sequence<? ORDER BY sequence",
+        )
+        .all(id, id === sortieId ? before : Number.MAX_SAFE_INTEGER) as { kind: string; payload: string }[];
+      if (!events.length) found.add('an unknown request');
+      for (const e of events) {
+        const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
+        if (trust !== 'tainted') continue;
+        if (e.kind === 'sortie.opened') {
+          const first = this.sentAgain(id, id === sortieId ? action : undefined);
+          const names = first ? this.outsideText(first.of, action, first.before) : [`a request from ${source}`];
+          for (const name of names) found.add(name);
+        }
+        if (e.kind === 'sortie.opened' || OWN_DATA.test(source)) continue;
+        else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.mine) continue;
+        else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
+        else this.sourcesOf(id, source.replace(/^(tool|mcp):/, ''), found, queue);
+      }
+    }
+    return [...found];
+  }
+  /**
+   * The failed request this one sends again (F-257-T01). For the very same action with the same values it counts up to
+   * where that was proposed: what came later, such as the action's own error, cannot be in it. Anything else may have
+   * been written after reading that error, so then the whole request counts.
+   */
+  private sentAgain(sortieId: string, action?: Pick<Proposal, 'tool' | 'args'>) {
+    const link = this.db
+      .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='sortie.retried'")
+      .get(sortieId) as { payload: string } | undefined;
+    if (!link) return undefined;
+    const { of } = JSON.parse(link.payload) as EventPayloads['sortie.retried'];
+    const failed = this.db
+      .prepare(
+        `SELECT x.tool,x.args,(SELECT min(sequence) FROM events WHERE action_id=x.id AND kind='ballot') AS proposed
+         FROM events e JOIN actions x ON x.id=e.action_id
+         WHERE e.sortie_id=? AND e.kind IN ('action.done','action.failed') ORDER BY e.sequence DESC LIMIT 1`,
+      )
+      .get(of) as { tool: string; args: string; proposed: number } | undefined;
+    const same =
+      failed &&
+      action?.tool === failed.tool &&
+      argsHash(action.args) === argsHash(JSON.parse(failed.args) as Record<string, unknown>);
+    return { of, before: same ? failed.proposed : undefined };
+  }
+  /** What a tool's results in this request hold: the mails or page, the requests its documents came from, or its name. */
+  private sourcesOf(sortieId: string, tool: string, found: Set<string>, queue: string[]): void {
+    const rows = this.db
+      .prepare(
+        "SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' AND json_extract(payload,'$.tool')=? ORDER BY sequence",
+      )
+      .all(sortieId, tool) as { payload: string }[];
+    const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
+    const documents = results
+      .flatMap((r) => DOCUMENTS_IN[tool]?.(r) ?? [])
+      .flatMap((id) => (id && this.savedDocument(id)) || [])
+      .filter((d) => d.requests.length || d.unknown);
+    // A request it was saved or edited in may be this one: the queue visits each once.
+    for (const d of documents) {
+      queue.push(...d.requests);
+      if (d.unknown) found.add(`saved document "${oneLine(d.title)}"`);
+    }
+    if (documents.length) return;
+    const named = results.flatMap(namedSources);
+    for (const name of named.length ? named : [tool]) found.add(name);
+  }
+  /**
+   * A saved document and every request that wrote into it: the untrusted one it is marked with, and each whose edit was
+   * let through (its grant was used), so that no later edit can hide an earlier source. `unknown`: marked with none.
+   */
+  private savedDocument(id: string) {
+    const d = this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
+      { title: string; tainted: number; sortie_id: string | null } | undefined;
+    if (!d) return undefined;
+    const edits = this.db
+      .prepare(
+        "SELECT DISTINCT a.sortie_id FROM actions a JOIN grants g ON g.action_id=a.id WHERE a.tool='docs.edit' AND g.used IS NOT NULL AND json_extract(a.args,'$.id')=?",
+      )
+      .all(id) as { sortie_id: string }[];
+    const requests = edits.map((e) => e.sortie_id);
+    if (d.tainted && d.sortie_id) requests.push(d.sortie_id);
+    return { title: d.title, tainted: d.tainted === 1, requests, unknown: d.tainted === 1 && !d.sortie_id };
+  }
+  /** B-585: whether a saved document holds text from outside, only the owner's private data, or neither. */
+  documentText(id: string): 'outside' | 'own' | 'trusted' {
+    const d = this.savedDocument(id);
+    if (d?.unknown || d?.requests.some((r) => this.outsideText(r).length)) return 'outside';
+    return d?.tainted ? 'own' : 'trusted';
+  }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {
     if (
@@ -344,11 +487,17 @@ export class Ledger {
         .get(sortieId) as { stage: Stage; max_actions: number } | undefined;
       const stages: Stage[] = ['prototype', 'test', 'production'];
       const stage = controls && stages.indexOf(controls.stage) < stages.indexOf(p.stage) ? controls.stage : p.stage;
+      const outside = this.outsideText(sortieId, p);
+      // A question put to a tool that can also write (fleet.chat, batteries.chat) is reading, which stays free.
+      const asks = outside.length > 0 && !changesNothing(p.tool, p.args);
+      // What the owner approves counts as his own afterwards: nothing may be in it that no card can show.
+      if (asks && this.tools.get(p.tool)?.effect === 'write-local') p = { ...p, args: visible(p.args) };
       const result = ballot(
         {
           tool: p.tool,
           args: p.args,
           trust: this.gateTrust(sortieId),
+          ...(asks ? { outside: true } : {}),
           stage,
           cost: p.cost ?? 0,
           ...(controls ? { proactive: true } : {}),
@@ -391,12 +540,19 @@ export class Ledger {
           p = { ...p, args };
         }
       }
-      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      if (p.alwaysAsk && result.outcome === 'grant')
+        Object.assign(result, { outcome: 'approval', reason: 'The owner decides.' });
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {
           outcome: 'approval',
-          reason: `Reject limit reached (${result.reason}); the owner decides.`,
+          reason: p.votesOnly
+            ? 'Reject limit reached; the owner decides.'
+            : `Reject limit reached (${result.reason}); the owner decides.`,
         });
+      if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      // B-585: on every card of such a request, first: also the ones that asked before.
+      const source = outside.length && result.outcome === 'approval' ? outsideSentence(outside) : undefined;
+      if (source) result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')
@@ -418,11 +574,13 @@ export class Ledger {
         effect: result.effect,
         pattern: result.pattern,
         sync: result.sync,
-        verdicts: result.verdicts,
+        verdicts: p.votesOnly ? result.verdicts.map((v) => ({ ...v, reason: '' })) : result.verdicts,
         reason: result.reason,
+        ...(source ? { outside: source } : {}),
         expires: new Date(
           Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
         ).toISOString(),
+        ...(approvalUntil === undefined ? {} : { fixedEnd: true as const }),
       };
       this.db
         .prepare('INSERT INTO approvals VALUES(?,?,?,?,NULL,NULL,NULL)')
@@ -471,7 +629,7 @@ export class Ledger {
         actionId: row.id,
         tool: row.tool,
         args: JSON.parse(row.args) as Record<string, unknown>,
-        used: row.used !== null,
+        used: row.used !== null || this.approvals.waits(row.id),
       }
     );
   }
@@ -479,6 +637,9 @@ export class Ledger {
   note<
     K extends
       | 'misato.request'
+      | 'piece.opened'
+      | 'piece.handoff'
+      | 'piece.refused'
       | 'misato.context.error'
       | 'misato.step'
       | 'misato.waiting'
@@ -488,7 +649,8 @@ export class Ledger {
       | 'skill.refused'
       | 'kaji.forwarded'
       | 'kaji.answered'
-      | 'misato.print-route',
+      | 'misato.print-route'
+      | 'terminal.closed',
   >(sortieId: string, kind: K, payload: EventPayloads[K], now = new Date()): void {
     this.tx(() => this.event(sortieId, null, kind, payload, now));
   }
@@ -570,7 +732,7 @@ export class Ledger {
   private exchange(
     sortieId: string,
     requestPayload: string,
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean } {
     const reply = this.db
       .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1")
       .get(sortieId) as { payload: string } | undefined;
@@ -582,10 +744,12 @@ export class Ledger {
       const p = JSON.parse(e.payload) as { tool: string; result: unknown };
       return `${p.tool} → ${JSON.stringify(p.result).slice(0, 300)}`;
     });
+    const { text, about } = JSON.parse(requestPayload) as { text: string; about?: string };
     return {
       source: sortieId,
       tainted: this.trust(sortieId) === 'tainted',
-      request: (JSON.parse(requestPayload) as { text: string }).text,
+      request: text,
+      ...(about ? { about } : {}),
       ...(reply ? { reply: (JSON.parse(reply.payload) as { text: string }).text } : {}),
       ...(ran.length ? { actions: ran } : {}),
     };
@@ -596,7 +760,7 @@ export class Ledger {
     withinMs = 30 * 60_000,
     limit = 3,
     now = new Date(),
-  ): { request: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
+  ): { request: string; about?: string; reply?: string; actions?: string[]; source?: string; tainted?: boolean }[] {
     if (typeof key !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,30})?$/.test(key) || key.length > 40)
       throw new Error('Invalid conversation.');
     const rows = this.db
@@ -634,9 +798,10 @@ export class Ledger {
    AND NOT EXISTS (SELECT 1 FROM events q WHERE q.sortie_id=s.id AND q.kind='misato.asked' AND q.sequence>coalesce((SELECT max(sequence) FROM events a WHERE a.sortie_id=s.id AND a.kind='misato.answered'),0))
    AND (SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.waiting') > coalesce((SELECT max(sequence) FROM events WHERE sortie_id=s.id AND kind='misato.resumed'),0)
    AND NOT EXISTS (SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=s.id AND a.decision IS NULL)
+   AND s.id NOT IN (SELECT value FROM json_each(?))
    ORDER BY s.created LIMIT 20`,
         )
-        .all() as { id: string }[]
+        .all(JSON.stringify([...this.busySorties()])) as { id: string }[]
     ).map((r) => r.id);
   }
   /**
@@ -693,6 +858,8 @@ export class Ledger {
       decision: string;
       result?: unknown;
       error?: string;
+      /** B-536-T02: approved, and its single-use grant was never used: it did not run (yet, for an outside tool). */
+      notRun?: true;
     }[];
   } | null {
     return this.tx(() => {
@@ -710,9 +877,9 @@ export class Ledger {
       const decisions = ids.flatMap((id) => {
         const row = this.db
           .prepare(
-            'SELECT a.decision,x.id AS action_id,x.tool,x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+            'SELECT a.decision,x.id AS action_id,x.tool,x.args,g.id IS NOT NULL AND g.used IS NULL AS unused FROM approvals a JOIN actions x ON x.id=a.action_id LEFT JOIN grants g ON g.action_id=x.id WHERE a.id=?',
           )
-          .get(id) as { decision: string; action_id: string; tool: string; args: string } | undefined;
+          .get(id) as { decision: string; action_id: string; tool: string; args: string; unused: number } | undefined;
         if (!row) return [];
         const done = this.db
           .prepare(
@@ -728,6 +895,7 @@ export class Ledger {
             decision: row.decision,
             ...(done?.kind === 'action.done' ? { result: outcome.result } : {}),
             ...(done?.kind === 'action.failed' ? { error: outcome.error } : {}),
+            ...(row.decision === 'approve' && row.unused ? { notRun: true as const } : {}),
           },
         ];
       });
@@ -855,7 +1023,7 @@ export class Ledger {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { result: unknown } | { error: string },
+    outcome: { result: unknown } | { error: string; unknown?: true },
     now = new Date(),
     durationMs?: number,
     evaInstance?: EvaInstanceRef,
@@ -870,6 +1038,7 @@ export class Ledger {
           {
             tool,
             error: outcome.error.slice(0, 500),
+            ...(outcome.unknown ? { unknown: true as const } : {}),
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...(evaInstance ? { evaInstance } : {}),
             ...(executor ? { executor } : {}),
@@ -903,8 +1072,8 @@ export class Ledger {
       issue: (actionId, tool, args, sortieId, now) => this.issue(actionId, tool, args, sortieId, now),
     }));
   }
-  pendingApprovals(now = new Date(), limit = 5): Approval[] {
-    return this.approvals.pendingApprovals(now, limit);
+  pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
+    return this.approvals.pendingApprovals(now, limit, offset);
   }
   waitingQuestions(now = new Date(), limit = 10): { sortieId: string; title: string; text: string; expires: string }[] {
     return this.approvals.waitingQuestions(now, limit);
@@ -912,11 +1081,23 @@ export class Ledger {
   pendingApprovalIds(ids: string[], now = new Date()): string[] {
     return this.approvals.pendingApprovalIds(ids, now);
   }
+  holdApprovals(ids: string[], until: Date, now = new Date()): void {
+    this.approvals.hold(ids, until, now);
+  }
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
   }
-  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
-    return this.approvals.withdraw(approvalId, decision, source, now);
+  withdraw(
+    approvalId: string,
+    decision: Exclude<Decision, 'approve'>,
+    source: string,
+    now = new Date(),
+    takenBack = false,
+  ): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now, takenBack);
+  }
+  revokeUnrun(actionId: string, now = new Date()): boolean {
+    return this.approvals.revokeUnrun(actionId, now);
   }
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     return this.approvals.expiredSince(since, limit);
@@ -926,6 +1107,41 @@ export class Ledger {
   }
   authorize(grantId: string, tool: string, args: Record<string, unknown>, now = new Date()): void {
     return this.approvals.authorize(grantId, tool, args, now);
+  }
+  waitInLine(actionId: string, ms: number): void {
+    this.approvals.waitInLine(actionId, ms);
+  }
+  waits(actionId: string): boolean {
+    return this.approvals.waits(actionId);
+  }
+  dropFromLine(actionId: string): void {
+    this.approvals.dropFromLine(actionId);
+  }
+  leaveLine(actionId: string): boolean {
+    return this.approvals.leaveLine(actionId);
+  }
+  /** B-436-T03: approved actions of open sorties that started and have no result yet. */
+  running(): { sortieId: string; actionId: string; tool: string }[] {
+    return this.db
+      .prepare(
+        // `e.sortie_id`: events have an index by sortie, none by action.
+        `SELECT s.id AS sortieId,x.id AS actionId,x.tool FROM sorties s JOIN actions x ON x.sortie_id=s.id
+   JOIN approvals a ON a.action_id=x.id AND a.decision='approve' JOIN grants g ON g.action_id=x.id AND g.used IS NOT NULL
+   WHERE s.status='open' AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+      )
+      .all() as { sortieId: string; actionId: string; tool: string }[];
+  }
+  /**
+   * The open sorties that wait for such an action of NERV's own, or for one still in line. An outside tool's call is the coordinator's: when its
+   * result could not be recorded, nothing here would ever end that wait.
+   */
+  busySorties(): Set<string> {
+    return new Set([
+      ...this.running()
+        .filter((r) => this.tools.has(r.tool))
+        .map((r) => r.sortieId),
+      ...this.approvals.sortiesInLine(),
+    ]);
   }
   spear(sortieId: string, reason: string, now = new Date()) {
     return this.approvals.spear(sortieId, reason, now);

@@ -1,8 +1,9 @@
+import type { NoticeLevel } from './notice-levels.ts';
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
-import { watchQuiet, type Watch, type WatchWork } from './watch.ts';
+import { watchQuiet, watchQuietEnd, type Watch, type WatchWork } from './watch.ts';
 import { drainNotices } from './drain-notices.ts';
 
 export interface StoreWatchHost {
@@ -10,7 +11,7 @@ export interface StoreWatchHost {
   readonly home?: string;
   readonly watch: Watch;
   readonly watchStarted: Date;
-  addBrief(message: string, now?: Date, day?: string): { id: string; created: string; existing?: true };
+  addBrief(message: string, now: Date, level: NoticeLevel): { id: string; created: string; existing?: true };
   deliverApproval(approvalId: string, now?: Date): void;
 }
 
@@ -64,6 +65,16 @@ export class StoreWatch {
       return watchQuiet(now, s.timeZone, s.definition.quietHours);
     } catch {
       return true;
+    }
+  }
+
+  /** F-249-T03: when the quiet hours running now end; null outside them, or while the config cannot be read. */
+  watchQuietEnds(now: Date): Date | null {
+    try {
+      const s = this.watchSettings();
+      return watchQuietEnd(now, s.timeZone, s.definition.quietHours);
+    } catch {
+      return null;
     }
   }
 
@@ -144,7 +155,7 @@ export class StoreWatch {
       quiet: this.watchIsQuiet(now),
       language: settings.language,
       timeZone: settings.timeZone,
-      send: (message) => this.host.addBrief(message, now).id,
+      send: (message) => this.host.addBrief(message, now, 'debug').id,
     });
     return released;
   }
@@ -166,7 +177,7 @@ export class StoreWatch {
         .prepare('SELECT id,message FROM watch_notices WHERE delivery_id IS NULL ORDER BY rowid LIMIT 20')
         .all() as { id: string; message: string }[];
       for (const notice of notices) {
-        const delivery = this.host.addBrief(notice.message, now);
+        const delivery = this.host.addBrief(notice.message, now, 'info');
         this.host.db.prepare('UPDATE watch_notices SET delivery_id=? WHERE id=?').run(delivery.id, notice.id);
       }
       const approvals = this.host.db

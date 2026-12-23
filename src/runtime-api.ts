@@ -1,3 +1,4 @@
+import type { ModelLists } from './runner-models.ts';
 import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
@@ -13,6 +14,7 @@ import { sanitizeVerdict, type PeerVerdict, type VerdictAsk } from './kaji-link.
 import type { BaseEntry } from './kaji.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import { factKey, type Episode, type Fact } from './memory.ts';
 import type { Recalled, Step } from './misato.ts';
 import type { ModelCatalogue } from './model-catalogue-types.ts';
@@ -27,19 +29,23 @@ import type { QueueSnapshot } from './request-queue.ts';
 import type { ListItem, ListView, OwnerList } from './lists.ts';
 import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
   docs: { name: string; effect: string; about: string; args: string; version: string; source: `mcp:${string}` }[];
-  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true }>;
+  byName: Map<
+    string,
+    { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true; mine?: true }
+  >;
   suspended: { name: string; why: string }[];
 }
 
 /** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
 const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
 /** B-456-T02 review: "could not confirm whether it finished": it may have run, so it is never called failed. */
-const REMOTE_UNCERTAIN = /\bcould not confirm\b/i;
+const REMOTE_UNCERTAIN = /\bcould not confirm\b|\bnon può confermare\b/i;
 /** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
 const CLAIMS_SENT =
   /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
@@ -111,7 +117,9 @@ export function remoteOutcomeText(
       : `${base} ran ${tool}${about ? ` (“${about.slice(0, 120)}”)` : ''}.`;
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
-    return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+    return language === 'it'
+      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare. Se ${base} resta occupata e sai che l’azione è ferma, esegui lì: nerv workers pending (mostra l’ID), poi nerv workers release ID --confirmed-stopped --reason "come si è fermata".`
+      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying. If ${base} stays busy and you know the action has stopped, run there: nerv workers pending (shows the ID), then nerv workers release ID --confirmed-stopped --reason "how it stopped".`;
   // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
   if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
     return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
@@ -225,7 +233,7 @@ export interface OwnerAction {
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
-  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
@@ -309,6 +317,10 @@ export interface StoreApi {
   queuesRan?(): number;
   /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
   runnerLastStarts?(): Map<string, string>;
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
+  codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage?(): import('./agy-usage.ts').AgyUsage | null;
   /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
   apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -436,6 +448,8 @@ export interface StoreApi {
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;
+  /** F-249-T03: which of these inbox items the owner has not read or opened yet. */
+  unreadDeliveries?(ids: string[]): string[] | Promise<string[]>;
   savePushSubscription?(sub: {
     endpoint: string;
     p256dh: string;
@@ -452,7 +466,9 @@ export interface StoreApi {
   doctor(): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
-  approvals(limit?: number): Approval[] | Promise<Approval[]>;
+  approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
+  /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
+  holdApprovals?(ids: string[]): void | Promise<void>;
   expiredApprovals?(
     since: string,
   ):
@@ -469,7 +485,8 @@ export interface StoreApi {
   act?(action: OwnerAction): Promise<ActReply>;
   /** F-223-T05: a pending lane and its approval card. */
   proposeLane?(input: {
-    refs: string[];
+    refs?: string[];
+    next?: import('./lane-next.ts').LaneNext;
     runner?: string;
     model: string;
     capUsd?: number;
@@ -486,8 +503,12 @@ export interface StoreApi {
       onPositionChange?: (ahead: number) => void;
       /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
       quoted?: boolean;
+      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
+      about?: string;
     },
   ): Promise<ChatReply>;
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];
@@ -503,6 +524,8 @@ export interface StoreApi {
   onResumed?(listener: (reply: ChatReply) => void): void;
   reloadModels?(): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   modelSetup?(): Promise<ModelSetup>;
+  /** F-259-T03: the models each runner's provider lists, for the web forms. */
+  modelLists?(): ModelLists;
   /** F-161-T01: local and cloud models with category, parameter size, capabilities and gauntlet strength. */
   modelCatalogue?(): Promise<ModelCatalogue>;
   /** F-021-T05: the MCP tools granted on this base now, and the suspended ones, for the dashboard's tool list. */
@@ -517,6 +540,10 @@ export interface StoreApi {
   /** F-090-T10: the newest coding jobs this service ran. */
   codingJobList?():
     import('./coding-job-runner.ts').CodingJobSummary[] | Promise<import('./coding-job-runner.ts').CodingJobSummary[]>;
+  /** F-216-T08: a page of every coding job's runs, newest first. */
+  codingRuns?(
+    query: import('./coding-job-history.ts').CodingRunsQuery,
+  ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,
@@ -525,7 +552,27 @@ export interface StoreApi {
     | import('./coding-job-output.ts').OutputRead
     | undefined
     | Promise<import('./coding-job-output.ts').OutputRead | undefined>;
+  /** F-216-T02: a job's redacted actions that are new or changed after a cursor; undefined for an unknown job. */
+  codingJobActions?(
+    jobId: string,
+    after: number,
+  ):
+    | import('./job-events.ts').JobActionsRead
+    | undefined
+    | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
+  codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
+  codingJobFile?(
+    jobId: string,
+    head: string,
+    n: number,
+  ): ReturnType<typeof import('./coding-job-changes.ts').readCodingJobFile>;
+  /** F-216-T13: what a job's change, or one file of it, does, in plain words from a local model. */
+  explainCodingJob?(
+    jobId: string,
+    input: unknown,
+  ): Promise<import('./change-explain.ts').ChangeAnswer | 'moved' | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
   /** F-103-T03: process health samples, per-peer link load, thresholds, and deduplicated warnings. */
@@ -566,17 +613,9 @@ export interface StoreApi {
     history(id: string): Promise<unknown[]>;
   };
   consolidate?(): Promise<{ summary?: string; exchanges: number; proposed: number; skipped: number; error?: string }>;
-  spear?(
-    id: string,
-    reason: string,
-  ):
-    | { revoked: number; stoodDown: number; happened: { actionId: string; tool: string; inverse: string | null }[] }
-    | null
-    | Promise<{
-        revoked: number;
-        stoodDown: number;
-        happened: { actionId: string; tool: string; inverse: string | null }[];
-      } | null>;
+  spear?(id: string, reason: string): Speared | null | Promise<Speared | null>;
+  /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
+  retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
   sorties(limit?: number, before?: string, q?: string): SortieSummary[] | Promise<SortieSummary[]>;
   closedSince?(

@@ -25,9 +25,12 @@ import {
   area,
   blockers,
   command,
+  CommandTimedOut,
+  CommandUnfinished,
   definition,
   exclusive,
   expectedDefinition,
+  FINAL_CHECK,
   fileHash,
   handler,
   hash,
@@ -43,11 +46,13 @@ import {
   processIdentity,
   resource,
   safe,
+  seconds,
   stored,
   syncDirectory,
   waitFor,
   windowsLauncherPath,
   type ServiceContext,
+  type ServiceHealthCheck,
   type ServiceHost,
   type ServiceObservation,
   type ServicePlan,
@@ -88,6 +93,10 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
         'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
         'Inspect and apply a fresh plan after resolving the reported failure.',
       ];
+
+/** B-589-T02: an update that ended at its last check may have left a healthy NERV: named before any step that stops it. */
+const confirmRunningStep = (fence: number): string =>
+  `First, if NERV may be running, run nerv update --confirm-running ${fence}: it checks NERV again without stopping it and closes this update when NERV is healthy on the new version. Go on with the next steps only if it says so; when it says to try again, NERV can keep running.`;
 
 /** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
 const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
@@ -163,7 +172,7 @@ const BACKUP_EXTRA_FILES = [
   'telegram-token',
 ] as const;
 
-function verifyUpdateBackup(
+export function verifyUpdateBackup(
   c: ServiceContext,
   digest: string,
   expectedSchema: number,
@@ -221,15 +230,109 @@ function verifyUpdateBackup(
  * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
  * another registration, definition, revision or handler still refuses with a fresh plan to make.
  */
-function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids'> {
-  const { pids: _pids, ...rest } = o;
+function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids' | 'answer'> {
+  const { pids: _pids, answer: _answer, ...rest } = o;
   return rest;
+}
+/** The last look found a difference; `passing` when another moment can look right (NERV busy, or just restarted). */
+export class FinalLookError extends Error {
+  readonly passing: boolean;
+  constructor(message: string, passing: boolean) {
+    super(message);
+    this.passing = passing;
+  }
+}
+/** What an observation after the operation lacks; `ask` when only a busy doctor's answer is missing (B-589). */
+function finalDifferences(
+  p: ServicePlan,
+  o: ServiceObservation,
+  health: ServiceHealthCheck | undefined,
+): { differs: string[]; ask: boolean; passing: boolean } {
+  const running = p.action !== 'uninstall' && p.action !== 'stop';
+  const wanted = {
+    definition: p.action === 'uninstall' ? 'absent' : 'owned',
+    registration: running ? 'owned' : 'absent',
+    runtime: running ? 'owned' : 'stopped',
+  } as const;
+  const doctor = {
+    http: `the doctor answered HTTP ${o.doctor?.status}`,
+    busy: 'NERV answered that it is busy',
+    timeout: 'the doctor did not answer in time',
+    error: 'the doctor could not be reached',
+  };
+  const why = o.doctor
+    ? ` (${doctor[o.doctor.outcome]})`
+    : o.answer && o.answer.commit !== o.revision
+      ? ` (commit ${o.answer.commit ?? 'unknown'} answers)`
+      : o.answer && health?.baseId && o.answer.base !== health.baseId
+        ? ` (base ${o.answer.base ?? 'unknown'} answers)`
+        : '';
+  const differs = (['definition', 'registration', 'runtime'] as const)
+    .filter((k) => o[k] !== wanted[k])
+    .map((k) => `${k} is ${o[k]}, expected ${wanted[k]}${k === 'runtime' ? why : ''}`);
+  if (!running) return { differs, ask: false, passing: false };
+  const unanswered = o.runtime === 'unknown' && !!o.doctor && o.doctor.outcome !== 'http';
+  const states = differs.length;
+  const revision = p.nextRevision ?? p.before.revision,
+    pid = health?.nervousPid;
+  if (o.revision !== revision) differs.push(`the installed commit is ${o.revision}, expected ${revision}`);
+  const restarted = !!pid && (o.answer ? o.answer.nervousPid !== pid : !o.pids.includes(pid));
+  if (pid && o.answer && o.answer.nervousPid !== pid)
+    differs.push(`NERV's process changed since the health check (pid ${pid}, now ${o.answer.nervousPid ?? 'unknown'})`);
+  else if (pid && !o.pids.includes(pid))
+    differs.push(
+      o.answer
+        ? `the process that answers (pid ${pid}) is not one of the service's`
+        : `the process of the health check is gone (pid ${pid})`,
+    );
+  return {
+    differs,
+    ask: !!pid && differs.length === 1 && unanswered,
+    // Another moment can look right: only an unanswered doctor, or NERV restarted since the health check.
+    passing: o.revision === revision && states === (unanswered ? 1 : 0) && (unanswered || restarted),
+  };
+}
+/**
+ * B-589: right after a passed health check a busy machine can leave the doctor unanswered, and a healthy update ended
+ * uncertain. Only that (no answer in time, no connection, or NERV's own "busy"), or a look whose command ran out of time
+ * (B-589-T02), is asked again, while the process that passed the check is still there; anything else that
+ * differs ends the operation at the first look.
+ */
+export async function finalLook(
+  host: ServiceHost,
+  p: ServicePlan,
+  health: ServiceHealthCheck | undefined,
+): Promise<ServiceObservation> {
+  const { deadlineMs, intervalMs } = host.finalCheck ?? FINAL_CHECK,
+    started = Date.now();
+  for (;;) {
+    let differs: string[], ask: boolean, passing: boolean;
+    try {
+      const seen = await host.inspect();
+      ({ differs, ask, passing } = finalDifferences(p, seen, health));
+      if (!differs.length) return seen;
+    } catch (error) {
+      if (!(error instanceof CommandTimedOut)) throw error;
+      differs = ['the look at the service timed out'];
+      passing = true;
+      ask = ['install', 'start', 'update'].includes(p.action) && !!health?.nervousPid;
+    }
+    const asked = Date.now() - started;
+    if (!ask || asked >= deadlineMs)
+      throw new FinalLookError(
+        `Final service state did not match the operation: ${differs.join('; ')}${ask ? `; asked for ${seconds(asked)}` : ''}.`,
+        passing,
+      );
+    await new Promise((done) => setTimeout(done, intervalMs));
+  }
 }
 export async function applyService(
   host: ServiceHost,
   raw: unknown,
   confirm: string,
   onStep?: (step: string) => void,
+  /** F-249-T05: asked right before the service is unregistered: why it must not be stopped now, or nothing. */
+  beforeStop?: () => string[],
 ): Promise<ServiceReceipt> {
   const p = planOf(raw, host);
   if (confirm !== p.digest) throw Error('Confirm the exact service plan digest.');
@@ -314,6 +417,20 @@ export async function applyService(
       throw Error('Selected service ownership changed.');
     return current;
   };
+  /** The backup folder this operation made, until the backup in it is complete. */
+  let unfinishedBackup: string | undefined;
+  /**
+   * B-555-T02: true when a failed update left code, data and service as planned. Up to the checkout nothing writes to
+   * them: a fetch adds Git objects, the backup and the trial work in their own folders, and the dependencies come after.
+   * A checkout that was given up on may still be writing. Afterwards the evidence is read again.
+   */
+  const nothingChanged = async (error: unknown) => {
+    if (p.action !== 'update') return false;
+    const begun = receipt!.steps.map((s) => s.split(':')[0]!);
+    if (begun.some((s) => !['backup', 'fetch', 'rehearse', 'checkout'].includes(s))) return false;
+    if (begun.includes('checkout') && error instanceof CommandUnfinished) return false;
+    return canonical(serviceEvidence(await host.inspect())) === canonical(serviceEvidence(p.before));
+  };
   try {
     const cached = journalTransaction(db, () => {
       const previous = stored(db, p.digest);
@@ -355,12 +472,14 @@ export async function applyService(
       });
     // B-270-T01: a coding-agent job started after acceptance refuses the stop before anything is stopped: on Linux,
     // systemd ends the unit's whole cgroup, detached job trees included, and on macOS the job would lose its runner.
-    let jobsRunning: string[] = [];
+    let refused: string[] = [];
     if (p.action === 'stop')
       await step('stop', async () => {
         const current = await inspectOwned(p.before.registration === 'owned');
         if (current.agentJobs?.length) {
-          jobsRunning = current.agentJobs;
+          // The last look sees them too, and says so in the owner's language.
+          refused = beforeStop?.() ?? [];
+          if (!refused.length) refused = [agentJobsRunning(current.agentJobs)];
           return;
         }
         // B-270-T01: the service's own processes are those in the group its manager's pid leads, read before the
@@ -377,6 +496,8 @@ export async function applyService(
         // B-290-T01: kept with the receipt, so a release tells a reused pid from the process it planned to stop.
         receipt!.planned = [...recorded].map(([pid, id]) => ({ pid, ...(id ? { identity: id } : {}) }));
         save();
+        refused = beforeStop?.() ?? [];
+        if (refused.length) return;
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
@@ -386,11 +507,11 @@ export async function applyService(
         if (left.length) throw Error(`A selected descendant remains alive (pid ${left.join(', ')}).`);
       });
     // A refusal found in the step is a determinate end: nothing was stopped, so the claim is released.
-    if (jobsRunning.length) {
+    if (refused.length) {
       journalTransaction(db, () => {
         owns();
         receipt!.state = 'refused';
-        receipt!.recovery = [agentJobsRunning(jobsRunning)];
+        receipt!.recovery = refused;
         save();
         db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
       });
@@ -418,7 +539,9 @@ export async function applyService(
         safe(root, host.context.uid, true);
         const dest = join(root, p.digest);
         mkdirSync(dest, { mode: 0o700 });
+        unfinishedBackup = dest;
         await host.backup(dest);
+        unfinishedBackup = undefined;
       });
       const settled = async (revision: string) => {
         const current = await inspectOwned(false);
@@ -520,15 +643,7 @@ export async function applyService(
       }
       // B-364-T03: the final state is read after the health wait; a snapshot from before it can still show a service
       // that is starting, although health then passed (2026-12-17 update ended uncertain).
-      const current = await host.inspect();
-      if (
-        p.action === 'uninstall'
-          ? current.definition !== 'absent' || current.registration !== 'absent' || current.runtime !== 'stopped'
-          : p.action === 'stop'
-            ? current.definition !== 'owned' || current.registration !== 'absent' || current.runtime !== 'stopped'
-            : current.definition !== 'owned' || current.registration !== 'owned' || current.runtime !== 'owned'
-      )
-        throw Error('Final service state did not match the operation.');
+      await finalLook(host, p, receipt!.health);
     });
     // B-169-T02: the `nerv` launcher follows the verified definition (same context), or goes with it on uninstall.
     if (p.action !== 'stop') {
@@ -543,13 +658,33 @@ export async function applyService(
     });
     return receipt!;
   } catch (error) {
+    if (receipt && (await nothingChanged(error).catch(() => false)))
+      try {
+        // First: on a full disk the journal can only be written once the half backup is gone.
+        if (unfinishedBackup) rmSync(unfinishedBackup, { recursive: true, force: true });
+        journalTransaction(db, () => {
+          owns();
+          receipt!.state = 'refused';
+          receipt!.refusal = error instanceof Error ? error.message : String(error);
+          save();
+          db!.prepare('DELETE FROM resource WHERE id=1 AND fence=? AND nonce=?').run(receipt!.fence, receipt!.nonce);
+        });
+        return receipt;
+      } catch {
+        delete receipt.refusal;
+      }
     if (receipt)
       try {
         journalTransaction(db, () => {
           owns();
           receipt!.state = 'uncertain';
           if (['install', 'start', 'update'].includes(p.action))
-            receipt!.recovery = manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true);
+            receipt!.recovery = [
+              ...(p.action === 'update' && receipt!.steps.at(-1)?.startsWith('verify:')
+                ? [confirmRunningStep(receipt!.fence)]
+                : []),
+              ...manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true),
+            ];
           if (p.action === 'stop') receipt!.recovery = stopRecoverySteps(p, receipt!.fence);
           save();
         });

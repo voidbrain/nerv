@@ -20,6 +20,8 @@ Use an existing decision record or add one for a new decision ([docs/decisions/R
 
 Write a dated report under the project's existing audit/report conventions, with baseline, scope, inspected paths, evidence, exclusions, decisions, findings and next actions. If claiming scoped audit coverage, use the audit procedure and its matching scope manifest; a prose architecture discussion alone is not a completed audit. Link affected decision records, architecture, roadmap and backlog in the same change. Run affected consistency/regression checks and preserve existing permission/review gates. The result can be retain, change, experiment or defer with a named blocker; it is never an automatic architecture migration or claim of no remaining contradictions.
 
+A section the project declares as generated (`architecture[].generated` in `.harness.json`, [change impact](change-impact.md)) is left to its generator and its freshness check: the review confirms the check passes and reviews the prose around it, never the generated lines.
+
 ## Outside-landscape comparison
 
 When `reviews.architecture.days` triggers in `check:freshness` (or during any scheduled architecture review), run generic web-search queries (no project names, data, code or usage figures) of comparable and frontier systems and write the dated report to `docs/reviews/architecture/<date>.md`. Record a comparison table listing each concept, disposition (`adopt` / `adapt` / `reject` / `watch`), the level it would enter at (template, tool, rule, or project), why and why not, and cited evidence. Outcomes become decision records and backlog records in the owning repository rather than automatic migrations.

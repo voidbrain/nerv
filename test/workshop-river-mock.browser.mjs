@@ -2,22 +2,20 @@
 // F-181-T33, F-181-T35: the River against the mock the owner approved (docs/design/river-v2/mock2-1440.png, "Second
 // pass" in docs/design/river-v2.md), zone by zone on a live-shaped fixture (test/fixtures/river-mock.mjs): real store
 // batches with running steps, a landing train with its PRs, a queue set for later. Zones: 1 the panel head's one row
-// (the view tabs, then Find a step, Zoom, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
+// (the view tabs, then Find a step, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
 // tabs replace the mock's "· Steps ▸ River" and the Workshop toolbar keeps only its view picker); 2 the past, one
-// line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
+// line per landed train; 3 the train over its lander; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
 // 11 the running card's finish at now plus its hours, before the next card's (F-181-T43); 12 (F-181-T41) a stacked
 // band's done fold first, at most four open cards, a waiting band folded to its count, inside the first screen of a
-// 1440 × 1036 window. Zone 3 is the mock's compact
-// Landing: the merged count at the zone head's right, the train's start in its head (F-181-T42).
-// Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+// 1440 × 1036 window. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -29,16 +27,12 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Train #78$/,
-    landingCount: 'train #78 · 1 of 3 merged',
-    started: /^started \d\d:\d\d/,
-    landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
-    pastBy: 'by train',
-    cell: /^🅰 Alpha#73 Queue B batch 6 /,
-    lands: 'lands with the next train',
+    landed: /^🅰 Alpha ✓ Train #71 · landed \d\d:\d\d · 2 PRs$/,
+    pastBy: '1 landed today',
     newTab: 'opens in a new tab',
-    note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    note: /^F-001-T04 now · next F-001-T05 ~\d\d:\d\d$/,
+    cardDocs: /^docs · to do ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardNow: /^code · now ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 done',
     more: '+ 3 more',
     waitingFold: '10 steps · 10 h',
@@ -57,16 +51,12 @@ const WORDS = {
     queueA: 'Q-01',
     queueB: 'Q-02',
     train: /^Treno #78$/,
-    landingCount: 'treno #78 · 1 di 3 unite',
-    started: /^partito alle \d\d:\d\d/,
-    landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
-    pastBy: 'per treno',
-    cell: /^🅰 Alpha#73 Queue B batch 6 /,
-    lands: 'atterra col prossimo treno',
+    landed: /^🅰 Alpha ✓ Treno #71 · atterrato alle \d\d:\d\d · 2 PR$/,
+    pastBy: '1 atterrato oggi',
     newTab: 'si apre in una nuova scheda',
-    note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    note: /^F-001-T04 ora · poi F-001-T05 ~\d\d:\d\d$/,
+    cardDocs: /^documentazione · da fare ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardNow: /^codice · ora ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     doneFold: '✓ 3 fatto',
     more: '+ 3 altri',
     waitingFold: '10 passi · 10 h',
@@ -101,10 +91,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: false,
           });
           await fixture.open(b);
-          await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
+          // F-181-T56: as it opens, compact, the first screen shows each queue's next waiting band with its time and the
+          // rail's day line.
+          await until(`!!${river}.querySelector('[data-batch-id="q2-b2"] .bx-bb-head')`, 10000);
+          const first = await evaluate(`(() => {
+            const bottom = Math.min(innerHeight, ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect().bottom);
+            const row = (id) => ${river}.querySelector('[data-batch-id="' + id + '"]').closest('[data-row], .bx-rv-cols');
+            return { bands: ['q1-b2', 'q2-b2'].map((id) => ${river}.querySelector('[data-batch-id="' + id + '"]').getBoundingClientRect().bottom <= bottom
+                && /\\d\\d:\\d\\d/.test(row(id).textContent)),
+              day: ${river}.querySelector('.bx-rv-axisday')?.getBoundingClientRect().bottom <= bottom };
+          })()`);
+          assert.deepEqual(first, { bands: [true, true], day: true }, 'the first screen');
+          await stackAll({ evaluate, until });
+          await until(`${river}.querySelectorAll('.bx-lb-train li').length === 3`, 10000);
 
           // Zone 1: the panel head's one row: the title, the view tabs (B-381), then Find a step (its words in the
-          // field), Zoom, Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
+          // field), Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its
           // view picker. F-181-T56: in Italian too the title keeps the row (mock2-1440.png's one-row head).
           const head = `document.querySelector('.view-tabs-wrap.river-head')`;
           assert.equal(
@@ -121,17 +123,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-search"]').getAttribute('aria-label')`),
             w.find.replace('…', ''),
           );
-          const stackAll = `document.querySelector('[data-testid="rv-stack-all"]')`;
-          assert.equal(await evaluate(`${stackAll}.tagName`), 'BUTTON');
-          assert.equal(await evaluate(`${stackAll}.textContent.trim()`), w.stackAll);
-          assert.equal(await evaluate(`${stackAll}.getAttribute('aria-pressed')`), 'true');
+          const allButton = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          assert.equal(await evaluate(`${allButton}.tagName`), 'BUTTON');
+          assert.equal(await evaluate(`${allButton}.textContent.trim()`), w.stackAll);
+          assert.equal(await evaluate(`${allButton}.getAttribute('aria-pressed')`), 'true');
           const mid = (sel) =>
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
           for (const sel of [
             '.panel-head:has(> .view-tabs-wrap.river-head) > h2',
             '.view-tabs-wrap.river-head [role="tablist"]',
-            '[data-testid="rv-zoom"]',
             '[data-testid="rv-stack-all"]',
             '[data-testid="rv-now"]',
             '.rv-tools [data-testid="qf-open"]',
@@ -145,53 +146,36 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             w.addRun,
           );
 
-          // Zone 2: the past, one line per landed train ("by train" on the head's right); its PRs open on a click.
+          // Zone 2: the past, one line per landed train (the head counts today's); its PRs open on a click.
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-past-head').textContent`), new RegExp(w.pastBy));
           const past = `${river}.querySelector('[data-train-id="alpha#71"] .bx-rv-past-row')`;
           assert.match(await evaluate(`${past}.textContent.replace(/\\s+/g, ' ').trim()`), w.landed);
           assert.equal(await evaluate(`${past}.getAttribute('aria-expanded')`), 'false');
 
-          // Zone 3: the Landing zone's train: each cell names project, number, title and its own checks.
-          const trains = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-train-label')].map((e) => e.textContent.trim())`,
-          );
-          assert.ok(
-            trains.some((t) => w.train.test(t)),
-            JSON.stringify(trains),
-          );
-          // F-181-T42: as the mock, the zone head carries the train and its merged count at its right end; the train is
-          // one box, its head (name, then "started 22:10") over its PR chips, the meter kept (owner 2026-12-11, F-181-T16).
-          assert.equal(
-            await evaluate(`${river}.querySelector('.bx-rv-landing-count').textContent.trim()`),
-            w.landingCount,
-          );
+          // Zone 3 (F-238-T04, matrix-1440.png in place of this mock's Landing zone): the train over its lander, each PR
+          // with its state; workshop-river-landing-board.browser.mjs tests the whole area.
+          const card = `${river}.querySelector('[data-train-id="alpha#78"]')`;
           assert.match(
-            await evaluate(`${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-eta').textContent.trim()`),
-            w.started,
-          );
-          assert.ok(
-            await evaluate(`!!${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-progress')`),
-            'the train keeps its meter',
-          );
-          const cells = await evaluate(
-            // The mock compares what shows: 🧱 Bricks 0.34.0's "opens in a new tab" (B-055-T01) is a screen-reader-only name.
-            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => { const v = c.cloneNode(true); v.querySelectorAll('.bx-sr-only').forEach((e) => e.remove()); return [c.dataset.state, v.textContent.replace(/\\s+/g, ' ').trim()]; })`,
+            await evaluate(
+              `[...${card}.querySelector('.bx-lb-name').childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join('')`,
+            ),
+            w.train,
           );
           assert.deepEqual(
-            cells.map(([s]) => s),
-            ['passed', 'running', 'waiting'],
-          );
-          assert.match(cells[0][1], w.cell);
-          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
-          assert.equal(
             await evaluate(
-              `${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-pr .bx-sr-only')?.textContent.trim()`,
+              `[...${card}.querySelectorAll('li')].map((l) => [l.dataset.state, l.querySelector('a').firstChild.textContent.trim()])`,
             ),
-            w.newTab,
+            [
+              ['passed', '#73'],
+              ['running', '#76'],
+              ['waiting', '#77'],
+            ],
           );
+          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
+          assert.equal(await evaluate(`${card}.querySelector('li a .bx-sr-only').textContent.trim()`), w.newTab);
 
-          // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; the running band
-          // says it lands with the next train.
+          // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; no words over the running band:
+          // the arrows to its lander say where its work goes (F-238-T04).
           const heads = await evaluate(
             `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.replace(/\\u00a0/g, ' ').trim(), h.querySelector('.bx-rv-head-meta')?.textContent.trim() ?? ''])`,
           );
@@ -205,10 +189,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             'the queue heads under the now line',
           );
-          assert.equal(
-            await evaluate(`${river}.querySelector('[data-lands-for="q1-b1"]')?.textContent.trim()`),
-            `↑ ${w.lands}`,
-          );
+          assert.equal(await evaluate(`!!${river}.querySelector('[data-lands-for]')`), false);
 
           // Zone 6: the time rail: the now time beside the running bands, each later row at its start.
           const rail = await evaluate(`[...${river}.querySelectorAll('.bx-rv-rail')].map((r) => r.textContent.trim())`);
@@ -216,8 +197,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // Zone 12 (F-181-T41, 🧱 Bricks:F-033-T26): a stacked running band folds its done steps first ("✓ 3 done",
           // shown with Show done off too, owner 2026-12-19), then at most four open cards, the rest in "+ 3 more"; the
-          // queue's next waiting band folds to its count and hours. The done fold, the cards and that band's head with
-          // its time sit inside the first screen.
+          // queue's next waiting band folds to its count and hours. The done fold and the cards sit inside the first
+          // screen; since F-238-T04 (matrix-1440.png, owner 2026-12-22) the trains and landers above take the room that
+          // band's head had, until they stack (F-238-T07).
           const stack = `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack')`;
           const stackRows = await evaluate(
             `[...${stack}.children].map((c) => c.tagName === 'BX-DISCLOSURE' ? c.querySelector('summary').textContent.replace(/\\s+/g, ' ').trim() : c.tagName)`,
@@ -238,18 +220,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             const scroll = ${river}.querySelector('.bx-rv-scroll'), bottom = Math.min(innerHeight, box(scroll).bottom);
             const fold = ${stack}.querySelector('bx-disclosure'), cards = [...${stack}.querySelectorAll(':scope > bx-step-card')];
             const next = ${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-head');
-            return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), next: box(next).bottom <= bottom, time: /\\d\\d:\\d\\d/.test(next.textContent) };
+            return { fold: box(fold).bottom <= bottom, cards: cards.every((c) => box(c).bottom <= bottom), time: /\\d\\d:\\d\\d/.test(next.textContent) };
           })()`);
-          assert.deepEqual(screen, { fold: true, cards: true, next: true, time: true }, 'inside the first screen');
+          assert.deepEqual(screen, { fold: true, cards: true, time: true }, 'inside the first screen');
+          // F-181-T45 (the mock): the owner's step has the owner's face before its project's icon, the others none.
+          assert.deepEqual(
+            await evaluate(
+              `[...${stack}.querySelectorAll('bx-step-card')].filter((c) => c.querySelector('.bx-sc-owner')).map((c) => c.querySelector('.bx-sc-id').textContent.trim())`,
+            ),
+            ['F-001-T06'],
+          );
 
-          // Zone 5: the running batch's head on one line (label, status, its start, count, hours left), the step now
+          // Zone 5: the running batch's head on one line (label, status, count, hours left; F-238-T04), the step now
           // and the next under its ticks; a folded queue shows one tick per step: done, running now, to do, the owner's.
           const band = `${river}.querySelector('[data-batch-id="q1-b1"]')`;
           assert.match(
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
-            /^ ?Q-01·1\b.*\d\d:\d\d · 3\/10/,
+            /^ ?Q-01·1 \w+( \w+)? 3\/10 · 7 h (left|rim\.) ?$/,
           );
-          await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
           // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): folded, it says the step now and next.
           assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
@@ -280,25 +269,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             0,
             'a stacked queue shows its cards',
           );
-          // Zone 10 (F-181-T40): a stacked card says its kind and state, its hours and its expected finish, edged in
+          // Zone 10 (F-181-T40): a stacked card says its kind and state, its expected finish, edged in
           // its area's colour.
           const cards = await evaluate(
-            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge')]]))`,
+            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-row-state').textContent.trim() + ' ' + c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge')]]))`,
           );
-          assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
-          assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
-          assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
+          assert.match(cards['F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
+          assert.match(cards['F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
+          assert.ok(cards['F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
           // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
           // and the batch's next step (its first other open step) ends after it.
           const minutes = (/** @type {string} */ meta) => {
-            const m = /· ~(\d\d):(\d\d)$/.exec(meta);
+            const m = / ~(\d\d):(\d\d)$/.exec(meta);
             return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
           };
           const nowMin = await evaluate(
             `(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })()`,
           );
-          const running = minutes(cards['Alpha:F-001-T14']?.[0] ?? '');
-          const next = minutes(cards['Alpha:F-001-T11']?.[0] ?? '');
+          const running = minutes(cards['F-001-T14']?.[0] ?? '');
+          const next = minutes(cards['F-001-T11']?.[0] ?? '');
           assert.ok(
             running > nowMin && running < next,
             `now ${nowMin}, running ends ${running}, next ${next}: ${JSON.stringify(cards)}`,
@@ -370,7 +359,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           })()`);
           const wide = await evaluate(`(() => {
             const head = document.querySelector('.panel-head:has(> .view-tabs-wrap.river-head)'), edge = head.getBoundingClientRect().right;
-            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', '[data-testid="rv-zoom"]',
+            const controls = ['[role="tablist"]', '[data-testid="li-project-chip"]', '[data-testid="rv-search"]', 
               '[data-testid="rv-stack-all"]', '[data-testid="rv-now"]', '[data-testid="qf-open"]'];
             return { tabs: ${headTabs}.getBoundingClientRect().width,
               past: controls.filter((s) => head.querySelector(s).getBoundingClientRect().right > edge + 0.5) };

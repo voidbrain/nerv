@@ -32,7 +32,12 @@ export interface FpvStoreSlice {
   };
 }
 
-export function createFpvStoreSlice(db: DatabaseSync, reminders: StoreReminders, photos: PhotoStore): FpvStoreSlice {
+export function createFpvStoreSlice(
+  db: DatabaseSync,
+  reminders: StoreReminders,
+  photos: PhotoStore,
+  noticeWritten?: (deliveryId: string) => void,
+): FpvStoreSlice {
   db.exec(FPV_BUILDS_SCHEMA);
   db.exec(BATTERY_SCHEMA);
   const batteries = new BatteryRegistry(db);
@@ -70,7 +75,7 @@ export function createFpvStoreSlice(db: DatabaseSync, reminders: StoreReminders,
       return (storageReminders ??= new BatteryStorageReminders(db, reminders));
     },
     tick(now: Date, language: 'it' | 'en') {
-      batteries.deliverDueResistancePrompts(now, language);
+      batteries.deliverDueResistancePrompts(now, language, noticeWritten);
       this.batteryStorageReminders.syncAll(batteries.list(), now);
     },
     batteryCards,

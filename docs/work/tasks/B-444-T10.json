@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "B-444-T10",
+  "parent": "B-444",
+  "title": "Failing test first: a cancelled orphan queue card is logged under its own source, not as an API reject",
+  "goal": "Failing test first: a cancelled orphan queue card is logged under its own source, not as an API reject",
+  "status": "closed",
+  "acceptance": [
+    "Review of #2335 (2026-12-22, should-fix 3; src/runtime.ts cancelCard): a card the queue supervisor cancels because its grant is gone is logged as reject by api, as if someone had declined it. Failing test first through the real Runtime, nervous process and Store; then the source is queue-supervisor, which the approvals.decide schema accepts",
+    "2026-12-22, implemented: test/queue-card-cancel.test.ts, committed failing first (it read api). The approval row and the ledger event say queue-supervisor.",
+    "2026-12-23, closed (closing sweep): #2398 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [
+    "B-444-T07"
+  ],
+  "resources": [
+    "src/runtime.ts",
+    "src/rpc-schemas.ts",
+    "test/queue-card-cancel.test.ts",
+    "docs/work/tasks/B-444-T10.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2398,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

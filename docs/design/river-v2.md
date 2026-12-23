@@ -1,8 +1,53 @@
 # Batch river v2 (F-181-T12, F-181-T20)
 
-Status: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
+Status: the landing area and the right column are **approved** as drawn on 2026-12-22 (next two sections). The rest: **proposal**, second pass 2026-12-11 (below, [Second pass](#second-pass-2026-12-11)). First pass 2026-12-11 (F-181-T12), kept as it was from "Today's page" to "Owner questions". The owner picks which build steps to run (𖣂 NERV:F-181-T13 to F-181-T21, re-cut in the second pass). Owner request: 2026-12-10 in chat, with a paper sketch (kept out of Git; F-181-T12 describes it). Owner 2026-12-11: start from today's page.
 
 v2 **replaces** the river (owner decision 2026-12-10: one version of each thing). In the owner's words: "basically it is dropping nite zones for a dedicated panel, the rest should be the same". Layout A ([batch-river.md](batch-river.md)) stays: past on top, now in the middle, the future below.
+
+## Approved: the landing matrix (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("i like it"): the reference for 𖣂 NERV:F-238-T04. It replaces the Landing zone of the second mock (mock2-1440.png); the rest of that mock stays the reference. Invented data; source [matrix.html](river-v2/matrix.html).
+
+![The River with trains above landers above the queues, at 1440 px](river-v2/matrix-1440.png)
+
+From the bottom up:
+
+1. The future steps, not in a batch yet.
+2. The queue columns: waiting batches, then the running batch, with their step cards.
+3. The now line.
+4. One row of lander cards, one per repository. A card is as wide as a queue column, never full width.
+5. Each repository's trains, directly above its lander; the train nearest landing is on top.
+6. The past.
+
+Arrows go up: queue to lander (many to many), lander to train. The old Landing zone goes. "No train yet" says why. A repository with no lander and no train shows nothing.
+
+Stacked (**APPROVED**, owner 2026-12-22, "nice"; 𖣂 NERV:F-238-T07; source [compact.html](river-v2/compact.html)): landers and trains get the batches' Stack button, and Stack all switches all of them.
+
+![The River with batches, landers and trains stacked](river-v2/compact-1440.png)
+
+Return lines (**APPROVED**, owner 2026-12-22, "yep"; every line 2 px, close dots, a dot only where lines join: the ones at the drawing's corners mean nothing; 𖣂 NERV:F-238-T08; source [return-lines.html](river-v2/return-lines.html)): a red dashed line with an arrow from work sent back to the batch that fixes it, an amber dotted one for a carried step. With no batch on it the card says who is, or "nobody on it"; when NERV cannot tell, nothing.
+
+![Return lines from a PR sent back and a failed train to the batches fixing them](river-v2/return-lines-1440.png)
+
+On the phone (**APPROVED**, owner 2026-12-22, "approve"), one repository shows at a time, with a tab for each:
+
+![The River on the phone](river-v2/river-phone.png)
+
+## Approved: the right column's panels (2026-12-22)
+
+**APPROVED** by the owner on 2026-12-22 in chat ("approve"): the reference for 𖣂 NERV:F-261. Invented data; source [panels-and-phone.html](river-v2/panels-and-phone.html). It replaces the second mock's right column, about 400 px wide.
+
+![The right column at 320 px: Run, Calendar, Planned and Unplanned as panels](river-v2/panels-default-1440.png)
+
+![A step and a batch open as panels in the column, with Planned dragged out and floating](river-v2/panels-open-1440.png)
+
+- One column, 320 px, whatever it shows.
+- Every panel folds, resizes, reorders by dragging, floats when dragged out and snaps back. Everything also works by keyboard.
+- A batch or a step opens as a panel in that column; the page does not move.
+- Planned gets the free height. The arrangement is remembered.
+- The phone keeps full-screen panels.
+
+For both, a real screenshot with several repositories is compared side by side with the drawing before any PR is marked ready.
 
 ## Today's page
 
@@ -277,3 +322,31 @@ Now matching: the head row (with the owner's B-381 view tabs), the past by train
 | Run, Planned, Unplanned titles | 14 px through an interim rule | F-181-T54 after 🧱 Bricks:F-033-T46 |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
 | Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
+
+## Built against the mock (2026-12-23)
+
+Main 5d698efaa and F-181-T45's change, on the 🧱 Bricks next build NERV pins; the mock suite's fixture, dark theme, built on the left, the approved mock on the right. The landing area, the compact bands and the right column have later approved drawings: [matrix-1440.png](river-v2/matrix-1440.png), [compact-1440.png](river-v2/compact-1440.png), [river-phone.png](river-v2/river-phone.png).
+
+![1440 px, English, every card open](river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png)
+
+Done since 2026-12-21: cards of two lines, band heads whole, the owner's face on an owner step's card. In the compact view the River opens in, each queue's next waiting band and the rail's day line are in the first screen at 1440 × 1036; with every card open, as in this picture, Q-02's next band is cut at the fold. Differences left, mock → built:
+
+| Zone | What is left | Step |
+|---|---|---|
+| First screen | The pool's head is below the fold at 1440 × 1036 when a queue has several waiting batches; at 390 × 667 the first band starts 16 px under the fold | F-181-T56, after the owner's decision (F-181-T61) |
+| Cards | A card's hours are not on its second line, as the later matrix-1440.png, which keeps only the finish; an opened waiting band has "10 steps · 10 h" on a second line | F-181-T58 (owner) |
+| Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
+| Right column | One dock of panels, as panels-default-1440.png | F-261-T01 |
+| Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
+
+<a id="first-screen-decision"></a>
+
+### Decision: the first screen (F-181-T61)
+
+Measured on 2026-12-23 with the test data, the River compact as it opens:
+
+- 1440 × 1036: the head of **Not in a batch yet** is about 320 px below the first screen, because Q-01 has three waiting batches. The app's and the Workshop's heads take about 180 px above the River.
+- 390 × 667 (a small phone): the first batch starts 16 px below the first screen. The heads take about 340 px.
+
+1. **Accept it (recommended).** The number of waiting batches decides where the pool starts, as in compact-1440.png, and smaller heads alone would not bring it up. Answer `first screen ok`.
+2. **Smaller heads** for the app and the Workshop (your choice of 2026-12-14, B-381). It brings the first batch into a small phone's first screen, not the pool at 1440 px. Answer `smaller heads`.

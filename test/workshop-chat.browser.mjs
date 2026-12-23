@@ -15,8 +15,18 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { button: 'Talk to Misato', message: 'Message to Misato', send: 'Send', about: 'About' },
-  it: { button: 'Parla con Misato', message: 'Messaggio a Misato', send: 'Invia', about: 'Riguardo a' },
+  en: {
+    button: 'Talk to Misato',
+    message: 'Message to Misato: ask about a step, a project or what to do next',
+    send: 'Send',
+    about: 'About',
+  },
+  it: {
+    button: 'Parla con Misato',
+    message: 'Messaggio a Misato: chiedi di un passo, di un progetto o di cosa fare dopo',
+    send: 'Invia',
+    about: 'Riguardo a',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -53,13 +63,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
-      /** @type {{ message: string, conversation?: string }[]} */
+      /** @type {{ message: string, conversation?: string, about?: string }[]} */
       const asked = [];
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-        chat: async (/** @type {string} */ message, /** @type {string | undefined} */ conversation) => {
-          asked.push({ message, conversation });
+        chat: async (
+          /** @type {string} */ message,
+          /** @type {string | undefined} */ conversation,
+          /** @type {{ about?: string } | undefined} */ options,
+        ) => {
+          asked.push({ message, conversation, about: options?.about });
           return { sortieId: 'S-0001', reply: 'It is alpha:F-001-T01, planned.', steps: [], waiting: [] };
         },
       });
@@ -79,6 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('nerv-workshop-chat button')}`, 10000);
           // A card selected first: its id is the chat's context.
@@ -99,7 +114,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await until(`(${text('[data-testid="wc-chat"]')}).includes('It is alpha:F-001-T01, planned.')`, 10000);
           assert.equal(asked.length, 1);
-          assert.equal(asked[0].message, 'About: alpha:F-001-T01\nwhen will the fix be on?');
+          assert.equal(asked[0].message, 'when will the fix be on?');
+          assert.equal(asked[0].about, 'Workshop · alpha:F-001-T01');
           assert.match(String(asked[0].conversation), /^dashboard:/);
 
           // A phone: the open chat fits the width.

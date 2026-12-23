@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   afterRunFailure,
+  allowanceProvider,
   classifyRunFailure,
   describeFailure,
   queueState,
@@ -159,4 +160,27 @@ test('B-476-T01: a job sent back for committing its fix with its test is retried
   const words = describeFailure('test-first', 'claude', null);
   assert.match(words.en.reason, /failing test/);
   assert.match(words.it.reason, /test che fallisce/);
+});
+
+test('B-551-T01: a job sent back for its missing fix is retried once, then Stuck, in both languages', () => {
+  assert.equal(afterRunFailure({ cause: 'fix-missing', resetAt: null }, 1, '', NOW).do, 'retry');
+  assert.equal(afterRunFailure({ cause: 'fix-missing', resetAt: null }, 2, '', NOW).do, 'stuck');
+  const words = describeFailure('fix-missing', 'claude', null);
+  assert.match(words.en.reason, /only the failing test, the fix is missing/);
+  assert.match(words.it.reason, /solo il test che fallisce, manca la correzione/);
+});
+
+test('B-492-T01: an Antigravity job counts against the group its model is in; any other runner against its own name', () => {
+  assert.equal(allowanceProvider('antigravity', 'default'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'gemini-4-hydrogen-medium'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'claude-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('antigravity', 'gpt-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('codex', 'gpt-invented'), 'codex');
+});
+
+test('B-582: a job stopped by its use limit leaves its step out: no retry, not Stuck, in both languages', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'use-limit', resetAt: null }, 1, '', NOW), { do: 'skip' });
+  const words = describeFailure('use-limit', 'claude', null);
+  assert.equal(words.en.reason, 'Stopped: it reached its limit.');
+  assert.equal(words.it.reason, 'Fermato: ha raggiunto il suo limite.');
 });

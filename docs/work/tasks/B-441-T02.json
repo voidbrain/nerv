@@ -12,7 +12,11 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/stall-notices.ts",
+    "src/stall-watch.ts",
+    "test/stall-watch.test.ts",
+    "docs/work/tasks/B-441-T02.json",
+    "docs/work/records/B-441.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,6 +37,10 @@
   },
   "category": "code",
   "prs": [
+    {
+      "pr": 2395,
+      "note": "finished after the sweep of 2026-12-22"
+    },
     {
       "pr": 1904,
       "note": "queue 1 batch 30 job"

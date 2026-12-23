@@ -1,3 +1,4 @@
+import { MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { HISTORY_LIMIT } from './history.ts';
 
@@ -142,7 +143,33 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'coding.runs': {
+    type: 'object',
+    properties: {
+      q: { type: 'string', maxLength: 200 },
+      run: { type: 'string', maxLength: 200 },
+      project: { type: 'string', maxLength: 200 },
+      agent: { type: 'string', maxLength: 200 },
+      result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },
+      by: { enum: ['queue', 'hand'] },
+      queue: { type: 'integer', minimum: 0, maximum: 99 },
+      since: { type: 'string', maxLength: 40 },
+      until: { type: 'string', maxLength: 40 },
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+      before: { type: 'string', maxLength: 200 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
+    type: 'object',
+    required: ['jobId', 'after'],
+    properties: {
+      jobId: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,80}$' },
+      after: { type: 'integer', minimum: 0 },
+    },
+    additionalProperties: false,
+  },
+  'coding.actions': {
     type: 'object',
     required: ['jobId', 'after'],
     properties: {
@@ -197,7 +224,14 @@ export const methodSchemas = {
     required: ['operation'],
     properties: {
       operation: {
-        enum: ['model.complete', 'misato.step', 'casper.verdict', 'consultant.advise', 'instrumentality.digest'],
+        enum: [
+          'model.complete',
+          'misato.step',
+          'casper.verdict',
+          'consultant.advise',
+          'instrumentality.digest',
+          'orchestration.turn',
+        ],
       },
     },
     additionalProperties: false,
@@ -418,6 +452,14 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'deliveries.unread': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 64 } },
+    },
+    additionalProperties: false,
+  },
   'deliveries.state': {
     type: 'object',
     required: ['id'],
@@ -433,6 +475,7 @@ export const methodSchemas = {
       day: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       beforeStop: { type: 'boolean' },
       inboxOnly: { type: 'boolean' },
+      level: { enum: ['urgent', 'important', 'info', 'debug'] },
     },
     additionalProperties: false,
   },
@@ -472,9 +515,20 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'approvals.hold': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, uniqueItems: true, items: { type: 'string', pattern: '^[a-f0-9-]{36}$' } },
+    },
+    additionalProperties: false,
+  },
   'approvals.pending': {
     type: 'object',
-    properties: { limit: { type: 'integer', minimum: 1, maximum: 20 } },
+    properties: {
+      limit: { type: 'integer', minimum: 1, maximum: 20 },
+      offset: { type: 'integer', minimum: 0, maximum: 10_000 },
+    },
     additionalProperties: false,
   },
   'batteries.cards': {
@@ -510,8 +564,8 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
-      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|peer:[A-Za-z0-9._-]{1,64})$' },
+      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
+      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
       useSuggestedFix: { type: 'boolean' },
     },
     additionalProperties: false,
@@ -536,6 +590,7 @@ export const methodSchemas = {
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
       route: { enum: ['local', 'cloud'] },
+      think: { enum: [false] },
     },
     additionalProperties: false,
   },
@@ -619,6 +674,7 @@ export const methodSchemas = {
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       text: { type: 'string', maxLength: 8000 },
       error: { type: 'string', maxLength: 1000 },
+      unknown: { type: 'boolean' },
       durationMs: { type: 'number', minimum: 0 },
     },
     additionalProperties: false,
@@ -648,6 +704,12 @@ export const methodSchemas = {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       reason: { type: 'string', minLength: 1, maxLength: 500 },
     },
+    additionalProperties: false,
+  },
+  'sorties.retry': {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string', minLength: 1, maxLength: 100 } },
     additionalProperties: false,
   },
   'context.intake': {
@@ -775,7 +837,7 @@ export const methodSchemas = {
       codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       previousAdvice: { type: 'string', maxLength: 1200 },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
         maxItems: 80,
@@ -1066,7 +1128,7 @@ export const methodSchemas = {
       clarification: { type: 'boolean' },
       // F-155-T03: one re-ask of this step on the cloud route after a measurable local failure (Misato only).
       fallbackRoute: { enum: ['cloud'] },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       requestedAt: { type: 'string', minLength: 1, maxLength: 40 },
       history: { type: 'array', maxItems: 12, items: { type: 'object' } },
       context: { type: 'array', maxItems: 3, items: { type: 'object' } },
@@ -1126,6 +1188,33 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
+  'terminal.opened': {
+    type: 'object',
+    required: ['folder', 'label', 'device'],
+    properties: {
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.closed': {
+    type: 'object',
+    required: ['sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      started: { type: 'string', minLength: 20, maxLength: 30 },
+      ended: { type: 'string', minLength: 20, maxLength: 30 },
+      exitCode: { type: ['integer', 'null'] },
+      bytesIn: { type: 'integer', minimum: 0 },
+      bytesOut: { type: 'integer', minimum: 0 },
+      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
     },
     additionalProperties: false,
   },
@@ -1213,6 +1302,61 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'orchestration.turn': {
+    type: 'object',
+    required: ['callId', 'sortieId', 'role', 'pilot', 'system', 'prompt', 'tainted', 'used'],
+    properties: {
+      cloudSpend,
+      codingLeases,
+      callId: { type: 'string', minLength: 1, maxLength: 100 },
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      role: { enum: ['coder', 'reviewer'] },
+      pilot: {
+        type: 'object',
+        required: ['id', 'name', 'model', 'stage'],
+        properties: {
+          id: { type: 'string', minLength: 1, maxLength: 40 },
+          name: { type: 'string', minLength: 1, maxLength: 40 },
+          model: { type: 'string', maxLength: 200 },
+          stage: { enum: ['prototype', 'test', 'production'] },
+          route: { enum: ['local', 'cloud'] },
+          provider: { type: 'string', minLength: 1, maxLength: 100 },
+        },
+        additionalProperties: false,
+      },
+      system: { type: 'string', minLength: 1 },
+      prompt: { type: 'string', minLength: 1 },
+      tainted: { type: 'boolean' },
+      used: {
+        type: 'array',
+        maxItems: 100,
+        items: {
+          type: 'object',
+          required: ['tool', 'tainted'],
+          properties: { tool: { type: 'string', minLength: 1, maxLength: 100 }, tainted: { type: 'boolean' } },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  'orchestration.abort': {
+    type: 'object',
+    required: ['callId'],
+    properties: { callId: { type: 'string', minLength: 1, maxLength: 100 } },
+    additionalProperties: false,
+  },
+  'orchestration.modelReply': {
+    type: 'object',
+    required: ['id'],
+    properties: {
+      id: { type: 'string', minLength: 1, maxLength: 100 },
+      text: { type: 'string' },
+      error: { type: 'string' },
+      cloudLimit: { type: 'boolean' },
+    },
+    additionalProperties: false,
+  },
   'casper.verdict': {
     type: 'object',
     required: ['request', 'tool', 'args', 'effect'],
@@ -1220,7 +1364,7 @@ export const methodSchemas = {
       cloudSpend,
       codingLeases,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
-      request: { type: 'string', minLength: 1, maxLength: 4000 },
+      request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       args: { type: 'object', maxProperties: 50 },
       effect: { enum: ['read', 'write-local', 'write-external', 'irreversible', 'physical'] },
@@ -1251,6 +1395,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'models.reload': empty,
+  'models.discover': empty,
   'model.warm': empty,
   'inbox.page': {
     type: 'object',

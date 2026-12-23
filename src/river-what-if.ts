@@ -6,11 +6,15 @@
  */
 import { isoDay } from './forecast.ts';
 
-/** One side of the comparison: the river's batches with their forecast start and steps, its pool steps with their forecast end, its milestones. */
+/**
+ * One side of the comparison: the river's batches with the start their band shows and their steps, its pool steps with
+ * their forecast end, its milestones.
+ */
 export interface WhatIfSide {
   batches: readonly { id: string; start: number | null; steps: readonly string[] }[];
   steps: readonly { id: string; end: number }[];
-  milestones: readonly { id: string; at: number }[];
+  /** B-505-T03: null while its day is not known. */
+  milestones: readonly { id: string; at: number | null }[];
 }
 
 export type WhatIfMove =
@@ -47,7 +51,8 @@ export function whatIfMoves(plan: WhatIfSide, whatIf: WhatIfSide): WhatIfMove[] 
   }
   for (const m of whatIf.milestones) {
     const was = days.get(m.id);
-    if (was !== undefined && isoDay(m.at) !== isoDay(was)) moves.push({ kind: 'milestone', id: m.id, at: m.at, was });
+    if (typeof was === 'number' && m.at !== null && isoDay(m.at) !== isoDay(was))
+      moves.push({ kind: 'milestone', id: m.id, at: m.at, was });
   }
   return moves;
 }

@@ -21,20 +21,31 @@ export interface LedgerApprovalHost {
   issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string;
 }
 
+/** The executor's check said no: the grant was not used for this call. */
+export class GrantDenied extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(`A.T. Field denied: ${reason}.`);
+    this.name = 'GrantDenied';
+    this.reason = reason;
+  }
+}
+
 export class LedgerApprovals {
   private readonly host: LedgerApprovalHost;
   constructor(host: LedgerApprovalHost) {
     this.host = host;
   }
-  pendingApprovals(now = new Date(), limit = 5): Approval[] {
+  pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
     // Up to 20: one Instrumentality night can propose 10 facts, sent to the owner as one bundled card (F-022).
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Invalid approval page.');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 20 || !Number.isInteger(offset) || offset < 0)
+      throw new Error('Invalid approval page.');
     return (
       this.host.db
         .prepare(
-          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires LIMIT ?',
+          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires,rowid LIMIT ? OFFSET ?',
         )
-        .all(iso(now), limit) as { id: string; card: string; expires: string; decision: null }[]
+        .all(iso(now), limit, offset) as { id: string; card: string; expires: string; decision: null }[]
     ).map((r) => ({ ...r, card: JSON.parse(r.card) as Card }));
   }
   /** F-042: open clarification questions currently waiting for the owner's answer. */
@@ -71,6 +82,40 @@ export class LedgerApprovals {
         )
         .all(...ids, iso(now)) as { id: string }[]
     ).map((r) => r.id);
+  }
+  /**
+   * F-249-T03 (owner 2026-12-23): cards held in quiet hours have the time they were given from `until`, when they are
+   * sent; one that still has an hour then is not moved. The time is read from the request, so asking again adds none.
+   * Three keep their own end: one a job's lease fixed, one that moves a machine, here or on another base (its moment
+   * passes), and the night card (it is for the night only).
+   */
+  hold(ids: string[], until: Date, now = new Date()): void {
+    this.host.tx(() => {
+      const read = this.host.db.prepare(
+        `SELECT a.card,a.expires,e.created,json_extract(e.payload,'$.expires') AS first FROM approvals a
+         JOIN actions x ON x.id=a.action_id
+         JOIN events e ON e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind='approval.requested'
+         WHERE a.id=? AND a.decision IS NULL AND a.expires>?`,
+      );
+      for (const id of ids) {
+        const row = read.get(id, iso(now)) as
+          { card: string; expires: string; created: string; first: string } | undefined;
+        if (!row) continue;
+        const card = JSON.parse(row.card) as Card;
+        const tool = card.tool === 'kaji.run' ? String(card.args.tool) : card.tool;
+        const there = card.tool === 'kaji.run' ? (this.host.tools.get(tool)?.effect ?? 'physical') : card.effect;
+        const time = Date.parse(row.first) - Date.parse(row.created);
+        const keeps =
+          card.fixedEnd ||
+          there === 'physical' ||
+          tool === 'queue.allow_night' ||
+          Date.parse(row.expires) >= until.getTime() + Math.min(time, 3_600_000);
+        const expires = keeps ? row.expires : iso(until, time);
+        this.host.db
+          .prepare('UPDATE approvals SET expires=?,card=? WHERE id=?')
+          .run(expires, JSON.stringify({ ...card, expires, heldUntil: iso(until) }), id);
+      }
+    });
   }
   /** Applied once: repeating a decision returns the first outcome. Expiry never approves. */
   decide(
@@ -123,9 +168,16 @@ export class LedgerApprovals {
   }
   /**
    * B-536: takes back an approval whose action never ran: its unused grant is revoked and the card reads `decision`.
-   * False, with nothing changed, when the action already ran or its grant was already revoked.
+   * False, with nothing changed, when the action already ran or its grant was already revoked (`takenBack`: B-536-T02
+   * revoked it, and the owner's Reject is still recorded).
    */
-  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
+  withdraw(
+    approvalId: string,
+    decision: Exclude<Decision, 'approve'>,
+    source: string,
+    now = new Date(),
+    takenBack = false,
+  ): boolean {
     return this.host.tx(() => {
       const row = this.host.db
         .prepare(
@@ -134,8 +186,10 @@ export class LedgerApprovals {
         .get(approvalId) as { action_id: string; sortie_id: string } | undefined;
       if (!row) return false;
       const revoked = this.host.db
-        .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
-        .run(iso(now), row.action_id);
+        .prepare(
+          'UPDATE grants SET revoked=coalesce(revoked,?) WHERE action_id=? AND used IS NULL AND (revoked IS NULL OR ?)',
+        )
+        .run(iso(now), row.action_id, takenBack ? 1 : 0);
       if (!Number(revoked.changes)) return false;
       this.host.db
         .prepare('UPDATE approvals SET decision=?,decided=?,source=? WHERE id=?')
@@ -143,6 +197,17 @@ export class LedgerApprovals {
       this.host.event(row.sortie_id, row.action_id, `approval.${decision}`, { approvalId, source }, now);
       return true;
     });
+  }
+  /** B-536-T02: revokes the grant of an approved action that never ran; false when it ran or was already revoked. */
+  revokeUnrun(actionId: string, now = new Date()): boolean {
+    return (
+      !this.waits(actionId) &&
+      Number(
+        this.host.db
+          .prepare('UPDATE grants SET revoked=? WHERE action_id=? AND used IS NULL AND revoked IS NULL')
+          .run(iso(now), actionId).changes,
+      ) > 0
+    );
   }
   /** Approvals that expired without the owner deciding, since a time (F-028): what the brief reports as not done. */
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
@@ -215,7 +280,7 @@ export class LedgerApprovals {
       if (!g) return 'unknown grant';
       const denied = g.revoked
         ? 'revoked'
-        : g.used
+        : g.used || this.waits(g.action_id)
           ? 'already used'
           : g.expires <= iso(now)
             ? 'expired'
@@ -230,7 +295,44 @@ export class LedgerApprovals {
       this.host.event(g.sortie_id, g.action_id, 'grant.used', {}, now);
       return undefined;
     });
-    if (reason) throw new Error(`A.T. Field denied: ${reason}.`);
+    if (reason) throw new GrantDenied(reason);
+  }
+  /**
+   * B-436-T03: approved actions that wait for others before they start. Their grant is unused until then, so the start
+   * after a stop knows that they never ran; in this process nothing else uses it or takes it back (`waits`).
+   */
+  private readonly inLine = new Set<string>();
+  waitInLine(actionId: string, ms: number, now = new Date()): void {
+    this.host.db
+      .prepare('UPDATE grants SET used=NULL,expires=? WHERE action_id=? AND revoked IS NULL')
+      .run(iso(now, ms), actionId);
+    this.inLine.add(actionId);
+  }
+  waits(actionId: string): boolean {
+    return this.inLine.has(actionId);
+  }
+  sortiesInLine(): string[] {
+    const sortie = this.host.db.prepare('SELECT sortie_id AS id FROM actions WHERE id=?');
+    return [...this.inLine].map((id) => (sortie.get(id) as { id: string }).id);
+  }
+  /** It starts: its grant is used now. False when it or its sortie was stopped meanwhile. */
+  leaveLine(actionId: string, now = new Date()): boolean {
+    const starts =
+      Number(
+        this.host.db
+          .prepare(
+            `UPDATE grants SET used=? WHERE action_id=? AND used IS NULL AND revoked IS NULL
+             AND EXISTS (SELECT 1 FROM actions x JOIN sorties s ON s.id=x.sortie_id WHERE x.id=grants.action_id AND s.status<>'revoked')`,
+          )
+          .run(iso(now), actionId).changes,
+      ) > 0;
+    if (starts) this.inLine.delete(actionId);
+    return starts;
+  }
+  /** It will not start: its unused grant is revoked, so no later start of NERV runs it. */
+  dropFromLine(actionId: string, now = new Date()): void {
+    this.inLine.delete(actionId);
+    this.revokeUnrun(actionId, now);
   }
   /** Spear of Longinus: revoke grants, stand down approvals, close the sortie. Effects already executed are reported, never assumed undone. */
   spear(

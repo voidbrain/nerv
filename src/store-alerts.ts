@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { alertLine, parseAlertSnapshot, seriousAtNight, type AlertEvent } from './alerts.ts';
+import type { NoticeLevel, NoticeLevels } from './notice-levels.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -60,10 +61,12 @@ export function alertDeliveryId(instance: string, key: string, since: number, ev
 
 export class StoreAlerts {
   private readonly db: DatabaseSync;
+  private readonly noticeLevels: NoticeLevels;
   private readonly queuePushFirst: (deliveryId: string, now: Date) => void;
 
-  constructor(db: DatabaseSync, queuePushFirst: (deliveryId: string, now: Date) => void) {
+  constructor(db: DatabaseSync, queuePushFirst: (deliveryId: string, now: Date) => void, noticeLevels: NoticeLevels) {
     this.db = db;
+    this.noticeLevels = noticeLevels;
     this.queuePushFirst = queuePushFirst;
     db.exec(ALERTS_SCHEMA);
   }
@@ -103,6 +106,7 @@ export class StoreAlerts {
         row: Pick<EpisodeRow, 'alert_key' | 'since' | 'producer' | 'scope' | 'message'>,
         event: AlertEvent,
         kind: AlertDeliveryKind,
+        level: NoticeLevel,
         suffix: string = event,
         durationMs = 0,
       ) => {
@@ -114,7 +118,9 @@ export class StoreAlerts {
           )
           .run(id, kind, message, at);
         if (!inserted.changes) return;
-        if (kind === 'alert') this.queuePushFirst(id, now);
+        // F-249: bad is urgent, warn and a clear are info. An inbox-only clear is no notice: it has no level, so
+        // the digest never tells it.
+        if (kind === 'alert' && !this.noticeLevels.mark(id, level)) this.queuePushFirst(id, now);
         delivered.push({ id, kind, event, message });
       };
       const get = this.db.prepare(
@@ -123,6 +129,7 @@ export class StoreAlerts {
       const present = new Set<string>();
       for (const a of alerts) {
         present.add(`${a.key}@${a.since}`);
+        const byLevel = a.level === 'bad' ? 'urgent' : 'info';
         const row = get.get(instance, a.key, a.since) as EpisodeRow | undefined;
         const fields = {
           alert_key: a.key,
@@ -150,15 +157,15 @@ export class StoreAlerts {
               a.repeat?.n ?? 0,
               at,
             );
-          deliver(fields, 'raised', 'alert');
+          deliver(fields, 'raised', 'alert', byLevel);
           continue;
         }
         if (row.cleared_at) continue;
         // F-122-T05: a level rising from warn to bad on an open episode is delivered once; a falling one is not.
-        if (row.level === 'warn' && a.level === 'bad') deliver(fields, 'escalated', 'alert');
+        if (row.level === 'warn' && a.level === 'bad') deliver(fields, 'escalated', 'alert', 'urgent');
         // A higher repeat.n delivers one reminder, for the highest n: a missed one is not sent again.
         const n = a.repeat?.n ?? 0;
-        if (n > row.repeat_n) deliver(fields, 'repeat', 'alert', `repeat-${n}`);
+        if (n > row.repeat_n) deliver(fields, 'repeat', 'alert', byLevel, `repeat-${n}`);
         this.db
           .prepare(
             `UPDATE alert_episodes SET absent_polls=0, level=?, message=?, scope=?, serious=?, announce_clear=?, repeat_n=MAX(repeat_n, ?)
@@ -196,7 +203,14 @@ export class StoreAlerts {
           )
           .run(absent, at, instance, row.alert_key, row.since);
         // F-122-T06: a clear the owner caused (announceClear false) is recorded in the inbox only.
-        deliver(row, 'cleared', row.announce_clear ? 'alert' : 'alert_inbox', 'cleared', now.getTime() - row.since);
+        deliver(
+          row,
+          'cleared',
+          row.announce_clear ? 'alert' : 'alert_inbox',
+          'info',
+          'cleared',
+          now.getTime() - row.since,
+        );
       }
       this.db
         .prepare(

@@ -155,7 +155,7 @@ test(
 );
 
 test(
-  'an unreported rehearsal outcome or a source change during it stays uncertain and never reaches checkout',
+  'an unreported rehearsal outcome is refused, a source change during it stays uncertain; neither reaches checkout',
   supported,
   async () => {
     for (const fault of ['export', 'drift'] as const) {
@@ -172,18 +172,21 @@ test(
             f.controls.clean = false;
           });
         const plan = await planService(f.host, 'update', NEXT);
-        await assert.rejects(
-          applyService(f.host, plan, plan.digest),
-          fault === 'export' ? /export failure/ : /source changed/,
-        );
+        // B-555-T02: a failed export with code, data and service as planned is a proven end; its claim is released.
+        if (fault === 'export')
+          assert.match((await applyService(f.host, plan, plan.digest)).refusal!, /export failure/);
+        else await assert.rejects(applyService(f.host, plan, plan.digest), /source changed/);
         const receipt = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
-        assert.equal(receipt.state, 'uncertain');
+        assert.equal(receipt.state, fault === 'export' ? 'refused' : 'uncertain');
         assert.equal(receipt.steps.at(-1), 'rehearse:started');
         assert.equal(receipt.rehearsal, undefined);
         assert.deepEqual(f.calls.slice(before), ['fetch']);
         assert.equal(readFileSync(f.revision, 'utf8'), 'a'.repeat(40));
         f.controls.clean = true;
-        assert.ok((await planService(f.host, 'start')).blockers.some((s) => s.includes('owns')));
+        assert.equal(
+          (await planService(f.host, 'start')).blockers.some((s) => s.includes('owns')),
+          fault === 'drift',
+        );
       } finally {
         f.close();
       }

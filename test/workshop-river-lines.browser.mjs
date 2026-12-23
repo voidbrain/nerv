@@ -17,6 +17,7 @@ import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 
 const id = (n) => `F-001-T${String(n).padStart(2, '0')}`;
 const step = (n, over = {}) => ({
@@ -149,6 +150,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          // F-238-T08: every line is drawn with the switch on.
+          await until(`!!${q('[data-testid="wg-lines-deps"] button')}`, 15000);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
             `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
             15000,
@@ -189,7 +193,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `two queues of four batches: ${batches.map((c) => c.id)}`,
             );
             assert.ok(cards.length > batches.length, 'the pool has chips');
-            assert.ok(lines.length >= 8, `lines are drawn: ${lines.map((l) => l.id)}`);
+            // Changed with F-238-T11 (was: at least 8 lines): a line for each batch to the next of its queue, and none for
+            // a dependency that order implies, nor for a pool step whose card is not looked at (🧱 Bricks B-106-T01).
+            assert.equal(
+              lines.filter((l) => l.kind === 'queue').length,
+              batches.length - 2,
+              `each batch follows the one before it: ${lines.map((l) => l.id)}`,
+            );
             const problems = [];
             const all = lines.map((l) => ({ id: l.id, runs: runs(l.d, l.dx, l.dy) }));
             for (const l of all) {
@@ -231,11 +241,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
             );
           };
-          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on again.
           await until(
             `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             15000,
           );
+          await stackAll({ evaluate, until });
           await rule('step cards in the bands');
           // B-343-T02 (🧱 Bricks:B-052-T01, 0.30.0): the lines follow a live switch of All steps, no reload: folded to
           // their batch cards (the look where the pool sits highest), then the step cards again; no stale paths.

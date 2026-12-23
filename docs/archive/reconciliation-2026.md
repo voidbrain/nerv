@@ -1460,3 +1460,78 @@ Merge train #2405: #2388, #2402, #2393, #2394, merged together from main and tes
 ## 2026-12-22 — merge train #2411
 
 Merge train #2411: #2396, #2383, #2399, #2400, #2403, #2247, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2413
+
+Merge train #2413: #2406, #2412, #2410, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2417
+
+Merge train #2417: #2395, #2398, #2407, #2408, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2434
+
+Merge train #2434: #2414, #2418, #2427, #2429, #2430, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2438
+
+Merge train #2438: #2409, #2436, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2442
+
+Merge train #2442: #2431, #2437, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2454
+
+Merge train #2454: #2390, #2422, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — 13 archive entries whole again (#2458)
+
+Records only: merges of entries added at the same place had kept their shared lines once, so B-049, B-058, B-071, B-082, B-137, B-151, B-168, B-372, F-021, F-075, F-123, F-125 and F-132 had lost lines to a neighbour (project-harness B-219). Each is back as it was before its merge, F-015 between B-058 and F-075 too, with every line main had kept; the PR names the source commit of each.
+## 2026-12-22 — merge train #2457
+
+Merge train #2457: #2435, #2439, #2262, #2443, #2445, #2450, #2453, #2451, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2464
+
+Merge train #2464: #2447, #2452, #2455, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2482
+
+Merge train #2482: #2421, #2468, #2462, #2459, #2474, #2478, #2476, #2479, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2493
+
+Merge train #2493: #2472, #2471, #2483, #2467, #2473, #2466, #2487, #2488, #2489, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2496
+
+Merge train #2496: #2441, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2501
+
+Merge train #2501: #2477, #2465, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — main `c63a1b8`
+
+Closing sweep #2515, records only: PRs #2279–#2512 reconciled. 78 steps and 20 records closed; the CI of each closed step's PRs was read (#2420 landed in green train #2493).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed, read one by one (first batch, #2532), records only: 30 records closed. Kept open: B-108 (live Update now, B-122-T02) and B-307 (live search check, new B-307-T02).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed (second batch, #2533), records only: 21 closed. Kept open: B-456 (real print on Tabgha, B-456-T03) and B-494 (slice on Tabgha, B-494-T02).
+
+## 2026-12-23 — merge train #2539
+
+Merge train #2539: #2532, #2533, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — main `3d7f8c5`
+
+Steps landed in train #2558, records only (#2561): B-558-T02, B-568-T03, B-589-T02 and B-597 closed; the CI of the train was read. Kept open: B-589-T01 (the next busy update) and B-596-T01 (a full `npm test` that leaves no folder).
+
+## 2026-12-23 — merge train #2579
+
+Merge train #2579: #2570, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.

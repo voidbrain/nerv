@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-544-T01",
+  "parent": "B-544",
+  "title": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
+  "goal": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
+  "status": "planned",
+  "acceptance": [
+    "A test where the inbox write fails once: the next pass writes the notice, once"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

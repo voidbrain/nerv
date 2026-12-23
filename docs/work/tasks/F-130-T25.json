@@ -10,7 +10,8 @@
     "Every nerv-combobox becomes bx-combobox with a visible label; (chosen) becomes (valueChange); the clear-filter word goes if Bricks has no clear button; the workspace tokens are mapped so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/combobox.ts and its re-export from web/src/ui.ts are removed with no dead code; the models-panel and combobox-popover browser tests and axe pass with selectors changed only",
     "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-006-T20 (an option active as soon as the list opens) met: closed, shipped in Bricks v0.22.0; NERV pins ^0.38.0",
-    "2026-12-21 (Queue 1, batch 240, branch queue/q1-b240, committed, not pushed by the agent): the four models-panel comboboxes are bx-combobox with a visible label (label for inputId) and the Bricks tokens mapped to the workspace tokens; (chosen) became (valueChange); the clear-filter word (mdlClearFilter) went because bx-combobox has no clear button; bx-combobox adds an 'As listed' sort button, so mdlSortGiven was added in English and Italian; web/src/combobox.ts and its ui.ts re-export are removed. Browser tests changed by selector only (.group-head, .opt-label, .opt-hint, .popup, .sort-btn to the Bricks classes; Strongest is now the third sort button). Browser tests and axe run in CI only; not run in the job, so the PR's CI is the evidence. Visible change for the owner to accept: the option rows and sort buttons now use the Bricks look (Bricks list styling, a third sort button) rather than the old local one"
+    "2026-12-21 (Queue 1, batch 240, branch queue/q1-b240, committed, not pushed by the agent): the four models-panel comboboxes are bx-combobox with a visible label (label for inputId) and the Bricks tokens mapped to the workspace tokens; (chosen) became (valueChange); the clear-filter word (mdlClearFilter) went because bx-combobox has no clear button; bx-combobox adds an 'As listed' sort button, so mdlSortGiven was added in English and Italian; web/src/combobox.ts and its ui.ts re-export are removed. Browser tests changed by selector only (.group-head, .opt-label, .opt-hint, .popup, .sort-btn to the Bricks classes; Strongest is now the third sort button). Browser tests and axe run in CI only; not run in the job, so the PR's CI is the evidence. Visible change for the owner to accept: the option rows and sort buttons now use the Bricks look (Bricks list styling, a third sort button) rather than the old local one",
+    "2026-12-22, kept implemented (closing sweep #2390): left: #2331 merged on green CI; the owner accepts the new option rows and third sort button, and B-525-T01 (the Consultant picker no longer lists Off first) lands."
   ],
   "dependsOn": [
     "bricks:F-006-T20"
@@ -67,6 +68,10 @@
     {
       "pr": 2331,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "relates": [

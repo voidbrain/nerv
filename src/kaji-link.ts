@@ -1,5 +1,8 @@
 import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
+import { validPage, wordsIfLong } from './comms-view.ts';
+import { validChatConversation } from './request-queue.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
+import { refusalLog } from './refusal-log.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
@@ -16,6 +19,7 @@ export { signedHeaders, verifySigned, Nonces } from './kaji-auth.ts';
 import { createServer, request as httpRequest, type IncomingMessage, type Server } from 'node:http';
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
 import { sanitizeHostUsage, type HostUsage } from './host-usage.ts';
 // Types only: common-settings.ts reads config.ts, whose imports lead back here.
@@ -116,8 +120,17 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
  * gets only gcode3mfPath and material, which an older printer.start accepts.
  */
 export const PRINT_LABELS_FEATURE = 'print-labels-v1';
+/** B-497-T05: this base's printer.start takes the colour label too. */
+export const PRINT_COLOUR_FEATURE = 'print-colour-v1';
+/** F-250-T01: /kaji/chat takes the page beside the words, and a dashboard conversation by its own id. */
+export const CHAT_PAGE_FEATURE = 'chat-page-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [
+  PEER_APPROVAL_FEATURE,
+  PRINT_LABELS_FEATURE,
+  PRINT_COLOUR_FEATURE,
+  CHAT_PAGE_FEATURE,
+];
 /** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
 export const featureHeard = (
   heard: { features: string[]; at: number } | undefined,
@@ -190,6 +203,8 @@ export interface DispatchedReply {
 export interface Relay {
   text: string;
   cards: { id: string; label: string }[];
+  /** F-249-T03: may be shown in the main base's quiet hours; without it the main base holds it for the morning. */
+  urgent?: true;
 }
 const UUID = /^[a-f0-9-]{36}$/;
 /** Keeps a relay that is plain text and well-formed card references; the main base builds the buttons itself. */
@@ -211,6 +226,7 @@ export function sanitizeRelay(value: unknown): Relay | undefined {
     ? {
         text: v.text,
         cards: cards.map((c) => ({ id: (c as { id: string }).id, label: (c as { label: string }).label })),
+        ...(v.urgent === true ? { urgent: true as const } : {}),
       }
     : undefined;
 }
@@ -227,6 +243,8 @@ export class KajiLink {
   readonly publicKey: string;
   readonly port: RegistryPort;
   readonly log: (line: string) => void;
+  /** B-436-T04: a call the process queue refused or answered late is retried on the next pass; one line a minute per kind. */
+  private readonly refused: ReturnType<typeof refusalLog>;
   readonly linkLoad = new LinkLoadTracker();
   linkMetrics(): BaseLinkMetrics[] {
     return this.linkLoad.snapshot();
@@ -304,7 +322,7 @@ export class KajiLink {
      */
     alive?: () => Promise<boolean>;
     onRelay?: (from: string, relay: Relay) => Promise<boolean>;
-    onChat?: (from: string, message: string, conversation?: string) => Promise<DispatchedReply>;
+    onChat?: (from: string, message: string, conversation?: string, about?: string) => Promise<DispatchedReply>;
     offers?: () => string[];
     onOffers?: (baseId: string, offers: string[]) => void;
     /** F-121-T09: what a base said it understands on the line (KAJI_FEATURES), first-hand from its heartbeat. */
@@ -365,6 +383,7 @@ export class KajiLink {
     this.publicKey = options.publicKey;
     this.port = options.registry;
     this.log = options.log ?? ((l) => console.error(l));
+    this.refused = refusalLog(this.log);
     this.channel = options.channel;
     this.onChannel = options.onChannel;
     this.dashboard = options.dashboard;
@@ -460,7 +479,7 @@ export class KajiLink {
     if (verified && verified.body.baseId === from) this.onOperator?.(from, verified, bases);
   }
   private readonly onChat:
-    ((from: string, message: string, conversation?: string) => Promise<DispatchedReply>) | undefined;
+    ((from: string, message: string, conversation?: string, about?: string) => Promise<DispatchedReply>) | undefined;
   private readonly onPendingApprovals: ((ids: string[]) => Promise<string[]>) | undefined;
   private readonly onRelay: ((from: string, relay: Relay) => Promise<boolean>) | undefined;
   private readonly checkCoordinatorAuthority: (() => ActiveCoordinatorCheckResult) | undefined;
@@ -649,7 +668,7 @@ export class KajiLink {
         await this.listen();
         if (!this.stopped) await this.heartbeat();
       } catch (e) {
-        this.log(`Kaji: ${e instanceof Error ? e.message : 'heartbeat failed'}.`);
+        this.refused('Kaji', e, 'heartbeat failed');
       } finally {
         this.ticking = false;
       }
@@ -951,13 +970,13 @@ export class KajiLink {
       }
       // F-036 dispatch: a request asked on another base, answered by the main base's Misato.
       if (req.method === 'POST' && req.url === '/kaji/chat') {
-        const c = JSON.parse(body) as { message?: unknown; conversation?: unknown };
+        const c = JSON.parse(body) as { message?: unknown; conversation?: unknown; about?: unknown };
         if (
           typeof c.message !== 'string' ||
           !c.message.trim() ||
           c.message.length > 4000 ||
-          (c.conversation !== undefined &&
-            (typeof c.conversation !== 'string' || !/^[a-z]{1,20}$/.test(c.conversation)))
+          (c.conversation !== undefined && !validChatConversation(c.conversation)) ||
+          (c.about !== undefined && !validPage(c.about))
         ) {
           reply(400, { error: 'invalid request' });
           return;
@@ -967,7 +986,7 @@ export class KajiLink {
           return;
         }
         if (this.coordinatorUnavailableReply(reply) || this.staleEpochReply(req.headers, reply)) return;
-        reply(200, await this.onChat(from, c.message, c.conversation as string | undefined));
+        reply(200, await this.onChat(from, c.message, c.conversation, c.about));
         return;
       }
       // F-036 phase 2: the main base asks this base's Casper for a vote on one of its actions (veto-only there).
@@ -1076,7 +1095,13 @@ export class KajiLink {
           return;
         }
         if (this.staleEpochReply(req.headers, reply)) return;
-        reply(200, { outcome: await this.onDecide(d.approvalId, d.decision, from) });
+        try {
+          reply(200, { outcome: await this.onDecide(d.approvalId, d.decision, from) });
+        } catch (e) {
+          // F-249-T05: refused with a reason for the owner; the card keeps waiting.
+          if (!(e instanceof RpcFault) || e.code !== REFUSED_BEFORE_GATE) throw e;
+          reply(409, { error: e.message });
+        }
         return;
       }
       // F-016-T18: any enrolled base pushes owner-signed records (a new main, a revoke). Each is verified against the
@@ -1274,15 +1299,19 @@ export class KajiLink {
     } catch (e) {
       const refused = e as { status?: unknown; text?: unknown };
       if (typeof refused.status !== 'number') throw Object.assign(new Error('not delivered'), { code: 'EUNREACHABLE' });
-      let reason = `refused (${refused.status})`;
-      try {
-        const error = (JSON.parse(String(refused.text)) as { error?: unknown }).error;
-        if (typeof error === 'string' && error) reason = error.slice(0, 500);
-      } catch {
-        /* the status is the reason */
-      }
-      throw Object.assign(new Error(reason), { code: 'EREFUSED', status: refused.status });
+      throw this.refusal(refused);
     }
+  }
+  /** The error of an answer that said no: the base's own reason, else its status. */
+  private refusal({ status, text }: { status?: unknown; text?: unknown }): Error {
+    let reason = `refused (${status})`;
+    try {
+      const { error } = JSON.parse(String(text)) as { error?: unknown };
+      if (typeof error === 'string' && error) reason = error.slice(0, 500);
+    } catch {
+      /* the status is the reason */
+    }
+    return Object.assign(new Error(reason), { code: 'EREFUSED', status });
   }
   /** Sends a relay to the main base (F-036 phase 2); false when there is none, it is this base, or it cannot be reached. */
   async relay(relay: Relay): Promise<boolean> {
@@ -1304,6 +1333,7 @@ export class KajiLink {
     message: string,
     conversation: string | undefined,
     timeoutMs: number,
+    about?: string,
   ): Promise<DispatchedReply | undefined> {
     const main = await this.port.main?.();
     if (!main || main === this.baseId) return undefined;
@@ -1314,7 +1344,7 @@ export class KajiLink {
         peer,
         'POST',
         '/kaji/chat',
-        { message, ...(conversation ? { conversation } : {}) },
+        { message, ...(conversation ? { conversation } : {}), ...(about ? { about } : {}) },
         timeoutMs,
       )) as DispatchedReply;
       delete answer.refused;
@@ -1380,7 +1410,15 @@ export class KajiLink {
     if (!peer) return { vote: 'abstain', reason: 'not an enrolled base' };
     try {
       const v = sanitizeVerdict(
-        ((await this.call(peer, 'POST', '/kaji/verdict', ask, timeoutMs)) as { verdict?: unknown }).verdict,
+        (
+          (await this.call(
+            peer,
+            'POST',
+            '/kaji/verdict',
+            { ...ask, request: wordsIfLong(ask.request) },
+            timeoutMs,
+          )) as { verdict?: unknown }
+        ).verdict,
       );
       return v ?? { vote: 'abstain', reason: 'no verdict (no local model there, or an unreadable answer)' };
     } catch (e) {
@@ -1589,10 +1627,11 @@ export class KajiLink {
   async decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string> {
     const peer = (await this.bases()).find((b) => b.baseId === baseId && b.status === 'enrolled');
     if (!peer) throw new Error(`${baseId} is not an enrolled base.`);
-    return (
-      ((await this.call(peer, 'POST', '/kaji/decide', { approvalId, decision })) as { outcome?: string }).outcome ??
-      'No outcome.'
-    );
+    const answer = (await this.call(peer, 'POST', '/kaji/decide', { approvalId, decision }).catch((e: unknown) => {
+      const refused = e as { status?: unknown };
+      throw typeof refused.status === 'number' ? this.refusal(refused) : e;
+    })) as { outcome?: string };
+    return answer.outcome ?? 'No outcome.';
   }
   /** Inspects a sortie on an enrolled peer base over the signed Kaji link (F-051). */
   async inspectSortie(
@@ -1728,7 +1767,7 @@ export class KajiLink {
     const label = entry.name ? `${entry.name} (${entry.baseId})` : entry.baseId;
     await this.watcher
       .beat({ id: entry.baseId, label }, heard, (await this.port.lastSeen())[entry.baseId])
-      .catch((e: unknown) => this.log(`Kaji: the main base notice: ${e instanceof Error ? e.message : 'not sent'}.`));
+      .catch((e: unknown) => this.refused('Kaji: the main base notice', e, 'not sent'));
   }
 }
 /**

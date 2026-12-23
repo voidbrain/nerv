@@ -957,6 +957,10 @@ export function main(args = process.argv.slice(2), cwd = process.cwd(), stdin = 
     throw Error('Use start, phase, import, observe, pause, allowance, claude-status, finish or report');
   const opts = {};
   for (const a of rest) {
+    if (a === '--summary' && command === 'report' && !opts.summary) {
+      opts.summary = true;
+      continue;
+    }
     const m = /^--([a-z]+)=(.+)$/.exec(a);
     if (!m || !allowed[command].includes(m[1]) || Object.hasOwn(opts, m[1]))
       throw Error('Unknown or duplicate argument');
@@ -1088,6 +1092,40 @@ export function main(args = process.argv.slice(2), cwd = process.cwd(), stdin = 
         }),
       coverage = cover(jobRows),
       allCoverage = cover(allJobRows);
+    // B-228: one line per repository, most jobs first: the full report lists every job.
+    if (opts.summary) {
+      const line = (repository) => {
+        const js = coverage.filter((j) => j.repository === repository),
+          ids = new Set(js.map((j) => j.job)),
+          rs = rows.filter((e) => ids.has(e.job)),
+          totals = aggregate(rs);
+        const covered = [...new Set(js.map((j) => j.coverage))]
+          .sort()
+          .map((c) => `${js.filter((j) => j.coverage === c).length} ${c}`);
+        const count = (label, { known, missing }) =>
+          `${label} ${known ?? 'unknown'}${known !== null && missing ? ` (unknown in ${missing})` : ''}`;
+        const tokens = [
+          count('input', totals.inputTokens),
+          count('cache read', totals.cacheReadTokens),
+          count('cache write', totals.cacheWriteTokens),
+          count('output', totals.outputTokens),
+        ].join(', ');
+        return `${js.length} job${js.length === 1 ? '' : 's'} (${covered.join(', ')}), ${
+          rs.length ? `${rs.length} event${rs.length === 1 ? '' : 's'}: ${tokens}` : 'no token counts'
+        }`;
+      };
+      const size = (repository) => coverage.filter((j) => j.repository === repository).length;
+      const summary = {
+        version: 1,
+        repositories: Object.fromEntries(
+          [...new Set(coverage.map((j) => j.repository))]
+            .sort((a, b) => size(b) - size(a) || a.localeCompare(b))
+            .map((repository) => [repository, line(repository)]),
+        ),
+      };
+      if (opts.out) privateOutput(opts.out, cwd, summary);
+      return summary;
+    }
     const complete = (js, rs) =>
       js.length > 0 &&
       rs.length > 0 &&

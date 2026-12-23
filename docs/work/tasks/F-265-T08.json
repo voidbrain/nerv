@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-265-T08",
+  "parent": "F-265",
+  "title": "Owner: open, stop and look from the phone",
+  "goal": "The owner uses the page with the stand-in app of NERV's own tests and with OpenBando",
+  "status": "planned",
+  "acceptance": [
+    "The implementing agent writes the page with exact commands and expected results: install and register the invented stand-in app that NERV's own tests use (F-265-T02), register OpenBando's public address, and remove the stand-in at the end. No other project's app has to be installed for this step",
+    "With no terminal open: Open on the stand-in, which is off, opens its page; Stop turns it off; unused, it stops by itself (the page sets a short time for the check); Update brings its next version. On the phone OpenBando opens and the stand-in shows no Open. The result is recorded",
+    "Not needed to pass: if a real on-demand app is installed by then, the owner also opens and stops that one, and the result is a dated note in the record"
+  ],
+  "dependsOn": [
+    "F-265-T05",
+    "F-265-T06",
+    "F-265-T07",
+    "F-265-T10"
+  ],
+  "resources": [
+    "docs/acceptance/f-265-t08-apps.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Mac and phone. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    }
+  ]
+}

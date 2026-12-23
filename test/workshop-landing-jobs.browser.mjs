@@ -1,8 +1,9 @@
 // @ts-check
-// F-191-T13 (the rest of F-191-T03's Landing zone): a train in flight names each CI job with its state in words, its
-// reruns so far and its expected merge time (its start plus the measured landing time, F-170-T24); NERV's own landing
-// waiting for its lander shows as a NERV landing; the home Agenda card has one line per train in flight, and the line
-// opens the Workshop's river at the Landing zone. Italian and English; axe clean. In Chrome (run `npm run build`
+// F-191-T13, F-238-T04: a train in flight names its failed CI job, a link to its run, on the landing board, and in
+// its panel its expected merge time (its start plus the measured landing time, F-170-T24); its other jobs and reruns
+// come back to the panel with F-238-T10; the PR of NERV's own landing waits on
+// its repository's lander card; the home Agenda card has one line per train in flight, and the line opens the Workshop's
+// river at the landing board. Italian and English; axe clean. In Chrome (run `npm run build`
 // first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,32 +19,22 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/9/job/10';
 const WORDS = {
   en: {
-    jobs: ['lint passed', 'browser (it) failed', 'test rerun', 'native-macos cancelled with no runner', 'docs queued'],
-    reruns: '2 reruns',
     expected: 'merge expected',
-    nerv: 'NERV landing',
     agenda: 'Train #101',
+    nerv: 'NERV landing',
     progress: 'In progress',
   },
   it: {
-    jobs: [
-      'lint superato',
-      'browser (it) fallito',
-      'test rilanciato',
-      'native-macos annullato senza runner',
-      'docs in coda',
-    ],
-    reruns: '2 rilanci',
     expected: 'merge previsto',
-    nerv: 'Atterraggio NERV',
     agenda: 'Treno #101',
+    nerv: 'Atterraggio NERV',
     progress: 'In corso',
   },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the Landing zone names CI jobs, reruns, the expected merge and NERV's landing; the Agenda opens it (${language})`,
+    `a train names its failed CI job, its panel the expected merge; the Agenda opens the landing board (${language})`,
     {
       timeout: 180000,
     },
@@ -87,6 +78,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         }),
         landingZone: async () => ({
           state: 'ready',
+          prs: [],
           trains: [
             {
               repo: 'alpha',
@@ -115,13 +107,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 checks: 'failed',
                 merged: false,
               })),
-              jobs: [
-                { name: 'lint', state: 'passed', url: '' },
-                { name: 'browser (it)', state: 'failed', url: RUN },
-                { name: 'test', state: 'rerun', url: '' },
-                { name: 'native-macos', state: 'cancelled', url: '' },
-                { name: 'docs', state: 'queued', url: '' },
-              ],
               reruns: 2,
             },
           ],
@@ -133,7 +118,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
       const text = (sel) => `(${q(sel)}?.innerText ?? '').replace(/\\s+/g, ' ')`;
-      const zone = '[data-testid="wg-river"] [data-zone="landing"]';
+      const zone = '[data-testid="wg-river"] [data-testid="rv-board"]';
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           await page('Emulation.setDeviceMetricsOverride', {
@@ -148,9 +133,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
-          // The Agenda: one line per train in flight, in In progress, a link to the river's Landing zone.
+          // The Agenda: one line per train in flight, in In progress, a link to the river's landing board.
           await page('Page.navigate', { url: origin + '/full#code=' + login.code });
           await until(`!!${q('[data-testid="ag-train"]')}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           const lines = await evaluate(
             `[...document.querySelectorAll('[data-testid="ag-progress"] [data-testid="ag-train"]')].map((a) => [a.textContent.replace(/\\s+/g, ' ').trim(), new URL(a.href).pathname + new URL(a.href).search])`,
           );
@@ -170,22 +156,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-agenda-card')), { violations: [], undecided: [] }, 'agenda axe');
 
-          // Following the line opens the river with the Landing zone in view.
+          // Following the line opens the river with the landing board in view.
           await evaluate(`${q('[data-testid="ag-train"]')}.click()`);
           await until(`!!${q(zone)}`, 30000);
           await until(
             `(() => { const r = ${q(zone)}.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })()`,
             10000,
           );
-          const landing = await evaluate(text(zone));
-          for (const job of w.jobs) assert.ok(landing.includes(job), `${job} in ${landing}`);
-          assert.ok(landing.includes(w.reruns), landing);
-          assert.ok(landing.includes(w.expected), landing);
-          assert.ok(landing.includes(w.nerv), landing);
+          assert.match(await evaluate(text(zone + ' [data-row="landers"]')), /#61/, "NERV's own landing waits");
+          await evaluate(`${q(zone + ' [data-train-id="alpha#101"] button')}.click()`);
+          const panel = '[data-testid="wg-river"] bx-train-panel';
+          await until(`!!${q(panel)}`, 10000);
+          const landing = await evaluate(text(panel));
           assert.ok(landing.includes('Invented PR 11'), 'a PR cell names its title');
           assert.equal(
             await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.trim() === 'browser (it)')?.href ?? null`,
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.trim().startsWith('browser (it)'))?.href ?? null`,
             ),
             RUN,
             'the failed job opens its run',
@@ -196,10 +182,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'river axe',
           );
-          // B-510: the train's panel says merge once (its Merge fact, then the time); the head above keeps its own words.
-          const panel = '[data-testid="wg-river"] bx-train-panel';
-          await evaluate(`${q(zone + ' [data-train-id="alpha#101"] button.bx-rv-train-open')}.click()`);
-          await until(`!!${q(panel)}`, 10000);
+          // B-510: the train's panel says merge once: its Merge fact, then the time.
           const facts = await evaluate(text(panel));
           assert.match(facts, /Merge \S/);
           assert.ok(!facts.includes(w.expected), `the panel does not repeat merge: ${facts}`);

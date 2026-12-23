@@ -1,7 +1,7 @@
 // F-105: a pull request names itself in the backlog before it merges, so the ledger never falls behind main.
 // B-370: and no implemented step is left naming no PR, on every run.
 // Reads the PR number from the GitHub event (or --pr N) and looks for it in the record sources (their note fragments
-// included, harness 14.6.0), the task files' `prs` entries and the reconciliation log on the branch. Skips runs with no
+// included, harness 14.6.0), the task files' `prs` and `history` entries and the reconciliation log on the branch. Skips runs with no
 // PR and bot-authored PRs.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 export const PLACES = [
   'docs/work/records/*.md',
   'docs/work/notes/<ID>/*.md',
-  'docs/work/tasks/*.json (prs)',
+  'docs/work/tasks/*.json (prs, history)',
   'docs/archive/reconciliation-<year>.md',
 ];
 
@@ -35,7 +35,7 @@ function notesFolder(root) {
 
 /**
  * The files on the branch that name PR `pr`: `#N` or `/pull/N` in Markdown or a record's JSON (F-190-T01: a
- * JSON-and-prose record, harness 12.4.0), `"pr": N` in a task file.
+ * JSON-and-prose record, harness 12.4.0), `"pr": N` (or a `"train": N` in its history) in a task file.
  */
 export function findPrReferences(root, pr) {
   if (!Number.isInteger(pr) || pr < 1) throw new Error(`Invalid PR number: ${pr}`);
@@ -55,7 +55,10 @@ export function findPrReferences(root, pr) {
     } catch {
       continue;
     }
-    if (Array.isArray(task.prs) && task.prs.some((entry) => entry?.pr === pr)) found.push(shown(root, path));
+    // F-155-T03: a merge train names itself in the history of the steps it lands
+    const history = Array.isArray(task.history) && task.history.some((e) => e?.pr === pr || e?.train === pr);
+    if (history || (Array.isArray(task.prs) && task.prs.some((entry) => entry?.pr === pr)))
+      found.push(shown(root, path));
   }
   return found;
 }

@@ -2,24 +2,47 @@
   "version": 1,
   "id": "F-238-T04",
   "parent": "F-238",
-  "title": "Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why",
-  "goal": "Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why",
-  "status": "ready",
+  "title": "The River's landing area: a lander card per repository above the queues, its trains above it, and why each PR waits",
+  "goal": "The River's landing area: a lander card per repository above the queues, its trains above it, and why each PR waits",
+  "status": "implemented",
   "acceptance": [
-    "After F-238-T01 and B-368-T02 (landers write NERV's landings). A failing browser test first: one panel lists per repository the open PRs with draft, checks done of total, review, conflict and train, the landers running, and each stuck PR's reason in plain words; en and it, axe, 390 and 1440 px",
-    "2026-12-18, queue 3 batch 4 skipped it, Bricks need: the panel is a per-repository PR table (draft, checks done of total, review, conflict, train, running landers, stuck reason) and no 🧱 Bricks component for it was confirmed (the River's bx-river and bx-train-panel draw trains, not a PR table); a Bricks component comes first, then NERV wires it. NERV's data also lacks the review verdict: PR_VIEW_FIELDS in src/pr-state.ts has no reviewDecision. Dependencies F-238-T01 and B-368-T02 are closed, so only the Bricks part and that field wait",
-    "Owner layout 2026-12-18 in chat, replacing the per-repository PR table: under the queues, a row of lander cards (one per repository with a lander running: the PRs it waits on and why) and directly below each a train card in the same column (0 to n trains in flight with their member PRs and checks; with none it says why); arrows from each queue to the landers its PRs went to (many to many) and from each lander straight down to its trains. The component is 🧱 Bricks:F-033-T43 (bricks#512); NERV wires it with its landing data. A lander can run with no train (waiting on checks) or with several; a train always has its lander",
+    "APPROVED layout, owner 2026-12-22 in chat (\"i like it\"): docs/design/river-v2/matrix-1440.png (source matrix.html). It replaces the owner layout of 2026-12-18 below wherever they differ. From the bottom up: the future steps; the waiting, then the running batches in queue columns with their step cards; the now line; one row of lander cards, one per repository, each as wide as a queue column and never full width; each repository's trains directly above its lander, the one nearest landing on top; then the past",
+    "Arrows go up: from each queue to the landers its PRs went to (many to many), and from each lander to its trains",
+    "A lander card lists the PRs it waits on, each with its queue and its reason (checks done of total, sent back, in review); a train card its PRs, their state, its checks and the failed check by name. With no train the place says \"No train yet\" and why. A repository with no lander and no train shows nothing",
+    "The old Landing zone is removed, with its state, helpers and tests: the board is the only place that shows what is landing",
+    "On the phone, docs/design/river-v2/river-phone.png (APPROVED, owner 2026-12-22 \"approve\"): one repository at a time with a tab for each, its trains, its lander, the queues it is fed from in words, then the now line and the queue tabs",
+    "Bricks parts, no local copy: the board above the now line, in the queue columns, is a rework of bricks#600 (🧱 Bricks:F-033-T49, first built as a slot under the queues) and bricks#601 (🧱 Bricks:F-033-T50, PR links, failed checks, train details). A pinned Bricks next build is enough",
+    "Failing browser test first; en and it, axe, 390 and 1440 px",
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories (en and it, 1440 and 390 px) is put side by side with the approved drawing, and every difference is fixed or named",
+    "A train shows its project's icon, as a lander does (owner 2026-12-22 in chat: \"if train is project related should have icon too, like landers\"); the name stays for screen readers and in the tooltip",
+    "Earlier: After F-238-T01 and B-368-T02 (landers write NERV's landings). A failing browser test first: one panel lists per repository the open PRs with draft, checks done of total, review, conflict and train, the landers running, and each stuck PR's reason in plain words; en and it, axe, 390 and 1440 px",
+    "Earlier: 2026-12-18, queue 3 batch 4 skipped it, Bricks need: the panel is a per-repository PR table (draft, checks done of total, review, conflict, train, running landers, stuck reason) and no 🧱 Bricks component for it was confirmed (the River's bx-river and bx-train-panel draw trains, not a PR table); a Bricks component comes first, then NERV wires it. NERV's data also lacks the review verdict: PR_VIEW_FIELDS in src/pr-state.ts has no reviewDecision. Dependencies F-238-T01 and B-368-T02 are closed, so only the Bricks part and that field wait",
+    "Earlier: Owner layout 2026-12-18 in chat, replacing the per-repository PR table: under the queues, a row of lander cards (one per repository with a lander running: the PRs it waits on and why) and directly below each a train card in the same column (0 to n trains in flight with their member PRs and checks; with none it says why); arrows from each queue to the landers its PRs went to (many to many) and from each lander straight down to its trains. The component is 🧱 Bricks:F-033-T43 (bricks#512); NERV wires it with its landing data. A lander can run with no train (waiting on checks) or with several; a train always has its lander",
     "2026-12-21: ready (River close-out, owner \"i want it closed\"; no prerequisites)",
     "2026-12-21 (river-f238): back to planned, Bricks first. The owner's lander-row and train-row board is 🧱 Bricks:F-033-T43, built in bricks#563 (green, open, not merged or released); Bricks 0.38.0 has only bx-train-panel. NERV wires it with its landing data (src/landing-zone.ts, step-landings, F-238-T05's reader) once it lands; the reviewDecision field in src/pr-state.ts is still missing and comes with that wiring.",
-    "2026-12-22: ready. Its only prerequisite, 🧱 Bricks:F-033-T43, is released in Bricks 0.40.0 (on npm, release run 50953232450): bx-landing-board draws the queues, landers and trains; the reviewDecision field in src/pr-state.ts comes with the wiring"
+    "2026-12-22: ready. Its only prerequisite, 🧱 Bricks:F-033-T43, is released in Bricks 0.40.0 (on npm, release run 50953232450): bx-landing-board draws the queues, landers and trains; the reviewDecision field in src/pr-state.ts comes with the wiring",
+    "2026-12-22: a first trial with the board under the queues was built and the owner rejected it (\"should have been a matrix\"); its data code stays (branch feat/f238-t04-landing-board, no PR). Back to planned: waits for the rework of bricks#600",
+    "2026-12-22: built on 🧱 Bricks:F-033-T49, F-033-T50 and F-033-T51 (bricks#603), which the PR pins as the next build next-054ae9a. The owner's train icon (\"if train is project related should have icon too, like landers\") is on the past's trains; above the now line it needs a Bricks input. Named differences from the drawing: the plan column stays 400 px as this drawing has it, not the 320 px of the panels drawing (narrower, the calendar's days overlap; F-261-T01); the past's \"open\" is a word on its head, not a button of its own (going up by keys, wheel or touch opens it too); the phone's lander card says the project's icon and not \"NERV lander\", whose tab name and card name are one Bricks input. The CI jobs and reruns the old Landing zone listed come back with F-238-T10; Zoom goes with F-238-T09",
+    "Side-by-side, invented data (2026-12-22): docs/design/river-v2/built-2026-12-22-1440.png against docs/design/river-v2/matrix-1440.png, and built-2026-12-22-390.png against docs/design/river-v2/river-phone.png. Still different, beside the ones above: a done step's fold sits over the cards, not under them; the note line under a batch's head stays; \"Queues\" is not written at the left. With real landing data the same comparison found, and the tests keep, three faults: the past pushed the board off the screen, its trains were out of time order, and a lander without a train drew the old Landing zone again",
+    "Accepted difference, owner 2026-12-22 in chat (\"i'd keep the progress bar\"): the batches keep the progress bar above the step icons, although the approved drawing shows only the icons",
+    "2026-12-22, on 🧱 Bricks:F-033-T54, F-033-T55, F-033-T56 and B-096-T01: every train has its icon, the past's \"open\" is a button of its own, Zoom is gone; the differences above that named them no longer hold",
+    "Side by side with matrix-1440.png and compact-1440.png, real landing data, 2026-12-22, 🧱 Bricks 8ed40abc (bricks#614, merged as the pinned next-054ae9a) (pictures kept out of Git). The River opens compact with the trains and landers in view. Still different: the plan column is 370 px, not 320, until its panels are Bricks' dock (F-261-T01); ten step boxes take two rows; a waiting batch leaves out its hours when they do not fit beside its count (\"10 h\"), and the next step's time is cut in the line under a narrow card; a list chip repeats the project's name (🧱 Bricks); Harness' lander name gives way to its count, whole in the hover; the bar over the step boxes stays (owner)",
+    "Opening (coordinator 2026-12-22): the River waits for its first landing read, at most 1 s, then nothing moves; a late read scrolls to the landing board only if the reader has not scrolled or pressed a key (test/workshop-river-steady.browser.mjs). GET /api/landing-zone on the running service, 60 reads while browser tests loaded the Mac: 55 under 1 s, one 2.8 s, four dropped after 15 s; 12 reads with the Mac quiet: 6 to 241 ms",
+    "Review of #2392, 2026-12-22: a landing read that fails, is dropped, answers HTTP 500 or is slow keeps the last good landers and trains, and one line over the River, its room always kept, says \"Landers not read\" or \"Landers not read, last read HH:MM\" (test/workshop-river-landing-read.browser.mjs); a PR merged since the lander started is not waited on nor counted, and an unknown status is no failure; \"the lander is making it\" only while a lander runs, else \"no lander is running\" (test/landing-board.test.ts); the plan column is 370 px, so four queues and the past's button fit at 1440 px with a line back between them, and a calendar day keeps to its column",
+    "Follow-ups: ten step boxes take two rows on a 208 px card (🧱 Bricks draws them); the calendar's Week and Month in Italian stay with F-181-T13 (bx-calendar's viewLabels, 🧱 Bricks:F-029-T15)",
+    "2026-12-22: test/workshop-river-train-jobs-meter.browser.mjs (F-181-T50) went with the old Landing zone. test/workshop-river-landing-board.browser.mjs covers a train's CI jobs on the board: done of all in words, the meter's room, the failed check as a link to its run, en and it, 1440 and 390 px, axe. No longer drawn, so not covered: one segment per job and the running job's name; the job list in the panel is F-238-T10. The River's four new browser tests are groups browser-workshop-l (landing-board, landing-read) and -m (returns, steady) of evals/suite.json, run by browser-extended-1. As one group they took 155 s on the loaded Mac, over the 150 s limit, all 11 tests passing; the limit is unchanged",
+    "2026-12-22, landed: #2392 merged at 18:19 with three design approvals, the last on 4bc8f256. The owner's look at the real River (1440 px and his phone), after NERV's next update, is F-238-T06; the differences from the drawing are the ones named above."
   ],
   "dependsOn": [
-    "bricks:F-033-T43"
+    "bricks:F-033-T43",
+    "bricks:F-033-T49",
+    "bricks:F-033-T50"
   ],
   "resources": [
     "AGENTS.md"
   ],
   "capabilities": [
+    "ui",
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
@@ -31,10 +54,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "estimate": "0 h left: built and landed",
+    "basis": "Built and landed in #2392; the owner's look is F-238-T06. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -61,6 +84,14 @@
     {
       "pr": 2360,
       "note": "recorded"
+    },
+    {
+      "pr": 2382,
+      "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "built, on the Bricks next build next-054ae9a"
     }
   ],
   "areas": [

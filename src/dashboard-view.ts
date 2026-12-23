@@ -130,6 +130,15 @@ export function healthGlance(doctor: unknown): HealthGlance {
   return Array.isArray(d.degraded) && d.degraded.length > 0 ? 'degraded' : 'ok';
 }
 
+const WORSE = ['ok', 'degraded', 'issue'];
+/**
+ * F-267-T03: whether a doctor's answer is only NERV's own update at work. From its stop on (`off`) its processes stop and start, so an answer
+ * worse than the one before (or than none) says nothing until the update ended. What was wrong before stays shown.
+ */
+export function onlyTheUpdate(off: boolean, before: HealthGlance, doctor: unknown): boolean {
+  return off && WORSE.indexOf(healthGlance(doctor)) > Math.max(0, WORSE.indexOf(before));
+}
+
 /** Structural equality for JSON values: what a poll returns. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -190,17 +199,23 @@ function refreshParts(data: string | undefined): readonly DashboardPart[] {
  * Reads one chunk of GET /api/dashboard/stream: server-sent messages separated by a blank line. Returns what is
  * still unfinished and the union of the parts every `refresh` event named (none: no refresh). The stream only says
  * what changed; the feed then re-reads those pages, so a missed message costs one poll, never a wrong state.
+ * F-267-T03: `updater` when an `updater` event came: NERV's own update began, moved a step or ended.
  */
-export function readStream(pending: string, chunk: string): { pending: string; parts: DashboardPart[] } {
+export function readStream(
+  pending: string,
+  chunk: string,
+): { pending: string; parts: DashboardPart[]; updater?: true } {
   let rest = pending + chunk,
     end: number;
   const parts = new Set<DashboardPart>();
+  let updater = false;
   while ((end = rest.indexOf('\n\n')) >= 0) {
     const lines = rest.slice(0, end).split('\n');
     if (lines.includes('event: refresh'))
       for (const p of refreshParts(lines.find((l) => l.startsWith('data: '))?.slice(6))) parts.add(p);
+    if (lines.includes('event: updater')) updater = true;
     rest = rest.slice(end + 2);
   }
   if (rest.length > STREAM_BOUND) throw new Error('Dashboard notification exceeds bound.');
-  return { pending: rest, parts: [...parts] };
+  return { pending: rest, parts: [...parts], ...(updater ? { updater } : {}) };
 }

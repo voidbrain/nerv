@@ -1,3 +1,5 @@
+import { createInterface } from 'node:readline/promises';
+import { markOwnServer, ownServers, unmarkOwnServer } from './own-servers.ts';
 import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { batchBrief } from './batch-brief.ts';
@@ -120,6 +122,7 @@ import {
   type McpTool,
 } from './mcp.ts';
 import { listModules, setModuleOn, type ServerListing } from './modules.ts';
+import { appsTerminal, runApps } from './apps-cli.ts';
 import { formatRegrantLines, parseServerTool, regrantChangedTools } from './tools-regrant.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
@@ -1060,7 +1063,8 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
+    const mine = ownServers(home, tools.mcp);
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
@@ -1098,7 +1102,7 @@ export async function tryRunCliCommand(
           );
           continue;
         }
-        console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)`);
+        console.log(`${s.id} · ${serverLabel(s)} · ${list.length} tool(s)${mine.has(s.id) ? ' · yours' : ''}`);
         for (const t of [...list].sort(byName)) {
           const g = tools.grants.find((x) => x.server === s.id && x.tool === t.name);
           const fp = toolFingerprint(t);
@@ -1135,6 +1139,7 @@ export async function tryRunCliCommand(
         // A server replaced under the same id keeps no grant made for the old one.
         grants: tools.grants.filter((g) => g.server !== target),
       });
+      unmarkOwnServer(home, target);
       console.log(
         `MCP server ${target} added. Its tools are not offered to Misato until you grant them: nerv tools${remote ? '\nNothing is sent to it until NERV lists or calls its tools.' : ''}`,
       );
@@ -1159,7 +1164,33 @@ export async function tryRunCliCommand(
         grants: tools.grants.filter((g) => g.server !== target),
       });
       removeMcpTokens(home, target);
+      unmarkOwnServer(home, target);
       console.log(`MCP server ${target} removed, with its grants and token.`);
+    } else if (sub === 'mine') {
+      // B-585: only the owner, in a terminal: no tool, message, job or API route marks a server.
+      if (!target || rest.length > 1 || (rest[0] !== undefined && rest[0] !== 'off')) throw new Error(usage);
+      if (rest[0] === 'off')
+        console.log(
+          unmarkOwnServer(home, target)
+            ? `${target} is no longer marked as yours: after reading from it, NERV asks before each change.`
+            : `${target} was not marked as yours.`,
+        );
+      else {
+        await markOwnServer(home, target, {
+          interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+          ask: async (question) => {
+            const lines = createInterface({ input: process.stdin, output: process.stdout });
+            try {
+              return await lines.question(question);
+            } finally {
+              lines.close();
+            }
+          },
+        });
+        console.log(
+          `${target} is marked as yours at this address. A mail, a web page or another server beside it still asks. Back: nerv tools mine ${target} off`,
+        );
+      }
     } else if (sub === 'regrant') {
       if (target) throw new Error(usage);
       const res = await regrantChangedTools({
@@ -1259,6 +1290,9 @@ export async function tryRunCliCommand(
           : `${m.name} is on: its tools are offered again as granted, no new grant needed.`,
       );
     } else throw new Error(usage);
+  } else if (command === 'apps') {
+    // F-265-T03: the apps the owner registered (docs/decisions/app-contract.md).
+    await runApps(args, appsTerminal(home));
   } else if (command === 'pilots') {
     // F-045: the owner's permanent agents. Slice 1: they advise Misato before it plans, by domain keywords.
     const [sub, id, ...rest] = args;
@@ -1429,23 +1463,25 @@ export async function tryRunCliCommand(
     } else {
       const change: ModelChange =
         sub === 'set' && (a1 === 'misato' || a1 === 'casper' || a1 === 'consultant')
-          ? parseRoleSet(a1, args.slice(2))
-          : sub === 'cloud' && (a1 === 'on' || a1 === 'off')
-            ? { cloud: { enabled: a1 === 'on', ...(a2 ? { model: a2 } : {}) } }
-            : sub === 'cloud' && (a1 === 'allow' || a1 === 'deny') && a2 && !args[3]
-              ? { cloud: { enabled: !!config.models.cloud?.enabled, categories: { [a2]: a1 } } }
-              : sub === 'cloud' && (a1 === 'limit' || a1 === 'rate') && a2 && !args[3]
-                ? {
-                    cloud: {
-                      enabled: !!config.models.cloud?.enabled,
-                      [a1 === 'limit' ? 'monthlyLimitEur' : 'eurPerUsd']: Number(a2),
-                    },
-                  }
-                : (() => {
-                    throw new Error(
-                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
-                    );
-                  })();
+          ? parseRoleSet(a1, args.slice(2), config.models.short)
+          : sub === 'short' && a1 && a2 && !args[3]
+            ? { short: { name: a1, model: a2 } }
+            : sub === 'cloud' && (a1 === 'on' || a1 === 'off')
+              ? { cloud: { enabled: a1 === 'on', ...(a2 ? { model: a2 } : {}) } }
+              : sub === 'cloud' && (a1 === 'allow' || a1 === 'deny') && a2 && !args[3]
+                ? { cloud: { enabled: !!config.models.cloud?.enabled, categories: { [a2]: a1 } } }
+                : sub === 'cloud' && (a1 === 'limit' || a1 === 'rate') && a2 && !args[3]
+                  ? {
+                      cloud: {
+                        enabled: !!config.models.cloud?.enabled,
+                        [a1 === 'limit' ? 'monthlyLimitEur' : 'eurPerUsd']: Number(a2),
+                      },
+                    }
+                  : (() => {
+                      throw new Error(
+                        'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
+                      );
+                    })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));
       writeModels(
         home,
@@ -1554,11 +1590,22 @@ export async function tryRunCliCommand(
       const until = value('--until');
       const runner = value('--agent');
       const jobs = value('--jobs');
+      // F-223-T08: the next N steps of a category in Workshop order, resolved by the service and frozen.
+      const next = value('--next');
+      const category = value('--category');
+      const nextRepo = value('--repo');
       const config = readConfig(home);
       // F-223-T07: a local (opencode) lane gives a job count instead of a dollar cap; the service checks which.
-      if (!refs.length || !model || (cap === undefined) === (jobs === undefined))
+      if (
+        (next === undefined
+          ? !refs.length || category !== undefined || nextRepo !== undefined
+          : refs.length > 0 || category === undefined) ||
+        !model ||
+        (cap === undefined) === (jobs === undefined)
+      )
         throw new Error(
           'Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
+            '   or: lane propose --next N --category code [--repo R] --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
             '   or: lane propose <repo:STEP-ID>... --agent opencode --model LOCAL-MODEL --jobs N [--until HH:MM]',
         );
       let untilIso: string | undefined;
@@ -1574,7 +1621,9 @@ export async function tryRunCliCommand(
         method: 'POST',
         headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          refs,
+          ...(next !== undefined
+            ? { next: { count: Number(next), category, ...(nextRepo !== undefined ? { repo: nextRepo } : {}) } }
+            : { refs }),
           ...(runner ? { runner } : {}),
           model,
           ...(cap !== undefined ? { capUsd: Number(cap) } : {}),
@@ -1589,8 +1638,10 @@ export async function tryRunCliCommand(
         approvalId?: string;
         outcome?: string;
         reason?: string;
+        steps?: string[];
       };
       if (!response.ok) throw new Error(reply.error ?? 'The lane could not be proposed.');
+      if (next !== undefined && reply.steps) console.log(`Steps frozen in Workshop order:\n${reply.steps.join('\n')}`);
       console.log(
         reply.approvalId
           ? 'Lane proposed. It turns on only when you approve its card in Telegram (the dashboard can only reject it).'
