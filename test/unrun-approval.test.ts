@@ -226,8 +226,10 @@ describe('B-536-T02 an approved action that never ran because NERV stopped', () 
     await approvals.sweep();
     assert.equal(h.store.list().length, 0);
     assert.deepEqual(
-      steps.map((s) => s.reason),
-      ['The owner approved it, but it did not run.'],
+      steps.map((s) => plain(s.reason!)),
+      [
+        'The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request S-#### and newer ones for the same work with sorties.explain, and tell the owner what they show.',
+      ],
     );
   });
 
