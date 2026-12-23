@@ -266,7 +266,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     } catch (e) {
       return { ok: false, why: `npm could not fetch ${id}: ${stderr(e)}` };
     }
-    return commitOnJobBranch(input, repoPath, after, `chore(deps): add ${id} (NERV package request: ${req.why})`);
+    return await commitOnJobBranch(input, repoPath, after, `chore(deps): add ${id} (NERV package request: ${req.why})`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -276,12 +276,12 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
  * Writes the two files into the job's worktree and commits only them on the job's branch, as NERV's other commits there
  * (B-392 `commitOnJobTip`): plumbing in a Git folder of NERV's own, while the job's HEAD is still detached at the tip.
  */
-function commitOnJobBranch(
+async function commitOnJobBranch(
   input: InstallInput,
   repoPath: string,
   files: Record<string, string>,
   message: string,
-): InstallOutcome {
+): Promise<InstallOutcome> {
   try {
     const worktree = realpathSync(input.worktreePath);
     const dirs = jobGitDirs(worktree);
@@ -291,7 +291,7 @@ function commitOnJobBranch(
       if (!lstatSync(join(worktree, f), { throwIfNoEntry: false })?.isFile())
         return { ok: false, why: `${f} in the job worktree is not a plain file` };
     for (const f of FILES) writeFileSync(join(worktree, f), files[f]!);
-    const commit = commitOnJobTip(worktree, message, (add) => add('--', ...FILES));
+    const commit = await commitOnJobTip(worktree, message, (add) => add('--', ...FILES));
     if (!commit) return { ok: false, why: `${FILES.join(' and ')} did not change` };
     return { ok: true, commit };
   } catch (e) {
