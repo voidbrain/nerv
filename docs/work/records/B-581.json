@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-581",
+  "kind": "bug",
+  "title": "A queue whose start fails because NERV is busy stays refused until someone saves a number",
+  "priority": "P1",
+  "opened": "2026-12-23",
+  "reviewed": "2026-12-23"
+}

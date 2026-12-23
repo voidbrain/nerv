@@ -313,6 +313,9 @@ as above, through the nervous process (`queue.startStep`, re-checked before ever
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
+2026-12-23: the owner decided that a queue he has set needs no card ([queue setting](queue-setting-approval.md), F-268).
+Until it is built, the paragraph below is what the code does.
+
 F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
 "Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved
 only by a tap in Telegram, like a lane (F-223-T09). Once approved, each next batch of that queue starts with no card: its
