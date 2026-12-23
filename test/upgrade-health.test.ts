@@ -6,7 +6,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
+import { confirmsOnlyTheSameProcess, lifecycleHeld } from './uncertain-update.ts';
+import { nervUpdate } from '../src/nerv-update.ts';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
@@ -616,3 +617,44 @@ test('B-589-T02: an answer from a process outside the service ends uncertain, na
     await f.close();
   }
 });
+
+test(
+  'B-589-T02: a NERV busy past the deadline, twice, is never sent to the steps that stop it, and is confirmed once healthy',
+  supported,
+  async () => {
+    let busy = true;
+    const f = await adapterFixture((revision) =>
+      busy && revision === NEXT
+        ? { status: 503, body: { error: 'Process queue is full.', waiting: true } }
+        : healthy(revision),
+    );
+    try {
+      let who = 'the updater';
+      f.host.identity = async () => who;
+      const plan = await planService(f.host, 'update', NEXT);
+      await assert.rejects(applyService(f.host, plan, plan.digest), /no healthy answer|HTTP 503|health/i);
+      const { fence, state, steps } = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+      assert.deepEqual([state, steps.at(-1)], ['uncertain', 'verify:started']);
+
+      who = 'another program';
+      const health = f.host.health!;
+      f.host.health = async (p) => {
+        const h = await health(p);
+        busy = false;
+        return h;
+      };
+      const git = async () => assert.fail('confirming asks git nothing');
+      const confirm = async () => nervUpdate({ host: f.host, git }, { check: false, confirmRunning: fence });
+      const late = await confirm();
+      assert.equal(late.ok, false);
+      assert.match(late.lines.join('\n'), /answers now.*Try again/s);
+      assert.doesNotMatch(late.lines.join('\n'), /next steps/);
+      assert.ok(lifecycleHeld(f.host));
+      const done = await confirm();
+      assert.ok(done.ok, done.lines.join('\n'));
+      assert.ok(!lifecycleHeld(f.host));
+    } finally {
+      await f.close();
+    }
+  },
+);

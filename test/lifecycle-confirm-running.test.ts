@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { serviceFixture } from './mac-service-fixture.ts';
 import { holdUncertainUpdate, lifecycleHeld } from './uncertain-update.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
-import { markUpdaterFinished, readUpdaterStatus } from '../src/updater-status.ts';
+import { markUpdaterFinished, markUpdaterRunning, readUpdaterStatus } from '../src/updater-status.ts';
 import { updateBanner } from '../src/update-banner.ts';
 import {
   applyService,
@@ -192,6 +192,30 @@ for (const [what, hold, change, says] of [
     },
     /busy.*Try again/s,
   ],
+  ['a NERV that recovered right after the deadline', {}, unhealthy(null), /answers now.*Try again/s],
+  [
+    'a NERV that refuses connections while its processes are there',
+    {},
+    (f: Fixture) => {
+      unhealthy(null)(f);
+      observing({
+        runtime: 'unknown',
+        pids: [4242, 4243],
+        doctor: { outcome: 'error', ms: 1, attempts: 1, timeoutMs: 1 },
+      })(f);
+    },
+    /pid 4242, 4243.*starts slowly or crashes.*other pids.*next steps.*Try again/s,
+  ],
+  [
+    'a failed process listing',
+    {},
+    (f: Fixture) => {
+      f.host.inspect = async () => {
+        throw Error('ps failed');
+      };
+    },
+    /ps failed.*Try again/s,
+  ],
   [
     'a look whose system command ran out of time',
     {},
@@ -300,14 +324,15 @@ for (const changed of ['settings', 'key'] as const)
             language: 'it',
             watch: { note: 'neutral-value' },
             'odd key\u001b[2J': 1,
+            unknownNeutralKey: 1,
           }),
         );
         if (changed === 'key') writeFileSync(join(f.host.context.home, 'base-key'), 'another-neutral-key');
         const { ok, text } = await confirm(f, fence);
         assert.equal(ok, changed === 'settings', text);
-        assert.doesNotMatch(text, /neutral-value|another-neutral|\u001b/);
+        assert.doesNotMatch(text, /neutral-value|another-neutral|\u001b|unknownNeutral/);
         if (changed === 'key') assert.match(text, /base-key changed.*run the same command again/is);
-        else assert.match(text, /Changed since the update began, and accepted: language, watch, another setting\./);
+        else assert.match(text, /Changed since the update began, and accepted: language, watch, 2 other settings\./);
       } finally {
         f.close();
       }
@@ -377,3 +402,17 @@ async function running(): Promise<Fixture> {
   await applyService(f.host, plan, plan.digest);
   return f;
 }
+
+test('B-589-T02: an answer says when the dashboard still shows the update as running', supported, async () => {
+  const f = await running();
+  try {
+    const receipt = await holdUncertainUpdate(f.host);
+    markUpdaterRunning(f.host.context.home, { channel: 'main', revision: 'a'.repeat(40) });
+    const { ok, text } = await confirm(f, receipt.fence);
+    assert.ok(ok, text);
+    assert.match(text, /still shows this update as running.*same command again after \d{4}-/s);
+    assert.equal(readUpdaterStatus(f.host.context.home)!.state, 'running');
+  } finally {
+    f.close();
+  }
+});
