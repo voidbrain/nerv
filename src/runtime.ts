@@ -1958,6 +1958,11 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;
   }
+  /** F-216-T02: a job's actions that are new or changed after a cursor. */
+  async codingJobActions(jobId: string, after: number) {
+    return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
+      import('./job-events.ts').JobActionsRead | undefined;
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
     const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
     return job && readCodingJobView(job);

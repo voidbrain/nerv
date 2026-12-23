@@ -52,3 +52,33 @@ test('B-118-T04: a file that is not a database still opens; the first read repor
   });
   assert.deepEqual(JSON.parse(out), { read: 'file is not a database' });
 });
+
+// B-575: the process a base starts (src/process-client.ts) has its own Node flags, so it still waited for the disk: on a
+// slow Windows runner its first write passed the 5 s limit of a call.
+const base = `
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ProcessClient } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../src/process-client.ts')).href)};
+const dir = mkdtempSync(join(tmpdir(), 'nerv-nofsync-base-'));
+const nervous = new ProcessClient(new URL(${JSON.stringify(pathToFileURL(join(import.meta.dirname, '../src/nervous-process.ts')).href)}), [join(dir, 'nerv.sqlite')], 'nervous');
+await nervous.call('runtime.ping');
+console.log(JSON.stringify({ args: nervous.child.spawnargs }));
+await nervous.close();
+rmSync(dir, { recursive: true, force: true });
+`;
+const baseArgs = (args: string[]): string[] =>
+  JSON.parse(
+    execFileSync(process.execPath, [...args, '--input-type=module', '-e', base], {
+      encoding: 'utf8',
+      env: { ...process.env, NERV_TEST_RUNNER: '1' },
+    }),
+  ).args;
+
+test('B-575: with the test preload the process of a started base skips the flush too', () => {
+  assert.ok(baseArgs(['--import', preload]).includes(preload));
+});
+
+test('B-575: without the preload the process of a base starts as in the product', () => {
+  assert.ok(!baseArgs([]).includes(preload));
+});

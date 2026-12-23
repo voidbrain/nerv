@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-558-T01",
+  "parent": "B-558",
+  "title": "The temporary photo folder is made with the first photo",
+  "goal": "The temporary photo folder is made with the first photo",
+  "status": "implemented",
+  "acceptance": [
+    "`test/photos.test.ts`, \"B-558\": a store in memory makes no folder until its first photo, then one for all of them; reading and removing a photo still work.",
+    "2026-12-22 (clay-agent), implemented, test failing first: a store in memory makes its folder with its first photo. A test that attaches a photo to such a store still leaves one folder. The folders already on the Mac are not touched"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/photos.ts",
+    "test/photos.test.ts",
+    "docs/work/records/B-558.json",
+    "docs/work/records/B-558.md",
+    "docs/work/tasks/B-558-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2466,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

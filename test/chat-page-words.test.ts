@@ -13,6 +13,7 @@ import { createPeerHandlers } from '../src/peer-handlers.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const PAGE = 'Workshop · ' + 'x'.repeat(289);
 const LONG = 'one long request '.repeat(300).slice(0, 3999) + '?';
@@ -141,7 +142,7 @@ async function setUp() {
   const second = await base({ base: { id: 'NERV-02', name: 'Tabgha' }, kaji });
   // On NERV-02 no update is announced: "aspetta" is for the main base.
   second.runtime.setUpdatePostpone(() => undefined);
-  for (const b of [main, second]) assert.equal(await b.runtime.kaji.add(records), 3);
+  for (const b of [main, second]) assert.equal(await enrolBases(b.runtime, records), 3);
   const heard: { message: string; conversation: string; about?: string }[] = [];
   const la = new KajiLink({
     baseId: 'NERV-01',

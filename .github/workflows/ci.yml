@@ -104,7 +104,7 @@ jobs:
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
   # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: gauntlet-ledger alone, the
-  # other slowest files dealt one per shard, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
+  # other files dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
   # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
   tests-shard:
     needs: plan
@@ -415,7 +415,7 @@ jobs:
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  # B-444-T01: the full suite runs as three parallel shards (node --test-shard; one shard when the plan is not full);
+  # B-444-T01: the full suite runs as three parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
   # the windows job below only checks their result, so full-suite still sees one Windows result.
   windows-shard:
     needs: plan
@@ -449,9 +449,9 @@ jobs:
       # test that hung is the one after the last line of the report.
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
-      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with a stable third of its files; the slowest
-      # files are dealt one per shard (with node --test-shard both Gauntlet files shared shard 3 and B-165's child run
-      # overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
+      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with its files dealt by measured time
+      # (B-568-T02), the slowest three on different shards (with node --test-shard both Gauntlet files shared shard 3
+      # and B-165's child run overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
       # Limit: about 1.5x the slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'

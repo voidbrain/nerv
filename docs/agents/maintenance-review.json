@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-22T21:12:42.649Z",
+  "reviewed": "2026-12-23T00:17:45.024Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
-    "AGENTS.md": "4b0a9ce4202850c0e8eb43ece2b3b1d6a1aec9015f86ab03b2813621f4bccd3e",
+    "AGENTS.md": "65895359ff2cbdf655c009f0e8fe0de65cc11f7a82f213bed8fb68af43ae6b68",
     "docs/BACKLOG-RULES.md": "914d32a463319130aeaccc06b5cddcd27629eb6c9a97bb7e500d2c2ffc3d8acd",
     "docs/agents/architecture-review.md": "85b25c304497685212f58599b92df3d85bf0d947ec231736feab00ae63610fb6",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
@@ -101,6 +101,11 @@
     }
   },
   "outcomes": [
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "evidence": "B-566-T01 (2026-12-23): AGENTS.md changed by one word on a project line, the description of check:fast (roadmap to queue: no roadmap check exists since the roadmap was archived, and check:fast runs check:queue). No rule added, removed or changed. Measurements read from the shared friction log."
+    },
     {
       "kind": "rule",
       "disposition": "implemented",
