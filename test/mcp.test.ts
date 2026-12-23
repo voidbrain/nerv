@@ -560,9 +560,9 @@ test(
     const fp = fingerprint((await probe.listTools())[0]!);
     probe.close();
     const read = '{"action":{"tool":"notes.read_note","args":{"name":"first"}}}';
-    const remind = (title: string) =>
-      `{"action":{"tool":"reminders.add","args":{"title":"${title}","due":"2099-01-15T09:00:00Z"}}}`;
-    const m = await model([read, remind('One'), read, remind('Two'), '{"reply":"Done."}', read, remind('Three')]);
+    const remind = (day: number) =>
+      `{"action":{"tool":"reminders.add","args":{"title":"Water the basil","due":"2099-01-${day}T09:00:00Z"}}}`;
+    const m = await model([read, remind(15), read, remind(16), '{"reply":"Done."}', read, remind(17)]);
     const home = mkdtempSync(join(tmpdir(), 'nerv-mcp-mine-'));
     writeFileSync(
       join(home, 'config.json'),
@@ -579,7 +579,9 @@ test(
     );
     const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     const last = async (channel: string) =>
-      (await r.chat('Read my note and remind me', channel)).steps.filter((s) => s.tool).map((s) => s.outcome);
+      (await r.chat('Read my note, then remind me to water the basil', channel)).steps
+        .filter((s) => s.tool)
+        .map((s) => s.outcome);
     try {
       await r.ready();
       assert.deepEqual(await last('cli'), ['grant', 'approval'], 'not marked');
