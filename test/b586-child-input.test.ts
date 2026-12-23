@@ -21,65 +21,66 @@ const folder = (name: string) => {
   dirs.push(dir);
   return dir;
 };
-const closesInput = 'require("node:fs").closeSync(0);';
 
-describe("B-586: Git ends before NERV has written a job's objects to it", { skip: process.platform === 'win32' }, () => {
-  /** A job that leaves more object names than a pipe holds, with a `git` whose given command does `script`. */
-  async function job(scripts: Record<string, string>) {
-    const root = folder('git');
-    const repo = join(root, 'sample');
-    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-    const who = ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t'];
-    execFileSync('git', ['-C', repo, ...who, 'commit', '-q', '--allow-empty', '-m', 'a']);
-    const real = savedPath
-      .split(delimiter)
-      .map((dir) => join(dir, 'git'))
-      .find((path) => existsSync(path));
-    const cases = Object.entries(scripts).map(([command, script]) => `${command}) ${script};;`);
-    const bin = join(root, 'bin');
-    mkdirSync(bin);
-    writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$1" in\n${cases.join('\n')}\nesac\nexec '${real}' "$@"\n`);
-    chmodSync(join(bin, 'git'), 0o755);
-    return runCodingJobInWorktree(
-      { repoId: 'sample', jobId: 'b586', prompt: 'x' },
-      [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-      async () => {
-        const objects = join(repo, '.git', 'nerv-runs', 'job-b586', 'objects', 'ab');
-        mkdirSync(objects);
-        for (let i = 0; i < 4000; i++) writeFileSync(join(objects, i.toString(16).padStart(38, '0')), '');
-        process.env.PATH = `${bin}${delimiter}${savedPath}`;
-        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
-      },
-      { startRef: 'main' },
-    );
-  }
+describe(
+  "B-586: Git ends before NERV has written a job's objects to it",
+  { skip: process.platform === 'win32' },
+  () => {
+    /** A job that leaves more object names than a pipe holds, with a `git` whose given command does `script`. */
+    async function job(scripts: Record<string, string>) {
+      const root = folder('git');
+      const repo = join(root, 'sample');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      const who = ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t'];
+      execFileSync('git', ['-C', repo, ...who, 'commit', '-q', '--allow-empty', '-m', 'a']);
+      const real = savedPath
+        .split(delimiter)
+        .map((dir) => join(dir, 'git'))
+        .find((path) => existsSync(path));
+      const cases = Object.entries(scripts).map(([command, script]) => `${command}) ${script};;`);
+      const bin = join(root, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'git'), `#!/bin/sh\ncase "$1" in\n${cases.join('\n')}\nesac\nexec '${real}' "$@"\n`);
+      chmodSync(join(bin, 'git'), 0o755);
+      return runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'b586', prompt: 'x' },
+        [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        async () => {
+          const objects = join(repo, '.git', 'nerv-runs', 'job-b586', 'objects', 'ab');
+          mkdirSync(objects);
+          for (let i = 0; i < 4000; i++) writeFileSync(join(objects, i.toString(16).padStart(38, '0')), '');
+          process.env.PATH = `${bin}${delimiter}${savedPath}`;
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+        { startRef: 'main' },
+      );
+    }
 
-  it('pack-objects ends without reading the names', async () => {
-    const done = await job({ 'pack-objects': 'exit 1' });
-    assert.equal(done.status, 'failed', JSON.stringify(done));
-    assert.match(done.testResult.summary, /could not take the job's objects/);
-  });
-
-  it('index-pack ends while pack-objects still writes, which does not wait for it', async () => {
-    const done = await job({
-      'pack-objects': 'cat > /dev/null; head -c 4000000 /dev/zero; exit 0',
-      'index-pack': 'exit 1',
+    it('pack-objects ends without reading the names', async () => {
+      const done = await job({ 'pack-objects': 'exit 1' });
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.testResult.summary, /could not take the job's objects/);
     });
-    assert.equal(done.status, 'failed', JSON.stringify(done));
-    assert.match(done.testResult.summary, /could not take the job's objects/);
-  });
-});
+
+    it('index-pack ends while pack-objects still writes, which does not wait for it', async () => {
+      const done = await job({
+        'pack-objects': 'cat > /dev/null; head -c 4000000 /dev/zero; exit 0',
+        'index-pack': 'exit 1',
+      });
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.testResult.summary, /could not take the job's objects/);
+    });
+  },
+);
 
 it('B-586: an MCP server that closes its input fails the call, not NERV', async () => {
   const script = `process.stdin.once('data', () => {
-  console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
-  setTimeout(() => { ${closesInput} console.log('{}'); }, 100);
-  setTimeout(() => process.exit(3), 1500);
+  process.stdin.once('close', () => console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} })));
+  process.stdin.destroy();
+  setTimeout(() => process.exit(3), 1000);
 });`;
   const client = new McpClient({ id: 'sample', command: process.execPath, args: ['-e', script] });
   try {
-    await client.ready;
-    await new Promise((resolve) => setTimeout(resolve, 600));
     await assert.rejects(client.listTools(), /MCP server ended \(exit 3\)/);
   } finally {
     client.close();
@@ -93,7 +94,7 @@ it(
     const done = await runEva03Job({
       jobId: 'b586',
       command: process.execPath,
-      args: ['-e', `${closesInput} console.log('ask'); setTimeout(() => {}, 500);`],
+      args: ['-e', "require('node:fs').closeSync(0); console.log('ask'); setTimeout(() => {}, 500)"],
       ...(process.platform === 'linux'
         ? { bwrapPath: join(import.meta.dirname, 'fixtures', 'eva', 'unconfined-bwrap') }
         : {}),
