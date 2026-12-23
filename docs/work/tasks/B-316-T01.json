@@ -4,12 +4,13 @@
   "parent": "B-316",
   "title": "Kanban column hover card draws above the column",
   "goal": "Kanban column hover card draws above the column",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first: the column's hover card is the topmost element at its centre (elementFromPoint) in every column, Italian and English; axe",
     "2026-12-11 (Queue A batch 28): skipped, not reproduced. In a built Workshop (Kanban, Stages columns, dark, 1440 px, invented steps) hovering the To verify head shows no card; folding the column draws its recap ('3 steps', '4.5 h', dashed border), and elementFromPoint at the recap's centre is the recap itself. Owner question, in plain words: \"Which view did the card sit behind: was To verify folded, which Rows choice (Area, Project, Queue or Lane), and which theme (Simple or EVA)? A screenshot path helps.\"",
     "Owner 2026-12-14, screenshot in chat: reproduced view is Kanban, Rows Project, Columns Stages, dark theme, the Planned column folded: a white card edge shows above the folded recap cell of the NERV row (top left of the dashed recap). The earlier attempts used no Rows choice.",
-    "Owner 2026-12-16 in chat, answering where the white edge comes from: on entering Kanban and hovering the Planned column's collapse button (`<button class=\"icon-button\" data-size=\"sm\" aria-label=\"Collapse Planned\">` with a bx-icon chevron), its tooltip \"Collapse Planned\" is drawn under the column's dashed card below the header, so only its top half shows (screenshot in chat). The tooltip must draw above the column (z-index or overlay), with a browser test hovering the collapse button."
+    "Owner 2026-12-16 in chat, answering where the white edge comes from: on entering Kanban and hovering the Planned column's collapse button (`<button class=\"icon-button\" data-size=\"sm\" aria-label=\"Collapse Planned\">` with a bx-icon chevron), its tooltip \"Collapse Planned\" is drawn under the column's dashed card below the header, so only its top half shows (screenshot in chat). The tooltip must draw above the column (z-index or overlay), with a browser test hovering the collapse button.",
+    "2026-12-23, Implemented: reproduced with the owner's words of 2026-12-16. Each column head is a layer of its own, and the cards and the folded column's dashed card came after it, so they covered the lower part of its tip. The head under the pointer or with the focus is now above them. test/workshop-kanban-fit.browser.mjs, committed failing first: the tip is topmost at its top, centre and bottom in every column, open and folded, Italian and English; axe."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 1
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
