@@ -99,11 +99,11 @@ const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
     failure: {
       en: {
         reason: 'NERV stopped and has no record that it ran.',
-        next: 'Look at the latest requests for the same work, then ask again if you still want it.',
+        next: 'Look at the latest requests for the same work and check whether it is already done, then ask again if you still want it.',
       },
       it: {
         reason: 'NERV si è fermato e non gli risulta che sia partito.',
-        next: 'Guarda le ultime richieste per lo stesso lavoro, poi chiedilo di nuovo se serve ancora.',
+        next: 'Guarda le ultime richieste per lo stesso lavoro e controlla se è già stato fatto, poi chiedilo di nuovo se serve ancora.',
       },
     },
   },

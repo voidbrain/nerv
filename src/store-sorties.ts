@@ -431,9 +431,14 @@ export class StoreSorties {
         : reason === 'revoked'
           ? ['had been withdrawn', 'era stata ritirata']
           : ['is not for the action as it is now', 'non vale per l’azione com’è adesso'];
+    // A restored copy shows no run either, so only the result tells; a queue's push that went on is a newer request.
+    const [doneEn, doneIt] =
+      tool === 'coding.push_pr'
+        ? ['', '']
+        : [', and check whether it is already done', ', e controlla se è già stato fatto'];
     return this.refused(
-      `NERV did nothing with this answer: your approval of ${tool} ${en}. Before you ask for it again, look at its request ${ref}and at newer ones for the same work.`,
-      `NERV non ha fatto nulla con questa risposta: la tua approvazione di ${tool} ${it}. Prima di chiederlo di nuovo, guarda la sua richiesta ${ref}e quelle più nuove per lo stesso lavoro.`,
+      `NERV did nothing with this answer: your approval of ${tool} ${en}. Before you ask for it again, look at its request ${ref}and at newer ones for the same work${doneEn}.`,
+      `NERV non ha fatto nulla con questa risposta: la tua approvazione di ${tool} ${it}. Prima di chiederlo di nuovo, guarda la sua richiesta ${ref}e quelle più nuove per lo stesso lavoro${doneIt}.`,
     );
   }
 

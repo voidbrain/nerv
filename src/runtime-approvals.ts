@@ -771,7 +771,7 @@ export class RuntimeApprovals {
               args: d.args,
               outcome: 'grant',
               reason: d.notRun
-                ? `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${sortieRef(sortieId)}and newer ones for the same work with sorties.explain, and tell the owner what they show.`
+                ? `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${sortieRef(sortieId)}and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.`
                 : d.error
                   ? 'The owner approved it; it ran and failed.'
                   : 'The owner approved it; it ran.',

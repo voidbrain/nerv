@@ -1,7 +1,7 @@
 /**
  * B-536-T02: an approval is recorded first and its action runs right after. When NERV stops in between, nothing runs by
- * itself; once NERV is back as the main base the approval is taken back and the owner reads once that the action did not
- * run. Any other base cannot know: the main base may have run it since.
+ * itself; once NERV is back as the main base the approval is taken back and the owner reads once that NERV has no
+ * record of its run. Any other base cannot know: the main base may have run it since.
  */
 import { sortieRef } from './brief.ts';
 import { ownerLanguage } from './config.ts';
@@ -29,8 +29,8 @@ export function unrunText(title: string, tool: string, sortieId: string, languag
           ? 'Salva il numero di code per chiedere di nuovo.'
           : 'Save the number of queues to ask again.'
         : it
-          ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro.`
-          : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work.`;
+          ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
+          : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
   const what = title.slice(0, 120);
   return it
     ? `Hai approvato “${what}”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. ${again}`
