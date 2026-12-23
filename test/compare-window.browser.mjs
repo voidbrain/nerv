@@ -1,0 +1,477 @@
+// @ts-check
+// F-174-T33: Compare on /coding in Chrome (run `npm run build` first), in English and Italian: a worktree against main
+// as last fetched, the files that differ, one opened to its two texts, other versions found by typing, a commit by its
+// number, and each state in words: reading, no difference, too large, not read, gone, busy, too slow, changed meanwhile;
+// 1440 and 390 px, axe clean. The comparison is the real one, on an invented repository. With COMPARE_SHOTS=<folder> it
+// keeps a picture of each, to lay beside the owner's coding-selection-compare-1440.png.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { compareApi } from '../src/version-compare-routes.ts';
+import { CompareError } from '../src/version-compare.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const NO_FINDINGS = { violations: [], undecided: [] };
+const MEASURED = {
+  'bx-code-view': 'test/dashboard-theme.test.ts measures each code colour on each tint, in every theme',
+};
+const SHOTS = process.env.COMPARE_SHOTS;
+const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
+const WORDS = {
+  en: {
+    open: 'Compare',
+    title: 'Compare · 𖣂 NERV',
+    main: /^main \(fetched \d+ \w+ \d\d:\d\d\)$/,
+    ways: ['what this branch added since it split off', 'everything that differs'],
+    sum: '9 files differ · +20,004 −4',
+    everything: '10 files differ · +20,004 −5',
+    files: [
+      'assets/logo.png new · binary · 3 B',
+      'config/keys.txt +1 −1',
+      'data/big.txt new · too large · 293 KB +20,000 −0',
+      'docs/plan.md deleted +0 −1',
+      'local.cfg changed, but Git was told not to look at it · 13 B',
+      'src/reminders/due.ts +2 −2',
+      'src/reminders/list.ts was src/list.ts +0 −0',
+      'assets/model.dat new, not in Git yet · contents not compared · 9 B',
+      'src/new.ts new, not in Git yet +1 −0',
+    ],
+    views: ['Side by side', 'Inline', 'Original', 'Modified'],
+    secret: 'These two texts look the same: they differ only in a hidden secret value.',
+    same: 'The text is the same.',
+    large: 'Too large to show here (293 KB, over 256 KB).',
+    binary: 'A binary file (3 B): there is no text to compare.',
+    filter: 'Kept with Git LFS or another filter: its contents are not compared.',
+    assumed: 'Changed on disk, but Git was told not to look at it in this worktree: it is not compared.',
+    none: 'No difference.',
+    empty: 'No version with this name',
+    wrong: 'A commit number has 7 to 64 digits, 0 to 9 and a to f.',
+    comparing: 'Comparing…',
+    gone: 'One of these versions is no longer there. Choose another one, or read the versions again.',
+    busy: 'NERV is comparing other versions. Try again in a moment.',
+    slow: 'The comparison took too long, so NERV stopped it. Choose two versions that are closer.',
+    limits: [
+      'The first 9 of 812 files are listed.',
+      'Not read in the time or size NERV allows: 7 files. Their lines are not counted.',
+    ],
+    moved: 'These versions changed meanwhile: NERV compared them again.',
+    sides: 'This project’s versions cannot be read now.',
+    noProjects: 'No project to compare: NERV has no coding projects set up.',
+  },
+  it: {
+    open: 'Confronta',
+    title: 'Confronto · 𖣂 NERV',
+    main: /^main \(scaricato \d+ \w+ \d\d:\d\d\)$/,
+    ways: ['ciò che questo ramo ha aggiunto da quando si è separato', 'tutto ciò che è diverso'],
+    sum: '9 file diversi · +20.004 −4',
+    everything: '10 file diversi · +20.004 −5',
+    files: [
+      'assets/logo.png nuovo · binario · 3 B',
+      'config/keys.txt +1 −1',
+      'data/big.txt nuovo · troppo grande · 293 KB +20.000 −0',
+      'docs/plan.md cancellato +0 −1',
+      'local.cfg cambiato, ma Git ha l’ordine di non guardarlo · 13 B',
+      'src/reminders/due.ts +2 −2',
+      'src/reminders/list.ts prima src/list.ts +0 −0',
+      'assets/model.dat nuovo, non ancora in Git · contenuto non confrontato · 9 B',
+      'src/new.ts nuovo, non ancora in Git +1 −0',
+    ],
+    views: ['Affiancate', 'In linea', 'Originale', 'Modificato'],
+    secret: 'I due testi sembrano uguali: è diverso solo un valore segreto nascosto.',
+    same: 'Il testo è uguale.',
+    large: 'Troppo grande da mostrare qui (293 KB, oltre 256 KB).',
+    binary: 'Un file binario (3 B): non c’è testo da confrontare.',
+    filter: 'Conservato con Git LFS o un altro filtro: il contenuto non è confrontato.',
+    assumed: 'Cambiato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.',
+    none: 'Nessuna differenza.',
+    empty: 'Nessuna versione con questo nome',
+    wrong: 'Il numero di un commit ha da 7 a 64 cifre, da 0 a 9 e da a ad f.',
+    comparing: 'Confronto…',
+    gone: 'Una di queste versioni non c’è più. Scegline un’altra o rileggi le versioni.',
+    busy: 'NERV sta confrontando altre versioni. Riprova tra poco.',
+    slow: 'Il confronto richiedeva troppo tempo e NERV l’ha fermato. Scegli due versioni più vicine.',
+    limits: [
+      'Sono elencati i primi 9 file di 812.',
+      'Non letti nel tempo o nella dimensione che NERV concede: 7 file. Le loro righe non sono contate.',
+    ],
+    moved: 'Queste versioni sono cambiate nel frattempo: NERV le ha confrontate di nuovo.',
+    sides: 'Le versioni di questo progetto non si leggono ora.',
+    noProjects: 'Nessun progetto da confrontare: NERV non ha progetti di codice configurati.',
+  },
+};
+
+const write = (folder, files) => {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+};
+const list = Array.from({ length: 12 }, (_, i) => `export const part${i} = ${i};\n`).join('');
+
+/** main was fetched, `f-900-t05` split off before its last commit and has changes that are not committed. */
+function project(root) {
+  const repo = join(root, 'nerv');
+  const git = (folder, ...args) =>
+    execFileSync('git', ['-C', folder, ...args], { stdio: 'pipe', encoding: 'utf8' }).trim();
+  const save = (folder, words) => {
+    git(folder, 'add', '-A');
+    git(folder, 'commit', '-qm', words);
+  };
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  for (const [key, value] of Object.entries({
+    'user.name': 'Test',
+    'user.email': 'test@example.invalid',
+    'commit.gpgSign': 'false',
+    'core.autocrlf': 'false',
+    'maintenance.auto': 'false',
+  }))
+    git(repo, 'config', key, value);
+  write(repo, {
+    'src/reminders/due.ts':
+      'export function dueDay(r: Reminder) {\n  const day = r.due.slice(0, 10);\n  return day;\n}\n',
+    'src/list.ts': list,
+    'docs/plan.md': 'The plan\n',
+    'config/keys.txt': `key ${TOKEN}\n`,
+    'local.cfg': 'one\n',
+  });
+  save(repo, 'start');
+  const start = git(repo, 'rev-parse', 'HEAD');
+  const lane = join(root, 'nerv.worktrees', 'f-900-t05');
+  git(repo, 'worktree', 'add', '-q', '-b', 'f-900-t05', lane);
+  write(repo, { 'later.txt': 'main goes on\n' });
+  save(repo, 'main goes on');
+  const origin = join(root, 'origin.git');
+  execFileSync('git', ['clone', '-q', '--bare', repo, origin]);
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'fetch', '-q', 'origin');
+  write(lane, {
+    'src/reminders/due.ts':
+      'export function dueDay(r: Reminder, zone: string) {\n  const day = dayIn(r.due, zone);\n  return day;\n}\n',
+    'config/keys.txt': `key ${TOKEN.replace('ABCD', 'WXYZ')}\n`,
+    'data/big.txt': 'a line of data\n'.repeat(20_000),
+    'assets/logo.png': Buffer.from([0, 1, 2]),
+    'src/reminders/list.ts': list,
+  });
+  for (const gone of ['src/list.ts', 'docs/plan.md']) rmSync(join(lane, gone));
+  save(lane, 'The due day follows the zone');
+  write(lane, {
+    'assets/model.dat': 'weights!\n',
+    'src/new.ts': 'export const fresh = 1;\n',
+    'local.cfg': 'two and more\n',
+  });
+  mkdirSync(join(repo, '.git', 'info'), { recursive: true });
+  writeFileSync(join(repo, '.git', 'info', 'attributes'), '*.dat filter=lfs\n');
+  git(lane, 'update-index', '--assume-unchanged', 'local.cfg');
+  return { lane, start, allowed: { id: 'nerv', localPath: repo, defaultBranch: 'main' } };
+}
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`two versions of a project are compared on the Coding page (${language})`, { timeout: 240000 }, async () => {
+    const W = WORDS[language];
+    const root = mkdtempSync(join(tmpdir(), 'nerv-compare-web-'));
+    const web = join(root, 'web');
+    cpSync(resolve('dist/web/browser'), web, { recursive: true });
+    const { lane, start, allowed } = project(root);
+    const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
+    const real = compareApi(
+      () => [allowed, { ...allowed, id: 'bricks' }],
+      async () => async () => undefined,
+    );
+    // What the service does for a moment instead: refuse, wait, or give another answer.
+    /** @type {{ projects?: string[], sides?: boolean, status?: 404 | 503 | 504, wait?: Promise<void>, over?: object }} */
+    const gate = {};
+    let asked = 0;
+    /** @type {import('../src/version-compare-routes.ts').CompareApi} */
+    const api = {
+      ...real,
+      projects: () => gate.projects ?? real.projects(),
+      sides: async (repo) => {
+        if (gate.sides) throw new CompareError(409, 'invented');
+        return real.sides(repo);
+      },
+      versions: async (repo, request) => {
+        asked++;
+        const { status, over, wait } = gate;
+        await wait;
+        if (status) throw new CompareError(status, 'invented');
+        return { ...(await real.versions(repo, request)), ...over };
+      },
+    };
+    Object.assign(store, {
+      compare: () => api,
+      codingJobList: async () => [],
+      liveIndexGraph: () => ({ state: 'ready', graph: { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] } }),
+    });
+    const token = 'v'.repeat(32);
+    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const tidy = `.replace(/\\s+/g, ' ').trim()`;
+    const at = (id) => `nerv-compare-view [data-testid="${id}"]`;
+    const text = (sel) => `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '')${tidy}`;
+    const texts = (sel) => `[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => e.innerText${tidy})`;
+    const value = (sel) => `document.querySelector(${JSON.stringify(sel + ' input')})?.value ?? ''`;
+    const code = `[...document.querySelectorAll('nerv-compare-view .view-line')].map((e) => e.textContent.replace(/\\u00a0/g, ' ')).join('\\n')`;
+    const rows = `${at('vc-files')} .file`;
+    const place = (path) => W.files.findIndex((f) => f.startsWith(path));
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        for (const width of [1440, 390]) {
+          const wide = width === 1440;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: wide ? 900 : 844,
+            deviceScaleFactor: 2,
+            mobile: !wide,
+          });
+          const press = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
+          const file = (path) => press(`${at('vc-files')} > li:nth-child(${place(path) + 1}) .file`);
+          /** Waits until the text is there; a wrong one is shown as it is. */
+          const says = async (what, words) => {
+            await until(`${what}.startsWith(${JSON.stringify(words)})`, 15000).catch(async (e) => {
+              assert.equal(await evaluate(what), words, e.message.slice(0, 200));
+            });
+          };
+          const sum = (words) => says(text(at('vc-sum')), words);
+          const noted = (words) => says(text(at('vc-note')), words);
+          const key = async (name) => {
+            for (const type of ['keyDown', 'keyUp'])
+              await page('Input.dispatchKeyEvent', {
+                type,
+                ...(name === 'Enter' && { text: '\r' }),
+                key: name,
+                code: name,
+                windowsVirtualKeyCode: { Enter: 13, Tab: 9, ArrowDown: 40 }[name],
+              });
+          };
+          /** Types into a version's field as the owner does, and takes the first that is found. */
+          const type = async (side, words) => {
+            await evaluate(
+              `(() => { const i = document.querySelector(${JSON.stringify(at(side) + ' input')}); i.focus(); i.select(); })()`,
+            );
+            await page('Input.insertText', { text: words });
+          };
+          const shot = async (name) => {
+            if (!SHOTS) return;
+            mkdirSync(SHOTS, { recursive: true });
+            await new Promise((done) => setTimeout(done, 1200));
+            const { cssContentSize: size } = await page('Page.getLayoutMetrics');
+            const taken = await page('Page.captureScreenshot', {
+              format: 'png',
+              captureBeyondViewport: true,
+              clip: { x: 0, y: 0, width, height: size.height, scale: 1 },
+            });
+            writeFileSync(
+              join(SHOTS, `built-compare-${name}-${width}-${language}.png`),
+              Buffer.from(taken.data, 'base64'),
+            );
+          };
+          const fits = async (what) => {
+            assert.ok(
+              await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+              `no sideways scroll at ${width} px: ${what}`,
+            );
+            await evaluate(`(async () => {
+                const drawn = () => [...document.querySelectorAll('.view-lines')].map((e) => e.innerHTML).join();
+                for (let was = null, now = drawn(); was !== now; was = now, now = drawn()) await new Promise((done) => setTimeout(done, 500));
+              })()`);
+            // The chat's button floats over the page: axe cannot measure the row that is under it just then.
+            const chat = (seen) =>
+              evaluate(`document.querySelectorAll('.bx-chat-fab').forEach((e) => (e.style.visibility = '${seen}'))`);
+            await chat('hidden');
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(
+              await evaluate(axeRun('nerv-compare-panel', MEASURED)),
+              NO_FINDINGS,
+              `axe ${width} px: ${what}`,
+            );
+            await chat('');
+          };
+          const signIn = async () => {
+            const login = await (
+              await fetch(origin + '/api/session/codes', {
+                method: 'POST',
+                headers: { authorization: 'Bearer ' + token },
+              })
+            ).json();
+            await page('Page.navigate', { url: 'about:blank' });
+            await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+            await until(`${text('[data-testid="vc-open"]')} === ${JSON.stringify(W.open)}`, 30000);
+          };
+          await signIn();
+          assert.equal(await evaluate(`!!document.querySelector('nerv-compare-view')`), false, 'closed until asked');
+
+          // It opens with the worktree against main as last fetched, what the branch added.
+          await press('[data-testid="vc-open"] button');
+          await sum(W.sum);
+          await until(`${text('#vc-title')} === ${JSON.stringify(W.title)}`, 10000);
+          assert.match(await evaluate(value(at('vc-from'))), W.main);
+          assert.equal(await evaluate(value(at('vc-to'))), 'f-900-t05');
+          assert.deepEqual(await evaluate(texts(rows)), W.files);
+          assert.deepEqual(await evaluate(texts(`${at('vc-way')} option`)), W.ways);
+          // A name is never broken to make room for the words beside it.
+          assert.ok(
+            await evaluate(
+              `[...document.querySelectorAll('nerv-compare-view .path')].every((e) => e.getClientRects().length === 1 && e.offsetHeight < 26)`,
+            ),
+            'names in one line',
+          );
+
+          // Beside the list the first file with a text is open; on the phone the list comes first and a file opens under its row.
+          if (wide)
+            await until(`${text('nerv-compare-view nerv-file-view .note')} === ${JSON.stringify(W.secret)}`, 15000);
+          else {
+            assert.equal(await evaluate(`document.querySelectorAll('${rows}[aria-expanded=true]').length`), 0);
+            await fits('the list');
+            await shot('list');
+          }
+          await file('src/reminders/due.ts');
+          await until(`${code}.includes('dayIn')`, 30000);
+          const tabs = 'nerv-compare-view nerv-file-view [role=tab]';
+          assert.deepEqual(await evaluate(texts(tabs)), wide ? W.views : W.views.slice(1));
+          assert.equal(await evaluate(`!!document.querySelector('${at('vc-shown')}')`), wide);
+          await fits('a file open');
+          await shot('file');
+          await press(`${tabs}:nth-child(${wide ? 3 : 2})`);
+          await until(`${code}.includes('slice') && !${code}.includes('dayIn')`, 10000);
+          await evaluate(`localStorage.removeItem('nerv.code.view')`);
+
+          // What has no text to compare says why; a hidden secret is said and never shown.
+          for (const [path, words] of [
+            ['assets/logo.png', W.binary],
+            ['assets/model.dat', W.filter],
+            ['data/big.txt', W.large],
+            ['local.cfg', W.assumed],
+          ]) {
+            await file(path);
+            await noted(words);
+          }
+          // Quick clicks through the list end at the last file, with no refusal of the owner's own reads.
+          for (const path of ['src/new.ts', 'docs/plan.md', 'src/reminders/due.ts', 'data/big.txt', 'local.cfg'])
+            await file(path);
+          await noted(W.assumed);
+          await file('config/keys.txt');
+          await until(`${text('nerv-compare-view nerv-file-view .note')} === ${JSON.stringify(W.secret)}`, 10000);
+          await file('src/reminders/list.ts');
+          await until(`${text('nerv-compare-view nerv-file-view .note')} === ${JSON.stringify(W.same)}`, 10000);
+          assert.ok(!(await evaluate('document.documentElement.outerHTML')).includes('ghp_'));
+
+          // Everything that differs also has what main did since.
+          await evaluate(
+            `(() => { const s = document.querySelector('${at('vc-way')} select'); s.value = 'everything'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+          );
+          await sum(W.everything);
+          assert.ok((await evaluate(texts(rows))).some((f) => f.startsWith('later.txt')));
+
+          // Swap turns new into deleted.
+          await press(`${at('vc-swap')} button`);
+          await until(`${value(at('vc-from'))} === 'f-900-t05'`, 10000);
+          await until(
+            `${texts(rows)}.some((f) => f === 'docs/plan.md ${language === 'en' ? 'new' : 'nuovo'} +1 −0')`,
+            15000,
+          );
+          await press(`${at('vc-swap')} button`);
+          await sum(W.everything);
+
+          // A version is found by typing, with the keyboard alone.
+          await type('vc-to', 'nothing like it');
+          await until(`${text(at('vc-to'))}.includes(${JSON.stringify(W.empty)})`, 5000);
+          await type('vc-to', 'origin/main');
+          await key('Enter');
+          await sum(W.none);
+          await fits('no difference');
+          await shot('none');
+
+          // A commit, by its number.
+          await type('vc-from', 'commit');
+          await key('Enter');
+          await until(`!!document.querySelector('#vc-commit')`, 5000);
+          await evaluate(`document.querySelector('#vc-commit').focus()`);
+          await page('Input.insertText', { text: 'HEAD~1' });
+          await key('Enter');
+          await until(`${text('nerv-compare-view form')}.includes(${JSON.stringify(W.wrong)})`, 5000);
+          await fits('a wrong commit number');
+          await evaluate(`document.querySelector('#vc-commit').select()`);
+          await page('Input.insertText', { text: start.slice(0, 10) });
+          await key('Enter');
+          await until(`${value(at('vc-from'))} === 'commit ${start.slice(0, 10)}'`, 10000);
+          await until(`${texts(rows)}.length === 1`, 15000);
+
+          // While it compares it says so; choices made meanwhile end in one comparison more, not one each.
+          let letGo = () => {};
+          gate.wait = new Promise((done) => (letGo = () => done(undefined)));
+          asked = 0;
+          await press(`${at('vc-swap')} button`);
+          await until(`${text(at('vc-sum'))} === ${JSON.stringify(W.comparing)}`, 5000);
+          for (let i = 0; i < 4; i++) await press(`${at('vc-swap')} button`);
+          await fits('comparing');
+          await shot('comparing');
+          delete gate.wait;
+          letGo();
+          await until(`${texts(rows)}.length === 1`, 15000);
+          assert.ok(asked <= 2, `${asked} comparisons`);
+
+          // What the service refuses, in words, with a way on.
+          for (const [status, words] of /** @type {const} */ ([
+            [503, W.busy],
+            [504, W.slow],
+            [404, W.gone],
+          ])) {
+            gate.status = status;
+            await press(`${at('vc-swap')} button`);
+            await sum(words);
+          }
+          await fits('a version that is gone');
+          await shot('gone');
+          delete gate.status;
+          gate.sides = true;
+          await press(`${at('vc-reload')} button`);
+          await sum(W.sides);
+          delete gate.sides;
+          await press(`${at('vc-again')} button`);
+          await until(`${texts(rows)}.length === 1`, 15000);
+
+          // Limits that were reached, each with its number; and a worktree that changes while its list is shown.
+          gate.over = { total: 812, unread: 7 };
+          await press('[data-testid="vc-open"] button');
+          await until(`!document.querySelector('nerv-compare-view')`, 5000);
+          await press('[data-testid="vc-open"] button');
+          await until(`${texts(rows)}.length === 9`, 15000);
+          for (const words of W.limits) assert.ok((await evaluate(text(at('vc-sum')))).includes(words), words);
+          await fits('limits');
+          await shot('limits');
+          delete gate.over;
+          write(lane, { 'src/new.ts': `export const fresh = ${width};\n` });
+          await file('src/reminders/due.ts');
+          await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.moved)})`, 15000);
+
+          // Close gives the focus back to the button; a base with no project says so.
+          await press(`${at('vc-close')} button`);
+          await until(
+            `!document.querySelector('nerv-compare-view') && !!document.activeElement.closest('[data-testid="vc-open"]')`,
+            5000,
+          );
+          gate.projects = [];
+          await press('[data-testid="vc-open"] button');
+          await sum(W.noProjects);
+          await fits('no project');
+          delete gate.projects;
+        }
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+}

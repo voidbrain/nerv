@@ -1,5 +1,6 @@
 import type { DateLanguage } from './dates.ts';
-import type { ChangedFile, FileText } from './file-texts.ts';
+import type { ChangedFile } from './file-texts.ts';
+import type { FileComparison } from './version-compare.ts';
 
 /** F-216-T04: how the page shows a changed file: a diff of its two texts, or one of them. */
 export type FileView = 'side' | 'inline' | 'original' | 'modified';
@@ -19,7 +20,9 @@ export function viewOf(kept: string | null, views: readonly FileView[]): FileVie
   return views.find((v) => v === kept) ?? views[0]!;
 }
 
-type Missing = Extract<FileText, { missing: string }>;
+/** A file's side as the page gets it: a job's change (F-216-T04) or a comparison's (F-174-T32). */
+type Side = FileComparison['before'];
+type Missing = Extract<Side, { missing: string }>;
 
 function size(bytes: number, language: DateLanguage): string {
   const [n, unit] = bytes < 1024 ? [bytes, 'B'] : bytes < 1024 ** 2 ? [bytes / 1024, 'KB'] : [bytes / 1024 ** 2, 'MB'];
@@ -46,11 +49,48 @@ export function missingWords(file: Missing, language: DateLanguage): string {
       : `Too large to show here (${big}, over 256 KB).`;
   if (file.missing === 'name')
     return it
-      ? 'Il nome di questo file non è un testo valido, quindi qui non si può mostrare.'
-      : 'The name of this file is not valid text, so it cannot be shown here.';
+      ? 'Il nome di questo file non è un testo valido o è troppo lungo, quindi qui non si può mostrare.'
+      : 'The name of this file is not valid text or is too long, so it cannot be shown here.';
+  if (file.missing === 'filter')
+    return it
+      ? 'Conservato con Git LFS o un altro filtro: il contenuto non è confrontato.'
+      : 'Kept with Git LFS or another filter: its contents are not compared.';
+  if (file.missing === 'unread')
+    return it
+      ? 'Non letto: supera il tempo o la dimensione che NERV concede a una cartella di lavoro.'
+      : 'Not read: over the time or size NERV allows for a worktree.';
+  if (file.missing === 'assumed')
+    return it
+      ? 'Cambiato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.'
+      : 'Changed on disk, but Git was told not to look at it in this worktree: it is not compared.';
+  if (file.missing === 'repository')
+    return it
+      ? 'Un altro repository dentro questo: non viene aperto.'
+      : 'Another repository inside this one: it is not opened.';
+  if (file.missing === 'unreadable')
+    return it ? 'NERV non è riuscito a leggere questo file.' : 'NERV could not read this file.';
   return it
     ? 'Un collegamento a un altro file o progetto: non c’è testo da confrontare.'
     : 'A link to another file or project: there is no text to compare.';
+}
+
+export interface ShownTexts {
+  before: string;
+  after: string;
+  /** Secret values are hidden in either text. */
+  hidden: boolean;
+}
+
+/** A file's two texts, empty where it is absent; or why they are not shown, in words. */
+export function shownTexts(
+  { before, after }: { before: Side; after: Side },
+  language: DateLanguage,
+): ShownTexts | string {
+  const sides = [before, after];
+  const missing = sides.find((side) => 'missing' in side && side.missing !== 'absent');
+  if (missing && 'missing' in missing) return missingWords(missing, language);
+  const [was, is] = sides.map((side) => ('text' in side ? side.text : ''));
+  return { before: was!, after: is!, hidden: sides.some((side) => 'text' in side && side.hidden) };
 }
 
 export interface TreeEntry {

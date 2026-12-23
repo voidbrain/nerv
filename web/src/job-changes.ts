@@ -1,25 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { BxCodeView } from '@voidbrain/bricks/code-view';
-import { BxButton, BxFileTree, BxIcon, BxSpinner, BxTabs } from '@voidbrain/bricks/components';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { BxButton, BxFileTree, BxSpinner } from '@voidbrain/bricks/components';
 import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
-import type { ChangedFile, FileText } from '../../src/file-texts.ts';
-import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../../src/job-changes.ts';
+import type { FileText } from '../../src/file-texts.ts';
+import { fileTree, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
 import { ChangeExplains, type ExplainQuestion, type ShownAnswer } from './change-explains.ts';
+import { ChangedFileLine } from './changed-file.ts';
+import { FileView } from './file-view.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
-
-/** The owner's chosen view, the same for every file on this device. */
-const VIEW_KEY = 'nerv.code.view';
-/** Two texts beside each other need this much room, in px. */
-const WIDE = 800;
-
-interface Shown {
-  before: string;
-  after: string;
-  /** Secret values are hidden in either text. */
-  hidden: boolean;
-}
 
 /**
  * F-216-T04 (docs/design/F-216/job-panel-v4-changes-1440.png): what a job changed: its files, each opening to the code
@@ -27,7 +16,7 @@ interface Shown {
  */
 @Component({
   selector: 'nerv-job-changes',
-  imports: [BxButton, BxCodeView, BxFileTree, BxIcon, BxSpinner, BxTabs, NgTemplateOutlet],
+  imports: [BxButton, BxFileTree, BxSpinner, ChangedFileLine, FileView, NgTemplateOutlet],
   template: `
     <ng-template #explained let-file>
       @if (explanation(file); as e) {
@@ -75,16 +64,7 @@ interface Shown {
           @for (f of c.files; track $index) {
             @let on = opened() === $index;
             <li>
-              <button type="button" class="file" [attr.aria-expanded]="on" (click)="toggle($index)">
-                <bx-icon [name]="on ? 'chevron-down' : 'chevron-right'" />
-                <span class="path">{{ f.path }}</span>
-                @if (word(f)) {
-                  <span class="word">{{ word(f) }}</span>
-                }
-                @if (f.added !== undefined) {
-                  <span class="plus">+{{ f.added }}</span><span class="minus">−{{ f.removed }}</span>
-                }
-              </button>
+              <nerv-changed-file [file]="f" [open]="on" (pressed)="toggle($index)" />
               @if (on) {
                 @if (note()) {
                   <p class="note" role="status">
@@ -94,27 +74,10 @@ interface Shown {
                     }
                   </p>
                 } @else if (shown(); as s) {
-                  <div class="bar">
-                    <bx-tabs #bar [tablistOnly]="true" [label]="t().jcView" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="choose($event)" />
-                    <bx-button variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
-                  </div>
-                  <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
-                  @if (s.hidden) {
-                    <p class="note">{{ t().jcHiddenHere }}</p>
-                  }
-                  <div role="tabpanel" [id]="codeId()" [attr.aria-labelledby]="bar.tabId(view())">
-                  @switch (view()) {
-                    @case ('original') {
-                      <bx-code-view [label]="f.path + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [style.block-size.px]="height()" />
-                    }
-                    @case ('modified') {
-                      <bx-code-view [label]="f.path + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [style.block-size.px]="height()" />
-                    }
-                    @default {
-                      <bx-code-view [label]="f.path" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [style.block-size.px]="height()" />
-                    }
-                  }
-                  </div>
+                  <nerv-file-view [viewId]="codeId()" [file]="f" [texts]="s" [note]="s.hidden ? t().jcHiddenHere : ''">
+                    <bx-button bar variant="secondary" size="sm" [ariaLabel]="t().jcExplain + ' · ' + f.path" [disabled]="explanation($index)?.state === 'working'" (pressed)="explain($index)">{{ t().jcExplain }}</bx-button>
+                    <ng-container [ngTemplateOutlet]="explained" [ngTemplateOutletContext]="{ $implicit: $index }" />
+                  </nerv-file-view>
                 } @else {
                   <p class="note" role="status">{{ t().jcReading }}</p>
                 }
@@ -141,18 +104,6 @@ interface Shown {
   `,
   styles: `
     :host {
-      --bx-code-bg: var(--panel2);
-      --bx-code-fg: var(--text);
-      --bx-code-muted: var(--muted);
-      --bx-code-cursor: var(--accent);
-      /* The strongest tints on which every code colour stays readable (4.5:1) in each theme, mode and accent. */
-      --bx-code-keyword: color-mix(in srgb, var(--accent) 60%, var(--text));
-      --bx-code-string: color-mix(in srgb, var(--ok) 60%, var(--text));
-      --bx-code-type: color-mix(in srgb, var(--blue) 60%, var(--text));
-      --bx-code-number: color-mix(in srgb, var(--warn) 60%, var(--text));
-      --bx-code-comment: color-mix(in srgb, var(--muted) 60%, var(--text));
-      --bx-code-added: color-mix(in srgb, var(--ok) 15%, transparent);
-      --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
       --bx-focus: var(--accent);
       display: block;
       min-width: 0;
@@ -181,52 +132,11 @@ interface Shown {
     .files li + li {
       border-top: 1px solid var(--border);
     }
-    .file {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      min-height: 32px;
-      padding: 4px 8px;
-      border: 0;
-      background: none;
-      color: var(--text);
-      font: inherit;
-      font-size: 13px;
-      text-align: start;
-    }
-    .file[aria-expanded='true'] {
-      background: var(--panel2);
-    }
-    .file:focus-visible {
-      outline: 3px solid var(--accent);
-      outline-offset: -3px;
-    }
-    .path {
-      flex: 1 1 auto;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .word {
-      color: var(--muted);
-      font-size: 12px;
-    }
     .note {
       margin: 0;
       padding: 8px 12px 12px 32px;
       font-size: 13px;
       color: var(--muted);
-    }
-    .bar {
-      --bx-tabs-gap: 6px;
-      --bx-tabs-tab-padding: 4px 8px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      border-top: 1px solid var(--border);
     }
     .head {
       display: flex;
@@ -267,15 +177,6 @@ interface Shown {
       font-size: 12px;
       color: var(--muted);
     }
-    bx-code-view {
-      border-inline: 0;
-      border-block-end: 0;
-      border-radius: 0;
-    }
-    /* On Linux Monaco dims the number of an empty last line below what can be read; Bricks does not set it yet. */
-    bx-code-view ::ng-deep .monaco-editor .line-numbers.dimmed-line-number {
-      color: var(--bx-code-muted);
-    }
     .name {
       margin: 12px 0 4px;
       font-size: 13px;
@@ -314,10 +215,8 @@ export class JobChanges {
   protected readonly failed = signal(false);
   protected readonly opened = signal<number | null>(null);
   protected readonly note = signal('');
-  protected readonly shown = signal<Shown | null>(null);
+  protected readonly shown = signal<ShownTexts | null>(null);
   private readonly explains = inject(ChangeExplains);
-  private readonly wide = signal(false);
-  private readonly kept = signal(localStorage.getItem(VIEW_KEY));
 
   protected readonly sum = computed(() => {
     const files = this.changes()?.files ?? [];
@@ -327,30 +226,9 @@ export class JobChanges {
     };
   });
   protected readonly tree = computed(() => fileTree(this.files()));
-  protected readonly views = computed(() => {
-    const file = this.changes()?.files[this.opened() ?? -1];
-    return file ? fileViews(file.state, this.wide()) : [];
-  });
-  protected readonly view = computed(() => viewOf(this.kept(), this.views()));
   protected readonly codeId = computed(() => `jc-code-${this.jobId()}`);
-  protected readonly viewTabs = computed(() => {
-    const t = this.t();
-    const words = { side: t.jcSide, inline: t.jcInline, original: t.jcOriginal, modified: t.jcModified };
-    return this.views().map((id) => ({ id, label: words[id], controls: this.codeId() }));
-  });
-  protected readonly height = computed(() => {
-    const s = this.shown();
-    if (!s) return 0;
-    const view = this.view();
-    const texts = view === 'original' ? [s.before] : view === 'modified' ? [s.after] : [s.before, s.after];
-    return viewHeight(texts, view, this.changes()?.files[this.opened() ?? -1]?.removed);
-  });
 
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const sized = new ResizeObserver(() => this.wide.set(host.clientWidth >= WIDE));
-    sized.observe(host);
-    inject(DestroyRef).onDestroy(() => sized.disconnect());
     // Read when the tab opens, and again when the job ends: its commits reach its branch then.
     effect(() => {
       this.jobId();
@@ -416,21 +294,6 @@ export class JobChanges {
     return t.jcExplainLeft.replace('{files}', () => all);
   }
 
-  protected choose(view: string): void {
-    this.kept.set(view);
-    localStorage.setItem(VIEW_KEY, view);
-  }
-
-  protected word(f: ChangedFile): string {
-    const t = this.t();
-    const state = { added: t.jcNew, deleted: t.jcDeleted, renamed: `${t.jcFrom} ${f.from}`, modified: '' }[f.state];
-    const turned = f.turned && { program: t.jcProgram, plain: t.jcPlain, link: t.jcLink, file: t.jcNoLink }[f.turned];
-    const why = f.missing && { binary: t.jcBinary, large: t.jcLarge, name: t.jcName }[f.missing];
-    const size = sizeWords(f, this.language.lang());
-    const hides = f.hides === 1 ? t.jcHides : f.hides && t.jcHidesMany.replace('{n}', String(f.hides));
-    return [state, turned, why, size, hides].filter(Boolean).join(' · ');
-  }
-
   private path(jobId: string): string {
     return `coding/jobs/${encodeURIComponent(jobId)}/changes`;
   }
@@ -445,12 +308,9 @@ export class JobChanges {
         after: FileText;
       };
       if (!current()) return;
-      const sides = [file.before, file.after];
-      const missing = sides.find((side) => 'missing' in side && side.missing !== 'absent');
-      if (missing && 'missing' in missing) return this.note.set(missingWords(missing, this.language.lang()));
-      const [before, after] = sides.map((side) => ('text' in side ? side.text : ''));
-      const hidden = sides.some((side) => 'text' in side && side.hidden);
-      this.shown.set({ before: before!, after: after!, hidden });
+      const texts = shownTexts(file, this.language.lang());
+      if (typeof texts === 'string') this.note.set(texts);
+      else this.shown.set(texts);
     } catch {
       if (!current()) return;
       this.note.set(this.t().jcFileFailed);
