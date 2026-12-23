@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-216-T06",
+  "parent": "F-216",
+  "title": "A finished job keeps its actions after a restart or an update",
+  "goal": "Open a finished coding job and read its actions, also after NERV restarted",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-22 while planning F-216: NERV keeps the output and actions of its newest 20 jobs in memory only (CodingJobs.recent, KEEP_RECENT in src/coding-job-runner.ts), so a restart or update empties them and a finished job opens with nothing. The coordinator asked for this step the same day",
+    "The finished job's header (step, repository, agent, model, state, start, end) and its actions are stored when it ends, and a job cut off by a stop keeps what it had, marked as interrupted",
+    "Bounded: a cap per job (the 256 KB of the live list) and a cap on the jobs kept, oldest removed first; both caps written in the record with their reason",
+    "Secrets are hidden before anything is stored (redactOutput), never on reading: a test reads the database file itself for an invented secret",
+    "A failing test first, across the runner, the store and the HTTP API: a job ends, the Store is closed and opened again, and the job's list entry and actions are the same"
+  ],
+  "dependsOn": [
+    "F-216-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
