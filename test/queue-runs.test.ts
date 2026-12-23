@@ -242,6 +242,7 @@ describe('F-185-T04: the runner a queue job uses', () => {
   });
 
   it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
     assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
       runner: 'codex',
       model: 'gpt-6-luna',

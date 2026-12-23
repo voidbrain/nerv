@@ -343,7 +343,7 @@ describe(
       h.queues.progress(1, A2, { state: 'done', pr: 2 });
       await h.supervisor.tick();
       assert.equal(h.agents.length, 2, 'a paused queue starts nothing');
-      h.hold();
+      const stopped = h.hold();
       await h.supervisor.control(1, 'resume');
       await h.started(3);
       assert.equal(h.agents.length, 3, 'Resume goes on');
@@ -351,6 +351,7 @@ describe(
 
       // Stop ends the running job; Resume starts its step again, with no card.
       await h.supervisor.control(1, 'stop');
+      stopped();
       await h.settled();
       await h.supervisor.tick();
       assert.equal(h.agents.length, 3, 'a stopped queue starts nothing');
@@ -830,10 +831,10 @@ describe(
       const other = new DatabaseSync(h.dbPath);
       const otherQueues = new QueueStore(other);
       const grants = restarted.queues().grants;
-      const live = grants.standingLive.bind(grants);
+      const live = grants.coversPr.bind(grants);
       let tried = false;
       let stopped = false;
-      grants.standingLive = ((...args: Parameters<typeof live>) => {
+      grants.coversPr = ((...args: Parameters<typeof live>) => {
         const out = live(...args);
         // The owner's Stop tries to commit right after the first check. Inside the resume's write transaction it is
         // locked out and lands after; outside one it lands between the check and the approval.
@@ -847,9 +848,9 @@ describe(
           }
         }
         return out;
-      }) as typeof grants.standingLive;
+      }) as typeof grants.coversPr;
       restarted.resumeGrantPushes();
-      grants.standingLive = live;
+      grants.coversPr = live;
       other.close();
       assert.equal(tried, true);
       if (stopped) {
@@ -1035,7 +1036,7 @@ describe(
       await h.settled();
       assert.equal(h.opened.length, 1, 'the PR opened');
       await h.supervisor.tick();
-      assert.equal(h.grantId(), undefined, 'the grant ended');
+      assert.equal(h.queues.grants.standing(2)?.state, 'ended', 'the grant ended');
     });
   },
 );

@@ -1137,7 +1137,8 @@ export class QueueSupervisor {
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
       if (decided === null) {
-        if (!g.switchTo || !this.limitOver(queue, b.batch, ctx.now)) return this.waitCard(st, this.words.card, g.approval);
+        if (!g.switchTo || !this.limitOver(queue, b.batch, ctx.now))
+          return this.waitCard(st, this.words.card, g.approval);
         // F-268-T04: the limit is over and the offer of another agent unanswered: the queue goes on with its own.
         this.store.grants.refuse(queue, b.batch, this.words.expired, ctx.now);
         await this.deps.cancelCard?.(g.approval!).catch(() => console.error('An old switch offer was not declined.'));

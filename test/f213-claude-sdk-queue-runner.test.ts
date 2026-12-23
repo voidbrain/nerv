@@ -11,7 +11,7 @@ import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import { batchBrief } from '../src/batch-brief.ts';
 import { SDK_MODELS } from '../src/cloud-models.ts';
 import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
-import { DEFAULT_QUEUE_RUNNER, RUNNERS, runnerAgent, runnerModels } from '../src/queue-runs.ts';
+import { RUNNERS, runnerAgent, runnerModels } from '../src/queue-runs.ts';
 import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import { parseRunnerPrRequest, suggestRunners, withRunner } from '../src/step-runner.ts';
 import { Store } from '../src/store.ts';
