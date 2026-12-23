@@ -1785,7 +1785,9 @@ export class QueueSupervisor {
       next = pick(nodes);
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
-    // there gives way to the next. Unread is unknown ownership: nothing starts.
+    // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
+    // leaves uncertain gives way too; its reason shows when nothing else can start.
+    let uncertain: string | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
       const asked = new Set<string>();
@@ -1803,9 +1805,11 @@ export class QueueSupervisor {
         }
         const unread = unreadPr(step, taken.get(repo)!);
         if (unread) {
-          st.waiting = next.waiting;
-          st.causes = ['other'];
-          return void (st.wait = this.words.takenFilesCut(step, unread));
+          uncertain ??= this.words.takenFilesCut(step, unread);
+          batches.set(
+            queue,
+            batches.get(queue)!.filter((c) => c !== step),
+          );
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
@@ -1820,6 +1824,10 @@ export class QueueSupervisor {
       return void (st.wait = this.words.githubBusy(busyGithub.count));
     }
     st.waiting = next.waiting;
+    if (uncertain && !next.step) {
+      st.causes = ['other'];
+      return void (st.wait = uncertain);
+    }
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
