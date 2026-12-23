@@ -58,5 +58,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 2551,
+      "note": "recorded"
+    }
   ]
 }
