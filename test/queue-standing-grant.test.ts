@@ -1680,6 +1680,8 @@ describe('F-268-T05 the day’s API credit is used up', { skip: process.platform
     const line = h.store.inboxPage(0, 20).items.find((i) => i.message.includes(id))!.message;
     assert.match(line, /; tokens not measured\. Stopped: it reached its limit/);
     assert.doesNotMatch(line, /\b0 tokens/);
+  });
+});
 
 // Review of #2530: a pass ended the fresh approval of a Save made while it ran, with the settings it had read before.
 describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' }, () => {
