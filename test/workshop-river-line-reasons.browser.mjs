@@ -108,6 +108,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
         await until(`${RIVER}.querySelectorAll('.bx-rv-need').length > 0`, 15000);
         await new Promise((done) => setTimeout(done, 700));
+        // The widest font a reader may have, on every machine: the reasons still fit (#2494, cut on Linux only).
+        await evaluate(`document.head.append(Object.assign(document.createElement('style'), {
+          textContent: '.bx-rv-tip { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })) ?? true`);
         /** Where a line can be pointed at: a place of it that nothing covers. */
         const place = (/** @type {string} */ line) =>
           evaluate(`(async () => {

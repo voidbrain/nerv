@@ -62,10 +62,21 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     assert.deepEqual(needReasons({ needs }, 'Q-01·2', of, en), {
       'q2-b1': 'Q-01·2 waits: S-01 needs T-01; S-02 needs T-02 + 1 more, not done yet',
     });
+    // Two lines of the tip in a wide font too (#2494 on Linux): whole pairs that fit, at least one, then the count.
+    const real = [1, 2, 3].map((n) => ({ step: `a:F-001-T2${n}`, needs: 'b:F-001-T15', batch: 'q2-b1' }));
+    for (const words of [it_, en])
+      for (const n of [1, 2, 3]) {
+        const why = needReasons({ needs: real.slice(0, n) }, 'Q-03·12', of, words)['q2-b1']!;
+        assert.ok(why.length <= 84, `${why.length}: ${why}`);
+        assert.match(why, /F-001-T21 \S.* F-001-T15/);
+      }
+    assert.deepEqual(needReasons({ needs: real }, 'Q-03·2', of, it_), {
+      'q2-b1': 'Q-03·2 aspetta: F-001-T21 ha bisogno di F-001-T15 + 2 altri, non ancora fatti',
+    });
     const long = (id: string) => ({ id, title: 'A very long invented title '.repeat(4) });
     const said = needReasons({ needs: needs.slice(0, 1) }, 'Q-01·2', long, en)['q2-b1']!;
     assert.match(said, /…\), not done yet$/);
-    assert.ok(said.length <= 110, said);
+    assert.ok(said.length <= 84, said);
     assert.deepEqual(needReasons({ needs: [] }, 'Q-01·2', of, en), {});
   });
 
