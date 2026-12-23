@@ -1040,6 +1040,7 @@ export const messages = {
     rvNoteNext: 'poi {step} ~{time}',
     rvNoteWaits: 'aspetta {batches}',
     rvNoteThrough: '{batches} tramite {through}',
+    rvNoteOthers: '+ {n} altro|+ {n} altri',
     // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
     rvPrWait: 'In attesa: le unioni recuperano · {repo} ha {n} PR pronte (limite {limit})',
     rvPrWaitDrafts: 'In attesa: {repo} ha {n} PR in bozza (tetto {limit}): sistemane o chiudine',
@@ -2731,6 +2732,7 @@ export const messages = {
     rvNoteNext: 'next {step} ~{time}',
     rvNoteWaits: 'waits on {batches}',
     rvNoteThrough: '{batches} through {through}',
+    rvNoteOthers: '+ {n} other|+ {n} others',
     // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
     rvPrWait: 'Waiting: merging catches up · {repo} has {n} ready PRs (limit {limit})',
     rvPrWaitDrafts: 'Waiting: {repo} has {n} draft PRs (cap {limit}): fix or close some',

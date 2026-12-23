@@ -26,6 +26,8 @@ export interface ReasonWords {
   rvWhyCarries: string;
   rvNoteWaits: string;
   rvNoteThrough: string;
+  /** "one|many" others. */
+  rvNoteOthers: string;
 }
 
 /** The longest reason, and how many of several are named before "+ N more". */
@@ -184,7 +186,8 @@ export function waitsThrough(plan: readonly Waiting[]): (to: string, from: strin
 
 /**
  * What a card says it waits on in other queues: "waits on Q-02·1; Q-03·1 through Q-01·3". With the lines drawn
- * (`through`, from `waitsThrough`), those with a line first, then the ones that follow from another batch, with that batch.
+ * (`through`, from `waitsThrough`), those with a line first, then the ones that follow from another batch, with that batch;
+ * what two lines of the card do not hold is counted: "+ 3 others through Q-01·3".
  */
 export function waitsNote(
   id: string,
@@ -202,11 +205,47 @@ export function waitsNote(
     const by = through?.(id, d) ?? null;
     groups.set(by, [...(groups.get(by) ?? []), d]);
   }
-  const parts = [...groups]
-    .sort(([a], [z]) => Number(a !== null) - Number(z !== null))
-    .map(([by, those]) => {
-      const batches = those.map(label).join(', ');
+  const parts = [...groups].sort(([a], [z]) => Number(a !== null) - Number(z !== null));
+  const [other, others] = words.rvNoteOthers.split('|') as [string, string];
+  const more = (n: number) => (n ? ` ${fill(n === 1 ? other : others, { n: String(n) })}` : '');
+  /** The first groups with so many of their batches named; all others counted. */
+  const say = (named: readonly number[]) => {
+    const rest = parts.slice(named.length).reduce((sum, [, those]) => sum + those.length, 0);
+    const own = named.length === 1 && parts[0]![0] === null;
+    const said = named.map((n, i) => {
+      const [by, those] = parts[i]!;
+      const batches = those.slice(0, n).map(label).join(', ') + more(those.length - n + (own ? rest : 0));
       return by === null ? batches : fill(words.rvNoteThrough, { batches, through: label(by) });
     });
-  return fill(words.rvNoteWaits, { batches: parts.join('; ') });
+    return fill(words.rvNoteWaits, { batches: said.join('; ') + (own ? '' : more(rest)) });
+  };
+  let note = say(parts.map(([, those]) => those.length));
+  if (!through) return note;
+  // Fewer names first, then fewer groups, so that "through" is never what is cut off.
+  for (let kept = parts.length; kept > 0; kept--) {
+    const named = parts.slice(0, kept).map(([, those]) => those.length);
+    for (;;) {
+      note = say(named);
+      if (onTwoLines(note)) return note;
+      const most = Math.max(...named);
+      if (most === 1) break;
+      named[named.lastIndexOf(most)] = most - 1;
+    }
+  }
+  return note;
+}
+
+/** The characters one line of a card holds in a wide font. */
+const CARD_LINE = 26;
+
+function onTwoLines(text: string): boolean {
+  let lines = 1;
+  let used = 0;
+  for (const word of text.split(' ')) {
+    if (used && used + 1 + word.length > CARD_LINE) {
+      lines++;
+      used = word.length;
+    } else used += (used ? 1 : 0) + word.length;
+  }
+  return lines <= 2;
 }

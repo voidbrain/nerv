@@ -118,6 +118,25 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     // Without the lines the card names them as before.
     assert.equal(note('2.2', en, false), 'waits on Q-04·1, Q-03·1');
     assert.equal(note('1.1', en), null);
+    // More than two lines hold in a wide font: fewer batches are named, "through" stays.
+    const many = [
+      ...['2.1', '3.1', '4.1', '5.1', '6.1'].map((id) => batch(id)),
+      batch('2.2', '5.1', '3.1', '6.1', '4.1'),
+      batch('1.4', '2.2', '5.1', '2.1', '3.1', '6.1', '4.1'),
+    ];
+    const long = (words: ReasonWords, through = true) =>
+      waitsNote('1.4', many, label, words, through ? waitsThrough(many) : null);
+    assert.equal(long(en), 'waits on Q-02·2; Q-05·1 + 4 others through Q-02·2');
+    assert.equal(long(it_), 'aspetta Q-02·2; Q-05·1 + 4 altri tramite Q-02·2');
+    assert.equal(long(en, false), 'waits on Q-02·2, Q-05·1, Q-02·1, Q-03·1, Q-06·1, Q-04·1');
+    // With no room for any "through", those with a line are named and the rest counted.
+    const three = [
+      ...['2.1', '3.1', '4.1'].map((id) => batch(id)),
+      batch('5.1', '2.1'),
+      batch('6.1', '3.1'),
+      batch('1.4', '5.1', '6.1', '2.1', '3.1', '4.1'),
+    ];
+    assert.equal(waitsNote('1.4', three, label, en, waitsThrough(three)), 'waits on Q-05·1, Q-06·1, Q-04·1 + 2 others');
     // Two batches that need steps of each other: neither is left out.
     const round = [batch('1.1', '2.1'), batch('2.1', '1.1')];
     assert.equal(waitsNote('1.1', round, label, en, waitsThrough(round)), 'waits on Q-02·1');

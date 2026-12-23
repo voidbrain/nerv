@@ -63,7 +63,9 @@ for (const [language, noRoom, waits, through] of /** @type {const} */ ([
               .map(([on]) => ({ on, card: c.dataset.batchId, told: said.includes(on) }));
           });
         })()`);
-        // No line of its own, and the card says why, whole on its two lines.
+        // No line of its own, and the card says why, whole on its two lines, in the widest font a reader may have.
+        await evaluate(`document.head.append(Object.assign(document.createElement('style'), {
+          textContent: '.bx-bb-note-text { font-family: Verdana, "DejaVu Sans", sans-serif !important; }' })) ?? true`);
         assert.equal(await evaluate(`${row}.textContent.trim()`), `${three} ${through} Q-01·3`);
         const seen = await evaluate(
           `(() => { const r = ${row}; return { cut: r.scrollHeight > r.clientHeight + 1 || r.scrollWidth > r.clientWidth + 1, lines: Math.round(r.clientHeight / parseFloat(getComputedStyle(r).lineHeight)) }; })()`,
