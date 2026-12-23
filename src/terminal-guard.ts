@@ -7,7 +7,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { escapeSbString } from './eva-runner.ts';
 
@@ -132,9 +132,56 @@ function codexProfile(places: GuardPlaces, worktree: string, repo: string, codex
  */
 const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
 
-/** Codex's shared server may run outside the guard, and would run there what a Codex in the terminal hands it. */
-const noCodexServer = (codexHome: string): string =>
-  `(deny network-outbound (literal ${quoted(join(real(codexHome), 'app-server-control/app-server-control.sock'))}))`;
+export interface OpenCodePlaces {
+  /** OpenCode's state and config folders. */
+  folders: readonly string[];
+  /** The fixed ports of its background service. */
+  ports: readonly number[];
+}
+
+/** As OpenCode 2.1.2 finds them: 49374 for its released versions, 49375 for one built by hand. */
+function openCodePlaces(): OpenCodePlaces {
+  const home = homedir();
+  const { XDG_STATE_HOME, XDG_CONFIG_HOME } = process.env;
+  const bases = [join(home, '.local/state'), join(home, '.config'), XDG_STATE_HOME, XDG_CONFIG_HOME];
+  return {
+    folders: [...new Set(bases.filter((x): x is string => !!x && isAbsolute(x)))].map((x) => join(real(x), 'opencode')),
+    ports: [49374, 49375],
+  };
+}
+
+/** The port the owner set for OpenCode's service, if any: only that field, the file also holds a password. */
+function ownPort(folder: string): number[] {
+  try {
+    const { port } = JSON.parse(readFileSync(join(folder, 'service.json'), 'utf8')) as { port?: unknown };
+    return typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536 ? [port] : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A server that Codex or OpenCode shares between its windows may run outside the guard, and would run there what one in
+ * the terminal hands it. Codex's sockets are closed. OpenCode's service is closed twice: the files with its address and
+ * password, also of the one that keeps its terminals (`pty`), and its port. The port also covers a file elsewhere, and
+ * none starts there from inside either: it would leave its terminal and outlive it. `opencode --standalone` works.
+ */
+function noSharedServers(codexHome: string, { folders, ports }: OpenCodePlaces): string {
+  const codex = real(codexHome);
+  const own = folders.map(real);
+  const names = '(regex #"/service[^/]*\\.json[^/]*$")';
+  const literals = [...new Set(own.flatMap((p) => [p, join(p, 'pty'), ...above(p)]))];
+  const closed = [...new Set([...ports, ...own.flatMap(ownPort)])];
+  const at = (side: string) => closed.map((port) => `(${side} ip "*:${port}")`).join(' ');
+  return [
+    `(deny network-outbound (literal ${quoted(join(codex, 'app-server-control/app-server-control.sock'))}))`,
+    `(deny network-outbound (subpath ${quoted(join(codex, 'ipc'))}))`,
+    ...own.map((p) => `(deny file-read-data file-write* (require-all (subpath ${quoted(p)}) ${names}))`),
+    `(deny file-write-unlink ${literals.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
+    `(deny network-outbound ${at('remote')})`,
+    `(deny network-bind ${at('local')})`,
+  ].join('\n');
+}
 
 /**
  * Git's settings for these terminals, through its environment: a branch from `origin/main` would write its upstream in
@@ -159,6 +206,7 @@ export interface Guard {
 export function terminalGuard(
   places: () => GuardPlaces,
   codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex'),
+  openCode = openCodePlaces(),
 ): Guard | undefined {
   if (process.platform !== 'darwin' || !existsSync(SANDBOX)) return undefined;
   const now = (): GuardPlaces => {
@@ -166,7 +214,7 @@ export function terminalGuard(
     return { installs: installs.map(real), data: real(data), primaries: primaries.map(real) };
   };
   return {
-    shell: (command) => [SANDBOX, '-p', `${guardProfile(now())}\n${noCodexServer(codexHome)}`, ...command],
+    shell: (command) => [SANDBOX, '-p', `${guardProfile(now())}\n${noSharedServers(codexHome, openCode)}`, ...command],
     codex: (worktree, repo, command = CODEX) => {
       const kept = now();
       const at = real(worktree);
@@ -174,7 +222,7 @@ export function terminalGuard(
       if (!kept.primaries.includes(primary)) throw new Error('Codex opens only in a worktree of a listed repository.');
       if ([...kept.installs, kept.data, ...kept.primaries].some((p) => at === p || at.startsWith(p + sep)))
         throw new Error('Codex does not open in a protected folder.');
-      const profile = `${codexProfile(kept, at, primary, codexHome)}\n${noCodexServer(codexHome)}`;
+      const profile = `${codexProfile(kept, at, primary, codexHome)}\n${noSharedServers(codexHome, openCode)}`;
       return [SANDBOX, '-p', profile, ...command];
     },
     mains: () => mainRefs(now().primaries),

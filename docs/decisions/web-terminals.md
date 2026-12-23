@@ -73,7 +73,16 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     hand the profile refuses the socket of Codex's server. For a plain `agy`, whose server has a changing port, the
     terminals set `AGY_ENABLE_SHARED_SERVER=0`: the name is in agy 1.6.2 itself, not in its help, and its effect is not
     tried. Whoever changes that variable, or gives Codex another server's address, is at the known limit: a program that
-    asks another app to write.
+    asks another app to write. Codex's second socket (`ipc`) is closed as well.
+  - OpenCode 2.1.2 does the same with a background service. The files with that service's address and password are closed
+    for reading and writing, in OpenCode's state and config folders, and so is its port, the fixed one
+    and the one the owner set there, for connecting and for listening. A plain `opencode` therefore finds no service and starts none that lasts; by its program's text it gives
+    up with a timeout. The page says to use `opencode --standalone`, whose own server has a free port and ends with it;
+    its launch button always does. A port
+    changed while a terminal is open is closed from the next terminal on. Read in the
+    program, tested with a stand-in service, not tried with OpenCode itself.
+  - Claude Code has a background service only for sessions started with `--bg` or its agent view; not closed here.
+    Gemini's and Qwen Code's help name none; their programs were not read.
   - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
     in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
     block for its commands is lost with its sandbox (owner 2026-12-22: "1a").
