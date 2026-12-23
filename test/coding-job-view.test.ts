@@ -196,6 +196,17 @@ describe('F-090-T11 coding job view data', () => {
     assert.equal(view.hidden, 1);
   });
 
+  it("a key's marker cuts no document and no comment short, and a key cut at the limit stays hidden", () => {
+    const text = '# Plan\n\nThe line -----BEGIN PRIVATE KEY----- starts one.\n\nThen it is sent away.\n';
+    const long = `${'word '.repeat(52_390)}\n\n-----BEGIN PRIVATE KEY-----\n${KEY_LINES.join('\n')}\n-----END PRIVATE KEY-----\n`;
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'plan.md': text, 'long.md': long }, () =>
+      JSON.stringify({ number: 1, state: 'OPEN', url: 'u', comments: [{ body: text }] }),
+    );
+    assert.match(view.docs.find((d) => d.path === 'plan.md')!.html, /Then it is sent away\./);
+    assert.match(view.comments[0]!.body, /Then it is sent away\./);
+    assert.doesNotMatch(JSON.stringify(view), /Inv\dented/);
+  });
+
   it('hides a value on the line after its name, every line keeps its sign, and the view counts what it hid', () => {
     const yml = 'password:\n  hunter1INVENTED\nkept: 1\n';
     const json = '{\n  "password":\n    "hunter1INVENTED"\n}\n';
