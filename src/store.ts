@@ -156,7 +156,13 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import {
+  readAllowances,
+  recordsWorkUsage,
+  silentSources,
+  workUsageStore,
+  type ApiCreditGrant,
+} from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
