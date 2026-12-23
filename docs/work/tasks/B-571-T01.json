@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-571-T01",
+  "parent": "B-571",
+  "title": "check:bricks-pin asks whether the pinned build still exists (failing test first)",
+  "goal": "A pinned Bricks build that is gone is named at once, not by a failed install",
+  "status": "implemented",
+  "acceptance": [
+    "Tests that fail first, with a fake network: a 404 or 410 for the pinned file fails the check and names the build and what to do; a file that is there passes; no network, a timeout or another answer passes and says that it could not look; a release range asks nothing",
+    "The age limit of 3 days stays as it is. The cause is fixed in 🧱 Bricks (bricks:B-114-T01: every next build is kept for 14 days)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/check-bricks-pin.mjs",
+    "test/bricks-pin.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
