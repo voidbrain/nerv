@@ -4,13 +4,14 @@
   "parent": "B-531",
   "title": "Failing test first: two activations that reserve the port at the same moment are never both refused",
   "goal": "Failing test first: two activations that reserve the port at the same moment are never both refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Of two activations started together one completes, on every OS; the CI test no longer fails for this.",
     "Seen: test/root-migration.test.ts 'concurrent root activation processes…' failed on PR #2362 (tests-3, Linux, 2026-12-22, changes nothing here) and once in the night of 2026-12-18/19 (docs/work/notes/B-444/2026-12-19-0603-2026-12-19-flakes-seen-overnight-2026-12.md)",
     "Cause, 2026-12-22: a product race. libuv sets SO_REUSEADDR, so on Linux two sockets bind one port, and listen() marks a socket listening before it checks for another (inet_csk_listen_start, 'There is race window here'): two calls at the same moment are both refused. Measured on Linux 6.8 (nerv-linux) with two processes that only bind and listen: both refused in 13 of 20000 pairs; on macOS 0 of 3000 (the second bind is refused). The CI log does not print the children's errors, so that this was the failure there is inferred: it gives the same failed assertion.",
     "Fix: applyRootMigration reserves the port under the database's write lock (BEGIN IMMEDIATE, then ROLLBACK: nothing is written), so attempts never overlap. Failing test first, deterministic on every OS; the older test is unchanged.",
-    "Lock, measured 2026-12-22 on macOS in scratch homes: with the port taken the write lock is held 0.55 ms and is free after the refusal; with the lock held by another process the apply is refused after the existing 5 s busy limit ('database is locked'), as before the change; a holder killed with SIGKILL leaves no lock; two applies in one process (no product path does it) end with one completed and the other refused after 5 s, never a hang."
+    "Lock, measured 2026-12-22 on macOS in scratch homes: with the port taken the write lock is held 0.55 ms and is free after the refusal; with the lock held by another process the apply is refused after the existing 5 s busy limit ('database is locked'), as before the change; a holder killed with SIGKILL leaves no lock; two applies in one process (no product path does it) end with one completed and the other refused after 5 s, never a hang.",
+    "2026-12-23, closed (closing sweep): landed whole through #2384 (#2377 closed for it), merged on green CI; tests failing first"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,16 +30,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2377,
       "note": "recorded"
+    },
+    {
+      "pr": 2384,
+      "note": "carried the closed PR"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

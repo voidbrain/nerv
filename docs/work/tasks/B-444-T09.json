@@ -4,10 +4,11 @@
   "parent": "B-444",
   "title": "Failing test first: a queue card without its grant id approves nothing",
   "goal": "Failing test first: a queue card without its grant id approves nothing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Review of #2335 (2026-12-22, should-fix 1; src/queue-start.ts approveQueueAllow and approveQueueNight): a queue.allow or queue.allow_night card whose arguments carry no grant still binds a newer grant with the same terms. Failing tests first, for both cards, through the real Store; then grant is required in the arguments of both. The B-444-T04 and B-444-T06 race tests that leave it out change for that reason only",
-    "2026-12-22, implemented: test/queue-card-binding.test.ts, B-444-T09 suite, committed failing first (both cards). grant is required by parseAllowCard and parseNightCard. A card made before #2335 and still pending approves nothing; the queue asks again when it expires."
+    "2026-12-22, implemented: test/queue-card-binding.test.ts, B-444-T09 suite, committed failing first (both cards). grant is required by parseAllowCard and parseNightCard. A card made before #2335 and still pending approves nothing; the queue asks again when it expires.",
+    "2026-12-23, closed (closing sweep): #2398 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-444-T07"
@@ -33,16 +34,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2398,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

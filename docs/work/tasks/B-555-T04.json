@@ -4,12 +4,13 @@
   "parent": "B-555",
   "title": "The notice that an update left NERV off goes out also when the base's right to use the bot has run out, and says so",
   "goal": "The owner hears that NERV is off on a base with a standby too",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-22, \"y but tell me\": when only the time of the coordinator lease has passed, the updater still sends this one notice, and the text says in plain words, in English and Italian, which base sends it and that it may no longer be the one in charge",
     "Only this text, only sending: nothing is read or answered. The service's own channel keeps the rule of F-016-T19, whose decision (docs/decisions/coordinator-relocation.md) names the exception",
     "A standby, draining or fenced base, or one that another signed main or a newer epoch replaced, sends nothing",
-    "Test failing first"
+    "Test failing first",
+    "2026-12-23, closed (closing sweep): #2455 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-555-T02"
@@ -33,16 +34,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2455,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

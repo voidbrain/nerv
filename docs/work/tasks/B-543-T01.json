@@ -4,10 +4,11 @@
   "parent": "B-543",
   "title": "Accept every inbox kind, alert ids and long texts in the Mac app's notifications",
   "goal": "Accept every inbox kind, alert ids and long texts in the Mac app's notifications",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The app shows a banner for every notice sent at once, alerts and coding jobs included, cuts a long one, shows none for inbox-only items, and moves on; a Swift test per kind",
-    "2026-12-22: reproduced with the real store and HTTPS server on invented notices (test/native-fixture.ts): the app refused the page at the alert and never moved on. Fixed: every kind is shown except inbox-only and held items and the digest; alert ids are accepted; text over 500 characters is cut with an ellipsis; an approval item without usable data is skipped and logged by position, without its text. A page whose order or positions are wrong is still refused whole"
+    "2026-12-22: reproduced with the real store and HTTPS server on invented notices (test/native-fixture.ts): the app refused the page at the alert and never moved on. Fixed: every kind is shown except inbox-only and held items and the digest; alert ids are accepted; text over 500 characters is cut with an ellipsis; an approval item without usable data is skipped and logged by position, without its text. A page whose order or positions are wrong is still refused whole",
+    "2026-12-23, closed (closing sweep): #2409 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-249-T02"
@@ -29,16 +30,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent: independent review and landing",
+    "estimate": "0 remaining",
     "basis": "Built 2026-12-22; no actual: time not measured. Remaining work estimated, not measured.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2409,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

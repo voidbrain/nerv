@@ -4,11 +4,12 @@
   "parent": "B-513",
   "title": "River band words: a carried batch reads \"skipped in\" / \"saltato in\", and Italian \"portato in\" for carried to",
   "goal": "River band words: a carried batch reads \"skipped in\" / \"saltato in\", and Italian \"portato in\" for carried to",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "web/src/i18n.ts rvBandFrom reads \"carried from\" / \"portato da\" and rvBandTo reads \"carried to\" / \"portato a\" (en/it), with a test on the words a carried band shows",
     "A failing test first",
-    "2026-12-22: implemented in #2329: the tick's words are carried from / portato da and carried to / portato a; the card's reason line keeps 'skipped in …: why' (B-435-T02, rvCarriedFrom). The tick expectations of test/workshop-river-carried.browser.mjs and test/workshop-river-queue-lanes.browser.mjs change with this requirement"
+    "2026-12-22: implemented in #2329: the tick's words are carried from / portato da and carried to / portato a; the card's reason line keeps 'skipped in …: why' (B-435-T02, rvCarriedFrom). The tick expectations of test/workshop-river-carried.browser.mjs and test/workshop-river-queue-lanes.browser.mjs change with this requirement",
+    "2026-12-23, closed (closing sweep): #2329 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -39,6 +40,10 @@
     {
       "pr": 2329,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ]
 }

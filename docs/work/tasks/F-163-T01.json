@@ -4,14 +4,15 @@
   "parent": "F-163",
   "title": "PWA base fallback and base switcher",
   "goal": "The phone keeps working when its base is off",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner request 2026-12-02.",
     "Built to docs/decisions/base-addresses.md, accepted 2026-12-21 (F-163-T06): each base announces its https dashboard origin in its signed Kaji heartbeat, validated on receipt; GET /api/bases gains the optional dashboard field; the phone caches the last list it read; an unauthenticated GET /api/alive (base id only, CORS limited to known base origins, no credentials) checks a base is up",
     "When the phone's base is off, the installed PWA offers the switch, never switches by itself: from the cached shell and the cached base list it says which base is off and which known base is up (for example \"NERV-01 is off, NERV-02 is up\") with a button that navigates to that base's own origin and pairing (owner, 2026-12-21)",
     "The base switcher lists the known bases and switches only on the owner's tap; the owner's choice (the base id only) is remembered per device; no token, session or pairing ticket goes to another base",
     "Says that each base the owner wants as an app is installed from its own origin, and that another origin may open in an in-app browser",
-    "A committed failing test first, across sender, receiver and /api/bases, and a browser test with two invented bases, one off (the offer appears, nothing switches until the tap); no real model runs"
+    "A committed failing test first, across sender, receiver and /api/bases, and a browser test with two invented bases, one off (the offer appears, nothing switches until the tap); no real model runs",
+    "2026-12-23, closed (closing sweep): #1451, #2229, #2247 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed; the Kaji registry and the dashboard shell are read for the plan. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-21: scope set by the owner's answers (offer only, never an automatic switch); estimate kept. Target 2026-12-22.",
     "reviewed": "2026-12-21",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -63,6 +64,10 @@
     {
       "pr": 2247,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ]
 }

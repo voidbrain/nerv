@@ -4,12 +4,13 @@
   "parent": "B-543",
   "title": "The Mac app reads the inbox even when it rejects an approval card",
   "goal": "The Mac app reads the inbox even when it rejects an approval card",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In refresh() (native/NervMenuBar/Sources/NervMenuBar/NervMenuBar.swift) the inbox is read after the reminders and the approval cards, in the same do block: a card NativeApproval.page rejects ends the refresh, so no banner is shown while that card waits. Read the inbox on its own, so a rejected card or reminder list never holds back banners; the app still says the cards could not be read",
     "A Swift test, committed failing first, with a rejected card and a waiting notice: the notice gets its banner",
     "2026-12-22: built with B-543-T01, so the owner builds the app once. Companion.read reads approvals, reminders and the inbox each on its own; rejected cards show \"Approval cards unavailable\", a rejected reminder list shows \"Reminders unavailable\"",
-    "2026-12-22, review of ec3f329f, fixed: a good inbox read clears an earlier read's error and keeps the \"History changed\" warning; a cancelled refresh changes no text and is no certificate error; approvals and reminders that cannot be read are named in one fixed, translated sentence"
+    "2026-12-22, review of ec3f329f, fixed: a good inbox read clears an earlier read's error and keeps the \"History changed\" warning; a cancelled refresh changes no text and is no certificate error; approvals and reminders that cannot be read are named in one fixed, translated sentence",
+    "2026-12-23, closed (closing sweep): #2409 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-543-T01"
@@ -29,16 +30,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent: independent review and landing",
+    "estimate": "0 remaining",
     "basis": "Built 2026-12-22; no actual: time not measured. Remaining work estimated, not measured.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2409,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

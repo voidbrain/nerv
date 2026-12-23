@@ -4,11 +4,12 @@
   "parent": "B-557",
   "title": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
   "goal": "A good save on Windows never reports an error when only the lock's own delete is refused, and taking over a stale lock keeps the 3 s limit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first, with injected errors: a delete of config.json.lock that Windows refuses for a moment after config.json is written does not turn the good save into an error, and the lock does not stay behind; what a lasting refusal does is decided and tested",
     "Failing test first: when breakStaleLock keeps answering true and the open keeps failing with EEXIST, withConfigLock pauses between tries and stops at the 3 s limit",
-    "Found in the review of B-557-T01 (2026-12-22): both are in the code from B-422-T01, not in this fix. B-422-T02 changes the same release and takeover; read it first"
+    "Found in the review of B-557-T01 (2026-12-22): both are in the code from B-422-T01, not in this fix. B-422-T02 changes the same release and takeover; read it first",
+    "2026-12-23, closed (closing sweep): #2473 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0
@@ -39,6 +40,10 @@
     {
       "pr": 2473,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

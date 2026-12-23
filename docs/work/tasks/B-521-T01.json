@@ -4,9 +4,10 @@
   "parent": "B-521",
   "title": "Accept a mock only through the feature's final owner acceptance step",
   "goal": "Accept a mock only through the feature's final owner acceptance step",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes."
+    "Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes.",
+    "2026-12-23, closed (closing sweep): #2343, #2366 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
     "reviewed": "2026-12-21",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +42,10 @@
     {
       "pr": 2366,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

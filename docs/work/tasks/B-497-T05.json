@@ -4,9 +4,10 @@
   "parent": "B-497",
   "title": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
   "goal": "Failing test first: a Blueprint print of a coloured drone starts, its material not refused as 'TPU, black'",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "finishPrintPart gives printer.start the bare filament type the sliced file names (TPU; ASA Aero as ASA-AERO), never the material with the drone's colour, so an approved print of a drone with a colour starts on the fake printer; the material check stays exact, for the file and for the spool. The colour is its own value on the card (`colour`), only when it is one known colour word in English or Italian (feminine and plural too, named as one colour), with a line in the owner's language that it is wanted and not checked against the spool, and only for a base that says print-colour-v1; any other colour text stays off the card and the print still starts. The reply still names the colour. The B-497-T01 test that expected 'TPU, black' changed because that value could never start a print."
+    "finishPrintPart gives printer.start the bare filament type the sliced file names (TPU; ASA Aero as ASA-AERO), never the material with the drone's colour, so an approved print of a drone with a colour starts on the fake printer; the material check stays exact, for the file and for the spool. The colour is its own value on the card (`colour`), only when it is one known colour word in English or Italian (feminine and plural too, named as one colour), with a line in the owner's language that it is wanted and not checked against the spool, and only for a base that says print-colour-v1; any other colour text stays off the card and the print still starts. The reply still names the colour. The B-497-T01 test that expected 'TPU, black' changed because that value could never start a print.",
+    "2026-12-23, closed (closing sweep): #2408 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-497-T01"
@@ -43,16 +44,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2408,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

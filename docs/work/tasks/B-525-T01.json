@@ -4,11 +4,12 @@
   "parent": "B-525",
   "title": "The Consultant picker lists Off first again",
   "goal": "The Consultant picker lists Off first again",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing browser test first (test/models-panel.browser.mjs): the first option of the open Consultant picker is Off",
     "Off is the first option of the Consultant picker in every sort (as listed, A to Z, strongest), in English and Italian.",
-    "No local copy of the combobox: if the order cannot be set from NERV's options, 🧱 Bricks gets the record for it first"
+    "No local copy of the combobox: if the order cannot be set from NERV's options, 🧱 Bricks gets the record for it first",
+    "2026-12-23, closed (closing sweep): #2360, #2370 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 2370,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

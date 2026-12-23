@@ -4,10 +4,11 @@
   "parent": "B-553",
   "title": "Write the branch's entry and then the worktree's HEAD log when a run's commits are taken",
   "goal": "Write the branch's entry and then the worktree's HEAD log when a run's commits are taken",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/job-worktree-sweep.test.ts, committed first and failing without the fix: the sweep removes a landed job's worktree and keeps the dirty, used, interrupted, never committed and open PR ones",
-    "2026-12-22, implemented: when it takes a run's commits, NERV writes the branch's log first (a commit entry, or a reset when the run made none) and the worktree's HEAD log last, so a stop between the two leaves a worktree the sweep keeps. Never-committed jobs stay, with and without the change (tried with a copy of the live database). Lands with the sweep that reads the job database (B-501-T01, F-262-T01)"
+    "2026-12-22, implemented: when it takes a run's commits, NERV writes the branch's log first (a commit entry, or a reset when the run made none) and the worktree's HEAD log last, so a stop between the two leaves a worktree the sweep keeps. Never-committed jobs stay, with and without the change (tried with a copy of the live database). Lands with the sweep that reads the job database (B-501-T01, F-262-T01)",
+    "2026-12-23, closed (closing sweep): #2452 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,16 +27,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2452,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

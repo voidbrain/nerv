@@ -4,10 +4,11 @@
   "parent": "B-444",
   "title": "Failing test first: a cancelled orphan queue card is logged under its own source, not as an API reject",
   "goal": "Failing test first: a cancelled orphan queue card is logged under its own source, not as an API reject",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Review of #2335 (2026-12-22, should-fix 3; src/runtime.ts cancelCard): a card the queue supervisor cancels because its grant is gone is logged as reject by api, as if someone had declined it. Failing test first through the real Runtime, nervous process and Store; then the source is queue-supervisor, which the approvals.decide schema accepts",
-    "2026-12-22, implemented: test/queue-card-cancel.test.ts, committed failing first (it read api). The approval row and the ledger event say queue-supervisor."
+    "2026-12-22, implemented: test/queue-card-cancel.test.ts, committed failing first (it read api). The approval row and the ledger event say queue-supervisor.",
+    "2026-12-23, closed (closing sweep): #2398 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-444-T07"
@@ -30,16 +31,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2398,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

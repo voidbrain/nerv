@@ -4,10 +4,11 @@
   "parent": "B-572",
   "title": "The fake model of the consultant tests refuses and names a request that is not its own",
   "goal": "The fake model of the consultant tests refuses and names a request that is not its own",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test, committed failing first: the fake model answers 404 to a request without its own path and names its method, path and body keys, never the values; a request of this test itself that asks no chat makes the test fail with the same line",
-    "No request of the product is ignored: in these tests NERV asks its model for chats only"
+    "No request of the product is ignored: in these tests NERV asks its model for chats only",
+    "2026-12-23, closed (closing sweep): #2483 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-23",
     "agentHours": 0
@@ -38,6 +39,10 @@
     {
       "pr": 2483,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

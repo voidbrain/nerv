@@ -4,14 +4,15 @@
   "parent": "F-163",
   "title": "Follow-ups of the base address review: header cache refusals, revoke during the check, hourly log",
   "goal": "A revoked or misbehaving base leaves no trace in what the phone may contact",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From the security review that approved #2247 (2026-12-22): web/src/shell-cache.ts never caches a reply that has no Content-Security-Policy header; the refusal cases (no header, a failed reply, another page, the same header) are tested",
     "A base revoked while Tailscale is being asked whose address it is, is not written back to base-dashboards.json: enrolment is read again before the write",
     "A kept address that is later refused as not the base's own, or not in this tailnet, is dropped at once; it stays when Tailscale cannot be asked (security review of #2386, 2026-12-22)",
     "A base's refused addresses are logged at most once per hour for each base and reason, so a new kind of refusal is never hidden; the test asserts each reason",
     "docs/decisions/base-addresses.md §2 says that only the form of a kept address is checked again when it is read, that whose it is is checked with an answer of Tailscale of at most a minute ago when the base announces an address, never while its base is silent, and that after a revoke a phone keeps the old header until its next signed-in load",
-    "Committed failing tests first"
+    "Committed failing tests first",
+    "2026-12-23, closed (closing sweep): #2247 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-163-T01"
@@ -36,16 +37,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2247,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

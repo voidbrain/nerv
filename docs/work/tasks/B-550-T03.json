@@ -4,11 +4,12 @@
   "parent": "B-550",
   "title": "A CLI job's last message is redacted before it reaches the inbox and the queue",
   "goal": "A CLI job's last message is redacted before it reaches the inbox and the queue",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first, invented values: a claude, codex, opencode or agy job whose last message, or error output, holds a secret ends with a summary that hides it, whole or cut by the 600-character tail (src/coding-agents.ts)",
     "After a queue job by each agent, no table of NERV's database holds the secret (inbox, notice, queue reason, stored detail, Open PR card), and neither does its Telegram text; one test per agent through a real store",
-    "A package request and a usage-limit message in the last message are still read as today"
+    "A package request and a usage-limit message in the last message are still read as today",
+    "2026-12-23, closed (closing sweep): #2437 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0
@@ -40,6 +41,10 @@
     {
       "pr": 2437,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [
