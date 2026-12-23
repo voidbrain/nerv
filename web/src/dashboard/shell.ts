@@ -2,6 +2,7 @@ import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, sig
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
+import { LanguageControl } from '../language-control.ts';
 import { DisplayControls } from '../display-controls.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
@@ -82,6 +83,7 @@ function wideScreen() {
     BxSpinner,
     BxToolbarOverflow,
     NgTemplateOutlet,
+    LanguageControl,
     DisplayControls,
     RouterLink,
     SignIn,
@@ -284,7 +286,7 @@ function wideScreen() {
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
               <nerv-sorties-panel [(selected)]="picked" />
-              <nerv-needs-panel />
+              <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
           <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
@@ -594,7 +596,7 @@ export class DashboardShell {
   protected readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   protected readonly moving = MOVING;
-  private readonly page = pageFeed(() => !!this.status.stale());
+  protected readonly page = pageFeed(() => !!this.status.stale());
   private readonly timeZone = localTimeZone();
   protected readonly clock = computed(() => clockLine(this.page.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));

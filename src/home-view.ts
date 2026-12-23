@@ -133,8 +133,8 @@ const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:00(\.0+)?)?(Z|[+-]\d\d:\d\d)$/;
 /**
  * An approval in plain words. `fields` holds every argument, whole: what the owner approves is never shortened, a moment is
  * told in the owner's time, and a value keeps its lines to itself; '' names a text that stands alone. `why` quotes the
- * request that Misato is working on, then a reason worth knowing and each seat that voted no. `undo` says when the
- * action cannot be undone.
+ * request that Misato is working on, then a reason worth knowing and each seat that voted no. `undo` says when no
+ * tool undoes the action.
  */
 export function askWords(
   row: ApprovalRow,
@@ -161,7 +161,7 @@ export function askWords(
   return {
     title: plain(ASKS, row.tool, language),
     fields: colour === null ? fields : [...fields, { name: '', value: colour }],
-    undo: row.effect === 'irreversible' ? w.undo : '',
+    undo: (row.undo === undefined ? row.effect === 'irreversible' : row.undo === null) ? w.undo : '',
     why: [
       sortie?.pilot === 'misato' ? w.asked(sortie.title.length < REQUEST_KEPT ? sortie.title : sortie.title + '…') : '',
       [STANDARD_REASON.test(row.reason) ? '' : row.reason, ...against].filter(Boolean).join(' · '),

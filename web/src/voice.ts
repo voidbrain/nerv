@@ -65,7 +65,7 @@ export class Voice {
     this.unheard.set('');
     this.listening.set(true);
     ear.onresult = (ev) => {
-      if (this.ear === ear) void this.heard(ev.results[0]?.[0]?.transcript.trim() ?? '');
+      if (this.ear === ear) void this.heard(ear, ev.results[0]?.[0]?.transcript.trim() ?? '');
     };
     ear.onerror = (ev) => {
       if (this.ear !== ear) return;
@@ -99,17 +99,19 @@ export class Voice {
     this.unheard.set('');
   }
 
-  private async heard(transcript: string): Promise<void> {
+  /** Words whose microphone was let go meanwhile (the owner left, stopped it or speaks anew) are dropped. */
+  private async heard(ear: Recognition, transcript: string): Promise<void> {
     if (!transcript) return this.unheard.set('nothing');
     try {
       const { draft } = (await this.session.request('voice/draft', {
         method: 'POST',
         body: JSON.stringify({ transcript, language: this.language.lang() }),
       })) as { draft: Draft };
+      if (this.ear !== ear) return;
       this.draft.set(draft);
       if (draft.confirmationRequired === false) await this.confirm(false);
     } catch (e) {
-      this.fail(e);
+      if (this.ear === ear) this.fail(e);
     }
   }
 

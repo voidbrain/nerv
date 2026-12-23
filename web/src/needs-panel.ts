@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
 import { Approvals, type Decision } from './approvals.ts';
@@ -98,11 +98,11 @@ import { Panel } from './ui.ts';
                     class="nd-swipe"
                     [label]="t().ndLand.replace('{pr}', '#' + c.land)"
                     [hint]="t().ndSwipeLand"
-                    [disabled]="busy()"
+                    [disabled]="busy() || over(c.expires)"
                     (confirm)="decide([c.id], 'approve')"
                   />
                 }
-                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
+                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy() || over(c.expires)" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
               }
               <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</button>
               <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide([c.id], 'reject')">{{ t().ndReject }}</button>
@@ -265,6 +265,8 @@ import { Panel } from './ui.ts';
   `,
 })
 export class NeedsPanel {
+  /** The page's clock: the time left moves with it. */
+  readonly now = input.required<Date>();
   private readonly approvals = inject(Approvals);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
@@ -286,11 +288,15 @@ export class NeedsPanel {
   }
 
   protected expiry(expires: number) {
-    return expiresIn(expires, Date.now());
+    return expiresIn(expires, this.now().getTime());
   }
 
   protected ago(asked: number): string {
-    return askedAgo(asked, Date.now(), this.language());
+    return askedAgo(asked, this.now().getTime(), this.language());
+  }
+
+  protected over(expires: number): boolean {
+    return expires <= this.now().getTime();
   }
 
   /** a or r: the first press arms the focused card (else the first), the second decides it. */
@@ -311,6 +317,11 @@ export class NeedsPanel {
     if (decision === 'approve' && card.kind === 'single' && card.approveOnlyIn) {
       this.armed.set(null);
       this.note.set({ text: card.approveOnlyIn, bad: false });
+      return;
+    }
+    if (decision === 'approve' && card.kind === 'single' && this.over(card.expires)) {
+      this.armed.set(null);
+      this.note.set({ text: this.t().ndExpired, bad: true });
       return;
     }
     const armed = this.armed();
