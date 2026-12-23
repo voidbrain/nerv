@@ -5,6 +5,8 @@
 // ready, must hold no table or index that the Store had not already created when it opened.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fork, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,3 +138,52 @@ for (const { table, column, drop } of columns) {
     }
   });
 }
+
+// B-444-T12: SQLite does not wait its busy timeout at the switch to WAL (the connection already reads), so the process
+// that comes second got "database is locked" at once. Real processes: the lock is between them.
+const opener = async (): Promise<ChildProcess> => {
+  const child = fork(new URL('./fixtures/store-opener.ts', import.meta.url));
+  await once(child, 'message');
+  return child;
+};
+const ask = async (child: ChildProcess, what: 'open' | 'hold', home: string): Promise<unknown> => {
+  const answer = once(child, 'message');
+  child.send({ what, home, path: join(home, 'nerv.sqlite') });
+  return (await answer)[0];
+};
+
+test('B-444-T12: the Store waits at the switch to WAL while another process writes the new database', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-startup-wal-'));
+  const other = await opener();
+  try {
+    assert.equal(await ask(other, 'hold', home), 'held');
+    new Store(join(home, 'nerv.sqlite'), undefined, { home }).close();
+  } finally {
+    other.kill();
+    await once(other, 'exit');
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-444-T12: two processes that open one new database at once both succeed', async () => {
+  const pair = await Promise.all([opener(), opener()]);
+  const homes: string[] = [];
+  try {
+    const answers: unknown[] = [];
+    for (let round = 0; round < 20; round++) {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-startup-race-'));
+      homes.push(home);
+      answers.push(...(await Promise.all(pair.map((child) => ask(child, 'open', home)))));
+    }
+    assert.deepEqual(
+      answers.filter((a) => a !== 'ok'),
+      [],
+    );
+  } finally {
+    for (const child of pair) {
+      child.kill();
+      await once(child, 'exit');
+    }
+    for (const home of homes) rmSync(home, { recursive: true, force: true });
+  }
+});
