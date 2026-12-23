@@ -6,6 +6,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { confirmsOnlyTheSameProcess, lifecycleHeld } from './uncertain-update.ts';
+import { nervUpdate } from '../src/nerv-update.ts';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
@@ -477,11 +479,13 @@ test(
         assert.equal(receipt.state, 'uncertain', c.name);
         assert.equal(receipt.health?.ok, false, c.name);
         c.checkHealth(receipt);
-        assert.ok(Array.isArray(receipt.recovery) && receipt.recovery.length >= 5, c.name);
-        assert.match(receipt.recovery[0]!, /bootout/, c.name);
-        assert.match(receipt.recovery[2]!, /lifecycle-release/, c.name);
-        assert.match(receipt.recovery[3]!, new RegExp(PREV), c.name);
-        assert.match(receipt.recovery[4]!, /start/, c.name);
+        assert.ok(Array.isArray(receipt.recovery) && receipt.recovery.length >= 6, c.name);
+        // B-589-T02: an update that ended at verify names the check that stops nothing first.
+        assert.match(receipt.recovery[0]!, /--confirm-running/, c.name);
+        assert.match(receipt.recovery[1]!, /bootout/, c.name);
+        assert.match(receipt.recovery[3]!, /lifecycle-release/, c.name);
+        assert.match(receipt.recovery[4]!, new RegExp(PREV), c.name);
+        assert.match(receipt.recovery[5]!, /start/, c.name);
       } finally {
         await f.close();
       }
@@ -493,7 +497,8 @@ test(
  * B-589: an update through the real macOS adapter whose doctor answers the health check, then `after` in turn for each
  * final look (the last one stays). `newPid`: after the health check the service runs as another process.
  */
-async function finalLooks(after: ('hang' | 'ok' | 'other-build' | number)[], newPid = false) {
+type Look = 'hang' | 'ok' | 'busy' | 'other-build' | number;
+async function finalLooks(after: Look[], newPid = false) {
   let looks: number | undefined;
   const nervousPid = () => (newPid && looks !== undefined ? 8888888 : 9999998);
   const f = await adapterFixture(
@@ -503,6 +508,7 @@ async function finalLooks(after: ('hang' | 'ok' | 'other-build' | number)[], new
       if (looks === undefined) return answer;
       const now = after[Math.min(looks++, after.length - 1)]!;
       if (now === 'hang') return 'hang';
+      if (now === 'busy') return { status: 503, body: { error: 'Process queue is full.', waiting: true } };
       if (typeof now === 'number') return { status: now, body: {} };
       if (now === 'other-build') answer.body.build.commit = 'd'.repeat(40);
       return answer;
@@ -535,9 +541,11 @@ test('B-589: a doctor that misses the look after health and then answers complet
 for (const [what, after, newPid, says] of [
   ['another process that answers', ['ok'], true, /process changed since the health check \(pid 9999998, now 8888888\)/],
   ['another process, not answering', ['hang', 'ok'], true, /process of the health check is gone \(pid 9999998\)/],
+  ['a 503 that does not say it waits', [503, 'ok'], false, /the doctor answered HTTP 503/],
+  ['another process behind a full queue', ['busy', 'ok'], true, /process of the health check is gone \(pid 9999998\)/],
   ['an HTTP refusal', [500, 'ok'], false, /runtime is unknown, expected owned \(the doctor answered HTTP 500\)/],
   ['another build', ['other-build', 'ok'], false, /runtime is unknown, expected owned \(commit d{40} answers\)/],
-] as [string, ('hang' | 'ok' | 'other-build' | number)[], boolean, RegExp][])
+] as [string, Look[], boolean, RegExp][])
   test(`B-589: ${what} after the health check ends uncertain at the first look, named`, supported, async () => {
     const { outcome, looks, receipt } = await finalLooks(after, newPid);
     assert.ok(outcome instanceof Error);
@@ -556,3 +564,99 @@ test('B-589: a doctor that never answers again ends uncertain within the bound',
   assert.equal(receipt.state, 'uncertain');
   assert.ok(looks > 1 && looks < 12, String(looks));
 });
+
+test(
+  'B-589-T02: an uncertain update is confirmed through the macOS adapter, for the same process only',
+  supported,
+  async () => {
+    let nervous = 9999998;
+    const f = await adapterFixture(
+      (revision) => {
+        const answer = healthy(revision);
+        answer.body.processes.nervous = nervous;
+        return answer;
+      },
+      { nervousPid: () => nervous },
+    );
+    try {
+      const plan = await planService(f.host, 'update', NEXT);
+      assert.equal((await applyService(f.host, plan, plan.digest)).state, 'completed');
+      await confirmsOnlyTheSameProcess(f.host, (pid) => (nervous = pid));
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+test('B-589-T02: a NERV whose queue is full after the health check is looked at again', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['busy', 'hang', 'busy', 'ok']);
+  assert.ok(!(outcome instanceof Error), String(outcome));
+  assert.equal(receipt.state, 'completed');
+  assert.equal(looks, 4);
+});
+
+test('B-589-T02: a NERV whose queue stays full ends uncertain within the bound, named', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['busy']);
+  assert.ok(outcome instanceof Error);
+  assert.match(outcome.message, /runtime is unknown, expected owned \(NERV answered that it is busy\); asked for \d/);
+  assert.equal(receipt.state, 'uncertain');
+  assert.ok(looks > 1, String(looks));
+});
+
+test('B-589-T02: an answer from a process outside the service ends uncertain, named', supported, async () => {
+  const f = await adapterFixture((revision) => {
+    const answer = healthy(revision);
+    answer.body.processes.nervous = 7777777;
+    return answer;
+  });
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /\(pid 7777777\) is not one of the service/);
+    assert.equal((serviceReceipt(f.host, plan.digest) as ServiceReceipt).state, 'uncertain');
+  } finally {
+    await f.close();
+  }
+});
+
+test(
+  'B-589-T02: a NERV busy past the deadline, twice, is never sent to the steps that stop it, and is confirmed once healthy',
+  supported,
+  async () => {
+    let busy = true,
+      started = false;
+    // The start sees one healthy answer; from the last check on NERV is busy.
+    const f = await adapterFixture((revision) =>
+      busy && revision === NEXT && (started || !(started = true))
+        ? { status: 503, body: { error: 'Process queue is full.', waiting: true } }
+        : healthy(revision),
+    );
+    try {
+      let who = 'the updater';
+      f.host.identity = async () => who;
+      const plan = await planService(f.host, 'update', NEXT);
+      await assert.rejects(applyService(f.host, plan, plan.digest), /no healthy answer|HTTP 503|health/i);
+      const { fence, state, steps } = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+      assert.deepEqual([state, steps.at(-1)], ['uncertain', 'verify:started']);
+
+      who = 'another program';
+      const health = f.host.health!;
+      f.host.health = async (p) => {
+        const h = await health(p);
+        busy = false;
+        return h;
+      };
+      const git = async () => assert.fail('confirming asks git nothing');
+      const confirm = async () => nervUpdate({ host: f.host, git }, { check: false, confirmRunning: fence });
+      const late = await confirm();
+      assert.equal(late.ok, false);
+      assert.match(late.lines.join('\n'), /answers now.*Try again/s);
+      assert.doesNotMatch(late.lines.join('\n'), /next steps/);
+      assert.ok(lifecycleHeld(f.host));
+      const done = await confirm();
+      assert.ok(done.ok, done.lines.join('\n'));
+      assert.ok(!lifecycleHeld(f.host));
+    } finally {
+      await f.close();
+    }
+  },
+);

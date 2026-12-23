@@ -227,11 +227,11 @@ class PieceTurns {
       });
       return id;
     });
-    // Checked at every turn: what the piece builds on may have read text from outside since.
-    for (const from of [plan, ...this.upstream(chunkId).map((u) => store.orchestration.pieceSortie(runId, u))])
+    // Checked at every turn: what the piece builds on may have read text from outside since. Every such source is
+    // recorded once, also when the piece is already untrusted: the gate follows each one (B-585).
+    for (const from of new Set([plan, ...this.upstream(chunkId).map((u) => store.orchestration.pieceSortie(runId, u))]))
       if (from && store.sortie(from) && store.ledger.trust(from) === 'tainted')
-        if (store.ledger.trust(sortieId) !== 'tainted')
-          store.ledger.intake(sortieId, `piece:${from}`.slice(0, 100), 'tainted');
+        store.ledger.intakeOnce(sortieId, `piece:${from}`.slice(0, 100), 'tainted');
     return { pilot, sortieId };
   }
 

@@ -10,7 +10,8 @@
     "The watch fails a test that moves, creates or removes the build, also when it puts it back; each has a test",
     "No limit is raised, nothing is skipped on Windows and no test becomes a known flake",
     "The Windows job of the PR shows the file's time; before: 57.9, 80.2, 116.6, 118.9, 122.4 (stopped), 124.1 (stopped) and 129 s (stopped, #2514) in seven jobs of 2026-12-23",
-    "2026-12-23, implemented: the three tests carry watchSharedBuild (test/fixtures/shared-build.mjs) in test/gauntlet.test.mjs and run once; shared-build.test.mjs took 5 s on the Mac. The old behaviour put back by hand fails the B-059 test. Still to show: the file's time in the PR's Windows job"
+    "2026-12-23, implemented: the three tests carry watchSharedBuild (test/fixtures/shared-build.mjs) in test/gauntlet.test.mjs and run once; shared-build.test.mjs took 5 s on the Mac. The old behaviour put back by hand fails the B-059 test. Still to show: the file's time in the PR's Windows job",
+    "2026-12-23, #2538: windows-1 failed on dist/web although no test moves it. Likely cause, not seen in the log: Windows reports a folder's new date as a change of the folder. The watch now counts only a folder that was renamed, created or removed, with a failing test first"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,6 +33,13 @@
       "pr": 2528,
       "train": 2535,
       "commit": "8edf35f75dd9aff11cac0b9d68f5af568500dad4"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2538,
+      "train": 2558,
+      "commit": "bd6f059c8a828e5ccf447c670bac9b178c810d20"
     }
   ],
   "validation": [
@@ -51,6 +59,10 @@
   "prs": [
     {
       "pr": 2528,
+      "note": "recorded"
+    },
+    {
+      "pr": 2538,
       "note": "recorded"
     }
   ],

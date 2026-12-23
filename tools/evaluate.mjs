@@ -128,7 +128,7 @@ export async function run(args=[],{supervised=false}={}){
    if(Date.now()>=deadline){results.push({id:group.id,iteration:iteration+1,status:'not-run',counts:{tests:0,passed:0,failed:0,skipped:0},error:'Suite time budget exhausted'});continue;}
    process.stderr.write(`Evaluating ${group.id} (${iteration+1}/${config.repeat})\n`);
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
-   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
+   const begin=performance.now();const child=await runProcess(['--test','--import','./test/fixtures/temp-folder.ts','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
    const durationMs=Math.round(performance.now()-begin);
    const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),effectiveError=child.error||overBudget;
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);

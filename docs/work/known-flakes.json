@@ -3,7 +3,7 @@
   "repo": "nerv",
   "aggregates": {
     "windows": "Every Windows shard passed, or the plan selected no Windows work",
-    "browser-extended": "Both halves passed, or the plan selected no frontend work",
+    "browser-extended": "Every part passed, or the plan selected no frontend work",
     "full-suite": "Establish successful complete deterministic evidence"
   },
   "flakes": [

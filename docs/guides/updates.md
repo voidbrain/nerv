@@ -38,6 +38,26 @@ It ends with `NERV is updated: <old> → <new>.`, or with the outcome, `Why:` an
 
 When the outcome is `uncertain`, NERV may be stopped: `Why:` names what did not match, for example another commit or a process that changed; follow the `Next:` lines. If the update stopped NERV and it stays stopped, the updater writes that to the linked Telegram chat, because the inbox and push need NERV running. On a base whose right to use the bot ended while NERV was off, the message says so: which base sends it, and that it may no longer be the one in charge. Without a linked chat, or on a base known not to be in charge, nothing is sent: `~/.nerv/updater.log` and the output of `nerv update` say it. When NERV is stopped and no update is unfinished, `nerv service start` starts it.
 
+### An update that ended uncertain while NERV runs
+
+When an update stops at its last check, the first `Next:` line names this command. Try it before you stop NERV or go back to the old version:
+
+```bash
+nerv update --confirm-running 412
+```
+
+The number is the update's fence, printed in that line. The command stops nothing, starts nothing and installs nothing. It asks the full health check again and compares the service, the installed commit, the running process, the database schema, the configuration and the install folder. When all of it is right, it closes the update, the dashboard shows it as completed, and later updates work again. Running it a second time only says that the update is already closed. If the dashboard still shows the update as running, the answer names the time after which to run it once more.
+
+Otherwise it changes nothing and says what to do:
+
+- **Try again in a few minutes**: NERV is busy, still starts or was just restarted, or the updater still runs. Leave NERV running. When NERV's processes take no connection, the answer names their pids: other pids at the next try mean that NERV crashes, so go on with the next steps.
+- **Put that back**: NERV runs, but its key or a file in the install folder changed since the update.
+- **Go on with the next steps**: the update is not healthy. Follow the other `Next:` lines.
+
+A setting you changed meanwhile does not stop it: the answer names the setting, or counts it when NERV does not know it. Only when the update's backup is gone, and it cannot tell what changed, it asks you to put the configuration back.
+
+It also refuses an update that ended before its last check.
+
 ### A stop that did not finish
 
 While coding-agent jobs run, `nerv update` drains NERV (F-226): no new coding job starts (a job card approved meanwhile stays pending), the running ones finish, then the update runs and NERV starts jobs again. It shows the jobs it waits for and the latest time it waits (each job's 30-minute limit plus 5 minutes); past that it gives up and changes nothing. An update never ends running agent work. The Health page shows the drain as the update's step. A job started without a card while NERV drains is refused with the reason; an approval card still expires after its hour, so approve it again if the drain outlasted it. `--cancel-drain` works only while the update waits: once it has begun to stop NERV, the update ends the drain itself.
