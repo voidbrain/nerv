@@ -124,7 +124,7 @@ The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Brick
 | Dialog or popup | Bricks `bx-dialog`, `bx-menu` | — | — |
 | Table | Bricks `bx-data-table` | — | — |
 | Code and diff | Bricks `bx-code-view` (Monaco, loaded on use) | side by side, inline, one text | — |
-| File list of a change | local rows in `web/src/job-changes.ts` | — | Local: Bricks has a file tree, not a list whose row opens a file with its counts |
+| File list of a change | `nerv-changed-file` (`web/src/changed-file.ts`), its text in `nerv-file-view` (`web/src/file-view.ts`) | opens under its row, or beside the list | Local: Bricks has a file tree, not a list whose row opens a file with its counts |
 | Folder tree | Bricks `bx-file-tree` | — | — |
 | Chart and plan | Bricks `bx-stacked-bar-chart`, `bx-donut-chart`, `bx-gantt`, `bx-calendar` | — | — |
 | Status mark and meter | Bricks `bx-badge`, `bx-meter`, `bx-ring-meter`, `bx-stat` | — | — |

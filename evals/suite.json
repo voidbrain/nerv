@@ -649,13 +649,14 @@
     {
       "id": "browser-workshop-s",
       "files": [
-        "test/job-changes-explain.browser.mjs"
+        "test/job-changes-explain.browser.mjs",
+        "test/compare-window.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 4
     },
     {
       "id": "browser-workshop-t",

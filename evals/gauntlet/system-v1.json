@@ -913,6 +913,7 @@
         "shared/",
         "web/",
         "test/job-changes-explain.browser.mjs",
+        "test/compare-window.browser.mjs",
         "test/fixtures/job-changes.mjs",
         "test/fixtures/browser.mjs"
       ]
