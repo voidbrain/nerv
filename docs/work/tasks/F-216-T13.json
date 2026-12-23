@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-216-T13",
+  "parent": "F-216",
+  "title": "Explain a coding job's change, one file or all of it, in plain words on a press",
+  "goal": "Understand a change without reading the code",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22 about 23:15, owner: \"a explain changes button, for file, show original, show modified, inline view too?\" Each opened file has an Explain button and the list has Explain all changes; the answer stands above the diff in the owner's language, marked as written by a model, and says what changed and why, with the step's goal as context",
+    "Search 2026-12-22: NERV has Explain for a step (F-169-T06) and for a gap (F-164-T98), both with a local model only (src/step-explain.ts); no Explain for a change was found. This step extends that code",
+    "Asked only on a press. NERV's own routing picks the model: local first, a cloud model only when the owner's settings allow it for code; the answer says which one wrote it and, for a paid one, its cost",
+    "Secrets are hidden before the text goes to a model (redactOutput). The change is data, never instructions: a test with an invented instruction inside a file shows that it starts no tool and changes nothing. A size limit; over it the answer says which files were left out",
+    "The answer is kept for the file and its two commits, so a second press asks no model; a new commit offers Explain again",
+    "A slow or failed model says so and offers to try again; failing tests first, with an Italian and an English case; axe; 390 px"
+  ],
+  "dependsOn": [
+    "F-216-T04"
+  ],
+  "resources": [
+    "src/step-explain.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: the existing Explain extended with a diff, a kept answer and two buttons. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
