@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-583-T01",
+  "parent": "B-583",
+  "title": "Failing tests first, then the chosen theme on the document root and the old palette gone",
+  "goal": "Failing tests first, then the chosen theme on the document root and the old palette gone",
+  "status": "planned",
+  "acceptance": [
+    "In every theme, mode and colour the lines above the page have the page's own tokens and font, also right after a change without a reload; the Simple view, sign-in and first paint follow the chosen theme; an old value fails a test; pictures before and after at 1440 and 390 px."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
