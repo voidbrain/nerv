@@ -1,6 +1,8 @@
 import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
@@ -45,6 +47,7 @@ const store = new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.
   ...(process.argv[3] ? { home: process.argv[3] } : {}),
   onStep: (name) => watch.step(name),
 });
+provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
 // F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
 const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
 if (bambuLaunchLog && underTestRunner()) {
@@ -391,6 +394,13 @@ process.on('message', (value: unknown) => {
         return store.explain(params.ref as string);
       case 'sorties.spear':
         return store.spear(params.id as string, params.reason as string);
+      case 'sorties.retry':
+        // Its refusals are for the owner to read (F-257-T01).
+        return store.retrySortie(params.id as string).catch((e: unknown) => {
+          throw e instanceof RpcFault
+            ? e
+            : new RpcFault(REFUSED_BEFORE_GATE, e instanceof Error ? e.message.slice(0, 500) : 'Refused.');
+        });
       case 'context.intake':
         return store.ledger.intake(
           params.sortieId as string,

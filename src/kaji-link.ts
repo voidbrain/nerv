@@ -1,4 +1,6 @@
 import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
+import { validPage, wordsIfLong } from './comms-view.ts';
+import { validChatConversation } from './request-queue.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
@@ -118,8 +120,15 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
 export const PRINT_LABELS_FEATURE = 'print-labels-v1';
 /** B-497-T05: this base's printer.start takes the colour label too. */
 export const PRINT_COLOUR_FEATURE = 'print-colour-v1';
+/** F-250-T01: /kaji/chat takes the page beside the words, and a dashboard conversation by its own id. */
+export const CHAT_PAGE_FEATURE = 'chat-page-v1';
 /** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
-export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE];
+export const KAJI_FEATURES: readonly string[] = [
+  PEER_APPROVAL_FEATURE,
+  PRINT_LABELS_FEATURE,
+  PRINT_COLOUR_FEATURE,
+  CHAT_PAGE_FEATURE,
+];
 /** B-497-T01: a base said `feature` in a heartbeat heard within the online window. */
 export const featureHeard = (
   heard: { features: string[]; at: number } | undefined,
@@ -306,7 +315,7 @@ export class KajiLink {
      */
     alive?: () => Promise<boolean>;
     onRelay?: (from: string, relay: Relay) => Promise<boolean>;
-    onChat?: (from: string, message: string, conversation?: string) => Promise<DispatchedReply>;
+    onChat?: (from: string, message: string, conversation?: string, about?: string) => Promise<DispatchedReply>;
     offers?: () => string[];
     onOffers?: (baseId: string, offers: string[]) => void;
     /** F-121-T09: what a base said it understands on the line (KAJI_FEATURES), first-hand from its heartbeat. */
@@ -462,7 +471,7 @@ export class KajiLink {
     if (verified && verified.body.baseId === from) this.onOperator?.(from, verified, bases);
   }
   private readonly onChat:
-    ((from: string, message: string, conversation?: string) => Promise<DispatchedReply>) | undefined;
+    ((from: string, message: string, conversation?: string, about?: string) => Promise<DispatchedReply>) | undefined;
   private readonly onPendingApprovals: ((ids: string[]) => Promise<string[]>) | undefined;
   private readonly onRelay: ((from: string, relay: Relay) => Promise<boolean>) | undefined;
   private readonly checkCoordinatorAuthority: (() => ActiveCoordinatorCheckResult) | undefined;
@@ -953,13 +962,13 @@ export class KajiLink {
       }
       // F-036 dispatch: a request asked on another base, answered by the main base's Misato.
       if (req.method === 'POST' && req.url === '/kaji/chat') {
-        const c = JSON.parse(body) as { message?: unknown; conversation?: unknown };
+        const c = JSON.parse(body) as { message?: unknown; conversation?: unknown; about?: unknown };
         if (
           typeof c.message !== 'string' ||
           !c.message.trim() ||
           c.message.length > 4000 ||
-          (c.conversation !== undefined &&
-            (typeof c.conversation !== 'string' || !/^[a-z]{1,20}$/.test(c.conversation)))
+          (c.conversation !== undefined && !validChatConversation(c.conversation)) ||
+          (c.about !== undefined && !validPage(c.about))
         ) {
           reply(400, { error: 'invalid request' });
           return;
@@ -969,7 +978,7 @@ export class KajiLink {
           return;
         }
         if (this.coordinatorUnavailableReply(reply) || this.staleEpochReply(req.headers, reply)) return;
-        reply(200, await this.onChat(from, c.message, c.conversation as string | undefined));
+        reply(200, await this.onChat(from, c.message, c.conversation, c.about));
         return;
       }
       // F-036 phase 2: the main base asks this base's Casper for a vote on one of its actions (veto-only there).
@@ -1306,6 +1315,7 @@ export class KajiLink {
     message: string,
     conversation: string | undefined,
     timeoutMs: number,
+    about?: string,
   ): Promise<DispatchedReply | undefined> {
     const main = await this.port.main?.();
     if (!main || main === this.baseId) return undefined;
@@ -1316,7 +1326,7 @@ export class KajiLink {
         peer,
         'POST',
         '/kaji/chat',
-        { message, ...(conversation ? { conversation } : {}) },
+        { message, ...(conversation ? { conversation } : {}), ...(about ? { about } : {}) },
         timeoutMs,
       )) as DispatchedReply;
       delete answer.refused;
@@ -1382,7 +1392,15 @@ export class KajiLink {
     if (!peer) return { vote: 'abstain', reason: 'not an enrolled base' };
     try {
       const v = sanitizeVerdict(
-        ((await this.call(peer, 'POST', '/kaji/verdict', ask, timeoutMs)) as { verdict?: unknown }).verdict,
+        (
+          (await this.call(
+            peer,
+            'POST',
+            '/kaji/verdict',
+            { ...ask, request: wordsIfLong(ask.request) },
+            timeoutMs,
+          )) as { verdict?: unknown }
+        ).verdict,
       );
       return v ?? { vote: 'abstain', reason: 'no verdict (no local model there, or an unreadable answer)' };
     } catch (e) {
