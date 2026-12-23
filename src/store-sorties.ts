@@ -463,8 +463,8 @@ export class StoreSorties {
 
   private unknownCard(): RpcFault {
     return this.refused(
-      'NERV did nothing with this answer: it has no card with that ID here. Look at the cards that wait now, and at the latest requests before you ask for it again.',
-      'NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID. Guarda le card che aspettano ora, e le ultime richieste prima di chiederlo di nuovo.',
+      'NERV did nothing with this answer: it has no card with that ID here. Before you ask for it again, look at the cards that wait now and check whether it is already done.',
+      'NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID. Prima di chiederlo di nuovo, guarda le card che aspettano ora e controlla se è già stato fatto.',
     );
   }
 

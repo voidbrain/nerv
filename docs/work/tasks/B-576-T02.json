@@ -9,7 +9,7 @@
     "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first",
     "2026-12-23, failing test first (test/unrun-approval.test.ts): NERV stopped, has no record that the action ran and took the approval back; before asking again, the owner looks at the request and at newer ones for the same work. It replaces the texts written in B-536",
     "2026-12-23: Misato reads the same about an approved action that was not run, and to look at its request and newer ones (sorties.explain) before it proposes the action again; an outside tool's refusal says that NERV did not call it now",
-    "2026-12-23, after the approval at 49ea0e40a: in a restored copy the requests show no run either, so the texts, those of an expired or withdrawn approval too, also say to check whether it is already done; a queue's push keeps its advice, because its newer request shows the PR"
+    "2026-12-23, after the approval at 49ea0e40a: in a restored copy the requests show no run either, so the texts, those of an expired or withdrawn approval and of an unknown card too, also say to check whether it is already done; a queue's push keeps its advice, because its newer request shows the PR"
   ],
   "dependsOn": [
     "B-576-T01"
