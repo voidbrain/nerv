@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-174-T33",
+  "parent": "F-174",
+  "title": "Coding page: compare two branches, commits or worktrees in a window",
+  "goal": "Choose two versions, see which files differ and read each one",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
+    "No picture of this window is approved yet: first a drawing at 1440 and 390 px and the owner's yes, then the build",
+    "A Compare button opens a window: project, then two sides, each a branch, commit, worktree or main, found by typing; a button swaps them. It opens with the current worktree against main, which is origin/main as last fetched; the window shows that date",
+    "The two ways as one choice, in these words: \"everything that differs\" and \"what this branch added since it split off\"",
+    "The list of files with added and removed lines and the totals; a file opens in the same view as in the Changes tab of a job (F-216-T04), with its choice of side by side, inline, original or modified; in a narrow window and on the phone the list comes first",
+    "No difference, a limit reached, a binary file and a branch that is gone each say so in words. A file that is in the list although both texts look the same differs only in a hidden secret, and says that",
+    "Read-only: no merge, copy or revert from here",
+    "The list and the file view are the parts of the Changes tab (F-216-T04), used again and not copied; what is missing in them is built in Bricks first",
+    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture of the build beside the approved drawing"
+  ],
+  "dependsOn": [
+    "F-174-T32",
+    "F-174-T03"
+  ],
+  "resources": [
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.75 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed: 2.25 h for the window and 0.5 h for its drawing. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.75
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

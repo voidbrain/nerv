@@ -4,10 +4,11 @@
   "parent": "B-550",
   "title": "Redaction hides a secret that is the whole text",
   "goal": "Redaction hides a secret that is the whole text",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests, committed failing first with invented secrets: each kind as the whole text, with a line break before or after, and inside a line; one through the job view's actions",
-    "No other replace callback in the code reads the offset or the whole text as a group"
+    "No other replace callback in the code reads the offset or the whole text as a group",
+    "2026-12-23, closed (derived closing, F-034-T02): #2430 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 2430,
       "note": "recorded"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
     }
   ],
   "areas": [

@@ -37,6 +37,10 @@ export class ActionStillRunning extends RpcFault {
 }
 /** F-089-T06: the nervous process refused an action before its gate (a browser click it cannot bind); the message is for Misato. */
 export const REFUSED_BEFORE_GATE = -32011;
+/** B-542-T03: an action was granted and started, then something failed (its result could not be recorded): it may have run. */
+export const MAY_HAVE_RUN = -32012;
+/** B-542-T03: the child process is gone: a call it had not answered may have run, a call not yet sent did not. */
+export const PROCESS_GONE = -32013;
 const ajv = new Ajv({ allErrors: false, strict: true });
 const validators = new Map(Object.entries(methodSchemas).map(([name, schema]) => [name, ajv.compile(schema)]));
 export function validateParams(method: string, params: unknown): asserts method is Method {
@@ -102,6 +106,7 @@ export const communicationGraph = [
       'coding.modelLeases',
       'coding.list',
       'coding.output',
+      'coding.actions',
       'lanes.next',
       'lanes.propose',
       'queue.startStep',
@@ -131,6 +136,7 @@ export const communicationGraph = [
       'push.status',
       'deliveries.record',
       'deliveries.state',
+      'deliveries.unread',
       'deliveries.fallback',
       'push.opened',
       'inbox.read',
@@ -144,6 +150,7 @@ export const communicationGraph = [
       'inbox.page',
       'approvals.pending',
       'approvals.pendingIds',
+      'approvals.hold',
       'approvals.expired',
       'approvals.decide',
       'events.page',
@@ -158,6 +165,7 @@ export const communicationGraph = [
       'sorties.timings',
       'sorties.explain',
       'sorties.spear',
+      'sorties.retry',
       'sorties.open',
       'sorties.finish',
       'sorties.remoteResults',
@@ -219,6 +227,7 @@ export const communicationGraph = [
       'misato.step',
       'consultant.advise',
       'models.reload',
+      'models.discover',
       'model.warm',
       'instrumentality.digest',
       'orchestration.turn',

@@ -78,6 +78,15 @@ export class NoticeLevels {
     return held;
   }
 
+  /** F-249-T03: whether the item may go out in quiet hours: a reminder, or a notice its sender called urgent. */
+  urgent(deliveryId: string): boolean {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM deliveries d LEFT JOIN delivery_levels l ON l.delivery_id=d.id WHERE d.id=? AND (d.kind='reminder' OR l.level='urgent')",
+      )
+      .get(deliveryId);
+  }
+
   /**
    * The daily digest: at the first tick at or after `at` of a local day, every held info notice no digest told yet, once,
    * in as many messages as it takes. The day, the messages and the marks are one transaction, so a stop never repeats or

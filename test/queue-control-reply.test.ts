@@ -3,12 +3,13 @@
 // the queue's card), so the page showed the old state meanwhile. The answer now comes once the control is stored.
 import { it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
 import { needCards } from '../src/needs-view.ts';
 import { toApproval } from '../src/dashboard-view.ts';
+import { removeDir } from './fixtures/teardown.ts';
 
 it('B-545: Resume answers once its control is stored, while the supervisor still makes the queue card', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-reply-'));
@@ -39,8 +40,9 @@ it('B-545: Resume answers once its control is stored, while the supervisor still
     assert.deepEqual(first, [], 'the answer does not wait for the pass');
   } finally {
     answer();
-    store.close();
-    rmSync(home, { recursive: true, force: true });
+    // Windows keeps the folder while the runtime's child process still ends.
+    await store.close();
+    removeDir(home);
   }
 });
 
@@ -65,8 +67,8 @@ it('B-545: a queue whose queue card waits says so with the card, and at once tha
     const [paused] = store.queueHealth();
     assert.deepEqual([paused?.state, paused?.causes], ['paused', []]);
   } finally {
-    store.close();
-    rmSync(home, { recursive: true, force: true });
+    await store.close();
+    removeDir(home);
   }
 });
 

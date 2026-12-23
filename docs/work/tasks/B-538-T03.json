@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-538-T03",
+  "parent": "B-538",
+  "title": "NERV closes a train it started itself when a restart leaves it behind",
+  "goal": "NERV closes a train it started itself when a restart leaves it behind",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: NERV stops during a train; at the next start it closes that train's PR and deletes its branch before the landing runs again, so the PR lands without the owner; a train NERV cannot prove it started is never touched and still ends with exit 9 and its notice. Open: tools/merge-when-green.mjs prints neither the branch nor the PR it pushes, so NERV cannot prove it today; the proof (the tool prints both, a Harness change, or another) is settled first."
+  ],
+  "dependsOn": [
+    "B-538-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

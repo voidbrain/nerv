@@ -61,6 +61,8 @@ export function landingBoard(
   // A train in flight always has its lander, and NERV's own landing waits for one: their repositories have a card too.
   const held = new Map((view.landers ?? []).map((l) => [l.repo, new Set(l.prs)]));
   const running = new Set(held.keys());
+  // F-241-T08: a PR sent back is on its repository's card though the lander does not hold it; it draws no card alone.
+  const back = (repo: string) => view.prs.filter((p) => p.repo === repo && p.sentBack).map((p) => p.number);
   for (const x of view.trains) {
     if (x.landed) continue;
     const prs = held.get(x.repo) ?? new Set<number>();
@@ -68,7 +70,7 @@ export function landingBoard(
     held.set(x.repo, prs);
   }
   return [...held].map(([repo, all]) => {
-    const prs = [...all];
+    const prs = [...new Set([...all, ...back(repo)])];
     // The lander's own row of the Landing zone (no train PR yet) names its waiting PRs.
     const titles = new Map(view.trains.flatMap((x) => (x.repo === repo ? x.prs.map((p) => [p.number, p.title]) : [])));
     const trains = view.trains
@@ -80,10 +82,13 @@ export function landingBoard(
     const queuesOf = new Map(
       [...new Set([...prs, ...carried])].sort((a, b) => a - b).map((n) => [n, prQueues(batches, repo, [n])]),
     );
-    const checks = waits.filter((n) => read.get(`${repo}#${n}`)?.status === 'pending').length;
+    const checks = waits.filter((n) => {
+      const p = read.get(`${repo}#${n}`);
+      return p?.status === 'pending' && !p.sentBack;
+    }).length;
     const ready = waits.some((n) => {
       const p = read.get(`${repo}#${n}`);
-      return p?.status === 'green' && p.review !== 'changes' && p.review !== 'required';
+      return p?.status === 'green' && !p.sentBack && p.review !== 'changes' && p.review !== 'required';
     });
     return {
       repo,
@@ -93,6 +98,7 @@ export function landingBoard(
         const p = read.get(`${repo}#${number}`);
         const title = titles.get(number) ?? null;
         if (!p) return { number, title, why: words.rvPrUnread, state: 'waiting' as const };
+        if (p.sentBack) return { number, title, why: words.rvPrChanges, state: 'sent-back' as const };
         if (p.status !== 'green')
           return {
             number,
@@ -107,7 +113,6 @@ export function landingBoard(
                     ? ('failed' as const)
                     : ('waiting' as const),
           };
-        if (p.review === 'changes') return { number, title, why: words.rvPrChanges, state: 'sent-back' as const };
         return {
           number,
           title,

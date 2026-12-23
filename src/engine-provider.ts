@@ -435,7 +435,7 @@ export async function completeOllamaNative(
 /** Shared Anthropic Messages caller used by `anthropicProvider` and `completeCloud`. */
 export async function completeAnthropicCompatible(
   ask: Ask,
-  endpoint: { model: string; baseUrl?: string; effort?: Effort },
+  endpoint: { model: string; baseUrl?: string; effort?: Effort | null },
   key: string,
   options: EngineCompleteOptions,
 ): Promise<Reply> {
@@ -469,8 +469,8 @@ export async function completeAnthropicCompatible(
       {
         model: endpoint.model,
         max_tokens: MAX_TOKENS,
-        // F-154-T05: the effort the owner chose for this model, else its evidence-based default.
-        output_config: { effort: endpoint.effort ?? 'medium' },
+        // F-154-T05: the effort the owner chose for this model, else its evidence-based default; null: it takes none.
+        ...(endpoint.effort === null ? {} : { output_config: { effort: endpoint.effort ?? 'medium' } }),
         betas: ['server-side-fallback-2026-07-01'],
         fallbacks: 'default',
         ...(system ? { system } : {}),

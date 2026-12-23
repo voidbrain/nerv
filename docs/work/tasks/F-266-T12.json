@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-266-T12",
+  "parent": "F-266",
+  "title": "Owner: try the buttons on the Mac and the phone, with NERV busy and off",
+  "goal": "The owner sees every state on real devices",
+  "status": "planned",
+  "acceptance": [
+    "The implementing agent writes the page with exact steps and expected results, with no live queue stopped for it",
+    "On the Mac and the phone: one action that works, one that fails and one that waits for a card; the result is recorded"
+  ],
+  "dependsOn": [
+    "F-266-T05",
+    "F-266-T06",
+    "F-266-T07",
+    "F-266-T08",
+    "F-266-T09",
+    "F-266-T10",
+    "F-266-T11"
+  ],
+  "resources": [
+    "docs/acceptance/f-266-t12-buttons.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

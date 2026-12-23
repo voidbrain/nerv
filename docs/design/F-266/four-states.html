@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>F-266: what a button shows while it works, and after</title>
+<style>
+  :root { --bg:#0b0c10; --panel:#12141a; --panel2:#0e1015; --border:#2a2e3a; --text:#e6e8ee; --muted:#8b93a7; --accent:#ff6600; --ok:#22c55e; --danger:#ef4444; --warn:#f59e0b; --edge:#6b7388; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text); font:15px/1.45 -apple-system, 'Segoe UI', sans-serif; }
+  main { max-width:1392px; margin:auto; }
+  h1 { margin:0 0 4px; font-size:22px; }
+  h2 { margin:28px 0 10px; font-size:17px; }
+  p { margin:0; }
+  .muted { color:var(--muted); }
+  .row { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; }
+  .cell { display:flex; flex-direction:column; gap:10px; min-width:0; padding:14px; border:1px solid var(--border); border-radius:8px; background:var(--panel); }
+  .state { font-weight:600; }
+  .state span { font-weight:400; color:var(--muted); }
+  .line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:6px 14px; border:1px solid var(--edge); border-radius:6px; background:#1b1f29; color:var(--text); font:inherit; font-weight:500; }
+  .sm { min-height:28px; padding:3px 10px; font-size:14px; }
+  .fix { min-width:104px; }
+  .busy { color:var(--muted); }
+  .ring { width:1em; height:1em; border:.16em solid var(--border); border-top-color:var(--accent); border-radius:50%; flex:none; }
+  .note { display:flex; align-items:flex-start; gap:8px; padding:8px 10px; border:1px solid var(--tone); border-radius:6px; background:var(--panel2); }
+  .note > :nth-child(2) { flex:1; min-width:0; }
+  .note b { color:var(--tone); }
+  .ok { --tone:var(--ok); } .bad { --tone:var(--danger); } .wait { --tone:var(--warn); }
+  .x { border:0; background:none; color:var(--muted); font:inherit; min-width:24px; min-height:24px; }
+  .head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-bottom:2px solid var(--accent); background:var(--panel2); }
+  .head small { color:var(--muted); font-size:14px; }
+  .dots { min-width:28px; min-height:28px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--edge); border-radius:6px; }
+  .menu { align-self:flex-end; width:180px; padding:4px; border:1px solid var(--edge); border-radius:6px; background:var(--panel2); }
+  .menu p { padding:5px 10px; } .menu .on { background:#2a2e3a; border-radius:4px; }
+  ul { margin:6px 0 0; padding-left:20px; }
+  @media (max-width:900px) { body { padding:16px; } .row { grid-template-columns:minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>What a button shows while it works, and after</h1>
+  <p class="muted">Drawing for 𖣂 NERV F-266, 2026-12-22. Invented data. The same four states on every page.</p>
+
+  <h2>1. A button</h2>
+  <div class="row">
+    <section class="cell"><p class="state">Ready</p><div class="line"><span class="btn fix">Save</span></div></section>
+    <section class="cell"><p class="state">Busy <span>from the click</span></p><div class="line"><span class="btn fix busy"><span class="ring"></span></span></div><p class="muted">Same width. A second press does nothing. A screen reader hears "Saving".</p></section>
+    <section class="cell"><p class="state">Done <span>4 seconds, then gone</span></p><div class="line"><span class="btn fix">Save</span></div><div class="note ok"><b>✓</b><span>Saved</span></div></section>
+    <section class="cell"><p class="state">Failed <span>stays until you close it</span></p><div class="line"><span class="btn fix">Save</span></div><div class="note bad"><b>!</b><span>Not saved: NERV did not answer.<br /><span class="btn sm" style="margin-top:6px">Try again</span></span><span class="x">✕</span></div></section>
+  </div>
+
+  <h2>2. A queue's ⋯ menu on the River</h2>
+  <div class="row">
+    <section class="cell"><p class="state">Ready</p><div class="head"><span>Q-01 <small>claude · paused</small></span><span class="dots">⋯</span></div><div class="menu"><p>Change agent…</p><p>Change model…</p><p class="on">Resume</p><p>Ask Misato</p></div></section>
+    <section class="cell"><p class="state">Busy <span>the menu closes</span></p><div class="head"><span>Q-01 <small>claude · resuming…</small></span><span class="dots"><span class="ring"></span></span></div><p class="muted">The spinner takes the place of ⋯ on this queue only.</p></section>
+    <section class="cell"><p class="state">Done</p><div class="head"><span>Q-01 <small>claude · working</small></span><span class="dots">⋯</span></div><div class="note ok"><b>✓</b><span>Q-01 resumed</span></div><p class="muted">The menu now offers Pause.</p></section>
+    <section class="cell"><p class="state">Failed</p><div class="head"><span>Q-01 <small>claude · paused</small></span><span class="dots">⋯</span></div><div class="note bad"><b>!</b><span>Q-01 is still paused: NERV is busy.<br /><span class="btn sm" style="margin-top:6px">Try again</span></span><span class="x">✕</span></div></section>
+  </div>
+
+  <h2>3. When it needs you, or takes long</h2>
+  <div class="row" style="grid-template-columns:repeat(auto-fit, minmax(min(100%, 330px), 1fr))">
+    <section class="cell"><p class="state">It waits for your approval</p><div class="head"><span>Q-01 <small>claude · waits for your approval</small></span><span class="dots">⋯</span></div><div class="note wait"><b>…</b><span>Q-01 starts after your tap in Telegram.<br /><span class="btn sm" style="margin-top:6px">Open the card</span></span><span class="x">✕</span></div></section>
+    <section class="cell"><p class="state">It takes longer than 5 seconds</p><div class="line"><span class="btn fix busy"><span class="ring"></span></span><span class="muted">Checking the order with the Coordinator…</span></div><p class="muted">The words say what it waits for.</p></section>
+    <section class="cell"><p class="state">NERV cannot tell how it ended</p><div class="line"><span class="btn fix">Approve</span></div><div class="note bad"><b>!</b><span>NERV did not answer in time. The approval may have gone through.<br /><span class="btn sm" style="margin-top:6px">Check again</span></span><span class="x">✕</span></div><p class="muted">No "Try again" here: it could act twice.</p></section>
+  </div>
+</main>
+</body>
+</html>
