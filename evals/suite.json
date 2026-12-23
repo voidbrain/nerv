@@ -498,6 +498,7 @@
         "test/workshop-river-landing-board.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
         "test/page-theme.browser.mjs",
+        "test/eva-old-look.browser.mjs",
         "test/update-banner.browser.mjs"
       ],
       "families": [

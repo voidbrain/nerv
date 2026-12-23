@@ -1,0 +1,231 @@
+// @ts-check
+// B-405-T01 (owner 2026-12-14: "must have exact old eva style; new simple style is good"; 2026-12-23: "must be same as
+// old"): under EVA · orange, dark and light, the same kinds of part on the old dashboard (/dashboard/) and the new one
+// (/full) have the same corners, type, spacing and colours; a card's edge and badge have its pattern's colour; the CRT
+// dips darken the page as the old ones do; on a phone fields keep 16 px. Simple keeps its own look. In Chrome (run
+// `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { browser } from './fixtures/browser.mjs';
+
+const TEXT = ['font-size', 'font-family', 'letter-spacing', 'color'];
+const BOX = ['border-radius', 'padding', 'border', 'background-color'];
+const PART = [...TEXT, ...BOX];
+
+/** [part, old selector, new selector, properties]: the first visible match on each page. */
+const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
+  ['page', 'body', 'nerv-dashboard', [...TEXT, 'line-height', 'padding', 'background-color']],
+  ['panels', '.wrap', 'nerv-dashboard > main', ['row-gap']],
+  [
+    'panel',
+    '#p-sorties',
+    'nerv-sorties-panel nerv-panel',
+    ['border-radius', 'border', 'background-color', 'box-shadow'],
+  ],
+  [
+    'panel title bar',
+    '#p-sorties > .hdr',
+    'nerv-sorties-panel .panel-head',
+    ['padding', 'background-color', 'border-bottom'],
+  ],
+  ['panel title', '#p-sorties > .hdr > span', 'nerv-sorties-panel h2', [...TEXT, 'font-weight', 'text-transform']],
+  ['panel count', '#p-sorties > .hdr .sub', 'nerv-sorties-panel .so-meta', PART],
+  ['page header', 'header.top', '.dash-head', [...BOX, 'border-left', 'box-shadow']],
+  ['name', '.brand-block', '.dash-brand', [...PART, 'font-weight']],
+  ['clock', '#clock', '.clock b', TEXT],
+  ['header field', '#theme', '.dash-head select', PART],
+  ['header button', '#btn-crt', '[data-testid=dash-crt]', PART],
+  ['tile', '#q-next', '.glance-tile[data-tile=next] bx-stat', BOX],
+  ['tile label', '#q-next .qt', '.glance-tile[data-tile=next] .bx-stat-label', [...TEXT, 'text-transform']],
+  ['tile value', '#q-next .qv', '.glance-tile[data-tile=next] .bx-stat-value', [...TEXT, 'font-weight']],
+  ['tile detail', '#q-next .qd', '.glance-tile[data-tile=next] .bx-stat-detail', TEXT],
+  ['small button', '.btn.sm[data-f]:not(.on)', '.so-btn[aria-pressed=false]', PART],
+  ['small button, chosen', '.btn.sm[data-f].on', '.so-btn[aria-pressed=true]', PART],
+  ['search field', '#sortie-q', '.so-search', PART],
+  ['sortie', '#sortie-list .card', '.so-row', BOX],
+  ['sortie badge', '#sortie-list .row > .badge', '.so-state', [...PART.filter((p) => p !== 'border'), 'font-weight']],
+  [
+    'approval card, blue',
+    '.apcard.blue',
+    '.nd-card[data-pattern=blue]',
+    ['border-radius', 'padding', 'background-color', 'border-left'],
+  ],
+  ['approval card, green', '.apcard.green', '.nd-card[data-pattern=green]', ['border-left']],
+  [
+    'pattern badge, blue',
+    '.apcard.blue .badge',
+    '.nd-card[data-pattern=blue] .nd-badge',
+    [...TEXT, 'padding', 'background-color', 'border-radius'],
+  ],
+  ['approval title', '.apcard .what', '.nd-what', [...TEXT, 'font-weight']],
+  ['reason', '.apcard .why', '.nd-why', TEXT],
+  ['arguments', '.apcard code', '.nd-args', PART],
+  ['vote', '.vchip.approve', '.nd-chip[data-vote=approve]', PART],
+  ['approve', '.apcard .btn.primary', '.nd-btn.nd-primary', PART],
+  ['edit', '.apcard .btn[data-d=edit]', '.nd-acts .nd-btn:not(.nd-primary, .nd-danger)', PART],
+  ['reject', '.apcard .btn.danger', '.nd-btn.nd-danger', PART],
+  ['chat field', '.chat input', 'nerv-comms-panel bx-composer input', PART],
+  ['send', '.chat button[type=submit]', 'nerv-comms-panel bx-composer bx-button button', PART],
+  ['new conversation', '#chat-new', 'nerv-comms-panel .fresh', PART],
+  [
+    'settings field',
+    '#p-settings input[type=number]',
+    'nerv-settings-panel input[type=number]',
+    ['font-size', 'font-family', 'border-radius', 'background-color'],
+  ],
+]);
+
+/** Every colour as rgba numbers, so a mix and the same colour written plainly compare equal. */
+const STYLES = `(sel, props) => {
+  const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length);
+  if (!el) return null;
+  const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const plain = (c) => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = c; canvas.fillRect(0, 0, 1, 1); return 'rgba(' + [...canvas.getImageData(0, 0, 1, 1).data] + ')'; };
+  const cs = getComputedStyle(el);
+  return Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p).replace(/(?:rgba?|color)\\([^()]*\\)/g, plain)]));
+}`;
+
+/** @param {string} css the keyframes' text @returns {string[]} each stop with its opacity, in order */
+const dips = (css) =>
+  [...css.matchAll(/([0-9.]+)%[^{}]*\{\s*opacity:\s*([0-9.]+)/g)].map((m) => `${m[1]} ${Number(m[2])}`);
+
+test(
+  'B-405: under EVA · orange the new dashboard looks as the old one, dark and light',
+  { timeout: 300000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-eva-look-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-eva-look-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, {
+      modelUsage: async (/** @type {number} */ before, /** @type {number} */ limit) => store.usage.page(before, limit),
+      lilith: { list: async () => store.memory.list(), episodes: async () => store.memory.episodes() },
+    });
+    const facts = store.ledger.openSortie('owner', 'Neutral facts', 'trusted');
+    store.runAction(facts, { tool: 'memory.remember', args: { text: 'Ada likes tea' }, stage: 'prototype' });
+    const errand = store.ledger.openSortie('owner', 'Neutral errand', 'trusted');
+    store.runAction(errand, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    const token = 'e'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const code = async () =>
+          (
+            await (
+              await fetch(origin + '/api/session/codes', {
+                method: 'POST',
+                headers: { authorization: 'Bearer ' + token },
+              })
+            ).json()
+          ).code;
+        /** @param {number} width @param {number} height */
+        const size = (width, height) =>
+          page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        /** @param {string} sel @param {string[]} props @returns {Promise<Record<string, string> | null>} */
+        const styles = (sel, props) => evaluate(`(${STYLES})(${JSON.stringify(sel)}, ${JSON.stringify(props)})`);
+        /** @param {object} look */
+        const open = async (look) => {
+          const text = JSON.stringify(look);
+          await evaluate(
+            `localStorage.setItem('nerv.dashboard.prefs', ${JSON.stringify(text)}); localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(text)})`,
+          );
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
+          await until(
+            `!!document.querySelector('.so-row') && document.querySelectorAll('.nd-card').length === 2 && !!document.querySelector('nerv-comms-panel bx-composer input') && !!document.querySelector('nerv-settings-panel input[type=number]')`,
+            30000,
+          );
+        };
+        await size(1440, 1000);
+        /** @type {string[]} */
+        const found = [];
+        for (const mode of ['dark', 'light']) {
+          const look = { theme: 'eva', mode, accent: 'orange' };
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/dashboard/#code=' + (await code()) });
+          await until(`!!document.getElementById('clock-date')?.textContent`, 30000);
+          await evaluate(`localStorage.setItem('nerv.dashboard.prefs', ${JSON.stringify(JSON.stringify(look))})`);
+          await page('Page.navigate', { url: origin + '/dashboard/' });
+          await until(
+            `document.body.classList.contains('mode-${mode}') && document.querySelectorAll('.apcard').length === 2 && !!document.querySelector('#sortie-list .card')`,
+            30000,
+          );
+          const old = [];
+          for (const [, sel, , props] of PAIRS) old.push(await styles(sel, props));
+          await open(look);
+          for (const [i, [part, , sel, props]] of PAIRS.entries()) {
+            const was = old[i],
+              now = await styles(sel, props);
+            if (!was || !now) found.push(`${mode} · ${part}: ${was ? 'no new part' : 'no old part'}`);
+            else
+              for (const p of props)
+                if (was[p] !== now[p]) found.push(`${mode} · ${part} · ${p}: old ${was[p]}, new ${now[p]}`);
+          }
+          await evaluate(AXE_SOURCE);
+          const axe = await evaluate(axeRun('nerv-dashboard'));
+          if (axe.violations.length) found.push(`${mode} · axe: ${JSON.stringify(axe.violations)}`);
+        }
+        assert.deepEqual(found, [], found.join('\n'));
+
+        // The CRT: off until chosen; then the old page's dips, on the page itself and not on the scanlines over it.
+        await open({ theme: 'eva', mode: 'dark', accent: 'orange' });
+        const flicker = `[...document.querySelectorAll('.dash-head, nerv-dashboard > main, nerv-crt-overlay')].map((e) => { const a = e.getAnimations().find((x) => /flicker/.test(x.animationName ?? '')); return a ? a.effect.getTiming().duration + ' ' + a.effect.getKeyframes().map((k) => +(k.offset * 100).toFixed(2) + ' ' + Number(k.opacity)).join() : 'none'; })`;
+        assert.deepEqual(await evaluate(flicker), ['none', 'none', 'none'], 'the CRT is off by default');
+        await evaluate(`document.querySelector('[data-testid=dash-crt]').click()`);
+        const html = readFileSync(resolve('web/public/dashboard/index.html'), 'utf8');
+        const was = dips(/** @type {RegExpExecArray} */ (/@keyframes crt-flicker \{([^\n]*)\}/.exec(html))[1] ?? '');
+        const wanted = `31000 ${['0 1', ...was.filter((d) => !d.startsWith('100 ')), '100 1'].join()}`;
+        await until(`!!document.querySelector('nerv-crt-overlay.on')`, 5000);
+        assert.deepEqual(await evaluate(flicker), [wanted, wanted, 'none'], 'the page dips as the old one');
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        assert.deepEqual(await evaluate(flicker), ['none', 'none', 'none'], 'reduced motion: no dips');
+        await page('Emulation.setEmulatedMedia', { features: [] });
+        await evaluate(`document.querySelector('[data-testid=dash-crt]').click()`);
+
+        // A phone: fields keep 16 px, or iOS zooms in, and nothing is wider than the screen.
+        await size(390, 844);
+        for (const sel of [
+          '.so-search',
+          'nerv-comms-panel bx-composer input',
+          'nerv-settings-panel input[type=number]',
+          '.dash-head select',
+        ])
+          assert.equal((await styles(sel, ['font-size']))?.['font-size'], '16px', sel);
+        assert.equal(await evaluate('document.documentElement.scrollWidth'), 390, 'no wider than the phone');
+
+        // Simple keeps its own look.
+        await size(1440, 1000);
+        await open({ theme: 'simple', mode: 'dark', accent: 'orange' });
+        assert.deepEqual(await styles('nerv-sorties-panel nerv-panel', ['border-radius', 'padding']), {
+          'border-radius': '8px',
+          padding: '16px',
+        });
+        assert.deepEqual(await styles('nerv-sorties-panel h2', ['font-size', 'font-family']), {
+          'font-size': '13px',
+          'font-family': 'system-ui, sans-serif',
+        });
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
