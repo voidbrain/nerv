@@ -496,7 +496,8 @@ test(
  * B-589: an update through the real macOS adapter whose doctor answers the health check, then `after` in turn for each
  * final look (the last one stays). `newPid`: after the health check the service runs as another process.
  */
-async function finalLooks(after: ('hang' | 'ok' | 'other-build' | number)[], newPid = false) {
+type Look = 'hang' | 'ok' | 'busy' | 'other-build' | number;
+async function finalLooks(after: Look[], newPid = false) {
   let looks: number | undefined;
   const nervousPid = () => (newPid && looks !== undefined ? 8888888 : 9999998);
   const f = await adapterFixture(
@@ -506,6 +507,7 @@ async function finalLooks(after: ('hang' | 'ok' | 'other-build' | number)[], new
       if (looks === undefined) return answer;
       const now = after[Math.min(looks++, after.length - 1)]!;
       if (now === 'hang') return 'hang';
+      if (now === 'busy') return { status: 503, body: { error: 'Process queue is full.', waiting: true } };
       if (typeof now === 'number') return { status: now, body: {} };
       if (now === 'other-build') answer.body.build.commit = 'd'.repeat(40);
       return answer;
@@ -538,9 +540,11 @@ test('B-589: a doctor that misses the look after health and then answers complet
 for (const [what, after, newPid, says] of [
   ['another process that answers', ['ok'], true, /process changed since the health check \(pid 9999998, now 8888888\)/],
   ['another process, not answering', ['hang', 'ok'], true, /process of the health check is gone \(pid 9999998\)/],
+  ['a 503 that does not say it waits', [503, 'ok'], false, /the doctor answered HTTP 503/],
+  ['another process behind a full queue', ['busy', 'ok'], true, /process of the health check is gone \(pid 9999998\)/],
   ['an HTTP refusal', [500, 'ok'], false, /runtime is unknown, expected owned \(the doctor answered HTTP 500\)/],
   ['another build', ['other-build', 'ok'], false, /runtime is unknown, expected owned \(commit d{40} answers\)/],
-] as [string, ('hang' | 'ok' | 'other-build' | number)[], boolean, RegExp][])
+] as [string, Look[], boolean, RegExp][])
   test(`B-589: ${what} after the health check ends uncertain at the first look, named`, supported, async () => {
     const { outcome, looks, receipt } = await finalLooks(after, newPid);
     assert.ok(outcome instanceof Error);
@@ -582,3 +586,18 @@ test(
     }
   },
 );
+
+test('B-589-T02: a NERV whose queue is full after the health check is looked at again', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['busy', 'hang', 'busy', 'ok']);
+  assert.ok(!(outcome instanceof Error), String(outcome));
+  assert.equal(receipt.state, 'completed');
+  assert.equal(looks, 4);
+});
+
+test('B-589-T02: a NERV whose queue stays full ends uncertain within the bound, named', supported, async () => {
+  const { outcome, looks, receipt } = await finalLooks(['busy']);
+  assert.ok(outcome instanceof Error);
+  assert.match(outcome.message, /runtime is unknown, expected owned \(NERV answered that it is busy\); asked for \d/);
+  assert.equal(receipt.state, 'uncertain');
+  assert.ok(looks > 1, String(looks));
+});
