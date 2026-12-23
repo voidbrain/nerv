@@ -7,7 +7,10 @@ import { allApprovals, approvalsInTheWay, runsInTheWay } from '../src/approval-p
 import { databasePath, readConfig } from '../src/config.ts';
 import { ItemLockManager, itemKeysForTool } from '../src/item-locks.ts';
 import { sanitizeRelay } from '../src/kaji-link.ts';
+import type { ProcessClient } from '../src/process-client.ts';
+import { RpcFault } from '../src/rpc.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { callGrantedMcp } from '../src/runtime-tools.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 import { TelegramApi, TelegramChannel, type OneChannel } from '../src/telegram.ts';
@@ -435,6 +438,85 @@ describe('F-249-T03: quiet hours', () => {
     // Nothing waits any more: it is about to carry on.
     ledger.decide(ended.ids[2]!, 'reject', 'dashboard');
     assert.equal(await runsInTheWay(store), 1);
+  });
+
+  it('F-249-T04: an action without a known outcome holds the update back for an hour, also when its run is closed', async (t) => {
+    const h = makeHome();
+    const store = new Store(databasePath(h.home), undefined, { home: h.home });
+    cleanups.push(() => store.close());
+    let send = (): Promise<unknown> => new Promise(() => {});
+    Object.assign(store, { gmail: { send: () => send() }, executorTimeoutMs: 30 });
+    const mail = async (source: string) => {
+      const sortie = store.ledger.openSortie(source, 'Send the invoice mail', 'trusted');
+      const args = { to: 'someone@example.test', subject: 'Invoice', body: 'Neutral.' };
+      const { approvalId } = store.runAction(sortie, { tool: 'gmail.send', stage: 'production', args });
+      return { sortie, id: approvalId! };
+    };
+    const approve = async (id: string) => JSON.stringify(await store.decide(id, 'approve', 'owner').pending);
+    const closed = (sortie: string) => store.sorties(50).find((s) => s.id === sortie)!.closed !== null;
+
+    // One card: its run closes as failed when the time is up, but the mail may still go out.
+    const single = await mail('owner');
+    assert.match(await approve(single.id), /outcome unknown/);
+    assert.equal(closed(single.sortie), true);
+    assert.equal(await runsInTheWay(store), 1);
+
+    // Two held cards: the run would rest, but for the action that may still finish.
+    const pair = await mail('misato');
+    const other = await card(store, pair.sortie, 'one');
+    store.holdApprovals([pair.id, other]);
+    store.ledger.note(pair.sortie, 'misato.waiting', { approvalIds: [pair.id, other] });
+    assert.equal(await runsInTheWay(store), 1);
+    assert.match(await approve(pair.id), /outcome unknown/);
+    assert.equal(await runsInTheWay(store), 2);
+
+    // A failure with an answer has ended.
+    send = () => Promise.reject(new Error('SMTP refused the message.'));
+    const refused = await mail('owner');
+    assert.match(await approve(refused.id), /SMTP refused/);
+    assert.equal(await runsInTheWay(store), 2);
+
+    const now = Date.now();
+    t.mock.timers.enable({ apis: ['Date'], now: now + 59 * 60_000 });
+    assert.equal(await runsInTheWay(store), 2);
+    t.mock.timers.setTime(now + 61 * 60_000);
+    assert.equal(await runsInTheWay(store), 0, 'never for longer than an hour');
+  });
+
+  it('F-249-T04: a call to an outside tool that did not answer in time holds the update back too', async () => {
+    const h = makeHome();
+    const seed = new Store(databasePath(h.home), undefined, { home: h.home });
+    const actions = ['late', 'late server', 'refused'].map((what) => {
+      const sortieId = seed.ledger.openSortie('owner', what, 'trusted');
+      return {
+        sortieId,
+        actionId: seed.ledger.propose(sortieId, { tool: 'mcp.x.y', args: {}, stage: 'production' }).actionId,
+      };
+    });
+    for (const a of actions) seed.ledger.spear(a.sortieId, 'next case');
+    seed.close();
+    const runtime = new Runtime(databasePath(h.home), undefined, h.home);
+    try {
+      await runtime.ready();
+      const { nervous } = runtime as unknown as { nervous: ProcessClient };
+      const call = (action: (typeof actions)[number], answer: () => Promise<unknown>) =>
+        callGrantedMcp({
+          ...action,
+          nervous,
+          toolsProcess: () => ({ call: answer }) as unknown as ProcessClient,
+          tool: 'mcp.x.y',
+          granted: { server: 'x', tool: 'y', fingerprint: 'f' },
+          args: {},
+        });
+      await call(actions[2]!, async () => ({ error: 'The tool reported an error.' }));
+      assert.equal(await runsInTheWay(runtime), 0);
+      await call(actions[0]!, () => Promise.reject(new RpcFault(-32001, 'tools tools.call timed out.')));
+      assert.equal(await runsInTheWay(runtime), 1);
+      await call(actions[1]!, async () => ({ error: 'MCP server did not answer tools/call in time.' }));
+      assert.equal(await runsInTheWay(runtime), 2);
+    } finally {
+      await runtime.close();
+    }
   });
 
   it('the owner writes at night: the answer and the card of that message come at once, another card does not', async () => {
