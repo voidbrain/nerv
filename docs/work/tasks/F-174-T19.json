@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
     "Owner 2026-12-15, asked whether \"visual (tables, lines)\" meant a schema diagram or line charts of query results: \"the diagram\". Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; no result charts. Bricks first (diagram part); browser test with axe",
-    "Owner 2026-12-15: \"also foreign keys, pk\": each box marks its primary key columns and foreign key columns; each foreign key draws a line from its column to the referenced primary key, with its name on hover"
+    "Owner 2026-12-15: \"also foreign keys, pk\": each box marks its primary key columns and foreign key columns; each foreign key draws a line from its column to the referenced primary key, with its name on hover",
+    "Coordinator 2026-12-22, from the drawing of the whole page: the Diagram window has a close button like the terminals"
   ],
   "dependsOn": [
     "F-174-T18"
