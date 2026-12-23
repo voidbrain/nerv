@@ -80,5 +80,6 @@ The `ajv-formats` and `ajv-formats-draft2019` devDependencies are used only by `
 | [An Agent's Queue Batch over MCP](guides/agent-queue.md) | `nerv mcp-queue`: an agent with no shell reads its batch and reports progress |
 | [Channels, Dashboard, and Proactive Watches](guides/channels-and-watches.md) | Dashboard shortcuts & Battery, Telegram (Aoba), daily briefs, chronicle, Hyuga watches |
 | [Kaji Line, Remote Workers, and Node Setup](guides/kaji-and-nodes.md) | Base enrollment, Tailscale live link, remote actions, `nerv nodes` bootstrap, lifecycle & root migration |
+| [Updating NERV](guides/updates.md) | `nerv update --check` and `nerv update`, coding jobs during an update, automatic updates, recovery |
 | [Backups](guides/backups.md) | Nightly snapshots, encrypted off-host copies, `nerv backup keygen\|status\|decrypt` |
 | [Incidents](guides/incidents.md) | The main Mac down, a corrupt database, a failed update, a leaked credential, two bases acting as main |

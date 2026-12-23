@@ -61,7 +61,14 @@ import { ownerOnly, sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import type { UndoableNeed } from './queue-undoable.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import { BUSY_GAP_MS, BUSY_SAID_AFTER_MS, RESUME_SHARE, WAITING_CHECKS_LIMIT, type Waiting } from './github-busy.ts';
-import { TakenUnread, withTaken, type TakenSteps } from './step-taken.ts';
+import {
+  TakenUnread,
+  unreadPr,
+  waitingJobCards,
+  withTaken,
+  type TakenSteps,
+  type WaitingJobCard,
+} from './step-taken.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -234,9 +241,14 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
+    jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `The queues start nothing since ${since} because GitHub is busy: ${n} checks wait for a runner on GitHub, the oldest in a run from ${oldest}. The queues start again by themselves once fewer checks wait; if the number does not fall, look at the runners on GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} has more than ${n} open PRs and the list was cut: nothing starts there until fewer are open`,
+    takenFilesCut: (step: string, pr: number) =>
+      `${step} may already be in PR #${pr}, which changes more files than GitHub lists: it waits until that PR merges or closes`,
     takenUnread: (repo: string, e: unknown) =>
       `the open PRs and claims of ${repo} cannot be read: ${
         e instanceof TakenUnread && e.timedOut
@@ -337,9 +349,14 @@ const WORDS = {
     claimedWait: (step: string, by: string | undefined) =>
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
+    jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
       `Le code non avviano nulla da ${since} perché GitHub è occupato: ${n} controlli aspettano un runner su GitHub, il più vecchio in un'esecuzione da ${oldest}. Le code ripartono da sole quando i controlli in attesa calano; se il numero non scende, guarda i runner su GitHub.`,
+    takenCut: (repo: string, n: number) =>
+      `${repo} ha più di ${n} PR aperte e l'elenco è tagliato: lì non parte nulla finché non sono meno`,
+    takenFilesCut: (step: string, pr: number) =>
+      `${step} potrebbe essere già nella PR #${pr}, che cambia più file di quanti GitHub ne elenca: aspetta che quella PR sia unita o chiusa`,
     takenUnread: (repo: string, e: unknown) =>
       `le PR aperte e le rivendicazioni di ${repo} non si leggono: ${
         e instanceof TakenUnread && e.timedOut
@@ -1757,6 +1774,7 @@ export class QueueSupervisor {
             .map((r) => [r, this.deps.openPrs!(r)]),
         )
       : undefined;
+    let cards = this.jobCards(ctx.now);
     const pick = (from: readonly WorkGraphNode[]) =>
       nextInQueue(queue, from, {
         batches,
@@ -1766,6 +1784,7 @@ export class QueueSupervisor {
         ...(openPrs ? { openPrs } : {}),
         ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
         now: ctx.now,
+        cards,
       });
     let next = pick(nodes);
     // F-260-T01: a step could start, and too many checks wait on GitHub: only a verify step that ends in a records-only
@@ -1781,7 +1800,9 @@ export class QueueSupervisor {
       next = pick(nodes);
     }
     // B-516-T01: the graph may miss the picked step's open PR or claim: GitHub is asked before it starts, and a step held
-    // there gives way to the next. Unread is unknown ownership: nothing starts.
+    // there gives way to the next. Unread is unknown ownership: nothing starts. B-516-T06: a step that a cut file list
+    // leaves uncertain gives way too; its reason shows when nothing else can start.
+    let uncertain: string | null = null;
     if (this.deps.taken) {
       const taken = new Map<string, TakenSteps>();
       const asked = new Set<string>();
@@ -1794,11 +1815,22 @@ export class QueueSupervisor {
         } catch (e) {
           st.waiting = next.waiting;
           st.causes = ['other'];
-          return void (st.wait = this.words.takenUnread(repo, e));
+          return void (st.wait =
+            e instanceof TakenUnread && e.cut ? this.words.takenCut(repo, e.cut) : this.words.takenUnread(repo, e));
+        }
+        const unread = unreadPr(step, taken.get(repo)!);
+        if (unread) {
+          uncertain ??= this.words.takenFilesCut(step, unread);
+          batches.set(
+            queue,
+            batches.get(queue)!.filter((c) => c !== step),
+          );
         }
         asked.add(step);
         live = live.map((n) => (n.id === step ? withTaken(n, taken.get(repo)!) : n));
+        // A job may have ended meanwhile: its lock is gone and its Open PR card holds the step (locks first, then cards).
         running = this.locks();
+        cards = this.jobCards(ctx.now);
         next = pick(live);
       }
     }
@@ -1809,6 +1841,7 @@ export class QueueSupervisor {
       return void (st.wait = this.words.githubBusy(busyGithub.count));
     }
     st.waiting = next.waiting;
+    if (uncertain && !next.step) waits.push(uncertain);
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
@@ -1890,6 +1923,10 @@ export class QueueSupervisor {
       } else if (s.kind === 'claim') {
         waits.push(w.claimedWait(s.step, s.by));
         causes.add('claimed');
+      } else if (s.kind === 'card') {
+        waits.push(w.jobCardWait(s.step, s.card!.job));
+        causes.add('card');
+        st.approval ??= s.card!.approval;
       } else {
         waits.push(w.notReadyWait(s.step));
         causes.add('not-ready');
@@ -1916,6 +1953,12 @@ export class QueueSupervisor {
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
     return describeFailure(cause, job.runner, resetAt);
+  }
+
+  /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
+  private jobCards(now: Date): Map<string, WaitingJobCard> {
+    const kept = this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'approvals'").get();
+    return kept ? waitingJobCards(this.deps.db, now) : new Map();
   }
 
   /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */

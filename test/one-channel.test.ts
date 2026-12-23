@@ -12,6 +12,7 @@ import { clearDrain, drainUpdating, requestDrain } from '../src/eva-jobs.ts';
 import { KajiLink, sanitizeRelay, signedHeaders, type RegistryPort } from '../src/kaji-link.ts';
 import { TelegramApi, TelegramChannel, decisionText } from '../src/telegram.ts';
 import type { StoreApi } from '../src/runtime.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => boolean | Promise<boolean>, ms = 10000) {
   const end = Date.now() + ms;
@@ -502,7 +503,7 @@ test(
     const b = new Runtime(join(homeB, 'nerv.sqlite'), undefined, homeB);
     try {
       await b.ready();
-      assert.equal(await b.kaji.add(records), 3);
+      assert.equal(await enrolBases(b, records), 3);
       const lb = new KajiLink({
         baseId: 'NERV-02',
         key: B.privateKey,
@@ -667,7 +668,7 @@ test(
     const b = new Runtime(join(homeB, 'nerv.sqlite'), undefined, homeB);
     try {
       await b.ready();
-      assert.equal(await b.kaji.add(records), 3);
+      assert.equal(await enrolBases(b, records), 3);
       const lb = new KajiLink({
         baseId: 'NERV-02',
         key: B.privateKey,

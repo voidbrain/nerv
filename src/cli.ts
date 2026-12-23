@@ -2,6 +2,7 @@
 import { readModelLists } from './model-discovery.ts';
 import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { databaseInUse } from './database-in-use.ts';
 import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
@@ -1455,7 +1456,8 @@ try {
     }
   }
 } catch (e) {
-  console.error(e instanceof Error ? e.message : 'Command failed.');
+  const said = databaseInUse(e, dataHome());
+  console.error(said instanceof Error ? said.message : 'Command failed.');
   process.exitCode = 1;
 } finally {
   if (!running) store?.close();

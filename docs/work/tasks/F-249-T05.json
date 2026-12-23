@@ -62,7 +62,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2497,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]

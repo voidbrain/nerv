@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { makeServer } from '../src/server.ts';
 import { createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { KajiLink } from '../src/kaji-link.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => Promise<boolean> | boolean, ms = 8000) {
@@ -71,8 +72,8 @@ test(
     try {
       await a.ready();
       await b.ready();
-      assert.equal(await a.kaji.add(records), 2);
-      assert.equal(await b.kaji.add(records), 2);
+      assert.equal(await enrolBases(a, records), 2);
+      assert.equal(await enrolBases(b, records), 2);
       a.setBaseKey(A.publicKey);
       b.setBaseKey(B.publicKey);
       const originA = 'https://nerv-01.example.ts.net';

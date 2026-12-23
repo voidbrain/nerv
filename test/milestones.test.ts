@@ -13,6 +13,7 @@ import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody }
 import { KajiLink, type RegistryPort } from '../src/kaji-link.ts';
 import { recordHealth, recordPromotion, recordedMilestones } from '../src/milestones.ts';
 import { chronicleDays, composeChronicle, gatherMilestones } from '../src/chronicle.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(what: string, check: () => Promise<boolean> | boolean, ms = 10000) {
   const end = Date.now() + ms;
@@ -152,7 +153,7 @@ test(
     };
     try {
       await a.ready();
-      assert.equal(await a.kaji.add(records), 2);
+      assert.equal(await enrolBases(a, records), 2);
       // Tabgha is not listening yet: three missed heartbeats fill the online window.
       for (let i = 0; i < 3; i++) await link.heartbeat();
       await until('the outage to be recorded', () => read().some(([k]) => k === 'base.down'));

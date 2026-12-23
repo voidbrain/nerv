@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-566-T01",
+  "parent": "B-566",
+  "title": "README names the pages, coding queues, lander, printing and update command that are on main",
+  "goal": "README names the pages, coding queues, lander, printing and update command that are on main",
+  "status": "implemented",
+  "acceptance": [
+    "README names every page in web/src/app.ts and each capability above, says which printer commands are not yet confirmed on a real print, and stays under 200 lines; every link this change adds or edits resolves; no changed file names a roadmap check.",
+    "2026-12-23, implemented: pages checked against web/src/app.ts and web/src/dashboard/shell.ts; queues, lander, LAN print and web push against the closed steps F-185-T04, F-185-T34, F-191-T07, F-087-T08 and F-130-T04; printer status, pause and resume are implemented, not confirmed on a real print (F-087-T11, F-087-T16), and the README says so. AGENTS.md: one word (roadmap to queue, which check:fast runs), a wording fix.",
+    "2026-12-23, review of ebcf2cda: the README also names the step limit, the 12-hour default (B-447-T05) and the landing that starts by itself for a queue at its open-PR limit (B-441-T12)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "README.md",
+    "docs/INSTALL.md",
+    "docs/README.md",
+    "docs/design/owner-jobs-case-study-2026-11-14.md",
+    "docs/verification.md",
+    "docs/work/records/B-566.json",
+    "docs/work/records/B-566.md",
+    "docs/work/tasks/B-566-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed: review and landing remain. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.25
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2473,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
