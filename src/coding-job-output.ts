@@ -36,6 +36,8 @@ export interface CodingJobSummary {
   pr?: number;
   /** F-216-T06: known from the history only, so it cannot be asked for changes (F-216-T11 brings that). */
   past?: true;
+  /** F-216-T08: what NERV did with the work a failed run left; only the job's page has it. */
+  leftover?: string;
 }
 
 /**

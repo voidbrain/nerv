@@ -404,12 +404,18 @@ export class CodingJobs {
     return { jobId, runId, state: 'running' };
   }
 
-  /** F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. */
-  stop(jobId: string): { jobId: string; stopping: string[] } {
+  /**
+   * F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. With `runId` only
+   * that run (F-216-T10): the page of an ended run must not stop the job's next one, and a first run has its job's id.
+   */
+  stop(jobId: string, runId?: string): { jobId: string; stopping: string[] } {
     const running = [...this.recent.values()].filter(
-      (r) => r.summary.state === 'running' && (r.summary.jobId === jobId || r.summary.worktreeJob === jobId),
+      (r) =>
+        r.summary.state === 'running' &&
+        (r.summary.jobId === jobId || r.summary.worktreeJob === jobId) &&
+        (!runId || r.summary.jobId === runId),
     );
-    if (!running.length) throw new Error(`Coding job ${jobId} is not running.`);
+    if (!running.length) throw new Error(`Coding job ${runId ?? jobId} is not running.`);
     for (const r of running) this.controllers.get(r.summary.jobId)?.abort();
     return { jobId, stopping: running.map((r) => r.summary.jobId) };
   }

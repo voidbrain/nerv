@@ -36,6 +36,7 @@ const WORDS = {
     lane: 'lane',
     none: 'none',
     noPr: 'NERV opened none',
+    notPushed: 'nothing pushed',
     unknown: 'not known',
     notKept: 'not kept',
   },
@@ -68,6 +69,7 @@ const WORDS = {
     lane: 'corsia',
     none: 'nessuna',
     noPr: 'NERV non ne ha aperte',
+    notPushed: 'niente inviato',
     unknown: 'non noto',
     notKept: 'non salvato',
   },
@@ -114,7 +116,7 @@ export function jobFacts(
 
   const pr: JobFact =
     run.pr === undefined
-      ? { label: 'PR', value: w.none, detail: w.noPr }
+      ? { label: 'PR', value: w.none, detail: run.pushed === false ? w.notPushed : w.noPr }
       : {
           label: 'PR',
           value: prWords(run, language).replace(',', ''),

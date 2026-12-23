@@ -98,7 +98,7 @@ const AGAIN_MS = 3000;
       }
       <ng-content select="[panel-pr]" />
       @if (j.state === 'running' && !j.external) {
-        <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob })">{{ t().cjStop }}</bx-button>
+        <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob, runId: j.jobId })">{{ t().cjStop }}</bx-button>
       }
       <!-- An agent outside NERV's runner is listed only: no output, stop or follow-up of its own. -->
       @if (!j.external && !result()) {
@@ -152,6 +152,9 @@ const AGAIN_MS = 3000;
             />
           </ng-template>
           <ng-template bxTabPanel="pr">
+            @if (j.leftover) {
+              <p class="meta" data-testid="cj-leftover">{{ j.leftover }}</p>
+            }
             @if (view(); as v) {
               <div data-testid="cj-view">
                 <p class="pr" data-testid="cj-pr">

@@ -30,7 +30,7 @@ const EVERY_MS = 10_000;
           @if (r.result !== 'running') {
             <section class="came" [attr.data-tone]="result()!.tone" [attr.aria-label]="t().jgResult" data-testid="jg-came">
               @if (r.detail) {
-                <p class="detail">{{ r.detail }}</p>
+                <p class="detail">{{ r.detail }}{{ notPushed() ? ' ' + t().jgNotPushed : '' }}</p>
               }
               @if (r.interrupted) {
                 <p>{{ t().jgInterrupted }}</p>
@@ -146,6 +146,12 @@ export class JobPage {
   protected readonly pr = computed(() => {
     const run = this.run();
     return run ? prWords(run, this.language.lang()) : '';
+  });
+
+  /** A failed job's branch never left this machine, as far as NERV knows. */
+  protected readonly notPushed = computed(() => {
+    const run = this.run();
+    return run?.result === 'failed' && run.pr === undefined && run.pushed === false;
   });
 
   constructor() {
