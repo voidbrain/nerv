@@ -8,10 +8,12 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"future coding page: can have code styles, suggestions, etc? can work on folders? can have tree view?\"; chose the full editor (\"2 but we can start with 1\": tree + viewer first); \"tree view -> i mean git graph view\" (a VS Code-style commit graph), \"but if you understand the folder tree, that is fine too\"",
     "bricks:F-006-T12 draws each project's commits (all local branches and worktrees, the remote's main) with branch chips; a commit opens its changed files and diffs in the code view; open PRs and running coding jobs are marked on their branch",
+    "The changed files of a commit are F-174-T32's list for that commit and its parent, and a file opens in the view of F-216-T04's Changes tab: neither is built a second time here",
     "Tests across the page and the API committed failing first; Italian and English; STYLE-GUIDE tokens only; axe clean; phone width"
   ],
   "dependsOn": [
     "F-174-T07",
+    "F-174-T32",
     "bricks:F-006-T12"
   ],
   "resources": [
@@ -40,7 +42,7 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
+    "reviewed": "2026-12-23",
     "agentHours": 2,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2,
