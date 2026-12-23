@@ -615,7 +615,7 @@ function storedFlag(key: string): boolean {
       --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
       --rv-gap-least: var(--rv-gap-room);
     }
-    /* What a batch waits on, and through which batch, has two lines on its card; longer is cut, whole on hover. */
+    /* What a batch waits on, and through which batch, has two lines on its card; waitsNote counts what they do not hold. */
     .rv-river.rv-lines-on ::ng-deep :is([data-zone='queued'], [data-zone='future']) .bx-bb-note-text {
       display: -webkit-box;
       -webkit-box-orient: vertical;

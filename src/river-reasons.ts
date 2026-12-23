@@ -217,7 +217,7 @@ export function waitsNote(
       const batches = those.slice(0, n).map(label).join(', ') + more(those.length - n + (own ? rest : 0));
       return by === null ? batches : fill(words.rvNoteThrough, { batches, through: label(by) });
     });
-    return fill(words.rvNoteWaits, { batches: said.join('; ') + (own ? '' : more(rest)) });
+    return fill(words.rvNoteWaits, { batches: said.join('; ') + (own || !rest ? '' : `;${more(rest)}`) });
   };
   let note = say(parts.map(([, those]) => those.length));
   if (!through) return note;
