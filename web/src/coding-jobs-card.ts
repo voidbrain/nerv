@@ -9,6 +9,7 @@ import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { SW_BYPASS, Session } from './session.ts';
 import { PrButtons } from './pr-buttons.ts';
+import { TerminalOpener } from './terminal-opener.ts';
 import { Panel } from './ui.ts';
 
 /** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
@@ -64,6 +65,12 @@ const LIST_EVERY_MS = 10_000;
                 </button>
               }
             </div>
+            <!-- Its worktree is one of the terminals' folders until it is cleaned up. -->
+            @if (opener.folders().has(folderOf(j))) {
+              <div class="actions">
+                <button type="button" data-testid="cj-terminal" (click)="opener.asked.set(folderOf(j))">{{ t().cjTerminal }}<span class="sr-only"> · {{ j.stepId ?? j.jobId }}</span></button>
+              </div>
+            }
             @if (open() === j.jobId && !j.external) {
               <pre
                 class="out"
@@ -306,6 +313,7 @@ export class CodingJobsCard {
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
   protected readonly offersJobActions = offersJobActions;
+  protected readonly opener = inject(TerminalOpener);
 
   constructor() {
     // F-250-T01: the open job is what the chat with Misato is about.
@@ -320,6 +328,10 @@ export class CodingJobsCard {
       clearInterval(timer);
       this.stream?.abort();
     });
+  }
+
+  protected folderOf(job: CodingJobSummary): string {
+    return `${job.repoId}/job-${job.worktreeJob}`;
   }
 
   protected stateWord(state: CodingJobSummary['state']): string {
@@ -412,6 +424,7 @@ export class CodingJobsCard {
     try {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
       this.jobs.set(r.jobs);
+      this.opener.jobs.set(r.jobs.map((j) => j.jobId + j.state).join());
     } catch {
       /* The list keeps its last value; the next read retries. */
     }

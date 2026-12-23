@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-174-T64",
+  "parent": "F-174",
+  "title": "Notice when a new agent version moves its shared service",
+  "goal": "The guard of the terminals keeps closing the right places after an update of an agent",
+  "status": "planned",
+  "acceptance": [
+    "The guard of F-174-T29 names the places of the shared services that Claude Code, Codex, OpenCode and agy had when they were read on 2026-12-23. When an installed program has another version, a check looks for the known names in it and starts nothing",
+    "A name that is gone is said on the Coding page beside that agent's button, in English and Italian; the other terminals go on",
+    "Tests with stand-in programs, failing first; no real agent is started"
+  ],
+  "dependsOn": [
+    "F-174-T12"
+  ],
+  "resources": [
+    "src/terminal-*.ts",
+    "src/terminals.ts",
+    "web/src/terminals-panel.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/tasks/F-174-T64.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

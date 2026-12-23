@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import {
   BxBadge,
   BxButton,
@@ -16,6 +16,7 @@ import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { freeCell, placed } from '../../src/terminal-windows.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { TerminalOpener } from './terminal-opener.ts';
 import { TerminalWindow } from './terminal-window.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
@@ -273,10 +274,23 @@ export class TerminalsPanel {
   private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    const opener = inject(TerminalOpener);
     effect(() => {
-      if (this.session.token()) void this.load();
+      opener.jobs();
+      if (this.session.token()) untracked(() => void this.load());
+    });
+    effect(() => {
+      const off = this.on() === null || this.busy() || this.full();
+      opener.folders.set(new Set(off ? [] : this.list()?.folders.map((f) => f.id)));
+    });
+    effect(() => {
+      const folder = opener.asked();
+      if (!folder) return;
+      opener.asked.set('');
+      untracked(() => void this.open(folder));
     });
     inject(DestroyRef).onDestroy(() => {
+      opener.folders.set(new Set());
       if (this.saving) void this.save();
     });
   }
