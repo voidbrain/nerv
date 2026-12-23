@@ -67,7 +67,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'Europe/Rome',
             '90',
           ]);
-          assert.match(await evaluate(`${panel}.querySelector('[data-testid="st-sync"]').textContent`), /Sync Ratio.*80%/);
+          assert.match(
+            await evaluate(`${panel}.querySelector('[data-testid="st-sync"]').textContent`),
+            /Sync Ratio.*80%/,
+          );
           const type = (/** @type {string} */ name, /** @type {string} */ value) =>
             evaluate(
               `(() => { const f = ${field(name)}; f.value = '${value}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
@@ -76,7 +79,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await type('timeZone', 'Europe/Nowhere');
           await type('channelFreshSeconds', '120');
           await apply();
-          await until(`${panel}.querySelector('[data-testid="st-status"]').textContent.includes('Europe/Nowhere')`, 5000);
+          await until(
+            `${panel}.querySelector('[data-testid="st-status"]').textContent.includes('Europe/Nowhere')`,
+            5000,
+          );
           assert.deepEqual([saved, schedule.channelFreshSeconds], [null, 90], 'nothing is saved');
           await type('timeZone', 'Europe/Lisbon');
           // Turn the brief off and Apply: the policy keeps its schedule and the brief is saved as "off".

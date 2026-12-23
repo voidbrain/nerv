@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Settings on /full: Telegram freshness and the time zone can be changed",
   "goal": "Two settings of the old page are back",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "Telegram fresh for (channelFreshSeconds, 30 to 3600 s) and the time zone are fields of Settings, saved by the same Apply through PUT /api/settings/schedule; a refused value is said beside them and nothing is saved",
