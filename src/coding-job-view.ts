@@ -144,9 +144,8 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   // commit, so the card's diff and the head it approves are the same commit.
   const head = gitOut(worktreePath, ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`]).trim();
   const range = `${baseBranch}...${head}`;
-  const { text: diff, hidden } = redactDiff(
-    cut(gitOut(worktreePath, ['diff', '--no-color', '--no-ext-diff', range]), MAX_DIFF, 'diff'),
-  );
+  // Every hidden value counts, also one past the cut: the page shows each file's own texts (F-216-T04).
+  const { text, hidden } = redactDiff(gitOut(worktreePath, ['diff', '--no-color', '--no-ext-diff', range]));
   const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
   const docs = changedFiles
     .filter((p) => p.toLowerCase().endsWith('.md') && insideWorktree(worktreePath, p))
@@ -175,7 +174,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
       })),
       ...(pr?.comments ?? []).map((c) => ({ author: c.author?.login ?? '', body: redactOutput(c.body ?? '') })),
     ],
-    diff,
+    diff: cut(text, MAX_DIFF, 'diff'),
     hidden,
     changedFiles: changedFiles.map(redactOutput),
     docs,

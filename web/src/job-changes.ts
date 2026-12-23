@@ -32,7 +32,7 @@ interface Shown {
     } @else if (changes(); as c) {
       @if (c.files.length) {
         <p class="sum" data-testid="jc-sum">
-          {{ c.files.length === 1 ? t().jcFile : t().jcFiles.replace('{n}', '' + c.files.length) }} · <span class="plus">+{{ sum().added }}</span> <span class="minus">−{{ sum().removed }}</span>
+          {{ c.files.length === 1 ? t().jcFile : t().jcFiles.replace('{n}', '' + c.files.length) }} · <span class="plus">+{{ sum().added }}</span>&ngsp;<span class="minus">−{{ sum().removed }}</span>
           @if (hidden()) {
             · <span data-testid="cj-hidden">{{ hidden() }}</span>
           }
@@ -92,12 +92,12 @@ interface Shown {
     }
     @for (d of docs(); track $index) {
       <section class="doc" [attr.aria-label]="d.path">
-        <h4>{{ d.path }}</h4>
+        <p class="name">{{ d.path }}</p>
         <div [innerHTML]="d.html"></div>
       </section>
     }
     @if (tree().length) {
-      <h4>{{ t().jcFolder }}</h4>
+      <p class="name">{{ t().jcFolder }}</p>
       <bx-file-tree [label]="t().jcFolder" [entries]="tree()" />
     }
   `,
@@ -107,13 +107,14 @@ interface Shown {
       --bx-code-fg: var(--text);
       --bx-code-muted: var(--muted);
       --bx-code-cursor: var(--accent);
-      --bx-code-keyword: var(--accent);
-      --bx-code-string: var(--ok);
-      --bx-code-type: var(--blue);
-      --bx-code-number: var(--warn);
-      --bx-code-comment: var(--muted);
-      --bx-code-added: color-mix(in srgb, var(--ok) 34%, transparent);
-      --bx-code-removed: color-mix(in srgb, var(--danger) 38%, transparent);
+      /* The strongest tints on which every code colour stays readable (4.5:1) in each theme, mode and accent. */
+      --bx-code-keyword: color-mix(in srgb, var(--accent) 60%, var(--text));
+      --bx-code-string: color-mix(in srgb, var(--ok) 60%, var(--text));
+      --bx-code-type: color-mix(in srgb, var(--blue) 60%, var(--text));
+      --bx-code-number: color-mix(in srgb, var(--warn) 60%, var(--text));
+      --bx-code-comment: color-mix(in srgb, var(--muted) 60%, var(--text));
+      --bx-code-added: color-mix(in srgb, var(--ok) 15%, transparent);
+      --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
       --bx-focus: var(--accent);
       display: block;
       min-width: 0;
@@ -190,7 +191,7 @@ interface Shown {
       border-block-end: 0;
       border-radius: 0;
     }
-    h4 {
+    .name {
       margin: 12px 0 4px;
       font-size: 13px;
       font-weight: 600;
@@ -203,6 +204,7 @@ interface Shown {
       font-size: 13px;
       color: var(--text);
       margin: 0 0 4px;
+      letter-spacing: normal;
     }
     .doc ::ng-deep a {
       color: var(--accent);
