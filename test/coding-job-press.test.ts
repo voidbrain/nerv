@@ -12,7 +12,9 @@ import type { CodingJobs } from '../src/coding-job-runner.ts';
 import { databasePath } from '../src/config.ts';
 import { clearDrain, EvaLockedError, requestDrain } from '../src/eva-jobs.ts';
 import { builtinTools } from '../src/executors.ts';
+import { ApiCreditSpend } from '../src/claude-sdk-runner.ts';
 import { communicationGraph } from '../src/rpc.ts';
+import { localDay } from '../src/chronicle.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -46,6 +48,7 @@ function storeWith(t: TestContext) {
     followUp: job('followUp'),
     startedWith: (run: string) =>
       run === 'failed-1' ? { repoId: 'alpha', agent: 'claude', prompt: 'First words.' } : undefined,
+    refusal: () => undefined,
     list: () => [],
   } as unknown as CodingJobs;
   const cards = () => store.db.prepare('SELECT count(*) AS n FROM approval_deliveries').get() as { n: number };
@@ -131,6 +134,20 @@ it('the existing refusals hold, in words the page can show', posix, async (t) =>
     /not in codingRepos/,
   );
   assert.equal((await press()).started, 'job-1', 'and then it starts');
+});
+
+it('the daily API-credit limit refuses in the form, before anything starts', posix, async (t) => {
+  const home = homeWith(t, [{ id: 'alpha', localPath: '/nowhere/alpha', defaultBranch: 'main' }]);
+  const store = new Store(databasePath(home), undefined, { home });
+  t.after(() => store.close());
+  const spend = new ApiCreditSpend(store.db);
+  spend.settle(spend.reserve(localDay(new Date().toISOString(), 'Europe/Rome'), 5), 5);
+  const start = { repoId: 'alpha', agent: 'claude-sdk' as const, task: 'x' };
+  const full = await store.pressJob({ press: randomUUID(), from: 'dashboard', start });
+  assert.equal(full.started, undefined);
+  assert.match(full.failure!.en.reason, /limit for API credit today/);
+  assert.match(full.failure!.it.reason, /limite di credito API di oggi/);
+  assert.deepEqual(store.codingJobs!.list(), []);
 });
 
 it('what Misato, a queue or another base proposes still makes a card, and no tool is a press', posix, async (t) => {
