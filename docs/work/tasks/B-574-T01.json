@@ -3,14 +3,19 @@
   "id": "B-574-T01",
   "parent": "B-574",
   "title": "The Store closes its file, and the message says what to do in English and Italian (failing tests first)",
-  "goal": "The Store closes its file, and the message says what to do in English and Italian (failing tests first)",
-  "status": "planned",
+  "goal": "The owner reads what holds the database and what to do, and a failed open leaves no open file",
+  "status": "implemented",
   "acceptance": [
-    "The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language"
+    "The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language",
+    "2026-12-23: on an existing database the lock does not fail at the switch to WAL but at the first write after it, so any failure while the Store opens closes the file. The message is said by the nerv command and in the service's start error, in the owner's language, and keeps '(database is locked)' at its end. Failing tests first: test/store-open-busy.test.ts"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/store.ts",
+    "src/database-in-use.ts",
+    "src/cli.ts",
+    "src/nervous-process.ts",
+    "test/store-open-busy.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
