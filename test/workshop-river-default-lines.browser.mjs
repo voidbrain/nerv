@@ -1,8 +1,9 @@
 // @ts-check
 // F-238-T08 (owner 2026-12-22: the approved return-lines drawing has no grey lines): on a fresh device the River draws
-// no dependency and no order line, except those of the card picked, focused or under the pointer; the toolbar's
-// dependency-lines switch, off there, draws them all, and the choice stays after a reload. The Graph keeps its own
-// default (on).
+// no dependency line, except those of the card picked, focused or under the pointer; the toolbar's dependency-lines
+// switch, off there, draws them all, and the choice stays after a reload. The Graph keeps its own default (on).
+// Changed with F-238-T11: the line from a batch to the next of its queue is always drawn (🧱 Bricks B-105-T01: the
+// drawing the owner approved that day), so it is the one kind there at rest.
 // Italian and English. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +47,7 @@ const owner = (n, on = []) =>
   });
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`the River opens with no line but those of the card looked at (${language})`, { timeout: 180000 }, async () => {
+  test(`the River opens with only its follow lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-river-default-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-river-default-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -104,13 +105,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await river();
         assert.equal(await evaluate(`${deps}.disabled`), false, 'the switch works on the River');
         assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'false', 'the switch shows them off');
-        assert.equal(await evaluate(kinds), '[]', 'no line on the page');
+        assert.equal(await evaluate(kinds), '["queue"]', 'only the lines from batch to batch');
         // The focus on a card draws its own lines, and only those.
         const card = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]')`;
         await evaluate(`${card}.querySelector('button').focus()`);
-        await until(`${kinds} !== '[]'`, 15000);
+        await until(`${kinds} === '["needs","queue"]'`, 15000);
         const ends = await evaluate(
-          `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].map((g) => g.dataset.line)`,
+          `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line[data-edge-kind="needs"]')].map((g) => g.dataset.line)`,
         );
         assert.ok(
           ends.every((/** @type {string} */ l) => l.split('->').includes('q1-b1')),
@@ -120,9 +121,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(
           `[...document.querySelectorAll('[data-testid="wg-river"] [data-pool-step]')].find((c) => /T8[12456]$/.test(c.dataset.poolStep)).focus()`,
         );
-        await until(`${kinds} === '["needs"]'`, 15000);
+        await until(`${kinds} === '["needs","queue"]'`, 15000);
         await evaluate(`document.activeElement.blur()`);
-        await until(`${kinds} === '[]'`, 15000);
+        await until(`${kinds} === '["queue"]'`, 15000);
         await evaluate(`${deps}.click()`);
         await until(`${kinds} === '["needs","queue"]'`, 15000);
         await page('Page.reload');

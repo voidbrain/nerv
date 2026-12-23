@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-268-T03",
+  "parent": "F-268",
+  "title": "Failing tests first, then the owner's saved queue setting is the approval",
+  "goal": "Saving a queue on the signed-in page approves that queue through the gate, with who, when, agent, model and limits in the Ledger",
+  "status": "planned",
+  "acceptance": [
+    "The setting and its approval are written in one transaction; the approval names the queue, runner, model, limits, the base and the kind of session; only a changed queue is approved, never the whole saved page, and an old page or a page that restores its own stored settings approves nothing",
+    "Refused, each with a test: a chat message, a model's tool call, an MCP call, a Kaji peer, a read-only client, the admin token, a body that names its own source, and a settings row changed with no approval",
+    "A queue saved before this change starts after one Save by the owner; a restored copy or a new main base also waits for one Save",
+    "Each new or changed permission sends one plain message that names the queue, agent and model; it asks nothing"
+  ],
+  "dependsOn": [
+    "F-268-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

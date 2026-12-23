@@ -93,6 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('nerv-workshop-chat button')}`, 10000);
           // A card selected first: its id is the chat's context.

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-570",
+  "kind": "bug",
+  "title": "Two River browser tests fail on a busy Mac: the tests' own timing",
+  "priority": "P3",
+  "opened": "2026-12-23",
+  "reviewed": "2026-12-23"
+}
