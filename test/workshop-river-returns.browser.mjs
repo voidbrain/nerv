@@ -205,20 +205,20 @@ const SENT = {
   en: {
     fixing: '↩ fixing 🧱 #65',
     fixed: '#65 fixed in Q-03·1',
-    nobody: '#58 sent back · nobody on it',
+    nobody: '#58 sent back · not in a queue',
     outside: '#59 being fixed outside the queues',
   },
   it: {
     fixing: '↩ sistema 🧱 #65',
     fixed: '#65 si sistema in Q-03·1',
-    nobody: '#58 da rifare · nessuno ci lavora',
+    nobody: '#58 da rifare · in nessuna coda',
     outside: '#59 si sistema fuori dalle code',
   },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `a PR sent back points at the batch that has its step, or nobody (${language})`,
+    `a PR sent back points at the batch that has its step, or says that no queue has it (${language})`,
     { timeout: 180000 },
     async () => {
       const w = SENT[language];
