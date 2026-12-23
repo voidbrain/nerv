@@ -164,9 +164,9 @@ export class Session {
   /**
    * An authenticated JSON call. Throws a RequestError with the status and the server's message. B-436-T06: a read (a
    * call without a method) that meets the service's full queue waits and is asked again until it is answered; a write
-   * is never repeated here.
+   * is never repeated here. B-600: a hidden page asks again only while `needed` says that something else waits for it.
    */
-  async request(path: string, init: RequestInit = {}): Promise<unknown> {
+  async request(path: string, init: RequestInit = {}, needed?: () => boolean): Promise<unknown> {
     if (init.method === 'GET') return this.send(path, init);
     if (init.method) {
       this.writes++;
@@ -180,7 +180,7 @@ export class Session {
       // Signed out meanwhile: this read belongs to the sign-in that ended.
       if (!(e instanceof RequestError) || !e.waits || reads !== this.waitingReads) throw e;
       if (!reads.has(path)) {
-        const read = this.readWhenFree(path, init, e).finally(() => {
+        const read = this.readWhenFree(path, init, e, needed).finally(() => {
           reads.delete(path);
           if (reads === this.waitingReads) this.sayWaiting();
         });
@@ -208,10 +208,16 @@ export class Session {
   }
 
   /**
-   * Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. B-436-T07:
-   * a service that still does not answer in time after MAX_LATE_READS more reads is said to the page instead.
+   * Asks again after 1 s, doubling up to 15 s, while the page is shown or the read is `needed` (B-600), and for as long
+   * as this sign-in lasts. B-436-T07: a service that still does not answer in time after MAX_LATE_READS more reads is
+   * said to the page instead.
    */
-  private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
+  private async readWhenFree(
+    path: string,
+    init: RequestInit,
+    refused: RequestError,
+    needed?: () => boolean,
+  ): Promise<unknown> {
     const reads = this.waitingReads;
     const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, spread(ms))));
     let late = 0;
@@ -219,7 +225,7 @@ export class Session {
       // The caller marks this read as waiting before the first pause starts.
       await Promise.resolve();
       await pause(ms);
-      await this.deps.shown?.();
+      if (!needed?.()) await this.deps.shown?.();
       if (reads !== this.waitingReads) throw refused;
       try {
         // A time limit of the caller's was for the first try and has passed.

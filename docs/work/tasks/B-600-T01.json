@@ -4,10 +4,11 @@
   "parent": "B-600",
   "title": "Failing test first: an Apps page that a tab waits for keeps asking while it is hidden",
   "goal": "The waiting tab goes on to the app after NERV's own update, without a visit to the Apps page",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A browser test with an update running, a tap on Open and a NERV that answers 502 for a moment: the app's tab comes by itself; the test is committed first and fails",
-    "A hidden page that no tab waits for still asks nothing until it is shown (B-436-T06)"
+    "A hidden page that no tab waits for still asks nothing until it is shown (B-436-T06)",
+    "2026-12-23, implemented: both B-600 tests fail on the old code and pass with the fix. The code it changes comes with F-265-T05 (#2518), so its own PR opens once that has landed. Not checked: a real NERV update"
   ],
   "dependsOn": [
     "F-265-T05"

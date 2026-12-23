@@ -269,7 +269,8 @@ export class AppsPage {
     this.reading ??= (async () => {
       const began = performance.now();
       try {
-        this.answer.set((await this.session.request('apps')) as AppsAnswer);
+        // A tab that waits for an app hides this page: its reads go on all the same (B-600).
+        this.answer.set((await this.session.request('apps', {}, () => this.pending().size > 0)) as AppsAnswer);
         this.failure.set('');
         this.tell(began);
         this.sayUpdates(began);
