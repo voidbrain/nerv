@@ -150,12 +150,16 @@ export function jobRows(
 }
 
 /** "9 min", "1 h 5 min"; under a minute "40 s". */
-function span(ms: number): string {
+export function span(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   if (minutes < 1) return `${Math.max(0, Math.floor(ms / 1000))} s`;
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
+
+/** "96k tokens". */
+export const tokenCount = (n: number, language: DateLanguage): string =>
+  `${n < 1000 ? n : `${Math.round(n / 1000)}k`} ${WORDS[language].tokens(n)}`;
 
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
@@ -175,7 +179,7 @@ export function jobLines(
         ? words.took(span(Date.parse(job.ended) - Date.parse(job.started)))
         : '';
   const used = job.spend?.tokens || job.tokensSoFar;
-  const count = used ? `${used < 1000 ? used : `${Math.round(used / 1000)}k`} ${words.tokens(used)}` : '';
+  const count = used ? tokenCount(used, language) : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
   const api = job.billing === 'api-credit';
   return {

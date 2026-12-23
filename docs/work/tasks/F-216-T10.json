@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "One coding job on a page of its own, /coding/jobs/<id>, its result on top",
   "goal": "Read what a job did, and link to it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: one job at full width with a link that cards, the River and Telegram can use",
     "Drawn in docs/design/F-216/job-page-1440.png, job-page-failed-1440.png and job-page-390.png: first the result (what it did or why it failed, PR and whether it merged, tests, files changed, time, cost and tokens, who started it), then the job panel of F-216-T03 and F-216-T04, the same part, wide",
@@ -13,14 +13,21 @@
     "To change from the drawing: on the phone the Cost tile breaks \"Subscription\" over two lines, so it says the tokens large and the subscription small",
     "The PR and what one can do follow the job's state, as F-216-T11 says; a merged job shows only the link to its PR",
     "2026-12-22 about 23:48, owner on the pictures: \"tokens in the subscription too\". The page says the same line as the panel (F-216-T03)",
-    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved as drawn in job-page-1440.png, job-page-failed-1440.png and job-page-390.png, without Delete work folder. Before it lands, a real screenshot beside the picture at 1440 and 390 px"
+    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved as drawn in job-page-1440.png, job-page-failed-1440.png and job-page-390.png, without Delete work folder. Before it lands, a real screenshot beside the picture at 1440 and 390 px",
+    "2026-12-23, built: /coding/jobs/<id> (web/src/job-page.ts, src/job-page.ts) reads its run from F-216-T08's history and shows the panel of F-216-T03 at full width. The job's name in the list on /coding leads to it. The badge has the result's one word with its icon, as the owner wanted for the list. The link back goes to /coding until F-216-T09 builds the list of all jobs",
+    "2026-12-23, different from the drawing: a job with no PR says \"NERV opened none\" and not \"nothing pushed\", which NERV does not know; on the phone the Cost tile says the tokens large and the subscription small. Try again and Ask for changes with their lines are F-216-T11, links in the reason of a failure F-216-T15"
   ],
   "dependsOn": [
     "F-216-T04",
     "F-216-T08"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "src/job-page.ts",
+    "test/job-page.browser.mjs",
+    "test/job-page.test.ts",
+    "web/src/job-page.ts",
+    "web/src/job-panel.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -34,10 +41,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed: the panel exists; the result block and the route are new. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2.5
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

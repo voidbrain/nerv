@@ -10,9 +10,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   BxBadge,
   BxButton,
+  BxIcon,
   BxTabPanel,
   BxTabs,
   BxTimeline,
@@ -29,6 +31,7 @@ import {
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
 import { projectName } from '../../src/running-agents.ts';
+import type { resultOf } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
@@ -66,12 +69,14 @@ const AGAIN_MS = 3000;
     JobChanges,
     BxBadge,
     BxButton,
+    BxIcon,
     BxTabs,
     BxTabPanel,
     BxTimeline,
     BxTimelineDetail,
     BxTimelineTicks,
     PrButtons,
+    RouterLink,
   ],
   template: `
     @let j = job();
@@ -80,14 +85,23 @@ const AGAIN_MS = 3000;
         @if (icon()) {
           <span aria-hidden="true">{{ icon() }}</span>
         }
-        {{ name() }}
+        @if (result() || j.external) {
+          {{ name() }}
+        } @else {
+          <a [routerLink]="['/coding/jobs', j.jobId]">{{ name() }}</a>
+        }
       </h3>
-      <bx-badge class="state" [attr.data-state]="j.state" [tone]="tone()">{{ stateWord() }}</bx-badge>
+      @if (result(); as r) {
+        <bx-badge class="state" [attr.data-state]="j.state" [tone]="r.tone"><bx-icon [name]="r.icon" /> {{ r.word }}</bx-badge>
+      } @else {
+        <bx-badge class="state" [attr.data-state]="j.state" [tone]="tone()">{{ stateWord() }}</bx-badge>
+      }
+      <ng-content select="[panel-pr]" />
       @if (j.state === 'running' && !j.external) {
         <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob })">{{ t().cjStop }}</bx-button>
       }
       <!-- An agent outside NERV's runner is listed only: no output, stop or follow-up of its own. -->
-      @if (!j.external) {
+      @if (!j.external && !result()) {
         <bx-button class="toggle" variant="ghost" size="sm" [expanded]="open()" [controls]="bodyId()" [ariaLabel]="(open() ? t().cjHide : t().cjShow) + ' · ' + name()" (pressed)="toggled.emit()">{{ open() ? t().cjHide : t().cjShow }}</bx-button>
       }
     </div>
@@ -106,6 +120,7 @@ const AGAIN_MS = 3000;
         @if (refused()) {
           <p class="meta" role="status" data-testid="cj-refused">{{ t().jpRefused }}</p>
         }
+        <ng-content />
         <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
         <bx-tabs [label]="name()" [tabs]="tabs()" [(selected)]="tab">
           <ng-template bxTabPanel="actions">
@@ -254,6 +269,11 @@ const AGAIN_MS = 3000;
       color: var(--text);
       overflow-wrap: anywhere;
     }
+    .title a {
+      color: inherit;
+      text-decoration-color: var(--muted);
+      text-underline-offset: 3px;
+    }
     .what {
       margin: 4px 0 0;
       font-size: 14px;
@@ -360,6 +380,8 @@ export class JobPanel {
   readonly open = input(false);
   /** The time the header counts to. */
   readonly now = input.required<number>();
+  /** What the job came to, on the job's own page (F-216-T10): the panel stays open there, with the page's own parts. */
+  readonly result = input<ReturnType<typeof resultOf> | null>(null);
   readonly toggled = output<void>();
 
   private readonly session = inject(Session);

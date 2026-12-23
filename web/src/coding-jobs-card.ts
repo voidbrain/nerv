@@ -1,9 +1,9 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { openedJobs } from '../../src/job-panel.ts';
-import { readRepoNames } from '../../src/workshop-cards.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
+import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
 import { Panel } from './ui.ts';
 
@@ -86,18 +86,11 @@ export class CodingJobsCard {
     }
   }
 
-  /** The project's icon comes from the live index, once per project; without it the name alone stands. */
+  /** Once per project. */
   private async readIcon(repo: string): Promise<void> {
     if (this.asked.has(repo)) return;
     this.asked.add(repo);
-    try {
-      const view = (await this.session.request(`live-index/graph?part=open&repo=${encodeURIComponent(repo)}`)) as {
-        graph?: { repos?: unknown };
-      };
-      const icon = readRepoNames(view.graph?.repos).find((r) => r.id === repo)?.emoji;
-      if (icon) this.icons.update((all) => new Map(all).set(repo, icon));
-    } catch {
-      /* No live index here. */
-    }
+    const icon = await readProjectIcon(this.session, repo);
+    if (icon) this.icons.update((all) => new Map(all).set(repo, icon));
   }
 }

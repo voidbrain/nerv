@@ -6,6 +6,7 @@ import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
+import { JobPage } from '../job-page.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -83,6 +84,7 @@ const ACCENT_KEY = {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
+    JobPage,
     LanguageControl,
     CommsPanel,
     AwayPanel,
@@ -263,7 +265,11 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <nerv-coding-jobs-card />
+        @if (codingJob) {
+          <nerv-job-page [jobId]="codingJob" />
+        } @else {
+          <nerv-coding-jobs-card />
+        }
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -565,6 +571,8 @@ export class DashboardShell {
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
+  /** F-216-T10: /coding/jobs/<id> shows that job alone. */
+  protected readonly codingJob = this.route.snapshot.paramMap.get('job');
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
