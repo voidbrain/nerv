@@ -8,7 +8,7 @@ import { createServer } from 'node:net';
 import { Store } from '../src/store.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { KajiLink, type RegistryPort } from '../src/kaji-link.ts';
-import { MAIN_SILENCE_MS, MainWatcher, mainWatchQuiet } from '../src/main-watcher.ts';
+import { MAIN_SILENCE_MS, MainWatcher } from '../src/main-watcher.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const freePort = async () => {
@@ -140,73 +140,23 @@ test('F-135-T02: the notice in Italian names the day when the main was last hear
   assert.equal(sent.length, 2, 'nothing more while it answers');
 });
 
-// F-135-T06: owner 2026-12-09, "wait for a 07:00 summary". Between 23:00 and 07:00 local time the notice waits; at
-// 07:00 one summary names a silence that already ended (with how long it lasted), or the main still silent.
-test('F-135-T06: at night the notice waits for the 07:00 summary; a main back before 07:00 is still named', async () => {
-  const sent: string[] = [];
-  const timeZone = 'Europe/Rome';
+// F-249-T03: the owner on 2026-12-23, asked what may come at night: yes to "a warning that NERV itself is down". It
+// replaces the 07:00 summary of F-135-T06 (2026-12-09).
+test('F-249-T03: a main base silent at night is told at once, as urgent; its return is an outcome', async () => {
+  const sent: [string, string][] = [];
   const w = new MainWatcher({
     limitMs: MAIN_SILENCE_MS,
-    notify: (m) => void sent.push(m),
-    timeZone: () => timeZone,
-    quiet: (now) => mainWatchQuiet(now, timeZone),
+    notify: (m, level) => void sent.push([m, level]),
+    timeZone: () => 'Europe/Rome',
   });
   const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
-  // Silent from 01:10 to 02:40 local (CET is UTC+1): past the 15-minute limit, at night.
-  const last = '2026-03-02T00:10:00.000Z';
+  const last = '2026-03-02T00:10:00.000Z'; // 01:10 local
   await w.beat(main, false, last, new Date('2026-03-02T00:30:00.000Z'));
-  await w.beat(main, false, last, new Date('2026-03-02T01:00:00.000Z'));
-  await w.beat(main, true, '2026-03-02T01:40:00.000Z', new Date('2026-03-02T01:40:00.000Z'));
-  await w.beat(main, true, '2026-03-02T05:59:00.000Z', new Date('2026-03-02T05:59:00.000Z'));
-  assert.deepEqual(sent, [], 'nothing during the night');
-  await w.beat(main, true, '2026-03-02T06:00:00.000Z', new Date('2026-03-02T06:00:00.000Z'));
-  assert.equal(sent.length, 1, 'one summary at 07:00');
-  assert.match(sent[0]!, /Alpha \(NERV-01\) did not answer from 01:10 to 02:40 \(90 minutes\)/);
-  await w.beat(main, true, '2026-03-02T06:01:00.000Z', new Date('2026-03-02T06:01:00.000Z'));
-  assert.equal(sent.length, 1, 'the summary is sent once');
-
-  // By day the notice still comes at once.
-  await w.beat(main, false, '2026-03-02T08:00:00.000Z', new Date('2026-03-02T08:15:00.000Z'));
-  assert.equal(sent.length, 2);
-  assert.match(sent[1]!, /has not answered since 09:00/);
-});
-
-test('F-135-T06: a main still silent at 07:00 gets the usual notice then, in Italian, and its return later', async () => {
-  const sent: string[] = [];
-  const timeZone = 'Europe/Rome';
-  const w = new MainWatcher({
-    limitMs: MAIN_SILENCE_MS,
-    notify: (m) => void sent.push(m),
-    language: () => 'it',
-    timeZone: () => timeZone,
-    quiet: (now) => mainWatchQuiet(now, timeZone),
-  });
-  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
-  const last = '2026-03-01T22:50:00.000Z'; // 23:50 local
-  await w.beat(main, false, last, new Date('2026-03-01T23:30:00.000Z'));
-  assert.deepEqual(sent, [], 'not at night');
-  await w.beat(main, false, last, new Date('2026-03-02T06:00:00.000Z'));
   assert.equal(sent.length, 1);
-  assert.match(sent[0]!, /^⚠️ La base principale Alpha \(NERV-01\) non risponde dalle 1 mar 23:50/);
-  await w.beat(main, true, '2026-03-02T06:10:00.000Z', new Date('2026-03-02T06:10:00.000Z'));
-  assert.match(sent[1]!, /risponde di nuovo/);
-
-  // A silence told in the evening that ends at night: the return waits for the summary too.
-  sent.length = 0;
-  await w.beat(main, false, '2026-03-02T21:00:00.000Z', new Date('2026-03-02T21:20:00.000Z'));
-  assert.equal(sent.length, 1, 'told at 22:20');
-  await w.beat(main, true, '2026-03-03T01:00:00.000Z', new Date('2026-03-03T01:00:00.000Z'));
-  assert.equal(sent.length, 1, 'the return at 02:00 waits');
-  await w.beat(main, true, '2026-03-03T06:00:00.000Z', new Date('2026-03-03T06:00:00.000Z'));
-  assert.equal(sent.length, 2);
-  assert.match(sent[1]!, /Alpha \(NERV-01\) non ha risposto dalle 2 mar 22:00 alle 02:00 \(240 minuti\)/);
-});
-
-test('F-135-T06: night is 23:00 to 07:00 in the owner time zone', () => {
-  assert.equal(mainWatchQuiet(new Date('2026-03-02T21:59:00.000Z'), 'Europe/Rome'), false);
-  assert.equal(mainWatchQuiet(new Date('2026-03-02T22:00:00.000Z'), 'Europe/Rome'), true);
-  assert.equal(mainWatchQuiet(new Date('2026-03-03T05:59:00.000Z'), 'Europe/Rome'), true);
-  assert.equal(mainWatchQuiet(new Date('2026-03-03T06:00:00.000Z'), 'Europe/Rome'), false);
+  assert.match(sent[0]![0], /has not answered since 01:10/);
+  assert.equal(sent[0]![1], 'urgent');
+  await w.beat(main, true, '2026-03-02T01:40:00.000Z', new Date('2026-03-02T01:40:00.000Z'));
+  assert.equal(sent[1]![1], 'info');
 });
 
 test('F-135-T03: a main base whose reminder delivery hangs stops its heartbeat: the other base tells the owner, then that it is back', async () => {

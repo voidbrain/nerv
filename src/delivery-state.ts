@@ -36,6 +36,8 @@ export interface FallbackItem {
   id: string;
   kind: string;
   message: string;
+  /** F-249-T03: may go out in quiet hours. */
+  urgent?: true;
 }
 
 export const DELIVERY_CHANNELS = ['telegram', 'push'] as const;
@@ -187,6 +189,14 @@ export class DeliveryChannels {
       )
       .run(...(outcome === 'failed' ? [at, why, deliveryId, channel] : [at, deliveryId, channel]));
     return true;
+  }
+
+  /** F-249-T03: which of these inbox items the owner has neither read in the app nor opened on the phone. */
+  unread(ids: string[]): string[] {
+    const read = this.db.prepare(
+      'SELECT 1 FROM deliveries d WHERE d.id=? AND (d.read_at IS NOT NULL OR EXISTS (SELECT 1 FROM delivery_channels c WHERE c.delivery_id=d.id AND c.opened_at IS NOT NULL))',
+    );
+    return ids.filter((id) => !read.get(id));
   }
 
   /** Every channel's state for one inbox item; empty when no channel has handled it yet. */

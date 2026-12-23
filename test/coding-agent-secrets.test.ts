@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner, type CodingAgentKind } from '../src/coding-agents.ts';
-import { codingDigest, codingNoticeHtml, codingNoticeText, readCodingJobNotice } from '../src/coding-job-notice.ts';
+import { digestLine, codingNoticeHtml, codingNoticeText, readCodingJobNotice } from '../src/coding-job-notice.ts';
 import { databasePath } from '../src/config.ts';
 import { Store } from '../src/store.ts';
 
@@ -146,7 +146,7 @@ describe('B-550-T03 a CLI job’s last message holds no secret', { skip: process
         assert.ok(told.length);
         for (const { message, notice: raw } of told) {
           const notice = readCodingJobNotice(raw)!;
-          const texts = [codingNoticeText(notice), codingNoticeHtml(notice), codingDigest([{ message, notice }], 'en')];
+          const texts = [codingNoticeText(notice), codingNoticeHtml(notice), digestLine(message, raw, 'en')];
           assert.ok(![message, ...texts].join().includes(X));
         }
         if (failed) assert.match(store.queues().grants.jobs(1, 1)[0]!.reason ?? '', /\[redacted\]/);

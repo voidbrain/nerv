@@ -101,7 +101,7 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
-import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
+import { MAIN_SILENCE_MS } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { KajiLink, PRINT_COLOUR_FEATURE, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
@@ -818,7 +818,7 @@ try {
         });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
         const attackAlert = attackAlerts(
-          (message) => void runtime.notice(message, { level: 'important' }).catch(() => {}),
+          (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
@@ -1034,7 +1034,8 @@ try {
                 const m = await runtime.mainBase();
                 return !!m && !m.self && m.online;
               },
-              relay: (text, cards) => (kaji ? kaji.relay({ text, cards }) : Promise.resolve(false)),
+              relay: (text, cards, urgent) =>
+                kaji ? kaji.relay({ text, cards, ...(urgent ? { urgent } : {}) }) : Promise.resolve(false),
             },
             remote: {
               pendingApprovalIds: (baseId, ids) => {
@@ -1161,7 +1162,6 @@ try {
               notify: (message, level) => runtime.notice(message, { level }),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
-              quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);
