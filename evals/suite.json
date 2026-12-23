@@ -418,6 +418,7 @@
         "test/timeline-calendar-width.browser.mjs",
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
+        "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs"
@@ -433,7 +434,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 20
+      "minimumTests": 22
     },
     {
       "id": "browser-workshop-k",
@@ -569,7 +570,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 13
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-x",
@@ -619,7 +620,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 16
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-q",
@@ -632,7 +633,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 5
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-r",

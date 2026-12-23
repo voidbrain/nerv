@@ -8,6 +8,7 @@
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A failing test first; windows snap to page edges and to each other within a small distance, resize together along a shared edge, and the layout is saved server-side per device; keyboard moves and resizes too; reduced motion respected",
+    "Coordinator 2026-12-22, from the drawing of the whole page: on the phone the window tabs stay on one line that scrolls, instead of wrapping over the first screen",
     "The active window (the last one clicked or typed in) is clearly marked, by `bx-window-layout` itself in 🧱 Bricks' step F-095-T04, with no style of NERV's own. That step is not on Bricks' main yet, so it is no formal dependency here until it is, and this step waits for it. Picture: coding-page-active-1440.png; the owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). He had asked the same day: \"code page windows, will the one with focus be more evident?\""
   ],
   "dependsOn": [
