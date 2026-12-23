@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { BxStat } from '@voidbrain/bricks/components';
 import type { CodingRun, CodingRunsPage } from '../../src/coding-job-history.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { jobFacts, prWords, resultOf } from '../../src/job-page.ts';
+import { jobFacts, jobOffers, prWords, resultOf } from '../../src/job-page.ts';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
 import { readProjectIcon } from './project-icon.ts';
@@ -23,7 +23,7 @@ const EVERY_MS = 10_000;
     <nerv-panel [heading]="t().jgTitle" headingId="job-page">
       <p class="back"><a routerLink="/coding/jobs">{{ t().jgBack }}</a></p>
       @if (run(); as r) {
-        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" (prRead)="seenPr.set($event)">
+        <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" [offers]="offers()" (prRead)="seenPr.set($event)">
           @if (r.prUrl) {
             <a panel-pr [href]="r.prUrl" target="_blank" rel="noopener" data-testid="jg-pr">PR {{ pr() }}</a>
           }
@@ -146,6 +146,10 @@ export class JobPage {
   protected readonly result = computed(() => {
     const run = this.run();
     return run && resultOf(run, this.language.lang());
+  });
+  protected readonly offers = computed(() => {
+    const run = this.run();
+    return run && jobOffers(run);
   });
   protected readonly facts = computed(() => {
     const run = this.run();

@@ -369,7 +369,11 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 - **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
   listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
   there. After a takeover the new main starts with an empty history; the old main keeps its own.
-- **A job from before a restart** is marked `past`: NERV cannot ask it for changes, so nothing offers it, until F-216-T11.
+- **What a job was started with** stays with its first run (`prompt`, secrets hidden, up to a size), so a failed or
+  stopped job can be tried again (F-216-T11): **Try again** sends the same `coding.start_job` to the approval gate, a new
+  job from the newest main in a new folder. A job without it (older, or its task too long) does not offer it.
+- **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
+  gone or whose PR is merged, and the page does not offer it.
 - **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
 - **Secrets** are hidden before anything is written, never on reading. A receipt from before was cut at 600 characters
   first, so the last word of one that long is left out: it could be the start of a token.

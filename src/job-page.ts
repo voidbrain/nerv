@@ -3,6 +3,7 @@
  * word of its result, and its facts as tiles, in both languages. What NERV does not know is said so. No framework.
  */
 import type { CodingRun } from './coding-job-history.ts';
+import { offersJobActions, type CodingJobRetry } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import { paidBy, span, tokenCount } from './job-panel.ts';
 
@@ -88,6 +89,17 @@ const LOOK = {
 /** The result as one word, with its icon (🧱 Bricks) and tone. */
 export function resultOf(run: Pick<CodingRun, 'result'>, language: DateLanguage) {
   return { word: WORDS[language].results[run.result], ...LOOK[run.result] };
+}
+
+/**
+ * F-216-T11: what an ended job offers on its page: a failed or stopped one can be tried again when NERV knows what it was
+ * started with; changes can be asked while its folder is there and its PR is not merged.
+ */
+export function jobOffers(run: CodingRun): { retry?: CodingJobRetry; ask: boolean } {
+  return {
+    ...(run.retry ? { retry: run.retry } : {}),
+    ask: offersJobActions(run.state) && !run.noFolder && run.prState !== 'merged',
+  };
 }
 
 /** "#9001, merged", for the link to a job's PR. */

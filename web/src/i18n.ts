@@ -506,6 +506,11 @@ export const messages = {
     jlFailed: 'I lavori non si leggono ora. NERV continua a provare.',
     jgTitle: 'Lavoro di codice',
     jgBack: '← Lavori di codice',
+    jgRetry: 'Riprova',
+    jgRetryWhat:
+      'Avvia di nuovo lo stesso lavoro, dal main più recente, in una cartella nuova. Questo resta nella lista.',
+    jgAskWhat:
+      'Scrivi che cosa cambiare. Lo stesso agente continua nella cartella e nel ramo di questo lavoro, con quello che ha già fatto.',
     jgResult: 'Risultato',
     jgReading: 'Leggo il lavoro…',
     jgUnknown: 'NERV non conosce questo lavoro.',
@@ -547,6 +552,7 @@ export const messages = {
     cjOpenPr: 'Apri la PR',
     cjAskChanges: 'Chiedi modifiche',
     cjChangesLabel: 'Cosa cambiare (un nuovo giro sullo stesso ramo)',
+    cjActSending: 'Invio…',
     cjActWaiting: 'Aspetta la tua scheda di approvazione.',
     cjActDone: 'Fatto.',
     cjActRefused: 'Non inviato:',
@@ -2276,6 +2282,10 @@ export const messages = {
     jlFailed: 'The jobs cannot be read now. NERV keeps trying.',
     jgTitle: 'Coding job',
     jgBack: '← Coding jobs',
+    jgRetry: 'Try again',
+    jgRetryWhat: 'Starts the same job once more, from the newest main, in a new folder. This one stays in the list.',
+    jgAskWhat:
+      "You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.",
     jgResult: 'Result',
     jgReading: 'Reading the job…',
     jgUnknown: 'NERV does not know this job.',
@@ -2317,6 +2327,7 @@ export const messages = {
     cjOpenPr: 'Open the PR',
     cjAskChanges: 'Ask for changes',
     cjChangesLabel: 'What to change (a new run on the same branch)',
+    cjActSending: 'Sending…',
     cjActWaiting: 'Waits for your approval card.',
     cjActDone: 'Done.',
     cjActRefused: 'Not sent:',

@@ -49,6 +49,7 @@ const WORDS = {
       'Ask for changes',
       "You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.",
     ],
+    sending: 'Sending…',
     waits: 'Waits for your approval card.',
   },
   it: {
@@ -77,6 +78,7 @@ const WORDS = {
       'Chiedi modifiche',
       'Scrivi che cosa cambiare. Lo stesso agente continua nella cartella e nel ramo di questo lavoro, con quello che ha già fatto.',
     ],
+    sending: 'Invio…',
     waits: 'Aspetta la tua scheda di approvazione.',
   },
 };
@@ -127,7 +129,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       git(localPath, 'commit', '-qm', 'a');
       return { id, localPath, defaultBranch: 'main' };
     });
-    writeFileSync(join(root, 'config.json'), JSON.stringify({ codingRepos: repos }));
     const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
     let finish = () => {};
     /** What GitHub says of a job, by its id. */
@@ -202,14 +203,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const facts = `[...document.querySelectorAll('nerv-job-page .facts > *')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
       const came = '[data-testid="jg-came"]';
       const offers = `[...document.querySelectorAll('[data-testid="jg-offers"] > *')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`;
-      /** The approval cards that wait for the owner. */
-      const cards = () =>
-        store.db
-          .prepare(
-            'SELECT a.tool, a.args FROM approvals p JOIN actions a ON a.id = p.action_id WHERE p.decision IS NULL ORDER BY a.rowid',
-          )
-          .all()
-          .map((c) => [c.tool, JSON.parse(String(c.args))]);
+      /** What the page sent to the gate; its answer comes when the test says so. */
+      const sent = /** @type {any[]} */ ([]);
+      let answer = (/** @type {object} */ _reply) => {};
+      Object.assign(store, {
+        act: (/** @type {any} */ input) => {
+          sent.push([input.tool, input.args]);
+          return new Promise((resolve) => (answer = resolve));
+        },
+      });
       await browser(async ({ page, evaluate, until, errors }) => {
         for (const width of [1440, 390]) {
           const wide = width === 1440;
@@ -303,17 +305,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.activeElement?.matches('[data-testid="cj-change-text"]')`, 5000);
           await check('job-page-ask');
           if (wide) {
-            // Each goes through the owner's card, and nothing starts before the yes.
+            // Each goes to the gate for the owner's card, and says so while it is sent and after.
+            const note = text('[data-testid="cj-act-note"]');
+            const goes = async (/** @type {string} */ button, /** @type {any[]} */ what) => {
+              await evaluate(`document.querySelector('[data-testid="${button}"] button').click()`);
+              await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
+              assert.equal(await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`), true);
+              assert.deepEqual(sent.at(-1), what);
+              answer({ outcome: 'approval' });
+              await until(`${note} === ${JSON.stringify(W.waits)}`, 10000);
+              assert.equal(
+                await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`),
+                false,
+              );
+            };
             await evaluate(`document.querySelector('[data-testid="cj-change-text"]').value = 'Only the types.'`);
-            await evaluate(`document.querySelector('[data-testid="cj-ask-changes"] button').click()`);
-            await until(`${text('[data-testid="cj-act-note"]')} === ${JSON.stringify(W.waits)}`, 10000);
-            assert.deepEqual(cards(), [['coding.followup_job', { jobId: failed, prompt: 'Only the types.' }]]);
-            await open(failed);
-            await until(`${offers}.length === 4`, 20000);
-            await evaluate(`document.querySelector('[data-testid="jg-retry"] button').click()`);
-            await until(`${text('[data-testid="cj-act-note"]')} === ${JSON.stringify(W.waits)}`, 10000);
-            assert.deepEqual(cards()[1], ['coding.start_job', { ...sdk, stepId: 'F-901-T04' }]);
-            assert.ok(!jobs.list().some((j) => j.state === 'running'));
+            await goes('cj-ask-changes', ['coding.followup_job', { jobId: failed, prompt: 'Only the types.' }]);
+            await goes('jg-retry', ['coding.start_job', { ...sdk, stepId: 'F-901-T04' }]);
           }
           // Where the work is stands in the PR tab, not in the result.
           await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[2].click()`);
