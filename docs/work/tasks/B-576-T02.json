@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-576-T02",
+  "parent": "B-576",
+  "title": "An approved action that NERV has no record of is not said to have done nothing",
+  "goal": "The owner checks the request before he asks again, because a restored copy can hide that it ran",
+  "status": "planned",
+  "acceptance": [
+    "unrunText and its explanation in action-failure.ts claim only what NERV knows and name the request to look at, in English and Italian; failing test first"
+  ],
+  "dependsOn": [
+    "B-576-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
