@@ -14,6 +14,7 @@ import {
   sortiesEmpty,
   sortiesLine,
   type FeedSortieDetail,
+  rowWhen,
 } from '../src/sorties-view.ts';
 import { LiveFeed } from '../web/src/live-feed.ts';
 import { Session } from '../web/src/session.ts';
@@ -129,4 +130,13 @@ test('F-130-T06: filters, search words and the empty lines read as on the old pa
     'No sortie matches “kite” in all history among the failed or stopped ones. Try another word, or press Esc in the box to clear it.',
   );
   assert.equal(sortiesEmpty(3, 'done', '', 'it'), 'Nessuna sortita tra quelle fatte adesso.');
+});
+
+test('B-405: a row says when its sortie started, as the old page: the time, yesterday, or the day', () => {
+  const now = new Date(2026, 11, 23, 13, 0).getTime();
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).getTime();
+  assert.equal(rowWhen(at(23, 9), now, 'en'), '09:05');
+  assert.equal(rowWhen(at(22, 23), now, 'en'), 'yesterday 23:05');
+  assert.equal(rowWhen(at(22, 23), now, 'it'), 'ieri 23:05');
+  assert.equal(rowWhen(at(20, 9), now, 'en'), '20 Dec 09:05');
 });

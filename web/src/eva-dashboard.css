@@ -118,6 +118,11 @@
   & .glance-tile bx-stat {
     height: 100%;
   }
+  & .glance-tile .bx-stat-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   & .glance-tile[data-tone='alert'] .bx-stat-value {
     color: var(--danger);
   }
@@ -204,6 +209,18 @@
     padding: 0;
     border-bottom: 0;
   }
+  & nerv-health-panel .nerv-panel [data-row='update'] dd {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  & nerv-settings-panel .nerv-panel form > h3,
+  & nerv-settings-panel .nerv-panel .grid > span:empty {
+    display: none;
+  }
+  & nerv-settings-panel .nerv-panel .grid > select {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
   & nerv-settings-panel .nerv-panel .cols {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -278,8 +295,29 @@
   & .so-row[aria-pressed='true'] {
     border: 1px solid var(--accent);
   }
+  & .so-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 8px;
+  }
   & .so-title {
     font-weight: 700;
+  }
+  & .so-why {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    font-size: 9px;
+    opacity: 0.8;
+    overflow-wrap: anywhere;
+  }
+  & .so-pattern {
+    margin-left: 0.6em;
+    padding: 1px 6px;
+    border-radius: 1px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
   }
   & :is(.so-state, .nd-badge, .sd-badge) {
     align-self: start;
@@ -313,6 +351,10 @@
     color: color-mix(in srgb, var(--warn) 79%, var(--text));
   }
 
+  & .nd-meta.nd-row {
+    flex-wrap: nowrap;
+  }
+
   /* Needs you: the edge and the badge in the pattern's own colour. */
   & .nd-card {
     padding: 8px;
@@ -330,15 +372,15 @@
     color: var(--title);
     font-size: 12px;
   }
-  & .nd-card[data-pattern='green'] .nd-badge {
+  & :is(.nd-card[data-pattern='green'] .nd-badge, .so-pattern[data-pattern='green']) {
     background: color-mix(in srgb, var(--green) 18%, transparent);
     color: var(--green);
   }
-  & .nd-card[data-pattern='orange'] .nd-badge {
+  & :is(.nd-card[data-pattern='orange'] .nd-badge, .so-pattern[data-pattern='orange']) {
     background: color-mix(in srgb, var(--orange) 18%, transparent);
     color: var(--orange);
   }
-  & .nd-card[data-pattern='blue'] .nd-badge {
+  & :is(.nd-card[data-pattern='blue'] .nd-badge, .so-pattern[data-pattern='blue']) {
     background: color-mix(in srgb, var(--blue) 22%, transparent);
     color: color-mix(in srgb, var(--blue) 55%, var(--text));
   }

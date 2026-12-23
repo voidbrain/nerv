@@ -57,6 +57,8 @@ export interface SortieRow {
   ended: number | null;
   actions: number;
   waiting: number;
+  /** The pattern of each action the MAGI voted on: green, orange or blue. */
+  patterns: readonly string[];
 }
 
 export interface ApprovalRow {
@@ -106,6 +108,7 @@ export function toSortie(s: FeedSortie): SortieRow {
     ended: s.closed ? Date.parse(s.closed) : null,
     actions: s.actions,
     waiting: s.waiting,
+    patterns: s.patterns,
   };
 }
 
