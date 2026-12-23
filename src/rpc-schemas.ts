@@ -146,6 +146,7 @@ export const methodSchemas = {
     type: 'object',
     properties: {
       q: { type: 'string', maxLength: 200 },
+      run: { type: 'string', maxLength: 200 },
       project: { type: 'string', maxLength: 200 },
       agent: { type: 'string', maxLength: 200 },
       result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },

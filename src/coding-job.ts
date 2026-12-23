@@ -2023,12 +2023,12 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
 
 /**
  * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
- * files they change. Git runs as in `jobBranchCommits`, without waiting on the event loop.
+ * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop.
  */
 export async function jobBranchWork(
   repo: AllowedCodingRepo,
   branch: string,
-): Promise<{ head: string; commits: number; files: number }> {
+): Promise<{ head: string; commits: number; files: number; lines: { added: number; removed: number } }> {
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = async (...args: string[]) =>
     (await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env })).stdout.trim();
@@ -2040,6 +2040,10 @@ export async function jobBranchWork(
     head,
     commits: Number(await run('rev-list', '--count', `${base}..${head}`)),
     files: Number(/^(\d+) files? changed/.exec(files)?.[1] ?? 0),
+    lines: {
+      added: Number(/(\d+) insertion/.exec(files)?.[1] ?? 0),
+      removed: Number(/(\d+) deletion/.exec(files)?.[1] ?? 0),
+    },
   };
 }
 

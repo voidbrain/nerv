@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS coding_runs(
   step_id TEXT, title TEXT, queue INTEGER, lane TEXT, actor TEXT, started TEXT NOT NULL, ended TEXT,
   state TEXT NOT NULL, result TEXT NOT NULL, interrupted INTEGER NOT NULL DEFAULT 0, older INTEGER NOT NULL DEFAULT 0,
   detail TEXT, tokens INTEGER, cost_usd REAL, tests_passed INTEGER, tests_failed INTEGER, files_changed INTEGER,
+  lines_added INTEGER, lines_removed INTEGER,
   head TEXT, pr INTEGER, pr_url TEXT);
 CREATE INDEX IF NOT EXISTS coding_runs_started ON coding_runs(started, run_id);
 CREATE INDEX IF NOT EXISTS coding_runs_job ON coding_runs(job_id);
@@ -38,6 +39,8 @@ export interface CodingRun extends CodingJobSummary {
   tests?: { passed?: number; failed?: number };
   /** Files the job's branch changes against its base when the run ended. */
   filesChanged?: number;
+  /** The lines of text those files gained and lost. */
+  lines?: { added: number; removed: number };
   /** What the run came to: the agent's last words, or why it failed. */
   detail?: string;
   /** The service stopped while it ran. */
@@ -45,12 +48,17 @@ export interface CodingRun extends CodingJobSummary {
   /** From before NERV kept a history: its tests, files, tokens and cost were not kept. */
   older?: true;
   queue?: number;
+  batch?: number;
   lane?: string;
   prUrl?: string;
   prState?: 'open' | 'merged' | 'closed';
+  /** When NERV saw the PR merged or closed. */
+  prEnded?: string;
 }
 
 export interface CodingRunsQuery {
+  /** One run by its id. */
+  run?: string;
   q?: string;
   project?: string;
   agent?: string;
@@ -79,6 +87,7 @@ export interface CodingRunEnd {
   costUsd?: number;
   tests?: { testsPassed?: number; testsFailed?: number };
   filesChanged?: number;
+  lines?: { added: number; removed: number };
   head?: string;
 }
 
@@ -121,6 +130,8 @@ interface Row {
   tests_passed: number | null;
   tests_failed: number | null;
   files_changed: number | null;
+  lines_added: number | null;
+  lines_removed: number | null;
   pr: number | null;
   pr_url: string | null;
 }
@@ -170,7 +181,7 @@ export class CodingJobHistory {
     this.db
       .prepare(
         'UPDATE coding_runs SET state = ?, result = ?, ended = ?, detail = ?, tokens = ?, cost_usd = ?, tests_passed = ?, ' +
-          'tests_failed = ?, files_changed = ?, head = ? WHERE run_id = ?',
+          'tests_failed = ?, files_changed = ?, lines_added = ?, lines_removed = ?, head = ? WHERE run_id = ?',
       )
       .run(
         end.state,
@@ -183,6 +194,8 @@ export class CodingJobHistory {
         end.tests?.testsPassed ?? null,
         end.tests?.testsFailed ?? null,
         end.filesChanged ?? null,
+        end.lines?.added ?? null,
+        end.lines?.removed ?? null,
         end.head ?? null,
         runId,
       );
@@ -288,6 +301,7 @@ export class CodingJobHistory {
       const columns = ['run_id', 'repo_id', 'step_id', 'title', 'detail', 'pr'];
       add(`(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`, ...columns.map(() => like));
     }
+    if (query.run) add('run_id = ?', query.run);
     if (query.project) add('repo_id = ?', query.project);
     if (query.agent) add('agent = ?', query.agent);
     if (query.result) add('result = ?', query.result);
@@ -359,7 +373,7 @@ export class CodingJobHistory {
       result: r.result,
       ...(r.interrupted ? { interrupted: true as const } : {}),
       ...(r.older ? { older: true as const } : {}),
-      ...(r.queue === null ? {} : { queue: r.queue }),
+      ...(r.queue === null ? {} : { queue: r.queue, ...this.batchOf(r.run_id) }),
       ...(r.lane ? { lane: r.lane } : {}),
       ...(r.detail ? { detail: r.detail } : {}),
       ...(r.tokens === null && r.cost_usd === null
@@ -374,19 +388,33 @@ export class CodingJobHistory {
             },
           }),
       ...(r.files_changed === null ? {} : { filesChanged: r.files_changed }),
+      ...(r.lines_added === null || r.lines_removed === null
+        ? {}
+        : { lines: { added: r.lines_added, removed: r.lines_removed } }),
       ...(r.pr === null ? {} : { pr: r.pr }),
       ...(r.pr_url ? { prUrl: r.pr_url, ...this.prState(r.pr_url) } : {}),
     };
   }
 
-  /** How the PR stands, from the thread NERV's PR poller keeps. */
-  private prState(url: string): { prState?: 'open' | 'merged' | 'closed' } {
+  private batchOf(runId: string): { batch?: number } {
+    if (!this.has('queue_jobs')) return {};
+    const row = this.db.prepare('SELECT batch FROM queue_jobs WHERE job_id = ?').get(runId) as
+      { batch: number } | undefined;
+    return row ? { batch: row.batch } : {};
+  }
+
+  /** How the PR stands, and since when if it ended, from the thread NERV's PR poller keeps. */
+  private prState(url: string): Pick<CodingRun, 'prState' | 'prEnded'> {
     const m = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(url);
     if (!m || !this.has('threads')) return {};
     const row = this.db
-      .prepare("SELECT coalesce(json_extract(labels, '$.state'), 'open') AS state FROM threads WHERE subject = ?")
-      .get(`${m[1]}#${m[2]}`) as { state: 'open' | 'merged' | 'closed' } | undefined;
-    return row ? { prState: row.state } : {};
+      .prepare(
+        "SELECT coalesce(json_extract(labels, '$.state'), 'open') AS state, (SELECT max(m.created) FROM thread_messages m " +
+          "WHERE m.thread_id = threads.id AND m.kind = 'event') AS at FROM threads WHERE subject = ?",
+      )
+      .get(`${m[1]}#${m[2]}`) as { state: 'open' | 'merged' | 'closed'; at: string | null } | undefined;
+    if (!row) return {};
+    return { prState: row.state, ...(row.state !== 'open' && row.at ? { prEnded: row.at } : {}) };
   }
 
   /**
@@ -517,7 +545,7 @@ export function codingRunsQuery(params: URLSearchParams): CodingRunsQuery {
   for (const [key, value] of params) {
     if (!value) continue;
     if (value.length > 200) bad(key, 'at most 200 characters');
-    if (key === 'q' || key === 'project' || key === 'agent') query[key] = value;
+    if (key === 'q' || key === 'run' || key === 'project' || key === 'agent') query[key] = value;
     else if (key === 'result') query.result = RUN_RESULTS.find((r) => r === value) ?? bad(key, RUN_RESULTS.join(', '));
     else if (key === 'by') query.by = value === 'queue' || value === 'hand' ? value : bad(key, 'queue or hand');
     else if (key === 'queue') query.queue = whole(key, value, 0, 99);

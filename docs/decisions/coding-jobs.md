@@ -348,7 +348,7 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
 F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 
 - **One row a run** (`coding_runs`): job, repository, agent, model, step and its title, queue or lane, who acted, start
-  and end, result, what it came to (600 characters), tokens and cost, tests, files changed, PR. It is written when the
+  and end, result, what it came to (600 characters), tokens and cost, tests, files and lines changed, PR. Its queue's batch is read from the queue. It is written when the
   run starts and completed when it ends. A follow-up is a run of its own on the first run's job. The result is one of
   `running`, `finished`, `no-changes` (it ended well and left no commit of its own and no change), `failed` (also
   refused before its agent ran, or sent back) and `stopped` (by the owner, at a usage limit, or cut off, then marked
@@ -362,10 +362,10 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 - **Secrets** are hidden before anything is written, never on reading.
 - **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
   of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
-  job's branch changes against its base. How the PR stands comes from the PR poller.
+  job's branch changes against its base. How the PR stands, and when NERV saw it end, comes from the PR poller.
 - **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
   opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
-- `GET /api/coding/runs` gives a page, newest first: `q`, `project`, `agent`, `result`, `by` (`queue` or `hand`),
+- `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
   `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before).
 
 ## Out of scope

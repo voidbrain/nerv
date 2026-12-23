@@ -219,7 +219,7 @@ function jobCameTo(
   res: CodingJobResult,
   detail: string,
   sentBack: string | null,
-  work: { head: string; commits: number; files: number } | undefined,
+  work: Awaited<ReturnType<typeof jobBranchWork>> | undefined,
   /** The commit the job's run before this one left. */
   before: string | undefined,
 ): CodingRunEnd {
@@ -238,7 +238,7 @@ function jobCameTo(
     detail: res.limit ? `Usage limit. ${detail}` : (sentBack ?? detail),
     tokens: res.spend.tokens,
     costUsd: res.spend.costUsd,
-    ...(work ? { filesChanged: work.files, head: work.head } : {}),
+    ...(work ? { filesChanged: work.files, lines: work.lines, head: work.head } : {}),
   };
 }
 

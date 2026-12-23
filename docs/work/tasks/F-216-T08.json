@@ -14,7 +14,8 @@
     "Jobs from before this step show less: the list and the page say so in words (\"older job: tests, files changed and cost were not kept\"), never an empty column or a zero",
     "2026-12-22 late, owner: \"yes, build the jobs list and job page\" (via the coordinator). 2026-12-23, written with F-216-T06: one row a run in `coding_runs`, GET /api/coding/runs with search, filters and pages. The result is running, finished, no-changes, failed or stopped; a run at its usage limit is stopped, one refused before its agent ran or sent back is failed. Tokens are kept for subscription jobs too",
     "2026-12-23, limits: 10,000 rows and two years (a row is under 5 KB, usually well under 1 KB). The PR's end comes from NERV's PR poller, so a PR NERV did not open is unknown",
-    "2026-12-23, older jobs: read once from eva_jobs and queue_jobs when the database opens, marked `older`; the receipts stay. Their tokens are not read from the work-usage store, so they are said as not kept, as F-216-T09 draws them"
+    "2026-12-23, older jobs: read once from eva_jobs and queue_jobs when the database opens, marked `older`; the receipts stay. Their tokens are not read from the work-usage store, so they are said as not kept, as F-216-T09 draws them",
+    "2026-12-23, for the job page as drawn: a row also has the lines added and removed, its queue's batch and when NERV saw the PR merged or closed; `run` reads one run by its id"
   ],
   "dependsOn": [
     "F-216-T06"
