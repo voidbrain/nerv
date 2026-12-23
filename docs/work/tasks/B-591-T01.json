@@ -2,16 +2,22 @@
   "version": 1,
   "id": "B-591-T01",
   "parent": "B-591",
-  "title": "A stop ends an agent that ignores SIGTERM, with everything it started",
-  "goal": "Five seconds after a stop, NERV ends the agent's whole process group",
+  "title": "A stop ends an agent that ignores SIGTERM, with what it started",
+  "goal": "Five seconds after a stop, NERV ends the agent and every process it started that can be told by its parent or its process group",
   "status": "implemented",
   "acceptance": [
-    "A test first, failing without the change: an agent and a child of it that both ignore SIGTERM are gone after a cancel, and the job settles."
+    "A test first, failing without the change: an agent and a child of it that both ignore SIGTERM are gone after a cancel, and the job settles.",
+    "2026-12-23 (review of B-493-T09), tests first: a command in a process group of its own, as Claude Code runs each, gets the stop too and is ended after the five seconds; what the agent started has the full five seconds, although the agent has ended.",
+    "2026-12-23: a number is signalled only while its start time is the noted one (`src/process-tree.ts`, taken from the EVA runner), and the agent's group only while the agent runs.",
+    "2026-12-23: the index.lock of a killed commit is in the job's run folder, which NERV deletes with the job's end; the next Git command works (test). NERV removes none by itself."
   ],
   "dependsOn": [],
   "resources": [
     "src/coding-agents.ts",
-    "test/coding-agents.test.ts"
+    "src/eva-runner.ts",
+    "src/process-tree.ts",
+    "test/coding-agents.test.ts",
+    "test/coding-job-timeout.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

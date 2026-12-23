@@ -1,6 +1,6 @@
 // EVA runner (F-049): runs one job in a fresh instance of its EVA class, confined by the host sandbox (sandbox-exec on
 // macOS, bwrap on Linux), and discards the instance after.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +16,7 @@ import {
 } from './egress-proxy.ts';
 import { asJobUser, endJobUser, stageRuntime, type EvaJobUser } from './eva-job-user.ts';
 import type { EvaClass } from './pilots.ts';
+import { DescendantTracker } from './process-tree.ts';
 
 export const DEFAULT_SANDBOX_EXEC_PATH = '/usr/bin/sandbox-exec';
 export const DEFAULT_BWRAP_PATH = '/usr/bin/bwrap';
@@ -321,121 +322,6 @@ export function buildEva03CleanEnv(
     NODE_NO_WARNINGS: '1',
     ...extraEnv,
   };
-}
-
-/** One process as `ps` lists it; `started` tells a reused pid from the process that had it before. */
-interface ProcessEntry {
-  readonly pid: number;
-  readonly ppid: number;
-  readonly started: string;
-}
-
-/** The process table, or null when it could not be read (a missing or hung `ps`, a full process table). */
-function listProcesses(psPath: string): Promise<ProcessEntry[] | null> {
-  return new Promise((resolve) => {
-    execFile(psPath, ['-A', '-o', 'pid=,ppid=,lstart='], { maxBuffer: 8 * 1024 * 1024, timeout: 2000 }, (err, out) => {
-      if (err) return resolve(null);
-      resolve(
-        out
-          .split('\n')
-          .map((line) => /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line))
-          .filter((m): m is RegExpExecArray => m !== null)
-          .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), started: m[3]! })),
-      );
-    });
-  });
-}
-
-/**
- * B-099: the processes a job started, including one in its own session (setsid) that its process-group kill misses.
- * The job's process tree is sampled while it runs; a process whose parent has exited is still known from an earlier
- * sample. Best effort: a process that detaches and loses its parent between two samples is never seen. A pid is only
- * signalled while its start time matches.
- */
-class DescendantTracker {
-  private readonly known = new Map<number, string>();
-  private timer: NodeJS.Timeout | undefined;
-  private sampling: Promise<void> = Promise.resolve();
-  private readonly rootPid: number;
-  private readonly psPath: string;
-  /** False once the process table could not be read: what the job left running is then unknown. */
-  tracked = true;
-  constructor(rootPid: number, psPath: string, intervalMs = 100) {
-    this.rootPid = rootPid;
-    this.psPath = psPath;
-    this.timer = setInterval(() => void this.sample(), intervalMs);
-    this.timer.unref();
-    void this.sample();
-  }
-  /** Adds the job's descendants; returns how many were new, or null when the table could not be read. */
-  sample(): Promise<number | null> {
-    const next = this.sampling.then(async () => {
-      const table = await listProcesses(this.psPath);
-      // A failed listing keeps what is known: it never counts as "everything ended".
-      if (!table) {
-        this.tracked = false;
-        return null;
-      }
-      let added = 0;
-      const live = new Map(table.map((e) => [e.pid, e.started]));
-      for (const [pid, started] of this.known) if (live.get(pid) !== started) this.known.delete(pid);
-      const parents = new Set([this.rootPid, ...this.known.keys()]);
-      for (let grew = true; grew;) {
-        grew = false;
-        for (const e of table)
-          if (parents.has(e.ppid) && !parents.has(e.pid) && e.pid !== process.pid) {
-            parents.add(e.pid);
-            this.known.set(e.pid, e.started);
-            added++;
-            grew = true;
-          }
-      }
-      return added;
-    });
-    this.sampling = next.then(() => undefined);
-    return next;
-  }
-  /** The known descendants still running, or null when the table could not be read. */
-  private async running(): Promise<number[] | null> {
-    const table = await listProcesses(this.psPath);
-    if (!table) {
-      this.tracked = false;
-      return null;
-    }
-    const live = new Map(table.map((e) => [e.pid, e.started]));
-    return [...this.known].filter(([pid, started]) => live.get(pid) === started).map(([pid]) => pid);
-  }
-  private ended?: Promise<{ killed: number; survivors: number[] }>;
-  /**
-   * Stops sampling and ends every known descendant: each is stopped first (SIGSTOP, so it can start nothing more), the
-   * tree is sampled again until nothing new appears, then all are killed (SIGKILL) and the table is read once more.
-   */
-  endAll(): Promise<{ killed: number; survivors: number[] }> {
-    return (this.ended ??= this.end());
-  }
-  private async end(): Promise<{ killed: number; survivors: number[] }> {
-    clearInterval(this.timer);
-    const signal = (pids: number[], sig: NodeJS.Signals) => {
-      for (const pid of pids)
-        try {
-          process.kill(pid, sig);
-        } catch {
-          // already gone
-        }
-    };
-    for (let round = 0; round < 10; round++) {
-      const added = await this.sample();
-      const now = await this.running();
-      if (now) signal(now, 'SIGSTOP');
-      if (!added) break;
-    }
-    const first = (await this.running()) ?? [...this.known.keys()];
-    signal(first, 'SIGKILL');
-    signal(first, 'SIGCONT');
-    await new Promise((done) => setTimeout(done, 50));
-    const survivors = (await this.running()) ?? [];
-    return { killed: first.length - survivors.length, survivors };
-  }
 }
 
 function terminateProcessGroup(pid: number): void {
