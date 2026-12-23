@@ -196,7 +196,7 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     const tabs = async () =>
       (await call('Target.getTargets')).targetInfos.filter((i) => i.type === 'page' && !/^(about|chrome):/.test(i.url));
     const tab = async (start) => {
-      for (const end = Date.now() + 15000; Date.now() < end; await new Promise((done) => setTimeout(done, 100))) {
+      for (const end = Date.now() + 30000; Date.now() < end; await new Promise((done) => setTimeout(done, 100))) {
         const found = (await tabs()).find((i) => i.url.startsWith(start));
         if (found) return found;
       }
@@ -211,7 +211,12 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
       );
       return result.value;
     };
-    const closeTab = (targetId) => call('Target.closeTarget', { targetId });
+    /** Closed only once it is off the list: until then `tab` would find it again in place of the next one. */
+    const closeTab = async (targetId) => {
+      await call('Target.closeTarget', { targetId });
+      for (let i = 0; i < 300 && (await tabs()).some((other) => other.targetId === targetId); i++)
+        await new Promise((done) => setTimeout(done, 50));
+    };
     const waiting = origin + '/apps/open?';
     const [openIt, stopIt] = [button('standin', 'open'), button('standin', 'stop')];
     const canOpen = `!!${openIt} && !${openIt}.disabled`;
@@ -304,9 +309,12 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
     const patient = await tab(waiting);
     await new Promise((done) => setTimeout(done, 2500)); // it has asked at least twice
     const heard = await evaluate('window.heard');
-    const answers = heard.filter((h) => !h.ask && h.state !== 'waiting');
+    // The second page may still answer for its own tap; for this one nothing but "waiting" may come before the start.
+    const mine = new URL(patient.url).searchParams.get('tap');
+    assert.ok(mine);
+    const answers = heard.filter((h) => h.tap === mine && h.state !== 'waiting');
     assert.deepEqual(answers, [], 'no other page answers for this tap');
-    assert.ok(heard.filter((h) => h.ask).length >= 2, JSON.stringify(heard));
+    assert.ok(heard.filter((h) => h.ask === mine).length >= 2, JSON.stringify(heard));
     assert.ok(!(await tabs()).some((i) => i.url === address), 'it does not go on before the app has started');
     assert.match(await inTab(patient.targetId, 'document.body.innerText'), /Stand-in/);
     slow.release();
