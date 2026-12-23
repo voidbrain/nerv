@@ -12,10 +12,14 @@ import {
 import { paidBy } from '../../src/job-panel.ts';
 import { RUNNERS, runnerAgent, runnerModels, type Runner } from '../../src/queue-runs.ts';
 import { projectName } from '../../src/running-agents.ts';
+import { nearlyUsed } from '../../src/provider-allowance.ts';
+import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import type { JobAsk } from '../../src/job-press.ts';
 import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+
+type ReadyUsage = Extract<UsageView, { state: 'ready' }>;
 
 /**
  * F-216-T11: New job on the list of coding jobs: a project, an agent and its model, and a backlog step or a task in
@@ -50,6 +54,9 @@ import { Session } from './session.ts';
             <bx-form-field [label]="t().jfTask" [hint]="t().jfTaskHint">
               <textarea data-testid="jf-task" rows="5" [value]="task()" (input)="task.set($any($event.target).value)"></textarea>
             </bx-form-field>
+          }
+          @if (nearly(); as used) {
+            <p class="note" data-testid="jf-window">{{ used }}</p>
           }
           @if (note()) {
             <p class="note" role="status" data-testid="jf-note">{{ note() }}</p>
@@ -153,6 +160,15 @@ export class JobForm {
     return how === 'credit' ? t.jfPaidCredit : how === 'local' ? t.jfPaidLocal : t.jfPaidSubscription;
   });
 
+  private readonly usage = signal<readonly UsageProvider[]>([]);
+  /** The agent's five-hour window is nearly used: said, never a stop (owner's own press). */
+  protected readonly nearly = computed(() => {
+    const agent = runnerAgent(this.agent())!;
+    const used = nearlyUsed(agent, this.usage(), Date.now());
+    const name = agent.charAt(0).toUpperCase() + agent.slice(1);
+    return used === null ? '' : this.t().jfWindow.replace('{a}', name).replace('{n}', String(used));
+  });
+
   /** What Start sends, once the form says it all. */
   protected readonly ask = computed<JobAsk | undefined>(() => {
     const [stepId, task] = [this.step().trim(), this.task().trim()];
@@ -169,6 +185,11 @@ export class JobForm {
   protected show(): void {
     this.note.set('');
     this.open.set(true);
+    // With no reading the form says nothing about it.
+    void this.session.request('usage').then(
+      (view) => this.usage.set((view as UsageView).state === 'ready' ? (view as ReadyUsage).providers : []),
+      () => this.usage.set([]),
+    );
   }
 
   protected async start(): Promise<void> {

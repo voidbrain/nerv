@@ -24,6 +24,13 @@ export function providerOf(agent: string, billing?: string): string | null {
   return LOCAL.has(agent) || billing ? null : agent;
 }
 
+/** F-216-T11: the share used of this agent's five-hour window once it is at 90% or more; null below, or not measured. */
+export function nearlyUsed(agent: string, usage: readonly UsageProvider[], now: number): number | null {
+  const window = usage.find((p) => p.provider === agent)?.windows.find((w) => w.windowMinutes === 300);
+  if (!window || window.stale || window.usedPercent < 90) return null;
+  return window.resetsAt && Date.parse(window.resetsAt) <= now ? null : Math.round(window.usedPercent);
+}
+
 /**
  * Agent hours landed in the last 7 days by provider: each agent step closed or implemented then counts its actual
  * hours (else its estimate) for the agent of the newest coding job on it; a step no NERV job ran counts for Claude (most
