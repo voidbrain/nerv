@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { JobOutput, offersJobActions, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
+import {
+  JobOutput,
+  offersJobActions,
+  OUTPUT_BOUND,
+  OUTPUT_PART,
+  outputPart,
+  readOutputEvents,
+  redactOutput,
+} from '../src/coding-job-output.ts';
 import { JobEvents } from '../src/job-events.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
@@ -384,6 +392,25 @@ describe('F-090-T10 bound and reconnect', () => {
     out.end();
     out.append('ignored after end\n');
     assert.deepEqual(out.read(b.offset), { text: '', offset: b.offset, truncated: false, done: true });
+  });
+
+  it('B-577: a part fits in one answer, whatever its characters take; the parts together are the whole', () => {
+    for (const line of ['plain\n', '\u001b[32m✔\u001b[0m "è" 🧱\n', '\u0001'.repeat(50) + '\n']) {
+      const out = new JobOutput();
+      while (out.read(0).offset < OUTPUT_BOUND) out.append(line);
+      out.end();
+      const all = out.read(0);
+      let text = '';
+      let part = outputPart(all);
+      for (; !part.done; part = outputPart(out.read(part.offset))) {
+        assert.ok(part.text, 'each part goes on');
+        assert.ok(Buffer.byteLength(JSON.stringify(part.text)) <= OUTPUT_PART);
+        text += part.text;
+      }
+      assert.ok(Buffer.byteLength(JSON.stringify(part.text)) <= OUTPUT_PART);
+      assert.equal(text + part.text, all.text);
+      assert.equal(part.offset, all.offset);
+    }
   });
 
   it('the dashboard reads output and end events from the stream in any chunking', () => {
