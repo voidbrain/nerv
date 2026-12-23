@@ -93,6 +93,10 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
         'Inspect and apply a fresh plan after resolving the reported failure.',
       ];
 
+/** B-589-T02: an update that ended at its last check may have left a healthy NERV: named before any step that stops it. */
+const confirmRunningStep = (fence: number): string =>
+  `First, if NERV may be running, run nerv update --confirm-running ${fence}: it checks NERV again without stopping it and closes this update when NERV is healthy on the new version. Go on with the next steps only if it refuses.`;
+
 /** B-270: a failed stop names the one command that checks nothing it planned is alive and releases it. */
 const stopRecoverySteps = (p: ServicePlan, fence: number): string[] => [
   `When none of the processes this stop planned is alive (pid ${p.before.pids.join(', ') || 'none'}), run nerv update --release-stop ${fence}: it checks them and the stopped service, releases this stop and updates NERV if origin/main is ahead.`,
@@ -271,7 +275,11 @@ function finalDifferences(
  * uncertain. Only that is asked again, while the process that passed the check is still there; anything else that
  * differs ends the operation at the first look.
  */
-async function finalLook(host: ServiceHost, p: ServicePlan, health: ServiceHealthCheck | undefined): Promise<void> {
+export async function finalLook(
+  host: ServiceHost,
+  p: ServicePlan,
+  health: ServiceHealthCheck | undefined,
+): Promise<void> {
   const { deadlineMs, intervalMs } = host.finalCheck ?? FINAL_CHECK,
     started = Date.now();
   for (;;) {
@@ -638,7 +646,12 @@ export async function applyService(
           owns();
           receipt!.state = 'uncertain';
           if (['install', 'start', 'update'].includes(p.action))
-            receipt!.recovery = manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true);
+            receipt!.recovery = [
+              ...(p.action === 'update' && receipt!.steps.at(-1) === 'verify:started'
+                ? [confirmRunningStep(receipt!.fence)]
+                : []),
+              ...manualRecoverySteps(p, receipt!.rehearsal?.result?.forwardOnly === true),
+            ];
           if (p.action === 'stop') receipt!.recovery = stopRecoverySteps(p, receipt!.fence);
           save();
         });

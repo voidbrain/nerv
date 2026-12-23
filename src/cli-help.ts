@@ -315,12 +315,13 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
         name: 'update',
-        args: '[--check | --release-stop FENCE]',
+        args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
         usage: [
           'update --check (up to date, or behind origin/main by N commits; changes nothing)',
           'update (fetch into the install folder, stop, lifecycle update: backup, rehearsal, build, start, verify)',
           'update --release-stop FENCE (release a stop that did not finish once nothing it planned is alive, then update)',
+          'update --confirm-running FENCE (close an uncertain update of a running NERV after a fresh health check; stops nothing)',
         ],
       },
       { name: 'doctor', about: 'Check this installation' },

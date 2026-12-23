@@ -478,11 +478,13 @@ test(
         assert.equal(receipt.state, 'uncertain', c.name);
         assert.equal(receipt.health?.ok, false, c.name);
         c.checkHealth(receipt);
-        assert.ok(Array.isArray(receipt.recovery) && receipt.recovery.length >= 5, c.name);
-        assert.match(receipt.recovery[0]!, /bootout/, c.name);
-        assert.match(receipt.recovery[2]!, /lifecycle-release/, c.name);
-        assert.match(receipt.recovery[3]!, new RegExp(PREV), c.name);
-        assert.match(receipt.recovery[4]!, /start/, c.name);
+        assert.ok(Array.isArray(receipt.recovery) && receipt.recovery.length >= 6, c.name);
+        // B-589-T02: an update that ended at verify names the check that stops nothing first.
+        assert.match(receipt.recovery[0]!, /--confirm-running/, c.name);
+        assert.match(receipt.recovery[1]!, /bootout/, c.name);
+        assert.match(receipt.recovery[3]!, /lifecycle-release/, c.name);
+        assert.match(receipt.recovery[4]!, new RegExp(PREV), c.name);
+        assert.match(receipt.recovery[5]!, /start/, c.name);
       } finally {
         await f.close();
       }

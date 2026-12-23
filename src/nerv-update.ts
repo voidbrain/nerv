@@ -19,6 +19,7 @@ import { SERVICE_STOPPED } from './service.ts';
 import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
 import { markUpdaterStep, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
+import { confirmRunningUpdate } from './lifecycle-confirm-running.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -286,13 +287,32 @@ async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; line
   };
 }
 
+/** B-589-T02: `--confirm-running FENCE` closes an uncertain update of a healthy NERV; it updates and restarts nothing. */
+async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpdateReport> {
+  try {
+    const { confirmed } = await confirmRunningUpdate(host, fence);
+    return {
+      ok: true,
+      lines: [
+        `The update at fence ${fence} is closed: NERV runs ${short(confirmed!.health.commit)} and passed its health check. NERV was not stopped.`,
+      ],
+    };
+  } catch (error) {
+    return { ok: false, lines: [error instanceof Error ? error.message : String(error), 'Nothing was changed.'] };
+  }
+}
+
 /** `nerv update --check` reports and changes nothing; `nerv update` updates a behind base to origin/main. */
 export async function nervUpdate(
   deps: NervUpdateDeps,
-  options: { check: boolean; releaseStop?: number },
+  options: { check: boolean; releaseStop?: number; confirmRunning?: number },
 ): Promise<NervUpdateReport> {
   const source = deps.host.context.source;
   const language = deps.language ?? 'en';
+  if (options.confirmRunning !== undefined) {
+    deps.progress?.step(UPDATE_STEPS[language].verify);
+    return confirmRunning(deps.host, options.confirmRunning);
+  }
   deps.progress?.step(UPDATE_STEPS[language].check);
   const held = options.check ? { released: [] } : await releaseStopLines(deps.host, options.releaseStop);
   if ('stop' in held) return { ok: false, lines: held.stop };
