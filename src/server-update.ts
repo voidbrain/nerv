@@ -1,5 +1,5 @@
 import type { IncomingMessage } from 'node:http';
-import { approvalsInTheWay, runsInTheWay } from './approval-pages.ts';
+import { approvalsInTheWay } from './approval-pages.ts';
 import { dataHome, readConfig, setUpdatePolicy } from './config.ts';
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
@@ -109,7 +109,7 @@ export function createUpdateHandlers(params: {
           inService: true,
           ...(startUpdater ? { startUpdater } : {}),
           ...(options.checkSchemaSafety ? { checkSchemaSafety: options.checkSchemaSafety } : {}),
-          countActiveRuns: () => runsInTheWay(store),
+          countActiveRuns: async () => (await store.sorties(50)).filter((s) => s.closed === null).length,
           countPendingApprovals: () => approvalsInTheWay(store),
         },
         {

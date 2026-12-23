@@ -12,11 +12,6 @@ export async function allApprovals(store: Pick<StoreApi, 'approvals'>): Promise<
     if (page.length < PAGE) return [...all.values()];
   }
 }
-/**
- * What makes the automatic update wait. F-249-T03: not a card held for the morning, nor a run that only waits for such
- * cards: nobody is asked before then, and both are the same after a restart.
- */
+/** The cards that make the automatic update wait. F-249-T03: not one held for the morning; its open run still does. */
 export const approvalsInTheWay = async (store: Pick<StoreApi, 'approvals'>, now = new Date()): Promise<number> =>
   (await allApprovals(store)).filter((a) => !(a.card.heldUntil && a.card.heldUntil > now.toISOString())).length;
-export const runsInTheWay = async (store: Pick<StoreApi, 'sorties'>): Promise<number> =>
-  (await store.sorties(50)).filter((s) => s.closed === null && !s.resting).length;

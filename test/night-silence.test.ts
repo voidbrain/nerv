@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { allApprovals, approvalsInTheWay, runsInTheWay } from '../src/approval-pages.ts';
+import { allApprovals, approvalsInTheWay } from '../src/approval-pages.ts';
 import { databasePath, readConfig } from '../src/config.ts';
 import { sanitizeRelay } from '../src/kaji-link.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
@@ -310,12 +310,11 @@ describe('F-249-T03: quiet hours', () => {
     assert.equal(new Set(buttons).size, 24);
   });
 
-  it('through the real processes: many large cards are all read, held once and not in the way of the update', async () => {
+  it('through the real processes: many large cards are all read and held once', async () => {
     const h = makeHome();
     const seed = new Store(databasePath(h.home), undefined, { home: h.home });
     const sortie = seed.ledger.openSortie('misato', 'Night work', 'trusted');
     for (let i = 0; i < 24; i++) await card(seed, sortie, `${i} ${'x'.repeat(7500)}`);
-    seed.ledger.note(sortie, 'misato.waiting', { approvalIds: seed.approvals(20).map((a) => a.id) });
     seed.close();
     const runtime = new Runtime(databasePath(h.home), undefined, h.home);
     try {
@@ -323,59 +322,38 @@ describe('F-249-T03: quiet hours', () => {
       await assert.rejects(runtime.approvals(20), /IPC bound/);
       const all = await allApprovals(runtime);
       assert.equal(all.length, 24);
-      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [24, 1]);
+      assert.equal(await approvalsInTheWay(runtime), 24);
       await runtime.holdApprovals(all.map((a) => a.id));
       const held = await allApprovals(runtime);
       assert.ok(held.every((a, i) => a.expires > all[i]!.expires));
       await runtime.holdApprovals(all.map((a) => a.id));
       assert.deepEqual(await allApprovals(runtime), held);
-      assert.deepEqual([await approvalsInTheWay(runtime), await runsInTheWay(runtime)], [0, 0]);
+      assert.equal(await approvalsInTheWay(runtime), 0);
     } finally {
       await runtime.close();
     }
   });
 
-  it('a held card does not hold back the update of the night, and is the same after it; what still runs does', async () => {
+  it('a held card is the same after a restart and is sent once; its run stays open, so the update waits for it', async () => {
     const f = await fakes();
     const h = makeHome();
     const night = await serve(h.home, f);
-    const inTheWay = async (store: Store) => [await approvalsInTheWay(store), await runsInTheWay(store)];
     const sortie = night.store.ledger.openSortie('misato', 'Night work', 'trusted');
     const id = await card(night.store, sortie, 'one');
     await until(() => night.store.approvals(20)[0]!.card.heldUntil !== undefined);
-    assert.deepEqual(await inTheWay(night.store), [0, 1], 'its turn is not over: it still runs');
-    night.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
-    assert.deepEqual(await inTheWay(night.store), [0, 0]);
-    // A job of that same work still runs.
-    night.store.db
-      .prepare(
-        "INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started) VALUES('j',?,'coding:alpha','h','running',?)",
-      )
-      .run(sortie, new Date().toISOString());
-    assert.deepEqual(await inTheWay(night.store), [0, 1]);
-    night.store.db.prepare("DELETE FROM eva_jobs WHERE id='j'").run();
     const before = night.store.approvals(20);
     await night.stop();
 
     const again = await serve(h.home, f);
     await wait(300);
     assert.deepEqual(again.store.approvals(20), before, 'the same card, the same end');
-    assert.deepEqual(await inTheWay(again.store), [0, 0]);
-    // A card the owner was asked at once counts, as before.
-    const asked = again.store.ledger.openSortie('misato', 'Asked', 'trusted');
-    await again.channel.stop();
-    await card(again.store, asked, 'two');
-    assert.deepEqual(await inTheWay(again.store), [1, 1]);
-    again.store.ledger.spear(asked, 'stopped');
-    await again.stop();
-
+    assert.equal(await approvalsInTheWay(again.store), 0);
+    assert.equal(again.store.sorties(50).filter((s) => s.closed === null).length, 1);
     h.day();
-    const day = await serve(h.home, f);
     await until(() => f.bot.sent.length === 1);
     await wait(200);
     assert.equal(f.bot.sent.length, 1, 'sent once');
     assert.equal(f.bot.bodies[0]!.reply_markup!.inline_keyboard[0]![0]!.callback_data, `a:${id}`);
-    await day.stop();
   });
 
   it('the owner writes at night: the answer and the card of that message come at once, another card does not', async () => {

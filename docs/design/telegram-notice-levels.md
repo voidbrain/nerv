@@ -36,8 +36,8 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
 - **A held card's time** counts from the end of the quiet hours. One that still has an hour then, such as a 24-hour card,
   is not moved. Three keep their own end: a card that moves a machine, here or on another base, one
   a job's lease fixed, and the queues' night card, which is for the night only.
-- **The automatic update** does not wait for held cards, nor for a run whose turn is over and that waits only for them;
-  they are the same after it. Anything that still runs holds it back as before.
+- **The automatic update** still waits for them: a waiting card keeps its run open, and an open run holds the update
+  back. So one held card can stop that night's update. F-249-T04 is the planned way out.
 - **20, update available:** one that is found at night is told in the morning, after it was applied.
 - **Another base** follows its own quiet hours, and the main base holds what it relays unless it is urgent. A card held
   only by the main base keeps the time its own base gave it. If another base takes over during the night, what this one held stays in

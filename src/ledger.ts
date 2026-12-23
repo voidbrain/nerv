@@ -108,8 +108,6 @@ export interface SortieSummary {
   closed: string | null;
   actions: number;
   waiting: number;
-  /** F-249-T03: its turn is over, nothing of it runs, and every card it waits for is held for the morning. */
-  resting?: true;
   patterns: string[];
   why: string;
   question?: { text: string; expires: string };
