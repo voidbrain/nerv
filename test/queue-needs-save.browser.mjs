@@ -93,6 +93,15 @@ for (const [language, words] of /** @type {const} */ ([
         }
         // The queues change elsewhere after the page read them: the press saves nothing, and the page says so.
         store.forecastSettings().save({ queues: 2, runs: [run, { ...run, runner: 'codex' }] });
+        // The page's read of the current ones is slow: it says so only when it shows them, so the next press counts.
+        await evaluate(`{
+          const ask = window.fetch;
+          window.fetch = async (url, init) => {
+            if (String(url?.url ?? url).includes('live-index/forecast-settings') && (init?.method ?? 'GET') === 'GET')
+              await new Promise((done) => setTimeout(done, 1500));
+            return ask(url, init);
+          };
+        }`);
         await evaluate(`${q('rv-save-queues')}.querySelector('button').click()`);
         await until(`${text('rv-queues-refused')}.includes(${JSON.stringify(words.changed)})`, 10000);
         assert.deepEqual([live(1), live(2)], [false, false], 'nothing was approved');
