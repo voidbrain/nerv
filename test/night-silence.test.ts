@@ -476,6 +476,8 @@ describe('F-249-T03: quiet hours', () => {
     assert.match(await approve(refused.id), /SMTP refused/);
     assert.equal(await runsInTheWay(store), 2);
 
+    // The quiet hours of this test end in an hour, and with them the hold of the other card: only the two actions count.
+    store.ledger.spear(pair.sortie, 'next case');
     const now = Date.now();
     t.mock.timers.enable({ apis: ['Date'], now: now + 59 * 60_000 });
     assert.equal(await runsInTheWay(store), 2);
