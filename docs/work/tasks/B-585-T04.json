@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-585-T04",
+  "parent": "B-585",
+  "title": "Owner: what becomes of conversations with a mail or a web page in the day's summary?",
+  "goal": "Text from outside does not come back on another day without its mark",
+  "status": "closed",
+  "acceptance": [
+    "docs/work/records/B-585.md, \"proposal: the day's summary and saved facts\": three ways, with what each costs in cards",
+    "The question: keep them in the summary with their mark (a card for each change whenever such a summary is recalled), leave them out, or leave it as it is? Decided 2026-12-23: keep them, marked",
+    "Decided by the owner on 2026-12-23, passed on by the coordinator: such conversations go into the day's summary with a mark; when such a summary is recalled, every change in that conversation needs a card; servers marked as his do not count as outside"
+  ],
+  "dependsOn": [
+    "B-585-T03"
+  ],
+  "resources": [
+    "docs/work/records/B-585.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Answered by the owner in chat on 2026-12-23; owner time not measured.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

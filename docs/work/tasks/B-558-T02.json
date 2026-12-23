@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-558-T02",
+  "parent": "B-558",
+  "title": "A store in memory removes its photo folder when it closes",
+  "goal": "A store in memory removes its photo folder when it closes",
+  "status": "implemented",
+  "acceptance": [
+    "`test/photos.test.ts`, \"B-558\": closing a store in memory removes the folder its first photo made; a base's own photos stay"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/photos.ts",
+    "src/store.ts",
+    "test/photos.test.ts",
+    "docs/work/tasks/B-558-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "The folder made with a first photo stayed after the store closed; it now goes with its store. Folders that tests forget in general are B-596. The record itself was closed and archived on main meanwhile."
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2537,
+      "train": 2558,
+      "commit": "bf6bb8451cd14c56fd386369e213bbe2578814d0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2537,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
