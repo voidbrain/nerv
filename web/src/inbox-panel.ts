@@ -17,6 +17,7 @@ import { formatDate } from '../../src/dates.ts';
 import { approvalMessage, messageRow, messageWhen } from '../../src/home-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
+import { SeenRows } from './seen-rows.ts';
 import { Session } from './session.ts';
 
 interface InboxItem {
@@ -41,8 +42,8 @@ const NEWEST = 20;
 
 /**
  * F-130-T17, F-130-T33: Messages on Home: the inbox (/api/inbox/history) three at a time, newest first, with Older and
- * Newer; a new one arrives by the live feed while the newest show. Rows are keyed by id. B-149: a message on screen in a
- * visible page is reported read once, so its Telegram copy is skipped; a long one only when it is opened.
+ * Newer; a new one arrives by the live feed while the newest show. Rows are keyed by id. B-149: a message seen
+ * for a second (SeenRows, B-597) is reported read once, so its Telegram copy is skipped; a long one when it is opened.
  */
 @Component({
   selector: 'nerv-inbox',
@@ -147,21 +148,18 @@ export class InboxPanel {
   });
   private readonly newest = computed(() => this.feed.history()?.newest);
   private revision = 0;
-  /** B-149: the items already reported read, so each is reported once, and the ids now at least half on screen. */
+  /** B-149: the items already reported read, so each is reported once. */
   private readonly reported = new Set<string>();
-  private readonly onScreen = new Set<string>();
-  private observer?: IntersectionObserver;
+  private readonly rows = new SeenRows((id) => {
+    const item = this.items().find((i) => i.id === id);
+    if (item && (!this.short(item).more || this.open() === id)) this.report(item);
+  });
 
   constructor() {
     effect(() => {
       if (this.newest() !== undefined) untracked(() => this.before().length === 1 && void this.load([0]));
     });
-    const report = () => this.report();
-    document.addEventListener('visibilitychange', report);
-    inject(DestroyRef).onDestroy(() => {
-      document.removeEventListener('visibilitychange', report);
-      this.observer?.disconnect();
-    });
+    inject(DestroyRef).onDestroy(() => this.rows.destroy());
   }
 
   /** A card's message names the card: "Open NERV" is for the phone, and the card stands on this page. */
@@ -197,7 +195,9 @@ export class InboxPanel {
       this.before.set(before);
       if (first)
         this.unread.update((seen) => new Set([...seen, ...page.items.filter((i) => !i.read_at).map((i) => i.id)]));
-      afterNextRender(() => this.observe(), { injector: this.injector });
+      afterNextRender(() => this.rows.watch(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-inbox-id]')), {
+        injector: this.injector,
+      });
     } catch {
       if (revision === this.revision) this.failed.set(true);
     } finally {
@@ -218,37 +218,14 @@ export class InboxPanel {
 
   protected read(item: InboxItem): void {
     this.open.update((id) => (id === item.id ? '' : item.id));
-    this.report();
+    if (this.open()) this.report(item);
   }
 
-  /** B-149 review: the observer reports each row's first on-screen state, then its changes. */
-  private observe(): void {
-    if (typeof IntersectionObserver === 'undefined') return;
-    this.observer ??= new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset['inboxId']!;
-          if (entry.isIntersecting) this.onScreen.add(id);
-          else this.onScreen.delete(id);
-        }
-        this.report();
-      },
-      { threshold: 0.5 },
-    );
-    this.observer.disconnect();
-    this.onScreen.clear();
-    for (const row of this.host.nativeElement.querySelectorAll('[data-inbox-id]')) this.observer.observe(row);
-  }
-
-  private report(): void {
-    if (document.visibilityState !== 'visible') return;
-    for (const item of this.items()) {
-      if (item.read_at || !this.onScreen.has(item.id) || this.reported.has(item.id)) continue;
-      if (messageRow(item.message).more && this.open() !== item.id) continue;
-      this.reported.add(item.id);
-      this.session
-        .request('inbox/' + encodeURIComponent(item.id) + '/read', { method: 'POST' })
-        .catch(() => this.reported.delete(item.id));
-    }
+  private report(item: InboxItem): void {
+    if (item.read_at || this.reported.has(item.id)) return;
+    this.reported.add(item.id);
+    this.session
+      .request('inbox/' + encodeURIComponent(item.id) + '/read', { method: 'POST' })
+      .catch(() => this.reported.delete(item.id));
   }
 }
