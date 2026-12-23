@@ -22,10 +22,17 @@ review in a fresh context comes first.
 - No command is passed, prepared or copied. A file is refused: Terminal would run one that ends in `.command`.
 - In `~/.nerv-app` and the main checkouts NERV's terminals are read-only, and the Mac's Terminal is not. There the button
   asks once: "This window can change files here."
-- **Git settings of the folder.** Many prompts run `git status`, and Git then starts programs that the folder's own
-  settings name (`core.fsmonitor`, `filter.*`). An agent in the guard may have written them, and the Mac's Terminal would run
-  them without a guard. So NERV first reads the folder's own settings, without running them (`git config --list
-  --show-scope`). When they name a program, or include another file, it does not open and shows which setting it is.
+- **Git in the folder.** Many prompts run `git status`, and Git then starts programs the folder itself names: in its
+  settings (`core.fsmonitor`, `filter.*`) and in its hooks. The review tried it: `git status` in an invented folder ran
+  `.git/hooks/post-index-change`. An agent in the guard may have written them, and the Mac's Terminal would run them
+  without a guard. So NERV looks first, and starts no program of the folder while looking:
+  - **Settings**: a short list of harmless ones is allowed, such as `core.filemode`, `core.bare`, `core.ignorecase`,
+    `user.name`, `branch.*.merge`, `remote.*.fetch`, and `remote.*.url` with an `https` or `ssh` address. Any other
+    setting of the folder or the worktree, also one nobody has heard of yet, refuses. `include` and `core.hooksPath` are not
+    on the list. The settings are read with `git config --list --show-scope`.
+  - **Hooks**: any file in the folder's hooks folder that does not end in `.sample` refuses. One exception: the Harness's
+    push guard, when its file is byte for byte the one in NERV's install folder, not the one in the checkout.
+  - The message names the setting or the hook, and the owner can open his Terminal by hand.
 - A route of its own, outside the terminals' guard and their process.
 
 ## Who may press it
@@ -46,8 +53,8 @@ The caller's network address proves nothing: behind Tailscale's proxy every requ
 forged by a program, so the sign-in is the real lock.
 
 **What is left.** Someone with the owner's open dashboard on the Mac can open an empty Terminal window. He sits at the Mac
-and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that. Settings an agent writes after the check, and
-other files a shell set up by the owner reads in a folder (`.envrc` and the like), are not covered by it.
+and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that. Settings and
+hooks an agent writes after the check, and other files a shell set up by the owner reads in a folder (`.envrc` and the like), are not covered by it.
 
 **Ledger.** Opened, with folder and time. Nothing after that.
 
@@ -55,8 +62,9 @@ other files a shell set up by the owner reads in a folder (`.envrc` and the like
 
 A paired phone, the Tailscale name, the admin token and a foreign `Origin` are refused; an unknown or ended terminal, a
 folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes, a line break, a
-leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder whose Git
-settings name a program is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
+leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder with a Git
+setting that is not on the list, an unknown one too, or with a hook (`post-index-change`, and a changed copy of the push
+guard) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
 
 ## Other ways
 

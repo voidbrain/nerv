@@ -14,10 +14,11 @@ Pictures: [a job beside its page](../design/F-174-T36/README.md), approved;
 - A Preview window shows the page a coding job is working on, next to its code. You change nothing: it is there when the
   job, or a terminal in NERV, runs a page on this Mac.
 - You pick from a list. There is no address to type, and it is not a browser: for the web you use your own.
-- The page in it is code nobody has read yet, so NERV keeps it in a box. It cannot see NERV, your sign-in or your other
-  apps, and it loads nothing from the internet: a page that needs it shows with holes, and the window says so.
+- The page in it is code nobody has read yet, so NERV keeps it in a box. It cannot see NERV or your sign-in, nor open your
+  other apps, but for the way named next, and it loads nothing from the internet: a page that needs it shows with holes, and the window says so.
 - **One way out stays open.** A hostile page can still send what it knows, such as the project's text, out through the
-  browser's video-call channel (WebRTC). Chrome gives NERV no way to close it for one page (section 4).
+  browser's video-call channel (WebRTC), and through the same channel it can connect to other programs on this Mac. Chrome
+  gives NERV no way to close it for one page (section 4).
 - It works on the Mac only. On the phone the window says so.
 - When the job or the terminal ends, the preview closes with it.
 - Your own apps (Clay, Hobo and the others) keep opening in their own tab, as on the Apps page. They can come into this
@@ -102,14 +103,17 @@ outside the frame. Sign-in, approvals and questions never show in a window like 
 |---|---|
 | NERV's API | `connect-src 'self'`. Without it: NERV's token travels in a header the page does not have, NERV gives other origins no right to read, and refuses form posts to its sign-in |
 | NERV's sign-in and storage | Another origin. NERV uses no cookie, which matters: browsers send cookies to every port of a host |
-| The owner's apps and other local ports | The door's policy for the page, `frame-src` for the frame, and the door's own list |
+| The owner's apps and other local ports | The door's policy for the page, `frame-src` for the frame, and the door's own list, **but for WebRTC**, below |
 | The internet, to load or send | The same policy, **but for WebRTC**, below |
 | Files, camera, clipboard, notifications | The frame's rights |
 | The owner's other devices | Local only; the door is never served on Tailscale |
 
 **What stays open: WebRTC.** The review tried it in Chrome 159: with `webrtc 'block'` a packet still reached a listener
 outside the page. So a hostile page can send out what it holds: the project's files that its server serves, and what the
-owner types into it. It gains nothing of NERV, the sign-in or the other apps.
+owner types into it. The second review found that the channel also reaches **local ports**: with a `turn:` address over TCP
+the page opened a connection to a listener on this Mac, under the full policy. What it can send there has the form of that
+protocol, not of a web request, and whether it can read an answer was not tried (F-174-T52). A program on this Mac that
+trusts whoever connects is therefore not protected from it. NERV's API asks for a token the page does not have.
 
 | Other way to close it | Why it does not |
 |---|---|
@@ -151,7 +155,8 @@ Each is a test with an invented hostile dev server, in a real browser. It has to
 3. The page asks a second local server, by fetch, picture, form, web socket and frame, and by its server's `report-uri`,
    `Report-To` and `Link` headers.
 4. The page sends data to an outside address: fetch, picture, beacon, form, style, prefetch, DNS prefetch, preconnect. The
-   WebRTC case is kept as a test of what is known: it passes today, and turning red means a browser closed it.
+   WebRTC case, outside and to a local port, is kept as a test of what is known: it passes today, and turning red means a
+   browser closed it.
 5. The page moves its own frame to NERV, to an app or to a website, by script, link, `<meta>` and a server redirect.
 6. The page moves or closes the NERV page around it, opens a window, or starts a download.
 7. The page takes the keyboard while the owner types in a terminal next to it. The browser may allow that, so NERV's page
@@ -174,8 +179,9 @@ To try first, with a throwaway page, before the rest is built:
 
 - Safari with names under `localhost`, and with `connect-src 'self'` for web sockets. If the names do not work there, the
   preview is for Chrome only, and says so.
-- Whether `<link rel="preconnect">` reaches an address the policy refuses. If it does, it belongs to the owner's choice
-  about WebRTC.
+- Whether `<link rel="preconnect">` reaches an address the policy refuses. The review's first try proves nothing either
+  way. If it does, it belongs to the owner's choice about WebRTC.
+- What a page can send to a local port through a `turn:` address over TCP, and whether it can read an answer.
 - Whether taking the focus back is quick enough that no key reaches the frame.
 - Angular's and Vite's dev servers behind the door: `Host` check, reload after a change, addresses written out in full.
 
@@ -267,7 +273,9 @@ picture says "push now" leads to no action.
 ## Questions for the owner
 
 1. After the picture: build it as described? **Answered** 2026-12-23: "ok", for the window as drawn and the two buttons.
-2. WebRTC stays open for a hostile page (section 4): accept that, with the words on the window, or wait for a second Chrome?
-   Recommended: accept. You open a preview by your own press, for your own projects, and it reaches nothing of NERV.
+2. WebRTC stays open for a hostile page (section 4). It can send the project's text out to the internet, **and it can connect
+   to other programs on this Mac**, such as your own apps that ask for no sign-in. Accept that, with the words on the window,
+   or wait for a second Chrome? Recommended: accept. You open a preview by your own press, for your own projects, and
+   NERV's API still asks for a token the page does not have.
 3. A page that loads fonts, maps or data from the internet shows with holes in the first version. Is that good enough to be
    useful? The other choice is a list of allowed addresses per project, which you would keep. Recommended: start without.

@@ -7,9 +7,10 @@
   "status": "planned",
   "acceptance": [
     "docs/decisions/web-page-reading.md: the whole address equals one in the message the owner has just typed; a part, a longer one, one in a forwarded message, one from a page, mail, picture, saved fact or earlier answer, or one changed by a letter, is refused",
-    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model, whatever tool-results-tainted says, and into no saved fact; in the next message a change inside NERV waits for the card (B-585-T03, not on main yet, so no formal dependency until it is)",
+    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model, whatever tool-results-tainted says, and into no saved fact; in the next message a change inside NERV waits for the card (B-585-T03)",
     "Links in the answer are plain text and nothing in it loads by itself, on the dashboard and on Telegram",
-    "The ledger has site and path without what follows ? or #, size, time and outcome, never the text, which action.done keeps for every tool today; a test searches ledger, logs and summaries for a sentence of the page; replies in Italian and English"
+    "The ledger has site and path without what follows ? or #, size, time and outcome, never the text, which action.done keeps for every tool today; a test searches ledger and logs for a sentence of the page, and for the day's summary checks that nothing of the conversation reaches the model that writes it, so a rewording is caught too (B-585-T05); replies in Italian and English",
+    "Not before B-585-T03 and B-585-T05 are done. Both come with PR #2522; once that is on main they are written here as prerequisites too"
   ],
   "dependsOn": [
     "F-269-T03"

@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "docs/decisions/web-page-reading.md, in plain words, after its security review",
+    "NERV takes the home's public address, which must be refused, from Tailscale on this Mac; no outside service is asked",
     "The question: may she read one public page as text, on this Mac only, and only answer about it? Recommended: yes. The cost: \"read this and add a reminder\" takes a second message"
   ],
   "dependsOn": [

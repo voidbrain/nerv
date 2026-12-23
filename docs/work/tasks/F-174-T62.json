@@ -2,11 +2,11 @@
   "version": 1,
   "id": "F-174-T62",
   "parent": "F-174",
-  "title": "Owner: may the Preview window be built although a hostile page can send text out through WebRTC?",
+  "title": "Owner: may the Preview window be built although a hostile page can send text out, and connect to programs on this Mac, through WebRTC?",
   "goal": "A known way out is his choice, not a surprise",
   "status": "planned",
   "acceptance": [
-    "docs/decisions/coding-preview-window.md, section 4: tried in Chrome 159, the browser's own block does not hold. A hostile page could send out the project's text it holds; nothing of NERV, the sign-in or the other apps",
+    "docs/decisions/coding-preview-window.md, section 4: tried in Chrome 159, the browser's own block does not hold. A hostile page could send out the project's text it holds, and open a connection to a program on this Mac (seen with a turn: address over TCP). NERV's API asks for a token the page does not have",
     "The question: accept it, with words on the window, or wait for a second Chrome of NERV's own (a new design, no longer a window on the Coding page)? Recommended: accept"
   ],
   "dependsOn": [

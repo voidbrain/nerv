@@ -8,6 +8,7 @@
   "acceptance": [
     "docs/decisions/web-page-reading.md, Which address, What is sent and What comes back",
     "A failing test first with an invented server and name lookup: this Mac, the home network, Tailscale, link-local and cloud addresses, odd number forms, a name that changes its answer, the same after each redirect; http, another port, a password or a bare number address, a wrong certificate; the ranges the page names, the Mac's own IPv6 prefixes and the home's public address",
+    "The home's public address comes from tailscale status on this Mac before each read and is in no log; without it nothing is read, with a sentence that says so",
     "2 MB, 10 seconds and 8,000 characters hold also for a page that never ends or unpacks to a huge size; no script, picture or frame of the page is loaded; a page without readable text says so",
     "It uses isBlockedEgressIp and the one-destination proxy that the image search uses, not a second set of rules"
   ],

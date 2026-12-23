@@ -8,6 +8,7 @@
   "acceptance": [
     "The questions of section 8 of docs/decisions/coding-preview-window.md are answered there, with browser and version, in Chrome and Safari",
     "Also from section 10: Chrome's own question before a capture, another tab, a window and the screen picked by hand (each must end without a picture), and why the picture was 5 to 7 % less high than the frame",
+    "What a page can send to a local port through a turn: address over TCP, and whether it can read an answer; preconnect is still open, the review's try proves nothing",
     "The throwaway pages are not committed; a finding that breaks the design goes back to its security review"
   ],
   "dependsOn": [
