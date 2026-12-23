@@ -16,7 +16,7 @@ import { promptHash } from './session-limit-resume.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { coversModel, startsNow, STEP_TIERS, tierNote, type StepTier } from './step-tier.ts';
-import { waitingJobCards } from './step-taken.ts';
+import { heldSteps } from './step-holds.ts';
 
 /** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
 export const QUEUE_PROMPT =
@@ -218,8 +218,8 @@ export interface StartStepParams {
 
 /**
  * What `queue.startStep` did: the job it started, why the start failed (the job row says it too), or `held`: the jobs
- * that run in the repository hold it back (B-516-T05; F-239-T02: `wait` says how), or a finished job's Open PR card has
- * the step (B-516-T07); it waits, with no job row.
+ * that run in the repository hold it back (B-516-T05; F-239-T02: `wait` says how), or a finished job's work holds
+ * the step (B-516-T08); it waits, with no job row.
  */
 export type StartStepReply =
   { state: 'running'; jobId: string } | { state: 'failed'; reason: string } | { state: 'held'; wait?: JobWait };
@@ -302,8 +302,8 @@ export function startQueueStep(
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
     const wait = waitFor(entry.repo);
     if (wait) return { wait };
-    // B-516-T07: or read the cards just before a job wrote its Open PR card and let the repository go: the card is here now.
-    if (waitingJobCards(deps.db, new Date()).has(step)) return null;
+    // B-516-T07, T08: or a job ended meanwhile: the hold on its step was written as the lock was freed.
+    if (heldSteps(deps.db).has(step)) return null;
     if (limited) {
       deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
       return { claim: limited.jobId, card, entry, agent, sortieId: row.sortieId, limited };

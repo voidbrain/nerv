@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
+  BranchGone,
+  jobBranchCommits,
   jobBranchWork,
   jobWorkState,
   runCodingJobInWorktree,
@@ -33,6 +35,7 @@ import {
   type CodingJobSummary,
   type OutputRead,
 } from './coding-job-output.ts';
+import { cardMissing, endHold, heldSteps, newestRun, noPr, type JobHold } from './step-holds.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -53,7 +56,7 @@ import { installApprovedPackage, type InstallInput, type InstallOutcome } from '
 import type { CodingJobLine, CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import { stepResources, stepTitle } from './step-file.ts';
-import { proposeJobPr, type CodingPrProposal } from './job-pr.ts';
+import { proposeHeldPr, proposeJobPr, type CodingPrProposal } from './job-pr.ts';
 import { JobsOnPrs, onPrOnly } from './job-on-pr.ts';
 import { isTestOnlyStep, testFirstRefusal } from './test-first.ts';
 
@@ -694,6 +697,7 @@ export class CodingJobs {
       why: string,
       came: CodingRunEnd,
       receipt = state,
+      hold?: JobHold,
     ) => {
       over();
       if (summary.state === 'running') {
@@ -703,7 +707,7 @@ export class CodingJobs {
         parser.finish();
       }
       record(came);
-      this.jobs.finish(`coding-${runId}`, receipt, `${why} ${actedBy}`);
+      this.jobs.finish(`coding-${runId}`, receipt, `${why} ${actedBy}`, new Date(), hold);
     };
     let reported = false;
     const end = (outcome: { result?: CodingJobResult; error?: string }) => {
@@ -883,8 +887,11 @@ export class CodingJobs {
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
           let proposed = false;
+          // B-516-T08: finished work holds its step from here on: before its card is made, which this run's hold is about.
+          const since = new Date();
+          const finished = completed && !sentBack && !skipped;
           try {
-            if (completed && !sentBack && !skipped) {
+            if (finished) {
               if (stepId) await this.ownerCheck(repo, res, stepId, signal);
               // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
               const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
@@ -892,7 +899,10 @@ export class CodingJobs {
               proposed = await proposeJobPr(job, jobLine, { ...this.deps, onPrs: this.onPrs });
             }
           } finally {
-            ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state);
+            const hold = finished && stepId ? { jobId, step: `${repo.id}:${stepId}`, since } : undefined;
+            ended(state, sentBack ?? skippedNote ?? detail, came, sentBack ? 'failed' : state, hold);
+            // No commit to open, so nothing to hold for.
+            if (hold && !proposed && this.deps.proposePr) endHold(this.deps.db, jobId, 'no-commit');
           }
           if (sentBack) {
             const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
@@ -1216,6 +1226,49 @@ export class CodingJobs {
       this.deps.onJobEnd?.(runId, state, reason, end, agent);
     } catch (e) {
       console.error(`Coding job ${runId}: its end was not recorded: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /**
+   * B-516-T08: looks at the branch of each hold that nothing else ends: a job whose card never came (NERV stopped or
+   * failed in between, or the owner reconciled it) gets its card, or its hold ends when there is no work to open; a push
+   * that failed ends its hold once the branch is gone. Only the base that ran the job judges its branch, and a read of
+   * Git that fails ends nothing.
+   */
+  async checkHolds(now = new Date()): Promise<void> {
+    for (const [step, hold] of heldSteps(this.deps.db, now)) {
+      if (!cardMissing(hold, now) && !noPr(hold)) continue;
+      const [repoId, stepId] = step.split(':') as [string, string];
+      const repo = this.deps.allowlist().find((r) => r.id === repoId);
+      const ran = newestRun(this.deps.db, hold.job);
+      if (!repo || !ran || ran.state === 'running' || ran.state === 'uncertain') continue;
+      try {
+        if (noPr(hold)) {
+          await jobBranchCommits(repo, `coding/${hold.job}`);
+          continue;
+        }
+        // The run that passed wrote the hold at its own end; after any other run the owner decides, never a grant.
+        const passed = ran.state === 'completed' && ran.started <= hold.since && hold.since <= (ran.ended ?? '');
+        const opened = await proposeHeldPr(
+          { repo, jobId: hold.job, stepId, passed },
+          { ...this.deps, onPrs: this.onPrs },
+        );
+        if (!opened) endHold(this.deps.db, hold.job, 'no-commit', now);
+      } catch (e) {
+        if (!(e instanceof BranchGone)) {
+          console.error(
+            `Coding job ${hold.job}: its hold was not checked: ${e instanceof Error ? e.message : String(e)}`,
+          );
+          continue;
+        }
+        endHold(this.deps.db, hold.job, 'branch-gone', now);
+        this.deps.notify(
+          `Coding job ${hold.job} (${repoId}): its branch coding/${hold.job} is gone, so there is no work left to open. The queues may do ${stepId} again.`,
+          undefined,
+          undefined,
+          'info',
+        );
+      }
     }
   }
 

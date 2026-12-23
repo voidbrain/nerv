@@ -175,6 +175,7 @@ export const HELP_GROUPS: HelpGroup[] = [
           'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
           'queue N start STEP --runner claude|claude-sdk|antigravity|codex|opencode-local | queue N end',
           'queue N sweep [--json] | queue N sweep done|skip|open --note TEXT | queue N report --file PATH|- | queue N next',
+          'queue release REPO:ID: lets a step go whose finished job waits for its PR; the queues may do it again',
         ],
       },
       {

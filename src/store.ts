@@ -44,6 +44,7 @@ import {
 import { LinkLoadTracker } from './link-load.ts';
 import { activeDrain, EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, SETTING_CHANGED } from './rpc.ts';
+import { cardMissing, endHold, heldSteps, holdPr, refreshHolds } from './step-holds.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
   exportCoordinatorSnapshot,
@@ -511,6 +512,7 @@ export class Store {
     if (!jobId || !Number.isSafeInteger(pr) || pr <= 0) return;
     this.queues().jobPr(jobId, pr);
     this.codingHistory.prOpened(jobId, pr, prUrl.trim());
+    holdPr(this.db, jobId, pr);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(
@@ -571,7 +573,7 @@ export class Store {
     if (this.prProposed(proposal)) return undefined;
     // B-447-T01: a standing approval never covers guard or harness files, or files that cannot be checked: the owner's
     // card says why. Read before the transaction, and only when a grant might cover the push (B-447-T07: else no git).
-    if (!this.pushCover(proposal)) return this.writePrCard(proposal);
+    if (proposal.ask || !this.pushCover(proposal)) return this.writePrCard(proposal);
     return standingPushRefusal(proposal.args, undefined, signal).then((refusal) =>
       this.prProposed(proposal) /* meanwhile, by another call */ ? undefined : this.writePrCard(proposal, { refusal }),
     );
@@ -586,7 +588,7 @@ export class Store {
   /** The card, or the push a grant covers; `checked`: what the remote said of the push, absent when it was not asked. */
   private writePrCard(proposal: CodingPrProposal, checked?: { refusal: string | null }): string {
     const { args } = proposal;
-    let askReason: string | undefined;
+    let askReason = proposal.ask;
     // F-185-T34: a queue job's own push under its queue's grant: the same card, approved by that grant at once.
     // Review of #1888: the check and the approval are one write transaction, so a Stop committed by the service either
     // lands before the check (no cover) or waits until the approval is written.
@@ -2362,6 +2364,34 @@ export class Store {
       params,
     );
   }
+  /**
+   * B-516-T08: the owner lets a held step go (`nerv queue release`): the queues may do it again. A card that waits is
+   * rejected with it. The finished work stays on its branch.
+   */
+  releaseStep(step: string, now = new Date()): string {
+    this.assertActiveCoordinator();
+    const jobs: string[] = [];
+    // Two jobs may have done the step: each has its own hold.
+    for (let hold = heldSteps(this.db, now).get(step); hold; hold = heldSteps(this.db, now).get(step)) {
+      if (hold.state === 'opening') throw new Error(`The PR of ${step} is being opened: try again in a few minutes.`);
+      if (hold.state === 'ending' && !cardMissing(hold, now))
+        throw new Error(`The job of ${step} is finishing: try again in a minute.`);
+      if (hold.approval) {
+        // Approved a moment before: its PR is being opened, and the hold stands.
+        const { decision, error } = this.decide(hold.approval, 'reject', OWNER_SOURCE);
+        if (decision !== 'reject' && decision !== 'expired')
+          throw new Error(`${step} is still held, its card could not be rejected: ${error ?? `it is ${decision}`}.`);
+      }
+      endHold(this.db, hold.job, 'released', now);
+      jobs.push(`coding/${hold.job}`);
+    }
+    if (!jobs.length) throw new Error(`Nothing holds ${step}.`);
+    return `${step} is free: the queues may do it again. Its finished work stays on ${jobs.join(' and ')}.`;
+  }
+  /** B-516-T08: the nervous RPC queue.checkHolds: the holds that wait for a look at their job's branch. */
+  async checkStepHolds(now = new Date()): Promise<void> {
+    await this.codingJobs?.checkHolds(now);
+  }
   /** B-441-T13: the flaky tests the records list, and what re-runs one once (it remembers the runs it decided). */
   private readonly knownFlakes = readKnownFlakes(
     fileURLToPath(new URL('../docs/work/known-flakes.json', import.meta.url)),
@@ -2428,6 +2458,7 @@ export class Store {
             resetAt: new Date(intent.resetAt).toISOString(),
           });
       grants.recover(now);
+      refreshHolds(this.db, now);
     });
     this.codingJobs?.tellCutOff();
   }

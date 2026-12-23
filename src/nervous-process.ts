@@ -312,6 +312,8 @@ process.on('message', (value: unknown) => {
         return store.reviewGate.refusals(params.repo as string, params.prs as { pr: number; head: string }[]);
       case 'queue.openSweepPr':
         return inFixedWords(store.openSweepPr(params.repo as string));
+      case 'queue.checkHolds':
+        return store.checkStepHolds().then(() => null);
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':

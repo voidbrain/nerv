@@ -2134,6 +2134,9 @@ export interface JobBranchCommits {
   head: string;
 }
 
+/** B-516-T08: Git answered, and the job's branch is not there. Any other error of the read says nothing of the branch. */
+export class BranchGone extends Error {}
+
 /**
  * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
  * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment. B-564-T03:
@@ -2158,6 +2161,7 @@ export async function jobBranchCommits(
   // B-412-T01: the branch is read once; the count and the stat run over that commit, so all describe the same head.
   // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
   const read = await run(['for-each-ref', '--format=%(objectname) %(subject)', `refs/heads/${branch}`]);
+  if (!read) throw new BranchGone(`Branch ${branch} has no commit.`);
   const space = read.indexOf(' ');
   const head = space < 0 ? read : read.slice(0, space);
   if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) throw new Error(`Branch ${branch} has no commit.`);

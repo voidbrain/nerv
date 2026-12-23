@@ -44,6 +44,12 @@ export type QueueCause =
   | 'card'
   // F-268-T03: the queue was saved before a Save was its approval, on another base, or changed with none.
   | 'needs-save'
+  // B-516-T08: a finished job's work holds the step: its card is not there yet, or its push failed.
+  | 'job-ending'
+  | 'pr-failed'
+  | 'pr-unopened'
+  // B-516-T08: the work is on the base that ran the job, which is not this one.
+  | 'other-base'
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
@@ -179,6 +185,10 @@ const KINDS: Record<QueueCause, 'normal' | 'own' | 'broken'> = {
   owner: 'own',
   release: 'own',
   card: 'own',
+  'job-ending': 'own',
+  'pr-failed': 'own',
+  'pr-unopened': 'own',
+  'other-base': 'own',
   'needs-save': 'own',
   'approval-limit': 'own',
   'update-uncertain': 'broken',
@@ -234,6 +244,12 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
+    'job-ending': 'checks again every minute',
+    'pr-failed':
+      'waits for you: press Open the PR on the job again, then approve that card, or reject it to let the step go',
+    'pr-unopened':
+      'waits for you: if that run left new work, press Open the PR on the job; if not, let the step go with nerv queue release',
+    'other-base': 'waits for you: open its PR on that base, or let the step go with nerv queue release',
     'needs-save': 'starts once you press Save in the River',
     'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
@@ -281,6 +297,12 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string | null>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
+    'job-ending': 'ricontrolla ogni minuto',
+    'pr-failed':
+      'aspetta te: premi di nuovo Apri la PR sul job, poi approva quella carta, o rifiutala per liberare il passo',
+    'pr-unopened':
+      "aspetta te: se quell'esecuzione ha lasciato nuovo lavoro, premi Apri la PR sul job; se no, libera il passo con nerv queue release",
+    'other-base': 'aspetta te: apri la PR su quella base, o libera il passo con nerv queue release',
     'needs-save': 'parte quando premi Salva nel River',
     'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',

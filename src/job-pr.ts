@@ -10,6 +10,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { promisify } from 'node:util';
 import { besideJobsGitEnv, jobBranchCommits, type AllowedCodingRepo, type CodingJobResult } from './coding-job.ts';
 import { gitFailure } from './coding-job-end.ts';
+import { codingJobWorktree } from './coding-job-view.ts';
 import { settledLine, type CodingJobLine } from './coding-job-notice.ts';
 import { redactOutput } from './coding-job-output.ts';
 import type { CodingJobDeps } from './coding-job-runner.ts';
@@ -31,6 +32,8 @@ export interface CodingPrProposal {
     existingPrUrl?: string;
     prBranch?: string;
   };
+  /** B-516-T08: why only the owner may approve this card, whatever queue grant is live. */
+  ask?: string;
   /**
    * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
    * or the branch already had one.
@@ -271,7 +274,7 @@ export async function stepFit(
  * stopped run (B-383): the owner opens that one from the job view if they want it. True when `line` is taken care of.
  */
 export async function proposeJobPr(
-  job: Omit<Parameters<typeof prCard>[0], 'branch'>,
+  job: Omit<Parameters<typeof prCard>[0], 'branch'> & { res: CodingJobResult },
   line: CodingJobLine,
   deps: Pick<CodingJobDeps, 'proposePr' | 'notify'> & { onPrs?: JobsOnPrs },
 ): Promise<boolean> {
@@ -294,12 +297,37 @@ export async function proposeJobPr(
   return true;
 }
 
+/**
+ * B-516-T08: proposes the card of a finished job whose card never came, for its branch as it is now; false when that has
+ * nothing finished to open. `passed`: the job's newest run is the one that passed; else only the owner may approve it.
+ */
+export async function proposeHeldPr(
+  { repo, jobId, stepId, passed }: { repo: AllowedCodingRepo; jobId: string; stepId: string; passed: boolean },
+  deps: Pick<CodingJobDeps, 'proposePr'> & { onPrs?: JobsOnPrs },
+): Promise<boolean> {
+  const signal = AbortSignal.timeout(30_000);
+  const res = {
+    worktreePath: codingJobWorktree(repo.localPath, jobId),
+    branch: `coding/${jobId}`,
+    testResult: { report: '' },
+  };
+  const branch = await jobBranchCommits(repo, res.branch, signal);
+  if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
+  const onPr = await deps.onPrs?.card(repo, jobId, res.worktreePath, signal);
+  if (onPr === undefined && deps.onPrs) return false;
+  const ask = 'The last run of the job was interrupted or did not pass: whether its checks pass is not known.';
+  const actedBy = passed ? 'The job passed; NERV made this card later, because it was missing.' : ask;
+  const args = onPr ?? (await prCard({ repo, jobId, stepId, res, branch, actedBy, judged: true, signal }));
+  await deps.proposePr?.({ jobId, args, ...(passed ? {} : { ask }) }, signal);
+  return true;
+}
+
 /** What a finished job's Open PR card holds; `judged`: whether the step's record is held against the result. */
 export async function prCard(p: {
   repo: AllowedCodingRepo;
   jobId: string;
   stepId: string | undefined;
-  res: CodingJobResult;
+  res: Pick<CodingJobResult, 'worktreePath' | 'branch'> & { testResult: { report?: string } };
   branch: { stat: string; count: number; head: string };
   actedBy: string;
   judged: boolean;

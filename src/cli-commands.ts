@@ -291,7 +291,7 @@ export async function tryRunCliCommand(
       'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N start STEP --runner R | queue N end' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- [--hours H [--context-out]] | queue N report --template' +
-      ' | queue N sweep [--json] | queue N next | queue N brief';
+      ' | queue N sweep [--json] | queue N next | queue N brief | queue release STEP';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -324,6 +324,17 @@ export async function tryRunCliCommand(
     if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
     if (!n) throw new Error(usage);
+    // B-516-T08: a step that finished work holds, let go; it belongs to no one queue.
+    if (n === 'release') {
+      if (!sub || steps.length) throw new Error(usage);
+      const store = new Store(databasePath(home), readScrolls(home), { home });
+      try {
+        console.log(store.releaseStep(sub));
+      } finally {
+        store.close();
+      }
+      return true;
+    }
     const queue = parseQueueArg(n);
     // F-185-T05: the report's headings, to fill in and pass back with --file.
     if (sub === 'report' && template && !steps.length && file === null) {

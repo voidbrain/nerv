@@ -91,6 +91,27 @@ async function readClaims(repo: string, gh: GhRun): Promise<Map<string, StepClai
   );
 }
 
+/** B-516-T08: the PR of a job's branch, whatever became of it. */
+export interface BranchPr {
+  number: number;
+  state: 'open' | 'merged' | 'closed';
+  /** When it was closed or merged. */
+  closed?: string;
+}
+
+/** The newest PR of voidbrain/`repo` from `branch`; null when GitHub answers that there is none. */
+export async function readBranchPr(repo: string, branch: string, gh: GhRun = ghLater): Promise<BranchPr | null> {
+  const listed = ['pr', 'list', '--repo', `voidbrain/${repo}`, '--head', branch, '--state', 'all', '--limit', '1'];
+  const [pr] = JSON.parse(await gh([...listed, '--json', 'number,state,closedAt'])) as {
+    number: number;
+    state: string;
+    closedAt?: string | null;
+  }[];
+  if (!pr) return null;
+  const { number, state, closedAt } = pr;
+  return { number, state: state.toLowerCase() as BranchPr['state'], ...(closedAt ? { closed: closedAt } : {}) };
+}
+
 /** B-516-T06: the open PR that may do `step`, its file list cut before the step's file; none when the step is held. */
 export function unreadPr(step: string, { prs, claims }: TakenSteps): number | undefined {
   if (claims.has(step) || shippedSteps([step], prs).has(step)) return undefined;
@@ -127,6 +148,7 @@ export interface WaitingJobCard {
   job: string;
   /** It is approved, and its push has not said yet how it ended. */
   opening?: boolean;
+  created: string;
 }
 
 /**
@@ -139,7 +161,7 @@ export interface WaitingJobCard {
 export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, WaitingJobCard> {
   const rows = db
     .prepare(
-      `SELECT a.id AS id, a.decision AS decision, x.args AS args FROM approvals a JOIN actions x ON x.id = a.action_id
+      `SELECT a.id AS id, a.decision AS decision, x.args AS args, x.created AS created FROM approvals a JOIN actions x ON x.id = a.action_id
    WHERE x.tool = 'coding.push_pr' AND ((a.decision IS NULL AND a.expires > ?) OR (a.decision = 'approve'
     AND EXISTS (SELECT 1 FROM grants g WHERE g.action_id = x.id AND g.revoked IS NULL
      AND (g.used > ? OR (g.used IS NULL AND (a.source LIKE 'grant:%' OR g.expires > ?))))
@@ -150,6 +172,7 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
     id: string;
     decision: string | null;
     args: string;
+    created: string;
   }[];
   const cards = new Map<string, WaitingJobCard>();
   for (const r of rows) {
@@ -161,6 +184,7 @@ export function waitingJobCards(db: DatabaseSync, now: Date): Map<string, Waitin
     cards.set(`${repo}:${step}`, {
       approval: r.id,
       job: branch.slice('coding/'.length),
+      created: r.created,
       ...(r.decision ? { opening: true } : {}),
     });
   }

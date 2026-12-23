@@ -57,6 +57,8 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'sortie_controls',
   'actions',
   'approvals',
+  // B-516-T08: the steps whose finished work waits for its PR, so a new main does none of them again.
+  'step_holds',
   'events',
   'grants',
   'facts',

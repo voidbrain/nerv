@@ -256,6 +256,7 @@ export const methodSchemas = {
     properties: { repo: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,80}$' } },
     additionalProperties: false,
   },
+  'queue.checkHolds': { type: 'object', properties: {}, additionalProperties: false },
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],
