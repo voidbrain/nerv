@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-568-T03",
+  "parent": "B-568",
+  "title": "The shared-build test no longer runs the Gauntlet tests a second time",
+  "goal": "test/shared-build.test.mjs stays far below its limit on a slow Windows machine",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: the three Gauntlet tests that need the browser build missing, present or ignored run under the watch on the shared build, where they run anyway",
+    "The watch fails a test that moves, creates or removes the build, also when it puts it back; each has a test",
+    "No limit is raised, nothing is skipped on Windows and no test becomes a known flake",
+    "The Windows job of the PR shows the file's time; before: 57.9, 80.2, 116.6, 118.9, 122.4 (stopped) and 124.1 s (stopped) in six jobs of 2026-12-23"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
