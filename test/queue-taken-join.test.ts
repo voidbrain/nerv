@@ -258,6 +258,16 @@ describe('B-516-T01 the queue asks GitHub before it starts a step', { skip: proc
     assert.match(it.wait, /F-001-T01.*PR #704.*più file di quanti GitHub ne elenca/);
   });
 
+  it('B-516-T06: a step a cut file list leaves uncertain gives way to the next, and is named when none can start', async () => {
+    const docs = Array.from({ length: 99 }, (_, i) => ({ path: `docs/a/${String(i).padStart(3, '0')}.md` }));
+    // By path the list ends after F-001-T01's file and before F-001-T02's.
+    const cut = { ...unnamed, files: [...docs, { path: 'docs/work/tasks/F-001-T015.json' }], changedFiles: 101 };
+    assert.deepEqual((await pass([T(2), T(1)], { prs: [cut] })).started, [T(1)]);
+    const none = await pass([T(2), T(1)], { prs: [cut, jobPr] });
+    assert.deepEqual(none.started, []);
+    assert.match(none.wait, /F-001-T02.*PR #704.*more files than GitHub lists/);
+  });
+
   it('B-516-T06: a file list cut after the place of the step file is enough', async () => {
     const files = Array.from({ length: 99 }, (_, i) => ({ path: `src/${String(i).padStart(3, '0')}.ts` }));
     const free = { ...unnamed, files: [{ path: 'docs/a.md' }, ...files], changedFiles: 300 };
