@@ -100,7 +100,8 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await evaluate(
               `document.querySelector('[data-testid="wg-head-col"][data-key="${key}"] [data-testid="wg-fold"] button').click()`,
             );
-            await until(`!!document.querySelector('[data-testid="wg-recap"][data-col="${key}"]')`, 10000);
+            // An empty column draws no dashed card.
+            await until(`!!document.querySelector('[data-testid="wg-head-col"][data-key="${key}"].folded')`, 10000);
             assert.deepEqual(await hover(key), [], `${key}, folded: its tip is whole`);
           }
           await evaluate(AXE_SOURCE);
