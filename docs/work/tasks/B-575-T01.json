@@ -3,14 +3,16 @@
   "id": "B-575-T01",
   "parent": "B-575",
   "title": "The test preload reaches the processes a base starts (failing test first)",
-  "goal": "The test preload reaches the processes a base starts (failing test first)",
-  "status": "planned",
+  "goal": "A slow disk of the test machine no longer fails a test at the 5 s limit of a call",
+  "status": "implemented",
   "acceptance": [
-    "test/sqlite-no-fsync.test.ts: under npm test the process of a started base runs with the same setting; without the preload it does not. No limit changes: a call that never answers still fails after 5 s"
+    "test/sqlite-no-fsync.test.ts: under npm test the process of a started base runs with the same setting; without the preload it does not. No limit changes: a call that never answers still fails after 5 s",
+    "2026-12-23, measured (macOS, 8 new bases): the first inbox.brief takes 1.2 to 3 ms, the second 0.3 to 0.6 ms; it is one transaction of 8 pages, so the call itself is not slow. That the disk made it pass 5 s on Windows is inferred, not measured there: compare the time of test/stall-watch.test.ts on Windows (27.4 s in #2475 and 21.0 s in #2484, both failed) with the runs after this change"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "test/fixtures/sqlite-no-fsync.ts",
+    "test/sqlite-no-fsync.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
