@@ -5,13 +5,13 @@
 // 390 px. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 test('F-130-T30 join: the bases panel reads the Kaji line from the service', { timeout: 180000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-bases-web-'));
@@ -107,8 +107,28 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       await evaluate(`[...${map}.querySelectorAll('button')].find((b) => b.textContent.includes('Beta')).click()`);
       await until(`${panel}.querySelector('[data-base="NERV-02"]').classList.contains('picked')`, 5000);
 
+      const picture = async (/** @type {string} */ name) => {
+        const clip = JSON.parse(
+          await evaluate(
+            `JSON.stringify((({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height, scale: 1 }))(${panel}.getBoundingClientRect()))`,
+          ),
+        );
+        const { data } = await page('Page.captureScreenshot', { clip, captureBeyondViewport: true });
+        writeFileSync(join(process.env.SHOTS ?? tmpdir(), name), Buffer.from(data, 'base64'));
+      };
+      if (process.env.SHOTS) await picture('bases.png');
+      console.log(
+        await evaluate(
+          `JSON.stringify([...${map}.querySelectorAll('.bx-tm-label,.bx-tm-state')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), document.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2).slice(0, 3).map((x) => x.className?.baseVal ?? x.className)]; }))`,
+        ),
+      );
       await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(axeRun('nerv-bases-panel')), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(
+        await evaluate(axeRun('nerv-bases-panel', { 'bx-topology-map': 'measured by textContrast below' })),
+        { violations: [], undecided: [] },
+        'axe',
+      );
+      assert.deepEqual(await evaluate(textContrast('bx-topology-map')), [], 'the map can be read');
 
       await evaluate(`[...${panel}.querySelectorAll('[role="tab"]')][1].click()`);
       await until(`!!${panel}.querySelector('[data-testid="ba-chronicle"]')`, 5000);
@@ -133,6 +153,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         [],
         'the map fits 300 px',
       );
+      if (process.env.SHOTS) await picture('bases-300.png');
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {

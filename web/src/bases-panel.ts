@@ -149,6 +149,7 @@ const POLL_MS = 10_000;
       font-size: 14px;
     }
     .picked {
+      padding-inline-start: 8px;
       box-shadow: inset 3px 0 var(--accent);
     }
     .marks {
