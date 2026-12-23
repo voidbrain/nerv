@@ -189,6 +189,8 @@ export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trusts: Tr
     const res = result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
     return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], sortie);
   },
+  // B-585: saved FPV notes cite a page or a manual, and one is read without a card: an answer that cites one is outside text.
+  'fpv.wiring_answer': (result) => ((result as { citations: string[] }).citations.length ? 'tainted' : 'trusted'),
   // B-585: a document saved from a mail or a page brings its text back in any later conversation.
   ...Object.fromEntries(
     Object.entries(DOCUMENTS_IN).map(([tool, ids]) => [
@@ -197,7 +199,9 @@ export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trusts: Tr
     ]),
   ),
 };
-export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set(Object.keys(CONTENT_TRUST));
+/** B-585: tools that return text the owner stored: his own here, but another base's answer does not say who wrote it. */
+const STORED_TEXT = ['lists.show', 'batteries.list', 'batteries.due', 'batteries.chat', 'fleet.chat'];
+export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set([...Object.keys(CONTENT_TRUST), ...STORED_TEXT]);
 /** Review of #1749: the tools whose error can carry GitHub's text (gh's or git's stderr, a branch name); it taints. */
 export const ERROR_FROM_GITHUB: ReadonlySet<string> = new Set([
   'coding.push_pr',
@@ -1168,8 +1172,6 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
 export interface ExecuteContext {
   sortieId?: string;
   tainted?: boolean;
-  /** B-585: the request holds text from outside, not only the owner's own private data. */
-  outside?: boolean;
   agency?: AgencySnapshot;
   /** F-171-T04: the agenda the service read for work.agenda (GET /api/agenda's answer). */
   agenda?: unknown;
@@ -1651,9 +1653,7 @@ function executeRaw(
           ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         },
         'misato',
-        context.tainted && context.sortieId
-          ? { sortieId: context.sortieId, outside: context.outside === true }
-          : undefined,
+        context.tainted ? context.sortieId : undefined,
       );
       if (!edited) throw new Error(`No active saved document with id ${id}.`);
       return { id: edited.id, title: edited.title, category: edited.category, body: edited.body };

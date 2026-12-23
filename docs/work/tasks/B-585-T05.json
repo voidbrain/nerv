@@ -12,6 +12,8 @@
     "Failing tests first, each with an invented model that says the mail in other words. The mark survives: a later conversation that recalled the summary and the summary written from it; forgetting and restoring; an edit, if summaries ever get one; memory.recall and any search that returns the text; the copy to another base and that base's answer to this one",
     "A recalled summary without the new mark (written before this change): the same rule over the requests of its period, looked up when it is recalled; when those requests are not all found, it counts as outside. Nothing old is rewritten",
     "An answer from a base with an older version, which sends no mark: a recalled summary in it counts as outside, a saved fact does not",
+    "Which model reads what: the nightly run reads conversations with the model Misato uses, in the cloud only when the owner allows conversations there, also those with outside text, as for every other conversation of his; a recalled summary with outside text is read only by the model on this Mac, as every recalled summary today, whatever the cloud settings say. A test for both",
+    "A fact the nightly run proposes from such a conversation is saved only after the owner's card; a test checks the card's words: that it comes from a conversation with text from outside, and from which mail, page or server where known",
     "Saved facts stay his own data (B-585 record); the two messages for a print whose approval ends or was used get one small test: they say to start a new conversation",
     "docs/guides/memory-and-chat.md says which recalled summaries ask, and why"
   ],

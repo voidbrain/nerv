@@ -1055,7 +1055,6 @@ export class StoreSorties {
       raw = execute(this.host.store, tool, args, {
         sortieId,
         tainted: this.host.ledger.trust(sortieId) === 'tainted',
-        outside: this.host.ledger.outsideText(sortieId).length > 0,
         ...(agency ? { agency } : {}),
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),

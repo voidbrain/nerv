@@ -226,6 +226,9 @@ const NO_TEXT =
 /** Puts "zzmark" into every free text of every stored record, so that a tool that returns any of it is seen. */
 function markStoredText(store: Store): string[] {
   const { db } = store;
+  // The histories refuse every change; here they get the marker too.
+  for (const t of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all() as { name: string }[])
+    db.exec(`DROP TRIGGER ${t.name}`);
   const marked: string[] = [];
   const tables = db
     .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '%fts%' AND name NOT LIKE 'sqlite%'")

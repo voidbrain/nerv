@@ -24,7 +24,7 @@ import {
 } from './policy.ts';
 import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
-import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence } from './outside-text.ts';
+import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence, visible } from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
@@ -404,24 +404,38 @@ export class Ledger {
     const documents = results
       .flatMap((r) => DOCUMENTS_IN[tool]?.(r) ?? [])
       .flatMap((id) => (id && this.savedDocument(id)) || [])
-      .filter((d) => d.tainted);
-    // The request it was saved or last edited in may be this one: the queue visits each once.
-    for (const d of documents)
-      if (d.sortie_id) queue.push(d.sortie_id);
-      else found.add(`saved document "${oneLine(d.title)}"`);
+      .filter((d) => d.requests.length || d.unknown);
+    // A request it was saved or edited in may be this one: the queue visits each once.
+    for (const d of documents) {
+      queue.push(...d.requests);
+      if (d.unknown) found.add(`saved document "${oneLine(d.title)}"`);
+    }
     if (documents.length) return;
     const named = results.flatMap(namedSources);
     for (const name of named.length ? named : [tool]) found.add(name);
   }
+  /**
+   * A saved document and every request that wrote into it: the untrusted one it is marked with, and each whose edit was
+   * let through (its grant was used), so that no later edit can hide an earlier source. `unknown`: marked with none.
+   */
   private savedDocument(id: string) {
-    return this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
+    const d = this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
       { title: string; tainted: number; sortie_id: string | null } | undefined;
+    if (!d) return undefined;
+    const edits = this.db
+      .prepare(
+        "SELECT DISTINCT a.sortie_id FROM actions a JOIN grants g ON g.action_id=a.id WHERE a.tool='docs.edit' AND g.used IS NOT NULL AND json_extract(a.args,'$.id')=?",
+      )
+      .all(id) as { sortie_id: string }[];
+    const requests = edits.map((e) => e.sortie_id);
+    if (d.tainted && d.sortie_id) requests.push(d.sortie_id);
+    return { title: d.title, tainted: d.tainted === 1, requests, unknown: d.tainted === 1 && !d.sortie_id };
   }
   /** B-585: whether a saved document holds text from outside, only the owner's private data, or neither. */
   documentText(id: string): 'outside' | 'own' | 'trusted' {
     const d = this.savedDocument(id);
-    if (!d?.tainted) return 'trusted';
-    return !d.sortie_id || this.outsideText(d.sortie_id).length ? 'outside' : 'own';
+    if (d?.unknown || d?.requests.some((r) => this.outsideText(r).length)) return 'outside';
+    return d?.tainted ? 'own' : 'trusted';
   }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {
@@ -446,13 +460,16 @@ export class Ledger {
       const stages: Stage[] = ['prototype', 'test', 'production'];
       const stage = controls && stages.indexOf(controls.stage) < stages.indexOf(p.stage) ? controls.stage : p.stage;
       const outside = this.outsideText(sortieId);
+      // A question put to a tool that can also write (fleet.chat, batteries.chat) is reading, which stays free.
+      const asks = outside.length > 0 && !changesNothing(p.tool, p.args);
+      // What the owner approves counts as his own afterwards: nothing may be in it that no card can show.
+      if (asks && this.tools.get(p.tool)?.effect === 'write-local') p = { ...p, args: visible(p.args) };
       const result = ballot(
         {
           tool: p.tool,
           args: p.args,
           trust: this.gateTrust(sortieId),
-          // A question put to a tool that can also write (fleet.chat, batteries.chat) is reading, which stays free.
-          ...(outside.length && !changesNothing(p.tool, p.args) ? { outside: true } : {}),
+          ...(asks ? { outside: true } : {}),
           stage,
           cost: p.cost ?? 0,
           ...(controls ? { proactive: true } : {}),
