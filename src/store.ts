@@ -127,6 +127,7 @@ import { createFpvStoreSlice, type FpvStoreSlice, type RegisterBatteryInput } fr
 import {
   advanceCoordinatorFence,
   assertActiveCoordinator,
+  CoordinatorAuthorityError,
   isActiveCoordinator,
   readCoordinatorFencingState,
 } from './coordinator-authority.ts';
@@ -1616,7 +1617,13 @@ export class Store {
     this.sortiesController.releaseWorker(id, reason, confirmedStopped);
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
-    if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
+    if (!this.workerJobs.approval(id))
+      try {
+        this.assertActiveCoordinator();
+      } catch (e) {
+        if (!(e instanceof CoordinatorAuthorityError)) throw e;
+        throw this.sortiesController.refusedHere(id);
+      }
     // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts, or one
     // whose approval never ran and is withdrawn here (B-536).
     const packageCard =

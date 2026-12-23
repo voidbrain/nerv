@@ -95,15 +95,15 @@ const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
   },
   {
     // B-536-T02: unrunText's words (src/unrun-approval.ts).
-    test: /^(You approved “.*”, but NERV stopped before running it|Hai approvato “.*”, ma NERV si è fermato prima di eseguirlo)/s,
+    test: /^(You approved “.*”, but NERV stopped|Hai approvato “.*”, ma NERV si è fermato)/s,
     failure: {
       en: {
-        reason: 'NERV stopped before running it: nothing happened.',
-        next: 'Ask again if you still want it.',
+        reason: 'NERV stopped and has no record that it ran.',
+        next: 'Look at the latest requests for the same work and check whether it is already done, then ask again if you still want it.',
       },
       it: {
-        reason: 'NERV si è fermato prima di eseguirlo: non è successo nulla.',
-        next: 'Chiedilo di nuovo se serve ancora.',
+        reason: 'NERV si è fermato e non gli risulta che sia partito.',
+        next: 'Guarda le ultime richieste per lo stesso lavoro e controlla se è già stato fatto, poi chiedilo di nuovo se serve ancora.',
       },
     },
   },
