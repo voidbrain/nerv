@@ -66,7 +66,7 @@ const RUNNING = [
     },
   },
   ...Array.from({ length: 12 }, (_, i) => call('Read', { file_path: `src/reminders/part-${i + 1}.ts` }, 'x')).flat(),
-  ...call('Grep', { pattern: 'dueDay' }, 'src/a.ts'),
+  ...call('Grep', { pattern: 'dueDay', path: 'src/' }, 'Found 5 files\nsrc/a.ts'),
   ...['src/reminders/sort.ts', 'src/reminders/list.ts', 'test/reminders-sort.test.ts'].flatMap((file_path) =>
     call('Edit', { file_path, old_string: 'a', new_string: 'b' }, 'ok'),
   ),
@@ -229,6 +229,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             JSON.stringify(shown),
           );
           assert.ok(shown.some((r) => r.includes(W.opened)));
+          assert.ok(
+            shown.some((r) => r.includes('dueDay in src/ 5 file')),
+            JSON.stringify(shown),
+          );
           const problems = await evaluate(rows(failed.jobId));
           assert.ok(
             problems.some((r) => r.includes(W.failed)),

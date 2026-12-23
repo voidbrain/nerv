@@ -32,6 +32,12 @@ test('each action is a row: what it was on, its result in words, its time to the
     ['read', 'src/a.ts', undefined, '10:12:08', at, 'src/a.ts'],
   );
   assert.equal(row({ kind: 'search', title: 'Grep dueDay' }).title, 'dueDay');
+  const search = { kind: 'search' as const, title: 'Grep dueDay', details: { files: ['src'] } };
+  const found = row({ ...search, result: { files: 5 } });
+  assert.deepEqual([found.title, found.result], ['dueDay in src', '5 files']);
+  assert.equal(row({ ...search, result: { files: 1 } }).result, '1 file');
+  assert.equal(row({ ...search, result: { files: 0 } }, 'it').result, 'nessun file');
+  assert.equal(row(search).result, undefined, 'no count is made up');
   const commit = 'git add -A && git commit -qm "Sort the reminders"';
   const git = { title: commit, details: { command: commit }, result: { exitCode: 0 } };
   assert.equal(row({ kind: 'git', ...git }).kind, 'commit');

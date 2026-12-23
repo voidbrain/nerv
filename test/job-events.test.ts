@@ -204,3 +204,30 @@ test('F-216-T03: the tokens claude reports are counted once a message, however m
   said('m4', { input_tokens: 'many', output_tokens: -4 });
   assert.equal(p.tokens, 1260);
 });
+
+test('F-216-T03: a search carries where it looked and how many files it found, when claude says so', () => {
+  const p = new JobEventParser(() => 't');
+  p.feedMessage({ type: 'system', cwd: '/job/folder' });
+  let n = 0;
+  const search = (name: string, input: Record<string, string>, output: string) => {
+    const id = `s${++n}`;
+    p.feedMessage({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+    const content = [{ type: 'tool_result', tool_use_id: id, content: output }];
+    const [event] = p.feedMessage({ type: 'user', message: { content } });
+    return [event!.title, event!.details?.files, event!.result];
+  };
+  const five = 'Found 5 files\nsrc/a.ts\nsrc/b.ts';
+  assert.deepEqual(search('Grep', { pattern: 'dueDay', path: '/job/folder/src' }, five), [
+    'Grep dueDay',
+    ['src'],
+    { files: 5 },
+  ]);
+  const counted = 'src/a.ts:2\n\nFound 12 total occurrences across 3 files.';
+  assert.deepEqual(search('Grep', { pattern: 'x', path: '/job/folder', glob: '*.ts' }, counted), [
+    'Grep x',
+    ['*.ts'],
+    { files: 3 },
+  ]);
+  assert.deepEqual(search('Grep', { pattern: 'x' }, 'No files found'), ['Grep x', undefined, { files: 0 }]);
+  assert.deepEqual(search('Grep', { pattern: 'x' }, 'a.ts:1: Found 9 files'), ['Grep x', undefined, undefined]);
+});

@@ -17,6 +17,8 @@ export interface JobEvent {
     testsFailed?: number;
     failing?: { name: string; message: string }[];
     pr?: number;
+    /** How many files a search found. */
+    files?: number;
   };
   details?: { command?: string; outputTail?: string; diff?: string; files?: string[] };
   start: string;
@@ -209,6 +211,11 @@ export class JobEventParser {
     const tail = redactOutput(output).slice(-TAIL);
     const file = this.inside(str(call.input.file_path) || str(call.input.path));
     const files = file ? [file] : undefined;
+    // A search: where it looked, unless that is the whole folder, and the count claude's Grep says itself.
+    const where = file && `${file}/` !== this.folder ? file : str(call.input.glob);
+    const found = /^Found (\d+) files?\b|^Found \d+ total occurrences? across (\d+) files?\b|^No files found/m.exec(
+      output,
+    );
     switch (call.name) {
       case 'Read':
         return { ...base, kind: 'read', title: `Read ${file}`, details: { files }, foldKey: `read:${file}` };
@@ -234,7 +241,8 @@ export class JobEventParser {
               ...base,
               kind: 'search',
               title: `${call.name} ${str(call.input.pattern)}`,
-              details: { outputTail: tail },
+              ...(found ? { result: { files: Number(found[1] ?? found[2] ?? 0) } } : {}),
+              details: { ...(where ? { files: [where] } : {}), outputTail: tail },
               foldKey: `search:${call.name}`,
             }
           : {
