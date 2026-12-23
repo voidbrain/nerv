@@ -1,6 +1,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -200,6 +201,29 @@ test("Codex's window writes in its worktree, its own folder and the temporary fo
   );
   assert.throws(() => p.guard.codex(p.at('code/relay'), p.at('code/relay')), /protected/);
   assert.throws(() => p.guard.codex(p.at('home'), p.at('home')), /listed repository/);
+});
+
+test('a Codex server that runs outside the guard is out of reach; another socket is not', mac, async (t) => {
+  const p = place(t);
+  const folder = p.at('codex/app-server-control');
+  mkdirSync(folder);
+  const listen = "const s = require('net').createServer((c) => c.end('outside'));";
+  const names = "s.listen('app-server-control.sock', () => s2.listen('other.sock', () => console.log('ready')));";
+  // Relative names: a socket's path has room for about 100 characters.
+  const server = spawn(process.execPath, ['-e', `${listen}${listen.replace('const s ', 'const s2 ')}${names}`], {
+    cwd: folder,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(() => server.kill());
+  await once(server.stdout, 'data');
+  const ask = (name: string) => `cd ${folder} && /usr/bin/nc -w 5 -U ${name} </dev/null`;
+  assert.equal(spawnSync('/bin/sh', ['-c', ask('app-server-control.sock')], { encoding: 'utf8' }).stdout, 'outside');
+  for (const who of [p.sh, p.codex]) {
+    assert.equal(who(ask('other.sock')).stdout, 'outside');
+    const refused = who(ask('app-server-control.sock'));
+    assert.equal(refused.stdout, '');
+    assert.notEqual(refused.status, 0);
+  }
 });
 
 test('without the macOS sandbox there is no guard, so no terminal and no Codex command', (t) => {
