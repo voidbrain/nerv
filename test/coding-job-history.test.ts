@@ -65,11 +65,11 @@ const commit = (worktree: string, files: string[]) => {
 
 let n = 0;
 const newDb = () => join(mkdtempSync(join(root, `db-${n++}-`)), 'nerv.db');
-function open(path: string, agent: Agent = async () => ({})) {
+function open(path: string, agent: Agent = async () => ({}), localPath = repo) {
   const store = new Store(path);
   store.codingJobs = new CodingJobs({
     db: store.db,
-    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    allowlist: () => [{ id: 'sample', localPath, defaultBranch: 'main' }],
     runnerFor: () => agentOf(agent),
     notify: () => {},
   });
@@ -354,7 +354,30 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
-  it('the leftover work is only what NERV says of a failed run, and nothing around it', () => {
+  it("a failed run's result and what NERV did with its work are two texts, whatever its folder is called", async () => {
+    const odd = join(root, 'odd (a). b; nothing was pushed. c');
+    git(root, 'clone', '-q', repo, odd);
+    const s = open(
+      newDb(),
+      async (w) => {
+        writeFileSync(join(w, 'left.txt'), 'x\n');
+        throw new Error('It broke');
+      },
+      odd,
+    );
+    try {
+      const jobId = await s.ran();
+      const [run] = (await runsOf(s.store)).runs;
+      assert.equal(run!.detail, 'It broke.');
+      const where = `(branch coding/${jobId}, worktree ${odd}.worktrees/job-`;
+      assert.ok(run!.leftover!.startsWith(`The work in progress is committed as "WIP: job failed" ${where}`));
+      assert.ok(run!.leftover!.endsWith('); nothing was pushed.'), run!.leftover);
+    } finally {
+      s.store.close();
+    }
+  });
+
+  it('the leftover work in an older receipt is only what NERV says of a failed run, and nothing around it', () => {
     const store = new Store(newDb());
     const history = new CodingJobHistory(store.db);
     const where = '(branch coding/job-0000000a, worktree /w/sample.worktrees/job-0000000a)';
@@ -368,7 +391,12 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     const came = (detail: string, state: 'failed' | 'completed') => {
       const row = { jobId: 'a', worktreeJob: 'a', repoId: 's', agent: 'claude', model: null, stepId: null };
       history.begin({ ...row, started: '2026-12-20T10:00:00.000Z', state: 'running' });
-      history.end('a', { state, result: state === 'failed' ? 'failed' : 'finished', detail });
+      store.db
+        .prepare(
+          "INSERT OR REPLACE INTO eva_jobs(id, sortie_id, lock_key, hash, state, started, ended, detail) VALUES('coding-a', 's', 'coding:s', 'claude:', ?, 't', 't', ?)",
+        )
+        .run(state, detail);
+      history.settle();
       const [run] = history.page({ run: 'a' }).runs;
       return [run!.detail, run!.leftover];
     };

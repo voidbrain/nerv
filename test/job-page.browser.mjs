@@ -33,6 +33,8 @@ const WORDS = {
     cost: ['Cost Subscription 96k tokens · Claude', 'Cost 96k tokens Claude subscription'],
     by: 'Started by You by hand',
     why: `${WHY}. Nothing was pushed.`,
+    handPr: 'PR #9002, open',
+    handFact: 'PR #9002 open',
     failedFacts: ['PR none nothing pushed', 'Tests 2 failed 12 passed', 'Files changed 3 +61 −5'],
     failedCost: 'Cost $0.84 412k tokens · API credit',
     queue: 'Started by Queue 2 batch 3',
@@ -52,6 +54,8 @@ const WORDS = {
     cost: ['Costo Abbonamento 96k token · Claude', 'Costo 96k token abbonamento Claude'],
     by: 'Avviato da Te a mano',
     why: `${WHY}. Non è stato inviato nulla.`,
+    handPr: 'PR #9002, aperta',
+    handFact: 'PR #9002 aperta',
     failedFacts: ['PR nessuna niente inviato', 'Test 2 falliti 12 superati', 'File modificati 3 +61 −5'],
     failedCost: 'Costo $0.84 412k token · credito API',
     queue: 'Avviato da Coda 2 lotto 3',
@@ -111,6 +115,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     });
     const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
     let finish = () => {};
+    /** What GitHub says of a job, by its id. */
+    const views = new Map();
     const finished = new Promise((done) => (finish = () => done(undefined)));
     const jobs = new CodingJobs({
       db: store.db,
@@ -144,7 +150,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         { id: 'bricks', emoji: '🧱', label: 'Bricks' },
       ],
     };
-    Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: () => undefined });
+    Object.assign(store, { liveIndexGraph: () => ({ state: 'ready', graph }), codingJobView: (id) => views.get(id) });
     const token = 'p'.repeat(32);
     const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -269,6 +275,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Where the work is stands in the PR tab, not in the result.
           await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[2].click()`);
           await until(`${text('[data-testid="cj-leftover"]')}.includes('branch coding/${failed}')`, 10000);
+
+          // Someone opened its PR by hand: the page reads that at GitHub, and does not say that nothing was pushed.
+          views.set(failed, {
+            jobId: failed,
+            branch: `coding/${failed}`,
+            baseBranch: 'main',
+            worktreePath: '/w',
+            head: 'a'.repeat(40),
+            pr: { number: 9002, state: 'OPEN', url: 'https://github.com/example/bricks/pull/9002' },
+            checks: [],
+            comments: [],
+            hidden: 0,
+            changedFiles: [],
+            files: [],
+            docs: [],
+          });
+          await open(failed);
+          await until(`${text('[data-testid="jg-pr"]')} === ${JSON.stringify(W.handPr)}`, 30000);
+          assert.equal((await evaluate(facts))[0], W.handFact);
+          assert.equal(await evaluate(text(`${came} .detail`)), `${WHY}.`);
+          views.clear();
+
+          // A link inside the app from one job's page to another's shows the other.
+          const within = (id) =>
+            evaluate(`history.pushState(null, '', '/coding/jobs/${id}'), dispatchEvent(new PopStateEvent('popstate'))`);
+          await within(done);
+          await until(`${text(`${came} .detail`)} === ${JSON.stringify(DONE)}`, 20000);
+          assert.equal(await evaluate(text('nerv-job-panel .title')), '𖣂 NERV F-900-T02');
 
           await open('job-01d01d00');
           await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);
