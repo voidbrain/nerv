@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-239-T06",
+  "parent": "F-239",
+  "title": "At most five coding jobs run at once over all projects; a sixth waits visibly in line instead of failing",
+  "goal": "At most five coding jobs run at once over all projects; a sixth waits visibly in line instead of failing",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision, passed on by the coordinator 2026-12-23: \"Five heavy jobs at once\" is a rule for NERV's coding jobs. It counts all coding jobs together: queues, lanes, Misato's and the owner's own press (F-216-T11). The limits per repository (F-239-T02) stay beside it",
+    "A failing test first, across the starts: with five jobs running in five repositories a sixth, from a queue and from the owner's press, does not fail and does not run; it waits with a named cause and its place in line, and starts by itself when one ends",
+    "The jobs list, the job's page and the queue say that it waits, and for what, in English and Italian; Stop takes it out of the line; a restart of NERV keeps the line; an update that drains NERV starts nothing from it"
+  ],
+  "dependsOn": [
+    "F-239-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed: one count at the start of a job, a kept line, and its words on three views. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
