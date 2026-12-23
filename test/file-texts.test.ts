@@ -106,11 +106,11 @@ test('the list says which files hide a value in a changed line, and what else ch
     names,
   );
   assert.deepEqual(files, [
-    { path: 'c.yml', state: 'modified', added: 1, removed: 1, hides: true },
+    { path: 'c.yml', state: 'modified', added: 1, removed: 1, hides: 1 },
     { path: 'far.yml', state: 'modified', added: 1, removed: 0 },
     { path: 'run.sh', state: 'modified', added: 0, removed: 0, turned: 'program' },
     { path: 'turn', state: 'modified', added: 1, removed: 1, turned: 'link' },
-    { path: 'z.txt', state: 'modified', added: 1, removed: 1, hides: true },
+    { path: 'z.txt', state: 'modified', added: 1, removed: 1, hides: 1 },
   ]);
   const back = await readChangedFiles(root, end, start);
   assert.deepEqual([back[2]!.turned, back[3]!.turned], ['plain', 'file']);
@@ -145,4 +145,30 @@ test('a path outside the repository, a name instead of a hash and an unknown com
   await assert.rejects(at('a.txt', 'main'), /full commit hash/);
   await assert.rejects(at('a.txt', '--help'), /full commit hash/);
   await assert.rejects(at('a.txt', 'f'.repeat(40)));
+});
+
+test('a line in a file that reads like the start of a diff marks no other file', async () => {
+  const token = 'token ghp_inventedINVENTED0123456789ABCD\n';
+  const was = commit({ 'pa.js': 'a\n', 'pb.yml': 'b\n', 'pc.txt': 'c\n' });
+  const now = commit({
+    'pa.js': 'one\rdiff --git a/q b/q\ntwo\u2028diff --git a/q b/q\n',
+    'pb.yml': token + token,
+    'pc.txt': 'd\n',
+  });
+  const hides = (await readChangedFiles(root, was, now)).map((f) => [f.path, f.hides]);
+  assert.deepEqual(hides, [
+    ['pa.js', undefined],
+    ['pb.yml', 2],
+    ['pc.txt', undefined],
+  ]);
+});
+
+test('a job with more text than Git may print at once keeps its list, without what it hides', async () => {
+  const was = git('rev-parse', 'HEAD');
+  const now = commit(
+    Object.fromEntries(Array.from({ length: 90 }, (_, i) => [`big${i}.txt`, `${i} invented\n`.repeat(16_000)])),
+  );
+  const files = await readChangedFiles(root, was, now);
+  assert.equal(files.length, 90);
+  assert.ok(files.every((f) => f.added === 16_000 && !('hides' in f)));
 });
