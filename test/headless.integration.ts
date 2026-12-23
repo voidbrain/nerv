@@ -46,6 +46,17 @@ test(
       const [code] = await exited;
       assert.equal(code, 0);
     };
+    // Beside a running service a command never blocks this process (spawnSync): blocked, fetch misses that the service
+    // closed an idle connection (after 5 s) and sends the next request on it: "other side closed" (NERV #2576's CI).
+    const cli = async (...args: string[]) => {
+      const command = spawn(process.execPath, ['src/cli.ts', ...args], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      command.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+      command.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
+      const [status] = (await once(command, 'close')) as [number | null];
+      return { status, stdout, stderr };
+    };
     try {
       const initialized = spawnSync(process.execPath, ['src/cli.ts', 'init'], { env, encoding: 'utf8' });
       assert.equal(initialized.status, 0, initialized.stderr);
@@ -59,7 +70,7 @@ test(
       const first = await launch();
       assert.match(await (await fetch(base)).text(), /nerv-app/);
       // open: the CLI asks the running service for a login code; the page's exchange returns a dashboard session once (F-039), never the admin token.
-      const opened = spawnSync(process.execPath, ['src/cli.ts', 'open', '--print'], { env, encoding: 'utf8' });
+      const opened = await cli('open', '--print');
       assert.equal(opened.status, 0, opened.stderr);
       const code = /#code=([a-f0-9]{32})/.exec(opened.stdout)![1];
       assert.ok(!opened.stdout.includes(readToken(home)), 'the token never appears in the URL');
@@ -76,7 +87,7 @@ test(
         200,
         'the session signs the dashboard in',
       );
-      const revoked = spawnSync(process.execPath, ['src/cli.ts', 'sessions', 'revoke'], { env, encoding: 'utf8' });
+      const revoked = await cli('sessions', 'revoke');
       assert.equal(revoked.status, 0, revoked.stderr);
       assert.match(revoked.stdout, /^1 dashboard session\(s\) ended/);
       assert.equal(
@@ -84,13 +95,10 @@ test(
         401,
         'sessions revoke ends it',
       );
-      const dashboard = spawnSync(process.execPath, ['src/cli.ts', 'open', 'dashboard', '--print'], {
-        env,
-        encoding: 'utf8',
-      });
+      const dashboard = await cli('open', 'dashboard', '--print');
       assert.match(dashboard.stdout, /\/dashboard\/#code=[a-f0-9]{32}/);
       // B-184: open full signs the full dashboard in directly; typing /full in the address bar would reload and ask again.
-      const full = spawnSync(process.execPath, ['src/cli.ts', 'open', 'full', '--print'], { env, encoding: 'utf8' });
+      const full = await cli('open', 'full', '--print');
       assert.equal(full.status, 0, full.stderr);
       assert.match(full.stdout, new RegExp(`^${base}/full#code=[a-f0-9]{32}$`, 'm'));
       assert.match(await (await fetch(base + '/full')).text(), /nerv-app/, '/full is served as the workspace app');
