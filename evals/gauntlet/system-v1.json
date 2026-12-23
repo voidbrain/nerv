@@ -407,14 +407,11 @@
         "src/",
         "shared/",
         "web/",
-        "test/updater-status.browser.mjs",
         "test/doctor-run.browser.mjs",
-        "test/dashboard-shell.browser.mjs",
         "test/live-index.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs",
-        "test/workshop-runner.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -441,10 +438,8 @@
         "shared/",
         "web/",
         "test/workshop-river.browser.mjs",
-        "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

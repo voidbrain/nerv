@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "A terminal window per session on the owner base",
   "goal": "The owner types in a real terminal inside NERV",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A failing test first; one terminal per session, only on the base that serves the page and behind the dashboard sign-in; a job's worktree can be opened in a terminal",
@@ -45,7 +45,7 @@
     "estimate": "2.25 h agent",
     "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 3.5 h to 2.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2.25,
+    "agentHours": 0,
     "baselineAgentHours": 3.5,
     "estimateAgentHours": 2.25
   },
@@ -61,6 +61,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2469,
+      "note": "implemented"
     }
   ]
 }
