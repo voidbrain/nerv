@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as river from '../src/batch-river.ts';
+import { DatabaseSync } from 'node:sqlite';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { QueueGrants } from '../src/queue-grants.ts';
 
 const node = (n: number, over: Partial<WorkGraphNode> = {}) =>
   ({
@@ -131,4 +133,82 @@ test("B-602: what a queue still needs from the owner, from its batch's grant and
   assert.equal(river.ownerApproval(g('approved'), null), null);
   assert.equal(river.ownerApproval(null, g('refused')), null, 'asked again only by a save');
   assert.equal(river.ownerApproval(g('refused'), g('ended')), null);
+});
+
+// Review of #2577: a queue limited to 1 job, whose batch was frozen with five open steps, showed five to do; and once its
+// one job had run, one more was planned.
+const five = [6, 7, 8, 9].map((n) => node(n)).concat({ ...node(1), id: 'alpha:F-001-T10', placement: 10 });
+const frozen5 = five.map((n) => ({ step: n.id, state: 'open' }));
+const drawn = (o: object) =>
+  river
+    .riverPlan(five, { queues: 1, ...o })
+    .map((b) => [b.round, b.steps.map((s) => s.id), b.done, b.hoursLeft, b.stopsAfter]);
+
+test('B-602: a frozen batch shows only the steps its queue will run, and that it stops after them', () => {
+  const current = new Map([[1, frozen5]]);
+  assert.deepEqual(drawn({ current, limits: new Map([[1, 1]]) }), [[1, [id(6)], 0, 1, 1]]);
+  assert.deepEqual(drawn({ current, limits: new Map([[1, 2]]) }), [[1, [id(6), id(7)], 0, 2, 2]]);
+  assert.deepEqual(drawn({ current, limits: new Map([[1, 5]]) }), [[1, five.map((n) => n.id), 0, 5, null]]);
+  assert.deepEqual(drawn({ current }), [[1, five.map((n) => n.id), 0, 5, null]]);
+});
+
+test('B-602: the job that runs is one of them; a step that cannot start yet is not', () => {
+  const current = new Map([[1, frozen5]]);
+  const started = new Set([id(7)]);
+  assert.deepEqual(drawn({ current, started, limits: new Map([[1, 0]]) }), [[1, [id(7)], 0, 1, 1]]);
+  const blocked = five.map((n) => (n.id === id(6) ? { ...n, state: 'blocked', dependsOn: [id(9)] } : n));
+  const [b] = river.riverPlan(blocked as WorkGraphNode[], { queues: 1, current, limits: new Map([[1, 1]]) });
+  assert.deepEqual(
+    b!.steps.map((s) => s.id),
+    [id(7)],
+  );
+});
+
+test('B-602: a verify queue stops at its limit too: its implemented steps are its work', () => {
+  const implemented = five.map((n) => ({ ...n, status: 'implemented' }));
+  const current = new Map([[1, frozen5.map((s) => ({ ...s, brief: 'verify and close: PR #7 merged' }))]]);
+  const [b] = river.riverPlan(implemented, { queues: 1, current, limits: new Map([[1, 1]]) });
+  assert.deepEqual([b!.steps.map((s) => s.id), b!.stopsAfter], [[id(6)], 1]);
+});
+
+test('B-602: once its jobs are used up a queue shows what it did, plans nothing more, and still holds its steps', () => {
+  const limits = new Map([[1, 0]]);
+  assert.deepEqual(drawn({ limits }), [], 'no batch planned');
+  assert.deepEqual(drawn({ limits, current: new Map([[1, frozen5]]) }), [], 'none of its open steps will run');
+  const one = frozen5.map((s, i) => (i ? s : { ...s, state: 'done' }));
+  assert.deepEqual(drawn({ limits, current: new Map([[1, one]]) }), [[1, [id(6)], 1, 0, 0]]);
+  assert.deepEqual(drawn({ queues: 2, limits, current: new Map([[1, one]]) }), [[1, [id(6)], 1, 0, 0]]);
+});
+
+test('B-602: the jobs a queue has left, from its own approval, else from its setting', () => {
+  const db = new DatabaseSync(':memory:');
+  const grants = new QueueGrants(db);
+  const now = new Date('2030-01-08T09:00:00.000Z');
+  const row = (state: string, steps: number | null, at: string) =>
+    db
+      .prepare(
+        "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES(?, 1, 'claude', 'default', ?, ?, ?)",
+      )
+      .run(`g-${at}`, steps, state, at);
+  const job = (step: string, grant: string) =>
+    db
+      .prepare(
+        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, started, round, grant_id) VALUES(1, 1, ?, ?, 'claude', 'default', 'ended', ?, 1, ?)",
+      )
+      .run(step, `job-${step}`, now.toISOString(), grant);
+  assert.equal(grants.jobLimit(1, null, now), null);
+  assert.deepEqual(grants.jobLimit(1, 1, now), { left: 1, started: [] }, 'nothing approved yet');
+  row('approved', 2, '2030-01-01');
+  assert.deepEqual(grants.jobLimit(1, 2, now), { left: 2, started: [] });
+  job(id(6), 'g-2030-01-01');
+  assert.deepEqual(grants.jobLimit(1, 2, now), { left: 1, started: [id(6)] });
+  job(id(7), 'g-2030-01-01');
+  db.exec("UPDATE queue_standing SET state = 'ended'");
+  assert.deepEqual(grants.jobLimit(1, 2, now), { left: 0, started: [id(6), id(7)] }, 'used up: only a save goes on');
+  row('approved', 1, '2030-01-02');
+  assert.deepEqual(grants.jobLimit(1, 1, now), { left: 1, started: [] }, 'saved again');
+  db.exec("UPDATE queue_standing SET state = 'ended'");
+  assert.deepEqual(grants.jobLimit(1, 3, now), { left: 3, started: [] }, 'ended before its jobs were used');
+  row('approved', null, '2030-01-03');
+  assert.equal(grants.jobLimit(1, 1, now), null, 'approved with no limit');
 });

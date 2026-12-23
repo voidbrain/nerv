@@ -71,3 +71,67 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+const LIMIT = {
+  en: { stops: 'stops after this job', used: 'its jobs are used up: save the queue again to go on' },
+  it: { stops: 'si ferma dopo questo job', used: 'i suoi job sono finiti: salva di nuovo la coda per continuare' },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  // Review of #2577: with a limit of 1 job the frozen batch showed five steps to do, and the queue asked for more after it.
+  test(
+    `a frozen batch larger than its queue's limit shows the one job (${language})`,
+    { timeout: 120000 },
+    async () => {
+      const w = LIMIT[language];
+      /** @type {import('../src/store.ts').Store | undefined} */
+      let kept;
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        batches: [[21, 22, 23, 24, 25].map(id)],
+        setup: (store) => {
+          kept = store;
+          const run = /** @type {const} */ ({ runner: 'claude', model: 'default', start: 'now' });
+          store
+            .forecastSettings()
+            .save({ queues: 3, hoursPerDay: 4, runs: [run, run, { ...run, until: { steps: 1 } }] });
+          Object.assign(store, { queueHealth: () => [] });
+        },
+      });
+      const band = (/** @type {string} */ x) =>
+        `document.querySelector('[data-testid="wg-river"] [data-batch-id="${x}"]')`;
+      try {
+        await browser(async (b) => {
+          const { evaluate, until } = b;
+          const states = () =>
+            evaluate(`[...${band('q3-b1')}.querySelectorAll('li[data-state]')].map((x) => x.dataset.state)`);
+          await fixture.open(b);
+          await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.stops)})`, 10000);
+          assert.deepEqual(await states(), ['todo']);
+          assert.equal(await evaluate(`!!${band('q3-b2')}`), false, 'nothing is planned after it');
+
+          // The one job ran and its step is done.
+          const store = /** @type {import('../src/store.ts').Store} */ (kept);
+          store.db.exec(
+            "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('g', 3, 'claude', 'default', 1, 'ended', '2030-01-01')",
+          );
+          store.db
+            .prepare(
+              "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, started, round, grant_id) VALUES(3, 1, ?, 'j', 'claude', 'default', 'ended', '2030-01-01', 1, 'g')",
+            )
+            .run(id(21));
+          store.queues().progress(3, id(21), { state: 'done', pr: 7 });
+          await fixture.open(b);
+          await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.used)})`, 10000);
+          assert.deepEqual(await states(), ['done']);
+          const text = await evaluate(`${band('q3-b1')}.textContent`);
+          assert.doesNotMatch(text, new RegExp(`${WORDS[language].next}|${WORDS[language].noJob}`));
+          assert.equal(await evaluate(`!!${band('q3-b2')}`), false);
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
+}
