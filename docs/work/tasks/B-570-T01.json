@@ -34,6 +34,10 @@
   "category": "code",
   "prs": [
     {
+      "pr": 2494,
+      "note": "reviewed there; lands with #2506"
+    },
+    {
       "pr": 2506,
       "note": "recorded"
     }
