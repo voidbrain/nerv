@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "On the Mac, run `nerv open full` after the update (it opens the full dashboard signed in): each section shows live data and an idle poll reloads nothing; switching the theme between plain and EVA changes both layouts",
-    "On the Mac and the phone, open the simple view: it shows the chat, pending approvals, health at a glance, push on/off and a link to the full dashboard, and nothing else; the link opens the full dashboard and back",
+    "On the Mac and the phone, open Home (the page NERV opens on): it looks and works as the approved drawing docs/design/F-130/home-1440.png and home-390.png (F-130-T33, F-130-T34); its links open the Dashboard, the Workshop, Coding and the Gauntlet, and back",
     "On the phone, the installed app opens the workspace",
     "B-096 and B-112 (carried 2026-12-10 by the owner's decision): the Sephirot flow on /full (F-130-T07): open a sortie that asked you something and ran no action (a declined Blue approval): an apartment → Debrief route in the decision colour, beside plan → Debrief, Entry Plug and EVA cages read as skipped; a route lights only when the sortie took it; with no sortie picked every route is drawn, the conditional ones dashed and dimmed",
     "B-107: Pilots on /full: two cards per row, call name and second name each on a full-width line, the Model select inside its card",
