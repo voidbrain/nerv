@@ -227,7 +227,8 @@ export class Session {
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
         // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
-        if ((e.late || refused.late || late) && ++late === MAX_LATE_READS)
+        // F-267-T03: not while NERV is off for its update, which the page says.
+        if (this.updating() !== 'off' && (e.late || refused.late || late) && ++late === MAX_LATE_READS)
           throw new RequestError(503, 'NERV did not answer in time.');
       }
     }
