@@ -2026,3 +2026,79 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
     assert.equal(h.agents.length, 2);
   });
 });
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run.
+describe('B-479 a queue count change asks only for the queue it adds', { skip: process.platform === 'win32' }, () => {
+  it('two approved queues keep their approval when a third is added and removed again', async () => {
+    const h = setup();
+    const s = h.store.forecastSettings();
+    s.save({
+      queues: 2,
+      runs: [
+        { runner: 'claude', model: 'default', start: 'now' },
+        { runner: 'codex', model: 'default', start: 'now' },
+      ],
+    });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    h.hold();
+    await h.supervisor.tick();
+    for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+    const grants = () =>
+      h.store.db
+        .prepare("SELECT queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+        .all()
+        .map((g) => ({ ...g }));
+    const both = [
+      { queue: 1, runner: 'claude' },
+      { queue: 2, runner: 'codex' },
+    ];
+    assert.deepEqual(grants(), both);
+    const cards = h.of('queue.allow').length;
+
+    for (const queues of [3, 2]) {
+      s.save({ ...s.get(), queues });
+      await h.supervisor.settingsSaved(false);
+      await h.supervisor.tick();
+      assert.deepEqual(grants(), both, `with ${queues} queues both approvals hold`);
+      assert.equal(h.of('queue.allow').length, cards, `with ${queues} queues nothing is asked again`);
+    }
+  });
+
+  it('an added queue with a batch is the only one asked for; the count lowered again ends its approval alone', async () => {
+    const h = setup();
+    const s = h.store.forecastSettings();
+    // As an older NERV saved them: no run names its queue.
+    const run = (runner: string) => ({ runner, model: 'default', start: 'now' });
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    for (const [i, step] of [A1, A2, A3].entries()) h.queues.freeze(i + 1, [step]);
+    h.hold();
+    const pass = async () => {
+      await h.supervisor.settingsSaved(false);
+      await h.supervisor.tick();
+      for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
+        h.store.decide(card.approvalId, 'approve', 'telegram');
+    };
+    const approved = () =>
+      h.store.db
+        .prepare("SELECT queue, runner FROM queue_standing WHERE state = 'approved' ORDER BY queue")
+        .all()
+        .map((g) => `${g.queue} ${g.runner}`);
+    await pass();
+    assert.deepEqual(approved(), ['1 claude', '2 codex']);
+    const cards = h.of('queue.allow').length;
+
+    s.save({ ...s.get(), queues: 3 });
+    await pass();
+    assert.equal(h.of('queue.allow').length, cards + 1, 'one card, for the added queue');
+    assert.deepEqual(approved(), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+
+    s.save({ ...s.get(), queues: 2 });
+    await pass();
+    assert.deepEqual(approved(), ['1 claude', '2 codex']);
+    assert.equal(h.of('queue.allow').length, cards + 1, 'nothing is asked again');
+  });
+});

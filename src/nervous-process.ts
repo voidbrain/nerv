@@ -12,6 +12,7 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -686,10 +687,17 @@ process.on('message', (value: unknown) => {
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
         return store.ledger.preview(params.sortieId as string, params.tool as string);
+      case 'coding.press':
+        return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
         return store.pausePrinter(params as unknown as PauseAsk);
       case 'printer.resume':
         return store.resumePrinter(params as unknown as Parameters<typeof store.resumePrinter>[0]);
+      case 'terminal.opened':
+        return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
+      case 'terminal.closed':
+        recordTerminalClosed(store.ledger, params as unknown as TerminalEnd);
+        return {};
       case 'actions.act':
         store.ledger.setExternal(external());
         return store
