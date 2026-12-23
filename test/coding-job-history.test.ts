@@ -2,7 +2,7 @@
 // restart, and one row a run for the history. Across the runner, the store and the HTTP API; every secret is invented.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -681,6 +681,41 @@ describe('F-216-T08: jobs from before the history', () => {
       } finally {
         s.store.close();
       }
+    }
+  });
+});
+
+describe('F-216-T09: the titles of the jobs from before the history', () => {
+  it("an older job has its step's title when the repository still holds the step, and is found by it", async () => {
+    const steps = join(root, 'steps');
+    mkdirSync(join(steps, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(join(steps, 'docs/work/tasks/F-100-T02.json'), JSON.stringify({ title: `Sort by day ${SECRET}` }));
+    const path = newDb();
+    const old = new Store(path);
+    old.db.exec('DROP TABLE coding_runs; DROP TABLE coding_run_logs; DROP TABLE coding_run_actions');
+    const at = '2026-12-01T10:00:00.000Z';
+    const eva = old.db.prepare(
+      "INSERT INTO eva_jobs VALUES(?, 's', ?, 'claude:sonnet', 'completed', ?, ?, 'Good', 999999, 'gone')",
+    );
+    eva.run('coding-f-100-t02-0123abcd', 'coding:sample', at, at);
+    eva.run('coding-f-100-t03-0123abcd', 'coding:sample', at, at);
+    eva.run('coding-f-100-t02-89abcdef', 'coding:elsewhere', at, at);
+    old.close();
+    const { store } = open(path, undefined, steps);
+    try {
+      store.recoverQueues();
+      const { runs } = await runsOf(store);
+      assert.deepEqual(Object.fromEntries(runs.map((r) => [r.jobId, r.title])), {
+        'f-100-t02-0123abcd': 'Sort by day [redacted]',
+        'f-100-t03-0123abcd': undefined,
+        'f-100-t02-89abcdef': undefined,
+      });
+      assert.deepEqual(
+        (await runsOf(store, '?q=sort')).runs.map((r) => r.jobId),
+        ['f-100-t02-0123abcd'],
+      );
+    } finally {
+      store.close();
     }
   });
 });

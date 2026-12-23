@@ -26,6 +26,8 @@ const WORDS = {
     results: ['Running', 'Failed', 'Finished', 'Finished', 'Stopped', 'No changes'],
     failed: ['Week numbers in the calendar', 'claude-sdk · sonnet', '14 min', 'none', '2 failed', '412k', '$0.84'],
     old: ['not kept', 'not kept', 'not kept', 'not kept'],
+    prs: ['#702 merged', '#8990 merged'],
+    costs: ['subscription', '$0.84', 'subscription', 'subscription', 'local model', 'subscription'],
     none: 'No coding job matches these filters.',
     card: `🧱 Bricks F-901-T04 Failed Week numbers in the calendar`,
     cardEnd: `14 min 412k tokens · $0.84 ${WHY}`,
@@ -38,6 +40,8 @@ const WORDS = {
     results: ['In corso', 'Fallito', 'Finito', 'Finito', 'Fermato', 'Nessuna modifica'],
     failed: ['Week numbers in the calendar', 'claude-sdk · sonnet', '14 min', 'nessuna', '2 falliti', '412k', '$0.84'],
     old: ['non salvato', 'non salvato', 'non salvato', 'non salvato'],
+    prs: ['#702 unita', '#8990 unita'],
+    costs: ['abbonamento', '$0.84', 'abbonamento', 'abbonamento', 'modello locale', 'abbonamento'],
     none: 'Nessun lavoro di codice corrisponde a questi filtri.',
     card: `🧱 Bricks F-901-T04 Fallito Week numbers in the calendar`,
     cardEnd: `14 min 412k token · $0.84 ${WHY}`,
@@ -45,6 +49,7 @@ const WORDS = {
   },
 };
 
+const OLD_TITLE = 'Choose a sound for each reminder';
 const MIN = 60_000;
 /** The jobs of the drawing, newest first; `ago` in minutes. */
 const JOBS = [
@@ -134,6 +139,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     );
     const git = (...args) =>
       execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args]);
+    writeFileSync(join(repo, 'docs/work/tasks/F-890-T01.json'), JSON.stringify({ title: OLD_TITLE }));
     git('init', '-q', '-b', 'main');
     git('add', '.');
     git('commit', '-qm', 'a');
@@ -167,6 +173,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         .../** @type {any[]} */ ([state, result, 0, why, tokens, cost || null, passed, failed, pr]),
       );
     });
+    // NERV opened both PRs and its poller has since seen them merged.
+    for (const [step, name] of [
+      ['f-902-t01', 'coordinator/pull/702'],
+      ['b-903-t02', 'nerv/pull/8990'],
+    ]) {
+      const url = `https://github.com/example/${name}`;
+      store.db.prepare('UPDATE coding_runs SET pr_url = ? WHERE run_id = ?').run(url, `${step}-ab12cd34`);
+      store.watchPr(url);
+      store.prThreads.record(`example/${name.replace('/pull/', '#')}`, {
+        state: 'MERGED',
+        mergeable: 'UNKNOWN',
+        reviewDecision: '',
+        statusCheckRollup: [],
+      });
+    }
     // Jobs from before NERV kept a history, over a week old: more than one page of them.
     for (let i = 0; i < 51; i++) {
       const id = `f-890-t01-${String(i).padStart(8, '0')}`;
@@ -282,6 +303,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(seen[1][0], '🧱 Bricks F-901-T04');
             assert.deepEqual([...seen[1].slice(1, 3), seen[1][4], ...seen[1].slice(6)], W.failed);
             assert.deepEqual(seen[6].slice(6), W.old);
+            assert.equal(seen[6][1], OLD_TITLE);
+            assert.deepEqual([seen[2][6], seen[3][6]], W.prs);
+            assert.deepEqual(
+              seen.slice(0, 6).map((c) => c[9]),
+              W.costs,
+            );
+            // The list reads again by itself: the running job's tokens come.
+            await until(`${cells}[0][8] === '41k'`, 20000);
             assert.deepEqual(
               await evaluate(
                 `[...document.querySelectorAll('nerv-jobs-list bx-form-field label')].map((l) => l.innerText.trim().split('\\n')[0])`,

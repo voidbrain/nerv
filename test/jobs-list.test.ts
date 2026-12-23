@@ -78,16 +78,27 @@ test('what NERV does not know, or did not keep, is said', () => {
     'none',
     'none',
     'not known',
-    'not known',
+    'subscription',
   ]);
   assert.equal(cells({ ...ended, ended: null })[2], 'not known');
+});
+
+test('how each agent is paid: an account, a model of this computer, or API credit in dollars', () => {
+  const cost = (agent: string, language: 'en' | 'it' = 'en') => cells({ agent }, language)[7];
+  assert.deepEqual(
+    ['claude', 'codex', 'opencode'].map((a) => cost(a)),
+    ['subscription', 'subscription', 'local model'],
+  );
+  assert.equal(cost('opencode', 'it'), 'modello locale');
+  assert.equal(cost('someone'), 'not known');
+  assert.equal(cells({ agent: 'claude-sdk', billing: 'api-credit' })[7], 'not known');
 });
 
 test('a phone card says in one line what is known, and leaves out the rest', () => {
   const card = (over: Partial<CodingRun>, language: 'en' | 'it' = 'en') => jobCells(run(over), language, rome).known;
   assert.equal(card({}), '#9001 open · 41k tokens · subscription');
   assert.equal(card({}, 'it'), '#9001 aperta · 41k token · abbonamento');
-  assert.equal(card({ ...none, ...ended, agent: 'codex' }), '');
+  assert.equal(card({ ...none, ...ended, agent: 'someone' }), '');
   assert.equal(card({ ...none, ...ended, older: true }), '');
   assert.equal(jobCells(run(none), 'it', rome).pr, 'nessuna');
 });
