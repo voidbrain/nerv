@@ -16,7 +16,7 @@ export interface FileAt {
   path: string;
 }
 
-/** A changed file between two commits; no line counts for a file that is not text. */
+/** A changed file between two commits: its line counts, or why its text is not shown and its size before and after. */
 export interface ChangedFile {
   path: string;
   /** The name before, of a renamed file. */
@@ -24,15 +24,21 @@ export interface ChangedFile {
   state: 'added' | 'modified' | 'deleted' | 'renamed';
   added?: number;
   removed?: number;
+  missing?: 'binary' | 'large';
+  before?: number;
+  after?: number;
 }
 
 /** Git on a repository's objects, its config not followed where a job could have written it (B-390). */
-export async function repositoryGit(repoPath: string): Promise<(args: string[]) => Promise<Buffer>> {
+export async function repositoryGit(repoPath: string): Promise<(args: string[], input?: string) => Promise<Buffer>> {
   // A path is taken as it is written, not as a pattern.
   const env = { ...(await repositoryGitEnvAsync(repoPath)), GIT_LITERAL_PATHSPECS: '1' };
   const run = promisify(execFile);
-  return async (args) =>
-    (await run('git', args, { cwd: repoPath, env, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 })).stdout;
+  return async (args, input = '') => {
+    const done = run('git', args, { cwd: repoPath, env, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 });
+    done.child.stdin!.end(input);
+    return (await done).stdout;
+  };
 }
 
 const STATES: Record<string, ChangedFile['state']> = { A: 'added', D: 'deleted', R: 'renamed' };
@@ -40,20 +46,33 @@ const STATES: Record<string, ChangedFile['state']> = { A: 'added', D: 'deleted',
 /** F-216-T04: the files that differ between two commits, in Git's order. Names are as they are: hide them for a page. */
 export async function readChangedFiles(repoPath: string, before: string, after: string): Promise<ChangedFile[]> {
   const git = await repositoryGit(repoPath);
-  const options = ['--raw', '--numstat', '-z', '-M', '--no-color', '--no-ext-diff', '--no-textconv'];
+  const options = ['--raw', '--no-abbrev', '--numstat', '-z', '-M', '--no-color', '--no-ext-diff', '--no-textconv'];
   const parts = (await git(['diff', ...options, before, after, '--'])).toString().split('\0');
   const files: ChangedFile[] = [];
+  const ids: string[] = [];
   let at = 0;
   // First a line per file with its state, then a line per file with its counts, in the same order.
   while (parts[at]?.startsWith(':')) {
-    const state = STATES[/ ([A-Z])\d*$/.exec(parts[at++]!)![1]!] ?? 'modified';
+    const [, , before, after, letter] = parts[at++]!.split(' ');
+    const state = STATES[letter![0]!] ?? 'modified';
+    ids.push(before!, after!);
     const from = state === 'renamed' ? { from: parts[at++]! } : {};
     files.push({ path: parts[at++]!, ...from, state });
   }
-  for (const file of files) {
+  // Each file's two contents, by their object: "<object> blob <bytes>", or no bytes for a side that is absent or a link
+  // to another project.
+  const sizes = (await git(['cat-file', '--batch-check'], ids.map((id) => id + '\n').join(''))).toString().split('\n');
+  for (const [i, file] of files.entries()) {
     const [added, removed] = parts[at++]!.split('\t');
     if (file.from !== undefined) at += 2;
-    if (added !== '-') Object.assign(file, { added: Number(added), removed: Number(removed) });
+    const bytes = [sizes[2 * i], sizes[2 * i + 1]].map((line) => / blob (\d+)$/.exec(line ?? '')?.[1]);
+    const missing = added === '-' ? 'binary' : bytes.some((n) => Number(n ?? 0) > MAX_TEXT) ? 'large' : undefined;
+    if (!missing) Object.assign(file, { added: Number(added), removed: Number(removed) });
+    else {
+      file.missing = missing;
+      if (bytes[0]) file.before = Number(bytes[0]);
+      if (bytes[1]) file.after = Number(bytes[1]);
+    }
   }
   return files;
 }

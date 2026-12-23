@@ -28,6 +28,7 @@ import {
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
 import { projectName } from '../../src/running-agents.ts';
+import { JobChanges } from './job-changes.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { SW_BYPASS, Session } from './session.ts';
@@ -43,9 +44,9 @@ interface JobView {
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
-  diff: string;
   hidden: number;
   changedFiles: string[];
+  files: string[];
   docs: { path: string; html: string }[];
 }
 
@@ -54,13 +55,23 @@ const AGAIN_MS = 3000;
 
 /**
  * F-216-T03 (docs/design/F-216/job-panel-v2-1440.png): one coding job: its header, a tick per action, and tabs with the
- * actions as they happen (🧱 Bricks' action timeline) and the raw output. It follows the job's own stream while it is
- * open, and adapts to its own width, so it can stand in a list, beside or inside a window. F-090-T12: under the tabs the
- * job's PR, checks, comments and changes, and its actions, each the owner's card (F-216-T04 moves them into tabs).
+ * actions as they happen (🧱 Bricks' action timeline), its changes, its PR (F-216-T04) and the raw output. It follows the job's own stream while it is
+ * open, and adapts to its own width, so it can stand in a list, beside or inside a window. F-090-T12: the PR tab's actions
+ * are each the owner's card.
  */
 @Component({
   selector: 'nerv-job-panel',
-  imports: [BxBadge, BxButton, BxTabs, BxTabPanel, BxTimeline, BxTimelineDetail, BxTimelineTicks, PrButtons],
+  imports: [
+    JobChanges,
+    BxBadge,
+    BxButton,
+    BxTabs,
+    BxTabPanel,
+    BxTimeline,
+    BxTimelineDetail,
+    BxTimelineTicks,
+    PrButtons,
+  ],
   template: `
     @let j = job();
     <div class="line">
@@ -109,6 +120,75 @@ const AGAIN_MS = 3000;
               }
             }
           </ng-template>
+          <ng-template bxTabPanel="changes">
+            <nerv-job-changes
+              [jobId]="j.worktreeJob"
+              [running]="j.state === 'running'"
+              [docs]="view()?.docs ?? []"
+              [files]="view()?.files ?? []"
+              [prUrl]="view()?.pr?.url ?? ''"
+              [hidden]="hiddenNote()"
+            />
+          </ng-template>
+          <ng-template bxTabPanel="pr">
+            @if (view(); as v) {
+              <div data-testid="cj-view">
+                <p class="pr" data-testid="cj-pr">
+                  @if (v.pr) {
+                    <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ prState(v.pr.state) }}
+                  } @else {
+                    {{ t().cjNoPr }}
+                  }
+                </p>
+                @if (v.pr?.state === 'OPEN') {
+                  <!-- Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
+                  <nerv-pr-buttons [repo]="j.repoId" [pr]="v.pr!.number" [about]="j.stepId ?? j.jobId" />
+                }
+                @if (v.checks.length) {
+                  <h4>{{ t().cjChecks }}</h4>
+                  <ul class="checks">
+                    @for (c of v.checks; track $index) {
+                      <li>{{ c.name }}: {{ checkWord(c) }}</li>
+                    }
+                  </ul>
+                }
+                @if (v.comments.length) {
+                  <h4>{{ t().cjComments }}</h4>
+                  @for (c of v.comments; track $index) {
+                    <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + c.state : '' }}: {{ c.body }}</p>
+                  }
+                }
+                @if (offersJobActions(j.state)) {
+                  <div class="actions" data-testid="cj-actions">
+                    @if (!v.pr) {
+                      <bx-button variant="secondary" size="sm" data-testid="cj-open-pr" (pressed)="openPr(v)">{{ t().cjOpenPr }}</bx-button>
+                    } @else if (v.pr.state === 'OPEN') {
+                      <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</bx-button>
+                    }
+                  </div>
+                  @if (hiddenNote()) {
+                    <p class="meta" data-testid="cj-hidden-pr">{{ hiddenNote() }}</p>
+                  }
+                }
+              </div>
+            }
+            @if (offersJobActions(j.state)) {
+              <div class="changes">
+                <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
+                <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
+                <bx-button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="cj-ask-changes"
+                  (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
+                >
+                  {{ t().cjAskChanges }}
+                </bx-button>
+              </div>
+            } @else if (!view()) {
+              <p class="meta">{{ t().cjNoPr }}</p>
+            }
+          </ng-template>
           <ng-template bxTabPanel="raw">
             @if (reason()) {
               <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
@@ -122,77 +202,6 @@ const AGAIN_MS = 3000;
             </p>
           </ng-template>
         </bx-tabs>
-        @if (offersJobActions(j.state)) {
-          <div class="actions" data-testid="cj-actions">
-            @if (view(); as v) {
-              @if (v.pr) {
-                @if (v.pr.state === 'OPEN') {
-                  <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</bx-button>
-                }
-              } @else {
-                <bx-button variant="secondary" size="sm" data-testid="cj-open-pr" (pressed)="openPr(v)">{{ t().cjOpenPr }}</bx-button>
-              }
-            }
-          </div>
-          <div class="changes">
-            <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
-            <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
-            <bx-button
-              variant="secondary"
-              size="sm"
-              data-testid="cj-ask-changes"
-              (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
-            >
-              {{ t().cjAskChanges }}
-            </bx-button>
-          </div>
-        }
-        @if (view(); as v) {
-          <dl class="data" data-testid="cj-view">
-            <dt>{{ t().cjPr }}</dt>
-            <dd>
-              @if (v.pr) {
-                <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ v.pr.state }}
-                @if (v.pr.state === 'OPEN') {
-                  <!-- Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
-                  <nerv-pr-buttons [repo]="j.repoId" [pr]="v.pr.number" [about]="j.stepId ?? j.jobId" />
-                }
-              } @else {
-                {{ t().cjNoPr }}
-              }
-            </dd>
-            @if (v.checks.length) {
-              <dt>{{ t().cjChecks }}</dt>
-              <dd>
-                @for (c of v.checks; track c.name) {
-                  <span class="check">{{ c.name }}: {{ c.conclusion || c.status }}</span>
-                }
-              </dd>
-            }
-            @if (v.comments.length) {
-              <dt>{{ t().cjComments }}</dt>
-              <dd>
-                @for (c of v.comments; track $index) {
-                  <p class="comment"><strong>{{ c.author }}</strong>{{ c.state ? ' · ' + c.state : '' }}: {{ c.body }}</p>
-                }
-              </dd>
-            }
-            <dt>{{ t().cjChanged }}</dt>
-            <dd>{{ v.changedFiles.length ? v.changedFiles.join(', ') : t().cjNoChanges }}</dd>
-          </dl>
-          @for (d of v.docs; track $index) {
-            <section class="doc" [attr.aria-label]="d.path">
-              <h4>{{ d.path }}</h4>
-              <div [innerHTML]="d.html"></div>
-            </section>
-          }
-          @if (hiddenNote(v)) {
-            <p class="meta" data-testid="cj-hidden">{{ hiddenNote(v) }}</p>
-          }
-          @if (v.diff) {
-            <pre class="out raw" tabindex="0" [attr.aria-label]="t().cjDiff">{{ v.diff }}</pre>
-          }
-        }
       </div>
     }
   `,
@@ -312,39 +321,28 @@ const AGAIN_MS = 3000;
       font: inherit;
       font-size: var(--control-font, 13px);
     }
-    .data {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 4px 10px;
-      margin: 8px 0 0;
-      font-size: 13px;
+    .pr {
+      margin: 0 0 8px;
+      font-size: 14px;
     }
-    .data dt {
+    h4 {
+      margin: 12px 0 4px;
+      font-size: 13px;
+      font-weight: 600;
       color: var(--muted);
     }
-    .data dd {
+    .checks {
       margin: 0;
-      overflow-wrap: anywhere;
-    }
-    .check {
-      margin-right: 8px;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
     }
     .comment {
       margin: 0 0 4px;
+      font-size: 13px;
+      overflow-wrap: anywhere;
     }
     a {
-      color: var(--accent);
-    }
-    .doc h4 {
-      font-size: 13px;
-      margin: 8px 0 4px;
-    }
-    .doc ::ng-deep :is(p, ul, h1, h2, h3, h4) {
-      font-size: 13px;
-      color: var(--text);
-      margin: 0 0 4px;
-    }
-    .doc ::ng-deep a {
       color: var(--accent);
     }
   `,
@@ -377,6 +375,8 @@ export class JobPanel {
   });
   protected readonly tabs = computed(() => [
     { id: 'actions', label: this.t().jpActions },
+    { id: 'changes', label: this.t().jpChanges },
+    { id: 'pr', label: this.t().cjPr },
     { id: 'raw', label: this.t().jpRaw },
   ]);
   protected readonly tab = signal('actions');
@@ -454,9 +454,25 @@ export class JobPanel {
   }
 
   /** B-565: that the diff hides secret values: said beside it and on the PR's card, so nobody approves unaware. */
-  protected hiddenNote(v: JobView): string {
+  protected readonly hiddenNote = computed(() => {
     const t = this.t();
-    return v.hidden ? (v.hidden === 1 ? t.cjHiddenOne : t.cjHidden.replace('{n}', String(v.hidden))) : '';
+    const v = this.view();
+    return v?.hidden ? (v.hidden === 1 ? t.cjHiddenOne : t.cjHidden.replace('{n}', String(v.hidden))) : '';
+  });
+
+  protected prState(state: string): string {
+    const t = this.t();
+    return ({ OPEN: t.cjPrOpen, MERGED: t.cjPrMerged, CLOSED: t.cjPrClosed } as Record<string, string>)[state] ?? state;
+  }
+
+  /** GitHub's word for a check, in the owner's: passed, failed, running; another one as GitHub says it. */
+  protected checkWord(c: { status: string; conclusion: string }): string {
+    const t = this.t();
+    if (!c.conclusion) return c.status === 'COMPLETED' ? '' : t.cjRunning;
+    return (
+      ({ SUCCESS: t.cjCheckPassed, FAILURE: t.cjFailed } as Record<string, string>)[c.conclusion] ??
+      c.conclusion.toLowerCase()
+    );
   }
 
   /** Open PR: the existing coding.push_pr card with the job's branch; merging stays merge-when-green. */
@@ -467,7 +483,7 @@ export class JobPanel {
       branch: v.branch,
       baseBranch: v.baseBranch,
       title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
-      diffSummary: [v.changedFiles.join(', ') || 'no changed files', this.hiddenNote(v)].filter(Boolean).join('. '),
+      diffSummary: [v.changedFiles.join(', ') || 'no changed files', this.hiddenNote()].filter(Boolean).join('. '),
       head: v.head,
     });
   }

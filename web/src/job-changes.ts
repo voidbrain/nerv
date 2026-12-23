@@ -1,0 +1,333 @@
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { BxCodeView } from '@voidbrain/bricks/code-view';
+import { BxButton, BxFileTree, BxIcon, BxTabs } from '@voidbrain/bricks/components';
+import type { CodingJobChanges } from '../../src/coding-job-changes.ts';
+import type { ChangedFile, FileText } from '../../src/file-texts.ts';
+import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../../src/job-changes.ts';
+import { Language } from './language.ts';
+import { Session } from './session.ts';
+
+/** The owner's chosen view, the same for every file on this device. */
+const VIEW_KEY = 'nerv.code.view';
+/** Two texts beside each other need this much room, in px. */
+const WIDE = 800;
+
+interface Shown {
+  before: string;
+  after: string;
+  /** Secret values are hidden in either text. */
+  hidden: boolean;
+}
+
+/**
+ * F-216-T04 (docs/design/F-216/job-panel-v4-changes-1440.png): what a job changed: its files, each opening to the code
+ * (🧱 Bricks' code view, loaded with the first one), then the changed documents and the files of its folder.
+ */
+@Component({
+  selector: 'nerv-job-changes',
+  imports: [BxButton, BxCodeView, BxFileTree, BxIcon, BxTabs],
+  template: `
+    @if (failed()) {
+      <p class="sum" role="alert">{{ t().jcFailed }} <bx-button variant="secondary" size="sm" (pressed)="read()">{{ t().jcAgain }}</bx-button></p>
+    } @else if (changes(); as c) {
+      @if (c.files.length) {
+        <p class="sum" data-testid="jc-sum">
+          {{ c.files.length === 1 ? t().jcFile : t().jcFiles.replace('{n}', '' + c.files.length) }} · <span class="plus">+{{ sum().added }}</span> <span class="minus">−{{ sum().removed }}</span>
+          @if (hidden()) {
+            · <span data-testid="cj-hidden">{{ hidden() }}</span>
+          }
+        </p>
+        <ul class="files" data-testid="jc-files">
+          @for (f of c.files; track $index) {
+            @let on = opened() === $index;
+            <li>
+              <button type="button" class="file" [attr.aria-expanded]="on" (click)="toggle($index)">
+                <bx-icon [name]="on ? 'chevron-down' : 'chevron-right'" />
+                <span class="path">{{ f.path }}</span>
+                @if (word(f)) {
+                  <span class="word">{{ word(f) }}</span>
+                }
+                @if (f.added !== undefined) {
+                  <span class="plus">+{{ f.added }}</span><span class="minus">−{{ f.removed }}</span>
+                }
+              </button>
+              @if (on) {
+                @if (note()) {
+                  <p class="note" role="status">
+                    {{ note() }}
+                    @if (prUrl()) {
+                      <a [href]="prUrl() + '/files'" target="_blank" rel="noopener">{{ t().jcOnGitHub }}</a>
+                    }
+                  </p>
+                } @else if (shown(); as s) {
+                  <bx-tabs #bar class="bar" [tablistOnly]="true" [label]="t().jcView" [tabs]="viewTabs()" [selected]="view()" (selectedChange)="choose($event)" />
+                  @if (s.hidden) {
+                    <p class="note">{{ t().jcHiddenHere }}</p>
+                  }
+                  <div role="tabpanel" [id]="codeId()" [attr.aria-labelledby]="bar.tabId(view())">
+                  @switch (view()) {
+                    @case ('original') {
+                      <bx-code-view [label]="f.path + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [style.block-size.px]="height()" />
+                    }
+                    @case ('modified') {
+                      <bx-code-view [label]="f.path + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [style.block-size.px]="height()" />
+                    }
+                    @default {
+                      <bx-code-view [label]="f.path" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [style.block-size.px]="height()" />
+                    }
+                  }
+                  </div>
+                } @else {
+                  <p class="note" role="status">{{ t().jcReading }}</p>
+                }
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="sum" data-testid="jc-none">{{ running() ? t().jcNoneYet : t().jcNone }}</p>
+      }
+    } @else {
+      <p class="sum" role="status">{{ t().jcReading }}</p>
+    }
+    @for (d of docs(); track $index) {
+      <section class="doc" [attr.aria-label]="d.path">
+        <h4>{{ d.path }}</h4>
+        <div [innerHTML]="d.html"></div>
+      </section>
+    }
+    @if (tree().length) {
+      <h4>{{ t().jcFolder }}</h4>
+      <bx-file-tree [label]="t().jcFolder" [entries]="tree()" />
+    }
+  `,
+  styles: `
+    :host {
+      --bx-code-bg: var(--panel2);
+      --bx-code-fg: var(--text);
+      --bx-code-muted: var(--muted);
+      --bx-code-cursor: var(--accent);
+      --bx-code-keyword: var(--accent);
+      --bx-code-string: var(--ok);
+      --bx-code-type: var(--blue);
+      --bx-code-number: var(--warn);
+      --bx-code-comment: var(--muted);
+      --bx-code-added: color-mix(in srgb, var(--ok) 34%, transparent);
+      --bx-code-removed: color-mix(in srgb, var(--danger) 38%, transparent);
+      --bx-focus: var(--accent);
+      display: block;
+      min-width: 0;
+    }
+    .sum {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .plus {
+      color: var(--ok);
+      font-variant-numeric: tabular-nums;
+    }
+    .minus {
+      color: var(--danger);
+      font-variant-numeric: tabular-nums;
+    }
+    .files {
+      list-style: none;
+      margin: 0 0 12px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .files li + li {
+      border-top: 1px solid var(--border);
+    }
+    .file {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 32px;
+      padding: 4px 8px;
+      border: 0;
+      background: none;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      text-align: start;
+    }
+    .file[aria-expanded='true'] {
+      background: var(--panel2);
+    }
+    .file:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: -3px;
+    }
+    .path {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .word {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .note {
+      margin: 0;
+      padding: 8px 12px 12px 32px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .bar {
+      --bx-tabs-gap: 6px;
+      --bx-tabs-tab-padding: 4px 8px;
+      display: block;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+    }
+    bx-code-view {
+      border-inline: 0;
+      border-block-end: 0;
+      border-radius: 0;
+    }
+    h4 {
+      margin: 12px 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    a {
+      color: var(--accent);
+    }
+    .doc ::ng-deep :is(p, ul, h1, h2, h3, h4) {
+      font-size: 13px;
+      color: var(--text);
+      margin: 0 0 4px;
+    }
+    .doc ::ng-deep a {
+      color: var(--accent);
+    }
+  `,
+})
+export class JobChanges {
+  /** The job's folder: a follow-up run goes on in the same one. */
+  readonly jobId = input.required<string>();
+  readonly running = input(false);
+  readonly docs = input<readonly { path: string; html: string }[]>([]);
+  readonly files = input<readonly string[]>([]);
+  readonly prUrl = input('');
+  /** B-565: how many secret values the changes hide, in words. */
+  readonly hidden = input('');
+
+  private readonly session = inject(Session);
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+
+  protected readonly changes = signal<CodingJobChanges | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly opened = signal<number | null>(null);
+  protected readonly note = signal('');
+  protected readonly shown = signal<Shown | null>(null);
+  private readonly wide = signal(false);
+  private readonly kept = signal(localStorage.getItem(VIEW_KEY));
+
+  protected readonly sum = computed(() => {
+    const files = this.changes()?.files ?? [];
+    return {
+      added: files.reduce((n, f) => n + (f.added ?? 0), 0),
+      removed: files.reduce((n, f) => n + (f.removed ?? 0), 0),
+    };
+  });
+  protected readonly tree = computed(() => fileTree(this.files()));
+  protected readonly views = computed(() => {
+    const file = this.changes()?.files[this.opened() ?? -1];
+    return file ? fileViews(file.state, this.wide()) : [];
+  });
+  protected readonly view = computed(() => viewOf(this.kept(), this.views()));
+  protected readonly codeId = computed(() => `jc-code-${this.jobId()}`);
+  protected readonly viewTabs = computed(() => {
+    const t = this.t();
+    const words = { side: t.jcSide, inline: t.jcInline, original: t.jcOriginal, modified: t.jcModified };
+    return this.views().map((id) => ({ id, label: words[id], controls: this.codeId() }));
+  });
+  protected readonly height = computed(() => {
+    const s = this.shown();
+    if (!s) return 0;
+    const view = this.view();
+    return viewHeight(view === 'original' ? [s.before] : view === 'modified' ? [s.after] : [s.before, s.after], view);
+  });
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const sized = new ResizeObserver(() => this.wide.set(host.clientWidth >= WIDE));
+    sized.observe(host);
+    inject(DestroyRef).onDestroy(() => sized.disconnect());
+    // Read when the tab opens, and again when the job ends: its commits reach its branch then.
+    effect(() => {
+      this.jobId();
+      this.running();
+      untracked(() => void this.read());
+    });
+  }
+
+  protected async read(): Promise<void> {
+    const jobId = this.jobId();
+    this.failed.set(false);
+    try {
+      const changes = (await this.session.request(this.path(jobId))) as CodingJobChanges;
+      if (jobId !== this.jobId()) return;
+      if (changes.head !== this.changes()?.head) this.opened.set(null);
+      this.changes.set(changes);
+    } catch {
+      if (jobId === this.jobId()) this.failed.set(true);
+    }
+  }
+
+  protected toggle(n: number): void {
+    const open = this.opened() !== n;
+    this.opened.set(open ? n : null);
+    this.note.set('');
+    this.shown.set(null);
+    if (open) void this.readFile(n);
+  }
+
+  protected choose(view: string): void {
+    this.kept.set(view);
+    localStorage.setItem(VIEW_KEY, view);
+  }
+
+  protected word(f: ChangedFile): string {
+    const t = this.t();
+    const state = { added: t.jcNew, deleted: t.jcDeleted, renamed: `${t.jcFrom} ${f.from}`, modified: '' }[f.state];
+    const why =
+      f.missing && `${f.missing === 'binary' ? t.jcBinary : t.jcLarge} · ${sizeWords(f, this.language.lang())}`;
+    return [state, why].filter(Boolean).join(' · ');
+  }
+
+  private path(jobId: string): string {
+    return `coding/jobs/${encodeURIComponent(jobId)}/changes`;
+  }
+
+  private async readFile(n: number): Promise<void> {
+    const changes = this.changes();
+    const current = () => this.opened() === n && this.changes() === changes;
+    try {
+      const file = (await this.session.request(`${this.path(this.jobId())}/${n}?head=${changes!.head}`)) as {
+        before: FileText;
+        after: FileText;
+      };
+      if (!current()) return;
+      const sides = [file.before, file.after];
+      const missing = sides.find((side) => 'missing' in side && side.missing !== 'absent');
+      if (missing && 'missing' in missing) return this.note.set(missingWords(missing, this.language.lang()));
+      const [before, after] = sides.map((side) => ('text' in side ? side.text : ''));
+      const hidden = sides.some((side) => 'text' in side && side.hidden);
+      this.shown.set({ before: before!, after: after!, hidden });
+    } catch {
+      if (!current()) return;
+      this.note.set(this.t().jcFileFailed);
+      // The job may have a newer commit: its list is read again.
+      void this.read();
+    }
+  }
+}
