@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import type { ApiCreditGrant } from './usage-allowance.ts';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
@@ -174,6 +174,10 @@ export function ownerLanguage(home?: string): 'it' | 'en' {
 // B-177: readConfig runs several times a second (the nervous scheduler tick); each new Intl.DateTimeFormat holds ICU
 // memory outside the V8 heap, so a timezone is checked once per process.
 const checkedTimeZones = new Set<string>();
+/** B-556: a coding repository's folder is an absolute path of the base's own platform. */
+export const isRepoPath = (path: string, platform: NodeJS.Platform = process.platform): boolean =>
+  (platform === 'win32' ? win32 : posix).isAbsolute(path);
+
 export function readConfig(home: string): Config {
   const path = join(home, 'config.json');
   const value: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
@@ -183,7 +187,7 @@ export function readConfig(home: string): Config {
     port: Number(setting('PORT') ?? raw.port),
     language: raw.language,
     timeZone: raw.timeZone,
-    models: validateModels((raw as Record<string, unknown>).models),
+    models: validateModels((raw as Record<string, unknown>).models, true),
     base: 'base' in raw ? validateBase((raw as Record<string, unknown>).base) : defaultBase,
   };
   if ('nativePort' in raw) {
@@ -301,7 +305,7 @@ export function readConfig(home: string): Config {
       typeof (r as Record<string, unknown>).id === 'string' &&
       /^[a-z0-9][a-z0-9-]{0,39}$/.test((r as Record<string, string>).id) &&
       typeof (r as Record<string, unknown>).localPath === 'string' &&
-      (r as Record<string, string>).localPath.startsWith('/') &&
+      isRepoPath((r as Record<string, string>).localPath) &&
       typeof (r as Record<string, unknown>).defaultBranch === 'string' &&
       /^[A-Za-z0-9._/-]{1,100}$/.test((r as Record<string, string>).defaultBranch);
     if (!Array.isArray(list) || !list.every(ok) || new Set(list.map((r) => r.id)).size !== list.length)

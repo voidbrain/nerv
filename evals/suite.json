@@ -482,7 +482,8 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/reorder-follow.browser.mjs"
+        "test/reorder-follow.browser.mjs",
+        "test/misato-follows.browser.mjs"
       ],
       "families": [
         "workshop-graph",
