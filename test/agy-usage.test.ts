@@ -321,6 +321,37 @@ fs.writeFileSync(${JSON.stringify(join(dir, 'state'))}, usage.state);`;
     stop();
   });
 
+  it('one started just before NERV was killed is noted already, so the next start ends it', async () => {
+    compiled('hangs');
+    const options = JSON.stringify({
+      env: { PATH: '/usr/bin:/bin' },
+      toolDirs: [bin],
+      ...place(),
+      runFile: join(dir, 'antigravity-usage.pid'),
+    });
+    // This NERV is killed the moment it would write anything itself after the start.
+    const nerv = spawn(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+fs.writeFileSync = () => process.kill(process.pid, 'SIGKILL');
+syncBuiltinESMExports();
+const { askAgy } = await import(${JSON.stringify(new URL('../src/agy-usage.ts', import.meta.url).href)});
+await askAgy(${options});`,
+      ],
+      { stdio: 'ignore' },
+    );
+    await until(() => existsSync(join(dir, 'pid')) && readFileSync(join(dir, 'pid'), 'utf8') !== '');
+    nerv.kill('SIGKILL');
+    await sleep(200);
+    assert.ok(!gone(helper()), 'it outlives NERV');
+    startAgyUsage(dir, { ask: async () => ({ state: 'failed', snapshots: [] }) })();
+    await until(() => gone(helper()));
+  });
+
   it('another program that has the number of an agy left over is not touched', async () => {
     const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 20000)'], { detached: true, stdio: 'ignore' });
     try {
