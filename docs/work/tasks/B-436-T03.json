@@ -4,7 +4,7 @@
   "parent": "B-436",
   "title": "Failing test, then fix: coding.push_pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02)",
   "goal": "pushBranchAndOpenPr and the solution PR openers run git push and gh pr create as asynchronous child processes, so an RPC answers while a push runs",
-  "status": "implemented",
+  "status": "ready",
   "acceptance": [
     "A failing test first: while a slow fake git push runs for coding.push_pr, a concurrent nervous approvals.pending call answers in under 1 s; a hung push still ends at its limit with a clear job error",
     "Same env, args and hook rules as the synchronous calls (B-376, B-390, B-392, B-409 unchanged, compared line by line); pushBranchAndOpenPr and the solution-order-job openers (openReorderPr, openPositionsPr, openAreaEditPrs, openNotesPrs, openRunnerPrs, openNewRecordPr) become async and their callers await",
