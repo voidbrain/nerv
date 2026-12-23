@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   chmodSync,
@@ -17,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import {
   compareFile,
@@ -729,6 +730,90 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
       );
     },
   );
+
+  it('finds the shared part in each version of an index', async () => {
+    for (const version of ['2', '3', '4']) {
+      const p = project();
+      for (const name of ['link', 'a-link.txt', `${'long/'.repeat(30)}link`]) {
+        mkdirSync(dirname(join(p.lane, name)), { recursive: true });
+        writeFileSync(join(p.lane, name), 'one\n');
+      }
+      save(p.lane, 'names');
+      // An entry with this mark is written in the longer form of version 3.
+      if (version === '3') {
+        writeFileSync(join(p.lane, 'meant.txt'), 'one\n');
+        git(p.lane, 'add', '--intent-to-add', 'meant.txt');
+      }
+      git(p.lane, 'update-index', '--index-version', version === '4' ? '4' : '2');
+      git(p.lane, 'update-index', '--split-index');
+      const admin = join(p.repo, '.git', 'worktrees', 'lane');
+      assert.ok(readdirSync(admin).some((name) => name.startsWith('sharedindex.')));
+      writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+      const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+      assert.ok(
+        r.files.some((f) => f.path === 'index.ts' && f.state === 'modified'),
+        version,
+      );
+      assert.ok(!r.files.some((f) => f.path.endsWith('link')), version);
+    }
+  });
+
+  it('goes on answering while it reads an index that a job made up', async () => {
+    const p = project();
+    const admin = join(p.repo, '.git', 'worktrees', 'lane');
+    // An unknown part, full of the word that names a shared one, and many shared ones to look for.
+    const own = readFileSync(join(admin, 'index')).subarray(0, -20);
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(20 * 1024 * 1024);
+    const body = Buffer.concat([own, Buffer.from('XXXX'), size, Buffer.alloc(20 * 1024 * 1024, 'link')]);
+    writeFileSync(join(admin, 'index'), Buffer.concat([body, createHash('sha1').update(body).digest()]));
+    for (let i = 0; i < 300; i++)
+      writeFileSync(join(admin, `sharedindex.${createHash('sha1').update(String(i)).digest('hex')}`), '');
+    let last = performance.now();
+    let longest = 0;
+    const beat = setInterval(() => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    }, 10);
+    try {
+      await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+      await new Promise((done) => setTimeout(done, 20));
+    } finally {
+      clearInterval(beat);
+    }
+    // Looking for each name at each word took over 10 s; reading it once takes a small part of one.
+    assert.ok(longest < 3000, `${Math.round(longest)} ms without an answer`);
+  });
+
+  it('lists a name longer than a path can be, and compares the rest', async () => {
+    const p = project();
+    const blob = git(p.repo, 'rev-parse', 'main:index.ts');
+    // Fewer folders than git itself goes down, 512 or 2048.
+    const deep = `${'a-folder'.padEnd(49, 'x')}/`.repeat(400) + 'b';
+    execFileSync('git', ['-C', p.lane, 'update-index', '-z', '--index-info'], { input: `100644 ${blob}\t${deep}\0` });
+    const tree = git(p.lane, 'write-tree');
+    git(p.repo, 'branch', 'deep', git(p.repo, 'commit-tree', '-m', 'deep', tree));
+    writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+    const listed = async (from: string) =>
+      (await compareVersions(p.allowed, ask(from, 'worktree:lane'))).files.map((f) => [f.path.slice(0, 8), f.missing]);
+    assert.deepEqual(await listed('branch:work'), [
+      ['a-folder', 'name'],
+      ['index.ts', undefined],
+    ]);
+    // Both sides have it: that no disk can hold it is no change.
+    assert.deepEqual(await listed('branch:deep'), [['index.ts', undefined]]);
+  });
+
+  it('refuses a project with more filters or worktrees than any has', async () => {
+    const filters = project();
+    const config = join(filters.repo, '.git', 'config');
+    const many = Array.from({ length: 1001 }, (_, i) => `[filter "f${i}"]\n\tclean = x\n`).join('');
+    writeFileSync(config, readFileSync(config, 'utf8') + many);
+    await assert.rejects(compareVersions(filters.allowed, ask('main', 'branch:work')), /too many filters/);
+    const p = project();
+    for (let i = 0; i < 1001; i++) mkdirSync(join(p.repo, '.git', 'worktrees', `w${i}`));
+    await assert.rejects(compareSides(p.allowed), /too many worktrees/);
+  });
 
   it('follows no graft: the common commit is the one that the commits name', async () => {
     const p = project();
