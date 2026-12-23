@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { classifyRunFailure } from '../src/queue-health.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 
 const roots: string[] = [];
@@ -264,7 +265,9 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
 
   it("B-493-T06: the agent's answer never says why a refused run failed", async () => {
     const answer = { event: 'result', result: { status: 'SUCCESS', response: 'The test timed out after 5 ms.' } };
-    const done = await setup(`${LINK} fs.writeSync(1, ${JSON.stringify(JSON.stringify(answer))}); process.exit(0);`).run();
+    const done = await setup(
+      `${LINK} fs.writeSync(1, ${JSON.stringify(JSON.stringify(answer))}); process.exit(0);`,
+    ).run();
     assert.match(done.testResult.summary, /The agent's answer: The test timed out after 5 ms\.$/);
     assert.doesNotMatch(done.error ?? '', /timed out/);
     assert.doesNotMatch(done.leftover ?? '', /timed out/);
@@ -287,6 +290,7 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
         `#!${process.execPath}
 const fs = require('node:fs');
 const gitDir = fs.readFileSync('.git', 'utf8').replace('gitdir: ', '').trim();
+fs.writeFileSync('b.txt', 'half done\\n');
 fs.symlinkSync(${JSON.stringify(root)}, gitDir + '/refs/heads/elsewhere');
 ${end}
 `,
@@ -300,7 +304,8 @@ ${end}
       );
       assert.equal(done.status, 'failed', JSON.stringify(done));
       assert.match(done.error ?? '', error);
-      if (what.startsWith('an exit')) assert.match(done.testResult.summary, /opencode exit 3: no such model/);
-      else assert.match(done.leftover ?? '', /timed out/);
+      if (what.startsWith('an exit')) return assert.match(done.testResult.summary, /opencode exit 3: no such model/);
+      assert.match(done.leftover ?? '', /WIP: job timed out/);
+      assert.equal(classifyRunFailure('opencode', done.error!).cause, 'timeout');
     });
 });

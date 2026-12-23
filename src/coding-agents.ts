@@ -518,50 +518,40 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
-      const closed = async (code: number | null) => {
-        clearTimeout(timer);
-        errors.end();
-        const read = claude?.end();
-        if (read) stdout = read.result || read.other || read.cut;
-        const changed = checked && (await agyChanged(checked.version));
-        const back = done(!changed);
-        if (changed)
-          return reject(
-            new Error(
-              `antigravity: ${changed}; NERV takes no commit from it, the job's files are in ${worktree}${back ? ` (${back.message})` : ''}`,
-            ),
-          );
-        if (back) return reject(back);
-        if (stopped) return reject(new Error(`${kind} ${stopped}`));
+      /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
+      const outcome = (
+        code: number | null,
+        read: { result: string; other: string; cut: string } | undefined,
+      ): CodingJobAgentOutput => {
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
             const r = parseAgentOutput(kind, stdout);
             if (r.reachedLimit)
-              return resolve({
+              return {
                 testPassed: false,
                 testSummary: `Stopped: it reached its limit of $${(options.maxBudgetUsd ?? 0).toFixed(2)} (used $${(r.costUsd ?? 0).toFixed(2)}).`,
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.usage ? { usage: r.usage } : {}),
                 reachedLimit: true,
-              });
+              };
             if (r.limitResetAt !== undefined && r.sessionId)
-              return resolve({
+              return {
                 testPassed: false,
                 testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
-              });
+              };
           } catch {
             /* not JSON: reported by the exit code below */
           }
         }
         // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
         const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
-        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
+        if (codexLimit) throw new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`);
         if (code !== 0) {
           const said = errors.read(0).text.trim();
           // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
@@ -573,16 +563,16 @@ export function createAgentRunner(
                   .map((part) => kept(part, 300))
                   .join('\n') || kept(read.cut)
               : kept((stdout || said).trim());
-          return resolve({
+          return {
             testPassed: false,
             testSummary: `${kind} exit ${code}: ${why}`,
             tokens: 0,
             costUsd: 0,
-          });
+          };
         }
         try {
           const result = parseAgentOutput(kind, stdout);
-          resolve({
+          return {
             testPassed: result.ok,
             testSummary: kept(result.text),
             tokens: result.tokens,
@@ -591,17 +581,38 @@ export function createAgentRunner(
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
-          });
+          };
         } catch (err) {
           // A JSON error quotes the first characters of the output: too few to know a secret by.
           const why = err instanceof SyntaxError ? `not JSON: ${kept(stdout.trim())}` : String((err as Error).message);
-          resolve({
+          return {
             testPassed: false,
             testSummary: `${kind} output could not be read: ${why}`,
             tokens: 0,
             costUsd: 0,
-          });
+          };
         }
+      };
+      const closed = async (code: number | null) => {
+        clearTimeout(timer);
+        errors.end();
+        const read = claude?.end();
+        if (read) stdout = read.result || read.other || read.cut;
+        const changed = checked && (await agyChanged(checked.version));
+        const back = done(!changed);
+        // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
+        const why = [
+          stopped && `${kind} ${stopped}`,
+          changed && `antigravity: ${changed}; NERV takes no commit from it, the job's files are in ${worktree}`,
+          back?.message,
+        ]
+          .filter(Boolean)
+          .join('; ');
+        if (stopped) return reject(new Error(why));
+        const out = outcome(code, read);
+        if (!why) return resolve(out);
+        // The run finished, so what it used and answered is kept though nothing is taken from it.
+        reject(new CodingAgentError(why, { tokens: out.tokens, costUsd: out.costUsd }, out.testSummary));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
@@ -611,7 +622,9 @@ export function createAgentRunner(
     return ended.then(
       (out) => ({ ...out, tokens: out.tokens + tokens }),
       (e: unknown) => {
-        throw new CodingAgentError(e instanceof Error ? e.message : String(e), { tokens, costUsd: 0 });
+        const run = e instanceof CodingAgentError ? e : undefined;
+        const spend = { tokens: tokens + (run?.spend.tokens ?? 0), costUsd: run?.spend.costUsd ?? 0 };
+        throw new CodingAgentError(e instanceof Error ? e.message : String(e), spend, run?.answer);
       },
     );
   };

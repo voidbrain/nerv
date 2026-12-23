@@ -77,15 +77,20 @@ export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux b
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
   readonly spend: CodingJobResult['spend'];
-  constructor(message: string, spend: CodingJobResult['spend']) {
+  /** B-493-T06: what the agent of a finished run answered: kept apart, since NERV reads the cause from the message. */
+  readonly answer: string | undefined;
+  constructor(message: string, spend: CodingJobResult['spend'], answer?: string) {
     super(message);
     this.spend = spend;
+    this.answer = answer;
   }
 }
 
-/** `error` with another message, keeping what the agent spent. */
+/** `error` with another message, keeping what the agent spent and answered. */
 function withMessage(error: unknown, message: string): Error {
-  return error instanceof CodingAgentError ? new CodingAgentError(message, error.spend) : new Error(message);
+  return error instanceof CodingAgentError
+    ? new CodingAgentError(message, error.spend, error.answer)
+    : new Error(message);
 }
 
 export interface CodingJobResult {
@@ -1983,6 +1988,7 @@ export async function runCodingJobInWorktree(
       };
     }
     const why = err instanceof Error ? err.message : String(err);
+    const answer = err instanceof CodingAgentError && err.answer ? ` The agent's answer: ${err.answer}` : '';
     const diffSummary = await summarizeWorktreeDiff(worktreePath);
     const leftover = commitsRefused
       ? undefined
@@ -1995,7 +2001,7 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: `${why}.${leftover ? ` ${leftover}` : ''}`,
+        summary: `${why}.${leftover ? ` ${leftover}` : ''}${answer}`,
       },
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,

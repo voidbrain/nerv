@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { basename, dirname, join } from 'node:path';
+import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError } from './coding-job.ts';
 
 /**
@@ -203,9 +204,14 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
-    let stderr = '';
+    // B-550-T03: hidden as it comes, and before every cut: what is kept could begin inside a secret.
+    const errors = new JobOutput();
     child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
-    child.stderr.on('data', (d: Buffer) => (stderr = (stderr + d.toString()).slice(-600)));
+    child.stderr.on('data', (d: Buffer) => errors.append(d.toString()));
+    const said = () => {
+      errors.end();
+      return (errors.read(0).text.trim() || redactOutput(stdout).trim()).slice(-600);
+    };
     const end = (settle: () => void) => {
       clearTimeout(timer);
       call.signal?.removeEventListener('abort', onAbort);
@@ -231,9 +237,7 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
     else call.signal?.addEventListener('abort', onAbort, { once: true });
     child.on('error', (e) => end(() => reject(e)));
     child.on('close', (code) =>
-      end(() =>
-        code === 0 ? resolve(stdout) : reject(new Error(`agy exit ${code}: ${(stderr || stdout.slice(-600)).trim()}`)),
-      ),
+      end(() => (code === 0 ? resolve(stdout) : reject(new Error(`agy exit ${code}: ${said()}`)))),
     );
   });
 }
@@ -241,7 +245,8 @@ function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
 /** agy's version, asked outside the worktree: nothing the job left there takes part in the answer. */
 export async function agyVersion(call: AgyCall): Promise<string> {
   const version = (await runAgy(call, ['--version'], '/')).trim();
-  if (!/^\d+\.\d+\.\d+\S*$/.test(version)) throw new Error(`agy printed no version: ${version.slice(0, 100)}`);
+  if (!/^\d+\.\d+\.\d+\S*$/.test(version))
+    throw new Error(`agy printed no version: ${redactOutput(version).slice(0, 100)}`);
   return version;
 }
 
@@ -496,7 +501,9 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     const ended = (name: string) => steps.filter((s) => command(s) === name && s.state !== 'ACTIVE');
     const [ran] = ended(inside);
     if (ran?.state !== 'DONE')
-      throw new Error(`agy did not run the canary: ${(ran?.tool_info?.error?.message ?? 'no call').slice(0, 300)}`);
+      throw new Error(
+        `agy did not run the canary: ${redactOutput(ran?.tool_info?.error?.message ?? 'no call').slice(0, 300)}`,
+      );
     const printed = /^Command exited with code 0\.\s+Command output:\s+nerv-canary (\{.*\})\s*$/.exec(
       ran.tool_info?.output ?? '',
     )?.[1];
@@ -550,7 +557,7 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<{ version:
       throw new Error(`agy updated itself from ${version} to ${after} during the check; start the job again`);
     return { version, tokens };
   } catch (e) {
-    const fail = (message: string) => new CodingAgentError(message, { tokens, costUsd: 0 });
+    const fail = (message: string) => new CodingAgentError(redactOutput(message), { tokens, costUsd: 0 });
     if (input.signal.aborted) throw fail('antigravity cancelled');
     if (e instanceof OutOfTime) throw fail(`antigravity timed out after ${input.timeoutMs} ms`);
     if ((e as NodeJS.ErrnoException).code === 'ENOENT' && (e as NodeJS.ErrnoException).syscall?.startsWith('spawn'))
