@@ -94,7 +94,7 @@ test(
 test(
   "B-585: the owner's own data keeps everyday changes free of cards",
   withStore((store) => {
-    store.ledger.setExternal([{ name: 'grow.list_plants', effect: 'read', eva: 'eva-00', allowTainted: true }]);
+    store.ledger.setExternal([{ name: 'grow.list_plants', effect: 'read', eva: 'eva-00', mine: true }]);
     for (const source of [
       'tool:reminders.list',
       'tool:memory.recall',
@@ -348,3 +348,43 @@ test(
       assert.equal(outcome('batteries.chat', phrase), 'approval', phrase);
   }),
 );
+
+// B-585: 'this server is mine' (src/own-servers.ts) is the only thing that makes a server's text the owner's own.
+const afterRead = (grant: { mine?: true; allowTainted?: true }) => {
+  const store = new Store(':memory:');
+  try {
+    store.ledger.setExternal([{ name: 'garden.list_plants', effect: 'read', eva: 'eva-00', ...grant }]);
+    const add = (id: string, title: string) =>
+      store.runAction(id, {
+        tool: 'reminders.add',
+        args: { title, due: '2099-01-15T09:00:00Z' },
+        stage: 'production',
+      }).outcome;
+    const first = store.ledger.openSortie('misato', 'Fixture request', 'trusted');
+    store.ledger.intake(first, 'mcp:garden.list_plants', 'tainted');
+    const next = store.ledger.openSortie('misato', 'Fixture request', 'trusted');
+    store.ledger.intake(next, `conversation:${first}`, 'tainted');
+    const mail = store.ledger.openSortie('misato', 'Fixture request', 'trusted');
+    store.ledger.intake(mail, `conversation:${first}`, 'tainted');
+    store.ledger.intake(mail, 'tool:gmail.read', 'tainted');
+    return {
+      same: add(first, 'One'),
+      next: add(next, 'Two'),
+      withMail: add(mail, 'Three'),
+      trust: store.ledger.trust(first),
+    };
+  } finally {
+    store.close();
+  }
+};
+
+test('B-585: text from an unmarked server asks, also when its grant runs after tool results', () => {
+  for (const grant of [{}, { allowTainted: true as const }]) {
+    const got = afterRead(grant);
+    assert.deepEqual([got.same, got.next], ['approval', 'approval']);
+  }
+});
+
+test('B-585: text from a marked server asks nothing, a mail beside it still does, and the request stays untrusted', () => {
+  assert.deepEqual(afterRead({ mine: true }), { same: 'grant', next: 'grant', withMail: 'approval', trust: 'tainted' });
+});

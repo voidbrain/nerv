@@ -390,7 +390,7 @@ test(
       const optIn = run('tools', 'grant', 'notes/read_note', '--allow-tainted');
       assert.equal(optIn.status, 0, optIn.stderr);
       assert.match(optIn.stdout, /also runs in a conversation that saw a tool result/);
-      assert.match(optIn.stdout, /results count as your own data/, 'B-585: they ask no card for the next change');
+      assert.doesNotMatch(optIn.stdout, /your own/, "B-585: only nerv tools mine makes a server the owner's own");
       assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"allowTainted": true/);
       assert.match(
         run('tools').stdout,
