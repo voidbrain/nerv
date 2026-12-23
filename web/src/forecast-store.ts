@@ -76,6 +76,8 @@ export class ForecastStore {
    * sets them when it reads the job list. None: every landed step counts for Claude.
    */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** F-241-T08: whether the last read of that list answered: with no list, nobody can be said to be on a step. */
+  readonly jobsRead = signal(false);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
