@@ -10,6 +10,7 @@ import { KajiLink, signedHeaders, type RegistryPort } from '../src/kaji-link.ts'
 import { MAX_CHILD_REQUESTS } from '../src/process-client.ts';
 import type { RpcFault } from '../src/rpc.ts';
 import { createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -269,7 +270,7 @@ test('B-051: concurrent unsigned requests while the child is slow do not fill th
   });
   try {
     await runtime.ready();
-    assert.equal(await runtime.kaji.add(records), 2);
+    assert.equal(await enrolBases(runtime, records), 2);
     await link.start(5000);
     child = stall(runtime);
     // Send more unsigned requests than the child process queue bound (MAX_CHILD_REQUESTS = 32)
@@ -305,7 +306,7 @@ test('B-051: concurrent unsigned requests while the child is slow do not fill th
     }
     // Revocation freshness: an enrolled peer's signed request passes, and once revoked, the next lookup rejects it.
     const B = keys();
-    await runtime.kaji.add([
+    await enrolBases(runtime, [
       rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Tabgha', publicKey: B.publicKey, address: '127.0.0.1:9999' }),
     ]);
     const signedBody = JSON.stringify({ seen: {} });
@@ -317,7 +318,7 @@ test('B-051: concurrent unsigned requests while the child is slow do not fill th
     });
     assert.equal(res1.status, 200, 'signed request from enrolled peer passes');
 
-    await runtime.kaji.add([rec({ kind: 'revoke', baseId: 'NERV-02', publicKey: B.publicKey })]);
+    await enrolBases(runtime, [rec({ kind: 'revoke', baseId: 'NERV-02', publicKey: B.publicKey })]);
     const signedH2 = signedHeaders('NERV-02', B.privateKey, 'req', 'POST', '/kaji/heartbeat', signedBody);
     const res2 = await fetch(`http://127.0.0.1:${port}/kaji/heartbeat`, {
       method: 'POST',

@@ -14,6 +14,7 @@ import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './qu
 import { BATCH_SIZE } from './queues.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { waitingJobCards } from './step-taken.ts';
 
 /** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
 export const QUEUE_PROMPT =
@@ -465,7 +466,7 @@ export interface StartStepParams {
 
 /**
  * What `queue.startStep` did: the job it started, why the start failed (the job row says it too), or `held`: another job
- * has the repository, so the step waits for it, with no job row (B-516-T05).
+ * has the repository (B-516-T05), or a finished job's Open PR card has the step (B-516-T07); it waits, with no job row.
  */
 export type StartStepReply =
   { state: 'running'; jobId: string } | { state: 'failed'; reason: string } | { state: 'held' };
@@ -475,7 +476,7 @@ export type StartStepReply =
  * the queue within the count, the same frozen batch, the step open and not tried under this card, no job of the queue
  * running) and writes the running row; then it starts the step with the card's runner and prompt on the card's sortie.
  * A refusal throws and writes nothing; a start that throws leaves a failed row with the reason; a repository another job
- * holds leaves no row (`held`).
+ * holds, or a step whose finished job's Open PR card waits, leaves no row (`held`).
  */
 export function startQueueStep(
   deps: Stores & {
@@ -524,6 +525,8 @@ export function startQueueStep(
       throw new Error(`${step} was already tried under this card.`);
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
     if (lockHolder(deps.db, `coding:${entry.repo}`)) return null;
+    // B-516-T07: or just between a job's end and its Open PR card, both written by this process: the card is here now.
+    if (waitingJobCards(deps.db, new Date()).has(step)) return null;
     const claim = deps.grants.claimJob({
       queue,
       batch,

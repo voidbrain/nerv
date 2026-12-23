@@ -20,6 +20,7 @@ import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
 import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
 import { readConfig, readScrolls } from './config.ts';
+import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
 import { toolName } from './mcp.ts';
@@ -43,10 +44,17 @@ const step = async (name: string) => {
 await step('modules loaded');
 await step('opening the database');
 // argv: database path, then the data home whose scrolls.json sets the gate rules (defaults when absent).
-const store = new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.argv[3]) : undefined, {
-  ...(process.argv[3] ? { home: process.argv[3] } : {}),
-  onStep: (name) => watch.step(name),
-});
+const openStore = () => {
+  try {
+    return new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.argv[3]) : undefined, {
+      ...(process.argv[3] ? { home: process.argv[3] } : {}),
+      onStep: (name) => watch.step(name),
+    });
+  } catch (e) {
+    throw databaseInUse(e, process.argv[3]);
+  }
+};
+const store = openStore();
 provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
 // F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
 const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
@@ -218,6 +226,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.list() ?? [];
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
+      case 'coding.actions':
+        return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':

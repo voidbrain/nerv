@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-216-T12",
+  "parent": "F-216",
+  "title": "Delete a finished job's work folder; its result stays",
+  "goal": "Free the disk without losing what a job did",
+  "status": "closed",
+  "acceptance": [
+    "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: only the job's work folder can be deleted",
+    "The page says how large the folder is. It can be deleted only when the job has ended, nothing runs in it and its commits are on a pushed or merged branch; otherwise the page says why not. The branch, the result, the actions and the row stay",
+    "The owner confirms on an approval card; a failing test first with a folder that has uncommitted work, one with commits only there, and a clean one",
+    "2026-12-22, owner: \"NERV already cleans up old work folders by itself.\" True for merged, clean and unused ones (tools/worktree-sweep.mjs, run when the disk is low, src/disk-guard.ts). So this step is only for a folder the sweep leaves, such as a failed job's; if the owner sees no use for that, it is closed without work",
+    "2026-12-22, dropped without work: the coordinator proposed twice to leave the button out, because NERV already sweeps merged, clean and unused folders; the owner answered around it and did not object. Not an explicit yes: it opens again if the owner wants it"
+  ],
+  "dependsOn": [
+    "F-216-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h left",
+    "basis": "Dropped 2026-12-22 without work.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
