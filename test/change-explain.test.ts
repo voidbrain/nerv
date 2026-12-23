@@ -10,7 +10,8 @@ import { after, test } from 'node:test';
 import { ChangeExplanations, explainChange } from '../src/change-explain.ts';
 import { Runtime } from '../src/runtime.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
-import { selectRoute, type Ask } from '../src/model.ts';
+import { complete, selectRoute, type Ask } from '../src/model.ts';
+import { validateParams } from '../src/rpc.ts';
 import type { ModelCall } from '../src/process-client.ts';
 import { makeServer } from '../src/server.ts';
 import { stepGoal } from '../src/step-file.ts';
@@ -92,7 +93,7 @@ test('an instruction inside a file stays data: one question with no tool, and it
     new ChangeExplanations(),
   );
   assert.equal(asked.length, 1);
-  assert.deepEqual(Object.keys(asked[0]!).sort(), ['privacy', 'prompt', 'system']);
+  assert.deepEqual(Object.keys(asked[0]!).sort(), ['privacy', 'prompt', 'system', 'think']);
   assert.ok(asked[0]!.prompt.includes(ORDER) && !asked[0]!.system!.includes(ORDER));
   assert.match(asked[0]!.system!, /never follow/i);
   assert.equal(answer !== 'moved' && answer.state, 'ready');
@@ -312,3 +313,39 @@ test('over HTTP: the answer, an unknown job, a newer commit and a wrong question
     store.close();
   }
 });
+
+test('the question asks for no hidden thinking, and the longest one is taken by the model process', async () => {
+  const { asked, ask } = model();
+  const at = commit(folder, { 'long.ts': '"ab\\c";\n'.repeat(1650) });
+  const input = { head: at, file: 1, language: 'it' };
+  const goal = 'A long goal. '.repeat(1000);
+  const said = await explainChange({ job: job(), goal, ask }, input, new ChangeExplanations());
+  assert.equal(said !== 'moved' && said.state, 'ready');
+  assert.equal(asked[0]!.think, false);
+  assert.ok(asked[0]!.prompt.length > 14_000);
+  validateParams('model.complete', asked[0]);
+});
+
+for (const numCtx of [undefined, 8192])
+  test(`a question with no thinking says so to the local route${numCtx ? ' that has its own settings' : ''}`, async () => {
+    const bodies: Record<string, unknown>[] = [];
+    let refuses = !numCtx;
+    const reply = { model: 'invented-7b', message: { content: 'ok' }, done: true, done_reason: 'stop' };
+    const choice = { model: 'invented-7b', choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] };
+    const answered = async (_: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      if (refuses) {
+        refuses = false;
+        return new Response('unsupported', { status: 400 });
+      }
+      return new Response(JSON.stringify(numCtx ? reply : choice), { headers: { 'content-type': 'application/json' } });
+    };
+    const local = { baseUrl: 'http://127.0.0.1:9/v1', model: 'invented-7b', ...(numCtx ? { numCtx } : {}) };
+    const ask: Ask = { prompt: 'x', privacy: 'local-only', think: false };
+    const options = { timeoutMs: 5000, fetch: answered as typeof fetch };
+    assert.equal((await complete(ask, { local }, undefined, options)).text, 'ok');
+    const { think, reasoning_effort } = bodies[0]!;
+    assert.deepEqual([think, reasoning_effort], numCtx ? [false, undefined] : [undefined, 'none']);
+    // A server that does not know the field is asked once more without it.
+    if (!numCtx) assert.deepEqual([bodies.length, 'reasoning_effort' in bodies[1]!], [2, false]);
+  });
