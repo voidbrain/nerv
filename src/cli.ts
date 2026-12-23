@@ -21,7 +21,8 @@ import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
-import { sliceModelWithProfile, type SlicerProfile } from './slicer.ts';
+import { startAgyUsage } from './agy-usage.ts';
+import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
 import {
   buildHarnessPushProposal,
   runCodingJobInWorktree,
@@ -980,6 +981,9 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // B-439-T09: Antigravity's limits for the rings and the queues; only macOS can keep agy from opening a browser,
+        // and a test never runs the agy of this machine.
+        const stopAgyUsage = process.platform === 'darwin' && !underTestRunner() ? startAgyUsage(home) : undefined;
         // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
         const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
@@ -988,6 +992,7 @@ try {
           updates?.stop();
           clearInterval(updaterReport);
           stopIdleWatch?.();
+          stopAgyUsage?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();

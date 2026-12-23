@@ -42,29 +42,13 @@ import { UpdateWatch } from './update-watch.ts';
     }
   `,
   styles: `
-    /* The Bricks parts read the Bricks tokens: map them to the page's, which this line sits above (styles.css :root). */
-    :host {
-      display: block;
-      --bx-alert-fg: var(--text);
-      --bx-text: var(--text);
-      --bx-border: var(--line);
-      --bx-surface-raised: var(--panel);
-      --bx-info: var(--accent);
-      --bx-ok: var(--accent);
-      --bx-warn: var(--error);
-      --bx-danger: var(--error);
-    }
-    bx-alert {
-      margin: var(--bx-space-3);
-    }
     bx-spinner {
       --bx-text-muted: var(--text);
-      --bx-border: var(--line);
+      --bx-border: var(--border);
       font-weight: 600;
     }
     p {
       margin: var(--bx-space-1) 0;
-      color: var(--text);
     }
     .head {
       display: flex;

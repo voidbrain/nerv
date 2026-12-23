@@ -8,8 +8,8 @@ import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { JobPage } from '../job-page.ts';
-import { TerminalsPanel } from '../terminals-panel.ts';
 import { JobsList } from '../jobs-list.ts';
+import { TerminalsPanel } from '../terminals-panel.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -92,8 +92,8 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     JobPage,
-    TerminalsPanel,
     JobsList,
+    TerminalsPanel,
     LanguageControl,
     CommsPanel,
     WorkshopChat,
@@ -123,8 +123,6 @@ const ACCENT_KEY = {
   host: {
     class: 'dash',
     '[class.ws]': 'workshop',
-    '[style]': 'theme.tokens()',
-    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },

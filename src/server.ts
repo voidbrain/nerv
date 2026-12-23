@@ -973,12 +973,13 @@ export function makeServer(
         const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
         const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
         const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        let snapshots: AllowanceSnapshot[] = [];
+        const agy = store.agyUsage?.() ?? null;
+        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
         try {
-          snapshots = readAllowances(usageStore());
+          snapshots = [...readAllowances(usageStore()), ...snapshots];
         } catch {
-          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
-          if (!codexLimit) {
+          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
+          if (!codexLimit && !agy) {
             reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
             return;
           }
@@ -986,7 +987,15 @@ export function makeServer(
         const credit = store.apiCreditGrants?.();
         reply(
           200,
-          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+          usageView(
+            snapshots,
+            Date.now(),
+            store.runnerLastStarts?.(),
+            credit?.grants,
+            credit?.spentSince,
+            codexLimit,
+            agy?.state,
+          ),
         );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).

@@ -60,9 +60,14 @@ test(
           10000,
         );
         assert.equal(readConfig(home).language, 'it');
-        await page('Page.navigate', { url: 'about:blank' });
-        await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
-        await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
+        // B-601: with no language kept on the device, or one the page does not know, the visit reads NERV's.
+        for (const kept of [`removeItem('nerv.language')`, `setItem('nerv.language', 'xx')`]) {
+          await evaluate(`localStorage.${kept}`);
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
+          await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
+          assert.equal(await evaluate(`localStorage.getItem('nerv.language')`), 'it', kept);
+        }
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the simple page');

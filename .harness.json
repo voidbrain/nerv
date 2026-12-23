@@ -500,7 +500,7 @@
           "what": "Icon background, rendered by tools/render-icons.mjs"
         }
       ],
-      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token; icons are re-rendered with node tools/render-icons.mjs."
+      "kept": "test/pwa.test.mjs asserts the manifest colours and the theme-color meta equal the --bg token, test/old-palette.test.ts that the token is the default theme's and the icons stand on it; icons are re-rendered with node tools/render-icons.mjs."
     },
     {
       "value": "Node flags for every NERV process (--use-system-ca)",

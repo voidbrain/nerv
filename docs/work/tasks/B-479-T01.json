@@ -4,10 +4,11 @@
   "parent": "B-479",
   "title": "Failing test first, then a queue count change keeps each queue's run and asks only for added queues",
   "goal": "Failing test first, then a queue count change keeps each queue's run and asks only for added queues",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A count change asks only for the queues it adds (or ends the ones it removes); each queue keeps its own run across count changes (a run bound to its queue, not to its position from the end); a test across the settings save, runRows and the supervisor, failing first.",
-    "The River's what-if and its Apply agree: the first queues keep the runner the preview shows (B-520), and the added queue has none of its own, so it runs on config queueRunner. A removed queue's run ends with it, and a queue added later runs what was chosen for it, not the old run (the review of #2203)"
+    "The River's what-if and its Apply agree: the first queues keep the runner the preview shows (B-520), and the added queue has none of its own, so it runs on config queueRunner. A removed queue's run ends with it, and a queue added later runs what was chosen for it, not the old run (the review of #2203)",
+    "2026-12-23, implemented: a run that starts now names its queue (QueueRun.queue, bindRuns in src/queue-runs.ts), set when the settings are saved. Settings saved before get it on reading, under the count they were saved with, so no queue changes its run at the update. Tests: queue-count-change (the earlier session's, unchanged), queue-run-binding (claude, codex, antigravity lowered to 2 and raised to 4; older settings; an older page) and queue-standing-grant (one card, for the added queue only)"
   ],
   "dependsOn": [],
   "resources": [
@@ -16,12 +17,22 @@
     "src/queue-supervisor.ts",
     "test/queue-count-change.test.ts",
     "test/queue-standing-grant.test.ts",
-    "docs/work/records/B-479.md"
+    "docs/work/records/B-479.md",
+    "test/queue-run-binding.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2568,
+      "train": 2579,
+      "commit": "df03d8701dfe05031351d416538188e7dce3dfd1"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,10 +41,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
     "reviewed": "2026-12-20",
-    "agentHours": 2.5
+    "agentHours": 0,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
   "prs": [
@@ -44,6 +56,10 @@
     {
       "pr": 2412,
       "note": "recorded"
+    },
+    {
+      "pr": 2568,
+      "note": "each run names its queue"
     }
   ],
   "areas": [
