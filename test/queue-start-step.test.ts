@@ -10,7 +10,7 @@ import { after, describe, it } from 'node:test';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import { batchBrief } from '../src/batch-brief.ts';
 import { clearDrain, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
-import { QUEUE_PROMPT, stepPrompt, type StartBatchCard } from '../src/queue-start.ts';
+import { QUEUE_PROMPT, startQueueStep, stepPrompt, type StartBatchCard } from '../src/queue-start.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -70,7 +70,15 @@ function setup(runners: Partial<Record<string, string>> = {}, brief?: string) {
   const approval = res.approvalId!;
   const approve = () => assert.equal(store.decide(approval, 'approve', 'owner').error, undefined);
   const start = (step: string) => store.queueStartStep({ queue: 1, batch: b.batch, step, approval });
-  return { store, q, b, card, approval, approve, start, ran, outcome };
+  /** The same start with `run` in place of the coding job's own start. */
+  const startWith = (step: string, run: () => { jobId: string }) => {
+    assert.ok(store.codingJobs, 'opened first, as queueStartStep does: it makes the jobs table');
+    return startQueueStep(
+      { db: store.db, grants: q.grants, queues: q, count: 1, start: run },
+      { queue: 1, batch: b.batch, step, approval },
+    );
+  };
+  return { store, q, b, card, approval, approve, start, startWith, ran, outcome };
 }
 
 // codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and these tests, run on macOS and Linux only.
@@ -125,16 +133,43 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     assert.match(String(row.reason), /invented agent crash/);
   });
 
+  // B-516-T05 changed the requirement: this test used a held repository as its failure; that one now waits (below).
   it('a start that throws leaves a failed row with the reason', () => {
+    const { q, approve, startWith } = setup();
+    approve();
+    const out = startWith(A1, () => {
+      throw new Error('invented: no worktree');
+    });
+    assert.deepEqual(out, { state: 'failed', reason: 'invented: no worktree' });
+    assert.equal(q.grants.jobs(1, 1)[0]!.state, 'failed');
+    assert.equal(q.grants.running(1), undefined);
+  });
+
+  it('B-516-T05: a start in a repository another job holds waits: no job row, no retry spent; it starts after that job', async () => {
     const { store, q, approve, start } = setup();
     approve();
-    new EvaJobs(store.db).begin({ id: 'coding-owner-job', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
-    const out = start(A1);
-    assert.equal(out.state, 'failed');
-    assert.match((out as { reason: string }).reason, /held by EVA job coding-owner-job/);
-    const row = q.grants.jobs(1, 1)[0]!;
-    assert.equal(row.state, 'failed');
-    assert.equal(q.grants.running(1), undefined);
+    const jobs = new EvaJobs(store.db);
+    jobs.begin({ id: 'coding-other-job', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
+    assert.deepEqual(start(A1), { state: 'held' });
+    assert.deepEqual(q.grants.jobs(1, 1), []);
+    assert.equal(q.grants.get(1, 1)!.state, 'approved');
+    jobs.finish('coding-other-job', 'completed');
+    const out = start(A1) as { state: string; jobId: string };
+    assert.equal(out.state, 'running');
+    await store.codingJobs!.settled(out.jobId);
+  });
+
+  it('B-516-T05: a start that loses the repository after its claim takes the claim back', () => {
+    const { store, q, approve, startWith } = setup();
+    approve();
+    const out = startWith(A1, () => {
+      const jobs = new EvaJobs(store.db);
+      jobs.begin({ id: 'coding-first', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
+      jobs.begin({ id: 'coding-second', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
+      return { jobId: 'never' };
+    });
+    assert.deepEqual(out, { state: 'held' });
+    assert.deepEqual(q.grants.jobs(1, 1), []);
   });
 
   it('B-502: a start while NERV drains is refused and writes no job row, so no retry is spent; it starts after the drain', async () => {

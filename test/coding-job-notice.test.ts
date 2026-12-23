@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   CODING_OUTCOMES,
-  codingDigest,
+  digestLine,
   codingNoticeHtml,
   codingNoticeText,
   readCodingJobNotice,
@@ -94,20 +94,11 @@ describe('B-450 coding-job notices on Telegram', () => {
     assert.match(codingNoticeHtml({ ...base, durationMs: 75 * 60_000 }), /· 1 h 15 min/);
   });
 
-  it('the quiet-hours digest: one line per job with its emoji, step and PR, in English and Italian', () => {
-    const jobs = [
-      { notice: base, message: 'x' },
-      { notice: { ...base, outcome: 'failed' as const, stepId: 'B-002-T01', prUrl: undefined }, message: 'x' },
-      { message: 'Lane L1 is done: every step has started and ended.' },
-    ];
-    assert.equal(
-      codingDigest(jobs, 'en'),
-      'Coding jobs during quiet hours (3):\n• ✅ F-001-T01 · PR #1950\n• ❌ B-002-T01\n• Lane L1 is done: every step has started and ended.',
-    );
-    assert.match(
-      codingDigest(jobs, 'it'),
-      /^Job di coding durante le ore di silenzio \(3\):\n• ✅ F-001-T01 · PR #1950/,
-    );
+  it('a digest line: a job as its emoji, step and PR; any other text as it is', () => {
+    assert.equal(digestLine('x', JSON.stringify(base), 'en'), '✅ F-001-T01 · PR #1950');
+    const failed = { ...base, outcome: 'failed' as const, stepId: 'B-002-T01', prUrl: undefined };
+    assert.equal(digestLine('x', JSON.stringify(failed), 'en'), '❌ B-002-T01');
+    assert.equal(digestLine('Lane L1 is done.', null, 'en'), 'Lane L1 is done.');
   });
 
   it('reads a stored notice back, and refuses one that is not', () => {

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-520-T02",
+  "parent": "B-520",
+  "title": "Say what a what-if's new queue does to its steps, and name the runner on the Plan half's heads",
+  "goal": "Say what a what-if's new queue does to its steps, and name the runner on the Plan half's heads",
+  "status": "planned",
+  "acceptance": [
+    "With +1 agent now, the new queue's first batch says how its steps' start moves against the plan (it can be drawn hours later, while its label says only new); the words read whole at 1440 and 390 px",
+    "In the side-by-side view each queue head of the Plan half names its runner, as the What if half does; test/workshop-river-what-if.browser.mjs asserts both, failing first, en and it, axe clean"
+  ],
+  "dependsOn": [
+    "B-520-T01"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "src/river-what-if.ts",
+    "web/src/i18n.ts",
+    "test/workshop-river-what-if.browser.mjs",
+    "test/river-what-if.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

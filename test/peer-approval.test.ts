@@ -302,6 +302,48 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
     );
   });
 
+  it('B-552: its approval is stored before the action runs, so a lost result starts nothing a second time', async () => {
+    const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
+    await withBases(
+      async (main, slicer, home) => {
+        writePrinterAccessCode(home, 'ab12cd34');
+        const seen: unknown[] = [];
+        Object.assign(slicer, {
+          printerConnect: () => {
+            const { decision } = slicer.db.prepare('SELECT decision FROM approvals').get() as {
+              decision: string | null;
+            };
+            seen.push([decision, slicer.db.isTransaction]);
+            throw new Error('the invented printer does not answer');
+          },
+        });
+        const finished = slicer.ledger.finished.bind(slicer.ledger);
+        slicer.ledger.finished = (() => {
+          slicer.ledger.finished = finished;
+          throw new Error('disk I/O error');
+        }) as typeof finished;
+        const item = approvedKajiRun(main, PRINT);
+        const r = await receive(slicer, 'NERV-01', item.tool, item.args, item.approval);
+        assert.deepEqual(seen, [['approve', false]], 'approved and committed before the printer is reached');
+        assert.match(String(r.out.error), /does not know whether printer\.start took effect/);
+        const job = slicer.db.prepare('SELECT state,result FROM worker_jobs').get() as {
+          state: string;
+          result: string;
+        };
+        assert.deepEqual(
+          [job.state, (JSON.parse(job.result) as { outcome: string }).outcome],
+          ['completed', 'uncertain'],
+        );
+        slicer.decide(r.out.approvalId!, 'approve', 'owner');
+        assert.equal(seen.length, 1, 'a repeat runs nothing');
+        const second = await receive(slicer, 'NERV-01', item.tool, item.args, item.approval);
+        assert.equal(seen.length, 1, 'the same approval is used once');
+        ownCard(second);
+      },
+      { printer: PRINTER },
+    );
+  });
+
   it('an approval covers only a single card: any card it does not approve is delivered', async () => {
     // No covered tool raises several cards today (only memory.remember does); the guard holds if one ever does.
     (PEER_APPROVED_TOOLS as Set<string>).add('memory.remember');
