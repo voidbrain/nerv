@@ -4,9 +4,10 @@
   "parent": "B-601",
   "title": "Start the page in the language it had last on this device",
   "goal": "Start the page in the language it had last on this device",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "A page opened again on the same device speaks the saved language from its first words, also while the status has not answered; a language changed on another device still wins when the status answers. A browser test fails first"
+    "A page opened again on the same device speaks the saved language from its first words, also while the status has not answered; a language changed on another device still wins when the status answers. A browser test fails first",
+    "2026-12-23, Implemented: the page keeps the language it had last on this device (nerv.language in the browser's storage) and starts in it; NERV's status stays the last word. test/language-control.browser.mjs, committed failing first, with the status held back: the page spoke English, now Italian from its first words, and follows a language changed elsewhere once the status answers. The first visit of a new browser still starts in English until NERV answers."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
