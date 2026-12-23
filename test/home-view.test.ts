@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { askWords, expiryLine, messageRow, messageWhen, reminderWhen, stateLine } from '../src/home-view.ts';
+import type { ApprovalRow } from '../src/dashboard-view.ts';
+
+const NOW = new Date('2030-12-23T08:41:00Z');
+const ZONE = 'Europe/Rome';
+const row = (over: Partial<ApprovalRow>): ApprovalRow => ({
+  id: 'a1',
+  sortie: 'S-1',
+  sortieId: 's1',
+  tool: 'docs.save',
+  args: { title: 'Neutral', body: 'x'.repeat(900) },
+  effect: 'reversible',
+  pattern: 'blue',
+  reason: 'New document.',
+  expires: 0,
+  sync: null,
+  verdicts: [],
+  ...over,
+});
+
+test('F-130-T33: the state line says it in words, with the reason when something needs a look', () => {
+  assert.deepEqual(stateLine('ok', [], 'en'), {
+    mark: '✓',
+    title: 'All well',
+    detail: 'Nothing is broken or stuck.',
+    tone: 'ok',
+  });
+  assert.equal(stateLine('ok', [], 'it').title, 'Tutto bene');
+  const look = stateLine('degraded', ['one', 'two'], 'en');
+  assert.deepEqual([look.title, look.detail, look.tone], ['Needs a look', 'one · two', 'warn']);
+  assert.equal(stateLine('issue', [], 'en').tone, 'danger');
+  assert.equal(stateLine('unknown', [], 'en').title, 'Checking');
+});
+
+test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {
+  const save = askWords(row({}), 'en');
+  assert.equal(save.title, 'Save a document');
+  assert.equal(save.detail, `Title: Neutral\nText: ${'x'.repeat(900)}`);
+  assert.equal(askWords(row({}), 'it').title, 'Salva un documento');
+  assert.equal(askWords(row({ tool: 'memory.remember', args: { text: 'Tea at five' } }), 'en').detail, 'Tea at five');
+  assert.equal(askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').title, 'hub.water');
+  assert.equal(
+    askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').detail,
+    'ml: 5\nbed: {"id":1}',
+  );
+  const due = (at: string) =>
+    askWords(row({ tool: 'reminders.add', args: { title: 'Tea', due: at } }), 'en', ZONE).detail;
+  assert.equal(due('2030-12-24T08:00:00Z'), 'Title: Tea\nWhen: Tuesday, 24 December 2030 at 09:00');
+  assert.equal(due('2030-12-24T08:00:07Z'), 'Title: Tea\nWhen: 2030-12-24T08:00:07Z', 'no second is left out');
+  assert.equal(
+    askWords(row({ tool: 'constructor', args: {} }), 'en').title,
+    'constructor',
+    'only its own list of words is read',
+  );
+});
+
+test('F-130-T33: a seat that voted no is named with its reason', () => {
+  const verdicts = [
+    { seat: 'melchior', vote: 'approve', reason: 'fine' },
+    { seat: 'balthasar', vote: 'reject', reason: 'too wide' },
+    { seat: 'extra:NERV-02', vote: 'reject', reason: 'not here' },
+  ];
+  assert.equal(
+    askWords(row({ verdicts }), 'en').why,
+    'New document. · Protection says no: too wide · NERV-02 says no: not here',
+  );
+});
+
+test('F-130-T33: a card says how long it waits, and an expired one that it can no longer be approved', () => {
+  const now = NOW.getTime();
+  assert.equal(expiryLine(now + 42 * 60_000, now, 'en'), 'Nothing happens until you decide. Expires in 42 min.');
+  assert.match(expiryLine(now + 20_000, now, 'en'), /less than a minute/);
+  assert.match(expiryLine(now, now, 'en'), /can no longer be approved/);
+  assert.match(expiryLine(now + 60_000, now, 'it'), /Scade fra 1 min\./);
+});
+
+test('F-130-T33: a reminder says its day in words, by its kind and time zone', () => {
+  const when = (r: Parameters<typeof reminderWhen>[0], lang: 'en' | 'it' = 'en') => reminderWhen(r, NOW, lang, ZONE);
+  assert.equal(when({ due: '2030-12-23T17:00:00Z' }), 'Today, 18:00');
+  assert.equal(when({ due: '2030-12-23T23:30:00Z' }), 'Tomorrow, 00:30', 'the day of the time zone, not of UTC');
+  assert.equal(when({ due: '2030-12-28T08:00:00Z', kind: 'all-day' }), '28 Dec · all day');
+  assert.equal(when({ due: '2030-12-28T08:00:00Z', kind: 'all-day' }, 'it'), '28 dic · tutto il giorno');
+  assert.equal(
+    when({ due: '2030-12-24T09:00:00Z', kind: 'from-to', end: '2030-12-24T11:00:00Z' }),
+    'Tomorrow, 10:00–12:00',
+  );
+  assert.equal(
+    when({ due: '2030-12-23T21:00:00Z', kind: 'from-to', end: '2030-12-24T07:00:00Z' }),
+    'Today, 22:00–Tomorrow, 08:00',
+  );
+  assert.equal(when({ due: '2030-12-23T09:00:00Z', kind: 'from' }), 'Today, from 10:00');
+  assert.equal(
+    when({ due: '2030-12-23T16:00:00Z', kind: 'until', end: '2030-12-23T17:00:00Z' }, 'it'),
+    'Oggi, entro le 18:00',
+  );
+  assert.equal(when({ due: '2031-02-01T08:00:00Z' }), '1 Feb 2031, 09:00');
+});
+
+test('F-130-T33: a message says when it came, and a long one shows its first line', () => {
+  assert.equal(messageWhen('2030-12-22T15:00:00Z', NOW, 'en', ZONE), 'Yesterday, 16:00');
+  assert.deepEqual(messageRow(' The backup finished. '), { text: 'The backup finished.', more: false });
+  assert.deepEqual(messageRow('Good morning.\nOne reminder.'), { text: 'Good morning.', more: true });
+  const long = messageRow('y'.repeat(400));
+  assert.ok(long.more && long.text.length === 160 && long.text.endsWith('…'));
+});

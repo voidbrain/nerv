@@ -1,0 +1,48 @@
+// @ts-check
+// F-130-T33, F-130-T34: Home's test service: the production build (run `npm run build` first) served by makeServer over
+// an in-memory store, and the page's sign-in. Neutral invented data.
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { makeServer } from '../../src/server.ts';
+import { Store } from '../../src/store.ts';
+
+/**
+ * @param {(home: { store: any, origin: string, api: (path: string, init?: RequestInit) => Promise<any>, code: () => Promise<string> }) => Promise<void>} work
+ * @param {'en' | 'it'} [language]
+ */
+export async function homeService(work, language = 'en') {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-home-web-'));
+  const home = mkdtempSync(join(tmpdir(), 'nerv-home-data-'));
+  cpSync(resolve('dist/web/browser'), root, { recursive: true });
+  const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
+  store.setLanguage = async (/** @type {string} */ l) => ({ language: l });
+  const token = 'h'.repeat(32);
+  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+  const api = async (/** @type {string} */ path, /** @type {RequestInit} */ init = {}) =>
+    (
+      await fetch(origin + '/api/' + path, {
+        ...init,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      })
+    ).json();
+  try {
+    await work({ store, origin, api, code: async () => (await api('session/codes', { method: 'POST' })).code });
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+    for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+  }
+}
+
+/** Expressions for the page. */
+export const card = (/** @type {string} */ name) => `document.querySelector('nerv-home ${name}')`;
+export const press = (/** @type {string} */ selector) =>
+  `(() => { const e = document.querySelector('nerv-home ${selector}'); (e.matches('button') ? e : e.querySelector('button')).click(); })()`;
+/** What the chat shows, a line each: "you: …". */
+export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')].map((m) => m.dataset.who + ': ' + m.textContent.replace(/\\s+/g, ' ').trim())`;

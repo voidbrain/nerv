@@ -13,20 +13,6 @@ import { Session } from './session.ts';
       <bx-alert tone="warn" announce="polite" data-testid="service-waiting">{{ text() }}</bx-alert>
     }
   `,
-  styles: `
-    /* bx-alert reads the Bricks tokens: map them to the workspace's, as the base offer does. */
-    :host {
-      display: block;
-      --bx-alert-fg: var(--text);
-      --bx-text: var(--text);
-      --bx-border: var(--border, var(--line));
-      --bx-surface-raised: var(--panel2, var(--panel));
-      --bx-warn: var(--warn, var(--accent));
-    }
-    bx-alert {
-      margin: var(--bx-space-3);
-    }
-  `,
 })
 export class ServiceWaiting {
   private readonly session = inject(Session);

@@ -4,7 +4,7 @@ import { messages } from './i18n.ts';
 export type Lang = 'it' | 'en';
 
 /**
- * F-130-T01: the workspace language, shared by the simple page and the full dashboard (English default, Italian
+ * F-130-T01: the workspace language, shared by Home and the full dashboard (English default, Italian
  * selectable; the style guide). F-167-T01: the dashboard follows NERV's saved language (its header control saves it).
  */
 @Service()

@@ -4,12 +4,13 @@
   "parent": "B-555",
   "title": "Start NERV again after every refused end of an update that stopped it",
   "goal": "NERV never stays off because an update was refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The updater stopped NERV, then the trial refuses, the second plan cannot be made or has blockers, or the update is refused before it is accepted: NERV starts again on the revision it had, through one place (startAgain in src/manual-update.ts), and the result says so",
     "The start after the refusal fails: the result is uncertain and says why; it calls NERV stopped only when that is seen, and offers nerv service start at once only when no unfinished operation holds the service",
     "An uncertain update (fetch, checkout, dependencies, build or later failed) keeps its claim and is never followed by a start, and its first recovery line says that NERV is stopped; a service that somebody else stopped stays stopped",
-    "Tests committed failing first, one through the real commands nerv nodes self-update (what the 04:00 update and Update now start) and nerv update, with stand-in launchctl, ps and git and the real launchctl refused by the sandbox"
+    "Tests committed failing first, one through the real commands nerv nodes self-update (what the 04:00 update and Update now start) and nerv update, with stand-in launchctl, ps and git and the real launchctl refused by the sandbox",
+    "2026-12-23, closed (closing sweep): #2448 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -21,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,16 +39,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2448,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [
