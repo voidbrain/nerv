@@ -39,6 +39,6 @@ export class EvaColumns {
 /** Puts `el` before `next` (null: last) in `parent`; `moveBefore`, where the browser has it, also keeps scroll and focus. */
 function move(el: HTMLElement, parent: HTMLElement, next: Node | null): void {
   if (el === next || (el.parentElement === parent && el.nextSibling === next)) return;
-  if ('moveBefore' in parent) (parent as { moveBefore(el: Node, next: Node | null): void }).moveBefore(el, next);
+  if ('moveBefore' in Element.prototype) parent.moveBefore(el, next);
   else parent.insertBefore(el, next);
 }
