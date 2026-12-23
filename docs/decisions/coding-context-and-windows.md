@@ -1,7 +1,9 @@
 # Coding page: selected code as context, agents that talk, more screens, Open and drop (F-174-T37)
 
-Status: **proposed, the owner decides** (2026-12-23). The owner approved the idea of the first three on 2026-12-23
-("ok all three, show me the pictures"); building waits for the yes to the pictures. Nothing here is built. It adds to
+Status: **pictures approved, questions 4 and 5 open** (2026-12-23). The owner approved the idea of the first three on
+2026-12-23 ("ok all three, show me the pictures") and then every picture ("seven Coding pictures ok"): the selection, the
+selection in a comparison, talking agents, the second screen, Open, the drop, and the active window (F-174-T03).
+The open questions still hold section 4 and the drop on the editor. Nothing here is built. It adds to
 [web terminals](web-terminals.md) and [coding remote hosts](coding-remote-hosts.md), whose rules stay.
 
 ## 1. Selected code as context (F-174-T38 to T40)
@@ -17,12 +19,12 @@ Secrets are hidden first. The bar says where the lines go: a model on this Mac, 
 ## 2. Agents that talk (F-174-T41 to T43)
 
 herdr's `agent` command can list, read, prompt and wait for any agent in any pane. NERV takes over less: two windows
-the owner has connected can ask and answer each other. No connection, no contact.
+the owner has connected can ask and answer each other, and read each other's screen. No connection, no contact.
 
 | | Rule |
 |---|---|
 | Who connects | The signed-in owner, for two agent windows on the same base. An agent may ask for it; the owner presses Connect |
-| What one sees of the other | Its name, folder and state, and what it answers. Not its screen (question 2) |
+| What one sees of the other | Its name, folder and state, what it answers, and its screen: what that window shows or keeps (the last 256 KB), read-only, only while the connection lasts, no other window (question 2). The page says so before Connect is pressed |
 | How a question arrives | At the other agent's prompt, sent by NERV, only when that agent waits and its prompt is empty |
 | What the owner sees | Question and answer in both windows, because both are ordinary input and output there; plus the connection, its count and End |
 | Whose word it is | Every message starts with "another agent, not the owner". It is information: it approves nothing |
@@ -32,14 +34,19 @@ the owner has connected can ask and answer each other. No connection, no contact
 
 **The channel.** Terminals cannot read `~/.nerv` or use the `nerv` command (F-174-T29), and that stays. The terminal
 host opens one Unix socket per agent window in a private temporary folder (mode 0600) and puts its path, a secret for
-that window and a small helper on the window's environment. The helper knows `list`, `ask`, `answer` and `wait`; the
-socket takes nothing else, and secret and socket end with the window. Writing an answer is an explicit `answer`: NERV
+that window and a small helper on the window's environment. The helper knows `list`, `ask`, `answer`, `wait` and
+`screen`; the socket takes nothing else, and secret and socket end with the window. Writing an answer is an explicit `answer`: NERV
 does not guess it from the screen.
 
 **What this does not protect from.** Programs of the same user can often read each other's environment, so the secret
 stops mistakes, not a hostile program already running as the owner. Such a program would gain only the connected
-window, within the limit, in view of the owner. A question can also carry text that one agent read somewhere: the label
+window and its screen, within the limit, in view of the owner. A question can also carry text that one agent read somewhere: the label
 and the permission rules reduce that risk, they do not remove it.
+
+**Reading a screen.** What is read goes through NERV's redaction of known secrets first, and reaches the other agent
+marked as data, not as instructions. The redaction finds known patterns only: a secret in another form, or a private
+text on the screen, passes to the other agent and to the model it uses. The ledger keeps that a screen was read and
+when, never the text.
 
 **To measure while building.** Whether Codex's own sandbox lets the helper reach the socket (F-174-T41), and how surely
 NERV knows that an agent waits on a permission question (F-174-T05 gives the state). If it cannot know for an
@@ -89,11 +96,14 @@ A browser gives a dropped file's content but not its path, so looking at it need
 
 ## Open questions for the owner
 
-1. Agents that talk: does a connection always need your press on Connect? Recommended: yes. If you tell an agent "ask
-   Codex", it asks for the connection and you press once; it then lasts until End or until a window closes.
-2. May a connected agent also read the other's screen, as in herdr? Recommended: no, only questions and answers. A
-   screen can show things you did not mean to pass on.
-3. Is 10 messages, then your press for 10 more, a good limit? Recommended: yes.
+1. **Answered.** Agents that talk: does a connection always need your press on Connect? The owner, 2026-12-23 in chat:
+   "yes, always my press on Connect for now". If he tells an agent "ask Codex", it asks for the connection and he
+   presses once; it then lasts until End or until a window closes. "For now": it may be looked at again later, and
+   nothing is prepared for that.
+2. **Answered.** May a connected agent also read the other's screen, as in herdr? The owner, 2026-12-23 in chat: "show
+   screen yes". The recommendation was no, because a screen can show things he did not mean to pass on; section 2 says
+   what limits it.
+3. **Answered.** Is 10 messages, then your press for 10 more, a good limit? The owner, 2026-12-23 in chat: "ok".
 4. In a project of yours that is not registered in NERV, may the editor save and Git commit on its main folder and
    branch? Recommended: yes, it is your folder; pushing to its main branch asks first, force-push stays refused.
 5. A file dropped on the editor: open it read-only (recommended, as in the picture), or upload it into that folder, as
