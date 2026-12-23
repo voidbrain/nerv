@@ -607,7 +607,7 @@ const O_PATH = 0x200000;
  * name. Linux has no such flag, so each folder is opened from the one before it (`/proc/self/fd`). Never waits on a FIFO.
  * Elsewhere (Windows, where no coding agent runs) the open is a plain one.
  */
-function openNoLinks(path: string): number {
+export function openNoLinks(path: string): number {
   const read = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
   if (process.platform === 'darwin') return openSync(path, read | O_NOFOLLOW_ANY);
   if (process.platform !== 'linux') return openSync(path, read | (constants.O_NOFOLLOW ?? 0));

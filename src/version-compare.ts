@@ -1,13 +1,19 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants, type Stats } from 'node:fs';
-import { lstat, mkdir, mkdtemp, open, readdir, readlink, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import { closeSync, fstatSync, read, type Stats } from 'node:fs';
+import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { deflate } from 'node:zlib';
 import { redactOutput } from './coding-job-output.ts';
-import { gitCommandEnv, repositoryGitEnvAsync, withGitConfig, type AllowedCodingRepo } from './coding-job.ts';
+import {
+  gitCommandEnv,
+  openNoLinks,
+  repositoryGitEnvAsync,
+  withGitConfig,
+  type AllowedCodingRepo,
+} from './coding-job.ts';
 import { MAX_TEXT, readFileTexts, turnedTo, type ChangedFile, type FileText, type RunGit } from './file-texts.ts';
 
 /**
@@ -30,6 +36,8 @@ const MAX_WORKTREE_FILES = 5000;
 const MAX_INDEX = 64 * 1024 * 1024;
 const MAX_GIT_OUTPUT = 16 * 1024 * 1024;
 const MAX_BRANCHES = 1000;
+/** A longer name is given in part: a commit can hold one of any length. */
+const MAX_NAME = 1000;
 const MAX_RUNNING = 2;
 
 export type CompareWay = 'everything' | 'since-split';
@@ -59,7 +67,9 @@ type Missing =
   | 'unread'
   /** Another repository within this one. */
   | 'repository'
-  /** NERV could not read it. */
+  /** Changed on disk, in a worktree whose git was told not to look at it (assume-unchanged, skip-worktree). */
+  | 'assumed'
+  /** NERV could not read it, or a link came in its path. */
   | 'unreadable';
 /** A file as in a job's changes (F-216-T04), with what only a comparison finds. */
 export interface ComparedFile extends Omit<ChangedFile, 'missing' | 'hides'> {
@@ -100,6 +110,8 @@ export interface CompareSides {
   /** Newest first. */
   branches: string[];
   worktrees: { name: string; branch: string | null }[];
+  /** How many branches and worktrees are left out because their name holds a secret value. */
+  hidden: number;
 }
 
 export class CompareError extends Error {
@@ -132,7 +144,7 @@ interface Run {
   git: (args: string[], input?: string) => Promise<string>;
   /** Git's exit code 1 is an answer ("none"), not a failure. */
   ask: (args: string[]) => Promise<string | null>;
-  with: (env: NodeJS.ProcessEnv, budget?: Budget) => Run;
+  with: (env: NodeJS.ProcessEnv, budget?: Budget, maxOutput?: number) => Run;
   env: NodeJS.ProcessEnv;
 }
 
@@ -147,7 +159,7 @@ const tooSlow = ({ total }: Budget) =>
   new CompareError(504, `The comparison did not finish within ${total / 1000} s; NERV stopped it.`);
 
 /** Git's calls run one after another, each within what the ones before it left. */
-function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget): Run {
+function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget, maxOutput = MAX_GIT_OUTPUT): Run {
   const bytes = async (args: string[], input = '') => {
     if (budget.left <= 0) throw tooSlow(budget);
     const start = performance.now();
@@ -157,7 +169,7 @@ function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget): Run {
       timeout: Math.ceil(budget.left),
       killSignal: 'SIGKILL',
       encoding: 'buffer',
-      maxBuffer: MAX_GIT_OUTPUT,
+      maxBuffer: maxOutput,
     });
     child.child.stdin!.on('error', () => {}); // git ended before it read all of it; its exit says why
     child.child.stdin!.end(input);
@@ -180,7 +192,7 @@ function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget): Run {
         if (e.code === 1) return null;
         throw e;
       }),
-    with: (more, own = budget) => runner(cwd, more, own),
+    with: (more, own = budget, max = maxOutput) => runner(cwd, more, own, max),
   };
 }
 
@@ -193,6 +205,8 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
   const base = withGitConfig(await repositoryGitEnvAsync(repoPath, own), {
     'core.hooksPath': '/dev/null',
     'core.untrackedCache': 'false',
+    // A split index would have its shared part written in the project.
+    'core.splitIndex': 'false',
     'core.attributesFile': '/dev/null',
     'core.bigFileThreshold': String(MAX_COUNTED),
     'diff.suppressBlankEmpty': 'false',
@@ -204,6 +218,7 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
     ...base,
     LC_ALL: 'C',
     GIT_ATTR_NOSYSTEM: '1',
+    GIT_GRAFT_FILE: '/dev/null',
     GIT_LITERAL_PATHSPECS: '1',
     GIT_NO_LAZY_FETCH: '1',
     GIT_NO_REPLACE_OBJECTS: '1',
@@ -227,17 +242,36 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
   };
 }
 
-/** A small file of a Git folder, never through a link. */
-async function readPlain(path: string, max: number): Promise<{ data: Buffer; stat: Stats }> {
-  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+/** An open plain file, by its real path with no link followed anywhere in it (`openNoLinks`); its caller closes it. */
+function openPlain(path: string): { fd: number; stat: Stats } {
+  const fd = openNoLinks(path);
   try {
-    const stat = await file.stat();
-    if (!stat.isFile() || stat.size > max) throw new Error(`${basename(path)} is no file of at most ${max} bytes.`);
-    const data = Buffer.alloc(stat.size);
-    const { bytesRead } = await file.read(data, 0, stat.size, 0);
-    return { data: data.subarray(0, bytesRead), stat };
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Error(`${basename(path)} is no plain file.`);
+    return { fd, stat };
+  } catch (e) {
+    closeSync(fd);
+    throw e;
+  }
+}
+
+/** Never past the size checked on the open file, even if it grows meanwhile. */
+async function readOpen({ fd, stat }: { fd: number; stat: Stats }): Promise<Buffer> {
+  const data = Buffer.alloc(stat.size);
+  let done = 0;
+  for (let n = -1; n !== 0 && done < data.length; done += n)
+    n = (await promisify(read)(fd, data, done, data.length - done, null)).bytesRead;
+  return data.subarray(0, done);
+}
+
+/** A small file of a Git folder. */
+async function readPlain(path: string, max: number): Promise<{ data: Buffer; stat: Stats }> {
+  const file = openPlain(path);
+  try {
+    if (file.stat.size > max) throw new Error(`${basename(path)} is over ${max} bytes.`);
+    return { data: await readOpen(file), stat: file.stat };
   } finally {
-    await file.close();
+    closeSync(file.fd);
   }
 }
 
@@ -268,7 +302,7 @@ async function worktrees(repoPath: string): Promise<Worktree[]> {
       (real) => homes.push(real),
       () => undefined,
     );
-  const admins = join(repo, '.git', 'worktrees');
+  const admins = join(await realpath(join(repo, '.git')), 'worktrees');
   const found: Worktree[] = [];
   for (const name of (await readdir(admins).catch(() => [])).sort()) {
     if (!WORKTREE.test(name)) continue;
@@ -345,7 +379,7 @@ async function resolveSide(repo: AllowedCodingRepo, asked: string, state: Compar
   }
   const tree =
     side.kind === 'checkout'
-      ? await worktreeAt('checkout', await realpath(repo.localPath), join(resolve(repo.localPath), '.git'))
+      ? await worktreeAt('checkout', await realpath(repo.localPath), await realpath(join(repo.localPath, '.git')))
       : (await worktrees(repo.localPath)).find((w) => w.name === side.name);
   if (!tree) throw new CompareError(404, 'This project has no worktree with that name.');
   const commit =
@@ -382,6 +416,8 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   }
   const env: NodeJS.ProcessEnv = { ...state.run.env, GIT_WORK_TREE: tree.path, GIT_INDEX_FILE: index };
   const run = state.run.with(env, state.reading);
+  await joinIndex(tree.admin, dirname(index), run);
+  const marked = await clearMarks(tree.path, run);
   const changed = (
     await run.git(['-C', tree.path, 'diff-files', '--name-only', '-z', '--no-ext-diff', '--ignore-submodules=all'])
   ).split('\0');
@@ -443,32 +479,66 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
       }
       const full = join(tree.path, path);
       const stat = (await plainFolder(dirname(path))) ? await lstat(full).catch(() => undefined) : undefined;
+      const mark = marked.get(path);
       if (!stat || !(stat.isFile() || stat.isSymbolicLink())) {
-        if (tracked) removed.push(path);
+        // One the owner left out of this worktree (skip-worktree) is not there for that reason.
+        if (mark === 'unchanged') skip('assumed');
+        else if (tracked && !mark) removed.push(path);
         continue;
       }
-      const limit = bytes + stat.size > MAX_WORKTREE_BYTES || entries.length >= MAX_WORKTREE_FILES;
-      if (kept.has(path) || stat.size > MAX_COUNTED || limit) {
-        skip(kept.has(path) ? 'filter' : stat.size > MAX_COUNTED ? 'large' : 'unread', stat.size);
-        continue;
-      }
+      // Its folder can have become a link since: from here on only the open file counts.
+      let file: ReturnType<typeof openPlain> | undefined;
       try {
-        const link = stat.isSymbolicLink();
-        const data = link ? Buffer.from(await readlink(full)) : (await readPlain(full, MAX_COUNTED)).data;
+        if (!stat.isSymbolicLink()) file = openPlain(full);
+        const { size, mode } = file?.stat ?? stat;
+        const limit = bytes + size > MAX_WORKTREE_BYTES || entries.length >= MAX_WORKTREE_FILES;
+        const why = mark ? 'assumed' : kept.has(path) ? 'filter' : size > MAX_COUNTED ? 'large' : limit && 'unread';
+        if (why) {
+          skip(why, size);
+          continue;
+        }
+        const data = file ? await readOpen(file) : Buffer.from(await readlink(full));
         bytes += data.length;
-        const mode = link ? '120000' : stat.mode & 0o100 ? '100755' : '100644';
-        entries.push(`${mode} ${await writeBlob(data, algorithm, run.env.GIT_OBJECT_DIRECTORY!)}\t${path}\0`);
+        const kind = !file ? '120000' : mode & 0o100 ? '100755' : '100644';
+        entries.push(`${kind} ${await writeBlob(data, algorithm, run.env.GIT_OBJECT_DIRECTORY!)}\t${path}\0`);
       } catch {
-        skip('unreadable', stat.size);
+        skip('unreadable');
+      } finally {
+        if (file) closeSync(file.fd);
       }
     }
   state.reading.left = readUntil - state.now();
   const none = '0'.repeat(emptyTree(algorithm).length);
   const input = [...removed.map((path) => `0 ${none}\t${path}\0`), ...entries].join('');
-  const writing = state.run.with(env);
+  // Without the project's objects: git renews the time of one that it would write again.
+  const { GIT_ALTERNATE_OBJECT_DIRECTORIES: _objects, ...alone } = env;
+  const writing = state.run.with(alone);
   await writing.git(['update-index', '-z', '--index-info'], input);
   const made = (await writing.git(['write-tree', '--missing-ok', '--ignore-cache-tree'])).trim();
   return { tree: made, notRead, untracked: untracked.filter(Boolean), filtered };
+}
+
+/** An index split in two has its shared part in the Git folder: both are copied and made one here, never in the project. */
+async function joinIndex(admin: string, own: string, run: Run): Promise<void> {
+  const parts = (await readdir(admin)).filter((name) => /^sharedindex\.[0-9a-f]{40,64}$/.test(name));
+  if (!parts.length) return;
+  for (const name of parts) await writeFile(join(own, name), (await readPlain(join(admin, name), MAX_INDEX)).data);
+  // Git looks for that part in its own folder.
+  await writeFile(join(own, 'HEAD'), `${'0'.repeat(40)}\n`);
+  await run.with({ ...run.env, GIT_DIR: own }).git(['update-index', '--no-split-index', '--force-write-index']);
+}
+
+/** The files git was told not to look at, whose marks are taken off this comparison's copy of the index. */
+async function clearMarks(path: string, run: Run): Promise<Map<string, 'unchanged' | 'left-out'>> {
+  const all = (await run.with(run.env, undefined, 2 * MAX_INDEX).git(['ls-files', '-v', '-z'])).split('\0');
+  const marked = new Map<string, 'unchanged' | 'left-out'>();
+  for (const line of all)
+    if (/^[a-zS] /.test(line)) marked.set(line.slice(2), /^s/i.test(line) ? 'left-out' : 'unchanged');
+  if (!marked.size) return marked;
+  const names = [...marked.keys()].join('\0') + '\0';
+  for (const mark of ['--no-assume-unchanged', '--no-skip-worktree'])
+    await run.git(['-C', path, 'update-index', mark, '-z', '--stdin'], names);
+  return marked;
 }
 
 /** One file's bytes as they are, as git stores them, in this comparison's own object folder. */
@@ -609,6 +679,8 @@ async function addSizes(run: Run, files: readonly Listed[]): Promise<void> {
 export interface CompareOptions {
   timeoutMs?: number;
   readMs?: number;
+  /** Called once the comparison has its place, before it reads: one that is refused never calls it. */
+  started?: () => Promise<void>;
   /** The clock of the reading of files, for its test. */
   now?: () => number;
 }
@@ -617,11 +689,24 @@ let running = 0;
 /** Runs one read with its time limit and its own folder, at most `MAX_RUNNING` at a time. */
 async function comparing<T>(
   repo: AllowedCodingRepo,
-  { timeoutMs = COMPARE_TIMEOUT_MS, readMs = COMPARE_READ_MS, now = () => performance.now() }: CompareOptions,
+  { timeoutMs = COMPARE_TIMEOUT_MS, readMs = COMPARE_READ_MS, now = () => performance.now(), started }: CompareOptions,
   work: (state: Comparison) => Promise<T>,
 ): Promise<T> {
   if (running >= MAX_RUNNING) throw new CompareError(503, 'NERV is comparing other versions; try again in a moment.');
   running++;
+  try {
+    await started?.();
+    return await inScratch(repo, { timeoutMs, readMs, now }, work);
+  } finally {
+    running--;
+  }
+}
+
+async function inScratch<T>(
+  repo: AllowedCodingRepo,
+  { timeoutMs, readMs, now }: Required<Pick<CompareOptions, 'timeoutMs' | 'readMs' | 'now'>>,
+  work: (state: Comparison) => Promise<T>,
+): Promise<T> {
   let scratch: string | undefined;
   const budget: Budget = { total: timeoutMs, left: timeoutMs };
   const reading: Budget = { total: readMs, left: readMs };
@@ -647,7 +732,6 @@ async function comparing<T>(
     throw new CompareError(409, 'Git could not compare these two versions.');
   } finally {
     if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => undefined);
-    running--;
   }
 }
 
@@ -679,11 +763,22 @@ const listName = (files: readonly Listed[]) =>
     .update(JSON.stringify(files.map((f) => [f.path, f.from, f.state, f.missing, f.blobs, f.turned])))
     .digest('hex');
 
-/** As the page gets it: a name can hold a secret too, so it is hidden there. */
+/** A name as the page gets it: it can hold a secret too, so that is hidden, and it can have any length. */
+function shownName(name: string): string {
+  const safe = redactOutput(name.slice(0, 20 * MAX_NAME));
+  return safe.length > MAX_NAME ? `${safe.slice(0, MAX_NAME)}…` : safe;
+}
+
 const shown = ({ blobs: _, ...file }: Listed): ComparedFile => ({
   ...file,
-  path: redactOutput(file.path),
-  ...(file.from !== undefined ? { from: redactOutput(file.from) } : {}),
+  path: shownName(file.path),
+  ...(file.from !== undefined ? { from: shownName(file.from) } : {}),
+});
+
+const shownSide = (side: CompareSide): CompareSide => ({
+  ...side,
+  side: redactOutput(side.side),
+  ...(side.ref !== undefined ? { ref: redactOutput(side.ref) } : {}),
 });
 
 /** The files that differ between two versions of a project. */
@@ -701,8 +796,8 @@ export async function compareVersions(
     const sum = (key: 'added' | 'removed') => files.reduce((n, f) => n + (f[key] ?? 0), 0);
     return {
       repo: repo.id,
-      from,
-      to,
+      from: shownSide(from),
+      to: shownSide(to),
       way,
       common,
       list,
@@ -766,14 +861,20 @@ export function compareSides(repo: AllowedCodingRepo, options: CompareOptions = 
       'refs/heads',
       'refs/remotes',
     ]);
+    const branches = refs.split('\n').filter((b) => BRANCH.test(b) && !b.endsWith('/HEAD'));
+    const trees = await worktrees(repo.localPath);
+    // A name that holds a secret cannot be given, nor chosen by a hidden one.
+    const safe = (name: string) => redactOutput(name) === name;
+    const [branchesShown, treesShown] = [branches.filter(safe), trees.filter(({ name }) => safe(name))];
     return {
       repo: repo.id,
       defaultBranch: repo.defaultBranch,
-      branches: refs.split('\n').filter((b) => BRANCH.test(b) && !b.endsWith('/HEAD')),
-      worktrees: (await worktrees(repo.localPath)).map(({ name, head }) => ({
+      branches: branchesShown,
+      worktrees: treesShown.map(({ name, head }) => ({
         name,
-        branch: head && 'branch' in head ? head.branch : null,
+        branch: head && 'branch' in head ? redactOutput(head.branch) : null,
       })),
+      hidden: branches.length - branchesShown.length + trees.length - treesShown.length,
     };
   });
 }
