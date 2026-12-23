@@ -385,7 +385,7 @@ say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
   });
   it('fails a job during which an allow rule was saved', async () => {
     const t = setup({ savedAfterJob: ['command(gh)'] });
-    await assert.rejects(t.run(), /after the job: agy's saved settings allow command\(gh\)/);
+    await assert.rejects(t.run(), /after the job: agy has saved rules that also apply to a job: command\(gh\)/);
     assert.equal(t.jobs().length, 1);
   });
   it('keeps agy from updating itself, in the check and in the job', async () => {

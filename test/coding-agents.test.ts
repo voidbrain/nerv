@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingAgentError, toolDirs } from '../src/coding-job.ts';
 import { claudeJobLimitUsd } from '../src/config.ts';
-import { JOB_RULES } from '../src/job-commands.ts';
+import { AGY_JOB_RULES, JOB_RULES } from '../src/job-commands.ts';
 import {
   buildAgentCommand,
   createAgentRunner,
@@ -906,7 +906,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     assert.deepEqual(agy.args, [
       '-p',
       // B-523-T01 (review of #2344): agy is told to read AGENTS.md first, a deliberate change of this expectation.
-      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
+      `${AGY_JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
       '--disable-slash-commands',
@@ -924,7 +924,8 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     // lets a command allowed by rule leave its sandbox without asking, so none is allowed by rule.
     assert.equal(settings.allowNonWorkspaceAccess, false);
     assert.deepEqual(settings.permissions.allow, []);
-    assert.ok(!agy.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
+    // The flags only: the job rules name BypassSandbox to forbid it (B-493-T07).
+    assert.ok(!agy.args.slice(2).some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
     // "default" (no model) leaves agy's own default.
     assert.ok(!buildAgentCommand('antigravity', { prompt: 'x', worktree: wt }).args.includes('--model'));
   });

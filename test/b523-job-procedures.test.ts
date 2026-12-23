@@ -9,7 +9,14 @@ import { after, describe, it } from 'node:test';
 import { buildAgentCommand } from '../src/coding-agents.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
-import { AGENTS_MD_MAX, JOB_RULES, jobCommandVerdict, jobSystemRules, READ_AGENTS_FIRST } from '../src/job-commands.ts';
+import {
+  AGENTS_MD_MAX,
+  AGY_JOB_RULES,
+  JOB_RULES,
+  jobCommandVerdict,
+  jobSystemRules,
+  READ_AGENTS_FIRST,
+} from '../src/job-commands.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -212,7 +219,7 @@ describe('B-523-T01 job rules and the procedures a step triggers', () => {
     const agy = buildAgentCommand('antigravity', { prompt: 'do X', worktree: path, model: 'gemini-4-neon-medium' });
     assert.equal(
       agy.args[1],
-      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
+      `${AGY_JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
     );
   });
 
