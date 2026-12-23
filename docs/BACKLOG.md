@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 10 | 86 | 101 |
+| **This week** | 16 | 10 | 87 | 101 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 131 | 155 |
+| **Open** | 131 | 156 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1174.75 h agent + 30 h owner across 767 open steps of 131 features and 154 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1175.25 h agent + 30 h owner across 768 open steps of 131 features and 155 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -11771,6 +11771,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-587-T01: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### <a id="b-592"></a>[🐞 B-592](#top)
+
+**The old dashboard's MAGI contrast test passes or fails by the machine's speed**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-592-T01 — Measure the MAGI texts on every run, outside the CRT dip (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On the old dashboard in Eva, dark, orange, with the CRT effect on, the MAGI result's pattern badge and its reason fall below the 4.5:1 text contrast while the CRT flicker dims the page: at its deepest dip (opacity 0.92) they measure 4.39:1 and 4.41:1, and the badge still 4.44:1 at 0.94. At full opacity both pass. test/angular.browser.mjs measures at the deepest dip, but only sees the two texts when the picked sortie's replay has already reached the MAGI; on a quicker run they still say a dash, so the test passes or fails by the machine's speed. |
+| **Reproduce** | Open /dashboard/ in Eva, dark, orange, CRT on, with a sortie whose result has a Blue pattern and a reason; pause the crt-flicker animation of .wrap at 21100 ms and run axe on .s-magi. |
+| **Check** | With both MAGI texts always on the page (the replay finished) and the CRT flicker stopped, test/angular.browser.mjs measures them at 4.5:1 or more in every theme, mode and colour, whatever the machine's speed. The 4.5 limit is unchanged. Decided 2026-12-23 by the coordinator: the old page keeps its look, because the owner wants its Eva exactly so, and a dip of a few hundred milliseconds is not a reading problem. So the test's requirement changes: it no longer measures inside a dip. A text under 4.5:1 without the dip goes back to the coordinator. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-592-t01"></a>B-592-T01 — Measure the MAGI texts on every run, outside the CRT dip | — | 0 h | 0.5 h | Implemented; verification pending | old-dashboard-migration | [PR #2536](https://github.com/voidbrain/nerv/pull/2536) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-592.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-592-T01: [PR #2536](https://github.com/voidbrain/nerv/pull/2536) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
