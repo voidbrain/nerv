@@ -29,6 +29,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
