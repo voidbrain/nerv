@@ -56,7 +56,11 @@ test("a job's changed files with their state and lines, its own only, names with
 
 test("a changed file's two texts, by its place in that list, from the commit the list was read at", async () => {
   const { head } = await readCodingJobChanges(location());
-  const at = (n: number) => readCodingJobFile(location(), head, n);
+  const at = async (n: number) => {
+    const file = await readCodingJobFile(location(), head, n);
+    assert.ok(file !== 'moved');
+    return file;
+  };
   assert.deepEqual(await at(0), {
     before: { text: 'one\ntwo\n', hidden: false },
     after: { text: 'one\n2\nkey [redacted]\n', hidden: true },
