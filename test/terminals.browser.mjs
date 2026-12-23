@@ -26,6 +26,8 @@ const WORDS = {
     ended: 'The terminal ended. Exit code: 0',
     titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
     second: 'Terminal 2 · Home folder',
+    inJob: 'Open in a terminal · F-900-T02',
+    jobTitle: 'Terminal · relay · job-t02',
     count: '2 of 8 terminals',
     open: 'open',
     closed: 'closed',
@@ -40,6 +42,8 @@ const WORDS = {
     ended: 'Il terminale è finito. Codice di uscita: 0',
     titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
     second: 'Terminale 2 · Cartella personale',
+    inJob: 'Apri in un terminale · F-900-T02',
+    jobTitle: 'Terminale · relay · job-t02',
     count: '2 di 8 terminali',
     open: 'aperto',
     closed: 'chiuso',
@@ -53,7 +57,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const home = mkdtempSync(join(tmpdir(), 'nerv-terminals-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:', undefined, { home });
-    Object.assign(store, { codingJobList: async () => [] });
+    const job = (id, over = {}) => ({
+      jobId: id,
+      worktreeJob: id,
+      repoId: 'relay',
+      agent: 'claude',
+      model: null,
+      stepId: `F-900-${id.toUpperCase()}`,
+      started: '2026-12-23T08:00:00.000Z',
+      state: 'completed',
+      ...over,
+    });
+    /** @type {ReturnType<typeof job>[]} */
+    const jobs = [];
+    Object.assign(store, { codingJobList: async () => jobs });
     /** @type {import('../src/terminals.ts').HostRequest[]} */
     const asked = [];
     /** @type {(e: import('../src/terminals.ts').HostEvent) => void} */
@@ -65,6 +82,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         { id: 'relay', label: 'relay', path: home, readOnly: true },
         { id: 'home', label: '~', path: home },
         { id: 'relay/fix-1', label: 'relay · fix-1', path: home, repo: '/invented/relay' },
+        // The worktree of the job "t02", there while the job is listed; the job "t01" has none any more.
+        ...(jobs.length
+          ? [{ id: 'relay/job-t02', label: 'relay · job-t02', path: home, repo: '/invented/relay' }]
+          : []),
       ],
       codex: (_tree, _repo, command = []) => command,
       commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
@@ -380,15 +401,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(usedCommands(store.db), [line]);
         assert.equal(await start(5), line + '\r', 'from the second time it starts by itself');
         assert.ok((await titles()).includes('Codex 2 · relay · fix-1'));
+
+        // A job whose worktree is there opens in a terminal, also one that began after the page was loaded.
+        const inJob = `[...document.querySelectorAll('[data-testid="cj-terminal"]')]`;
+        assert.equal(await evaluate(`${inJob}.length`), 0);
+        jobs.push(job('t01'), job('t02', { state: 'running' }));
+        await until(`${inJob}.length === 1`, 20000);
+        assert.equal(await evaluate(`${inJob}[0].closest('[data-job]').dataset.job`), 't02');
+        assert.equal(await evaluate(`${inJob}[0].textContent.trim()`), words.inJob);
+        assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, 'axe, a job');
+        const opened = asked.filter((m) => m.type === 'open').length;
+        await evaluate(`${inJob}[0].click()`);
+        await until(`${inside} === ${JSON.stringify(words.jobTitle)}`, 10000);
+        assert.equal(asked.filter((m) => m.type === 'open').length, opened + 1, 'one terminal');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
           deviceScaleFactor: 1,
           mobile: true,
         });
-        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 5`, 10000);
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 6`, 10000);
 
-        for (let n = 4; n >= 0; n--) {
+        for (let n = 5; n >= 0; n--) {
           await press('tm-close');
           await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === ${n}`, 10000);
         }
