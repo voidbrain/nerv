@@ -379,7 +379,7 @@ F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
 - **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
   opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
 - `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
-  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before).
+  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before). The first page also says in `of` how many runs the question finds, how many of them run, and every run's projects and agents to choose from (F-216-T09).
 
 ## Out of scope
 

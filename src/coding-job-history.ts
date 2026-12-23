@@ -87,6 +87,8 @@ export interface CodingRunsPage {
   runs: CodingRun[];
   /** Where the next page starts; absent on the last one. */
   next?: string;
+  /** On the first page: how many runs the questions find and how many of them run, and every run's projects and agents. */
+  of?: { total: number; running: number; projects: string[]; agents: string[] };
 }
 
 export interface CodingRunEnd {
@@ -346,6 +348,8 @@ export class CodingJobHistory {
     if (query.queue !== undefined) add('queue = ?', query.queue);
     if (query.since) add('started >= ?', query.since);
     if (query.until) add('started < ?', query.until);
+    const matching = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const of = query.before === undefined ? this.counts(matching, values) : undefined;
     const from = query.before === undefined ? null : CURSOR.exec(query.before);
     if (from) add('(started, run_id) < (?, ?)', from[1]!, from[2]!);
     const limit = Math.min(query.limit ?? PAGE, PAGE);
@@ -359,7 +363,21 @@ export class CodingJobHistory {
       .slice(0, limit)
       .map((r) => this.toRun(r))
       .filter((r) => (bytes += Buffer.byteLength(JSON.stringify(r)) + 1) <= PAGE_BYTES);
-    return { runs, ...(runs.length < rows.length ? { next: cursorOf(runs.at(-1)!) } : {}) };
+    return { runs, ...(runs.length < rows.length ? { next: cursorOf(runs.at(-1)!) } : {}), ...(of ? { of } : {}) };
+  }
+
+  private counts(matching: string, values: (string | number)[]): CodingRunsPage['of'] {
+    const { total, running } = this.db
+      .prepare(
+        `SELECT count(*) AS total, count(CASE WHEN state = 'running' THEN 1 END) AS running FROM coding_runs ${matching}`,
+      )
+      .get(...values) as { total: number; running: number };
+    const every = (column: 'repo_id' | 'agent') =>
+      this.db
+        .prepare(`SELECT DISTINCT ${column} AS v FROM coding_runs ORDER BY v LIMIT 50`)
+        .all()
+        .map((r) => String(r.v));
+    return { total, running, projects: every('repo_id'), agents: every('agent') };
   }
 
   /**

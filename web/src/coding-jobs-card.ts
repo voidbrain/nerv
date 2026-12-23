@@ -1,6 +1,7 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { openedJobs } from '../../src/job-panel.ts';
+import { RouterLink } from '@angular/router';
 import { JobPanel } from './job-panel.ts';
 import { Language } from './language.ts';
 import { readProjectIcon } from './project-icon.ts';
@@ -9,6 +10,7 @@ import { Panel } from './ui.ts';
 
 /** The job list is reread this often; an open job streams on its own. */
 const LIST_EVERY_MS = 10_000;
+const LAST_ENDED = 4;
 
 /**
  * F-090-T10, F-216-T03: the newest coding jobs (`GET /api/coding/jobs`), one panel each, side by side where there is
@@ -16,11 +18,12 @@ const LIST_EVERY_MS = 10_000;
  */
 @Component({
   selector: 'nerv-coding-jobs-card',
-  imports: [Panel, JobPanel],
+  imports: [Panel, JobPanel, RouterLink],
   template: `
     <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-jobs">
+      <p class="all"><a routerLink="/coding/jobs" data-testid="cj-all">{{ t().jlAll }}</a></p>
       <ul class="jobs" data-testid="cj-list">
-        @for (j of jobs(); track j.jobId) {
+        @for (j of shown(); track j.jobId) {
           <li [attr.data-job]="j.jobId">
             <nerv-job-panel [job]="j" [icon]="icons().get(j.repoId) ?? ''" [now]="now()" [open]="open().includes(j.jobId)" (toggled)="toggle(j.jobId)" />
           </li>
@@ -31,6 +34,13 @@ const LIST_EVERY_MS = 10_000;
     </nerv-panel>
   `,
   styles: `
+    .all {
+      margin: 0 0 12px;
+      font-size: 13px;
+    }
+    .all a {
+      color: var(--accent);
+    }
     .jobs {
       list-style: none;
       margin: 0;
@@ -53,6 +63,11 @@ export class CodingJobsCard {
   private readonly session = inject(Session);
   protected readonly t = inject(Language).t;
   protected readonly jobs = signal<CodingJobSummary[]>([]);
+  /** F-216-T09: the running ones and the last few; every job is in the list at /coding/jobs. */
+  protected readonly shown = computed(() => {
+    const ended = this.jobs().filter((j) => j.state !== 'running');
+    return this.jobs().filter((j) => j.state === 'running' || ended.indexOf(j) < LAST_ENDED);
+  });
   protected readonly now = signal(Date.now());
   protected readonly icons = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly open = signal<readonly string[]>([]);

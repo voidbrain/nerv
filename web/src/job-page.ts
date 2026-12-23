@@ -21,7 +21,7 @@ const EVERY_MS = 10_000;
   imports: [BxStat, JobPanel, Panel, RouterLink],
   template: `
     <nerv-panel [heading]="t().jgTitle" headingId="job-page">
-      <p class="back"><a routerLink="/coding">{{ t().jgBack }}</a></p>
+      <p class="back"><a routerLink="/coding/jobs">{{ t().jgBack }}</a></p>
       @if (run(); as r) {
         <nerv-job-panel [job]="r" [icon]="icon()" [now]="now()" [open]="true" [result]="result()" (prRead)="seenPr.set($event)">
           @if (r.prUrl) {

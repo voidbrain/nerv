@@ -157,9 +157,11 @@ export function span(ms: number): string {
   return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 }
 
+/** "96k". */
+export const shortCount = (n: number): string => (n < 1000 ? String(n) : `${Math.round(n / 1000)}k`);
 /** "96k tokens". */
 export const tokenCount = (n: number, language: DateLanguage): string =>
-  `${n < 1000 ? n : `${Math.round(n / 1000)}k`} ${WORDS[language].tokens(n)}`;
+  `${shortCount(n)} ${WORDS[language].tokens(n)}`;
 
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
