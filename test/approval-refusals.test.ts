@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { databasePath } from '../src/config.ts';
+import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -87,6 +88,7 @@ describe('B-576: a refused approval says why nothing ran and what to do', () => 
       await refused('00000000-0000-4000-8000-000000000000', words.unknown);
 
       const waiting = mail();
+      store.db.exec(COORDINATOR_STATE_SCHEMA);
       store.db
         .prepare(
           "INSERT OR REPLACE INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, lease_expires_at) VALUES (1, 1, 1, 'standby', 0)",
