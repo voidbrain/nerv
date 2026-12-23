@@ -4,11 +4,12 @@
   "parent": "B-577",
   "title": "A job's output is read in parts that fit in one answer (failing test first)",
   "goal": "A job with a full output opens like any other",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/job-output-parts.test.ts, through the real Runtime and server: a job that printed more than is kept opens; its parts put together are all that is kept, only the first says that older output is gone, then the end",
     "test/coding-job-output.test.ts: a part takes at most 32 KB as JSON, whatever its characters, and no part is empty before the end",
-    "2026-12-23, to know: the stream sends one part every half second, so a full output takes 1.5 s, up to 6 s when it is all colour codes"
+    "2026-12-23, to know: the stream sends one part every half second, so a full output takes 1.5 s, up to 6 s when it is all colour codes",
+    "2026-12-23, closed (closing sweep): #2498 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,6 +30,13 @@
       "pr": 2498,
       "train": 2505,
       "commit": "f29dca5f0dab1cf394f08ab54d35e3db6c1129e0"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
     }
   ],
   "validation": [
@@ -49,6 +57,10 @@
     {
       "pr": 2498,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [
