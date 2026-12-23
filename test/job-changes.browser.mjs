@@ -234,6 +234,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
               `no sideways scroll at ${width} px: ${what}`,
             );
+            // The editor draws its lines again as their colours come: axe would measure lines that are gone by then.
+            await evaluate(`(async () => {
+              const drawn = () => [...document.querySelectorAll('.view-lines')].map((e) => e.innerHTML).join();
+              for (let was = null, now = drawn(); was !== now; was = now, now = drawn())
+                await new Promise((done) => setTimeout(done, 500));
+            })()`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun('nerv-coding-jobs-card', MEASURED)),
