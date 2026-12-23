@@ -38,6 +38,9 @@ bx-copy-block{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
 bx-surface label{margin:0;font-size:inherit;color:inherit}
 
+/* F-216-T09: a filter's label (Bricks bx-filter-bar) keeps the bar's own gap, not the page's form labels' margin. */
+bx-filter-bar label{margin:0}
+
 /* Text for screen readers only. */
 .sr-only {
   position: absolute;

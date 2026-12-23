@@ -138,7 +138,8 @@ export interface Eva03JobResult {
   readonly containment: 'best-effort';
 }
 
-function escapeSbString(value: string): string {
+/** A path inside a quoted string of a macOS sandbox profile. */
+export function escapeSbString(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }
 
