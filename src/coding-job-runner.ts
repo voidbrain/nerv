@@ -21,7 +21,7 @@ import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
-import { JobEventParser, JobEvents, parseRunnerEvents, type JobEventsView } from './job-events.ts';
+import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
 import { classifyRunFailure } from './queue-health.ts';
@@ -238,14 +238,14 @@ export class CodingJobs {
   }
 
   /**
-   * F-216-T01: a run's typed actions, bounded and redacted; a runner whose stream is not parsed has none, with the
-   * reason, and its raw output stays.
+   * F-216-T01, F-216-T02: a run's typed actions that are new or changed after a cursor, bounded and redacted; a runner
+   * whose stream is not parsed has none, with the reason, and its raw output stays. Undefined for an unknown job.
    */
-  jobEvents(runId: string): (JobEventsView & { reason?: string }) | undefined {
+  actions(runId: string, after: number): JobActionsRead | undefined {
     const job = this.recent.get(runId);
     if (!job) return undefined;
     const { reason } = parseRunnerEvents(job.summary.agent, []);
-    return { ...job.events.read(), ...(reason ? { reason } : {}) };
+    return { ...job.events.since(after), ...(reason ? { reason } : {}) };
   }
 
   /** F-090-T14: local model slots held by running coding jobs, per model. */
@@ -441,7 +441,7 @@ export class CodingJobs {
     };
     const output = new JobOutput();
     const events = new JobEvents();
-    const parser = new JobEventParser();
+    const parser = new JobEventParser(undefined, (event, id) => events.add(event, id));
     const actor = codingJobActor({
       agent: input.agent,
       model: input.model ?? null,
@@ -469,7 +469,7 @@ export class CodingJobs {
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
-      for (const e of parser.finish()) events.add(e);
+      parser.finish();
       this.controllers.delete(runId);
     };
     let reported = false;
@@ -534,9 +534,7 @@ export class CodingJobs {
     }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
-      onMessage: (message: unknown) => {
-        for (const e of parser.feedMessage(message)) events.add(e);
-      },
+      onMessage: (message: unknown) => void parser.feedMessage(message),
       signal: controller.signal,
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };

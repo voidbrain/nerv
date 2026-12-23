@@ -40,6 +40,8 @@ export interface CodingJobView {
   changedFiles: string[];
   docs: { path: string; html: string }[];
   files: string[];
+  /** F-216-T02: whether the job's actions are parsed, or why only its raw output is there; absent once NERV forgot it. */
+  actions?: { parsed: true } | { parsed: false; reason: string };
 }
 
 const JOB_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
