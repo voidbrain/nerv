@@ -329,12 +329,24 @@ Main 5d698efaa and F-181-T45's change, on the 🧱 Bricks next build NERV pins; 
 
 ![1440 px, English, every card open](river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png)
 
-Done since 2026-12-21: cards of two lines, band heads whole, each queue's next waiting band and the rail's day line in the first screen, the owner's face on an owner step's card. Differences left, mock → built:
+Done since 2026-12-21: cards of two lines, band heads whole, the owner's face on an owner step's card. In the compact view the River opens in, each queue's next waiting band and the rail's day line are in the first screen at 1440 × 1036; with every card open, as in this picture, Q-02's next band is cut at the fold. Differences left, mock → built:
 
 | Zone | What is left | Step |
 |---|---|---|
-| First screen | The pool's head is below the fold at 1440 × 1036 when a queue has several waiting batches; at 390 × 667 the first band starts 16 px under the fold | F-181-T56 (owner's decision) |
-| Cards | A card's hours are not on its second line; an opened waiting band has "10 steps · 10 h" on a second line | F-181-T58 (owner) |
+| First screen | The pool's head is below the fold at 1440 × 1036 when a queue has several waiting batches; at 390 × 667 the first band starts 16 px under the fold | F-181-T56, after the owner's decision (F-181-T61) |
+| Cards | A card's hours are not on its second line, as the later matrix-1440.png, which keeps only the finish; an opened waiting band has "10 steps · 10 h" on a second line | F-181-T58 (owner) |
 | Stacked fold (Italian) | "✓ 3 fatto" | B-522 |
 | Right column | One dock of panels, as panels-default-1440.png | F-261-T01 |
 | Waiting PR chip | A clock where the mock draws ⏳ | F-181-T58 (owner) |
+
+<a id="first-screen-decision"></a>
+
+### Decision: the first screen (F-181-T61)
+
+Measured on 2026-12-23 with the test data, the River compact as it opens:
+
+- 1440 × 1036: the head of **Not in a batch yet** is about 320 px below the first screen, because Q-01 has three waiting batches. The app's and the Workshop's heads take about 180 px above the River.
+- 390 × 667 (a small phone): the first batch starts 16 px below the first screen. The heads take about 340 px.
+
+1. **Accept it (recommended).** The number of waiting batches decides where the pool starts, as in compact-1440.png, and smaller heads alone would not bring it up. Answer `first screen ok`.
+2. **Smaller heads** for the app and the Workshop (your choice of 2026-12-14, B-381). It brings the first batch into a small phone's first screen, not the pool at 1440 px. Answer `smaller heads`.
