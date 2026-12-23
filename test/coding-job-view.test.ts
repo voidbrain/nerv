@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { redactDiff } from '../src/coding-job-output.ts';
+import { redactDiff, redactFile } from '../src/coding-job-output.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
@@ -265,6 +265,8 @@ describe('F-090-T11 coding job view data', () => {
       spaces: ' '.repeat(size),
       tabs: '\t'.repeat(size),
       'first lines of keys': key.repeat(size / key.length),
+      'named first lines of keys': `X: ${key}`.repeat(size / 31),
+      'comments of first lines': `// ${key}\n`.repeat(size / 32),
       'secrets in a key': `${key}${'password=1\n'.repeat(size / 11)}-----END PRIVATE KEY-----`,
       'lines of keys': `${KEY_LINES[0]}\n`.repeat(size / 65),
       'backslashes in a key': key + '\\'.repeat(size),
@@ -275,10 +277,12 @@ describe('F-090-T11 coding job view data', () => {
     for (const [name, text] of Object.entries(shapes)) {
       const added = text.trimEnd().length ? text.trimEnd().split('\n') : [text];
       const diff = `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${added.length} @@\n${added.map((l) => `+${l}\n`).join('')}`;
-      const start = performance.now();
-      redactDiff(diff);
-      const ms = performance.now() - start;
-      assert.ok(ms < 3000, `${name}: ${Math.round(ms)} ms`);
+      for (const [what, hide] of Object.entries({ diff: () => redactDiff(diff), file: () => redactFile(text) })) {
+        const start = performance.now();
+        hide();
+        const ms = performance.now() - start;
+        assert.ok(ms < 3000, `${name}, ${what}: ${Math.round(ms)} ms`);
+      }
     }
   });
 

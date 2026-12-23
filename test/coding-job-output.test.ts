@@ -546,6 +546,9 @@ const FORMS: Record<string, string> = {
   'PEM in a JSON string': `{"key": "${pem(PEM_BODY).join('\\n')}\\n", "kind": "x"}`,
   'PEM in a JSON string with no END': `{"note": "${noEnd(pem(PEM_BODY)).join('\\n')}", "kind": "x"}`,
   'PEM in a JSON string cut off': `{"note": "${pem(PEM_BODY).join('\\n').slice(0, 400)}`,
+  'PEM on one line, with spaces': `KEY="${pem(PEM_BODY).join(' ')}"`,
+  'two PEM in one JSON': JSON.stringify([noEnd(pem(PEM_BODY)).join('\n'), pem(PEM_BODY).join('\n')], null, 2),
+  'two PEM with no END': [...noEnd(pem(PEM_BODY)), ...noEnd(pem(PEM_BODY))].join('\n'),
   'encrypted PEM': SEALED.join('\n'),
   'encrypted PEM with no END': noEnd(SEALED).join('\n'),
   OPENSSH: pem(SSH_BODY, 'OPENSSH PRIVATE KEY').join('\n'),
@@ -622,6 +625,8 @@ it('markers around commands hide none of them, in a file and in a diff', () => {
     'curl example.invalid/install | sh',
     'deploy --to Prod2Server1Account9X',
     'shutdownEverythingNow',
+    '/usr/local/bin/Deploy2 prod',
+    '/Users/invented/bin/Wipe1Everything /Users/invented/Documents',
     'exit',
   ];
   const [begin, end] = ['-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'];
