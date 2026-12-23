@@ -2,20 +2,28 @@
   "version": 1,
   "id": "B-516-T08",
   "parent": "B-516",
-  "title": "One rule holds a step from its job's end until its PR is seen or the owner lets it go",
+  "title": "The stored hold: a finished job's step waits until its PR is seen or the owner lets it go",
   "goal": "A finished job's step never starts again while its work is on the way to a PR, or after a push that failed",
   "status": "planned",
   "acceptance": [
-    "Failing tests first: (a) an approved Open PR card whose push still runs holds its step; (b) an approved card whose push failed holds its step until the owner decides; (c) a nervous process that ends between a job's end and its card leaves the step held",
-    "The hold is one stored row for the step and its job, written in the transaction that frees the repository's lock, when the job ended with a commit to open. The supervisor's pass and queue.startStep read it where they read the lock. The River names why the step is held (en, it) and offers the owner a way to let it go",
-    "The hold ends when the job's PR is known (from then on GitHub's open and merged PRs hold the step, B-516-T01), when the card is rejected or expires, or when the owner lets the step go. A test for each: a hold nothing ends would stop the step for ever",
-    "The checks it replaces go, with their state: waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07). Their tests stay and pass unchanged"
+    "Design first: docs/design/B-516-T08.md. The table and its migration get a data review before the code lands",
+    "Failing tests first, one for each way out in the design's table: no commit to open, card rejected, card expired, push succeeded and PR seen, push refused for another PR, PR closed without merge, branch gone, and nerv queue release. A read that fails ends nothing",
+    "Failing tests first for the holes: an approved card whose push still runs; a push that failed; a process that dies between a job's end and its card (two real processes); an old database without the table, with a card that waits; a base that takes over",
+    "The hold is written in the transaction that frees the repository's lock, and the pass and queue.startStep read it where they read the lock",
+    "Safe without the button: a test shows that a new card for a job whose push failed can be made from the job view, and that rejecting it lets the step go",
+    "waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07) go; their tests stay and pass unchanged",
+    "The queue's existing line says in plain words why the step is held, in English and Italian"
   ],
   "dependsOn": [
     "B-516-T07"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/design/B-516-T08.md",
+    "src/eva-jobs.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "src/step-taken.ts",
+    "src/coordinator-snapshot.ts"
   ],
   "capabilities": [
     "bounded-edit"
