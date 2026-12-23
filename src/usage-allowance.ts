@@ -49,6 +49,8 @@ export interface UsageProvider {
   /** B-439-T06: the reading is over a day old while the provider ran jobs: the command that should write it. */
   silent?: string;
   windows: UsageWindow[];
+  /** B-439-T09: Antigravity's Claude and GPT windows, told beside the rings, which are Gemini's. */
+  others?: UsageWindow[];
 }
 
 /** B-439-T06: the command that writes each provider's readings (docs/agents/work-usage-sources.md). */
@@ -56,6 +58,7 @@ const SOURCE_COMMAND: Record<string, string> = {
   claude:
     'the Claude Code statusLine in ~/.claude/settings.json (node <NERV checkout>/tools/work-usage.mjs claude-status)',
   codex: 'node <NERV checkout>/tools/work-usage.mjs collect-codex',
+  antigravity: 'agy usage --json (NERV runs it every 5 minutes)',
 };
 const DAY_MINUTES = 1440;
 
@@ -87,12 +90,19 @@ export function silentSources(
   return out;
 }
 
+/** B-439-T09: the provider name of Antigravity's Claude and GPT models, whose windows are apart from Gemini's. */
+export const AGY_OTHERS = 'antigravity-others';
+/** B-439-T09: why `agy usage` gave no limit: not found, signed out, no share for Gemini, or no readable answer. */
+export type AgyNoReading = 'missing' | 'signed-out' | 'no-share' | 'failed';
+
 /** B-439-T04: a runner with no allowance reading: 'local' has no quota at all, 'unknown' has a limit nobody reports. */
 export interface NoLimit {
   provider: string;
   reason: 'local' | 'unknown';
   /** B-504-T01: 'cloud' = a cloud plan that has a quota whose kind is not read yet. */
   plan?: 'cloud';
+  /** B-439-T09: why, when NERV asked Antigravity and got none. */
+  why?: AgyNoReading;
 }
 /**
  * B-439-T05: one Console credit grant (config.json apiCredit.grants). `usedUsd` is what the Console showed spent at
@@ -152,7 +162,7 @@ export function apiGrantView(
   });
 }
 
-/** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
+/** Runners the bar always names while they have no reading. */
 const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
   { provider: 'antigravity', reason: 'unknown' },
   { provider: 'qwen', reason: 'unknown', plan: 'cloud' }, // B-504-T01: the owner's Qwen is the cloud plan (F-232-T02)
@@ -240,7 +250,28 @@ export function isStaleBucket(b: AllowanceBucket, observedAt: string, now: numbe
   );
 }
 
-/** What each ring shows at `now` (ms). */
+/** What one ring shows at `now` (ms). */
+function usageWindow(b: AllowanceBucket, observedAt: string, now: number): UsageWindow {
+  const stale = isStaleBucket(b, observedAt, now);
+  let expected: number | null = null;
+  if (b.windowMinutes !== null && b.resetsAt !== null) {
+    const left = (Date.parse(b.resetsAt) - now) / 60000;
+    expected = Math.round(Math.min(100, Math.max(0, (1 - left / b.windowMinutes) * 100)));
+  }
+  const over = expected === null ? 0 : b.usedPercent - expected;
+  return {
+    bucket: b.bucket,
+    letter: letterOf(b),
+    windowMinutes: b.windowMinutes,
+    usedPercent: b.usedPercent,
+    expectedPercent: expected,
+    tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
+    resetsAt: b.resetsAt,
+    stale,
+  };
+}
+
+/** What the header shows at `now` (ms). */
 export function usageView(
   snapshots: AllowanceSnapshot[],
   now: number,
@@ -248,6 +279,7 @@ export function usageView(
   grants: readonly ApiCreditGrant[] = [],
   spentSince: (asOf?: string) => number = () => 0,
   codexLimit: CodexLimitHit | null = null,
+  agyState?: 'ok' | AgyNoReading,
 ): UsageView {
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
   // B-512-T01: the newer of the Codex reading and a limit its job hit is what the header says.
@@ -256,13 +288,18 @@ export function usageView(
     limitHolds(codexLimit, now) && !(reading && Date.parse(reading.observedAt) >= Date.parse(codexLimit.at))
       ? codexLimit
       : null;
+  const others = snapshots.find((s) => s.provider === AGY_OTHERS);
+  const mains = snapshots.filter((s) => s !== others);
   const shown = hit
-    ? [...snapshots.filter((s) => s !== reading), { provider: 'codex', observedAt: hit.at, buckets: [] }]
-    : snapshots;
+    ? [...mains.filter((s) => s !== reading), { provider: 'codex', observedAt: hit.at, buckets: [] }]
+    : mains;
   return {
     state: 'ready',
     apiCredit: apiGrantView(grants, spentSince, now),
-    noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
+    noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({
+      ...n,
+      ...(n.provider === 'antigravity' && agyState && agyState !== 'ok' ? { why: agyState } : {}),
+    })),
     providers: shown.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
@@ -273,25 +310,7 @@ export function usageView(
           : [...s.buckets]
               .sort((a, b) => Number(b.bucket.startsWith('default:')) - Number(a.bucket.startsWith('default:')))
               .filter((b) => b.windowMinutes === null || (!seen.has(b.windowMinutes) && !!seen.add(b.windowMinutes)));
-      const windows = buckets.map((b): UsageWindow => {
-        const stale = isStaleBucket(b, s.observedAt, now);
-        let expected: number | null = null;
-        if (b.windowMinutes !== null && b.resetsAt !== null) {
-          const left = (Date.parse(b.resetsAt) - now) / 60000;
-          expected = Math.round(Math.min(100, Math.max(0, (1 - left / b.windowMinutes) * 100)));
-        }
-        const over = expected === null ? 0 : b.usedPercent - expected;
-        return {
-          bucket: b.bucket,
-          letter: letterOf(b),
-          windowMinutes: b.windowMinutes,
-          usedPercent: b.usedPercent,
-          expectedPercent: expected,
-          tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
-          resetsAt: b.resetsAt,
-          stale,
-        };
-      });
+      const windows = buckets.map((b) => usageWindow(b, s.observedAt, now));
       return {
         provider: s.provider,
         observedAt: s.observedAt,
@@ -300,6 +319,9 @@ export function usageView(
         ...(hit && s.provider === 'codex' ? { limitHit: hit } : {}),
         ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
+        ...(others && s.provider === 'antigravity'
+          ? { others: others.buckets.map((b) => usageWindow(b, others.observedAt, now)) }
+          : {}),
       };
     }),
   };

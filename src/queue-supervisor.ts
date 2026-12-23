@@ -17,6 +17,7 @@ import {
   classifyRunFailure,
   describeFailure,
   queueState,
+  allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
   type QueueState,
@@ -69,6 +70,7 @@ import {
   type TakenSteps,
   type WaitingJobCard,
 } from './step-taken.ts';
+import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -271,6 +273,7 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    usageReading: 'waits for the next reading of Antigravity’s limits',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -379,6 +382,7 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -1706,6 +1710,7 @@ export class QueueSupervisor {
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
+      if (this.agyReadingDue(last, ctx.now)) return void (st.wait = this.words.usageReading);
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped).length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
@@ -1946,13 +1951,29 @@ export class QueueSupervisor {
    */
   private failure(job: QueueJob): RunFailure {
     const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
-    const cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+    let cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
     let resetAt = job.resetAt;
-    if (!resetAt && (cause === 'quota' || cause === 'rate-limit')) {
-      resetAt = quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
+    // B-492-T01: what agy prints at its quota is not known, so a crash with its window used up is the quota.
+    const agyCrash = job.runner === 'antigravity' && cause === 'crash';
+    if (!resetAt && (cause === 'quota' || cause === 'rate-limit' || agyCrash)) {
+      const provider = allowanceProvider(job.runner, job.model);
+      resetAt = quotaResetAt(provider, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
+    if (agyCrash && resetAt) cause = 'quota';
     return describeFailure(cause, job.runner, resetAt);
+  }
+
+  /**
+   * B-492-T01: whether an Antigravity job failed after the last reading of its limits, so only the next one, a few
+   * minutes later, can say if the quota stopped it. Two readings' time at most; with no reading at all nothing waits.
+   */
+  private agyReadingDue(job: QueueJob, now: Date): boolean {
+    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return false;
+    if (now.getTime() >= Date.parse(job.ended) + 2 * AGY_USAGE_EVERY_MS) return false;
+    const provider = allowanceProvider(job.runner, job.model);
+    const reading = (this.deps.allowances?.() ?? []).find((s) => s.provider === provider);
+    return !!reading && Date.parse(reading.observedAt) < Date.parse(job.ended);
   }
 
   /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */

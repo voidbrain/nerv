@@ -137,9 +137,9 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
   const calls = () => readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
   // The fake agy is a script, so its node may run too. Where there is no sandbox-exec (CI's Linux) a stand-in drops the
   // profile; what the profile refuses is proven on macOS below.
-  const confined = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec');
+  const hasHostSandbox = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec');
   const place = () => {
-    if (confined) return { mayRun: [process.execPath] };
+    if (hasHostSandbox) return { mayRun: [process.execPath] };
     const sandboxExec = join(dir, 'sandbox-exec');
     writeFileSync(sandboxExec, '#!/bin/sh\nshift 2\nexec "$@"\n', { mode: 0o755 });
     return { mayRun: [process.execPath], sandboxExec };
@@ -237,7 +237,7 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
   const opened = () =>
     JSON.parse(readFileSync(join(dir, 'opened'), 'utf8')) as { code: string | null; status: number | null };
 
-  it('agy cannot start open, a shell or AppleScript, so no browser opens', { skip: !confined }, async () => {
+  it('agy cannot start open, a shell or AppleScript, so no browser opens', { skip: !hasHostSandbox }, async () => {
     for (const [command, args] of [
       ['/usr/bin/open', [TARGET]],
       ['/bin/sh', ['-c', `open ${TARGET}`]],
@@ -250,7 +250,7 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
   });
 
   // Proven by hand on 2026-12-23 with this same app: with no profile `open` starts it.
-  it('LaunchServices starts nothing, were open to run all the same', { skip: !confined }, async () => {
+  it('LaunchServices starts nothing, were open to run all the same', { skip: !hasHostSandbox }, async () => {
     const app = join(dir, 'Invented.app', 'Contents');
     const marker = join(dir, 'app-ran');
     mkdirSync(join(app, 'MacOS'), { recursive: true });

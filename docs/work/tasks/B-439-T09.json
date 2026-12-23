@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-439-T09",
+  "parent": "B-439",
+  "title": "Antigravity's real 5-hour and weekly limits in the header's rings",
+  "goal": "The owner sees how much of Antigravity's limits is used and when they reset, as for Claude",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"Antigravity, still no limit known on rings? should show the month and 5 hours limit\" (agy has a 5-hour and a weekly window, no month). NERV's service reads agy usage --json about every 5 minutes, one at a time, and shows Gemini's two windows as S and W rings with their resets; the Claude and GPT models' windows are on hover; failing tests first, with a fake agy",
+    "Not installed, signed out, no share or no answer: no limit known, with the reason; a failed reading keeps the last one with its time; nothing else agy prints is kept",
+    "agy can never open a browser or start another program from the reader (macOS sandbox profile; without it agy does not run), and one that asks to sign in is ended at once and asked again after an hour"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

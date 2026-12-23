@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
-import type { ApiGrantView, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import type { ApiGrantView, NoLimit, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
 import { formatDate, nearWhen, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -30,12 +30,12 @@ const EVERY_MS = 60_000;
           @for (n of v.noLimit; track n.provider) {
             <li data-testid="usage-no-limit" [attr.data-provider]="n.provider">
               <span class="name">{{ providerName(n.provider) }}</span>
-              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : n.plan === 'cloud' ? t().usCloudPlan : t().usNoLimit }}</span>
+              <span class="age">{{ noLimitText(n) }}</span>
             </li>
           }
           @for (p of v.providers; track p.provider) {
             <li data-testid="usage-provider" [attr.data-provider]="p.provider">
-              <span class="name">{{ providerName(p.provider) }}</span>
+              <span class="name" [title]="othersText(p.others)">{{ providerName(p.provider) }}</span>
               @if (p.silent) {
                 <span class="age" data-testid="usage-silent" [title]="t().usSilentLong.replace('{c}', p.silent)">{{
                   t().usSilent
@@ -59,7 +59,7 @@ const EVERY_MS = 60_000;
                       [threshold]="w.expectedPercent"
                       [text]="w.letter"
                       [tone]="w.tone"
-                      [label]="ringLabel(p.provider, w)"
+                      [label]="ringLabel(providerName(p.provider), w)"
                     />
                     @if (w.resetsAt) {
                       <span class="age" data-testid="usage-reset" [title]="resetTitle(w.resetsAt)">↻ {{
@@ -148,6 +148,29 @@ export class UsageRings {
     return `${t.usLimitHit.replace('{d}', when(at))}, ${resetAt ? t.usResets.replace('{d}', when(resetAt)) : t.usResetUnknown}`;
   }
 
+  /** "no limit known", and why when NERV asked Antigravity: "no limit known: agy is signed out" (B-439-T09). */
+  protected noLimitText(n: NoLimit): string {
+    const t = this.t();
+    if (n.reason === 'local') return t.usNoQuota;
+    if (n.plan === 'cloud') return t.usCloudPlan;
+    if (!n.why) return t.usNoLimit;
+    const why = {
+      missing: t.usAgyMissing,
+      'signed-out': t.usAgySignedOut,
+      'no-share': t.usAgyNoShare,
+      failed: t.usAgyFailed,
+    }[n.why];
+    return `${t.usNoLimit}: ${why}`;
+  }
+
+  /** B-439-T09: Antigravity's Claude and GPT windows, a line each on hover; the rings are Gemini's. */
+  protected othersText(others: UsageWindow[] = []): string {
+    return others
+      .filter((w) => !w.stale)
+      .map((w) => this.ringLabel(this.t().usAgyOthers, w))
+      .join('\n');
+  }
+
   protected providerName(id: string): string {
     return id.charAt(0).toUpperCase() + id.slice(1);
   }
@@ -158,13 +181,13 @@ export class UsageRings {
   }
 
   /** "Claude week: 27% used, 64% expected by now, resets Wednesday 9 December 2026 01:00". */
-  protected ringLabel(provider: string, w: UsageWindow): string {
+  protected ringLabel(name: string, w: UsageWindow): string {
     const t = this.t();
     const window =
       w.letter === 'S' ? t.usSession : w.letter === 'W' ? t.usWeek : w.letter === 'M' ? t.usMonth : w.bucket;
     const parts = [t.usUsed.replace('{n}', String(Math.round(w.usedPercent)))];
     if (w.expectedPercent !== null) parts.push(t.usExpected.replace('{n}', String(w.expectedPercent)));
     if (w.resetsAt) parts.push(t.usResets.replace('{d}', formatDate(w.resetsAt, this.language.lang()).full));
-    return `${this.providerName(provider)} ${window}: ${parts.join(', ')}`;
+    return `${name} ${window}: ${parts.join(', ')}`;
   }
 }

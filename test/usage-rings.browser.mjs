@@ -310,3 +310,110 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+// B-439-T09: Antigravity's reading in the data home (as src/agy-usage.ts keeps it) is drawn as S and W for Gemini, with
+// the Claude and GPT windows on hover; signed out, the header says no limit known and why.
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `the header shows Antigravity's two windows, or why it has none (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-usage-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const at = (/** @type {number} */ minutes) => new Date(Date.now() + minutes * 60000).toISOString();
+      const bucket = (/** @type {[string, number, number, string | null]} */ ...[id, used, minutes, reset]) => ({
+        bucket: id,
+        usedPercent: used,
+        windowMinutes: minutes,
+        resetsAt: reset,
+      });
+      const keep = (/** @type {string} */ state, /** @type {unknown[]} */ snapshots) =>
+        writeFileSync(join(home, 'antigravity-usage.json'), JSON.stringify({ state, snapshots }));
+      keep('ok', [
+        {
+          version: 1,
+          provider: 'antigravity',
+          observedAt: at(-2),
+          buckets: [bucket('gemini-5h', 12, 300, at(150.5)), bucket('gemini-weekly', 34, 10080, at(3 * 1440 + 0.5))],
+        },
+        {
+          version: 1,
+          provider: 'antigravity-others',
+          observedAt: at(-2),
+          buckets: [bucket('3p-5h', 5, 300, null), bucket('3p-weekly', 6, 10080, null)],
+        },
+      ]);
+      const store = new Store(':memory:', undefined, { home });
+      const token = 'r'.repeat(32);
+      const server = makeServer(store, token, {
+        webRoot: root,
+        language,
+        timeZone: 'Europe/Rome',
+        usageStore: join(home, 'none'),
+      });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const item = '[data-testid="usage-provider"][data-provider="antigravity"]';
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          const hover =
+            language === 'en'
+              ? 'Claude and GPT models 5-hour session: 5% used\nClaude and GPT models week: 6% used'
+              : 'Modelli Claude e GPT sessione di 5 ore: 5% usato\nModelli Claude e GPT settimana: 6% usato';
+          await until(
+            `document.querySelector('${item} .name')?.getAttribute('title') === ${JSON.stringify(hover)}`,
+            30000,
+          );
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('${item} bx-ring-meter')].map((r) => r.textContent.trim()[0])`,
+            ),
+            ['S', 'W'],
+          );
+          const resets = await evaluate(
+            `[...document.querySelectorAll('${item} [data-testid="usage-reset"]')].map((e) => e.textContent.trim())`,
+          );
+          assert.match(resets[0], /^↻ 2h (29|30)m$/);
+          assert.match(resets[1], /^↻ (3d|2d 23h)/);
+          keep('signed-out', []);
+          await page('Page.reload');
+          const none =
+            language === 'en'
+              ? 'no limit known: agy is signed out'
+              : 'nessun limite noto: agy non ha un accesso attivo';
+          await until(
+            `document.querySelector('[data-testid="usage-no-limit"][data-provider="antigravity"] .age')?.textContent.trim() === ${JSON.stringify(none)}`,
+            30000,
+          );
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            'no sideways scroll at 390 px with the reason',
+          );
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+      }
+    },
+  );
+}
