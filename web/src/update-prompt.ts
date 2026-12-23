@@ -1,21 +1,23 @@
-import { Component, DOCUMENT, DestroyRef, ElementRef, inject, input, signal } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { SwUpdate } from '@angular/service-worker';
 import type { messages } from './i18n';
+import { UpdateWatch } from './update-watch.ts';
 
 type Messages = { [K in keyof (typeof messages)['en']]: string };
 
 /**
  * F-004-T01: a new build never reloads the page by itself. The service worker downloads it in the background; this
  * prompt says so and reloads only when the owner presses Reload. "Later" leaves this tab on the current version; the
- * next time NERV Agency is opened it starts on the new one.
+ * next time NERV Agency is opened it starts on the new one. F-267-T03: after NERV's own update, seen by this page, the
+ * page reloads once by itself, never over what the owner is writing (update-watch.ts).
  */
 @Component({
   selector: 'nerv-update-prompt',
-  template: `<section class="update" [class.open]="state() !== 'idle'" [attr.aria-label]="state() !== 'idle' ? t().updateTitle : null">
-    <p role="status">{{ state() === 'broken' ? t().updateBroken : state() === 'ready' ? t().updateReady : '' }}</p>
-    @if (state() !== 'idle') {
+  template: `<section class="update" [class.open]="shown() !== 'idle'" [attr.aria-label]="shown() !== 'idle' ? t().updateTitle : null">
+    <p role="status">{{ shown() === 'broken' ? t().updateBroken : shown() === 'ready' ? t().updateReady : '' }}</p>
+    @if (shown() !== 'idle') {
       <button type="button" (click)="reload()" [disabled]="reloading()">{{ t().updateReload }}</button>
-      @if (state() === 'ready') {
+      @if (shown() === 'ready') {
         <button type="button" class="quiet" (click)="later()">{{ t().updateLater }}</button>
       }
     }
@@ -44,7 +46,10 @@ type Messages = { [K in keyof (typeof messages)['en']]: string };
 export class UpdatePrompt {
   readonly t = input.required<Messages>();
   readonly state = signal<'idle' | 'ready' | 'broken'>('idle');
+  /** F-267-T03: while the update banner speaks (it reloads the page itself), this prompt says nothing. */
+  protected readonly shown = computed(() => (this.watch.shown() ? 'idle' : this.state()));
   readonly reloading = signal(false);
+  private readonly watch = inject(UpdateWatch);
   private readonly updates = inject(SwUpdate);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

@@ -19,7 +19,7 @@ import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-jo
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
-import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { JobOutput, outputPart, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { JobEventParser, JobEvents, parseRunnerEvents, type JobActionsRead } from './job-events.ts';
 import { beginUsage, finishUsage, type AgentUsage, type UsageJob, type UsageOutcome } from './coding-usage.ts';
@@ -923,9 +923,10 @@ export class CodingJobs {
     return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();
   }
 
-  /** F-090-T10: a job's redacted output after an offset, or undefined for a job this service does not know. */
+  /** F-090-T10: a job's redacted output after an offset, a part at a time; undefined for a job this service does not know. */
   output(jobId: string, after: number): OutputRead | undefined {
-    return this.recent.get(jobId)?.output.read(after);
+    const read = this.recent.get(jobId)?.output.read(after);
+    return read && outputPart(read);
   }
 
   /** Resolves when the job has ended (tests and the CLI wait on it). */

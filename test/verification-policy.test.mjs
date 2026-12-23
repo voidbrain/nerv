@@ -206,6 +206,18 @@ test('B-240: a scoped run for any web/src or src group runs the no-backlog-ID gu
   assert.ok(selectedTests(config, web.groups, web.files).includes('test/user-text-ids.test.ts'));
 });
 
+// B-580: no group named test/startup-tables.test.ts, so a scoped change to a module whose tables the Store opens skipped it.
+test('B-580: a change to what the nervous process opens at start selects the start-up tables test', () => {
+  for (const file of ['src/nervous-process.ts', 'src/store.ts', 'src/model-usage.ts']) {
+    const chosen = plan(config.verification, { ...fresh, files: [file] });
+    assert.ok(chosen.groups.includes('startup'), `${file} names the startup group`);
+    assert.ok(selectedTests(config, chosen.groups, chosen.files).includes('test/startup-tables.test.ts'), file);
+  }
+  // In no group on purpose: an unmapped source asks for the full suite, a mapped one only for its group's tests.
+  for (const file of ['src/lanes.ts', 'src/store-sorties.ts'])
+    assert.equal(plan(config.verification, { ...fresh, files: [file] }).full, true, file);
+});
+
 // B-416: validate ran the whole suite with coverage and every other check in one job, and a slow runner pushed it past
 // its 20-minute limit. The suite now has its own job; the required check validate waits on both halves.
 test('B-416: the suite with coverage runs in its own job and the required validate check passes only when both halves did', () => {

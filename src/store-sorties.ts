@@ -772,6 +772,8 @@ export class StoreSorties {
   ): ActResult {
     const { result, grantId } = this.gate(sortieId, proposal, approvalUntil);
     if (!grantId) return result;
+    // F-193-T13: outside the try: a throw here comes before the action, so nothing ran.
+    proposal.beforeRun?.();
     // B-542-T03: an error here is told as "may have run", also the rare one before it (the grant is refused): the safe side.
     try {
       this.host.ledger.authorize(grantId, proposal.tool, proposal.args);

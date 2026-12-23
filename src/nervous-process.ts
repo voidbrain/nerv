@@ -9,11 +9,13 @@ import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { RunReason } from './instrumentality-runs.ts';
 import { parsePrices, type UsageObservation } from './model-usage.ts';
 import { stepTokens } from './run-trace.ts';
+import { PieceModelLink } from './orchestration-link.ts';
+import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
 import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
@@ -79,8 +81,10 @@ store.recoverQueues();
 // F-185-T04: under the test runner only, a test's Runtime runs a fake coding agent that writes each start to a file.
 const codingAgentLog = process.argv.find((arg) => arg.startsWith('--coding-agent-log='))?.slice(19);
 if (codingAgentLog && underTestRunner()) {
-  store.codingAgentRunner = (agent, model) => async (worktree, prompt) => {
+  store.codingAgentRunner = (agent, model) => async (worktree, prompt, _signal, onOutput) => {
     appendFileSync(codingAgentLog, `${JSON.stringify({ agent, model: model ?? null, worktree, prompt })}\n`);
+    // B-577: it prints what the test put beside its log.
+    if (existsSync(`${codingAgentLog}.out`)) onOutput?.(readFileSync(`${codingAgentLog}.out`, 'utf8'));
     return { testPassed: true, testSummary: 'fake agent', tokens: 0, costUsd: 0 };
   };
 }
@@ -172,6 +176,13 @@ const external = () => {
     return [];
   }
 };
+// F-193-T13: the runner of approved plans. Nothing starts a plan yet: F-193-T05 will, after the owner's approval.
+const pieceModel = new PieceModelLink((message) => process.send?.(message));
+const planRunner = pieceRunner({
+  store,
+  pilots: () => (process.argv[3] ? (readConfig(process.argv[3]).pilots ?? []) : []),
+  model: pieceModel.ask,
+});
 process.on('message', (value: unknown) => {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) {
     process.exitCode = 1;
@@ -243,6 +254,9 @@ process.on('message', (value: unknown) => {
       case 'coding.modelLeases':
         // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
         return store.codingJobs?.modelLeases() ?? {};
+      case 'orchestration.modelReply':
+        pieceModel.answered(params as unknown as PieceModelReply & { id: string });
+        return {};
       case 'usage.cloudSpend':
         return store.usage.cloudSpend(params.since as string);
       case 'usage.page':
@@ -737,3 +751,6 @@ process.once('SIGTERM', stop);
 process.once('SIGINT', stop);
 watch.done();
 process.send?.(READY);
+// F-193-T13: under the test runner only, a test's Runtime has a prepared plan run.
+const testRun = process.argv.find((arg) => arg.startsWith('--orchestration-run='))?.slice(20);
+if (testRun && underTestRunner()) void planRunner.run(testRun);
