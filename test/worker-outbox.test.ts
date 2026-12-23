@@ -221,6 +221,8 @@ test(
     const config = {
       timeZone: 'UTC',
       models: { local: { model: 'unused-fixture', baseUrl: 'http://127.0.0.1:9/v1' } },
+      // B-579: info notices are sent at once, so none waits for the daily digest, which is a message of its own.
+      notices: { telegramLevel: 'info' },
       pilots: [pilot],
       watch: {
         triggers: [

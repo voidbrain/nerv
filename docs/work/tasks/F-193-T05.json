@@ -9,6 +9,7 @@
     "For a request with several parts Misato drafts a plan (pieces, dependencies, the pilot of each) and shows it as one approval card in chat and the app; nothing runs before the owner approves; a small request keeps today's path (one pilot advises, Misato acts)",
     "Italian and English; tests failing first, including a request that must stay single-step",
     "The service calls OrchestrationStore.recover() at its start and starts the runner for approved plans (owner 2026-12-21 in chat: T05 wires recover() at service start; F-193-T08's restart test proves it)",
+    "2026-12-23: before plans start, a piece's action that started and whose result was lost is told as unknown, never as refused. Today act() in src/orchestration-turns.ts (#2367) labels it refused, so NERV's note to the owner can leave it out; the ledger has it right. Failing test first",
     "2026-12-22: its own PR, after #2367 has landed with F-193-T04 and F-193-T13, which build the runner in the service without starting it, and after F-193-T06; this step starts it. Owner 2026-12-22 in chat: \"ok\" to 4 h.",
     "Start condition (owner, 2026-12-22): starts only after the River work (F-238-T04) and the printer work (F-087-T11, F-087-T16) have landed; stays planned until then."
   ],
