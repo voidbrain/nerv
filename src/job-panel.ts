@@ -39,6 +39,7 @@ const WORDS = {
     opened: (pr: number) => `opened #${pr}`,
     started: 'started',
     soFar: (time: string) => `${time} so far`,
+    files: (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`,
     took: (time: string) => `took ${time}`,
     subscription: 'Claude subscription',
     credit: 'API credit',
@@ -50,6 +51,7 @@ const WORDS = {
     opened: (pr: number) => `aperta #${pr}`,
     started: 'iniziato',
     soFar: (time: string) => `${time} finora`,
+    files: (n: number) => (n ? `${n} file` : 'nessun file'),
     took: (time: string) => `durato ${time}`,
     subscription: 'abbonamento Claude',
     credit: 'credito API',
@@ -93,7 +95,11 @@ function rowTitle(a: JobAction, kind: JobRow['kind']): string {
   if (kind === 'commit') return quoted(command, '-[a-z]*m') ?? quoted(command, '--message') ?? a.title;
   if (kind === 'pull-request') return quoted(command, '--title') ?? a.title;
   if (kind === 'read' || kind === 'edit' || kind === 'write') return a.details?.files?.[0] ?? a.title;
-  if (kind === 'search') return a.title.replace(/^(?:Grep|Glob) /, '');
+  if (kind === 'search') {
+    const where = a.details?.files?.[0];
+    // The word is the same in both languages.
+    return a.title.replace(/^(?:Grep|Glob) /, '') + (where ? ` in ${where}` : '');
+  }
   return a.title;
 }
 
@@ -109,6 +115,7 @@ function rowResult(a: JobAction, kind: JobRow['kind'], language: DateLanguage): 
   }
   if (kind === 'pull-request' && r?.pr !== undefined)
     return /\bpr create\b/.test(a.details?.command ?? a.title) ? words.opened(r.pr) : `#${r.pr}`;
+  if (kind === 'search' && r?.files !== undefined) return words.files(r.files);
   return r?.exitCode ? `exit ${r.exitCode}` : '';
 }
 

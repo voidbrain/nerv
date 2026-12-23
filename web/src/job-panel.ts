@@ -127,23 +127,24 @@ const AGAIN_MS = 3000;
             @if (view(); as v) {
               @if (v.pr) {
                 @if (v.pr.state === 'OPEN') {
-                  <button type="button" data-testid="cj-approve" (click)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</button>
+                  <bx-button variant="secondary" size="sm" data-testid="cj-approve" (pressed)="act('coding.approve_pr', { jobId: j.worktreeJob })">{{ t().cjApprove }}</bx-button>
                 }
               } @else {
-                <button type="button" data-testid="cj-open-pr" (click)="openPr(v)">{{ t().cjOpenPr }}</button>
+                <bx-button variant="secondary" size="sm" data-testid="cj-open-pr" (pressed)="openPr(v)">{{ t().cjOpenPr }}</bx-button>
               }
             }
           </div>
           <div class="changes">
             <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
             <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
-            <button
-              type="button"
+            <bx-button
+              variant="secondary"
+              size="sm"
               data-testid="cj-ask-changes"
-              (click)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
+              (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
             >
               {{ t().cjAskChanges }}
-            </button>
+            </bx-button>
           </div>
         }
         @if (view(); as v) {
@@ -264,15 +265,6 @@ const AGAIN_MS = 3000;
         --bx-tabs-tab-padding: 4px 8px;
       }
     }
-    button {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      font-size: 12px;
-    }
-    button:focus-visible,
     textarea:focus-visible,
     .out:focus-visible {
       outline: 3px solid var(--accent);
