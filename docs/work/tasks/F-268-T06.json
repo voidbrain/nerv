@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-268-T06",
+  "parent": "F-268",
+  "title": "Live check: the owner's queues work a day and a night with no card",
+  "goal": "It works on the real service",
+  "status": "planned",
+  "acceptance": [
+    "After the update and one Save: batches start and PRs open with no queue card for 24 hours; read-only, the Ledger names the owner's setting as the source of each start"
+  ],
+  "dependsOn": [
+    "F-268-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "research",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
