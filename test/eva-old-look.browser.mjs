@@ -48,6 +48,9 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['header label', 'header.top label', '.dash-head .theme label', ['font-size', 'font-family', 'color']],
   ['header field', '#theme', '.dash-head select', PART],
   ['header button', '#btn-crt', '[data-testid=dash-crt]', PART],
+  ['MAGI frame', '#magi-big', 'nerv-sephirot-tree .system', ['border', 'background-color']],
+  ['MAGI title', '#magi-big .mtitle b', 'nerv-sephirot-tree .title b', ['font-size', 'color']],
+  ['portrait', '#magi-big .av', 'nerv-sephirot-tree .title nerv-pixel-mark', ['width', 'height', 'background-color']],
   ['tile', '#q-next', '.glance-tile[data-tile=next] bx-stat', BOX],
   ['tile label', '#q-next .qt', '.glance-tile[data-tile=next] .bx-stat-label', [...TEXT, 'text-transform']],
   ['tile value', '#q-next .qv', '.glance-tile[data-tile=next] .bx-stat-value', [...TEXT, 'font-weight']],
@@ -213,6 +216,9 @@ test(
           const old = [];
           for (const [, sel, , props] of PAIRS) old.push(await styles(sel, props));
           const oldHead = await evaluate(HEADER('header.top', '.brand-block', '.brand > div:last-child'));
+          const tiles = await evaluate(
+            `[...document.querySelectorAll('.questions .qt')].map((e) => e.textContent.trim())`,
+          );
           const oldScripts = [(await evaluate(SCRIPTS)).found];
           await evaluate(`document.querySelector('#sortie-list .card').click()`);
           await until(`document.querySelector('.mseat[data-v=approve]') !== null`, 10000);
@@ -220,6 +226,25 @@ test(
           await open(look);
           const newHead = await evaluate(HEADER('.dash-head', '.dash-brand', '.dash-title'));
           assert.deepEqual([newHead.name, newHead.title], [oldHead.name, oldHead.title], `${mode}: the header's words`);
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('.glance-tile .bx-stat-label')].map((e) => e.textContent.trim())`,
+            ),
+            tiles,
+            `${mode}: the tiles' names`,
+          );
+          assert.deepEqual(
+            await evaluate(`(() => {
+              const box = (s) => document.querySelector(s).getBoundingClientRect();
+              const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((b) => Math.round(b.top))).size; };
+              return {
+                kanji: [...document.querySelectorAll('nerv-dashboard [lang=ja]')].filter((e) => e.checkVisibility() && e.textContent.trim()).every((e) => lines(e) === 1),
+                version: box('[data-testid=dash-build]').bottom <= box('.clock > span').top + 1,
+              };
+            })()`),
+            { kanji: true, version: true },
+            `${mode}: no Japanese word on two lines, the version clear of the date`,
+          );
           if (Math.abs(newHead.height - oldHead.height) > 4)
             found.push(`${mode} · header height: old ${oldHead.height}, new ${newHead.height}`);
           const scripts = [await evaluate(SCRIPTS)];
@@ -358,6 +383,14 @@ test(
           ),
           true,
           'the name and the title keep one line each',
+        );
+
+        assert.equal(
+          await evaluate(
+            `Math.round(document.querySelector('.glance').getBoundingClientRect().top - document.querySelector('.dash-head').getBoundingClientRect().bottom)`,
+          ),
+          8,
+          'the tiles stand 8 px under the header',
         );
 
         // Simple keeps its own look.
