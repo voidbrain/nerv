@@ -52,7 +52,12 @@
     "estimateAgentHours": 2.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2575,
+      "note": "the server's part"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
