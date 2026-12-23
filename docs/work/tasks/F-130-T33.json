@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "id": "F-130-T33",
+  "parent": "F-130",
+  "title": "Home: the simple page in NERV's present look, as the approved drawing",
+  "goal": "The page NERV opens on shows what waits for the owner, the chat with Misato, the reminders and the messages",
+  "status": "ready",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"simple page ok.\" The page / is built as docs/design/F-130/home-1440.png and home-390.png: one state line with a link to Health and the notifications switch, Needs you with its decisions, the chat with Misato, Coming up with add, edit and cancel, Messages with older ones, and the Dashboard's header under the name Home",
+    "It updates by itself from the shared live feed; an unchanged read leaves the page in place. Gone from the page: the Doctor view (Health on the Dashboard has it), the slogan, the network cards, the footer, Refresh and the sidebar",
+    "Nothing the owner uses disappears: the FPV battery cards move to the Dashboard, shown while the FPVBuddy module is on, until F-101-T07 retires them (F-101-T08, the move of the data, is open); push to talk stays on the page until F-130-T34 puts it in the chat",
+    "Bricks parts on NERV's tokens; the page loads in parts and the first load stays within the 625 kB limit; Simple and Eva, light, dark and Mono; English and Italian; 1440 and 390 px; axe clean; tests committed failing first; a side-by-side picture with the drawing"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/nodo.ts",
+    "web/src/home-page.ts",
+    "web/src/styles.css",
+    "web/src/app.ts",
+    "web/src/i18n.ts",
+    "web/src/dashboard/shell.ts",
+    "docs/STYLE-GUIDE.md",
+    "docs/style-guide/entries/home-page.md",
+    "docs/design/ui-families.md",
+    "docs/design/F-130/**",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "angular",
+    "ui",
+    "accessibility",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2520,
+      "train": 2529,
+      "commit": "5a5d0265ed80d284bc6d493f6773c743ba25fb60"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2520,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T16",
+      "kind": "distinct",
+      "why": "T16 closed without a build when the owner said to leave the page as it was (2026-12-15); this step builds it after his yes of 2026-12-23"
+    },
+    {
+      "step": "F-130-T22",
+      "kind": "overlaps",
+      "why": "T22 keeps the four pages within the window; Home is built to fit 1440x900 here, T22 keeps the check over all four"
+    }
+  ]
+}

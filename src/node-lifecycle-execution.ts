@@ -57,6 +57,12 @@ export interface DoctorUnanswered {
   attempts: number;
   timeoutMs: number;
 }
+export interface DoctorIdentity {
+  base: string | null;
+  commit: string | null;
+  /** The pid of the service's nervous process: a service started again has another one, on every platform. */
+  nervousPid?: number;
+}
 export interface ServiceObservation {
   revision: string;
   schema: number;
@@ -66,6 +72,8 @@ export interface ServiceObservation {
   runtime: 'stopped' | 'owned' | 'unknown';
   /** B-135: set when processes run but the doctor did not answer OK; the runtime then stays `unknown`. */
   doctor?: DoctorUnanswered;
+  /** B-589: who answered the doctor, when it answered OK. */
+  answer?: DoctorIdentity;
   pids: number[];
   /** B-270-T01: the pid the service manager reports for the service; the process group it leads is the service's own. */
   servicePid?: number;
@@ -167,6 +175,8 @@ export interface ServiceHealthCheck {
   nervous: boolean;
   brain: boolean;
   failures: string[];
+  /** B-589: the nervous process that answered; the final look must find the same one (older receipts lack it). */
+  nervousPid?: number;
   /** How long the check waited for a healthy answer (B-364; receipts written before it lack it). */
   waitedMs: number;
 }
@@ -204,6 +214,8 @@ export interface ServiceHost {
   backup(path: string): Promise<void>;
   rehearse(plan: ServicePlan, backup: string): Promise<RehearsalReport>;
   health?(plan: ServicePlan): Promise<ServiceHealthCheck>;
+  /** B-589: the bound of the final look, for tests. */
+  finalCheck?: { deadlineMs: number; intervalMs: number };
   authorizedStart?(plan: ServicePlan): Promise<boolean>;
   /** The identity of a process, asked through the adapter's own runner (B-073); without it the handler asks directly. */
   identity?(pid: number): Promise<string | undefined>;
@@ -437,7 +449,23 @@ export interface StartupHealthOptions {
 }
 /** B-364: one 5 s try read a service still warming up its local model as uncertain; it answered within minutes. */
 export const STARTUP_HEALTH: StartupHealthOptions = { deadlineMs: 90000, timeoutMs: 5000, intervalMs: 1000 };
-export type DoctorAnswer = { base?: { id: string }; build?: { commit: string } };
+/** B-589: how long the final look is repeated while a busy NERV misses only its doctor; no look starts after it. */
+export const FINAL_CHECK = { deadlineMs: 90000, intervalMs: 1000 };
+export type DoctorAnswer = {
+  base?: { id: string };
+  build?: { commit: string };
+  processes?: { nervous?: number };
+};
+/** Whatever answers the port may end up in a message for the terminal, so only well-formed values are kept. */
+export const doctorIdentity = (body: DoctorAnswer): DoctorIdentity => {
+  const pid = body.processes?.nervous,
+    wellFormed = (v: unknown, form: RegExp) => (typeof v === 'string' && form.test(v) ? v : null);
+  return {
+    base: wellFormed(body.base?.id, /^[\w .-]{1,64}$/),
+    commit: wellFormed(body.build?.commit, /^[a-f0-9]{40}$/),
+    ...(Number.isSafeInteger(pid) && pid! > 0 ? { nervousPid: pid } : {}),
+  };
+};
 /**
  * Ask the running NERV for its doctor at most `attempts` times. Returns the answer, or what happened instead: a
  * timeout, an HTTP status or a connection error, with the time measured over all attempts.
