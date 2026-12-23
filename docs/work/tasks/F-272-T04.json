@@ -6,10 +6,11 @@
   "goal": "The work goes on by itself, as the session cannot wake itself",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, with a stand-in for the agent's command: after the reset and a new reading under 80%, F-090-T04's resume starts the coordinator session once, in the way F-272-T01 chose; its agents are not started one by one, the coordinator starts them again from the note",
-    "Never two at once: a session that is still open or that the owner has already gone on with is left alone, and the pause is closed; a restart of NERV starts nothing twice",
+    "Failing tests first, with a stand-in for the agent's command, as docs/decisions/session-limits.md says: the session that wakes in its own window takes the pause and goes on; if nobody took it 15 minutes after the reset, and a new reading is under 80%, NERV takes it and starts one new session from the note (or only sends a message, if the owner says no). The agents are not started one by one, the coordinator starts them again from the note",
+    "Never two at once: a pause is taken once, in one transaction, by the session or by NERV; whoever comes second stops and says so; a restart of NERV starts nothing twice",
     "If the weekly window is at its stop, or the reading is unknown, nothing starts and the owner gets one message; a changed branch or a missing worktree needs attention, as today",
-    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)"
+    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
+    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test)"
   ],
   "dependsOn": [
     "F-272-T03"

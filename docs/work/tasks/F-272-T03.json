@@ -9,7 +9,8 @@
     "Failing tests first: `nerv session-limit` (F-090-T04) takes a pause with a note and takes the reset from the reading, not from the caller; the same pause recorded twice is one",
     "The note follows docs/agents/task-context.md (`node tools/new.mjs handoff`): task IDs, branches, worktrees and heads, open PRs, running work, checks run and left, claims, limits, the owner's open questions, the next step. A note with a part missing is refused with its name, and so is one that names uncommitted work",
     "One note for the coordinator session, which lists its agents' work; an agent saves, commits and reports to it instead of keeping a note of its own",
-    "The note stays on this machine in NERV's own data, never in Git, and is checked for secrets; Codex or Antigravity can go on from it without the first session's transcript"
+    "The note stays on this machine in NERV's own data, never in Git, and is checked for secrets; Codex or Antigravity can go on from it without the first session's transcript",
+    "The session can take its own pause back when it wakes (once, docs/decisions/session-limits.md); recording a pause gives the time for its wake-up, three minutes after the reset"
   ],
   "dependsOn": [
     "F-272-T02"
