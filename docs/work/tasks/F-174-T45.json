@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-174-T45",
+  "parent": "F-174",
+  "title": "A Coding page window in its own browser window, for a second screen, and back",
+  "goal": "A Coding page window in its own browser window, for a second screen, and back",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "Condition: built after the owner's yes to coding-second-screen-1440.png (F-174-T37). No answer is recorded here yet. The built page is compared with the picture side by side",
+    "\"Own window\" on a terminal, agent, file, Changes or compare window opens it in a browser window. Its place in the page says so, with \"Bring back\" and \"Show it\". It is the same live session: a test counts one process before, during and after",
+    "Bring back, or closing the browser window, puts it back in its place and never ends the terminal; only its close button does. After a reload of either window they find each other again; if the page is closed, the own window goes on",
+    "A popup the browser blocks leaves the window in the page and says how to allow it. An editor with unsaved text takes the text along or stays",
+    "Sign-in: the own window gets a session without a token in its address; signing out closes both. Tried in Chrome and in the installed app; what the installed app does is written down"
+  ],
+  "dependsOn": [
+    "F-174-T44",
+    "F-174-T03",
+    "F-174-T13",
+    "F-174-T37"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

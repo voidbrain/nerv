@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-174-T44",
+  "parent": "F-174",
+  "title": "One terminal in several views: one types and sets the size, the others watch",
+  "goal": "One terminal in several views: one types and sets the size, the others watch",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "A failing test first. Today a session takes up to 8 viewers, each may type and the last resize wins (src/terminals.ts on F-174-T02's and F-174-T29's branches)",
+    "The view the owner last pressed \"Type here\" in, or the only one, types and sets the size; the others show the same text, scaled or scrolled, with \"Type here\". The server refuses keys and sizes from the others",
+    "When the typing view goes away, the next one that asks gets it; the program is never restarted. A paired phone follows the same rule and does not shrink the Mac's window by looking"
+  ],
+  "dependsOn": [
+    "F-174-T02"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

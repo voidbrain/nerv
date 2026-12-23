@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "A tree of the allowlisted repositories, Desktop, Downloads and the home folder (read-only outside repositories), files open in a read-only viewer with syntax colours; \"open a terminal here\" on any folder; ~/.nerv-app and the primary checkouts shown read-only as the web-terminals design says; Bricks first (tree, viewer); browser test with axe",
-    "Owner 2026-12-15: a file dragged from the Mac onto the folder tree or the file viewer is uploaded into that folder (named in the owner's words, refused for ~/.nerv-app and the primary checkouts, an existing name asks before replacing); a drop on a terminal still only pastes the path (F-174-T04)"
+    "Owner 2026-12-15: a file dragged from the Mac onto the folder tree or the file viewer is uploaded into that folder (named in the owner's words, refused for ~/.nerv-app and the primary checkouts, an existing name asks before replacing); a drop on a terminal still only pastes the path (F-174-T04)",
+    "2026-12-23: the words on each place while a file is dragged, and the drop on the empty area, are F-174-T50. Whether a drop on the file viewer uploads (above) or only opens the file (the picture coding-drop-1440.png) is question 5 in docs/decisions/coding-context-and-windows.md; until it is answered the line above holds. Opening any Git folder as a project is F-174-T47"
   ],
   "dependsOn": [],
   "resources": [

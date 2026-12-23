@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-174-T39",
+  "parent": "F-174",
+  "title": "\"Send to...\" on selected lines in the editor, the Changes tab and the compare window",
+  "goal": "\"Send to...\" on selected lines in the editor, the Changes tab and the compare window",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"if i select code i code / compare panels, will be context for agents / misato?\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "Condition: built after the owner's yes to coding-selection-1440.png and coding-selection-compare-1440.png (F-174-T37). No answer is recorded here yet. The built page is compared with the picture side by side",
+    "Selected lines show a small bar beside them: \"Ask Misato\" (F-174-T40) and \"Send to...\", which lists the open agent windows by name, folder and state; plain shells are not listed. An agent that waits on a permission question cannot be chosen, and the list says why",
+    "The bar says how many lines and where they go: to this Mac, or to that agent's cloud. After the paste the window says \"Pasted from the selection, not sent\" until the owner presses Enter or deletes the text",
+    "The compare window is F-174-T33 (not on main yet, so no formal dependency until it is)",
+    "Bricks first: a selection event of the code view (bricks:F-096-T01, not on Bricks' main yet, so no formal dependency until it is). By keyboard and on a phone too; browser test en and it, with axe"
+  ],
+  "dependsOn": [
+    "F-174-T38",
+    "F-174-T03",
+    "F-174-T05",
+    "F-174-T13",
+    "F-216-T04",
+    "F-174-T37"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

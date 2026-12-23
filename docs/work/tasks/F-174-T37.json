@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T37",
+  "parent": "F-174",
+  "title": "Owner: the six pictures of selection, talking agents, second screen, Open and drop, and five questions",
+  "goal": "Owner: the six pictures of selection, talking agents, second screen, Open and drop, and five questions",
+  "status": "planned",
+  "acceptance": [
+    "The pictures are in ~/Downloads/coding/: coding-selection-1440.png, coding-selection-compare-1440.png, coding-agents-talk-1440.png, coding-second-screen-1440.png, coding-open-1440.png, coding-drop-1440.png. For each: yes, or what to change",
+    "The five questions are at the end of docs/decisions/coding-context-and-windows.md, each with a recommendation",
+    "The answers and their dates go into that note, F-174's Notes and the steps they change; a step whose picture has its yes no longer waits for this one"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/coding-context-and-windows.md",
+    "docs/work/records/F-174.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h agent, 0.5 h owner",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.5,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/coding-context-and-windows.md#open-questions-for-the-owner"
+}

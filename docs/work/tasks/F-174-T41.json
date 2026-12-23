@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-174-T41",
+  "parent": "F-174",
+  "title": "Agents that talk: the owner connects two windows, and a small channel only those two can use",
+  "goal": "Agents that talk: the owner connects two windows, and a small channel only those two can use",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"will each terminal see others (like here in herdr i say to speak with the terminal on other panel?)\"; then, to the idea: \"ok all three, show me the pictures\"",
+    "Condition: built after the owner's yes to coding-agents-talk-1440.png (F-174-T37). No answer is recorded here yet. The built page is compared with the picture side by side; questions 1 to 3 of docs/decisions/coding-context-and-windows.md answered first",
+    "A failing test first. As docs/decisions/coding-context-and-windows.md section 2 says: a socket per terminal in a private temporary folder, a helper command, a secret per window that ends with it. NERV's data folder and the nerv command stay closed to terminals (F-174-T29)",
+    "Only the signed-in owner connects two agent windows or ends it; an agent can ask for a connection and gets none by asking. Without one, the helper lists nothing and reaches nobody. Only windows on the same base",
+    "Closing either window, ending it or restarting the service ends the connection; it never comes back by itself. The ledger keeps who, when and how many messages, never the text"
+  ],
+  "dependsOn": [
+    "F-174-T02",
+    "F-174-T12",
+    "F-174-T05",
+    "F-174-T37"
+  ],
+  "resources": [
+    "src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

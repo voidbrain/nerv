@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-174-T49",
+  "parent": "F-174",
+  "title": "\"Open...\" with an address: a Git address is cloned, any other goes to the browser",
+  "goal": "\"Open...\" with an address: a Git address is cloned, any other goes to the browser",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"code page is not only for backlog jobs. we already can explore folders. would open .. (local, remote, url?) be useful? a drop zone for files ?\"",
+    "Condition: built after the owner's yes to coding-open-1440.png (F-174-T37). No answer is recorded here yet. The built page is compared with the picture side by side",
+    "A Git address (https or ssh) is cloned into a new folder in a place the owner picks; the page says before that nothing in it is run or installed. Then it opens as in F-174-T47",
+    "A failing test first: no hooks, no submodules, no large-file download programs, no other kinds of address (ext, file); an address with a password in it is refused and not shown again; an existing folder is never written over; progress, Cancel, and a cancelled clone leaves nothing behind",
+    "Any other web address opens in the owner's browser. The preview window (F-174-T36) takes no typed address, and this adds none"
+  ],
+  "dependsOn": [
+    "F-174-T48",
+    "F-174-T37"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
