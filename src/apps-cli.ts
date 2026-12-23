@@ -107,7 +107,7 @@ function describe(
 function lastUpdate({ place }: AppsTerminal, id: string): UpdateRecord | undefined {
   const [base, file] = [appBase(place, id), updateFile(place.home, id, 'json')];
   const byHand = (where: string) =>
-    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} to another place but keep it, and run this again. If the app has no launchd file, run its own installer first; the text of the old one is in that record.`;
+    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} away but keep it, and run this again. If the app has no launchd file, run its own installer first; the text of the old one is in that record.`;
   let last: UpdateRecord | undefined;
   try {
     last = readRecord(place.home, id);

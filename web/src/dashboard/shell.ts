@@ -656,7 +656,17 @@ export class DashboardShell {
     chat.item.set('');
     effect(() => {
       const t = this.t();
-      chat.page.set(this.workshop ? t.wsBrand : this.coding ? t.codingBrand : this.gauntlet ? t.gaTitle : t.dashBrand);
+      chat.page.set(
+        this.workshop
+          ? t.wsBrand
+          : this.coding
+            ? t.codingBrand
+            : this.gauntlet
+              ? t.gaTitle
+              : this.apps
+                ? t.appsBrand
+                : t.dashBrand,
+      );
       const sortie = this.picked();
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');
