@@ -122,6 +122,10 @@ export function codexProfile(places: GuardPlaces, worktree: string, repo: string
  */
 const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
 
+/** Codex's shared server may run outside the guard, and would run there what a Codex in the terminal hands it. */
+const noCodexServer = (codexHome: string): string =>
+  `(deny network-outbound (literal ${quoted(join(real(codexHome), 'app-server-control/app-server-control.sock'))}))`;
+
 /**
  * Git's settings for these terminals, through its environment: a branch from `origin/main` would write its upstream in
  * the repository's config, which is closed, so it gets none and the command does not fail halfway.
@@ -142,14 +146,17 @@ export interface Guard {
 }
 
 /** The guard of this base, or undefined where there is no macOS sandbox: then no terminal opens. */
-export function terminalGuard(places: () => GuardPlaces, codexHome = join(homedir(), '.codex')): Guard | undefined {
+export function terminalGuard(
+  places: () => GuardPlaces,
+  codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex'),
+): Guard | undefined {
   if (process.platform !== 'darwin' || !existsSync(SANDBOX)) return undefined;
   const now = (): GuardPlaces => {
     const { installs, data, primaries } = places();
     return { installs: installs.map(real), data: real(data), primaries: primaries.map(real) };
   };
   return {
-    shell: (command) => [SANDBOX, '-p', guardProfile(now()), ...command],
+    shell: (command) => [SANDBOX, '-p', `${guardProfile(now())}\n${noCodexServer(codexHome)}`, ...command],
     codex: (worktree, repo, command = CODEX) => {
       const kept = now();
       const at = real(worktree);
@@ -157,7 +164,8 @@ export function terminalGuard(places: () => GuardPlaces, codexHome = join(homedi
       if (!kept.primaries.includes(primary)) throw new Error('Codex opens only in a worktree of a listed repository.');
       if ([...kept.installs, kept.data, ...kept.primaries].some((p) => at === p || at.startsWith(p + sep)))
         throw new Error('Codex does not open in a protected folder.');
-      return [SANDBOX, '-p', codexProfile(kept, at, primary, codexHome), ...command];
+      const profile = `${codexProfile(kept, at, primary, codexHome)}\n${noCodexServer(codexHome)}`;
+      return [SANDBOX, '-p', profile, ...command];
     },
     mains: () => mainRefs(now().primaries),
     moved: async (before) => (await mainMoved(before)).map((p) => basename(p)),

@@ -400,6 +400,7 @@ test("the shell's environment is an allowlist: none of NERV's own values", () =>
     CODEX_HOME: '/home/x/.codex',
     CLAUDE_CONFIG_DIR: '/home/x/.claude',
     ...GUARDED_GIT,
+    AGY_ENABLE_SHARED_SERVER: '0',
   });
 });
 
