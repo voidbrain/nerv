@@ -51,7 +51,7 @@ export interface CodingRun extends CodingJobSummary {
   detail?: string;
   /** What NERV did with the work a failed run left uncommitted, with its branch and folder (B-383). */
   leftover?: string;
-  /** Whether the repository knew the job's branch at its origin when the run ended. */
+  /** Whether the job's branch was at its origin when the run ended, or got there later for its PR. */
   pushed?: boolean;
   /** The service stopped while it ran. */
   interrupted?: true;
@@ -148,13 +148,14 @@ interface Row {
 }
 
 const text = (s: string, max: number) => redactOutput(s).slice(0, max);
-/** What `keepWork` (coding-job.ts) says after the reason of a failure, to its end. */
-const LEFTOVER = /\s*(?:No uncommitted work was left \(|The work in progress (?:is|could not be) committed )[^]*$/;
-/** A run's last words and what was done with its leftover work, as two texts. */
-function parted(words: string | null | undefined): [detail: string | null, leftover: string | null] {
-  const left = LEFTOVER.exec(words ?? '');
-  const kept = (s: string | undefined) => (s && text(s, DETAIL)) || null;
-  return [kept(left ? words!.slice(0, left.index) : (words ?? undefined)), kept(left?.[0].trim())];
+/** What `keepWork` (coding-job.ts) says after the reason of a failure: one of its three sentences, or what a cut left. */
+const LEFTOVER =
+  /\s*(No uncommitted work was left \([^]*?(?:\)\.|$)|The work in progress is committed as "[^]*?(?:; nothing was pushed\.|$)|The work in progress could not be committed \([^]*?(?:, worktree [^]*?\.(?=\s|$)|$))/;
+/** What a run came to and, if it failed, what NERV did with the work it left, as two texts. */
+function parted(state: string, words: string | null | undefined): [detail: string | null, leftover: string | null] {
+  const left = state === 'failed' ? LEFTOVER.exec(words ?? '') : null;
+  const kept = (s: string | null | undefined) => (s && text(s, DETAIL)) || null;
+  return [kept(left ? words!.replace(left[0], '').trim() : words), kept(left?.[1])];
 }
 /** A receipt's detail, cut at 600 characters before NERV hid anything in it: a token cut there does not look like one. */
 const receiptText = (s: string | null) => (s && s.length >= DETAIL ? s.replace(/\s*\S+$/, '') : s);
@@ -211,7 +212,7 @@ export class CodingJobHistory {
         end.state,
         end.result,
         now.toISOString(),
-        ...parted(end.detail),
+        ...parted(end.state, end.detail),
         // A runner that reports no tokens or cost says 0.
         end.tokens || null,
         end.costUsd || null,
@@ -239,7 +240,7 @@ export class CodingJobHistory {
   prOpened(jobId: string, pr: number, prUrl: string): void {
     this.db
       .prepare(
-        `UPDATE coding_runs SET pr = ?, pr_url = ? WHERE job_id = ? AND (pr IS NULL OR run_id = (SELECT run_id ${NEWEST}))`,
+        `UPDATE coding_runs SET pr = ?, pr_url = ?, pushed = 1 WHERE job_id = ? AND (pr IS NULL OR run_id = (SELECT run_id ${NEWEST}))`,
       )
       .run(pr, prUrl, jobId, jobId);
   }
@@ -327,7 +328,7 @@ export class CodingJobHistory {
     };
     if (query.q) {
       const like = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
-      const columns = ['run_id', 'repo_id', 'step_id', 'title', 'detail', 'pr'];
+      const columns = ['run_id', 'repo_id', 'step_id', 'title', 'detail', 'leftover', 'pr'];
       add(`(${columns.map((c) => `${c} LIKE ? ESCAPE '\\'`).join(' OR ')})`, ...columns.map(() => like));
     }
     if (query.run) add('run_id = ?', query.run);
@@ -373,7 +374,14 @@ export class CodingJobHistory {
         .prepare(
           'UPDATE coding_runs SET state = ?, result = ?, interrupted = ?, ended = ?, detail = ?, leftover = ? WHERE run_id = ?',
         )
-        .run(came.state, came.result, came.interrupted, r.ended, ...parted(receiptText(r.detail)), r.run_id);
+        .run(
+          came.state,
+          came.result,
+          came.interrupted,
+          r.ended,
+          ...parted(came.state, receiptText(r.detail)),
+          r.run_id,
+        );
     }
   }
 
@@ -501,7 +509,7 @@ export class CodingJobHistory {
           came.state,
           came.result,
           came.interrupted,
-          ...parted(receiptText(r.detail)),
+          ...parted(came.state, receiptText(r.detail)),
           queue?.pr ?? null,
         );
       }

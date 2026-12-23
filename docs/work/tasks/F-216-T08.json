@@ -17,7 +17,8 @@
     "2026-12-23, older jobs: read once from eva_jobs and queue_jobs when the database opens, marked `older`; the receipts stay. Their tokens are not read from the work-usage store, so they are said as not kept, as F-216-T09 draws them",
     "2026-12-23, for the job page as drawn: a row also has the lines added and removed, its queue's batch and when NERV saw the PR merged or closed; `run` reads one run by its id",
     "2026-12-23, after the review: the last word of a receipt cut at 600 characters is left out, it can be half a token; a second PR of a job no longer replaces the first on the runs before it; Git has 30 seconds to say what a branch came to; the history does not go with a takeover (docs/decisions/coding-jobs.md)",
-    "2026-12-23: why a run failed and what NERV did with the work it left (branch and folder, B-383) are kept as two texts, also those of older receipts, and whether the branch was at the origin, so that the job's page can say why without the technical tail (F-216-T10)"
+    "2026-12-23: why a run failed and what NERV did with the work it left (branch and folder, B-383) are kept as two texts, also those of older receipts, and whether the branch was at the origin, so that the job's page can say why without the technical tail (F-216-T10)",
+    "2026-12-23, points of its last review, done with F-216-T10: only a failed run's words are parted, and only NERV's own sentence leaves them (the note on an unsettled API reservation stays with the reason); a branch that gets a PR later counts as pushed; the search finds the leftover's branch"
   ],
   "dependsOn": [
     "F-216-T06"
