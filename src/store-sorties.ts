@@ -10,6 +10,7 @@ import {
 } from './printer-control.ts';
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
+import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
@@ -407,6 +408,31 @@ export class StoreSorties {
     }
   }
 
+  /** B-576: a refusal in the owner's language; only an `RpcFault`'s words reach him through the processes. */
+  refused(en: string, it: string): RpcFault {
+    return new RpcFault(REFUSED_BEFORE_GATE, this.language() === 'it' ? it : en);
+  }
+
+  /** B-576: the owner said yes, but the approval could not be used: whether anything ran, and what to do. */
+  private notRun(tool: string, reason: string): RpcFault {
+    if (reason === 'already used')
+      return this.refused(
+        `NERV had already used your approval of ${tool}, so it did not start it again. Its request shows how it ended.`,
+        `NERV aveva già usato la tua approvazione di ${tool}, quindi non lo ha fatto partire di nuovo. La sua richiesta mostra com’è finita.`,
+      );
+    // An approval is used up before its action starts, so an unused one started nothing.
+    const [en, it] =
+      reason === 'expired'
+        ? ['had expired before NERV could use it', 'era scaduta prima che NERV potesse usarla']
+        : reason === 'revoked'
+          ? ['was withdrawn before NERV could use it', 'è stata ritirata prima che NERV potesse usarla']
+          : ['is not for the action as it is now', 'non vale per l’azione com’è adesso'];
+    return this.refused(
+      `Nothing ran: your approval of ${tool} ${en}. If you still want it, ask for it again.`,
+      `Non è partito nulla: la tua approvazione di ${tool} ${it}. Se lo vuoi ancora, chiedilo di nuovo.`,
+    );
+  }
+
   /**
    * F-226: approving a card that starts a coding job while NERV drains for an update decides nothing: the card stays
    * pending (never refused) and can be approved once the update is done.
@@ -444,6 +470,11 @@ export class StoreSorties {
 
   /** Decides the card and uses the grant of an approval; `run` then runs its action, once. */
   private decideCard(id: string, decision: Decision, source: string, options?: { useSuggestedFix?: boolean }): Decided {
+    if (!this.host.db.prepare('SELECT 1 FROM approvals WHERE id=?').get(id))
+      throw this.refused(
+        'NERV has no card with that ID here, so nothing was decided and nothing ran. Look at the cards that wait now.',
+        'NERV non ha qui una card con questo ID, quindi non ha deciso nulla e non è partito nulla. Guarda le card che aspettano ora.',
+      );
     const proactive = this.host.db
       .prepare(
         'SELECT x.sortie_id AS id FROM approvals a JOIN actions x ON x.id=a.action_id JOIN watch_runs w ON w.sortie_id=x.sortie_id WHERE a.id=?',
@@ -458,7 +489,10 @@ export class StoreSorties {
       )
       .get(id) as { args: string } | undefined;
     if (laneCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
+      throw this.refused(
+        'A lane turns on only by a tap in Telegram; here it can only be rejected.',
+        'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
     // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
     // turns on only by a tap in Telegram.
     const queueCard = this.host.db
@@ -467,7 +501,10 @@ export class StoreSorties {
       )
       .get(id);
     if (queueCard && decision !== 'reject' && !ownerTap(source))
-      throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
+      throw this.refused(
+        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
+        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+      );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
       if (decision === 'approve' && options?.useSuggestedFix) {
@@ -502,7 +539,11 @@ export class StoreSorties {
     if (decision === 'approve' && applied.decision === 'approve' && applied.grantId && unrun) {
       const { sortieId, actionId, tool, args } = unrun;
       const { decision } = applied;
-      this.host.ledger.authorize(applied.grantId, tool, args);
+      try {
+        this.host.ledger.authorize(applied.grantId, tool, args);
+      } catch (e) {
+        throw e instanceof GrantDenied ? this.notRun(tool, e.reason) : e;
+      }
       return {
         result: { decision },
         run: {

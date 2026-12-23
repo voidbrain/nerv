@@ -3,14 +3,18 @@
   "id": "B-576-T01",
   "parent": "B-576",
   "title": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
-  "goal": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
-  "status": "planned",
+  "goal": "The owner knows why an approval did nothing, whether anything ran, and what to do",
+  "status": "implemented",
   "acceptance": [
-    "Each of these answers says why nothing ran and what to do, in English and Italian, through the real processes; an unexpected error stays hidden"
+    "Each of these answers says why nothing ran and what to do, in English and Italian, through the real processes; an unexpected error stays hidden",
+    "2026-12-23, failing test first (test/approval-refusals.test.ts, through the real processes): an approval that expired or was withdrawn says that nothing ran, because NERV uses an approval up before its action starts; one already used says that it was not started again; then a lane or queue card outside Telegram, an unknown card, and a base that is not the active main base. After a restore of an older database copy NERV cannot know of an action that ran after that copy"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/ledger-approvals.ts",
+    "src/store-sorties.ts",
+    "src/store.ts",
+    "test/approval-refusals.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
