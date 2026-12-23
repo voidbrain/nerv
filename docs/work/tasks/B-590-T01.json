@@ -10,7 +10,12 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    ".harness.json",
+    "AGENTS.md",
+    "contract:agents-md",
+    "docs/agents/areas/frontend.md",
+    "docs/agents/impact-map.md",
+    "docs/agents/models-review.md"
   ],
   "capabilities": [
     "bounded-edit"
