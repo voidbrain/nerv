@@ -68,7 +68,7 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
-import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
+import { claudeJobLimitUsd, credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import {
   approveQueueAllow,
@@ -158,7 +158,13 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import {
+  readAllowances,
+  recordsWorkUsage,
+  silentSources,
+  workUsageStore,
+  type ApiCreditGrant,
+} from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -354,7 +360,7 @@ export class Store {
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
       // F-166-T27: the reader's own store path; the harness tool does the writing.
-      usageStore: () => workUsageStore(),
+      ...(recordsWorkUsage() ? { usageStore: () => workUsageStore() } : {}),
       runnerFor: (agent, model, { queue, step, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
@@ -395,7 +401,7 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
-              maxBudgetUsd: 2,
+              maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
               ...(model ? { model } : {}),
               ...(queueMcp ? { queueMcp } : {}),
             });

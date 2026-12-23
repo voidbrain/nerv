@@ -75,16 +75,20 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     tried. Whoever changes that variable, or gives Codex another server's address, is at the known limit: a program that
     asks another app to write. Codex's second socket (`ipc`) is closed as well.
   - OpenCode 2.1.2 does the same with a background service. The files with that service's address and password are
-    closed for reading and writing, in OpenCode's state and config folders, and so is its port, the fixed one and the
-    one the owner set there, for connecting and for listening. A plain `opencode` therefore finds no service and starts
-    none that lasts; by its program's text it gives up with a timeout. The page says to use `opencode --standalone`,
-    whose own server has a free port and ends with it; its launch button always does. A port changed while a terminal is
-    open is closed from the next terminal on. Read in the program, tested with a stand-in service, not tried with
-    OpenCode itself.
+    closed for reading and writing, in OpenCode's state and config folders, and so is its port, for connecting and for
+    listening: the fixed one, the one the owner set there, the one a running service wrote down and the one another
+    version counts from its name. A port below 1024, one of the web's say, is closed on the Mac's own address only
+    (`localhost`), so a service there that also listens on the network address is covered by its files alone; the page says so. A plain
+    `opencode` therefore finds no service and starts none that lasts; by its program's text it gives up with a timeout.
+    The page says to use `opencode --standalone`, whose own server has a free port and ends with it; its launch button
+    always does. A port changed, or another version's service started, while a terminal is open is closed from the next
+    terminal on. Read in the program, tested with a stand-in service, not tried with OpenCode itself.
   - Claude Code 2.1.357 has a background service for sessions started with `--bg` or in its agent view. Its sockets
     (`cc-daemon-<number>`) and its folder (`daemon` in Claude's own folder, with its key and its jobs) are closed.
     **Known limit: the agent view and `--bg` do not work in NERV's terminals.** Tried with the real program and only
     these rules: `claude -p` answers; its window opens as far as the question whether to trust the folder, not further.
+  - None of these sockets, files and folders, nor a folder above them, can be renamed, moved or linked from a terminal,
+    because the rules go by the name. Codex and Claude cannot replace an old socket of theirs there either.
   - Gemini's and Qwen Code's help name none; their programs were not read.
   - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
     in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
