@@ -599,6 +599,9 @@ const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 const MAX_OBJECT_BYTES = 1024 * 1024 * 1024;
 const MAX_TOTAL_OBJECT_BYTES = 2 * 1024 * 1024 * 1024;
 
+/** What a file takes of the disk at least: many tiny ones count too. */
+const onDisk = (size: number) => Math.max(1, Math.ceil(size / 4096)) * 4096;
+
 const hardLinkError = (path: string) =>
   new Error(`${path} has more than one link; NERV takes no hard link from the job's Git folder.`);
 const tooManyObjectBytes = () =>
@@ -646,7 +649,7 @@ function copyJobFile(from: string, to: string, copied = 0): number {
     if (!stat.isFile()) throw new Error(`${from} is not a regular file.`);
     if (stat.nlink > 1) throw hardLinkError(from);
     if (stat.size > MAX_OBJECT_BYTES) throw new Error(`${from} is larger than ${MAX_OBJECT_BYTES} bytes.`);
-    const total = copied + stat.size;
+    const total = copied + onDisk(stat.size);
     if (total > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
     const target = openSync(to, 'wx', 0o444);
     try {
@@ -856,7 +859,7 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
           const stat = lstatSync(from);
           if (!stat.isFile() || existsSync(to)) continue;
           if (stat.nlink > 1) throw hardLinkError(from);
-          plannedBytes += stat.size;
+          plannedBytes += onDisk(stat.size);
           if (plannedBytes > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
           toCopy.push({ dir, from, to });
         }
