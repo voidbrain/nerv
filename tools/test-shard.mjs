@@ -8,7 +8,8 @@
 // removed (no shell runs it), with the reporters' folders created first.
 // An --alone file gets a shard of its own (the first shards, in the order given); the others are dealt over the rest.
 // B-486-T01: on Linux, B-165's child Gauntlet run in test/gauntlet-ledger.test.mjs (280 s bound) starved when that file
-// shared three workers with process-spawning files (CI run 50635926019), so it runs alone there.
+// shared three workers with process-spawning files (CI run 50635926019), so it ran alone there until B-444-T14 made that
+// run short; no job uses --alone now, it stays to set a file apart again.
 // Usage: node tools/test-shard.mjs <shard> <total> [script, default test:windows-ci] [--alone=<file>]…
 import { spawnSync } from 'node:child_process';
 import { globSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';

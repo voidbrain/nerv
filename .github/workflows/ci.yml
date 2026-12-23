@@ -103,8 +103,8 @@ jobs:
           test "$CHECKS" = success
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
-  # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: gauntlet-ledger alone, the
-  # other files dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
+  # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: the files
+  # dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
   # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
   tests-shard:
     needs: plan
@@ -130,12 +130,14 @@ jobs:
       # subprocess scrub requires on Linux (F-213-T02, test/api-credit-proxy.test.ts).
       - name: Install Linux sandboxes (bubblewrap, socat)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
-      # Part of the suite, with coverage (the test:coverage script's node --test command). test/gauntlet-ledger.test.mjs
-      # runs alone on shard 1: next to process-spawning files, B-165's child Gauntlet run passed its 280 s bound (CI run
-      # 50635926019, shard file time 1390 s against 776 and 969 s); the other files are dealt over shards 2 to 4.
+      # Part of the suite, with coverage (the test:coverage script's node --test command). Until B-444-T14
+      # test/gauntlet-ledger.test.mjs ran alone on shard 1, because B-165's child Gauntlet run took minutes and passed its
+      # 280 s bound next to process-spawning files (CI run 50635926019). It takes under a minute now, so it shares; the
+      # two Gauntlet files still never share a shard. If it nears half its bound, set it apart again:
+      # --alone=test/gauntlet-ledger.test.mjs.
       - name: npm run test:coverage, shard ${{ matrix.shard }} of 4
         if: needs.plan.outputs.full == 'true'
-        run: node tools/test-shard.mjs ${{ matrix.shard }} 4 test:coverage --alone=test/gauntlet-ledger.test.mjs
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 4 test:coverage
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
         run: node tools/test-timing-reporter.mjs
