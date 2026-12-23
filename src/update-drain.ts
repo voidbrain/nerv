@@ -3,8 +3,19 @@ import type { DatabaseSync } from 'node:sqlite';
 import { CODING_JOB_TIMEOUT_MS } from './coding-job-runner.ts';
 import { databasePath } from './config.ts';
 import { formatDate } from './dates.ts';
-import { activeDrain, clearDrain, drainFor, drainUpdating, liveRunningJobs, requestDrain } from './eva-jobs.ts';
 import {
+  activeDrain,
+  clearDrain,
+  drainFor,
+  drainStopped,
+  drainUpdating,
+  liveRunningJobs,
+  requestDrain,
+} from './eva-jobs.ts';
+import { unfinishedActions } from './ledger-queries.ts';
+import { transaction } from './sqlite-transaction.ts';
+import {
+  agentJobsRunning,
   applyService,
   liveDatabase,
   serviceReceipt,
@@ -25,26 +36,48 @@ export type DrainReason = 'update' | 'stop' | 'uninstall';
 /** Time for a job that reached its limit to settle its receipt, on top of the limit itself. */
 export const DRAIN_GRACE_MS = 5 * 60_000;
 const POLL_MS = 15_000;
+/** F-249-T05: how long an update waits for the actions that run: more than the longest limit of one (3 minutes). */
+const ACTION_WAIT_MS = 5 * 60_000;
+const ACTION_POLL_MS = 2_000;
 
 export interface DrainWait {
-  /** The running jobs, by id. */
+  /** The running jobs, by id; the running actions, by tool, when `actions` (F-249-T05). */
   jobs: string[];
+  actions?: true;
   /** ISO time: the latest the drain waits, when the last job's time limit and the grace have passed. */
   until: string;
 }
 
-export type Drained = { ok: true; release: () => void } | { ok: false; reasons: string[]; recovery: string[] };
+/**
+ * F-249-T05. `beforeStop`: the last look, right before the service is stopped: why it must not be, or nothing.
+ * `stopped`: the service is stopped, so what starts next may start actions.
+ */
+export type Drained =
+  | { ok: true; release: () => void; stopped?: () => void; beforeStop?: () => string[] }
+  | { ok: false; reasons: string[]; recovery: string[] };
 
 /** What the terminal prints and the Health page shows as the updater's step while it waits. */
 export const drainingLine = (w: DrainWait, reason: DrainReason = 'update', language: 'en' | 'it' = 'en'): string =>
-  language === 'it' && reason === 'update'
-    ? `Aspetto i job prima dell’aggiornamento: ${w.jobs.join(', ')}, al massimo fino alle ${formatDate(w.until, 'it').time}; intanto non ne parte nessuno. \`nerv update --cancel-drain\` annulla.`
-    : `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
-      `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
+  w.actions
+    ? `${drainingStep(w, language).text}. ${drainingStep(w, language).hint}`
+    : language === 'it' && reason === 'update'
+      ? `Aspetto i job prima dell’aggiornamento: ${w.jobs.join(', ')}, al massimo fino alle ${formatDate(w.until, 'it').time}; intanto non ne parte nessuno. \`nerv update --cancel-drain\` annulla.`
+      : `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
+        `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
 
 /** F-267: the same wait for a terminal: the latest time first, so a narrow line keeps it, and the hint apart. */
 export const drainingStep = (w: DrainWait, language: 'en' | 'it'): { text: string; hint: string } => {
   const { time } = formatDate(w.until, language);
+  if (w.actions)
+    return language === 'it'
+      ? {
+          text: `Aspetto al massimo fino alle ${time} che finisca ${w.jobs.join(', ')}`,
+          hint: 'Prima dell’aggiornamento aspetto le azioni in corso; intanto non ne parte nessuna.',
+        }
+      : {
+          text: `Waiting until ${time} at the latest for ${w.jobs.join(', ')} to end`,
+          hint: 'The update waits for the running actions; no new one starts.',
+        };
   return language === 'it'
     ? {
         text: `Aspetto al massimo fino alle ${time} i job ${w.jobs.join(', ')}`,
@@ -89,6 +122,10 @@ export interface DrainOptions {
   onWait?: (w: DrainWait) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
+  /** F-249-T05: whether the service is seen stopped; none of its actions can run then. */
+  stopped?: () => Promise<boolean>;
+  /** The language of a refusal because of an action. */
+  language?: 'en' | 'it';
 }
 
 export async function drainForUpdate(options: {
@@ -98,6 +135,10 @@ export async function drainForUpdate(options: {
   onWait?: (w: DrainWait) => void;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
+  /** F-249-T05: whether the service is seen stopped; none of its actions can run then. */
+  stopped?: () => Promise<boolean>;
+  /** The language of a refusal because of an action. */
+  language?: 'en' | 'it';
 }): Promise<Drained> {
   const now = options.now ?? (() => new Date());
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
@@ -114,7 +155,7 @@ export async function drainForUpdate(options: {
     };
   }
   try {
-    return await wait(options.open, options.onWait, sleep, now, release, since, reason);
+    return await wait(options.open, options.onWait, sleep, now, release, since, reason, options);
   } catch (error) {
     release();
     throw error;
@@ -129,6 +170,7 @@ async function wait(
   release: () => void,
   since: number,
   reason: DrainReason,
+  service: Pick<DrainOptions, 'stopped' | 'language'>,
 ): Promise<Drained> {
   for (;;) {
     const state = using(open, (db) => ({
@@ -137,8 +179,9 @@ async function wait(
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
-      const phase = using(open, (db) => drainUpdating(db));
-      if (phase === 'updating') return { ok: true, release };
+      const phase = using(open, (db) => drainUpdating(db, process.pid, now()));
+      if (phase === 'updating')
+        return reason === 'update' ? actionsEnded(open, onWait, sleep, now, release, service) : { ok: true, release };
       if (phase === 'jobs') continue;
       return cancelled(reason);
     }
@@ -163,6 +206,108 @@ async function wait(
     }
     onWait?.({ jobs: ids, until });
     await sleep(POLL_MS);
+  }
+}
+
+/** One look at the database: closes the gate again, also after a sleep that outlasted it, and reads what still runs. */
+const look = (db: DatabaseSync, now: Date) =>
+  transaction(db, () => ({ phase: drainUpdating(db, process.pid, now), ...unfinishedActions(db, now) }));
+
+/** The database is locked or broken, so nobody knows what runs. */
+const unchecked = (error: unknown, language: 'en' | 'it' = 'en'): string =>
+  (language === 'it'
+    ? 'NERV non ha potuto controllare che cosa è ancora in corso, quindi non si è fermato.'
+    : 'NERV could not check what is still running, so it did not stop.') +
+  ` (${error instanceof Error ? error.message : String(error)})`;
+
+/** Why an action holds the update back, by name and until when, and what to do. */
+function held(
+  { running, unknown, until }: ReturnType<typeof unfinishedActions>,
+  language: 'en' | 'it' = 'en',
+): { reasons: string[]; recovery: string[] } {
+  const { time } = formatDate(until, language);
+  const names = (unknown.length ? unknown : running).join(', ');
+  return language === 'it'
+    ? {
+        reasons: [
+          `${unknown.length ? `NERV non sa se ${names} è finito` : `${names} non è ancora finito`}. Può bloccare l’aggiornamento fino alle ${time}.`,
+        ],
+        recovery: [`Controlla com’è andata, poi ripeti nerv update: dopo le ${time} non lo aspetta più.`],
+      }
+    : {
+        reasons: [
+          `${unknown.length ? `NERV does not know whether ${names} has ended` : `${names} has not ended yet`}. It can hold the update back until ${time}.`,
+        ],
+        recovery: [`Check how it went, then run nerv update again: after ${time} it waits for it no more.`],
+      };
+}
+
+/**
+ * F-249-T05: from here on the service starts no action (`stoppingForUpdate`), so the ones that run can only get fewer.
+ * Waits for them; when one does not end, or nobody knows whether it has, the update gives up and changes nothing.
+ */
+async function actionsEnded(
+  open: () => DatabaseSync,
+  onWait: ((w: DrainWait) => void) | undefined,
+  sleep: (ms: number) => Promise<void>,
+  now: () => Date,
+  release: () => void,
+  { stopped, language }: Pick<DrainOptions, 'stopped' | 'language'>,
+): Promise<Drained> {
+  const latest = new Date(now().getTime() + ACTION_WAIT_MS).toISOString();
+  for (;;) {
+    let seen: ReturnType<typeof look>;
+    try {
+      seen = using(open, (db) => look(db, now()));
+    } catch (error) {
+      try {
+        release();
+      } catch {
+        // Still locked: the gate opens when this process ends, or after its 15 minutes.
+      }
+      return {
+        ok: false,
+        reasons: [unchecked(error, language)],
+        recovery: [
+          language === 'it' ? 'Aspetta un minuto e ripeti nerv update.' : 'Wait a minute, then run nerv update again.',
+        ],
+      };
+    }
+    if (seen.phase === 'gone') return cancelled('update');
+    const { running, unknown } = seen;
+    if (!(running.length || unknown.length) || (await stopped?.()))
+      return {
+        ok: true,
+        release,
+        stopped: () => using(open, (db) => drainStopped(db)),
+        beforeStop: () => {
+          try {
+            const last = using(open, (db) => look(db, now()));
+            if (last.phase === 'gone')
+              return [
+                language === 'it'
+                  ? 'L’attesa per l’aggiornamento è finita prima dell’arresto.'
+                  : 'The drain ended before the stop.',
+              ];
+            if (last.phase === 'jobs')
+              return [
+                agentJobsRunning(
+                  using(open, liveRunningJobs).map((j) => j.id),
+                  language,
+                ),
+              ];
+            return last.running.length || last.unknown.length ? held(last, language).reasons : [];
+          } catch (error) {
+            return [unchecked(error, language)];
+          }
+        },
+      };
+    if (unknown.length || now().toISOString() > latest) {
+      release();
+      return { ok: false, ...held(seen, language) };
+    }
+    onWait?.({ jobs: running, actions: true, until: latest });
+    await sleep(ACTION_POLL_MS);
   }
 }
 
