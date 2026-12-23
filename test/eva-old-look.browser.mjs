@@ -6,7 +6,7 @@
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -117,10 +117,6 @@ const WORDS = `(async () => {
     plan: all('.sd-votes li').map((t) => t.split(':')[0]).slice(0, 2),
   };
 })()`;
-
-/** @param {string} css the keyframes' text @returns {string[]} each stop with its opacity, in order */
-const dips = (css) =>
-  [...css.matchAll(/([0-9.]+)%[^{}]*\{\s*opacity:\s*([0-9.]+)/g)].map((m) => `${m[1]} ${Number(m[2])}`);
 
 test(
   'B-405: under EVA · orange the new dashboard looks as the old one, dark and light',
@@ -269,17 +265,27 @@ test(
         assert.deepEqual(found, [], found.join('\n'));
 
         // The CRT: off until chosen; then the old page's dips, on the page itself and not on the scanlines over it.
+        const flicker = (/** @type {string} */ sel) =>
+          `[...document.querySelectorAll('${sel}')].map((e) => { const a = e.getAnimations().find((x) => /flicker/.test(x.animationName ?? '')); return a ? a.effect.getTiming().duration + ' ' + a.effect.getKeyframes().map((k) => +(k.offset * 100).toFixed(2) + ' ' + Number(k.opacity)).join() : 'none'; })`;
+        // What the old page's own animation does, read from the browser and not from its text.
+        const dark = JSON.stringify({ theme: 'eva', mode: 'dark', accent: 'orange' });
+        await evaluate(`localStorage.setItem('nerv.dashboard.prefs', ${JSON.stringify(dark)})`);
+        await page('Page.navigate', { url: 'about:blank' });
+        await page('Page.navigate', { url: origin + '/dashboard/#code=' + (await code()) });
+        await until(`document.body?.classList.contains('mode-dark') && !!document.getElementById('btn-crt')`, 30000);
+        await evaluate(`document.getElementById('btn-crt').click()`);
+        await until(`document.body.classList.contains('crt-on')`, 5000);
+        const [was] = await evaluate(flicker('.wrap'));
+        assert.match(was, /^31000 0 1,9 0\.93,/);
+        await evaluate(`document.getElementById('btn-crt').click()`);
+        const parts = '.dash-head, nerv-crt-overlay, nerv-dashboard > main';
         await open({ theme: 'eva', mode: 'dark', accent: 'orange' });
-        const flicker = `[...document.querySelectorAll('.dash-head, nerv-dashboard > main, nerv-crt-overlay')].map((e) => { const a = e.getAnimations().find((x) => /flicker/.test(x.animationName ?? '')); return a ? a.effect.getTiming().duration + ' ' + a.effect.getKeyframes().map((k) => +(k.offset * 100).toFixed(2) + ' ' + Number(k.opacity)).join() : 'none'; })`;
-        assert.deepEqual(await evaluate(flicker), ['none', 'none', 'none'], 'the CRT is off by default');
+        assert.deepEqual(await evaluate(flicker(parts)), ['none', 'none', 'none'], 'the CRT is off by default');
         await evaluate(`document.querySelector('[data-testid=dash-crt]').click()`);
-        const html = readFileSync(resolve('web/public/dashboard/index.html'), 'utf8');
-        const was = dips(/** @type {RegExpExecArray} */ (/@keyframes crt-flicker \{([^\n]*)\}/.exec(html))[1] ?? '');
-        const wanted = `31000 ${['0 1', ...was.filter((d) => !d.startsWith('100 ')), '100 1'].join()}`;
         await until(`!!document.querySelector('nerv-crt-overlay.on')`, 5000);
-        assert.deepEqual(await evaluate(flicker), [wanted, wanted, 'none'], 'the page dips as the old one');
+        assert.deepEqual(await evaluate(flicker(parts)), [was, 'none', was], 'the page dips as the old one');
         await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-        assert.deepEqual(await evaluate(flicker), ['none', 'none', 'none'], 'reduced motion: no dips');
+        assert.deepEqual(await evaluate(flicker(parts)), ['none', 'none', 'none'], 'reduced motion: no dips');
         await page('Emulation.setEmulatedMedia', { features: [] });
         await evaluate(`document.querySelector('[data-testid=dash-crt]').click()`);
 
