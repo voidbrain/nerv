@@ -49,6 +49,7 @@ import {
   riverPool,
   riverTimes,
   knownWaitEnds,
+  unknownWaitQueues,
   repoLanding,
   heldSkipSteps,
   laneStatus,
@@ -81,13 +82,13 @@ import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { CONTROL_AFTER, ForecastStore, type QueueControlAction } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
-import { ChatOpen } from './chat-open.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
@@ -293,7 +294,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length) {
+      @if (store.controlsRead() === false || failedControls().length || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -310,6 +311,9 @@ function storedFlag(key: string): boolean {
                 }}</bx-button>
               </span>
             </bx-alert>
+          }
+          @if (phoneStates(); as states) {
+            <p class="rv-phone-states" data-testid="rv-phone-states">{{ states }}</p>
           }
         </div>
       }
@@ -655,6 +659,10 @@ function storedFlag(key: string): boolean {
       line-height: 1.5rem;
       white-space: nowrap;
     }
+    .rv-phone-states {
+      margin: 0 0 var(--bx-space-2);
+      font-size: var(--bx-font-size-sm);
+    }
     .rv-reading {
       margin: 0;
       color: var(--muted);
@@ -829,6 +837,8 @@ export class RiverView {
   protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** F-241-T08: whether the last read of the queue state answered. */
+  private readonly keptRead = signal(false);
   /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
   private readonly storeBatches = signal<readonly CarryBatch[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
@@ -1043,6 +1053,7 @@ export class RiverView {
           new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
         );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.keptRead.set(true);
         this.storeBatches.set(
           served.map((b) => ({
             id: batches.includes(b) ? `q${b.queue}-b1` : `q${b.queue}-p${b.batch}`,
@@ -1057,6 +1068,7 @@ export class RiverView {
         this.skipMarks.set((r as { skipMarks?: { step: string; mark: string }[] }).skipMarks ?? []);
       })
       .catch(() => {
+        this.keptRead.set(false);
         /* not read: every queue's batch is frozen from the order, as before */
       });
     void this.store.readControls();
@@ -1309,14 +1321,25 @@ export class RiverView {
     };
     const batches = plan.map((b) => ({
       id: b.id,
+      planned: b.zone !== 'running',
       steps: b.steps.map((s) => {
         const of =
           b.zone === 'running' ? (kept.get(b.queue)?.get(s.id) as { pr?: number | null } | undefined) : undefined;
         return { id: s.id, done: s.done, skipped: s.skipped, pr: of?.pr ?? null };
       }),
     }));
-    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs()).map((r): RiverReturn => {
-      const repo = r.kind === 'fix' ? r.repo : r.step.slice(0, r.step.indexOf(':'));
+    // F-241-T08: the steps with an open PR and whether something is on them; null while the queues or jobs are unread.
+    const now = new Date(this.now);
+    const steps =
+      this.keptRead() && this.store.jobsRead()
+        ? this.nodes().map((n) => ({
+            id: n.id,
+            prs: n.prs.flatMap((p) => (p.state === 'open' ? [p.number] : [])),
+            busy: (workingMarker(n, this.jobs(), now)?.source ?? 'pr') !== 'pr',
+          }))
+        : null;
+    return riverReturns(this.landing(), this.zone()?.prs ?? [], batches, this.jobs(), steps).map((r): RiverReturn => {
+      const repo = r.kind === 'carry' ? r.step.slice(0, r.step.indexOf(':')) : r.repo;
       const { mark, name } = repoMark(repos, repo);
       const marked = mark === name ? {} : { mark };
       if (r.kind === 'carry')
@@ -1326,6 +1349,14 @@ export class RiverView {
           ...marked,
           from: end(r.from),
           to: end(r.to),
+        };
+      if (r.kind === 'sent-back')
+        return {
+          kind: 'fix',
+          what: `#${r.pr}`,
+          ...marked,
+          from: { id: r.repo, label: this.t().rvLbName.replace('{project}', name) },
+          ...(r.to ? { to: end(r.to) } : {}),
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
       return { kind: 'fix', what: `#${r.pr}`, ...marked, from: { id: `${r.repo}#${r.train}`, label }, to: end(r.to) };
@@ -1551,11 +1582,12 @@ export class RiverView {
   }
   /**
    * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
-   * B-368: a running batch names the runner that actually ran it instead.
+   * B-368: a running batch names the runner that actually ran it instead. B-520: the saved queues only, so a what-if's
+   * added queue moves no runner to another queue.
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.lanes() + this.extra() }, this.now)
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
         .flatMap((r) => r.agents)
         .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
     );
@@ -1580,6 +1612,8 @@ export class RiverView {
       ...names.map((name, i) => {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
+        // B-520: a queue the what-if adds has no runner yet: its head says new.
+        if (i >= this.lanes()) return { name, meta: this.t().rvWhatIfNew };
         const state = this.queueState(i + 1);
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
@@ -1663,7 +1697,10 @@ export class RiverView {
       const wait = state ?? (health ? queueHealthWait(health) : null);
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
-      const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
+      const at =
+        next && !this.noEnd().has(b.queue)
+          ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start)
+          : undefined;
       // F-238-T07 (compact-1440.png): the IDs without their project, which each step's tick names in full.
       const short = (id: string) => id.slice(id.indexOf(':') + 1);
       const parts = [
@@ -1793,6 +1830,13 @@ export class RiverView {
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
       ),
   );
+  /**
+   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A what-if
+   * draws a queue above the count only as one that runs again, so there a drain is left out.
+   */
+  private readonly noEnd = computed(() =>
+    unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain' || this.extra() === 0)),
+  );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
     // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
@@ -1807,7 +1851,11 @@ export class RiverView {
       }),
     );
     const holds = knownWaitEnds([...this.health().values()], this.landing(), (r) => this.repoHours(r), this.now);
-    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), { landing: landingHours, holds });
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), {
+      landing: landingHours,
+      holds,
+      unknown: this.noEnd(),
+    });
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
@@ -1828,8 +1876,9 @@ export class RiverView {
           ? {}
           : {
               start,
-              ...(b.zone === 'running' ? {} : { time: this.clock(start) }),
-              day: dayLabel(isoDay(start), this.language()),
+              // B-505-T02: with no known end to its queue's wait, it keeps its place on the rail and says no time or day.
+              ...(b.zone === 'running' || this.noEnd().has(b.queue) ? {} : { time: this.clock(start) }),
+              ...(this.noEnd().has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
         ...this.note(b, plan, times.steps),
         queue: this.queueNames()[b.queue - 1]!,
@@ -1852,7 +1901,9 @@ export class RiverView {
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
           const face = s.owner ? this.ownerWords(s.ownerKind) : null;
-          const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          const end = this.noEnd().has(b.queue)
+            ? undefined
+            : (times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end);
           const name = refName(repos, s.id);
           // F-185-T19, B-435-T02: a carried step's card says from where and why it was skipped there.
           const carried = from(s.id);
@@ -1981,7 +2032,7 @@ export class RiverView {
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
-  private readonly chat = inject(ChatOpen);
+  private readonly chat = inject(MisatoChat);
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);
@@ -2044,10 +2095,15 @@ export class RiverView {
     };
   }
   /** B-545: the queue's change on its way, or that it waits for the owner's approval; null when neither. */
-  private queueState(queue: number): string | null {
+  private queueState(queue: number, many = false): string | null {
+    const t = this.t();
     const action = this.store.pending().get(queue);
-    if (action) return this.workingWords(action);
-    return this.health().get(queue)?.causes.includes('card') ? this.t().rvHealthApproval : null;
+    if (action)
+      return many
+        ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
+        : this.workingWords(action);
+    if (!this.health().get(queue)?.causes.includes('card')) return null;
+    return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
@@ -2055,6 +2111,23 @@ export class RiverView {
     const own = plan.filter((x) => x.queue === b.queue);
     return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue) : null;
   }
+  /** B-545-T02: on a phone, the queues with no batch drawn, whose state no card says: "Q-03, Q-04: wait for your approval". */
+  protected readonly phoneStates = computed(() => {
+    if (!this.river()?.narrow()) return '';
+    const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
+    const same = new Map<string, number[]>();
+    this.queueNames().forEach((_, i) => {
+      // A queue the what-if adds is new: its head says so.
+      const state = i >= this.lanes() || drawn.has(i + 1) ? null : this.queueState(i + 1);
+      if (state) same.set(state, [...(same.get(state) ?? []), i + 1]);
+    });
+    return [...same]
+      .map(([state, queues]) => {
+        const words = queues.length > 1 ? this.queueState(queues[0]!, true) : state;
+        return `${queues.map((q) => this.queueName(q)).join(', ')}: ${words}`;
+      })
+      .join(' · ');
+  });
   private workingWords(action: QueueControlAction): string {
     const t = this.t();
     return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
@@ -2081,7 +2154,11 @@ export class RiverView {
     if (!s) return '';
     const t = this.t();
     if (!s.at) return t.rvMissing.replace('{q}', s.query);
-    const start = this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null;
+    const queue = this.plan().find((b) => b.id === s.at!.batch)?.queue;
+    const start =
+      queue !== undefined && this.noEnd().has(queue)
+        ? null
+        : (this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null);
     const n = s.at.batches === 1 ? t.rvBatchOne : t.rvBatches.replace('{n}', String(s.at.batches));
     return (start === null ? t.rvFoundNoDay : t.rvFound)
       .replace('{step}', refLabel(this.repos(), s.at.step))
@@ -2251,17 +2328,28 @@ export class RiverView {
     const t = this.t();
     const lang = this.language();
     const repos = this.repos();
-    const side = (plan: readonly RiverPlanBatch[], pool: ReturnType<typeof riverPool>, fc: Forecast): WhatIfSide => {
+    // B-520: a batch moves by the start its band shows, which a queue with a running batch counts from now (riverTimes).
+    const baseBatches = this.toBatches(this.plan());
+    const side = (
+      plan: readonly RiverPlanBatch[],
+      bands: readonly RiverBatch[],
+      pool: ReturnType<typeof riverPool>,
+      fc: Forecast,
+    ): WhatIfSide => {
       const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
       return {
-        batches: plan.map((b) => ({ id: b.id, start: b.start, steps: b.steps.map((s) => s.id) })),
+        batches: plan.map((b) => ({ id: b.id, start: starts.get(b.id) ?? null, steps: b.steps.map((s) => s.id) })),
         steps: pool.groups.flatMap((g) =>
           g.steps.flatMap((s) => (ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
         ),
         milestones: pool.milestones,
       };
     };
-    const moves = whatIfMoves(side(this.plan(), this.poolPlan(), this.forecast()), side(w.plan, w.pool, w.fc));
+    const moves = whatIfMoves(
+      side(this.plan(), baseBatches, this.poolPlan(), this.forecast()),
+      side(w.plan, this.batches(), w.pool, w.fc),
+    );
     const shown = this.toPool(w.pool);
     const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
     const at = (ms: number) => {
@@ -2303,7 +2391,7 @@ export class RiverView {
         ],
         baseline: {
           queues: base,
-          batches: this.toBatches(this.plan()),
+          batches: baseBatches,
           pool: basePool.groups,
           milestones: basePool.milestones,
         },
@@ -2323,7 +2411,7 @@ export class RiverView {
   }
   protected readonly picked = computed(() => {
     const b = this.plan().find((x) => x.id === this.selected());
-    return b ? batchGroup(b) : null;
+    return b ? batchGroup(this.noEnd().has(b.queue) ? { ...b, start: null } : b) : null;
   });
   protected readonly nowLabel = computed(() => `${this.t().rvNow} ${this.nowTime()}`);
   /** F-181-T33: the time rail's words beside the running bands (🧱 Bricks 0.32.0, F-033-T20). */

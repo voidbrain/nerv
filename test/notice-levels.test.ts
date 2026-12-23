@@ -437,7 +437,7 @@ describe('F-249-T02 what each sender passes', () => {
     );
   });
 
-  it('module alerts: bad and worse are important, warn and cleared are info', () => {
+  it('module alerts: bad and worse are urgent (F-249-T03), warn and cleared are info', () => {
     const store = open();
     const since = Date.parse('2030-03-01T10:00:00Z');
     const read = (alerts: unknown[]) =>
@@ -450,9 +450,9 @@ describe('F-249-T02 what each sender passes', () => {
     const bad = { key: 'probe:b:below', since, level: 'bad', message: 'soil dry' };
     read([warn, bad]);
     assert.equal(heldLevel(store, 'Grover: feed late'), 'info');
-    assert.equal(heldLevel(store, 'Grover: soil dry'), 'important');
+    assert.equal(heldLevel(store, 'Grover: soil dry'), 'urgent');
     read([{ ...warn, level: 'bad' }]);
-    assert.equal(heldLevel(store, 'Grover worse: feed late'), 'important');
+    assert.equal(heldLevel(store, 'Grover worse: feed late'), 'urgent');
     read([]);
     assert.equal(heldLevel(store, 'Grover cleared after'), 'info');
   });
@@ -552,8 +552,10 @@ describe('F-249-T02 what each sender passes', () => {
     try {
       await runtime.ready();
       await runtime.notice('INFO over ipc', { level: 'info' });
+      await runtime.notice('ALARM over ipc', { level: 'urgent' });
       const page = await runtime.inboxPage(0, 5);
       assert.equal(page.items.find((i) => i.message === 'INFO over ipc')?.held, true);
+      assert.equal(page.items.find((i) => i.message === 'ALARM over ipc')?.urgent, true);
       const say = async (text: string) => (await runtime.chat(text, 'cli')).reply ?? '';
       assert.match(await say('/notices'), /important.*\/notices important\|info\|all/s);
       assert.match(await say('/notices info'), /info/);

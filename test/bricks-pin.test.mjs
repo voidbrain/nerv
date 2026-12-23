@@ -27,6 +27,9 @@ const commitPackage = (dir, spec, isoDate, committerDate = isoDate) => {
   });
 };
 
+/** A module for --import that answers every fetch with `answer`, so no test asks GitHub. */
+const network = (answer) => `data:text/javascript,${encodeURIComponent(`globalThis.fetch = () => ${answer};`)}`;
+
 describe('F-178-T18 Bricks next-build pin', () => {
   it('reads a release range, a next build by commit, and anything else', () => {
     assert.deepEqual(parseBricksPin('^0.36.0'), { kind: 'release' });
@@ -102,9 +105,51 @@ describe('F-178-T18 Bricks next-build pin', () => {
     dirs.push(dir);
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@voidbrain/bricks': NEXT } }) + '\n');
     const tool = fileURLToPath(new URL('../tools/check-bricks-pin.mjs', import.meta.url));
-    const run = (env) => spawnSync(process.execPath, [tool], { cwd: dir, encoding: 'utf8', env });
+    const run = (env) =>
+      spawnSync(process.execPath, ['--import', network("Promise.reject(Error('offline'))"), tool], {
+        cwd: dir,
+        encoding: 'utf8',
+        env,
+      });
     const { CI: _ci, GITHUB_ACTIONS: _gha, ...local } = process.env;
     assert.equal(run({ ...local, GIT_CEILING_DIRECTORIES: tmpdir() }).status, 0);
     assert.equal(run({ ...local, GIT_CEILING_DIRECTORIES: tmpdir(), CI: 'true' }).status, 1);
+  });
+});
+
+describe('B-571 the pinned next build still exists', () => {
+  const check = (spec, answer) => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-bricks-pin-'));
+    dirs.push(dir);
+    git(dir, ['init', '-q']);
+    commitPackage(dir, spec, new Date().toISOString());
+    const tool = fileURLToPath(new URL('../tools/check-bricks-pin.mjs', import.meta.url));
+    const r = spawnSync(process.execPath, ['--import', network(answer), tool], { cwd: dir, encoding: 'utf8' });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+
+  it('fails when GitHub says the file is gone, and names the build', () => {
+    for (const status of [404, 410]) {
+      const gone = check(NEXT, `Promise.resolve(new Response(null, { status: ${status} }))`);
+      assert.equal(gone.status, 1, gone.out);
+      assert.match(gone.out, /next-44335bb.*no longer exists/);
+    }
+  });
+
+  it('passes when the file is there, and says so when it could not look', () => {
+    const there = check(NEXT, 'Promise.resolve(new Response(null, { status: 200 }))');
+    assert.equal(there.status, 0, there.out);
+    assert.doesNotMatch(there.out, /could not/);
+    for (const answer of ["Promise.reject(Error('offline'))", 'Promise.resolve(new Response(null, { status: 503 }))']) {
+      const unknown = check(NEXT, answer);
+      assert.equal(unknown.status, 0, unknown.out);
+      assert.match(unknown.out, /could not ask GitHub/);
+    }
+  });
+
+  it('asks nothing for a release range', () => {
+    const release = check('^0.40.0', "(console.log('asked'), Promise.resolve(new Response(null, { status: 404 })))");
+    assert.equal(release.status, 0, release.out);
+    assert.doesNotMatch(release.out, /asked/);
   });
 });

@@ -138,12 +138,13 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     const queues = new QueueStore(db);
     let clock = new Date('2030-01-08T23:30:00Z');
     let prereq = node(B9);
+    let count = 1;
     const cards: { id: string; args: StartBatchCard }[] = [];
     const notes: string[] = [];
     const starts: string[] = [];
     const supervisor = new QueueSupervisor({
       db,
-      settings: () => ({ queues: 1 }),
+      settings: () => ({ queues: count }),
       nodes: async () => [node(A1, { dependsOn: [B9] }), prereq],
       repos: () => ['alpha'],
       queueRunner: () => DEFAULT_QUEUE_RUNNER,
@@ -178,6 +179,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     clock = new Date('2030-01-09T01:00:00Z');
     await supervisor.tick();
     assert.equal(supervisor.health()[0]!.state, 'waiting', 'a hold under 2 hours is waiting, not stuck, not working');
+    assert.equal(supervisor.health()[0]!.noEnd, null, 'B-505-T02: a hold within its limit is no Stuck one');
     clock = new Date('2030-01-09T08:05:00Z');
     await supervisor.tick();
     assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
@@ -188,6 +190,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     assert.deepEqual(h.causes, ['prerequisite']);
     assert.match(h.wait!, /beta:F-009-T01/);
     assert.equal(h.since, '2030-01-08T23:30:00.000Z', 'since the hold began');
+    assert.equal(h.noEnd, 'stuck', 'B-505-T02: nothing says when it ends');
     await supervisor.tick();
     assert.equal(notes.length, 1, 'once per hold spell');
     prereq = node(B9, { state: 'done' });
@@ -195,5 +198,9 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     assert.deepEqual(starts, [A1], 'the cause cleared: the queue starts its step');
     assert.equal(supervisor.health()[0]!.state, 'working', 'working while its job runs');
     assert.equal(status().held, null);
+    assert.equal(supervisor.health()[0]!.noEnd, null);
+    count = 0;
+    await supervisor.tick();
+    assert.equal(supervisor.health()[0]!.noEnd, 'drain', 'B-505-T02: above the count, its running job is its last');
   });
 });

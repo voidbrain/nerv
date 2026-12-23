@@ -227,13 +227,15 @@ export function coordinatorLeaseService(input: {
  * coordinator state, only the active coordinator (mode, main base, epoch, lease) may; a base keeping a
  * standby store may not; a legacy host with neither keeps today's behaviour. A promotion swap happens with
  * the service stopped (`nerv kaji promote`), so the channel's connection never outlives the file it opened.
+ * `ranOut` (B-555-T04, for src/updater-notice.ts alone): this base was the active coordinator and only its lease's time
+ * has passed; mode, main base and epoch still name it.
  */
 export function coordinatorChannelAuthority(input: {
   readonly home: string;
   readonly databasePath: string;
   readonly baseId: string;
   readonly root: string | undefined;
-}): (() => boolean) & { close(): void } {
+}): (() => boolean) & { ranOut(): boolean; close(): void } {
   // One connection per channel; the registry is verified again only when the store changed (`data_version`,
   // which moves on every commit by another connection). The lease is checked against the clock on every call.
   // `close()` (the channel calls it when it stops) releases the connection for good: a closed check answers no,
@@ -241,13 +243,15 @@ export function coordinatorChannelAuthority(input: {
   let db: DatabaseSync | undefined;
   let closed = false;
   let cache: { version: number; mainBaseId: string | undefined; epoch: number } | undefined;
-  const check = () => {
+  const check = (atLeaseEnd = false) => {
     if (closed) return false;
     if (!db) {
       db = new DatabaseSync(input.databasePath);
       db.exec('PRAGMA busy_timeout = 1000');
     }
-    if (!readCoordinatorFencingState(db)) return !existsSync(join(input.home, STANDBY_DB_FILE));
+    const state = readCoordinatorFencingState(db);
+    if (!state) return !atLeaseEnd && !existsSync(join(input.home, STANDBY_DB_FILE));
+    if (atLeaseEnd && !(state.leaseExpiresAt > 0 && Date.now() >= state.leaseExpiresAt)) return false;
     const version = (db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version;
     if (cache?.version !== version) {
       const registry = new Registry(db, input.root);
@@ -258,9 +262,11 @@ export function coordinatorChannelAuthority(input: {
       baseId: input.baseId,
       ...(cache.mainBaseId ? { mainBaseId: cache.mainBaseId } : {}),
       maxSeenCoordinatorEpoch: cache.epoch,
+      ...(atLeaseEnd ? { nowMs: state.leaseExpiresAt - 1 } : {}),
     }).ok;
   };
-  return Object.assign(check, {
+  return Object.assign(() => check(), {
+    ranOut: () => check(true),
     close: () => {
       closed = true;
       db?.close();

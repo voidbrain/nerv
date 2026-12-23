@@ -1,3 +1,4 @@
+import { modelLabel } from './model-label.ts';
 import { Component, computed, inject, output, signal } from '@angular/core';
 import {
   BxButton,
@@ -116,11 +117,11 @@ export class QueueMenu {
   private currentRunner: Runner = 'claude';
 
   protected readonly modelOptions = computed<SelectOption[]>(() =>
-    (this.controls()?.models ?? []).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+    (this.controls()?.models ?? []).map((m) => ({ value: m, label: modelLabel(this.currentRunner, m, this.t()) })),
   );
 
   protected readonly agentModelOptions = computed<SelectOption[]>(() =>
-    runnerModels(this.runner()).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+    runnerModels(this.runner()).map((m) => ({ value: m, label: modelLabel(this.runner(), m, this.t()) })),
   );
 
   protected readonly items = computed<MenuItem[]>(() => {
