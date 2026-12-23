@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-558-T02",
+  "parent": "B-558",
+  "title": "A store in memory removes its photo folder when it closes",
+  "goal": "A store in memory removes its photo folder when it closes",
+  "status": "implemented",
+  "acceptance": [
+    "`test/photos.test.ts`, \"B-558\": closing a store in memory removes the folder its first photo made; a base's own photos stay"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/photos.ts",
+    "src/store.ts",
+    "test/photos.test.ts",
+    "docs/work/records/B-558.md",
+    "docs/work/tasks/B-558-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

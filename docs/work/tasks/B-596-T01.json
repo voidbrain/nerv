@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-596-T01",
+  "parent": "B-596",
+  "title": "Each test file's process has one temporary folder, removed when it exits",
+  "goal": "Each test file's process has one temporary folder, removed when it exits",
+  "status": "implemented",
+  "acceptance": [
+    "`test/temp-folder.test.ts`: a folder a test file forgets is gone when the file has ended. After `npm test` the temporary folder holds no new folder of ours.",
+    "2026-12-23: test failing first. `test/fixtures/temp-folder.ts` is preloaded with the exit guard (npm test, Windows, coverage, selected tests) and with the browser helper. Not covered: a file started as `node --test test/<file>` without the preload, and a file that is killed, which leaves its one folder"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/temp-folder.ts",
+    "test/fixtures/exit-guard.ts",
+    "test/fixtures/browser.mjs",
+    "test/fixtures/leaves-folder.probe.ts",
+    "test/temp-folder.test.ts",
+    "tools/evaluate.mjs",
+    "docs/work/records/B-596.json",
+    "docs/work/records/B-596.md",
+    "docs/work/tasks/B-596-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
