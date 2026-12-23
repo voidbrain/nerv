@@ -247,6 +247,8 @@ export class TerminalsPanel {
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
     let ended = false;
+    // Output waits for what came before it: written in one go with it, the emulator would answer before `live`.
+    let turn = Promise.resolve();
     socket.onopen = () => {
       if (this.size) this.fit(this.size);
     };
@@ -254,17 +256,19 @@ export class TerminalsPanel {
       if (typeof data !== 'string') {
         const output = new Uint8Array(data as ArrayBuffer);
         if (this.socket === socket) this.pasting.see(output);
-        void screen.write(output);
+        turn = turn.then(() => void screen.write(output));
         return;
       }
       const said = JSON.parse(data) as { live: true } | { exit: number | null };
       if ('live' in said) {
         // The emulator loads on its own: focus works once it is there.
-        void screen.write('').then(() => {
-          if (this.socket !== socket) return;
-          this.live = true;
-          screen.focus();
-        });
+        turn = turn
+          .then(() => screen.write(''))
+          .then(() => {
+            if (this.socket !== socket) return;
+            this.live = true;
+            screen.focus();
+          });
         return;
       }
       ended = true;
