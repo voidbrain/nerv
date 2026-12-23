@@ -40,5 +40,11 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#update"
+  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#update",
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ]
 }

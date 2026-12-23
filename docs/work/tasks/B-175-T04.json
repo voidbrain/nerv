@@ -41,5 +41,11 @@
   "category": "evaluation",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

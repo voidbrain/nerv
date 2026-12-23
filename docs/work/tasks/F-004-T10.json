@@ -33,7 +33,7 @@
     "estimate": "1.0 h owner",
     "basis": "Estimated 2026-11-25: three reminders and a 12-minute wait on the phone. Not a measurement. 2026-11-26: +0.25 h owner, F-004-T06's remaining check (complete a reminder from the app) merged in. 2026-12-23: covers the joined checks. Not a measurement.",
     "reviewed": "2026-12-23",
-    "ownerHours": 1.0,
+    "ownerHours": 1,
     "agentHours": 0,
     "ownerKind": "procedure"
   },
@@ -41,5 +41,11 @@
   "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#phone",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

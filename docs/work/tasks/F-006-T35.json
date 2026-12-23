@@ -52,5 +52,11 @@
   "category": "owner-check",
   "areas": [
     "multi-node"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

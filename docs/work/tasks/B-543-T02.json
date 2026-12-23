@@ -36,7 +36,12 @@
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ],
