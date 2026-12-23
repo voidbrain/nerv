@@ -14,6 +14,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { riverMock } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -21,7 +22,7 @@ const WORDS = {
   en: {
     button: 'What if: +1 agent now',
     summary: /^What if: \+1 agent now · \d+ batch(es)? move/,
-    earlier: /^starts \d+ h earlier$/,
+    earlier: /^steps \d+ h earlier$/,
     added: 'new',
     split: 'Side by side',
     plan: 'Plan',
@@ -32,7 +33,7 @@ const WORDS = {
   it: {
     button: 'E se: +1 agente adesso',
     summary: /^E se: \+1 agente adesso · \d+ lott[oi] si spost/,
-    earlier: /^parte \d+ h prima$/,
+    earlier: /^passi \d+ h prima$/,
     added: 'nuovo',
     split: 'Affiancati',
     plan: 'Piano',
@@ -117,6 +118,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${button}`, 10000);
+          // The page starts in English until its settings are read.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           assert.equal(await evaluate(`${button}.textContent.trim()`), w.button);
           assert.ok(await evaluate(`!${line}`), 'no what-if line before the button');
 
@@ -190,6 +193,105 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         store.close();
         rmSync(root, { recursive: true, force: true });
         rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
+
+// B-520: on the live-shaped fixture (two running batches, a queue on each of two runners, one set for later).
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `B-520: a what-if's change labels say the times the River draws, and each queue keeps its runner (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = WORDS[language];
+      const mock = await riverMock({ language, clock: CLOCK });
+      const river = '[data-testid="wg-river"] bx-river';
+      // Each band: its drawn time in hours (none while it runs), its first step (a tick) and its change label; each queue head's words.
+      const read = `({
+        bands: [...document.querySelectorAll('${river} bx-batch-band')].map((b) => ({
+          id: b.dataset.batchId,
+          at: b.querySelector('.bx-bb-time')?.textContent.match(/(\\d\\d):(\\d\\d)/).slice(1).reduce((h, m) => Number(h) + m / 60) ?? null,
+          step: b.querySelector('.bx-bb-tick').getAttribute('aria-label').match(/F-001-T\\d+/)[0],
+          label: b.parentElement.querySelector('.bx-rv-change')?.textContent.trim() ?? null,
+        })),
+        heads: [...document.querySelectorAll('${river} .bx-rv-head')].map((h) =>
+          h.textContent.replace('⋯', '').replace(/\\s+/g, ' ').trim()),
+      })`;
+      try {
+        await browser(async (b) => {
+          const { page, evaluate, until, errors } = b;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await mock.open(b);
+          // The batches come before the queues' state: both batches run, and the plan holds still, before it is read.
+          await until(`document.querySelectorAll('${river} bx-batch-band[data-status="running"]').length === 2`, 10000);
+          let plan = await evaluate(read);
+          for (let i = 0, same = 0; i < 40 && same < 3; i++) {
+            await new Promise((r) => setTimeout(r, 200));
+            const next = await evaluate(read);
+            same = JSON.stringify(next) === JSON.stringify(plan) ? same + 1 : 0;
+            plan = next;
+          }
+          assert.deepEqual(plan.heads.slice(0, 2), ['Q-01 claude', 'Q-02 antigravity']);
+
+          await evaluate(`document.querySelector('[data-testid="rv-run"] [data-testid="rv-what-if"]').click()`);
+          await until(`!!document.querySelector('${river} .bx-rv-whatif')`, 5000);
+          const whatIf = await evaluate(read);
+          assert.deepEqual(whatIf.heads.slice(0, 3), ['Q-01 claude', 'Q-02 antigravity', `Q-03 ${w.added}`]);
+          const label = Object.fromEntries(whatIf.bands.map((x) => [x.id, x.label]));
+          assert.equal(label['q1-b1'], null, 'a running batch keeps its start');
+          assert.equal(label['q2-b1'], null, 'a running batch keeps its start');
+          let moved = 0;
+          for (const band of whatIf.bands) {
+            // The plan's batch that held the same steps.
+            const was = plan.bands.find((x) => x.step === band.step);
+            if (!was || band.label === w.added) continue;
+            const hours = Math.round(was.at - band.at + 24) % 24;
+            if (hours === 0) assert.equal(band.label, null, `${band.id} did not move`);
+            else {
+              moved++;
+              assert.match(band.label ?? '', w.earlier, `${band.id} moved`);
+              assert.equal(
+                Number(band.label.match(/\d+/)[0]),
+                hours,
+                `${band.id} says the hours between its drawn times`,
+              );
+            }
+          }
+          assert.ok(moved > 0, 'some batches start earlier');
+          // Each label reads whole, on the desktop and on a phone.
+          const cut = `[...document.querySelectorAll('${river} .bx-rv-change')].filter((c) => c.offsetParent).flatMap((c) => {
+            const r = c.getBoundingClientRect();
+            const text = c.textContent.trim();
+            return c.scrollWidth > c.clientWidth + 1 || r.right > innerWidth + 1 || r.left < -1 ? [text] : [];
+          })`;
+          assert.deepEqual(await evaluate(cut), [], 'no label is cut at 1440 px');
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun(river, { 'bx-river': 'textContrast(nerv-river)' })), {
+            violations: [],
+            undecided: [],
+          });
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 390,
+            height: 844,
+            deviceScaleFactor: 1,
+            mobile: true,
+          });
+          await new Promise((r) => setTimeout(r, 500));
+          assert.ok(
+            await evaluate(`[...document.querySelectorAll('${river} .bx-rv-change')].some((c) => c.offsetParent)`),
+            'the labels show on a phone',
+          );
+          assert.deepEqual(await evaluate(cut), [], 'no label is cut at 390 px');
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        mock.close();
       }
     },
   );

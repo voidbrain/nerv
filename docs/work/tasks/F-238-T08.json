@@ -13,11 +13,12 @@
     "\"being fixed outside the queues\" when a live outside agent (src/outside-agents.ts) names the PR, or a live claim holds one of its steps and no queue does. \"nobody on it\" only when the queues, the running jobs, the outside agents and the claims were all read, the PR's steps are known, and none is on it. If a read failed or the PR's steps are unknown, the River says nothing",
     "Failing tests first: each rule above in src/ as plain TypeScript, with its unknown case, and one test across the reader and the River; en and it, axe, 390 and 1440 px; the lines are also said in words for a screen reader",
     "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
-    "2026-12-22: first part built in the F-238-T04 PR (src/river-returns.ts, test/river-returns.test.ts, test/workshop-river-returns.browser.mjs): the failed train whose broken PR and fixing batch are known, and the carried step. The dependency-lines switch now draws every line and is off by default (the drawing has no grey lines). Still to do, with F-241-T03: the PR sent back, \"being fixed outside the queues\" and \"nobody on it\"; until then the River draws and says nothing for them"
+    "2026-12-22: first part built in the F-238-T04 PR (src/river-returns.ts, test/river-returns.test.ts, test/workshop-river-returns.browser.mjs): the failed train whose broken PR and fixing batch are known, and the carried step. The dependency-lines switch now draws every line and is off by default (the drawing has no grey lines). Still to do, with F-241-T03: the PR sent back, \"being fixed outside the queues\" and \"nobody on it\"; until then the River draws and says nothing for them",
+    "2026-12-22 (F-241-T08): the PR sent back draws its line, with who fixes it or \"nobody on it\". As asked that day, a newer head ends it, a draft's too, and only the repository's own account is heard. Still to do here: \"being fixed outside the queues\" in words; until then the River draws no line for such a PR"
   ],
   "dependsOn": [
     "F-238-T04",
-    "F-241-T03"
+    "F-241-T08"
   ],
   "resources": [
     "AGENTS.md"

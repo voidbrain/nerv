@@ -176,43 +176,39 @@ describe('F-090-T07 coding job from NERV', () => {
     assert.match(inbox[0]!, /could not run: Cancelled before the agent started/);
   });
 
-  it(
-    'F-128-T04: the service reads config.json codingContextWindows for its coding jobs',
-    { skip: process.platform === 'win32' ? 'codingRepos takes POSIX paths only' : false },
-    async () => {
-      const { root, repo } = makeRepo();
-      const home = join(root, 'home');
-      mkdirSync(home);
-      writeFileSync(
-        join(home, 'config.json'),
-        JSON.stringify({
-          port: 4317,
-          language: 'en',
-          timeZone: 'Europe/Rome',
-          models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
-          base: { id: 'NERV-01', name: 'NERV-01' },
-          codingRepos: [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-          codingContextWindows: { claude: { default: 40_000 } },
-        }),
-      );
-      const store = new Store(databasePath(home), undefined, { home });
-      stores.push(store);
-      const ran: string[] = [];
-      store.codingAgentRunner = (agent) => async () => {
-        ran.push(agent);
-        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
-      };
-      writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(200_000));
-      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
-      const job = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
-      assert.equal(await store.codingJobs!.settled(job.jobId), undefined);
-      assert.deepEqual(ran, []);
-      const inbox = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
-        message: string;
-      }[];
-      assert.match(inbox[0]!.message, /Coding route refused: .* context window holds 40,000/);
-    },
-  );
+  it('F-128-T04: the service reads config.json codingContextWindows for its coding jobs', async () => {
+    const { root, repo } = makeRepo();
+    const home = join(root, 'home');
+    mkdirSync(home);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        port: 4317,
+        language: 'en',
+        timeZone: 'Europe/Rome',
+        models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
+        base: { id: 'NERV-01', name: 'NERV-01' },
+        codingRepos: [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        codingContextWindows: { claude: { default: 40_000 } },
+      }),
+    );
+    const store = new Store(databasePath(home), undefined, { home });
+    stores.push(store);
+    const ran: string[] = [];
+    store.codingAgentRunner = (agent) => async () => {
+      ran.push(agent);
+      return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+    };
+    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(200_000));
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const job = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
+    assert.equal(await store.codingJobs!.settled(job.jobId), undefined);
+    assert.deepEqual(ran, []);
+    const inbox = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
+      message: string;
+    }[];
+    assert.match(inbox[0]!.message, /Coding route refused: .* context window holds 40,000/);
+  });
 
   it('B-410-T02: a package restart whose launch throws ends its EVA row failed with the reason and reports the first end', async () => {
     const { root, repo } = makeRepo();
