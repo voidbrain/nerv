@@ -840,6 +840,10 @@ try {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
             },
+            layouts: {
+              read: (device) => runtime.terminalLayout(device),
+              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
+            },
             startHost: startTerminalHost,
             installed: terminalPackageInstalled,
             ...(guard && { guard: guard.shell, mains: guard }),

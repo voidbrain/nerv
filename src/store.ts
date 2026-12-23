@@ -147,6 +147,7 @@ import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
 import { MILESTONE_SCHEMA } from './milestones.ts';
 import { CHRONICLE_EVA_SCHEMA, localDay } from './chronicle.ts';
+import { TERMINAL_LAYOUT_SCHEMA } from './terminal-layout.ts';
 import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
@@ -1044,6 +1045,7 @@ export class Store {
       this.noticeLevels,
     );
     this.db.exec(RESUME_INTENT_SCHEMA);
+    this.db.exec(TERMINAL_LAYOUT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
     // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.

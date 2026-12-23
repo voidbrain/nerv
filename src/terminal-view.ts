@@ -10,6 +10,16 @@ export interface TerminalView {
   started: string;
 }
 
+/** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */
+export interface SavedWindow {
+  id: string;
+  folder: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface TerminalList {
   /** null when terminals can be opened. */
   off: TerminalsOff | null;

@@ -9,8 +9,9 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
+import { readWindows } from './terminal-layout.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type { SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
 export const MAX_TERMINALS = 8;
 export const TICKET_MS = 30_000;
@@ -175,6 +176,11 @@ export class Terminals {
   private readonly deps: {
     folders: () => TerminalFolder[];
     record: { open(x: TerminalOpening): Promise<string>; close(x: TerminalEnd): Promise<void> };
+    /** F-174-T03: where each device last had its windows; none is kept without it. */
+    layouts?: {
+      read(device: string): Promise<SavedWindow[]>;
+      save(device: string, windows: SavedWindow[]): Promise<void>;
+    };
     startHost: StartHost;
     /** Wraps the shell's command so that nothing in it writes to a protected folder; without one every terminal is refused. */
     guard?: (command: string[]) => string[];
@@ -211,6 +217,16 @@ export class Terminals {
       mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
     };
+  }
+
+  /** F-174-T03: `device` is a paired device's id, or `dashboard`. */
+  async layout(device: string): Promise<{ windows: SavedWindow[] }> {
+    return { windows: (await this.deps.layouts?.read(device)) ?? [] };
+  }
+  async saveLayout(device: string, input: Record<string, unknown>): Promise<void> {
+    const windows = Object.keys(input).join() === 'windows' ? readWindows(input.windows) : undefined;
+    if (!windows) throw new TerminalRefused(400, 'Send each window once, with its folder and its place.');
+    await this.deps.layouts?.save(device, windows);
   }
 
   /** Opens a terminal for the signed-in owner; resolves once its shell runs. */
