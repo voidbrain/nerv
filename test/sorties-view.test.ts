@@ -11,6 +11,7 @@ import {
   matchesSearch,
   mergeSorties,
   planView,
+  spearText,
   sortiesEmpty,
   sortiesLine,
   type FeedSortieDetail,
@@ -129,4 +130,26 @@ test('F-130-T06: filters, search words and the empty lines read as on the old pa
     'No sortie matches “kite” in all history among the failed or stopped ones. Try another word, or press Esc in the box to clear it.',
   );
   assert.equal(sortiesEmpty(3, 'done', '', 'it'), 'Nessuna sortita tra quelle fatte adesso.');
+});
+
+test('F-130-T37: what a stopped sortie had already changed is named with its undo; what only read is not', () => {
+  const action = (id: string, tool: string, effect: string) => ({ id, tool, ballot: { effect } });
+  const detail = [action('a', 'reminders.list', 'read'), action('b', 'gmail.send', 'irreversible')];
+  const d = { id: 'x', title: 'Neutral', source: 'owner', status: 'open', detail } as unknown as FeedSortieDetail;
+  const happened = [
+    { actionId: 'a', tool: 'reminders.list', inverse: null },
+    { actionId: 'b', tool: 'gmail.send', inverse: null },
+  ];
+  assert.equal(
+    spearText(d, { revoked: 1, stoodDown: 2, happened }, 'en'),
+    'Stopped: 1 grant revoked, 2 cards stood down. Already done: gmail.send (no undo).',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 0, happened: happened.slice(0, 1) }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. Nothing had been changed yet.',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 1, happened: [] }, 'it'),
+    'Fermata: 0 permessi revocati, 1 scheda ritirata. Niente era ancora cambiato.',
+  );
 });
