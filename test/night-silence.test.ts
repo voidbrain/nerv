@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { approvalsInTheWay, runsInTheWay } from '../src/approval-pages.ts';
 import { databasePath, readConfig } from '../src/config.ts';
 import { sanitizeRelay } from '../src/kaji-link.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
@@ -65,6 +66,7 @@ async function serve(
     device?: boolean;
     oneChannel?: OneChannel;
     morningWaitMs?: number;
+    approvals?: (store: Store) => StoreApi['approvals'];
     fallbackMs?: number;
     chat?: (store: Store) => Promise<ChatReply>;
   } = {},
@@ -75,6 +77,7 @@ async function serve(
   const api = Object.assign(Object.create(store) as object, {
     quietHours: () => watchQuiet(new Date(), 'UTC', readConfig(home).watch?.quietHours),
     onResumed: (listener: (reply: ChatReply) => void) => (resumed = listener),
+    ...(o.approvals ? { approvals: o.approvals(store) } : {}),
     ...(o.chat ? { chat: () => o.chat!(store) } : {}),
   }) as unknown as StoreApi;
   const channel = new TelegramChannel({
@@ -246,33 +249,107 @@ describe('F-249-T03: quiet hours', () => {
     );
   });
 
-  it('a card keeps its own end when waiting would be wrong: a machine moves, a job already ended', async () => {
+  it('a card keeps its own end when waiting would be wrong; asking again never adds time', () => {
     const h = makeHome();
     const store = new Store(databasePath(h.home), undefined, { home: h.home });
     try {
       const sortie = store.ledger.openSortie('misato', 'Night work', 'trusted');
-      const plain = await card(store, sortie, 'one');
-      const ends = new Date(Date.now() + HOUR / 2).getTime();
-      const capped = store.ledger.propose(
-        sortie,
-        { tool: 'queue.allow', args: { id: 'two' }, stage: 'production' },
-        new Date(),
-        ends,
-      ).approvalId!;
-      const printer = store.ledger.propose(sortie, {
-        tool: 'printer.start',
-        args: {},
-        stage: 'production',
-      }).approvalId!;
-      const read = (id: string) => store.approvals(20).find((a) => a.id === id)!.expires;
-      const [was, wasPrinter] = [read(plain), read(printer)];
-      store.holdApprovals([plain, capped, printer]);
-      assert.ok(read(plain) > was);
-      assert.equal(read(capped), new Date(ends).toISOString());
-      assert.equal(read(printer), wasPrinter);
+      const propose = (tool: string, args: Record<string, unknown>, ttl = HOUR, until?: number) =>
+        store.ledger.propose(sortie, { tool, args, stage: 'production', approvalTtlMs: ttl }, new Date(), until)
+          .approvalId!;
+      const plain = propose('queue.allow', { id: 'one' });
+      const short = propose('queue.allow', { id: 'two' }, HOUR / 6);
+      const capped = propose('queue.allow', { id: 'three' }, HOUR, Date.now() + HOUR / 2);
+      const printer = propose('printer.start', {});
+      const there = propose('kaji.run', { base: 'NERV-02', tool: 'printer.resume', args: {} }, HOUR / 6);
+      const unknown = propose('kaji.run', { base: 'NERV-02', tool: 'not.known.here', args: {} }, HOUR / 6);
+      const day = propose('queue.allow', { id: 'four' }, 24 * HOUR);
+      const ids = [plain, short, capped, printer, there, unknown, day];
+      const ends = () => ids.map((id) => Date.parse(store.approvals(20).find((a) => a.id === id)!.expires));
+      const was = ends();
+      store.holdApprovals(ids);
+      const held = ends();
+      // The quiet hours end on a whole minute, about an hour from now.
+      const night = held[0]! - HOUR;
+      assert.ok(Math.abs(night - (Date.now() + HOUR)) <= 120_000, String(night));
+      assert.ok(Math.abs(held[1]! - (night + HOUR / 6)) < 1000);
+      assert.deepEqual(held.slice(2), was.slice(2));
+      store.holdApprovals(ids);
+      store.holdApprovals(ids);
+      assert.deepEqual(ends(), held);
     } finally {
       store.close();
     }
+  });
+
+  it('many large cards, or cards that cannot be read, never stop an alarm; each card arrives in the morning', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    let broken = false;
+    // As between NERV's processes: an answer over 64 KB is an error.
+    const bound = (store: Store) => (limit?: number, offset?: number) => {
+      const page = store.approvals(limit, offset);
+      if (broken || JSON.stringify(page).length > 60_000) throw new Error('Response exceeds IPC bound');
+      return page;
+    };
+    const { store } = await serve(h.home, f, { approvals: bound });
+    const sortie = store.ledger.openSortie('misato', 'Night work', 'trusted');
+    for (let i = 0; i < 24; i++) await card(store, sortie, `${i} ${'x'.repeat(7500)}`);
+    brief(store, 'ALARM', 'urgent');
+    await until(() => count(f, 'ALARM') === 1);
+    broken = true;
+    brief(store, 'SECOND', 'urgent');
+    await until(() => count(f, 'SECOND') === 1);
+    broken = false;
+    await wait(300);
+    assert.equal(f.bot.sent.length, 2);
+    h.day();
+    await until(() => f.bot.sent.length === 26);
+    const buttons = f.bot.bodies.flatMap((b) => b.reply_markup?.inline_keyboard[0]?.[0]?.callback_data ?? []);
+    assert.equal(new Set(buttons).size, 24);
+  });
+
+  it('a held card does not hold back the update of the night, and is the same after it; what still runs does', async () => {
+    const f = await fakes();
+    const h = makeHome();
+    const night = await serve(h.home, f);
+    const inTheWay = async (store: Store) => [await approvalsInTheWay(store), await runsInTheWay(store)];
+    const sortie = night.store.ledger.openSortie('misato', 'Night work', 'trusted');
+    const id = await card(night.store, sortie, 'one');
+    await until(() => night.store.approvals(20)[0]!.card.heldUntil !== undefined);
+    assert.deepEqual(await inTheWay(night.store), [0, 1], 'its turn is not over: it still runs');
+    night.store.ledger.note(sortie, 'misato.waiting', { approvalIds: [id] });
+    assert.deepEqual(await inTheWay(night.store), [0, 0]);
+    // A job of that same work still runs.
+    night.store.db
+      .prepare(
+        "INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started) VALUES('j',?,'coding:alpha','h','running',?)",
+      )
+      .run(sortie, new Date().toISOString());
+    assert.deepEqual(await inTheWay(night.store), [0, 1]);
+    night.store.db.prepare("DELETE FROM eva_jobs WHERE id='j'").run();
+    const before = night.store.approvals(20);
+    await night.stop();
+
+    const again = await serve(h.home, f);
+    await wait(300);
+    assert.deepEqual(again.store.approvals(20), before, 'the same card, the same end');
+    assert.deepEqual(await inTheWay(again.store), [0, 0]);
+    // A card the owner was asked at once counts, as before.
+    const asked = again.store.ledger.openSortie('misato', 'Asked', 'trusted');
+    await again.channel.stop();
+    await card(again.store, asked, 'two');
+    assert.deepEqual(await inTheWay(again.store), [1, 1]);
+    again.store.ledger.spear(asked, 'stopped');
+    await again.stop();
+
+    h.day();
+    const day = await serve(h.home, f);
+    await until(() => f.bot.sent.length === 1);
+    await wait(200);
+    assert.equal(f.bot.sent.length, 1, 'sent once');
+    assert.equal(f.bot.bodies[0]!.reply_markup!.inline_keyboard[0]![0]!.callback_data, `a:${id}`);
+    await day.stop();
   });
 
   it('the owner writes at night: the answer and the card of that message come at once, another card does not', async () => {
@@ -364,7 +441,7 @@ describe('F-249-T03: quiet hours', () => {
     const telegram = readFileSync(join(src, 'telegram.ts'), 'utf8');
     assert.equal(telegram.match(/\bapi\.send\(/g)?.length, 2, 'sendMessage and a list the owner asked for');
     // What NERV sends on its own is in these methods, and they never call the bot past `out`.
-    for (const name of ['deliverOnce', 'pushFallback', 'morning', 'start']) {
+    for (const name of ['deliverOnce', 'deliverCards', 'pushFallback', 'morning', 'start']) {
       const body = new RegExp(`\\n  (?:private )?(?:async )?${name}\\([^]*?\\n  }\\n`).exec(telegram)?.[0];
       assert.ok(body, name);
       if (name !== 'morning') assert.doesNotMatch(body, /sendLocal|sendMessage/, name);
