@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
 import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
@@ -81,6 +82,14 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
       return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
     },
+    codingJobChanges: (id) => {
+      const loc = findCodingJob(allow, id);
+      return loc && readCodingJobChanges(loc);
+    },
+    codingJobFile: async (id, head, n) => {
+      const loc = findCodingJob(allow, id);
+      return loc && readCodingJobFile(loc, head, n);
+    },
     codingJobView: (id) => {
       const loc = findCodingJob(allow, id);
       return (
@@ -129,6 +138,12 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       };
       await open();
       const row = `nerv-coding-jobs-card li[data-job="${jobId}"]`;
+      /** F-216-T04: the panel's tabs: 1 Actions, 2 Changes, 3 PR, 4 Raw output. */
+      const openTab = async (n) => {
+        const tab = `${row} [role=tablist] [role=tab]:nth-child(${n})`;
+        await until(`!!document.querySelector('${tab}')`, 5000);
+        await evaluate(`document.querySelector('${tab}').click()`);
+      };
       // F-216-T03: the panel names the project and the step, then who runs it; the newest job is open, and one whose
       // actions are not parsed opens on its raw output, with the reason.
       assert.match(await evaluate(`document.querySelector('${row} .title').textContent`), /Sample F-153-T06/);
@@ -189,12 +204,13 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /completed/);
 
       // Ended, no PR: Open PR (the coding.push_pr card) and Ask for changes; never a merge button.
+      await openTab(2);
+      await until(`!!document.querySelector('${row} [data-testid="cj-hidden"]')`, 10000);
+      const hidden = await evaluate(`document.querySelector('${row} [data-testid="cj-hidden"]').textContent`);
+      assert.match(hidden, /1 secret value hidden in these changes/);
+      await openTab(3);
       await until(`!!document.querySelector('${row} [data-testid="cj-open-pr"]')`, 10000);
       assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /no PR yet/);
-      assert.match(
-        await evaluate(`document.querySelector('${row} [data-testid="cj-hidden"]').textContent`),
-        /1 secret value hidden in these changes/,
-      );
       assert.equal(
         await evaluate(
           `[...document.querySelectorAll('nerv-coding-jobs-card button')].some((b) => /merge/i.test(b.textContent))`,
@@ -222,6 +238,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       await evaluate(`document.querySelector('${row} .toggle button').click()`);
       await until(`!document.querySelector('${row} [data-testid="cj-view"]')`, 5000);
       await evaluate(`document.querySelector('${row} .toggle button').click()`);
+      await openTab(3);
       await until(`!!document.querySelector('${row} [data-testid="cj-approve"]')`, 10000);
       assert.match(await evaluate(`document.querySelector('${row} [data-testid="cj-view"]').textContent`), /#7/);
       await evaluate(`document.querySelector('${row} [data-testid="cj-approve"] button').click()`);
@@ -242,6 +259,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       await choose(evaluate, SELECT.lang, 'it');
       await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi')`, 5000);
       assert.match(await evaluate(`document.querySelector('${row} .state').textContent`), /finito/);
+      await openTab(4);
       await until(
         `document.querySelector('${row} [data-testid="cj-live"]')?.textContent.includes('Il lavoro è finito')`,
         10000,

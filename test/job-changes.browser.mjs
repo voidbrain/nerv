@@ -16,9 +16,15 @@ import { CodingJobs } from '../src/coding-job-runner.ts';
 import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-changes.ts';
 import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const NO_FINDINGS = { violations: [], undecided: [] };
+// The code editor lays its texts over their tints, and the reader's documents stand below it: axe cannot measure them.
+const MEASURED = {
+  'bx-code-view': 'test/dashboard-theme.test.ts measures each code colour on each tint, in every theme',
+  '.doc': 'textContrast, below',
+  'nerv-job-changes > .name': 'textContrast, below',
+};
 const SHOTS = process.env.JOB_CHANGES_SHOTS;
 const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
 const WORDS = {
@@ -220,7 +226,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `no sideways scroll at ${width} px: ${what}`,
             );
             await evaluate(AXE_SOURCE);
-            assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, `axe ${width} px: ${what}`);
+            assert.deepEqual(
+              await evaluate(axeRun('nerv-coding-jobs-card', MEASURED)),
+              NO_FINDINGS,
+              `axe ${width} px: ${what}`,
+            );
+            assert.deepEqual(await evaluate(textContrast('nerv-job-changes > .name, nerv-job-changes .doc')), []);
           };
           const login = await (
             await fetch(origin + '/api/session/codes', {
