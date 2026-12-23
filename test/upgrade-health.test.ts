@@ -601,3 +601,18 @@ test('B-589-T02: a NERV whose queue stays full ends uncertain within the bound, 
   assert.equal(receipt.state, 'uncertain');
   assert.ok(looks > 1, String(looks));
 });
+
+test('B-589-T02: an answer from a process outside the service ends uncertain, named', supported, async () => {
+  const f = await adapterFixture((revision) => {
+    const answer = healthy(revision);
+    answer.body.processes.nervous = 7777777;
+    return answer;
+  });
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /\(pid 7777777\) is not one of the service/);
+    assert.equal((serviceReceipt(f.host, plan.digest) as ServiceReceipt).state, 'uncertain');
+  } finally {
+    await f.close();
+  }
+});

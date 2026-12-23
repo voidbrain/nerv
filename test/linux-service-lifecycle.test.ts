@@ -90,7 +90,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
         base: { id: 'LINUX-01' },
         build: { commit: execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() },
         database: { quick_check: 'ok' },
-        processes: { nervous: nervousPid ?? process.pid, brain: process.pid, brainAlive: true },
+        processes: { nervous: nervousPid ?? serviceProc?.pid, brain: process.pid, brainAlive: true },
         models: {},
       }),
     );

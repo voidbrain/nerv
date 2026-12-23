@@ -134,7 +134,7 @@ test('windowsServiceAdapter executes install, status, start, stop and uninstall 
         base: defaultBase,
         build: { commit: SHA_A },
         database: { quick_check: 'ok' },
-        processes: { nervous: 1, brain: 2, brainAlive: true },
+        processes: { nervous: 99999, brain: 2, brainAlive: true },
         models: {},
       }),
     );
@@ -332,7 +332,7 @@ test(
           base: defaultBase,
           build: { commit: doctorCommit },
           database: { quick_check: 'ok' },
-          processes: { nervous: 1, brain: 2, brainAlive: true },
+          processes: { nervous: 99999, brain: 2, brainAlive: true },
           models: {},
         }),
       );
