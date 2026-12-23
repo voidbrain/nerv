@@ -286,9 +286,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           if (width === 390) {
             // F-216-T06: a job from before NERV kept its actions says so, and not that they cannot be read.
-            const old = li('job-0ld0ld00');
+            const old = li('job-01d01d00');
             store.db.exec(
-              "INSERT INTO coding_runs(run_id, job_id, repo_id, agent, started, ended, state, result, older) VALUES('job-0ld0ld00', 'job-0ld0ld00', 'nerv', 'claude', '2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z', 'completed', 'finished', 1)",
+              "INSERT INTO coding_runs(run_id, job_id, repo_id, agent, started, ended, state, result, older) VALUES('job-01d01d00', 'job-01d01d00', 'nerv', 'claude', '2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z', 'completed', 'finished', 1)",
             );
             await until(`!!document.querySelector('${old} .toggle button')`, 15000);
             await evaluate(`document.querySelector('${old} .toggle button').click()`);
