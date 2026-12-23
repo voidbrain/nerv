@@ -4,7 +4,7 @@
   "parent": "B-505",
   "title": "The River gives no made-up day to what depends on a queue with no known end",
   "goal": "A step, a milestone or a what-if that depends on a Stuck queue does not name a day the forecast cannot know",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "Failing tests first. Seen 2026-12-22 with invented data and Q-01 Stuck: a what-if said \"starts 36 h earlier\" on Q-01's next batch; a step in no batch that needs a step of Q-01 stood under a day; the milestone of its area had a day.",
     "A what-if says no \"earlier\" or \"later\" for a batch of a queue with no known end (unknownWaitQueues). It builds on B-520-T01, which changes the same comparison in web/src/river-view.ts.",
@@ -15,7 +15,9 @@
     "src/batch-river.ts",
     "src/river-what-if.ts",
     "web/src/river-view.ts",
+    "web/src/river-trains.ts",
     "test/batch-river.test.ts",
+    "test/river-what-if.test.ts",
     "test/river-queue-health.browser.mjs",
     "docs/work/records/B-505.md",
     "docs/work/tasks/B-505-T03.json"
