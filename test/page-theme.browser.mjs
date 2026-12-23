@@ -186,16 +186,13 @@ test(
           await check('nerv-dashboard', choice, BOTH, Object.values(choice).join(' · '));
         }
 
-        // The Simple view with its Doctor, in the same looks: every text can be read.
+        // Home, in the same looks: every text can be read.
         busy = false;
         for (const [name, choice] of looks) {
           await open('/', choice);
-          await until(`document.querySelectorAll('nerv-nodo nav button').length === 3`, 30000);
-          await until(`!document.querySelector('nerv-nodo .connect')`, 30000);
-          await evaluate(`document.querySelectorAll('nerv-nodo nav button')[2].click()`);
-          await until(`!!document.querySelector('.doctor-check')`, 30000);
+          await until(`!!document.querySelector('nerv-home nerv-home-chat bx-composer')`, 30000);
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('nerv-nodo')), CLEAN, `axe Simple view ${name}`);
+          assert.deepEqual(await evaluate(axeRun('nerv-home')), CLEAN, `axe Home ${name}`);
         }
 
         // The update line, on its own: nothing waits.
