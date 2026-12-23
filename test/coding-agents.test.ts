@@ -6,7 +6,13 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
-import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
+import {
+  buildAgentCommand,
+  createAgentRunner,
+  isLocalModel,
+  parseAgentOutput,
+  scrubAgentEnv,
+} from '../src/coding-agents.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -404,6 +410,14 @@ const agyStream = (result: Record<string, unknown>) =>
   ]
     .map((l) => JSON.stringify(l))
     .join('\n') + '\n';
+
+it('F-216-T09: a local model is any name Ollama gives one, also a long one from Hugging Face; never a -cloud tag', () => {
+  const long = `hf.co/invented-team/${'Invented-Coder-30B-A3B-Instruct-'.repeat(2)}GGUF:UD-Q4_K_XL`;
+  assert.ok(long.length > 60);
+  for (const name of ['qwen3-coder:30b', 'team/coder:7b', long]) assert.equal(isLocalModel(name), true, name);
+  for (const name of ['', 'two words', '-flag', 'x'.repeat(201), 'qwen3-coder:480b-cloud'])
+    assert.equal(isLocalModel(name), false, name);
+});
 
 describe('F-232-T01 the agy (Antigravity) adapter', () => {
   it('runs agy in print mode with stream-json, its sandbox, workspace-only files and the job commands; never a bypass', () => {
