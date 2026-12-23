@@ -1,4 +1,5 @@
 import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
 import { DisplayControls } from '../display-controls.ts';
@@ -80,6 +81,7 @@ function wideScreen() {
   imports: [
     BxSpinner,
     BxToolbarOverflow,
+    NgTemplateOutlet,
     DisplayControls,
     RouterLink,
     SignIn,
