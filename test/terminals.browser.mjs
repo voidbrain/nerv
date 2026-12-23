@@ -1,7 +1,8 @@
 // @ts-check
-// F-174-T02: the terminals on the Coding page, in Chrome (run `npm run build` first) with a stand-in terminal host, so
-// it runs without node-pty: open one, type, see its output, reload and see it again, close it; the reasons shown while
-// terminals are off; English and Italian, axe clean, no sideways scroll at 390 px. Invented text only.
+// F-174-T02, F-174-T03: the terminals on the Coding page, in Chrome (run `npm run build` first) with a stand-in terminal
+// host, so it runs without node-pty: open two, type, arrange their windows, reload and see both again in their places;
+// one whose shell ended stays, closed, and opens again; tabs on a phone; the reasons shown while terminals are off;
+// English and Italian, axe clean, no sideways scroll at 390 px. Invented text only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -19,12 +21,20 @@ const WORDS = {
     readOnly: 'relay · read-only',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
+    titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
+    count: '2 of 8 terminals',
+    open: 'open',
+    closed: 'closed',
   },
   it: {
     noGuard: 'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
     readOnly: 'relay · sola lettura',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
+    titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
+    count: '2 di 8 terminali',
+    open: 'aperto',
+    closed: 'chiuso',
   },
 };
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -38,6 +48,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     Object.assign(store, { codingJobList: async () => [] });
     /** @type {import('../src/terminals.ts').HostRequest[]} */
     const asked = [];
+    /** @type {(e: import('../src/terminals.ts').HostEvent) => void} */
+    let say = () => {};
     let guarded = false;
     let installed = false;
     const terminals = new Terminals({
@@ -47,25 +59,32 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         { id: 'relay/fix-1', label: 'relay · fix-1', path: home },
       ],
       record: { open: async () => 'sortie', close: async () => {} },
+      layouts: {
+        read: async (device) => readTerminalLayout(store.db, device),
+        save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+      },
       mains: { mains: async () => new Map(), moved: async () => ['relay'] },
       get guard() {
         return guarded ? (/** @type {string[]} */ command) => command : undefined;
       },
       installed: () => installed,
-      startHost: (hear) => ({
-        send: (m) => {
-          asked.push(m);
-          const { id } = m;
-          queueMicrotask(() => {
-            if (m.type === 'open') {
-              hear({ type: 'opened', id });
-              hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
-            } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
-            else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
-          });
-        },
-        stop: async () => hear({ type: 'gone' }),
-      }),
+      startHost: (hear) => {
+        say = hear;
+        return {
+          send: (m) => {
+            asked.push(m);
+            const { id } = m;
+            queueMicrotask(() => {
+              if (m.type === 'open') {
+                hear({ type: 'opened', id });
+                hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
+              } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
+              else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
+            });
+          },
+          stop: async () => hear({ type: 'gone' }),
+        };
+      },
     });
     const token = 'k'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals });
@@ -145,29 +164,127 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'terminal text contrast',
         );
 
-        // A reload: the terminal is still there with its last output.
+        // A second one: both side by side, and the new window is the marked one that gets the typing.
+        const windows = `[...document.querySelectorAll('.bx-wl-window')]`;
+        const pick = (folder) =>
+          evaluate(`(() => {
+            const e = document.querySelector('[data-testid="tm-folder"] select');
+            e.value = ${JSON.stringify(folder)};
+            e.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+        const titles = () => evaluate(`${windows}.map((w) => w.getAttribute('aria-label'))`);
+        /** Each window's place as shares of the area, rounded. */
+        const places = () =>
+          evaluate(
+            `${windows}.map((w) => ['left', 'top', 'width', 'height'].map((k) => Math.round(parseFloat(w.style[k]))))`,
+          );
+        const inside = `document.activeElement?.closest('[data-testid="tm-screen"]')?.closest('.bx-wl-window')?.getAttribute('aria-label')`;
+        assert.deepEqual(await titles(), [words.titles[0]]);
+        assert.deepEqual(await places(), [[0, 0, 100, 100]]);
+        await pick('relay/fix-1');
+        await press('tm-open');
+        await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
+        assert.deepEqual(await titles(), words.titles);
+        assert.deepEqual(await places(), [
+          [0, 0, 50, 100],
+          [50, 0, 50, 100],
+        ]);
+        assert.equal(await evaluate(text('tm-count')), words.count);
+        assert.equal(
+          await evaluate(`document.querySelector('.bx-wl-window[aria-current="true"]').getAttribute('aria-label')`),
+          words.titles[1],
+          'the active window is marked',
+        );
+        assert.ok(
+          await evaluate(`(() => {
+            const at = (s) => document.querySelector(s).getBoundingClientRect();
+            return innerWidth < 1100 || at('nerv-coding-jobs-card').right <= at('nerv-terminals-panel').left;
+          })()`),
+          'the jobs stand left of the windows where there is room',
+        );
+
+        // Shift+Escape leaves the terminal for its window's frame, and the program does not get it.
+        const inputs = () => asked.filter((m) => m.type === 'input').length;
+        const sent = inputs();
+        for (const type of ['rawKeyDown', 'keyUp'])
+          await page('Input.dispatchKeyEvent', {
+            type,
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+            modifiers: 8,
+          });
+        await until(`document.activeElement?.matches('.bx-wl-window')`, 5000);
+        assert.equal(inputs(), sent, 'the program saw no Escape');
+
+        // One above the other; the base keeps it, and a reload brings both back there.
+        await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
+        const stacked = [
+          [0, 0, 100, 50],
+          [0, 50, 100, 50],
+        ];
+        assert.deepEqual(await places(), stacked);
+        const kept = () => readTerminalLayout(store.db, 'dashboard');
+        for (let i = 0; i < 60 && kept()[1]?.y !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(
+          kept().map((w) => [w.folder, w.y]),
+          [
+            ['home', 0],
+            ['relay/fix-1', 0.5],
+          ],
+        );
+        const answered = answers();
         await signIn();
-        await until(`document.querySelectorAll('[data-testid="tm-list"] li').length === 1`, 30000);
-        await evaluate(`document.querySelector('[data-testid="tm-list"] li button').click()`);
-        await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
-        await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
-        assert.equal(answers(), 1, 'the question in the replay is not answered again');
+        await until(`${windows}.length === 2`, 30000);
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
+          30000,
+        );
+        assert.deepEqual(await places(), stacked);
+        assert.equal(await evaluate(`!!document.activeElement?.closest('.xterm')`), false, 'a reload takes no focus');
+        assert.equal(answers(), answered, 'the questions in the replay are not answered again');
+
+        // A shell that ends keeps its window, closed; it opens again in the same place and folder.
+        const badges = `[...document.querySelectorAll('[data-testid="tm-badge"]')].map((b) => b.textContent.trim()).join()`;
+        say({ type: 'exit', id: kept()[1].id, code: 0 });
+        await until(`${badges} === ${JSON.stringify([words.open, words.closed].join())}`, 10000);
+        assert.ok((await evaluate(text('tm-state'))).startsWith(words.ended));
+        await until(`(${text('tm-moved')} ?? '').includes('relay')`, 10000);
+        await press('tm-reopen');
+        await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
+        await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
+        assert.deepEqual(await places(), stacked);
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, two windows');
+
+        // A phone: one window at a time under tabs, and a new one comes to the front.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
           deviceScaleFactor: 1,
           mobile: true,
         });
-        await new Promise((done) => setTimeout(done, 300));
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 2`, 10000);
+        await pick('home');
+        await press('tm-open');
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 3`, 10000);
+        await until(
+          `document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].getAttribute('aria-selected') === 'true'`,
+          10000,
+        );
+        await until(`${screen}.includes('ready>')`, 30000);
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe at 390 px');
 
-        await press('tm-close');
-        await until(`${text('tm-note')} === ${JSON.stringify(words.ended)}`, 10000);
-        await until(`!document.querySelector('[data-testid="tm-list"]')`, 10000);
-        await until(`(${text('tm-moved')} ?? '').includes('relay')`, 10000);
+        for (let n = 2; n >= 0; n--) {
+          await press('tm-close');
+          await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === ${n}`, 10000);
+        }
+        await until(`!!document.querySelector('[data-testid="tm-none"]')`, 10000);
+        for (let i = 0; i < 60 && kept().length; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(kept(), [], 'closed windows are forgotten');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
