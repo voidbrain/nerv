@@ -66,3 +66,10 @@ test('F-181-T21: a batch with no forecast start, or whose steps no plan batch he
   };
   assert.deepEqual(whatIfMoves(plan, whatIf), []);
 });
+
+test('B-505-T03: a milestone with no known day, before or with the what-if, moves nowhere', () => {
+  const side = (at: number | null) => ({ batches: [], steps: [], milestones: [{ id: 'area alpha:core', at }] });
+  const day = Date.parse('2030-01-07T09:00:00Z');
+  assert.deepEqual(whatIfMoves(side(null), side(day)), []);
+  assert.deepEqual(whatIfMoves(side(day), side(null)), []);
+});

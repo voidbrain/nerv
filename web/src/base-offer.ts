@@ -27,18 +27,6 @@ import { UpdateWatch } from './update-watch.ts';
     }
   `,
   styles: `
-    /* bx-alert and bx-button read the Bricks tokens: map them to the workspace's (the simple page has fewer of them). */
-    :host {
-      display: block;
-      --bx-alert-fg: var(--text);
-      --bx-text: var(--text);
-      --bx-border: var(--border, var(--line));
-      --bx-surface-raised: var(--panel2, var(--panel));
-      --bx-warn: var(--warn, var(--accent));
-    }
-    bx-alert {
-      margin: var(--bx-space-3);
-    }
     p {
       margin: var(--bx-space-2) 0;
     }

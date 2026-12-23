@@ -29,6 +29,8 @@ import { validPage } from './comms-view.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade } from './terminal-routes.ts';
+import type { Terminals } from './terminals.ts';
 import { servesHost, type HostNames } from './host-check.ts';
 import { toChecklistSurface } from './lists.ts';
 import { buildInfo, checkRevisionSkew } from './build.ts';
@@ -147,6 +149,8 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
+    terminals?: Terminals;
     /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
     apps?: AppsApi;
   } = {},
@@ -502,7 +506,12 @@ export function makeServer(
       return;
     }
     try {
-      if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
+      if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
+        // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
+        const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
+        const who = root || !admin ? undefined : { bearer, device: device?.name ?? 'dashboard' };
+        await handleTerminalRoute(options.terminals, req, path, who, body, reply);
+      } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
           throw new Error('Invalid client label.');
@@ -961,12 +970,13 @@ export function makeServer(
         const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
         const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
         const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        let snapshots: AllowanceSnapshot[] = [];
+        const agy = store.agyUsage?.() ?? null;
+        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
         try {
-          snapshots = readAllowances(usageStore());
+          snapshots = [...readAllowances(usageStore()), ...snapshots];
         } catch {
-          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
-          if (!codexLimit) {
+          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
+          if (!codexLimit && !agy) {
             reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
             return;
           }
@@ -974,7 +984,15 @@ export function makeServer(
         const credit = store.apiCreditGrants?.();
         reply(
           200,
-          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+          usageView(
+            snapshots,
+            Date.now(),
+            store.runnerLastStarts?.(),
+            credit?.grants,
+            credit?.spentSince,
+            codexLimit,
+            agy?.state,
+          ),
         );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
@@ -2306,7 +2324,15 @@ export function makeServer(
   const server = options.tls
     ? createHttpsServer({ ...options.tls, minVersion: 'TLSv1.3' }, listener)
     : createServer(listener);
-  const sockets = attachRpcSocket(server, store, token, options);
+  const { terminals } = options;
+  const sockets = attachRpcSocket(server, store, token, options, terminals && isTerminalUpgrade);
+  const terminalSockets = terminals
+    ? attachTerminalSocket(server, terminals, {
+        signedIn: (bearer) => sessions.has(bearer) || devices.has(bearer),
+        hostNames: options.hostNames,
+        onAttack: options.onAttack,
+      })
+    : undefined;
   const storeWithDb = store as StoreApi & { db?: import('node:sqlite').DatabaseSync };
   // B-111: `serve` passes a Runtime, whose store lives in the nervous process; it opens its own connection for samples.
   const sampleStore = storeWithDb.db ? new HealthSampleStore(storeWithDb.db) : store.healthSampleStore?.();
@@ -2320,6 +2346,8 @@ export function makeServer(
     lastGood?.close();
     for (const client of sockets.clients) client.terminate();
     sockets.close();
+    for (const client of terminalSockets?.clients ?? []) client.terminate();
+    terminalSockets?.close();
     return close(callback);
   };
   server.requestTimeout = 15000;

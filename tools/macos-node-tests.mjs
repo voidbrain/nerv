@@ -6,6 +6,7 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MACOS_NODE_TESTS = [
+  'test/agy-usage.test.ts',
   'test/api-credit-proxy.test.ts',
   'test/apps-job-ports.test.ts',
   'test/desktop-macos-driver.test.ts',
@@ -16,6 +17,8 @@ export const MACOS_NODE_TESTS = [
   'test/eva-jobs.test.ts',
   'test/eva-pool.test.ts',
   'test/eva-runner.test.ts',
+  'test/terminal-guard.test.ts',
+  'test/terminal-host.test.ts',
   'test/update-doctor-slow.test.ts',
   'test/update-foreground-runtime.test.ts',
   'test/update-progress.test.ts',

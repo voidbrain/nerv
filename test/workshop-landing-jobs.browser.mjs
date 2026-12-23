@@ -136,6 +136,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The Agenda: one line per train in flight, in In progress, a link to the river's landing board.
           await page('Page.navigate', { url: origin + '/full#code=' + login.code });
           await until(`!!${q('[data-testid="ag-train"]')}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           const lines = await evaluate(
             `[...document.querySelectorAll('[data-testid="ag-progress"] [data-testid="ag-train"]')].map((a) => [a.textContent.replace(/\\s+/g, ' ').trim(), new URL(a.href).pathname + new URL(a.href).search])`,
           );

@@ -2,6 +2,7 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
@@ -200,7 +201,8 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
+import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
+import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
@@ -835,6 +837,13 @@ export class Runtime implements StoreApi {
       pausePrinter: (words, conversation, id) =>
         this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
+  }
+  /** F-174-T02: the ledger's two records of a terminal (src/terminal-ledger.ts). */
+  recordTerminalOpen(opening: TerminalOpening): Promise<string> {
+    return this.nervous.call('terminal.opened', { ...opening }) as Promise<string>;
+  }
+  async recordTerminalClosed(end: TerminalEnd): Promise<void> {
+    await this.nervous.call('terminal.closed', { ...end });
   }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
@@ -2123,6 +2132,10 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return codexLimitHit(this.healthDb!);
   }
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage() {
+    return readAgyUsage(this.home);
+  }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
     this.orderDrafts();
@@ -2270,13 +2283,7 @@ export class Runtime implements StoreApi {
       quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       // B-463-T01: when tonight's quiet hours began, for one night card per night.
       quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      allowances: () => {
-        try {
-          return readAllowances(workUsageStore());
-        } catch {
-          return [];
-        }
-      },
+      allowances: () => allowanceReadings(home),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home

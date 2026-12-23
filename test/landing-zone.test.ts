@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { heldLanding, landingTrains, LandingZoneReader, trainJobs } from '../src/landing-zone.ts';
+import { failedTest, heldLanding, landingTrains, LandingZoneReader, trainJobs } from '../src/landing-zone.ts';
 
 const NOW = Date.parse('2026-12-12T22:00:00Z');
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
@@ -396,5 +396,104 @@ describe('F-191-T13 CI jobs, reruns and NERV landings in the Landing zone', () =
     assert.equal(lists, 2);
     await reader.read(repos);
     assert.equal(lists, 2);
+  });
+});
+
+describe('F-238-T12 the test that failed, from the job’s log', () => {
+  const log = (job: string, ...lines: string[]) =>
+    lines.map((l) => `${job}\tUNKNOWN STEP\t2026-12-12T21:00:00.1234567Z ${l}`).join('\n');
+  const unit = log(
+    'tests-2',
+    '✔ adds two numbers (1.2ms)',
+    '✖ the whole group (30.5ms)',
+    '✖ failing tests:',
+    'test at test/sums.test.ts:9:3',
+    '✖ keeps a sum above zero (12.67155ms)',
+    '##[error]Process completed with exit code 1.',
+  );
+
+  it('a unit job: under "failing tests:", or in the quiet report, before its totals', () => {
+    assert.equal(failedTest(unit), 'keeps a sum above zero');
+    assert.equal(
+      failedTest(log('windows-2', '✖ keeps a sum above zero (test\\sums.test.ts:56)', '✖ tests 9, fail 1, 499 ms')),
+      'keeps a sum above zero',
+    );
+  });
+  it('a browser job: the first "not ok" of its TAP report, a test to do left out', () => {
+    const tap = ['ok 1 - opens', 'not ok 2 - draws a map # TODO later', 'not ok 3 - the list shows its rows (en)'];
+    assert.equal(failedTest(log('browser-3', ...tap, '# fail 1')), 'the list shows its rows (en)');
+  });
+  it('a format job has no test', () => {
+    assert.equal(
+      failedTest(log('checks', '[warn] src/sums.ts', '[warn] Code style issues found in the above file.')),
+      null,
+    );
+    assert.equal(failedTest(''), null);
+  });
+  it('is one short plain line with no secret, markup or colour code in it', () => {
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    const said = failedTest(log('browser-3', `not ok 1 - \u001b[31mtoken=${secret} <b>is\u200b hidden</b>`))!;
+    assert.doesNotMatch(said, /a1B2|[<>\p{Cc}\p{Cf}]/u);
+    const long = failedTest(log('browser-3', `not ok 1 - ${'word '.repeat(90)}`))!;
+    assert.ok(long.length <= 60 && long.endsWith('…'), long);
+  });
+
+  it('an odd log does not hold the service up, and a hidden character does not keep a secret in view', () => {
+    const from = performance.now();
+    const gap = ' '.repeat(100_000);
+    assert.equal(
+      failedTest(log('tests-2', `✖ a${gap}b`, '✖ failing tests:', `✖ a${gap}b`, '✖ keeps a sum (1ms)')),
+      'a',
+    );
+    assert.equal(failedTest(log('windows-2', `✖ a${gap}b`, '✖ keeps a sum (test\\sums.test.ts:56)')), 'keeps a sum');
+    assert.equal(failedTest(log('browser-3', `not ok 1 - a${gap}b`)), 'a');
+    assert.ok(performance.now() - from < 1000, 'under a second');
+    const secret = `ghp_${'a1B2'.repeat(9)}`;
+    const split = `${secret.slice(0, 12)}\u200b${secret.slice(12)}`;
+    assert.doesNotMatch(failedTest(log('browser-3', `not ok 1 - opens ${split}`))!, /a1B2/);
+    // cut in the middle, a secret leaves no piece
+    assert.doesNotMatch(failedTest(log('browser-3', `not ok 1 - ${secret} ${'x'.repeat(940)} ${secret}`))!, /a1B2/);
+    assert.equal(failedTest(log('browser-3', `not ok 1 - ${secret.repeat(30)}`)), null);
+  });
+
+  it('is read once per failed job and kept with its train; a log that cannot be read is asked again', async () => {
+    const rollup = [
+      { name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: RUN },
+      { name: 'format', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: RUN.replace('/8', '/9') },
+      { name: 'other', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'https://example.com/build/1' },
+    ];
+    const asked: string[] = [];
+    let now = NOW;
+    let down = true;
+    const reader = new LandingZoneReader(
+      (args) => {
+        if (args[0] === 'pr') return JSON.stringify([pr(101, 'train/11', { statusCheckRollup: rollup })]);
+        if (args[1] !== 'view') return '[]';
+        assert.deepEqual(args, ['run', 'view', '--repo', 'voidbrain/alpha', '--job', args[5], '--log-failed']);
+        asked.push(args[5]!);
+        if (args[5] === '8') return unit;
+        if (down) throw new Error('gh down');
+        return '';
+      },
+      () => now,
+      () => null,
+    );
+    const failed = async () => {
+      const view = await reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] });
+      assert.ok(view.state === 'ready');
+      return view.trains[0]!.failed.map((f) => [f.name, f.test]);
+    };
+    const said = [
+      ['unit', 'keeps a sum above zero'],
+      ['format', undefined],
+      ['other', undefined],
+    ];
+    assert.deepEqual(await failed(), said);
+    down = false;
+    for (let i = 0; i < 2; i++) {
+      now += 5 * 60_000;
+      assert.deepEqual(await failed(), said);
+    }
+    assert.deepEqual(asked, ['8', '9', '9']);
   });
 });
