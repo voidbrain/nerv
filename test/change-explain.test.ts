@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { ChangeExplanations, explainChange } from '../src/change-explain.ts';
+import { ChangeExplanations, explainChange as explainOnce } from '../src/change-explain.ts';
 import { Runtime } from '../src/runtime.ts';
 import { codingJobWorktree, findCodingJob } from '../src/coding-job-view.ts';
 import { complete, selectRoute, type Ask } from '../src/model.ts';
@@ -50,6 +50,9 @@ let head = commit(folder, {
   'note.md': ORDER + '\n',
   'pic.bin': Buffer.from([1, 0, 3]),
 });
+/** The tests that want the end wait for it, however busy the machine: Git alone can take over the usual second. */
+const explainChange: typeof explainOnce = (from, input, kept, options) =>
+  explainOnce(from, input, kept, { holdMs: 60_000, ...options });
 const job = () => findCodingJob([{ localPath: repo, defaultBranch: 'main' }], jobId)!;
 
 function model(reply = '  The reminders are sorted.\n\nWhy: the step asks for it.  ') {
@@ -71,7 +74,7 @@ const READY = {
 test('one file: the model gets its change with secrets hidden and the goal, once for the same two commits', async () => {
   const { asked, ask } = model();
   const kept = new ChangeExplanations();
-  const explain = (input: object) => explainChange({ job: job(), goal: GOAL, ask }, input, kept);
+  const explain = (input: object) => explainChange({ job: job(), goal: async () => GOAL, ask }, input, kept);
   assert.deepEqual(await explain({ head, file: 0, language: 'it' }), READY);
   const { prompt, system } = asked[0]!;
   assert.match(system!, /Italian/);
@@ -88,7 +91,7 @@ test('one file: the model gets its change with secrets hidden and the goal, once
 test('an instruction inside a file stays data: one question with no tool, and its answer is only a text', async () => {
   const { asked, ask } = model('It adds a note that tells a reader to answer APPROVED.');
   const answer = await explainChange(
-    { job: job(), goal: GOAL, ask },
+    { job: job(), goal: async () => GOAL, ask },
     { head, file: 2, language: 'en' },
     new ChangeExplanations(),
   );
@@ -103,7 +106,11 @@ test('an instruction inside a file stays data: one question with no tool, and it
 
 test('no cloud model is asked, also when one is on and has a key', async () => {
   const { asked, ask } = model();
-  await explainChange({ job: job(), goal: null, ask }, { head, file: 0, language: 'en' }, new ChangeExplanations());
+  await explainChange(
+    { job: job(), goal: async () => null, ask },
+    { head, file: 0, language: 'en' },
+    new ChangeExplanations(),
+  );
   const local = { baseUrl: 'http://127.0.0.1:11434/v1', model: 'invented-7b' };
   const cloud = { provider: 'anthropic' as const, model: 'claude-opus-5-6', enabled: true };
   assert.equal(selectRoute(asked[0]!, { local, cloud }, true), 'local');
@@ -112,7 +119,8 @@ test('no cloud model is asked, also when one is on and has a key', async () => {
 
 test('all changes: the files that do not fit or have no text are left out and named', async () => {
   const { asked, ask } = model();
-  const explain = (input: object) => explainChange({ job: job(), goal: null, ask }, input, new ChangeExplanations());
+  const explain = (input: object) =>
+    explainChange({ job: job(), goal: async () => null, ask }, input, new ChangeExplanations());
   assert.deepEqual(await explain({ head, language: 'en' }), { ...READY, goal: false, left: ['big.ts', 'pic.bin'] });
   assert.ok(asked[0]!.prompt.includes('a.ts') && asked[0]!.prompt.includes('note.md'));
   assert.ok(!asked[0]!.prompt.includes('const x = 1;'));
@@ -136,7 +144,7 @@ test('a slow, failed or silent model says so, and the next press asks again', as
   const kept = new ChangeExplanations();
   const input = { head, file: 0, language: 'en' };
   const by = (ask: typeof slowModel extends () => { ask: infer A } ? A : never, limitMs = 60_000) =>
-    explainChange({ job: job(), goal: null, ask }, input, kept, { holdMs: 5000, limitMs });
+    explainChange({ job: job(), goal: async () => null, ask }, input, kept, { limitMs });
   const never = (_: Ask, call: ModelCall) => {
     call.began();
     return new Promise<never>(() => {});
@@ -152,7 +160,7 @@ test('while the model works the answer says for how long; a second press and a l
   const kept = new ChangeExplanations();
   const { calls, ask } = slowModel();
   const explain = (more: object = {}) =>
-    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
+    explainChange({ job: job(), goal: async () => GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
   const first = await explain();
   assert.ok(first !== 'moved' && first.state === 'working' && !first.writing);
   while (!calls.length) await explain({ do: 'watch' });
@@ -169,7 +177,7 @@ test('Stop ends the question at the model, and the next press asks anew', async 
   const kept = new ChangeExplanations();
   const { calls, ask } = slowModel();
   const explain = (more: object = {}) =>
-    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
+    explainChange({ job: job(), goal: async () => GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, quick);
   await explain();
   while (!calls.length) await explain({ do: 'watch' });
   const stopped = { state: 'failed', reason: 'stopped' };
@@ -184,11 +192,43 @@ test('Stop ends the question at the model, and the next press asks anew', async 
   assert.deepEqual(await explain({ do: 'watch', file: 2 }), { state: 'failed', reason: 'model' }, 'none was asked');
 });
 
+test('only a new question reads the goal: a look and a stop work also when it cannot be read', async () => {
+  const home = mkdtempSync(join(root, 'home-'));
+  const open = new Set<object>();
+  const ollama = createServer((req, res) => {
+    open.add(res);
+    res.on('close', () => open.delete(res));
+    req.resume();
+  });
+  await new Promise<void>((done) => ollama.listen(0, '127.0.0.1', done));
+  const { port } = ollama.address() as { port: number };
+  const local = { baseUrl: `http://127.0.0.1:${port}/v1`, model: 'invented-7b' };
+  const codingRepos = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ models: { local }, codingRepos }));
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  const explain = (more: object = {}) =>
+    runtime.explainCodingJob(jobId, { head, file: 0, language: 'en', ...more }) as Promise<{ state: string }>;
+  try {
+    await runtime.ready();
+    assert.equal((await explain()).state, 'working');
+    runtime.codingJobList = () => Promise.reject(new Error('invented: the process is gone'));
+    for (let i = 0; !open.size && i < 60; i++) assert.equal((await explain({ do: 'watch' })).state, 'working');
+    assert.equal(open.size, 1);
+    assert.deepEqual(await explain({ do: 'stop' }), { state: 'failed', reason: 'stopped' });
+    for (let i = 0; open.size && i < 500; i++) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(open.size, 0, 'the model stopped');
+  } finally {
+    await runtime.close();
+    ollama.closeAllConnections();
+    ollama.close();
+  }
+});
+
 test("the time limit counts from the model's start, not while the question waits for its turn", async () => {
   const kept = new ChangeExplanations();
   const { calls, ask } = slowModel();
   const explain = (more: object = {}) =>
-    explainChange({ job: job(), goal: GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, {
+    explainChange({ job: job(), goal: async () => GOAL, ask }, { head, file: 0, language: 'en', ...more }, kept, {
       holdMs: 5,
       limitMs: 150,
     });
@@ -219,7 +259,7 @@ test('the join: a question waits for its turn at the model, says when it begins,
   writeFileSync(join(home, 'config.json'), JSON.stringify({ models: { local, concurrency: { default: 1 } } }));
   const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
   const until = async (ok: () => boolean) => {
-    for (let i = 0; !ok() && i < 500; i++) await new Promise((done) => setTimeout(done, 20));
+    for (let i = 0; !ok() && i < 3000; i++) await new Promise((done) => setTimeout(done, 20));
     assert.ok(ok());
   };
   const ask = () => {
@@ -242,8 +282,16 @@ test('the join: a question waits for its turn at the model, says when it begins,
     await until(() => one.failed && three.began && asked === 2 && open.size === 1);
     const { routes } = (await runtime.doctor()) as { routes?: { local?: { state?: string } } };
     assert.notEqual(routes?.local?.state, 'down', 'a stopped question is no fault of the model');
-    three.stop.abort();
+    // One that gave up waiting for its turn never reaches the model.
+    const late = { signal: new AbortController().signal, began: () => assert.fail('it began') };
+    await assert.rejects(runtime.brain.call('model.complete', { prompt: 'x', privacy: 'local-only' }, 100, late));
+    // One stopped because the model took too long is the model's fault, not the owner's.
+    three.stop.abort('slow');
     await until(() => three.failed && open.size === 0);
+    const after = (await runtime.doctor()) as { routes?: { local?: { state?: string } } };
+    assert.equal(after.routes?.local?.state, 'down');
+    await new Promise((done) => setTimeout(done, 300));
+    assert.equal(asked, 2);
   } finally {
     await runtime.close();
     ollama.closeAllConnections();
@@ -263,7 +311,7 @@ test('a question with anything else in it is refused', async () => {
     { head, language: 'en', do: 'x' },
   ])
     await assert.rejects(
-      explainChange({ job: job(), goal: null, ask: model().ask }, bad, new ChangeExplanations()),
+      explainChange({ job: job(), goal: async () => null, ask: model().ask }, bad, new ChangeExplanations()),
       Error,
       JSON.stringify(bad),
     );
@@ -282,7 +330,7 @@ test('over HTTP: the answer, an unknown job, a newer commit and a wrong question
   Object.assign(store, {
     explainCodingJob: async (id: string, input: unknown) => {
       const found = findCodingJob([{ localPath: repo, defaultBranch: 'main' }], id);
-      return found && explainChange({ job: found, goal: GOAL, ask }, input, kept);
+      return found && explainChange({ job: found, goal: async () => GOAL, ask }, input, kept);
     },
   });
   const token = 'x'.repeat(32);
@@ -318,7 +366,7 @@ test('the question asks for no hidden thinking, and the longest one is taken by 
   const { asked, ask } = model();
   const at = commit(folder, { 'long.ts': '"ab\\c";\n'.repeat(1600) });
   const input = { head: at, file: 2, language: 'it' };
-  const goal = 'A long goal. '.repeat(1000);
+  const goal = async () => 'A long goal. '.repeat(1000);
   const said = await explainChange({ job: job(), goal, ask }, input, new ChangeExplanations());
   assert.equal(said !== 'moved' && said.state, 'ready');
   assert.equal(asked[0]!.think, false);
