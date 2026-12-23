@@ -199,6 +199,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import type { GoOn } from './window-hold.ts';
 import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
 import type { ForecastSettings } from './forecast.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
@@ -2286,6 +2287,10 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
       ReturnType<Runtime['saveQueueSetting']>
     >;
+  }
+  /** F-268-T07: Go on anyway, written with its approval in the nervous process. */
+  async saveQueueGoOn(go: GoOn, by: 'page' | 'phone'): Promise<unknown> {
+    return this.nervous.call('queue.goOn', { go: { ...go }, by });
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {

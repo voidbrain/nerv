@@ -1516,6 +1516,7 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
   const on = (runner: QueueRun['runner']): QueueRun => ({ runner, model: 'default', start: 'now' });
   const started = async (allowances: AllowanceSnapshot[], runner: QueueRun['runner'] = 'claude', language?: 'it') => {
     const h = harness({ queues: 1, runs: [on(runner)], allowances, ...(language ? { language } : {}) });
+    h.deps.timeZone = () => 'UTC';
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
     h.approve(0);

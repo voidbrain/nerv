@@ -305,6 +305,8 @@ export interface StoreApi {
   ):
     | { settings: Partial<import('./forecast.ts').ForecastSettings> }
     | Promise<{ settings: Partial<import('./forecast.ts').ForecastSettings> }>;
+  /** F-268-T07: the owner's Go on anyway past 90% of a subscription's window, or its end, from a page or phone session. */
+  saveQueueGoOn?(go: import('./window-hold.ts').GoOn, by: 'page' | 'phone'): unknown;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */

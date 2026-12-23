@@ -5,6 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { Subscription } from './window-hold.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -27,6 +28,8 @@ export type QueueCause =
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
+  // F-268-T07: 90% of the subscription's window is used.
+  | 'window'
   | 'index'
   | 'other';
 
@@ -49,6 +52,8 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** F-268-T07: the subscription behind the cause 'window'. */
+  window?: Subscription;
 }
 
 export interface QueueHealth {
@@ -71,6 +76,8 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** F-268-T07: the subscription whose window holds the queue. */
+  window?: Subscription;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -92,6 +99,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': "the queue's number of steps is used up: save the queue again, with more steps or no limit",
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
+    window: 'goes on by itself when the window renews',
     index: 'reads the live index again every minute',
     other: 'checks again every minute',
   },
@@ -112,6 +120,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': 'i passi della coda sono finiti: salva di nuovo la coda, con più passi o senza limite',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
+    window: 'riparte da sola quando la finestra si rinnova',
     index: "rilegge l'indice live ogni minuto",
     other: 'ricontrolla ogni minuto',
   },
@@ -119,7 +128,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
 
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ * no job. F-260-T01, F-268-T07: one that waits while GitHub is busy, or for its subscription's window to renew, waits
+ * as it should, however long.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
@@ -127,7 +137,8 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.queue <= count &&
   s.batch !== null &&
   !s.job &&
-  !s.causes.includes('github-busy');
+  !s.causes.includes('github-busy') &&
+  !s.causes.includes('window');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
@@ -190,6 +201,7 @@ function healthOf(
         causes: [...s.causes],
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];

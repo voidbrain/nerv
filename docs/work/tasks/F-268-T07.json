@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on",
   "goal": "The owner keeps the rest of the window, and can override it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat, to \"Should the queues stop at 90% of the subscription window\": \"OK but i can override\". Failing tests first: at 90% of the five-hour window no queue on that subscription starts a job, a running one finishes, and they go on by themselves when it renews; a queue on another subscription or on the API key is not touched",
     "One rule and one number for the queues and Misato's keeper jobs (decided 2026-12-21, F-192-T01; not in code yet, so it is written here once and the keeper jobs read it)",
@@ -38,5 +38,11 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "src/window-hold.ts holds the one number and the one reading; the queue supervisor asks it just before a job starts, so a running job finishes and an ended one still opens its PR. Go on anyway is the owner-only tool queue.go_on, as queue.set. The keeper jobs are not built yet (F-192); they read the same function when they are. Failing tests first."
+    }
   ]
 }

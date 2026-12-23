@@ -88,6 +88,9 @@ const SCHEMA =
   'CREATE TABLE IF NOT EXISTS queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, ' +
   "model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
   'reason TEXT, created TEXT NOT NULL, decided TEXT);' +
+  // F-268-T07: until when a subscription's queues go on past 90% of its window (the owner's press), and when NERV said
+  // that its use cannot be read.
+  'CREATE TABLE IF NOT EXISTS queue_windows(provider TEXT PRIMARY KEY, until TEXT, approval TEXT, unread TEXT);' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
 
@@ -174,6 +177,33 @@ export class QueueGrants {
     );
     if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
     if (!standingColumns.includes('base')) db.exec('ALTER TABLE queue_standing ADD COLUMN base TEXT');
+  }
+
+  /** F-268-T07: the owner's Go on anyway for a subscription, until its window renews; null takes it back. */
+  setGoOn(provider: string, until: string | null, approval: string): void {
+    this.db
+      .prepare(
+        'INSERT INTO queue_windows(provider, until, approval) VALUES(?, ?, ?) ON CONFLICT(provider) DO UPDATE SET until = excluded.until, approval = excluded.approval',
+      )
+      .run(provider, until, approval);
+  }
+  goesOn(provider: string, now: Date): boolean {
+    const r = this.db.prepare('SELECT until FROM queue_windows WHERE provider = ?').get(provider) as
+      { until: string | null } | undefined;
+    return !!r?.until && r.until > now.toISOString();
+  }
+  /** F-268-T07: marks that the subscription's use cannot be read; true the first time since it last could. */
+  markUnread(provider: string, now: Date): boolean {
+    return (
+      this.db
+        .prepare(
+          'INSERT INTO queue_windows(provider, unread) VALUES(?, ?) ON CONFLICT(provider) DO UPDATE SET unread = excluded.unread WHERE unread IS NULL',
+        )
+        .run(provider, now.toISOString()).changes > 0
+    );
+  }
+  markRead(provider: string): void {
+    this.db.prepare('UPDATE queue_windows SET unread = NULL WHERE provider = ? AND unread IS NOT NULL').run(provider);
   }
 
   /** F-185-T34: the queue's live grant, else its newest one; null when it never had one. */

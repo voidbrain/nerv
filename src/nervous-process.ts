@@ -249,6 +249,8 @@ process.on('message', (value: unknown) => {
           params.setting as import('./queue-setting.ts').QueueSetting,
           params.by as 'page' | 'phone',
         );
+      case 'queue.goOn':
+        return store.saveQueueGoOn(params.go as import('./window-hold.ts').GoOn, params.by as 'page' | 'phone');
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return store.queueLandGreen(params.repo as string).catch((e: unknown) => {

@@ -166,6 +166,8 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import { nearWhen } from './dates.ts';
+import { parseGoOn, parseGoOnAction, SUBSCRIPTION_NAME, windowUse, type GoOn, type GoOnAction } from './window-hold.ts';
 import { readAllowances, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
@@ -2112,7 +2114,7 @@ export class Store {
             : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
           ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
         };
-        this.approveQueue(action, by);
+        this.approveOwner('queue.set', `${queueName(queue)} saved on the ${by}`, action, by);
         set.push(action);
       }
       if (set.length)
@@ -2120,14 +2122,59 @@ export class Store {
       return { settings, approved: set.map((s) => s.queue) };
     });
   }
-  /** F-268-T03: one queue of the owner's Save, through the gate and the Ledger; a refusal throws, so nothing is saved. */
-  private approveQueue(action: QueueSetAction, by: 'page' | 'phone'): void {
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `${queueName(action.queue)} saved on the ${by}`, 'trusted');
-    const p = this.ledger.propose(sortieId, { tool: 'queue.set', stage: 'production', args: { ...action } });
+  /** F-268-T07: the queue.go_on executor. */
+  queueGoOn(args: Record<string, unknown>, approvalId: string | undefined) {
+    const { provider, until } = parseGoOnAction(args);
+    if (!approvalId) throw new Error('queue.go_on runs only from the owner’s press.');
+    this.queues().grants.setGoOn(provider, until, approvalId);
+    return { provider, until };
+  }
+  /**
+   * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for a subscription until its window renews, or its
+   * end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
+   */
+  saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
+    const { provider, on } = parseGoOn(input);
+    const now = this.queueNow();
+    const use = on ? windowUse(provider, readAllowances(workUsageStore()), now.getTime()) : null;
+    const name = SUBSCRIPTION_NAME[provider];
+    if (use && use.state !== 'held')
+      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its window now: nothing holds its queues.`);
+    const action: GoOnAction = { provider, until: use?.until ?? null };
+    const config = this.home ? readConfig(this.home) : undefined;
+    const language = config?.language ?? 'en';
+    const at = use && nearWhen(Date.parse(use.until), now.getTime(), language, { timeZone: config?.timeZone });
+    transaction(this.db, () => {
+      this.assertActiveCoordinator();
+      this.approveOwner(
+        'queue.go_on',
+        `${name} window: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        action,
+        by,
+      );
+      this.addBrief(
+        language === 'it'
+          ? at
+            ? `Le code su ${name} vanno avanti oltre il 90% della finestra, fino a ${at}, come hai chiesto.`
+            : `Le code su ${name} si fermano di nuovo al 90% della finestra.`
+          : at
+            ? `The queues on ${name} go on past 90% of its window until ${at}, as you asked.`
+            : `The queues on ${name} stop again at 90% of its window.`,
+        new Date(),
+        undefined,
+        { level: 'info' },
+      );
+    });
+    return action;
+  }
+  /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
+  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: 'page' | 'phone'): void {
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, request, 'trusted');
+    const p = this.ledger.propose(sortieId, { tool, stage: 'production', args: { ...args } });
     if (p.ballot.outcome !== 'approval' || !p.approvalId)
       throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
     const out = this.decide(p.approvalId, 'approve', `owner-setting:${by}`);
-    if (out.pending || out.error) throw new Error(out.error ?? 'queue.set did not answer at once.');
+    if (out.pending || out.error) throw new Error(out.error ?? `${tool} did not answer at once.`);
   }
   /**
    * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its

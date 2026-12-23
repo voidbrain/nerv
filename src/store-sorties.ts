@@ -117,7 +117,7 @@ const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(act
  * F-268-T03: the queue's setting is approved only by the owner's own Save, from a page or phone session, which
  * `Store.saveQueueSetting` writes; the queue cards from before it approve nothing any more.
  */
-const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.allow', 'queue.allow_night']);
+const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.go_on', 'queue.allow', 'queue.allow_night']);
 const ownerSave = (source: string): boolean => source === 'owner-setting:page' || source === 'owner-setting:phone';
 
 /** B-552: what the owner reads when an action ran and its result was lost. It counts as failed and nothing repeats it. */

@@ -36,9 +36,10 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { nearWhen } from './dates.ts';
+import { formatDate, nearWhen } from './dates.ts';
 import { queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { SUBSCRIPTION_NAME, subscriptionOf, windowUse, type Subscription } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   QueueStore,
@@ -122,7 +123,10 @@ export interface QueueSupervisorDeps {
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
    */
   quiet?(now: Date): boolean;
-  /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
+  /**
+   * F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown), and
+   * F-268-T07 for the 90% rule (absent: not checked).
+   */
   allowances?(): readonly AllowanceSnapshot[];
   /** F-268-T05: when the day's API credit has room for a whole job again; null: now (absent: always now). */
   creditBackAt?(): string | null;
@@ -191,6 +195,8 @@ export interface QueueStatus {
   causes: QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** F-268-T07: the subscription behind the cause 'window'. */
+  window?: Subscription;
   waiting: QueueWait[];
 }
 
@@ -264,6 +270,10 @@ const WORDS = {
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     dayCredit: (at: string) =>
       `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
+    window: (name: string, percent: number, at: string) =>
+      `${percent}% of the ${name} window is used: it goes on at ${at}`,
+    windowUnread: (name: string) =>
+      `NERV cannot read how much of the ${name} window is used, so the 90% stop is off for now. The queues keep running.`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -374,6 +384,10 @@ const WORDS = {
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     dayCredit: (at: string) =>
       `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
+    window: (name: string, percent: number, at: string) =>
+      `è usato il ${percent}% della finestra di ${name}: riparte alle ${at}`,
+    windowUnread: (name: string) =>
+      `NERV non riesce a leggere quanto è usata la finestra di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -1076,6 +1090,31 @@ export class QueueSupervisor {
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
     this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
     this.store.setBusyHold({ ...hold, said: level });
+  }
+
+  /**
+   * F-268-T07: at 90% of the subscription's window its queues start nothing until it renews, unless the owner said Go on
+   * anyway. A use that cannot be read stops nothing and is said once.
+   */
+  private windowHeld(runner: string, ctx: { now: Date; st: QueueStatus; health: Health }): boolean {
+    const provider = subscriptionOf(runner);
+    if (!provider || !this.deps.allowances) return false;
+    const { now, st } = ctx;
+    const { grants } = this.store;
+    const use = windowUse(provider, this.deps.allowances(), now.getTime());
+    if (use.state === 'unread') {
+      if (grants.markUnread(provider, now))
+        this.deps.notify?.(this.words.windowUnread(SUBSCRIPTION_NAME[provider]), 'info');
+      return false;
+    }
+    grants.markRead(provider);
+    if (use.state === 'free' || grants.goesOn(provider, now)) return false;
+    const { time } = formatDate(use.until, this.deps.language(), { now, timeZone: this.deps.timeZone?.() });
+    st.wait = this.words.window(SUBSCRIPTION_NAME[provider], Math.floor(use.percent), time);
+    st.causes = ['window'];
+    st.window = provider;
+    ctx.health.until = use.until;
+    return true;
   }
 
   /**
@@ -1790,6 +1829,7 @@ export class QueueSupervisor {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
       if (this.store.control(queue)) return;
+      if (this.windowHeld(entry.runner, ctx)) return;
       let reply: StartStepReply;
       try {
         reply = await this.deps.startStep({

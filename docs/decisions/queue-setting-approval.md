@@ -80,7 +80,10 @@ The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription w
 - "Go on anyway" lifts it for that subscription until the window renews. Only a page or phone session can press it; it is
   written in the Ledger and can be taken back. No card asks for it.
 - The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
-- When the usage cannot be read, the queues run and NERV says so once: a failed read must not stop the work.
+- When there is no reading, or the newest is over a day old, the queues run and NERV says so once: a failed read must
+  not stop the work. A window that renewed after its last reading counts as free.
+- NERV reads what the Claude Code status line and the Codex collector wrote. A window that fills while neither writes is
+  not seen; the provider's own limit then stops a job, and the queue waits for its reset as before.
 - Steps: F-268-T07 (service) and F-268-T08 (River).
 
 ## Rejected

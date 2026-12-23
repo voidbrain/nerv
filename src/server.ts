@@ -58,6 +58,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
+import { parseGoOn } from './window-hold.ts';
 import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
@@ -992,6 +993,30 @@ export function makeServer(
           200,
           usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
         );
+      } else if (path === '/api/queues/window') {
+        // F-268-T07: Go on anyway past 90% of a subscription's window, or its end: the owner's page or phone session.
+        if (req.method !== 'POST') {
+          reply(405, { error: 'Method not allowed.' });
+          return;
+        }
+        if (root) {
+          reply(403, { error: 'Go on anyway is pressed on the page or the phone, not with the admin token.' });
+          return;
+        }
+        if (!store.saveQueueGoOn) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        const go = parseGoOn(await body(req, 200));
+        try {
+          await store.saveQueueGoOn(go, sessions.has(bearer) ? 'page' : 'phone');
+        } catch (e) {
+          if (!(e instanceof RpcFault) || e.code !== SETTING_CHANGED) throw e;
+          reply(409, { error: e.message });
+          return;
+        }
+        reply(200, { ok: true });
+        void store.queuesSaved?.(false).catch(() => console.error('Queue supervisor tick failed.'));
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: owner session; the admin token
         // only pauses and stops).
