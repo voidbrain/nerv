@@ -104,6 +104,12 @@ export function outsideUpdaterDeps(
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);
       if (r.status !== 0) throw Error((r.err || r.out).trim() || 'git fetch failed');
     },
+    releaseOf: async (revision) => {
+      const shallow = await deps.git(['rev-parse', '--is-shallow-repository'], source);
+      if (shallow.status !== 0 || shallow.out.trim() !== 'false') return null;
+      const count = await deps.git(['rev-list', '--first-parent', '--count', revision], source);
+      return count.status === 0 && /^[1-9]\d*$/.test(count.out.trim()) ? `1.${count.out.trim()}` : null;
+    },
     ...(deps.plan ? { plan: deps.plan } : {}),
     ...(deps.applyPlan ? { applyPlan: deps.applyPlan } : {}),
     ...(deps.readReceipt ? { readReceipt: deps.readReceipt } : {}),
