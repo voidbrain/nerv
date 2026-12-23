@@ -49,7 +49,6 @@ import { UpdateWatch } from './update-watch.ts';
     }
     p {
       margin: var(--bx-space-1) 0;
-      color: var(--text);
     }
     .head {
       display: flex;

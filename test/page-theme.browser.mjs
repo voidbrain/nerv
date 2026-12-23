@@ -157,6 +157,7 @@ test(
           ['simple-light', { ...PLAIN, mode: 'light' }],
           ['mono-dark', { ...PLAIN, accent: 'mono' }],
           ['mono-light', { theme: 'simple', mode: 'light', accent: 'mono' }],
+          ['eva-dark', { ...PLAIN, theme: 'eva' }],
         ];
         for (const [path, host] of Object.entries(PAGES))
           for (const [name, choice] of looks) {
@@ -172,6 +173,7 @@ test(
         // Every theme, mode and colour, chosen on the open page: the lines follow at once.
         await open('/workshop', PLAIN);
         await until(both, 30000);
+        await evaluate(AXE_SOURCE);
         for (const choice of CHOICES) {
           await evaluate(`(() => {
             const s = document.querySelectorAll('nerv-dashboard select');
@@ -184,6 +186,8 @@ test(
             `getComputedStyle(document.querySelector('nerv-dashboard')).getPropertyValue('--bg').trim() === '${palette(choice).bg}'`,
           );
           await check('nerv-dashboard', choice, BOTH, Object.values(choice).join(' · '));
+          for (const line of ['nerv-base-offer', 'nerv-service-waiting'])
+            assert.deepEqual(await evaluate(axeRun(line)), CLEAN, `axe ${Object.values(choice).join(' · ')} ${line}`);
         }
 
         // Home, in the same looks: every text can be read.
