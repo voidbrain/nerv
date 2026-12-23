@@ -58,13 +58,17 @@ test('B-126: a lock that is never released still fails, so a dead holder is not 
   }
 });
 
-test('B-574: the Store closes its file when the switch to WAL fails', () => {
+test('B-574: the Store closes its file when the switch to WAL fails, and a failed close does not hide why', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-wal-fails-'));
-  const prepare = DatabaseSync.prototype.prepare;
+  const { prepare, close } = DatabaseSync.prototype;
   let db: DatabaseSync | undefined;
   DatabaseSync.prototype.prepare = function (this: DatabaseSync, sql: string) {
     if (sql === 'PRAGMA journal_mode=WAL') throw Object.assign(new Error('disk I/O error'), { errcode: 10 });
     return prepare.call(this, sql);
+  };
+  DatabaseSync.prototype.close = function (this: DatabaseSync) {
+    close.call(this);
+    throw new Error('the close failed');
   };
   try {
     assert.throws(
@@ -78,7 +82,7 @@ test('B-574: the Store closes its file when the switch to WAL fails', () => {
     );
     assert.equal(db?.isOpen, false);
   } finally {
-    DatabaseSync.prototype.prepare = prepare;
+    Object.assign(DatabaseSync.prototype, { prepare, close });
     if (db?.isOpen) db.close();
     rmSync(dir, { recursive: true, force: true });
   }
@@ -111,8 +115,8 @@ test('B-574: the Store closes its file when another process holds an existing da
 });
 
 const words = {
-  en: /Another NERV process is using the database, .*try again.*\(database is locked\)/,
-  it: /Un altro processo di NERV sta usando il database: .*riprova.*\(database is locked\)/,
+  en: /probably another NERV process, is using a database that NERV needs, .*try again.*\(database is locked\)/,
+  it: /probabilmente un altro processo di NERV, sta usando un database che serve a NERV: .*riprova.*\(database is locked\)/,
 };
 for (const language of ['en', 'it'] as const)
   test(
