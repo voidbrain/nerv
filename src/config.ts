@@ -183,7 +183,7 @@ export function readConfig(home: string): Config {
     port: Number(setting('PORT') ?? raw.port),
     language: raw.language,
     timeZone: raw.timeZone,
-    models: validateModels((raw as Record<string, unknown>).models),
+    models: validateModels((raw as Record<string, unknown>).models, true),
     base: 'base' in raw ? validateBase((raw as Record<string, unknown>).base) : defaultBase,
   };
   if ('nativePort' in raw) {

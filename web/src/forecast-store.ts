@@ -1,3 +1,4 @@
+import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
@@ -85,11 +86,21 @@ export class ForecastStore {
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
+  /** F-259-T03: the models each runner's provider lists, as the service answered; none: the names in the code. */
+  private readonly modelLists = signal<ModelLists>({});
+
   constructor() {
+    provideModelLists(() => this.modelLists());
     void this.load();
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('models/lists')
+      .then((r) => this.modelLists.set(r as ModelLists))
+      .catch(() => {
+        /* not read: the forms offer the models named in the code */
+      });
     void this.session
       .request('live-index/queues-ran')
       .then((r) => this.queuesRan.set(Math.max(1, Number((r as { average?: unknown }).average) || 1)))

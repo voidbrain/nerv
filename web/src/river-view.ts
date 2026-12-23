@@ -82,13 +82,13 @@ import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { CONTROL_AFTER, ForecastStore, type QueueControlAction } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
-import { ChatOpen } from './chat-open.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
@@ -294,7 +294,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length) {
+      @if (store.controlsRead() === false || failedControls().length || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -311,6 +311,9 @@ function storedFlag(key: string): boolean {
                 }}</bx-button>
               </span>
             </bx-alert>
+          }
+          @if (phoneStates(); as states) {
+            <p class="rv-phone-states" data-testid="rv-phone-states">{{ states }}</p>
           }
         </div>
       }
@@ -655,6 +658,10 @@ function storedFlag(key: string): boolean {
       color: var(--warn);
       line-height: 1.5rem;
       white-space: nowrap;
+    }
+    .rv-phone-states {
+      margin: 0 0 var(--bx-space-2);
+      font-size: var(--bx-font-size-sm);
     }
     .rv-reading {
       margin: 0;
@@ -1552,11 +1559,12 @@ export class RiverView {
   }
   /**
    * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
-   * B-368: a running batch names the runner that actually ran it instead.
+   * B-368: a running batch names the runner that actually ran it instead. B-520: the saved queues only, so a what-if's
+   * added queue moves no runner to another queue.
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.lanes() + this.extra() }, this.now)
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
         .flatMap((r) => r.agents)
         .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
     );
@@ -1581,6 +1589,8 @@ export class RiverView {
       ...names.map((name, i) => {
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
         const h = health.get(i + 1);
+        // B-520: a queue the what-if adds has no runner yet: its head says new.
+        if (i >= this.lanes()) return { name, meta: this.t().rvWhatIfNew };
         const state = this.queueState(i + 1);
         const meta = [
           ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
@@ -1999,7 +2009,7 @@ export class RiverView {
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
-  private readonly chat = inject(ChatOpen);
+  private readonly chat = inject(MisatoChat);
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);
@@ -2062,10 +2072,15 @@ export class RiverView {
     };
   }
   /** B-545: the queue's change on its way, or that it waits for the owner's approval; null when neither. */
-  private queueState(queue: number): string | null {
+  private queueState(queue: number, many = false): string | null {
+    const t = this.t();
     const action = this.store.pending().get(queue);
-    if (action) return this.workingWords(action);
-    return this.health().get(queue)?.causes.includes('card') ? this.t().rvHealthApproval : null;
+    if (action)
+      return many
+        ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
+        : this.workingWords(action);
+    if (!this.health().get(queue)?.causes.includes('card')) return null;
+    return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
@@ -2073,6 +2088,23 @@ export class RiverView {
     const own = plan.filter((x) => x.queue === b.queue);
     return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue) : null;
   }
+  /** B-545-T02: on a phone, the queues with no batch drawn, whose state no card says: "Q-03, Q-04: wait for your approval". */
+  protected readonly phoneStates = computed(() => {
+    if (!this.river()?.narrow()) return '';
+    const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
+    const same = new Map<string, number[]>();
+    this.queueNames().forEach((_, i) => {
+      // A queue the what-if adds is new: its head says so.
+      const state = i >= this.lanes() || drawn.has(i + 1) ? null : this.queueState(i + 1);
+      if (state) same.set(state, [...(same.get(state) ?? []), i + 1]);
+    });
+    return [...same]
+      .map(([state, queues]) => {
+        const words = queues.length > 1 ? this.queueState(queues[0]!, true) : state;
+        return `${queues.map((q) => this.queueName(q)).join(', ')}: ${words}`;
+      })
+      .join(' · ');
+  });
   private workingWords(action: QueueControlAction): string {
     const t = this.t();
     return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
@@ -2273,17 +2305,28 @@ export class RiverView {
     const t = this.t();
     const lang = this.language();
     const repos = this.repos();
-    const side = (plan: readonly RiverPlanBatch[], pool: ReturnType<typeof riverPool>, fc: Forecast): WhatIfSide => {
+    // B-520: a batch moves by the start its band shows, which a queue with a running batch counts from now (riverTimes).
+    const baseBatches = this.toBatches(this.plan());
+    const side = (
+      plan: readonly RiverPlanBatch[],
+      bands: readonly RiverBatch[],
+      pool: ReturnType<typeof riverPool>,
+      fc: Forecast,
+    ): WhatIfSide => {
       const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
       return {
-        batches: plan.map((b) => ({ id: b.id, start: b.start, steps: b.steps.map((s) => s.id) })),
+        batches: plan.map((b) => ({ id: b.id, start: starts.get(b.id) ?? null, steps: b.steps.map((s) => s.id) })),
         steps: pool.groups.flatMap((g) =>
           g.steps.flatMap((s) => (ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
         ),
         milestones: pool.milestones,
       };
     };
-    const moves = whatIfMoves(side(this.plan(), this.poolPlan(), this.forecast()), side(w.plan, w.pool, w.fc));
+    const moves = whatIfMoves(
+      side(this.plan(), baseBatches, this.poolPlan(), this.forecast()),
+      side(w.plan, this.batches(), w.pool, w.fc),
+    );
     const shown = this.toPool(w.pool);
     const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
     const at = (ms: number) => {
@@ -2325,7 +2368,7 @@ export class RiverView {
         ],
         baseline: {
           queues: base,
-          batches: this.toBatches(this.plan()),
+          batches: baseBatches,
           pool: basePool.groups,
           milestones: basePool.milestones,
         },

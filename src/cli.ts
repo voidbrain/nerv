@@ -1,4 +1,6 @@
 #!/usr/bin/env -S node --use-system-ca
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
@@ -13,6 +15,7 @@ import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
+import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
@@ -229,6 +232,7 @@ let store: Store | undefined;
 let running = false;
 try {
   const home = dataHome();
+  provideModelLists(() => readModelLists(home)); // F-259-T03
   // F-016-T17 fourth review: while a promotion is unfinished no command opens the store (it would create or write
   // an empty nerv.sqlite mid-swap); only kaji promote resumes it, and help and service still answer.
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
@@ -749,6 +753,7 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         runtime.startAlerts();
+        runtime.startModelDiscovery();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(
@@ -1127,7 +1132,8 @@ try {
               getAoba: () => aoba,
               bases: () => runtime.bases(),
               decide: (approvalId, decision, source) => runtime.decide(approvalId, decision, source),
-              chat: (message, conversation) => runtime.chat(message, conversation),
+              chat: (message, conversation, about) =>
+                runtime.chat(message, conversation, about ? { about } : undefined),
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
             }),
@@ -1210,7 +1216,7 @@ try {
             );
           }
           // Dispatch, on the other bases: while the main base is online, requests go to its Misato (one planner, one memory).
-          runtime.setDispatch(async (message, conversation, forwarding) => {
+          runtime.setDispatch(async (message, conversation, forwarding, about) => {
             const main = await runtime.mainBase();
             if (!main || main.self || !main.online || !kaji) return undefined;
             await forwarding({
@@ -1219,8 +1225,9 @@ try {
             });
             return (await kaji.chat(
               message,
-              conversation && /^[a-z]{1,20}$/.test(conversation) ? conversation : undefined,
+              validChatConversation(conversation) ? conversation : undefined,
               MODEL_TIMEOUT_MS * MAX_STEPS * 2,
+              about,
             )) as ChatReply | undefined;
           });
           void kaji.start();

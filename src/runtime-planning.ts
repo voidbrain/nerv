@@ -50,6 +50,7 @@ import {
   printerName,
 } from './printer-control.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
+import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -154,6 +155,8 @@ export class RuntimePlanning {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** F-250-T01: the page the owner writes from: for the models that plan, advise and judge, beside his words. */
+      about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
     },
@@ -170,6 +173,7 @@ export class RuntimePlanning {
           .then((s) => (s as { created?: unknown } | null)?.created)
           .then((c) => (typeof c === 'string' && Number.isFinite(Date.parse(c)) ? c : new Date().toISOString()))
           .catch(() => new Date().toISOString());
+    const fromPage = withContext(message, followup?.about ?? '');
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -383,7 +387,7 @@ export class RuntimePlanning {
         }));
     const localFiltered = filterConsultantInput(
       {
-        request: message.slice(0, 4000),
+        request: fromPage,
         previousAdvice: followup?.advice,
         context: context.slice(-3),
         tools: rawOffered,
@@ -461,7 +465,7 @@ export class RuntimePlanning {
     if (consult && !advice && remoteConsultant) {
       const remoteIn = filterConsultantInput(
         {
-          request: message.slice(0, 4000),
+          request: fromPage,
           tainted: sortieTainted,
           context: context.slice(-3),
           tools: rawOffered,
@@ -595,7 +599,7 @@ export class RuntimePlanning {
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),
             ...(followup?.answering && turn === 0 ? { clarification: true } : {}),
-            request: message,
+            request: fromPage,
             requestedAt,
             history: steps.slice(-12),
             ...(named.length ? { bases: named } : {}),
@@ -733,7 +737,7 @@ export class RuntimePlanning {
             gate: async (t, a) => {
               const g = await this.host
                 .gate(sortieId, {
-                  request: message,
+                  request: fromPage,
                   tool: t,
                   args: a,
                   ...(context.length ? { earlier: context.slice(-3) } : {}),
@@ -1006,7 +1010,7 @@ export class RuntimePlanning {
       // An action the ledger refuses outright (malformed, oversized) never reached a ballot: Misato sees it as invalid.
       let r: ActReply | { outcome: 'invalid'; reason: string } = await this.host
         .gate(sortieId, {
-          request: message,
+          request: fromPage,
           tool,
           args,
           ...(context.length ? { earlier: context.slice(-3) } : {}),
