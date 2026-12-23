@@ -25,6 +25,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
+import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -1064,6 +1065,29 @@ describe(
         h.notices().map((n) => [n.outcome, n.queue, n.prUrl]),
         [['done', 1, 'https://example.invalid/alpha/pull/1']],
       );
+    });
+
+    it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) => {
+        if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
+          throw new Error('disk I/O error');
+        return decide(id, d, source);
+      }) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      h.store.decide = decide;
+      assert.match(h.notices()[0]!.summary!, /disk I\/O error/, 'the owner reads why');
+      const held = () => [...waitingJobCards(h.store.db, new Date()).keys()];
+      assert.equal(held().length, 1, 'its approval still stands, so no second job starts the step');
+      h.store.resumeGrantPushes();
+      h.store.resumeGrantPushes();
+      assert.equal(h.opened.length, 1, 'the restart opens the PR once');
+      assert.deepEqual(held(), []);
     });
 
     it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {

@@ -1,6 +1,18 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { sameValue } from '../../src/dashboard-view.ts';
-import { planView, type FeedSortieDetail } from '../../src/sorties-view.ts';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { sameValue, shortId } from '../../src/dashboard-view.ts';
+import type { Speared } from '../../src/speared.ts';
+import { planView, spearText, spearWords, type FeedSortieDetail } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
@@ -10,6 +22,7 @@ import { Panel } from './ui.ts';
  * F-130-T06: Misato's plan for the sortie picked in Sorties (GET /api/sorties/:id, read again on each feed change): the
  * actions one at a time, then the current action's ballot (effect, pattern, executor, outcome, Sync Ratio against
  * its threshold, the MAGI votes), as dashboard.js renderDetail. The value keeps its identity when unchanged.
+ * F-130-T37: an open sortie can be stopped here (POST /api/sorties/:id/spear); it asks once.
  */
 @Component({
   selector: 'nerv-sortie-detail',
@@ -64,6 +77,19 @@ import { Panel } from './ui.ts';
             }
           </section>
         </div>
+        @let w = spearing();
+        @if (open() && asked() === sortie()) {
+          <p data-testid="sd-spear-ask" id="sd-spear-ask">{{ w.ask(shortId(sortie()!)) }}</p>
+          <p class="sd-acts" role="group" aria-labelledby="sd-spear-ask">
+            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear-yes" [disabled]="busy()" (click)="spear()">{{ w.yes }}</button>
+            <button type="button" class="nd-btn" data-testid="sd-spear-no" [disabled]="busy()" (click)="ask(false)">{{ w.no }}</button>
+          </p>
+        } @else if (open()) {
+          <p class="sd-acts">
+            <button type="button" class="nd-btn nd-danger" data-testid="sd-spear" (click)="ask(true)">{{ w.button }}</button>
+          </p>
+        }
+        <p role="status" tabindex="-1" data-testid="sd-spear-note" [class.sd-danger]="note()?.bad">{{ note()?.id === sortie() ? note()?.text : '' }}</p>
       } @else {
         <p role="status" class="sd-muted">{{ t().soLoading }}</p>
       }
@@ -95,6 +121,28 @@ import { Panel } from './ui.ts';
       color: var(--warn);
     }
     .sd-danger {
+      color: var(--danger);
+    }
+    .sd-acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 0;
+    }
+    .nd-btn {
+      min-height: 24px;
+      background: var(--panel2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+    .nd-btn:hover,
+    .nd-btn:focus-visible {
+      border-color: var(--accent);
+    }
+    .nd-btn.nd-danger {
       color: var(--danger);
     }
     .sd-actions {
@@ -159,12 +207,65 @@ export class SortieDetail {
     return d && d.id === this.sortie() ? planView(d, this.lang.lang() === 'it' ? 'it' : 'en') : null;
   });
 
+  protected readonly shortId = shortId;
+  private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
+  protected readonly spearing = computed(() => spearWords(this.language()));
+  protected readonly open = computed(() => this.detail()?.status === 'open');
+  /** The sortie whose stop waits for a yes, and what the last stop said, each for that sortie only. */
+  protected readonly asked = signal<string | null>(null);
+  protected readonly note = signal<{ id: string; text: string; bad: boolean } | null>(null);
+  protected readonly busy = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   constructor() {
     effect(() => {
       const id = this.sortie();
       this.feed.sorties(); // read again when the feed changes
       untracked(() => void this.read(id));
     });
+    // A question left for another sortie is asked again, not found open on the way back.
+    effect(() => {
+      const id = this.sortie();
+      untracked(() => this.asked() !== id && this.asked.set(null));
+    });
+  }
+
+  /** Asks, with the focus on Cancel; or drops the question, with the focus back on the button. */
+  protected ask(on: boolean): void {
+    this.asked.set(on ? this.sortie() : null);
+    this.note.set(null);
+    this.focus(on ? 'sd-spear-no' : 'sd-spear');
+  }
+
+  private focus(name: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[data-testid=${name}]`)?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected async spear(): Promise<void> {
+    const d = this.detail();
+    if (!d || this.busy()) return;
+    this.busy.set(true);
+    try {
+      const result = (await this.session.request(`sorties/${d.id}/spear`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Spear from the dashboard' }),
+      })) as Speared;
+      // What it had done is told from the sortie as it is now, not as it was when the question opened.
+      const now = (await this.session.request('sorties/' + d.id).catch(() => d)) as FeedSortieDetail;
+      this.note.set({ id: d.id, text: spearText(now, result, this.language()), bad: false });
+      if (d.id === this.sortie()) this.focus('sd-spear-note');
+    } catch (e) {
+      this.note.set({ id: d.id, text: `${this.spearing().failed} ${(e as Error).message}`, bad: true });
+      if (d.id === this.sortie()) this.focus('sd-spear');
+    } finally {
+      this.busy.set(false);
+      this.asked.set(null);
+      void this.feed.refresh();
+      void this.read(this.sortie());
+    }
   }
 
   private async read(id: string | null): Promise<void> {
