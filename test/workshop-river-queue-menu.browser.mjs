@@ -191,8 +191,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await new Promise((r) => setTimeout(r, 50));
         const saved = fixture.settings().runs ?? [];
         assert.equal(saved.length, 3);
-        assert.deepEqual(saved[0], { runner: 'claude', model: 'default', start: 'now' });
-        assert.deepEqual(saved[1], { ...B_RUN, runner: 'codex', model: saved[1].model });
+        // B-479 (changed on purpose): a run that starts now names its queue.
+        assert.deepEqual(saved[0], { runner: 'claude', model: 'default', start: 'now', queue: 1 });
+        assert.deepEqual(saved[1], { ...B_RUN, runner: 'codex', model: saved[1].model, queue: 2 });
         assert.equal(saved[1].model, 'default', 'the model is one of codex’s');
 
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.

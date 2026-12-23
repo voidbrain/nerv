@@ -51,7 +51,9 @@ import {
   knownWaitEnds,
   unknownWaitQueues,
   repoLanding,
+  heldElsewhere,
   heldSkipSteps,
+  noEndSteps,
   laneStatus,
   laneRuns,
   servedLanes,
@@ -74,6 +76,7 @@ import { landingBoard, prQueues } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
+  failedWhy,
   landerReasons,
   needReasons,
   startReason,
@@ -1421,7 +1424,7 @@ export class RiverView {
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
         to: end(r.to),
-        ...why('failed', `#${r.pr}`, r.reason ?? failed.map((f) => f.name)),
+        ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
       };
     });
   });
@@ -1865,6 +1868,7 @@ export class RiverView {
       status: landings.get(b.id)?.finished === false ? ('waiting' as const) : ('done' as const),
       ...(landings.has(b.id) ? { note: this.landingNote(landings.get(b.id)!) } : {}),
       day: dayLabel(isoDay(b.ended), this.language()),
+      start: b.ended,
       ...(b.train ? { train: b.train } : {}),
       steps: b.steps.map((s) => {
         const n = byId.get(s.id);
@@ -2018,6 +2022,7 @@ export class RiverView {
               projectLabel: repoMark(repos, repoId).name,
               areaStyle: area,
               stateWord: words,
+              owner: s.owner,
               ...(finish ? { meta: finish } : {}),
               tooltip: [`${name} ${s.title}`, words, brief, s.hours === null ? '' : `${s.hours} h`, finish]
                 .filter((w) => w)
@@ -2282,8 +2287,17 @@ export class RiverView {
       this.now,
       this.positions().parked ?? [],
       this.groupBy(),
+      this.noEndIn(this.plan(), this.lanes()),
     ),
   );
+  /** B-505-T04: the steps a queue without a lane holds (one above the count or stopped), each with its queue. */
+  private heldFor(queues: number) {
+    return heldElsewhere(this.kept(), queues, this.store.controls());
+  }
+  /** B-505-T03: the steps with no day, for they wait on a queue whose wait has no known end, each with that queue. */
+  private noEndIn(plan: readonly RiverPlanBatch[], queues: number) {
+    return noEndSteps(this.nodes(), plan, this.noEnd(), this.heldFor(queues));
+  }
   /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
   protected readonly groupBy = signal<RiverGroupBy>('day');
   /** B-352, F-181-T35 (the mock): the toolbar's Now button, always on the row, scrolls the now line into view. */
@@ -2347,6 +2361,15 @@ export class RiverView {
                     ? t.rvPoolAll
                     : t.rvPoolLater;
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const held = this.heldFor(this.lanes() + this.extra());
+    // B-505-T03, B-505-T04: why a step or a milestone has no day: its queue holds it or runs it, or it waits on that queue.
+    const noDay = (queue: number, step?: string) =>
+      (step === undefined || !held.has(step)
+        ? t.rvNoDayWaits
+        : (this.working().get(step)?.source ?? 'pr') !== 'pr'
+          ? t.rvRunsIn
+          : t.rvNoDayHeld
+      ).replace('{queue}', this.queueName(queue));
     return {
       groups: p.groups.map((g) => ({
         id: g.id,
@@ -2365,7 +2388,12 @@ export class RiverView {
             projectLabel: repoMark(repos, repoId).name,
             area: s.area,
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
-            meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
+            meta:
+              [
+                ...(face ? [face] : []),
+                ...(s.hours === null ? [] : [s.hours + ' h']),
+                ...(s.noEnd === null ? [] : [noDay(s.noEnd, s.id)]),
+              ].join(' · ') || undefined,
             owner: s.owner,
             dependsOn: s.dependsOn.map((d) => refName(repos, d)),
             needReasons: needReasons(
@@ -2378,15 +2406,15 @@ export class RiverView {
         }),
       })),
       milestones: p.milestones.map((m) => {
-        const day = dayLabel(isoDay(m.at), lang);
+        const when = m.at === null ? noDay(m.noEnd!) : '~' + dayLabel(isoDay(m.at), lang);
         return {
           id: m.id,
           group: m.group,
           steps: m.steps.map((s) => refName(repos, s)),
           label:
             m.kind === 'area'
-              ? t.rvMsArea.replace('{day}', day).replace('{name}', m.ref.slice(m.ref.indexOf(':') + 1))
-              : t.rvMsFeature.replace('{day}', day).replace('{ref}', refName(repos, m.ref)),
+              ? t.rvMsArea.replace('{when}', when).replace('{name}', m.ref.slice(m.ref.indexOf(':') + 1))
+              : t.rvMsFeature.replace('{when}', when).replace('{ref}', refName(repos, m.ref)),
         };
       }),
       parked: p.parked.map((id) => ({
@@ -2407,7 +2435,15 @@ export class RiverView {
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
     const plan = this.planFor(this.lanes() + this.extra(), fc);
-    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.groupBy());
+    const pool = riverPool(
+      this.nodes(),
+      plan,
+      fc.items,
+      this.now,
+      this.positions().parked ?? [],
+      this.groupBy(),
+      this.noEndIn(plan, this.lanes() + this.extra()),
+    );
     return { fc, plan, pool };
   });
   /**
@@ -2429,11 +2465,17 @@ export class RiverView {
       fc: Forecast,
     ): WhatIfSide => {
       const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      // B-505-T03: a queue with no known end has no start to compare, nor has what waits on it.
+      const unknown = this.noEnd();
       const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
       return {
-        batches: plan.map((b) => ({ id: b.id, start: starts.get(b.id) ?? null, steps: b.steps.map((s) => s.id) })),
+        batches: plan.map((b) => ({
+          id: b.id,
+          start: unknown.has(b.queue) ? null : (starts.get(b.id) ?? null),
+          steps: b.steps.map((s) => s.id),
+        })),
         steps: pool.groups.flatMap((g) =>
-          g.steps.flatMap((s) => (ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
+          g.steps.flatMap((s) => (s.noEnd === null && ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
         ),
         milestones: pool.milestones,
       };

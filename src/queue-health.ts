@@ -4,7 +4,7 @@
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
-import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
+import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
@@ -16,7 +16,8 @@ export type RunFailureCause =
   | 'crash'
   | 'timeout'
   | 'test-first'
-  | 'fix-missing';
+  | 'fix-missing'
+  | 'use-limit';
 export interface Words {
   en: string;
   it: string;
@@ -35,7 +36,9 @@ export interface RunFailure {
 export type FailureAction =
   | { do: 'stuck'; stepBack: boolean; notify: true; logTail: string | null }
   | { do: 'wait'; until: string }
-  | { do: 'retry'; freshSession: true };
+  | { do: 'retry'; freshSession: true }
+  /** B-582: the step is left out with the reason, and the queue goes on. */
+  | { do: 'skip' };
 
 /** The lines of a failed run's log kept on a Stuck queue. */
 const LOG_TAIL_LINES = 10;
@@ -152,6 +155,17 @@ function texts(
           fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
+    case 'use-limit':
+      return {
+        en: {
+          reason: 'Stopped: it reached its limit.',
+          fix: 'Its work is on its branch; the queue goes on with the next step.',
+        },
+        it: {
+          reason: 'Fermato: ha raggiunto il suo limite.',
+          fix: 'Il suo lavoro è sul suo branch; la coda continua con il passo successivo.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -206,6 +220,8 @@ export function afterRunFailure(
       return attempt < 2
         ? { do: 'retry', freshSession: true }
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
+    case 'use-limit':
+      return { do: 'skip' };
     case 'crash':
     case 'timeout':
       return attempt < 2
@@ -224,6 +240,13 @@ export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnap
     .map((b) => Date.parse(b.resetsAt as string));
   return resets.length ? new Date(Math.max(...resets)).toISOString() : null;
 }
+
+/**
+ * B-492-T01: the provider whose reading holds a job's limits (`AllowanceSnapshot.provider`): the runner's own name, but
+ * Antigravity counts its Claude and GPT models apart from Gemini, which its default is.
+ */
+export const allowanceProvider = (runner: string, model: string): string =>
+  runner === 'antigravity' && /^(claude|gpt)/i.test(model) ? AGY_OTHERS : runner;
 
 /** The provider whose allowance a runner spends; null for a local model, which has none. */
 const PROVIDER: Record<string, string | null | undefined> = {

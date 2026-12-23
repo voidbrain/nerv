@@ -11,4 +11,4 @@ Run exactly the checks the request lists, with commands, and report for each: wh
 
 Make a scratch copy in one chain that stops at the first failure (`git clone … && cd … && npm ci`, or `set -e` first): after a failed clone or `cd` the shell stays in the main checkout, and nothing is installed or built there.
 
-Report blockers first, then notes, under 250 words.
+Report blockers first, then notes, under 250 words; go over it rather than leave out a failed or unverified check.

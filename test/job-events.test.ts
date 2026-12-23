@@ -189,3 +189,47 @@ test('B-550-T02: a secret cut by the shown tail or diff is hidden all the same',
     assert.doesNotMatch(JSON.stringify(said.read()), /ghp_inv/);
   }
 });
+
+test('F-216-T03: the tokens claude reports are counted once a message, however many blocks it comes in', () => {
+  const p = new JobEventParser(() => 't');
+  assert.equal(p.tokens, 0);
+  const said = (id: string, usage: unknown) =>
+    p.feedMessage({ type: 'assistant', message: { id, usage, content: [{ type: 'text', text: 'x' }] } });
+  const first = { input_tokens: 10, cache_read_input_tokens: 1000, cache_creation_input_tokens: 200, output_tokens: 5 };
+  said('m1', first);
+  said('m1', { ...first, output_tokens: 40 });
+  assert.equal(p.tokens, 1250);
+  said('m2', { input_tokens: 7, output_tokens: 3 });
+  said('m3', undefined);
+  said('m4', { input_tokens: 'many', output_tokens: -4 });
+  assert.equal(p.tokens, 1260);
+});
+
+test('F-216-T03: a search carries where it looked and how many files it found, when claude says so', () => {
+  const p = new JobEventParser(() => 't');
+  p.feedMessage({ type: 'system', cwd: '/job/folder' });
+  let n = 0;
+  const search = (name: string, input: Record<string, string>, output: string) => {
+    const id = `s${++n}`;
+    p.feedMessage({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+    const content = [{ type: 'tool_result', tool_use_id: id, content: output }];
+    const [event] = p.feedMessage({ type: 'user', message: { content } });
+    return [event!.title, event!.details?.files, event!.result];
+  };
+  const five = 'Found 5 files\nsrc/a.ts\nsrc/b.ts';
+  assert.deepEqual(search('Grep', { pattern: 'dueDay', path: '/job/folder/src' }, five), [
+    'Grep dueDay',
+    ['src'],
+    { files: 5 },
+  ]);
+  const counted = 'src/a.ts:2\n\nFound 12 total occurrences across 3 files.';
+  assert.deepEqual(search('Grep', { pattern: 'x', path: '/job/folder', glob: '*.ts' }, counted), [
+    'Grep x',
+    ['*.ts'],
+    { files: 3 },
+  ]);
+  assert.deepEqual(search('Grep', { pattern: 'x' }, 'No files found'), ['Grep x', undefined, { files: 0 }]);
+  // The words in a file that a search shows are not the count.
+  for (const shown of ['a.ts:1: Found 9 files', 'a line\nNo files found\nanother', 'a line\nFound 9 files\nanother'])
+    assert.deepEqual(search('Grep', { pattern: 'x' }, shown), ['Grep x', undefined, undefined]);
+});

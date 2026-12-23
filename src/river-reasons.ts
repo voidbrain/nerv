@@ -124,6 +124,12 @@ export function backReason(
   return line && reasonLine(fill(said, { what, why: line }));
 }
 
+/** F-238-T12: a train's failed checks, each with the test that failed when its log names one. */
+export function failedWhy(checks: readonly { name: string; test?: string }[], words: ReasonWords): string | null {
+  const said = checks.map((c) => (c.test ? `${c.name}, ${c.test}` : c.name));
+  return said.length ? several(said, words, checks.some((c) => c.test) ? '; ' : ', ') : null;
+}
+
 /** Which PRs a lander has from each queue and what each waits for, and what its next train carries or waits for. */
 export function landerReasons(
   l: BoardLander,

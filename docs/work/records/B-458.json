@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-458",
-  "kind": "bug",
-  "title": "River: a carried step's skip reason hides its card's hours and expected finish",
-  "priority": "P2",
-  "opened": "2026-12-18",
-  "reviewed": "2026-12-18"
-}

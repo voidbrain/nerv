@@ -125,6 +125,11 @@ export interface QueueRun {
    * each to verify and close. It names no steps.
    */
   verify?: true;
+  /**
+   * B-479: the queue a "now" run belongs to, whatever the count. {@link bindRuns} sets it; a run from before has none
+   * and takes its place counted from the end.
+   */
+  queue?: number;
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -164,7 +169,7 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify', 'queue']);
 
 function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
@@ -231,6 +236,11 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
       throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
     run.verify = true;
   }
+  if (v.queue !== undefined) {
+    if (v.start !== 'now' || !isTime(v.queue) || v.queue > MAX_QUEUES)
+      throw new QueueRunError('shape', `queue is a number from 1 to ${MAX_QUEUES}, on a run that starts now.`);
+    run.queue = v.queue;
+  }
   return run;
 }
 /**
@@ -240,7 +250,10 @@ function parseRun(value: unknown, kept: readonly string[]): QueueRun {
 export function parseQueueRuns(value: unknown, kept: readonly string[] = []): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
     throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
-  return value.map((run) => parseRun(run, kept));
+  const runs = value.map((run) => parseRun(run, kept));
+  const queues = runs.flatMap((r) => r.queue ?? []);
+  if (new Set(queues).size !== queues.length) throw new QueueRunError('shape', 'Each queue has one run.');
+  return runs;
 }
 
 export interface RunSettings {
@@ -248,15 +261,54 @@ export interface RunSettings {
   runs?: readonly QueueRun[];
 }
 
+/**
+ * B-479: the queue each run holds, by its place in `runs`: its own `queue`; the runs without one take the last free
+ * queues, in their order. Undefined for a run set for later and for one no queue is left for.
+ */
+function heldQueues(runs: readonly QueueRun[], queues: number): (number | undefined)[] {
+  const taken = new Set(runs.map((r) => r.queue));
+  const free = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !taken.has(q));
+  let unbound = runs.filter((r) => r.start === 'now' && r.queue === undefined).length;
+  return runs.map((r) => {
+    if (r.start !== 'now') return undefined;
+    if (r.queue !== undefined) return r.queue <= queues ? r.queue : undefined;
+    return free[free.length - unbound--];
+  });
+}
+
+/**
+ * B-479: the runs with the queue each belongs to, as they are saved, so a count change moves none. A run without one
+ * that `saved` holds keeps that queue (a page from before the change). A run above the count ends with its queue.
+ */
+export function bindRuns(runs: readonly QueueRun[], queues: number, saved: readonly QueueRun[] = []): QueueRun[] {
+  const same = (r: QueueRun) => JSON.stringify({ ...r, queue: undefined });
+  const known = saved.filter((s) => s.queue !== undefined && !runs.some((r) => r.queue === s.queue));
+  const named = runs.map((r) => {
+    if (r.start !== 'now' || r.queue !== undefined) return r;
+    const i = known.findIndex((s) => same(s) === same(r));
+    return i < 0 ? r : { ...r, queue: known.splice(i, 1)[0]!.queue! };
+  });
+  const held = heldQueues(named, queues);
+  return named.flatMap((r, i) => (r.start !== 'now' ? r : held[i] === undefined ? [] : { ...r, queue: held[i] }));
+}
+
 /** A queue added: one that starts now joins the queues in parallel at once; a later one waits as a planned queue. */
 export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & { queues: number; runs: QueueRun[] } {
   const queues = settings.queues ?? 1;
   if (run.start === 'now' && queues >= MAX_QUEUES)
     throw new QueueRunError('parallel', `At most ${MAX_QUEUES} queues run in parallel.`, { n: String(MAX_QUEUES) });
+  let runs = bindRuns(settings.runs ?? [], queues);
+  if (runs.length >= MAX_QUEUES) {
+    // B-479: the run set for the earliest time goes, never the run a queue holds now.
+    const oldest = runs.filter((r) => r.start !== 'now').sort((a, b) => Number(a.start) - Number(b.start))[0];
+    if (!oldest)
+      throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
+    runs = runs.filter((r) => r !== oldest);
+  }
   return {
     ...settings,
     queues: run.start === 'now' ? queues + 1 : queues,
-    runs: [...(settings.runs ?? []), run].slice(-MAX_QUEUES),
+    runs: [...runs, run.start === 'now' ? { ...run, queue: queues + 1 } : run],
   };
 }
 
@@ -391,17 +443,17 @@ export interface RunRow {
 }
 
 /**
- * F-181-T17: the Run block's rows: first the queues in parallel, which run now, the last of them the ones + Queue added
- * to start now (addRun counts them in); then each queue set for later, numbered after them as the river draws it.
+ * F-181-T17: the Run block's rows: first the queues in parallel, which run now, each with its own run if it has one
+ * (B-479: by the run's `queue`); then each queue set for later, numbered after them as the river draws it.
  */
 export function runRows(settings: RunSettings, now: number): RunRow[] {
   const queues = settings.queues ?? 1;
-  const added = (settings.runs ?? []).filter((r) => r.start === 'now').slice(-queues);
-  const first = queues - added.length;
+  const runs = settings.runs ?? [];
+  const held = heldQueues(runs, queues);
   return [
     {
       start: 'now',
-      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: i < first ? null : added[i - first]! })),
+      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: runs[held.indexOf(i + 1)] ?? null })),
     },
     ...laterRuns(settings, now).map((run, i) => ({
       start: run.start,

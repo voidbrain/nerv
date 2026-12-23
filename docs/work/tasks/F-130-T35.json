@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-130-T35",
+  "parent": "F-130",
+  "title": "The list the owner checks before the old dashboard goes: each function, where it is now, a picture",
+  "goal": "The owner can see that nothing of the old dashboard is lost",
+  "status": "planned",
+  "acceptance": [
+    "docs/acceptance/f130-old-dashboard-moved.md lists every function of /dashboard/ (each panel, header control, key and slash command, the Mac menu link, nerv launch, the installed old app), where it is now and a picture of it there, with invented data; what is dropped on purpose names the owner's decision",
+    "A function with no place yet is said as missing and gets its own step before F-130-T13"
+  ],
+  "dependsOn": [
+    "F-130-T07",
+    "F-130-T31",
+    "F-130-T32",
+    "F-130-T33",
+    "F-130-T34",
+    "F-130-T37",
+    "F-130-T38",
+    "F-130-T39",
+    "F-130-T40",
+    "F-130-T41",
+    "F-130-T42",
+    "F-130-T43",
+    "F-130-T44",
+    "F-130-T45"
+  ],
+  "resources": [
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "docs/work/records/F-130.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit",
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

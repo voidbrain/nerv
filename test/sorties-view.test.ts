@@ -11,6 +11,7 @@ import {
   matchesSearch,
   mergeSorties,
   planView,
+  spearText,
   sortiesEmpty,
   sortiesLine,
   type FeedSortieDetail,
@@ -129,4 +130,72 @@ test('F-130-T06: filters, search words and the empty lines read as on the old pa
     'No sortie matches “kite” in all history among the failed or stopped ones. Try another word, or press Esc in the box to clear it.',
   );
   assert.equal(sortiesEmpty(3, 'done', '', 'it'), 'Nessuna sortita tra quelle fatte adesso.');
+});
+
+test('F-130-T37: what a stopped sortie had already changed is named with its undo; what only read is not', () => {
+  const action = (id: string, tool: string, effect: string) => ({ id, tool, status: 'done', ballot: { effect } });
+  const detail = [action('a', 'reminders.list', 'read'), action('b', 'gmail.send', 'irreversible')];
+  const d = { id: 'x', title: 'Neutral', source: 'owner', status: 'open', detail } as unknown as FeedSortieDetail;
+  const happened = [
+    { actionId: 'a', tool: 'reminders.list', inverse: null },
+    { actionId: 'b', tool: 'gmail.send', inverse: null },
+  ];
+  assert.equal(
+    spearText(d, { revoked: 1, stoodDown: 2, happened }, 'en'),
+    'Stopped: 1 grant revoked, 2 cards stood down. Already done: gmail.send (no undo).',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 0, happened: happened.slice(0, 1) }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. Nothing had been changed yet.',
+  );
+  assert.equal(
+    spearText(d, { revoked: 0, stoodDown: 1, happened: [] }, 'it'),
+    'Fermata: 0 permessi revocati, 1 scheda ritirata. Niente era ancora cambiato.',
+  );
+});
+test('F-130-T37: a stop says what ended before it, what still runs or failed, and what another base may still do', () => {
+  const action = (id: string, status: string, tool = 'reminders.add') => ({
+    id,
+    tool,
+    status,
+    ballot: { effect: 'write-local' },
+  });
+  const detail = [
+    action('a', 'done'),
+    action('b', 'proposed', 'browser.click'),
+    action('c', 'failed', 'gmail.send'),
+    action('d', 'done', 'kaji.run'),
+  ];
+  const d = { id: 'abcd-1', title: 'Neutral', source: 'owner', status: 'open', detail } as unknown as FeedSortieDetail;
+  const all = [
+    { actionId: 'a', tool: 'reminders.add', inverse: 'reminders.cancel' },
+    { actionId: 'b', tool: 'browser.click', inverse: null },
+    { actionId: 'c', tool: 'gmail.send', inverse: null },
+    { actionId: 'd', tool: 'kaji.run', inverse: null },
+  ];
+  const none = { revoked: 0, stoodDown: 0 };
+  assert.equal(
+    spearText(d, { ...none, ended: 'done', happened: [] }, 'en'),
+    'S-ABCD had already ended. Nothing was stopped or changed.',
+  );
+  assert.equal(
+    spearText(d, { ...none, ended: 'failed', happened: [] }, 'it'),
+    'S-ABCD era già finita. Niente è stato fermato o cambiato.',
+  );
+  assert.equal(
+    spearText(d, { ended: 'failed', revoked: 0, stoodDown: 1, happened: [], remotePending: 1 }, 'en'),
+    'S-ABCD had already ended. What it had left was withdrawn: 0 grants revoked, 1 card stood down. 1 request for another base is being cancelled; it may still happen there.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(0, 3) }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. Already done: reminders.add (undo: reminders.cancel). Still running, it may finish: browser.click. Failed, it may have changed something: gmail.send.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(3), remotePending: 1 }, 'en'),
+    'Stopped: 0 grants revoked, 0 cards stood down. 1 request for another base is being cancelled; it may still happen there.',
+  );
+  assert.equal(
+    spearText(d, { ...none, happened: all.slice(3), remotePending: 2 }, 'it'),
+    'Fermata: 0 permessi revocati, 0 schede ritirate. 2 richieste per un’altra base sono in annullamento; possono ancora avvenire lì.',
+  );
 });

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
+import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
 
@@ -350,6 +351,55 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(rec.env.NERV_SECRET, undefined);
     },
   );
+
+  it(
+    'B-582: a claude job stopped by its own limit says so, with the tokens and cost it used',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      // As claude 2.1 ends such a run (a real run, 2026-12-23): exit 1, no result text, its counts in modelUsage only.
+      const fake = fakeAgent(
+        JSON.stringify({
+          type: 'result',
+          subtype: 'error_max_budget_usd',
+          is_error: true,
+          session_id: 's',
+          total_cost_usd: 3.0142,
+          usage: {
+            input_tokens: 0,
+            output_tokens: 0,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+          },
+          modelUsage: {
+            'claude-invented': {
+              inputTokens: 2,
+              outputTokens: 74,
+              cacheReadInputTokens: 12282,
+              cacheCreationInputTokens: 8071,
+            },
+          },
+          errors: ['Reached maximum budget ($3)'],
+        }),
+        { exit: 1 },
+      );
+      const out = await createAgentRunner('claude', { bin: fake.bin, maxBudgetUsd: 3, timeoutMs: 10000 })(
+        fake.work,
+        'p',
+        new AbortController().signal,
+      );
+      assert.equal(out.reachedLimit, true);
+      assert.equal(out.testPassed, false);
+      assert.equal(out.testSummary, 'Stopped: it reached its limit of $3.00 (used $3.01).');
+      assert.equal(out.tokens, 20429);
+      assert.equal(out.costUsd, 3.0142);
+      assert.equal(out.usage?.[0]?.outputTokens, 74);
+    },
+  );
+
+  it('B-582: one limit per job for every claude job: apiCredit.jobUsd, or 3 dollars when none is set', () => {
+    assert.equal(claudeJobLimitUsd({ jobUsd: 4, dayUsd: 50 }), 4);
+    assert.equal(claudeJobLimitUsd(undefined), 3);
+  });
 
   it(
     'reports a non-zero exit as not passed with the output tail',

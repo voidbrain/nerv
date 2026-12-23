@@ -107,6 +107,48 @@ export interface Config {
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
+/** Every setting by name; the type keeps the list complete. */
+const SETTINGS: Record<keyof Config, true> = {
+  port: true,
+  language: true,
+  timeZone: true,
+  nativePort: true,
+  models: true,
+  telegram: true,
+  brief: true,
+  notices: true,
+  instrumentality: true,
+  base: true,
+  push: true,
+  kaji: true,
+  codingRepos: true,
+  codingPackages: true,
+  codingContextWindows: true,
+  apiCredit: true,
+  pilots: true,
+  tools: true,
+  watch: true,
+  updatePolicy: true,
+  health: true,
+  seats: true,
+  operator: true,
+  eva: true,
+  backup: true,
+  prints: true,
+  personas: true,
+  packs: true,
+  browser: true,
+  appWorkflow: true,
+  solution: true,
+  phone: true,
+  channelFreshSeconds: true,
+  alerts: true,
+  quickCommands: true,
+  queueOpenPrLimit: true,
+  queueWaitingChecksLimit: true,
+  queueRunner: true,
+};
+export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
   id: string;
@@ -585,6 +627,13 @@ function validGrant(g: unknown): g is ApiCreditGrant {
 }
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
+
+/**
+ * B-582 (owner 2026-12-23): one limit per job for every claude job, the API-credit job cap; on a subscription it is the
+ * list price of what the job used, not money paid. 3 dollars when none is set: past jobs used up to about 2 (an
+ * API-credit job then keeps DEFAULT_API_CREDIT_CAPS).
+ */
+export const claudeJobLimitUsd = (caps: ApiCreditCaps | undefined): number => caps?.jobUsd ?? 3;
 
 /** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
 export function validateApiCredit(value: unknown): ApiCreditCaps {

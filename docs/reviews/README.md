@@ -114,7 +114,7 @@ Current decisions stay in their owning folder until an explicit superseding deci
 |---|---|---|
 | [Brainstorm input hashes](../audits/2026-11-06-brainstorm-inputs.json) | 2026-11-06 inventory for the dated retirement review | Preserve historical bytes; a changed source needs a new inventory |
 | [Retired-source manifest](../../remove/manifest.json) | 2026-11-08 byte-preserving move ledger | Validate before later relocation/deletion |
-| [Maintenance receipt](../agents/maintenance-review.json) | Read its `reviewed` field and input hashes; reviewed evidence, not a product audit | Changed governing inputs or configured seven-day review age |
+| Maintenance receipts: [the first](../agents/maintenance-review.json) and, since Harness 14.15.0, one file each in `docs/agents/maintenance-reviews/` | The newest `reviewed` date counts; read its input hashes; reviewed evidence, not a product audit | Changed governing inputs or configured seven-day review age |
 | [Coverage evidence](../agents/coverage.md) and [baseline](../agents/coverage.json) | Scope/date are recorded by their source; this reorganization does not refresh coverage | Purposeful coverage change/audit; not every documentation PR |
 | [Model profiles](../agents/model-profiles.json) | Gemma candidate; no qualifying evaluation date | Exact configuration and bounded capability evidence before qualification |
 

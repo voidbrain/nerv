@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
@@ -21,7 +22,8 @@ export interface LandingTrainView {
   /** The PRs it carries, from its branch name. */
   members: number[];
   checks: LandingChecks;
-  failed: { name: string; url: string }[];
+  /** Its failed checks; F-238-T12: with the first failed test, when the job's log names one. */
+  failed: { name: string; url: string; test?: string }[];
   landed: boolean;
   mergedAt: string | null;
   /** When the train's PR was opened, the time it started landing. */
@@ -121,6 +123,49 @@ export function trainJobs(
   }
   const reruns = Object.values(attempts).reduce((n, a) => n + Math.max(0, a - 1), 0);
   return { jobs, reruns };
+}
+
+/** The longest test name kept: with its check's name it fits the two lines of the River's tip. */
+const TEST_NAME = 60;
+/** How much of a log line is read: the patterns below take seconds on a line made of 100,000 spaces. */
+const LOG_LINE = 1000;
+
+/** A long line's start, up to a space, and to a quote still open (a quoted secret may have spaces): no piece of a secret. */
+function lineStart(line: string): string {
+  if (line.length <= LOG_LINE) return line;
+  const start = line.slice(0, line.slice(0, LOG_LINE).search(/\s\S*$/) + 1);
+  return start.split('"').length % 2 ? start : start.slice(0, start.lastIndexOf('"'));
+}
+
+/**
+ * F-238-T12: the first failed test a job's log names (`gh run view --job N --log-failed`: job, step, time, line), as one
+ * short plain line with its secrets hidden: under node's "failing tests:", a quiet report's "✖ name (file:line)", or a
+ * TAP report's "not ok 3 - name". Null when it names none.
+ */
+export function failedTest(log: string): string | null {
+  const lines = log
+    .split('\n')
+    .map((l) => l.replace(/^[^\t]*\t[^\t]*\t\S+ /, '').replace(/\u001b\[[\d;]*m/g, ''))
+    .map(lineStart);
+  const from = lines.findIndex((l) => /^✖ failing tests:/.test(l)) + 1;
+  for (const line of lines.slice(from)) {
+    const name = from
+      ? /^\s*✖ (.+?)(?: \([\d.]+ms\))?\s*$/.exec(line)?.[1]
+      : (/^\s*✖ (.+) \([^()]+:\d+\)\s*$/.exec(line)?.[1] ??
+        /^\s*not ok \d+ - (?!.* # (?:TODO|SKIP)\b)(.+?)\s*$/i.exec(line)?.[1]);
+    if (!name) continue;
+    // Twice: a hidden character inside a secret keeps the first from seeing it.
+    const said = redactOutput(
+      redactOutput(name)
+        .replace(/\p{Cf}/gu, '')
+        .replace(/</g, '‹')
+        .replace(/>/g, '›')
+        .replace(/[\p{Cc}\s]+/gu, ' ')
+        .trim(),
+    );
+    return said.length > TEST_NAME ? `${said.slice(0, TEST_NAME - 1).trimEnd()}…` : said || null;
+  }
+  return null;
 }
 
 /** B-368-T02: the PRs a running lander holds, and since when. */
@@ -242,6 +287,8 @@ export class LandingZoneReader {
   private ownSeen = '';
   /** F-238-T05: the PRs read on their own, by repo#number: a row, or null for a read that failed. */
   private readonly viewed = new Map<string, { at: number; row: Record<string, unknown> | null }>();
+  /** F-238-T12: the failed test of each open train's failed job, by the job's link: null when its log names none. */
+  private readonly tests = new Map<string, string | null>();
   private readonly run: (args: string[]) => string | Promise<string>;
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
@@ -324,7 +371,16 @@ export class LandingZoneReader {
           ),
         );
         const trains = landingTrains(repo, list, now, held.get(repo)).map((t) =>
-          t.number === null ? t : { ...t, ...trainJobs(rows.get(t.number), runs[t.number] ?? {}) },
+          t.number === null
+            ? t
+            : {
+                ...t,
+                ...trainJobs(rows.get(t.number), runs[t.number] ?? {}),
+                failed: t.failed.map((f) => ({
+                  ...f,
+                  ...(this.tests.get(f.url) ? { test: this.tests.get(f.url)! } : {}),
+                })),
+              },
         );
         // F-191-T13: NERV's own landings no train or lander carries yet, as one NERV landing of the repository.
         const carried = new Set(trains.filter((t) => !t.landed).flatMap((t) => t.members));
@@ -351,6 +407,18 @@ export class LandingZoneReader {
     }
   }
 
+  /** F-238-T12: a job's log never changes: it is read once; one that cannot be read is asked again with the lists. */
+  private async readTest(repo: string, url: string): Promise<void> {
+    const job = /\/job\/(\d+)/.exec(url)?.[1];
+    if (!job || this.tests.has(url)) return;
+    try {
+      const log = await this.run(['run', 'view', '--repo', `voidbrain/${repo}`, '--job', job, '--log-failed']);
+      this.tests.set(url, failedTest(log));
+    } catch {
+      /* the check's name stays alone */
+    }
+  }
+
   private async readLists(repos: PrRepos, now: number) {
     let solution: readonly string[];
     try {
@@ -363,6 +431,7 @@ export class LandingZoneReader {
       });
     }
     const lists: RepoList[] = [];
+    const jobs = new Set<string>();
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
         const out = await this.readPrs([
@@ -380,6 +449,8 @@ export class LandingZoneReader {
         const runs: RepoList[2] = {};
         for (const t of landingTrains(repo, list, now)) {
           if (t.landed || t.number === null) continue;
+          for (const f of t.failed) jobs.add(f.url);
+          await Promise.all(t.failed.map((f) => this.readTest(repo, f.url)));
           try {
             const answer: unknown = JSON.parse(
               await this.run([
@@ -411,6 +482,7 @@ export class LandingZoneReader {
         return this.keep(now, { state: 'failed', reason: `gh failed for ${repo}: ${first.slice(0, 200)}` });
       }
     }
+    for (const url of this.tests.keys()) if (!jobs.has(url)) this.tests.delete(url);
     return this.keep(now, { state: 'ready', lists });
   }
 
