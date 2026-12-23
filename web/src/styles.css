@@ -32,6 +32,7 @@ bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-b
 /* B-588: the lines above every page (app.ts): Bricks' alert, button and spinner on the page's tokens, on the page's edge. */
 nerv-update-banner,nerv-base-offer,nerv-service-waiting{display:block;--bx-alert-fg:var(--text);--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel);--bx-info:var(--info);--bx-ok:var(--ok);--bx-warn:var(--warn);--bx-danger:var(--danger)}
 :is(nerv-update-banner,nerv-base-offer,nerv-service-waiting)>bx-alert{margin:var(--bx-space-4) var(--bx-space-4) 0}
+:is(nerv-update-banner,nerv-base-offer,nerv-service-waiting) p{color:var(--text)}
 /* F-207-T01: bx-copy-block (the text to paste) in the workspace's colours. */
 bx-copy-block{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-sunken:var(--bg)}
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
