@@ -340,6 +340,29 @@ test('F-265-T05: Open and Stop, from the tap to the app and back', { ...posix, t
   });
 });
 
+test('F-265-T05: two taps on Open before the page is drawn again start the app once', { timeout: 120000 }, async (t) => {
+  /** @type {string[]} */
+  const asked = [];
+  const service = await nerv(t, async (req, url) => {
+    if (req.method === 'POST') asked.push(url.pathname);
+    return { status: 200, body: { mac: true, apps: drawnApps() } };
+  });
+  await browser(async ({ page, evaluate, until, errors }) => {
+    await service.open(page);
+    const openIt = button('chalk', 'open');
+    await until(`!!${openIt} && !${openIt}.disabled`, 30000);
+    await evaluate(`(() => {
+      window.opened = [];
+      window.open = (url) => void window.opened.push(url);
+    })()`);
+    await evaluate(`(() => { const b = ${openIt}; b.click(); b.click(); })()`);
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(await evaluate('window.opened.length'), 1, 'one waiting tab');
+    assert.deepEqual(asked, ['/api/apps/chalk/start']);
+    assert.deepEqual(errors, []);
+  });
+});
+
 test('F-265-T07: a Stop on its way holds back a second tap on the same app only', { timeout: 120000 }, async (t) => {
   /** @type {string[]} */
   const asked = [];
