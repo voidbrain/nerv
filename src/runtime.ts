@@ -5,6 +5,7 @@ import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
@@ -1988,6 +1989,16 @@ export class Runtime implements StoreApi {
   codingJobView(jobId: string): CodingJobView | undefined {
     const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. */
+  compare() {
+    return compareApi(
+      () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+      async (title) => {
+        const sortieId = await this.nervous.call('sorties.open', { title });
+        return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+      },
+    );
   }
   async codingJobChanges(jobId: string) {
     const job = this.codingJob(jobId);

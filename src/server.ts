@@ -36,6 +36,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { handleCompareRoute } from './version-compare-routes.ts';
 import { codingRunsQuery } from './coding-job-history.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { validCodingJobId } from './coding-job-view.ts';
@@ -1685,6 +1686,8 @@ export function makeServer(
             reply(200, { ...view, ...(job ? { actions } : {}) });
           } else reply(404, { error: 'No such coding job.' });
         }
+      } else if (await handleCompareRoute(store.compare?.(), req, url, reply)) {
+        // F-174-T32: answered there.
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
       } else if (req.method === 'GET' && path === '/api/host-usage') {
