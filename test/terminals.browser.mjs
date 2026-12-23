@@ -152,6 +152,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
         await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
         assert.equal(answers(), 1, 'the question in the replay is not answered again');
+
+        // A job's page has no terminals; back on the list they are there, with their last output.
+        const goTo = (address) =>
+          evaluate(`history.pushState(null, '', '${address}'); dispatchEvent(new PopStateEvent('popstate'))`);
+        await goTo('/coding/jobs/job-1');
+        await until(`!!document.querySelector('nerv-job-page')`, 10000);
+        assert.equal(await evaluate(`!!document.querySelector('nerv-terminals-panel')`), false);
+        await goTo('/coding');
+        await until(`document.querySelectorAll('[data-testid="tm-list"] li').length === 1`, 10000);
+        await evaluate(`document.querySelector('[data-testid="tm-list"] li button').click()`);
+        await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
+        assert.equal(asked.filter((m) => m.type === 'close').length, 0, 'leaving the list closes no terminal');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,

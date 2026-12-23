@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-585-T01",
+  "parent": "B-585",
+  "title": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
+  "goal": "Failing test: a change inside NERV after outside text asks the owner, in the same request and in the next message",
+  "status": "implemented",
+  "acceptance": [
+    "While outside text is in the request or the carried context, every change inside NERV waits for the owner's card, which shows what changes and the source; reads, answers and the owner's own requests without outside text run as before.",
+    "2026-12-23, test/outside-text-writes.test.ts: on the code before the change 5 cases fail and the two that must not ask pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/outside-text-writes.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2522,
+      "train": 2558,
+      "commit": "061515d22766b8dd85924b64cc7834e693d5fea5"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2522,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

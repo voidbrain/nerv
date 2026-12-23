@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\"; docs/decisions/coding-remote-hosts.md section 3: the terminal host runs ssh -tt with the alias, BatchMode, a 10 s connect timeout and keep-alives, ForwardAgent no and never StrictHostKeyChecking=no; an unknown host key stops with the fingerprint shown. The same sign-in, one-time ticket, terminal.open record and limit of 8 as a local terminal",
-    "A failing test first, with a stand-in ssh program; the window header shows the label, a lock mark and connecting, open or ended; a dropped link ends the window and offers Reopen, and nothing reconnects by itself"
+    "A failing test first, with a stand-in ssh program; the window header shows the label, a lock mark and connecting, open or ended; a dropped link ends the window and offers Reopen, and nothing reconnects by itself",
+    "2026-12-23, the idea is named \"switch between computers\" (F-174-T24; owner on borrowing it from OpenHands: \"Worth borrowing yes\"). This step gives it its terminal part: on the Coding page a new terminal opens on this Mac or on a saved computer without leaving the page, and the header of every window says which computer it runs on"
   ],
   "dependsOn": [
     "F-174-T02",
@@ -34,7 +35,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2561,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

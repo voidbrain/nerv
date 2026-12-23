@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-216-T16",
+  "parent": "F-216",
+  "title": "A failed claude job's own words stay beside a long stderr",
+  "goal": "The job's end says why it failed, however much was printed to stderr",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-22, from the third review of F-216-T02: of a failed run without a result the last 600 characters are kept, its words first and stderr after them, so a long stderr pushes \"Invalid API key\" out",
+    "2026-12-22, implemented: each part is cut on its own, to 300 characters. A test in test/job-actions-stream.test.ts, committed failing first, passes after it"
+  ],
+  "dependsOn": [
+    "F-216-T02"
+  ],
+  "resources": [
+    "src/coding-agents.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2514,
+      "train": 2558,
+      "commit": "2aedfc3c0ecfa1d0656e365e7ab7091a0e58861a"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2514,
+      "note": "recorded"
+    }
+  ]
+}

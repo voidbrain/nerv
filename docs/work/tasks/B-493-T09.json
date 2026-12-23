@@ -12,7 +12,8 @@
   ],
   "dependsOn": [
     "B-493-T05",
-    "B-493-T06"
+    "B-493-T06",
+    "F-232-T03"
   ],
   "resources": [
     "AGENTS.md"
