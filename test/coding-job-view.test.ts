@@ -148,6 +148,16 @@ describe('F-090-T11 coding job view data', () => {
     }
   });
 
+  // F-216-T04: the page shows each file's own texts, so a value past the diff's cut is hidden there too.
+  it('counts the hidden values of the whole diff, also past the length that is sent', () => {
+    const view = viewOf(
+      { 'a.txt': '1\n' },
+      { 'a.txt': 'line\n'.repeat(110_000), 'z.txt': 'ghp_inventedINVENTED0123456789ABCD\n' },
+    );
+    assert.match(view.diff, /\[diff truncated\]/);
+    assert.equal(view.hidden, 1);
+  });
+
   // B-565, review: the owner approves the diff the page shows, so what is hidden never takes other lines with it.
   /** A job whose files change from `before` to `after`, as the page sees it. */
   function viewOf(
