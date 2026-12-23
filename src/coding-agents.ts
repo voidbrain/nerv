@@ -22,6 +22,10 @@ export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
   (CODING_AGENTS as readonly string[]).includes(name);
 
+/** A local model's name as opencode takes it (e.g. `name:tag`). An Ollama `-cloud` tag runs remotely, where nothing meters it. */
+export const isLocalModel = (name: string): boolean =>
+  /^[a-z0-9][a-z0-9._:/-]{0,59}$/i.test(name) && !/cloud/i.test(name);
+
 export interface AgentCommandInput {
   prompt: string;
   worktree: string;

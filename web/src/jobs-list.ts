@@ -217,8 +217,10 @@ export class JobsList {
   private readonly now = signal(new Date());
   private readonly icons = signal<ReadonlyMap<string, string>>(new Map());
   private readonly asked = new Set<string>();
-  /** The list that is shown: an answer for another one is dropped. */
+  /** The list that is asked for: an answer for another one is dropped. */
   private list = 0;
+  /** The list that `runs` belongs to: it stays the one before while the new one cannot be read. */
+  private shown = 0;
   private typing: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly counts = computed(() => {
@@ -327,7 +329,7 @@ export class JobsList {
       untracked(() => {
         this.filter.set(filter);
         this.list++;
-        void this.read(true);
+        void this.read();
       });
     });
     const timer = setInterval(() => void this.read(), EVERY_MS);
@@ -358,8 +360,8 @@ export class JobsList {
     void this.router.navigate(['/coding/jobs', jobId]);
   }
 
-  /** The first page: again every few seconds, above the older pages that are there; `anew` for another list. */
-  private async read(anew = false): Promise<void> {
+  /** The first page: again every few seconds, above the older pages that are there, unless those are of another list. */
+  private async read(): Promise<void> {
     const list = this.list;
     const now = new Date();
     try {
@@ -373,7 +375,8 @@ export class JobsList {
         }));
       }
       if (list !== this.list) return;
-      const runs = anew ? page.runs : mergeRuns(this.runs(), page);
+      const runs = this.shown === list ? mergeRuns(this.runs(), page) : page.runs;
+      this.shown = list;
       if (runs.length === page.runs.length) this.next.set(page.next);
       this.runs.set(runs);
       this.of.set(page.of);
@@ -388,6 +391,7 @@ export class JobsList {
 
   protected async older(): Promise<void> {
     const list = this.list;
+    if (this.shown !== list) return this.read();
     const before = this.next();
     try {
       const page = await this.page(jobsQuery(jobsFilter(this.address()), new Date(), before));

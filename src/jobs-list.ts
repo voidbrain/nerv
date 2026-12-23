@@ -112,11 +112,14 @@ const ALLOWED: Partial<Record<keyof JobsFilter, readonly string[]>> = {
   period: PERIODS,
 };
 
+/** As long as `codingRunsQuery` takes a value. */
+const LONGEST = 200;
+
 /** The filters an address (or the bar) holds; a value the list does not know is left out. */
 export function jobsFilter(from: Readonly<Record<string, string | undefined>>): JobsFilter {
   const filter = { ...NO_FILTER };
   for (const key of KEYS) {
-    const value = from[key];
+    const value = from[key]?.slice(0, LONGEST);
     if (value && (ALLOWED[key]?.includes(value) ?? true)) filter[key] = value;
   }
   return filter;

@@ -240,7 +240,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     // The service as the test needs it for a moment: one that cannot read its jobs.
     let refuse = false;
     const runs = store.codingRuns;
-    store.codingRuns = async (query) => {
+    store.codingRuns = (query) => {
       if (refuse) throw new Error('invented');
       return runs.call(store, query);
     };

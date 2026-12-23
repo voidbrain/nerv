@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
+import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
   jobBranchWork,
@@ -311,7 +311,8 @@ export class CodingJobs {
 
   start(input: CodingJobStart, sortieId: string): { jobId: string; repoId: string; agent: string; state: 'running' } {
     if (!isCodingAgent(input.agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
-    if (input.agent === 'opencode' && !input.model) throw new Error('An opencode job needs a local model.');
+    if (input.agent === 'opencode' && !isLocalModel(input.model ?? ''))
+      throw new Error('An opencode job needs a local model name.');
     // F-213-T02: an API-credit job names its model (Sonnet unless the owner picks Haiku), so the job view shows it.
     if (input.agent === 'claude-sdk') {
       input = { ...input, model: input.model ?? SDK_MODELS[0] };

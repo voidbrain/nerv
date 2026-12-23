@@ -41,7 +41,8 @@ const WORDS = {
     soFar: (time: string) => `${time} so far`,
     files: (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`,
     took: (time: string) => `took ${time}`,
-    subscription: 'Claude subscription',
+    subscription: (agent: string) => `${agent} subscription`,
+    local: 'local model',
     credit: 'API credit',
     tokens: (n: number) => (n === 1 ? 'token' : 'tokens'),
   },
@@ -53,7 +54,8 @@ const WORDS = {
     soFar: (time: string) => `${time} finora`,
     files: (n: number) => (n ? `${n} file` : 'nessun file'),
     took: (time: string) => `durato ${time}`,
-    subscription: 'abbonamento Claude',
+    subscription: (agent: string) => `abbonamento ${agent}`,
+    local: 'modello locale',
     credit: 'credito API',
     tokens: () => 'token',
   },
@@ -183,12 +185,18 @@ export function jobLines(
   const used = job.spend?.tokens || job.tokensSoFar;
   const count = used ? tokenCount(used, language) : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
-  const api = job.billing === 'api-credit';
+  const paid = job.external ? undefined : paidBy(job);
+  const account =
+    paid === 'subscription'
+      ? words.subscription(job.agent === 'codex' ? 'Codex' : 'Claude')
+      : paid === 'local'
+        ? words.local
+        : '';
   return {
     who: [job.agent, job.model, began, lasted].filter(Boolean).join(' · '),
-    cost: (api
+    cost: (paid === 'credit'
       ? [job.spend ? `$${job.spend.costUsd.toFixed(2)}` : '', tokens, words.credit]
-      : [job.agent === 'claude' && !job.external ? words.subscription : '', tokens]
+      : [account, tokens]
     )
       .filter(Boolean)
       .join(' · '),
@@ -196,8 +204,9 @@ export function jobLines(
 }
 
 /**
- * How a run is paid. NERV hands an agent no key (`scrubAgentEnv`), so claude and codex work on the account they are
- * signed in with, and it starts opencode only on a model of this computer; undefined for an agent it does not know.
+ * How a run is paid. NERV hands claude and codex no key (`scrubAgentEnv`), so they work on the account they are signed
+ * in with: "subscription" assumes that this account is one, which NERV cannot see. It starts opencode only on a local
+ * model's name (`isLocalModel`); undefined for an agent it does not know.
  */
 export function paidBy(run: { agent: string; billing?: string }): 'credit' | 'subscription' | 'local' | undefined {
   if (run.billing === 'api-credit') return 'credit';
