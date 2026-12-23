@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 10 | 93 | 102 |
+| **This week** | 18 | 10 | 94 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 133 | 161 |
+| **Open** | 133 | 162 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1176 h agent + 30 h owner across 793 open steps of 133 features and 160 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1178 h agent + 30 h owner across 794 open steps of 133 features and 161 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2047,6 +2047,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="b-599"></a>[🐞 B-599](#top)
+
+**A double press approves two cards**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-599-T01 — Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On /full a second press 300 to 450 ms after Approve once also approves the next card: the buttons are free again before the new list is there, and the next card then stands under the pointer. The old dashboard has no lock at all and gives the first card's button to the next card. The keys a and r reach the next card the same way. |
+| **Reproduce** | Three cards on /full or on /dashboard/; press Approve once on the first and press the same spot again 301 or 451 ms later: two cards are approved. |
+| **Check** | test/double-press-*.browser.mjs: one card is decided by two presses 162, 200, 301 and 451 ms apart, by quick taps, by Reject and a second press, by the keys pressed quickly or held, and with a slow refresh; after a failed refresh the buttons come back. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-599-t01"></a>B-599-T01 — Lock a decision until the refreshed list is drawn, and let a card that has just moved take no press | — | 0 h | 2 h | Implemented; verification pending | old-dashboard-migration | [PR #2545](https://github.com/voidbrain/nerv/pull/2545) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-599.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-599-T01: [PR #2545](https://github.com/voidbrain/nerv/pull/2545) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
 
 </details>
 
