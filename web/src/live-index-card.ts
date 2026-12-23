@@ -1548,7 +1548,9 @@ export class LiveIndexCard implements OnInit {
       this.runningSteps.set([...runningStepIds(r.jobs)]);
       this.codingJobs.set(r.jobs);
       this.forecastStore.jobs.set(r.jobs);
+      this.forecastStore.jobsRead.set(true);
     } catch {
+      this.forecastStore.jobsRead.set(false);
       /* No job list: nothing shows In progress. */
     }
   }
