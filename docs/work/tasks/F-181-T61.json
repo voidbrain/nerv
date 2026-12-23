@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-181-T61",
+  "parent": "F-181",
+  "title": "Decide: accept the River's first screen as it is, or make the heads above it smaller",
+  "goal": "The owner says whether F-181-T56 closes with today's first screen or goes on with smaller heads",
+  "status": "planned",
+  "acceptance": [
+    "The options and the measurements are in docs/design/river-v2.md, \"Decision: the first screen\". Answer in chat: \"first screen ok\", or \"smaller heads\"",
+    "The answer and its date go here; F-181-T56 then closes, or gets the heads as its work"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/river-v2.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23: one answer. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2550,
+      "note": "recorded"
+    }
+  ],
+  "ownerLink": "docs/design/river-v2.md#first-screen-decision"
+}
