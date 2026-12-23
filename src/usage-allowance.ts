@@ -22,6 +22,8 @@ export interface AllowanceSnapshot {
   provider: string;
   observedAt: string;
   buckets: AllowanceBucket[];
+  /** B-439-T09: windows the provider named without the share used: any of them may be used up. */
+  unknown?: Omit<AllowanceBucket, 'usedPercent'>[];
 }
 export type UsageTone = 'ok' | 'warn' | 'danger';
 export interface UsageWindow {
@@ -38,6 +40,8 @@ export interface UsageWindow {
   /** B-439-T01: the reading is older than its window or past its reset: unknown, not a current percentage. */
   stale: boolean;
 }
+/** B-439-T09: a window whose share the provider did not give, until its reset. */
+export type UnknownWindow = Pick<UsageWindow, 'bucket' | 'letter' | 'windowMinutes' | 'resetsAt'>;
 export interface UsageProvider {
   provider: string;
   observedAt: string;
@@ -50,7 +54,9 @@ export interface UsageProvider {
   silent?: string;
   windows: UsageWindow[];
   /** B-439-T09: Antigravity's Claude and GPT windows, told beside the rings, which are Gemini's. */
-  others?: UsageWindow[];
+  others?: { windows: UsageWindow[]; unknown: UnknownWindow[] };
+  /** B-439-T09: the windows named without a share. */
+  unknown?: UnknownWindow[];
 }
 
 /** B-439-T06: the command that writes each provider's readings (docs/agents/work-usage-sources.md). */
@@ -197,24 +203,32 @@ export function readSnapshot(value: unknown): AllowanceSnapshot | null {
   >;
   if (!v || typeof v !== 'object') return null;
   if (v.version !== 1 || typeof v.provider !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(v.provider)) return null;
-  if (!isStamp(v.observedAt) || !Array.isArray(v.buckets) || !v.buckets.length) return null;
-  const buckets: AllowanceBucket[] = [];
-  for (const b of v.buckets as unknown[]) {
+  if (!isStamp(v.observedAt) || !Array.isArray(v.buckets)) return null;
+  const nameless = v.unknown ?? [];
+  if (!Array.isArray(nameless) || !(v.buckets.length + nameless.length)) return null;
+  const windowOf = (b: unknown) => {
     const x = (b ?? {}) as Record<string, unknown>;
-    const used = x.usedPercent;
     const minutes = x.windowMinutes;
     if (typeof x.bucket !== 'string' || !x.bucket || x.bucket.length > 64) return null;
-    if (typeof used !== 'number' || !Number.isFinite(used) || used < 0 || used > 100) return null;
     if (minutes !== null && (!Number.isSafeInteger(minutes) || (minutes as number) <= 0)) return null;
     if (x.resetsAt !== null && !isStamp(x.resetsAt)) return null;
-    buckets.push({
-      bucket: x.bucket,
-      usedPercent: used,
-      windowMinutes: minutes as number | null,
-      resetsAt: x.resetsAt as string | null,
-    });
+    return { bucket: x.bucket, windowMinutes: minutes as number | null, resetsAt: x.resetsAt };
+  };
+  const buckets: AllowanceBucket[] = [];
+  for (const b of v.buckets as unknown[]) {
+    const window = windowOf(b);
+    const used = (b as Record<string, unknown> | null)?.usedPercent;
+    if (!window || typeof used !== 'number' || !Number.isFinite(used) || used < 0 || used > 100) return null;
+    buckets.push({ ...window, usedPercent: used });
   }
-  return { provider: v.provider, observedAt: v.observedAt, buckets };
+  const unknown = nameless.map(windowOf);
+  if (unknown.some((w) => !w)) return null;
+  return {
+    provider: v.provider,
+    observedAt: v.observedAt,
+    buckets,
+    ...(unknown.length ? { unknown: unknown.map((w) => w!) } : {}),
+  };
 }
 
 /** The newest snapshot per provider in the store's `allowances` folder; unreadable files are skipped. */
@@ -235,7 +249,7 @@ export function readAllowances(store: string): AllowanceSnapshot[] {
   return [...newest.values()].sort((a, b) => a.provider.localeCompare(b.provider));
 }
 
-const letterOf = (b: AllowanceBucket): string => {
+const letterOf = (b: Pick<AllowanceBucket, 'bucket' | 'windowMinutes'>): string => {
   if (b.windowMinutes === 300) return 'S';
   if (b.windowMinutes === 10080) return 'W';
   if (b.windowMinutes !== null && b.windowMinutes >= 40320 && b.windowMinutes <= 44640) return 'M';
@@ -243,7 +257,7 @@ const letterOf = (b: AllowanceBucket): string => {
 };
 
 /** B-439-T01, B-439-T07: a reading older than its window, or past its reset, belongs to a window that is over. */
-export function isStaleBucket(b: AllowanceBucket, observedAt: string, now: number): boolean {
+export function isStaleBucket(b: Omit<AllowanceBucket, 'usedPercent'>, observedAt: string, now: number): boolean {
   const ageMinutes = Math.max(0, Math.floor((now - Date.parse(observedAt)) / 60000));
   return (
     (b.windowMinutes !== null && ageMinutes > b.windowMinutes) || (b.resetsAt !== null && Date.parse(b.resetsAt) <= now)
@@ -270,6 +284,12 @@ function usageWindow(b: AllowanceBucket, observedAt: string, now: number): Usage
     stale,
   };
 }
+
+/** The windows of a reading whose share is not known, while they last. */
+const unknownWindows = (s: AllowanceSnapshot, now: number): UnknownWindow[] =>
+  (s.unknown ?? [])
+    .filter((b) => !isStaleBucket(b, s.observedAt, now))
+    .map((b) => ({ bucket: b.bucket, letter: letterOf(b), windowMinutes: b.windowMinutes, resetsAt: b.resetsAt }));
 
 /** What the header shows at `now` (ms). */
 export function usageView(
@@ -311,16 +331,23 @@ export function usageView(
               .sort((a, b) => Number(b.bucket.startsWith('default:')) - Number(a.bucket.startsWith('default:')))
               .filter((b) => b.windowMinutes === null || (!seen.has(b.windowMinutes) && !!seen.add(b.windowMinutes)));
       const windows = buckets.map((b) => usageWindow(b, s.observedAt, now));
+      const unknown = unknownWindows(s, now);
       return {
         provider: s.provider,
         observedAt: s.observedAt,
         ageMinutes,
-        stale: windows.length > 0 && windows.every((w) => w.stale),
+        stale: windows.length + (s.unknown?.length ?? 0) > 0 && !unknown.length && windows.every((w) => w.stale),
         ...(hit && s.provider === 'codex' ? { limitHit: hit } : {}),
         ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
+        ...(unknown.length ? { unknown } : {}),
         ...(others && s.provider === 'antigravity'
-          ? { others: others.buckets.map((b) => usageWindow(b, others.observedAt, now)) }
+          ? {
+              others: {
+                windows: others.buckets.map((b) => usageWindow(b, others.observedAt, now)),
+                unknown: unknownWindows(others, now),
+              },
+            }
           : {}),
       };
     }),

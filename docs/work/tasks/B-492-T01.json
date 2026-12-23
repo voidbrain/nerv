@@ -7,7 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "agy's quota message (captured from a real run, or agy usage) is read as a limit with its reset time, and the queue waits for it; a test with the captured text.",
-    "2026-12-23, read from agy usage, not from agy's own quota message, which nobody has seen: an Antigravity job that fails while the window of its model (Gemini, or Claude and GPT) is used up waits for that window's reset; one that failed after the last reading waits for the next, 10 minutes at most. The 90% rule is F-268-T07; it finds the readings in the queue supervisor's allowances"
+    "2026-12-23, read from agy usage, not from agy's own quota message, which nobody has seen: an Antigravity job that fails while the window of its model (Gemini, or Claude and GPT) is used up waits for that window's reset; one that failed after the last reading waits for the next, 10 minutes at most; a window named without its share may be used up, so the queue waits for a reading that has it, until that window's reset at most, and says so. Only a crash, quota or rate limit waits. The 90% rule is F-268-T07; it finds the readings in the queue supervisor's allowances"
   ],
   "dependsOn": [],
   "resources": [

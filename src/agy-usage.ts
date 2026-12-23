@@ -7,7 +7,7 @@
  * A signed-out agy opens the browser and asks for a code, so it runs under a macOS sandbox profile that lets it start
  * no other program but the keychain's and ask LaunchServices nothing. Where there is no such sandbox it does not run.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   accessSync,
   constants,
@@ -15,6 +15,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -33,6 +34,8 @@ import {
 } from './usage-allowance.ts';
 
 export const AGY_USAGE_FILE = 'antigravity-usage.json';
+/** The agy now running, so that the next start can end one that a killed NERV left behind. */
+const AGY_RUN_FILE = 'antigravity-usage.pid';
 export const AGY_USAGE_EVERY_MS = 5 * 60_000;
 /** Signed out, it is asked again only after this. */
 const SIGNED_OUT_MS = 60 * 60_000;
@@ -49,7 +52,9 @@ const nothing = (state: AgyNoReading): AgyUsage => ({ state, snapshots: [] });
 
 /** agy asks to sign in, in words or with a link. */
 const SIGN_IN =
-  /authentication required|authorization code|not (signed|logged) in|please (sign|log) in|https?:\/\/[^\s"]*(auth|login|signin)/i;
+  /authentication required|authorization code|not (signed|logged) in|please (sign|log) in|https?:\/\/[^\s"]{0,300}(auth|login|signin)/i;
+/** Longer than anything SIGN_IN matches: what a new piece of output is searched together with. */
+const SIGN_IN_OVERLAP = 400;
 const refused = (text: string) => nothing(SIGN_IN.test(text) ? 'signed-out' : 'failed');
 
 /** The windows NERV knows, in the order the rings show them. */
@@ -83,23 +88,38 @@ export function parseAgyUsage(stdout: string, now: Date): AgyUsage {
   const snapshots: AllowanceSnapshot[] = [];
   for (const [provider, prefix] of GROUPS) {
     const mine: AllowanceBucket[] = [];
+    const unknown: NonNullable<AllowanceSnapshot['unknown']> = [];
     for (const [window, windowMinutes] of WINDOWS) {
       const found = buckets.filter((b) => (b!.id as string).startsWith(prefix) && b!.window === window);
       if (found.length > 1) return nothing('failed');
-      const left = found[0]?.remaining_fraction;
-      // agy leaves the share out when it does not know it.
-      if (left === undefined) continue;
+      if (!found[0]) continue;
+      const left = found[0].remaining_fraction;
+      const named = {
+        bucket: found[0].id as string,
+        windowMinutes,
+        resetsAt: (found[0].reset_time ?? null) as string | null,
+      };
+      // agy may leave a share out because it is zero: the window is not known, and never dropped or taken as free.
+      if (left === undefined) {
+        unknown.push(named);
+        continue;
+      }
       if (typeof left !== 'number' || left < 0 || left > 1) return nothing('failed');
       mine.push({
-        bucket: found[0]!.id as string,
+        ...named,
         // Full only when nothing remains, whatever the rounding.
         usedPercent: left === 0 ? 100 : Math.min(99.99, Math.round((1 - left) * 10_000) / 100),
-        windowMinutes,
-        resetsAt: (found[0]!.reset_time ?? null) as string | null,
       });
     }
-    if (!mine.length) continue;
-    const snapshot = readSnapshot({ version: 1, provider, observedAt: now.toISOString(), buckets: mine });
+    // With no share and no reset ahead agy said nothing about this group.
+    if (!mine.length && !unknown.some((w) => Date.parse(w.resetsAt ?? '') > now.getTime())) continue;
+    const snapshot = readSnapshot({
+      version: 1,
+      provider,
+      observedAt: now.toISOString(),
+      buckets: mine,
+      ...(unknown.length ? { unknown } : {}),
+    });
     if (!snapshot) return nothing('failed');
     snapshots.push(snapshot);
   }
@@ -139,6 +159,8 @@ export interface AskAgyOptions {
   sandboxExec?: string;
   /** The programs agy may start: macOS's keychain command, where its sign-in is kept. */
   mayRun?: readonly string[];
+  /** Where the running agy is noted while it runs. */
+  runFile?: string;
 }
 
 /** Asks agy once: no shell, no terminal, none of NERV's secrets, and no way to open a browser. */
@@ -163,39 +185,99 @@ export function askAgy(options: AskAgyOptions = {}): Promise<AgyUsage> {
       },
     );
     let stdout = '';
-    let stderr = '';
-    let ended: AgyUsage | undefined;
-    const end = (usage: AgyUsage) => {
-      ended ??= usage;
-      try {
-        if (child.pid) process.kill(-child.pid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
-    };
-    const heard = () => {
-      if (SIGN_IN.test(stdout) || SIGN_IN.test(stderr)) end(nothing('signed-out'));
-      else if (stdout.length + stderr.length > OUTPUT_BOUND) end(nothing('failed'));
-    };
-    child.stdout.setEncoding('utf8').on('data', (d: string) => {
-      stdout += d;
-      heard();
-    });
-    child.stderr.setEncoding('utf8').on('data', (d: string) => {
-      stderr += d;
-      heard();
-    });
-    const stop = () => end(nothing('failed'));
-    const timer = setTimeout(stop, options.timeoutMs ?? 20_000);
-    options.signal?.addEventListener('abort', stop, { once: true });
-    const done = (usage: AgyUsage) => {
+    let size = 0;
+    let code: number | null = null;
+    let settled = false;
+    const settle = (usage: AgyUsage) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       options.signal?.removeEventListener('abort', stop);
-      resolve(ended ?? usage);
+      if (child.pid && child.exitCode === null && child.signalCode === null) endGroup(child.pid);
+      if (options.runFile) rmSync(options.runFile, { force: true });
+      // Something that left the group may still hold them open.
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      resolve(usage);
     };
-    child.on('error', () => done(nothing('failed')));
-    child.on('close', (code) => done(code === 0 ? parseAgyUsage(stdout, new Date()) : nothing('failed')));
+    const answer = () => (code === 0 ? parseAgyUsage(stdout, new Date()) : nothing('failed'));
+    const stop = () => settle(nothing('failed'));
+    const timer = setTimeout(() => settle(answer()), options.timeoutMs ?? 20_000);
+    // Before anything else: a start that fails has no output to listen to.
+    child.on('error', stop);
+    child.on('exit', (status) => {
+      code = status;
+      // agy is over, and so is what it started; its output ends then too.
+      if (child.pid) endGroup(child.pid);
+    });
+    child.on('close', () => settle(answer()));
+    options.signal?.addEventListener('abort', stop, { once: true });
+    for (const stream of [child.stdout, child.stderr]) {
+      let tail = '';
+      stream?.setEncoding('utf8').on('data', (piece: string) => {
+        if (stream === child.stdout) stdout += piece;
+        size += piece.length;
+        if (SIGN_IN.test(tail + piece)) settle(nothing('signed-out'));
+        else if (size > OUTPUT_BOUND) stop();
+        tail = (tail + piece).slice(-SIGN_IN_OVERLAP);
+      });
+    }
+    if (child.pid && options.runFile) {
+      const run: AgyRun = { pid: child.pid, agy, started: Date.now() };
+      try {
+        writeFileSync(options.runFile, JSON.stringify(run), { mode: 0o600 });
+      } catch {
+        stop(); // Never one that the next start could not end.
+      }
+    }
   });
+}
+
+/** An agy that NERV started in its sandbox, as noted while it ran. */
+interface AgyRun {
+  pid: number;
+  agy: string;
+  started: number;
+}
+
+function endGroup(pid: number): void {
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    // Already gone.
+  }
+}
+
+/**
+ * Ends the agy that a NERV killed hard left running, and what it started. Only sandboxed runs are noted, and the
+ * number may be another program's by now: the whole group must be agy's own file and the keychain's
+ * command, started when the note says.
+ */
+function endLeftAgy(runFile: string): void {
+  let run: AgyRun;
+  try {
+    run = JSON.parse(readFileSync(runFile, 'utf8')) as AgyRun;
+  } catch {
+    return; // No run was cut short.
+  }
+  rmSync(runFile, { force: true });
+  if (!Number.isSafeInteger(run.pid) || run.pid <= 1 || !run.agy) return;
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,lstart=,command='], {
+    encoding: 'utf8',
+    env: { ...process.env, LC_ALL: 'C' },
+    timeout: 10_000,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\n')
+    // "  123 Tue Jan  8 10:00:00 2030     /path/agy usage --json"
+    .map((l) => /^\s*(\d+)\s+(\w+\s+\w+\s+\d+\s+[\d:]+\s+\d+)\s+(.*)$/.exec(l))
+    .filter((m) => m && Number(m[1]) === run.pid) as RegExpExecArray[];
+  const isAgy = (command: string) => ` ${command} `.includes(` ${run.agy} `);
+  const own = rows.every(([, , started, command]) => {
+    const after = Date.parse(started!) - run.started;
+    return after > -5_000 && after < 60_000 && (isAgy(command!) || /^(\/usr\/bin\/)?security( |$)/.test(command!));
+  });
+  if (own && rows.some((m) => isAgy(m[3]!))) endGroup(run.pid);
 }
 
 /** The last reading kept in the data home; null when there is none. */
@@ -225,7 +307,7 @@ export function allowanceReadings(home: string | undefined): AllowanceSnapshot[]
 export function startAgyUsage(
   home: string,
   {
-    ask = (signal) => askAgy({ signal }),
+    ask = (signal) => askAgy({ signal, runFile: join(home, AGY_RUN_FILE) }),
     everyMs = AGY_USAGE_EVERY_MS,
     signedOutMs = SIGNED_OUT_MS,
   }: { ask?: (signal: AbortSignal) => Promise<AgyUsage>; everyMs?: number; signedOutMs?: number } = {},
@@ -249,6 +331,11 @@ export function startAgyUsage(
     }
     timer = setTimeout(() => void pass(), wait).unref();
   };
+  try {
+    endLeftAgy(join(home, AGY_RUN_FILE));
+  } catch (e) {
+    console.error(`Antigravity left over not looked for: ${(e as NodeJS.ErrnoException).code ?? 'error'}`);
+  }
   // A restart does not shorten the pause after a sign-out.
   const pause = readAgyUsage(home)?.state === 'signed-out' ? statSync(file).mtimeMs + signedOutMs - Date.now() : 0;
   if (pause > 0) timer = setTimeout(() => void pass(), pause).unref();

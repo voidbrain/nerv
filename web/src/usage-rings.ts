@@ -1,12 +1,21 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { BxRingMeter } from '@voidbrain/bricks/components';
-import type { ApiGrantView, NoLimit, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import { BxPopover, BxRingMeter } from '@voidbrain/bricks/components';
+import type {
+  ApiGrantView,
+  NoLimit,
+  UnknownWindow,
+  UsageProvider,
+  UsageView,
+  UsageWindow,
+} from '../../src/usage-allowance.ts';
 import { formatDate, nearWhen, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
 /** The snapshots change when an agent session ends; a minute is often enough. */
 const EVERY_MS = 60_000;
+
+type ShownWindow = UnknownWindow & { known: UsageWindow | null };
 
 /**
  * F-170-T06 (owner 2026-12-03: "small donut for each metric (session 5 hours, week..) S and W inside"): on the header
@@ -16,7 +25,7 @@ const EVERY_MS = 60_000;
  */
 @Component({
   selector: 'nerv-usage-rings',
-  imports: [BxRingMeter],
+  imports: [BxPopover, BxRingMeter],
   template: `
     @if (view(); as v) {
       @if (v.state === 'ready' && (v.providers.length || v.noLimit.length || v.apiCredit?.length)) {
@@ -35,7 +44,25 @@ const EVERY_MS = 60_000;
           }
           @for (p of v.providers; track p.provider) {
             <li data-testid="usage-provider" [attr.data-provider]="p.provider">
-              <span class="name" [title]="othersText(p.others)">{{ providerName(p.provider) }}</span>
+              @if (othersLines(p.others); as lines) {
+                <button
+                  type="button"
+                  class="name"
+                  aria-controls="usage-others"
+                  [attr.aria-expanded]="more.open()"
+                  [title]="lines.join('\n')"
+                  (click)="more.toggle()"
+                >
+                  {{ providerName(p.provider) }}
+                </button>
+                <bx-popover #more id="usage-others" [label]="t().usAgyOthers">
+                  @for (line of lines; track line) {
+                    <p>{{ line }}</p>
+                  }
+                </bx-popover>
+              } @else {
+                <span class="name">{{ providerName(p.provider) }}</span>
+              }
               @if (p.silent) {
                 <span class="age" data-testid="usage-silent" [title]="t().usSilentLong.replace('{c}', p.silent)">{{
                   t().usSilent
@@ -50,22 +77,23 @@ const EVERY_MS = 60_000;
                   t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)
                 }}</span>
               } @else {
-                @for (w of p.windows; track w.bucket) {
-                  @if (!w.stale) {
-                    <bx-ring-meter
-                      size="sm"
-                      [value]="w.usedPercent"
-                      [max]="100"
-                      [threshold]="w.expectedPercent"
-                      [text]="w.letter"
-                      [tone]="w.tone"
-                      [label]="ringLabel(providerName(p.provider), w)"
-                    />
-                    @if (w.resetsAt) {
-                      <span class="age" data-testid="usage-reset" [title]="resetTitle(w.resetsAt)">↻ {{
-                        timeLeft(w.resetsAt, now())
-                      }}</span>
-                    }
+                @for (w of shown(p); track w.bucket) {
+                  <bx-ring-meter
+                    size="sm"
+                    [value]="w.known?.usedPercent ?? null"
+                    [max]="100"
+                    [threshold]="w.known?.expectedPercent ?? null"
+                    [text]="w.letter"
+                    [tone]="w.known?.tone ?? 'ok'"
+                    [label]="ringLabel(providerName(p.provider), w)"
+                  />
+                  @if (!w.known) {
+                    <span class="age" data-testid="usage-unknown">{{ t().usUnknown }}</span>
+                  }
+                  @if (w.resetsAt) {
+                    <span class="age" data-testid="usage-reset" [title]="resetTitle(w.resetsAt)">↻ {{
+                      timeLeft(w.resetsAt, now())
+                    }}</span>
                   }
                 }
               }
@@ -103,6 +131,30 @@ const EVERY_MS = 60_000;
     }
     .name {
       color: var(--text);
+    }
+    li {
+      position: relative; /* its popover opens under it */
+      --bx-accent: var(--accent);
+    }
+    button.name {
+      min-height: 24px;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    button.name:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    bx-popover {
+      max-inline-size: min(300px, calc(100vw - 64px)); /* no sideways scroll on the phone */
+    }
+    p {
+      margin: 0;
     }
   `,
 })
@@ -163,12 +215,18 @@ export class UsageRings {
     return `${t.usNoLimit}: ${why}`;
   }
 
-  /** B-439-T09: Antigravity's Claude and GPT windows, a line each on hover; the rings are Gemini's. */
-  protected othersText(others: UsageWindow[] = []): string {
-    return others
-      .filter((w) => !w.stale)
-      .map((w) => this.ringLabel(this.t().usAgyOthers, w))
-      .join('\n');
+  /** The windows that still hold, shortest first; one whose share is not known has no `known`. */
+  protected shown(p: Pick<UsageProvider, 'windows' | 'unknown'>): ShownWindow[] {
+    return [
+      ...p.windows.filter((w) => !w.stale).map((known) => ({ ...known, known })),
+      ...(p.unknown ?? []).map((w) => ({ ...w, known: null })),
+    ].sort((a, b) => (p.unknown?.length ? (a.windowMinutes ?? Infinity) - (b.windowMinutes ?? Infinity) : 0));
+  }
+
+  /** B-439-T09: Antigravity's Claude and GPT windows, a line each under its name; the rings are Gemini's. */
+  protected othersLines(others: UsageProvider['others']): string[] | null {
+    const lines = others ? this.shown(others).map((w) => this.ringLabel(this.t().usAgyOthers, w)) : [];
+    return lines.length ? lines : null;
   }
 
   protected providerName(id: string): string {
@@ -181,12 +239,13 @@ export class UsageRings {
   }
 
   /** "Claude week: 27% used, 64% expected by now, resets Wednesday 9 December 2026 01:00". */
-  protected ringLabel(name: string, w: UsageWindow): string {
+  protected ringLabel(name: string, w: ShownWindow): string {
     const t = this.t();
     const window =
       w.letter === 'S' ? t.usSession : w.letter === 'W' ? t.usWeek : w.letter === 'M' ? t.usMonth : w.bucket;
-    const parts = [t.usUsed.replace('{n}', String(Math.round(w.usedPercent)))];
-    if (w.expectedPercent !== null) parts.push(t.usExpected.replace('{n}', String(w.expectedPercent)));
+    const parts = [w.known ? t.usUsed.replace('{n}', String(Math.round(w.known.usedPercent))) : t.usUnknown];
+    if (w.known && w.known.expectedPercent !== null)
+      parts.push(t.usExpected.replace('{n}', String(w.known.expectedPercent)));
     if (w.resetsAt) parts.push(t.usResets.replace('{d}', formatDate(w.resetsAt, this.language.lang()).full));
     return `${name} ${window}: ${parts.join(', ')}`;
   }

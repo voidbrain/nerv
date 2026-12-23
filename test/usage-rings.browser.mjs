@@ -383,14 +383,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               ...(type === 'keyDown' ? { text: '\r' } : {}),
             });
           await until(`!${panel}.hidden`);
-          assert.deepEqual(
-            await evaluate(`[...${panel}.querySelectorAll('p')].map((e) => e.textContent.trim().split(', ')[0])`),
-            others,
+          // The language arrives with the settings, after the first drawing.
+          await until(
+            `JSON.stringify([...${panel}.querySelectorAll('p')].map((e) => e.textContent.trim().split(', ')[0])) === ${JSON.stringify(JSON.stringify(others))}`,
           );
           assert.equal(
             await evaluate(`document.querySelector('${item} button.name').getAttribute('aria-expanded')`),
             'true',
           );
+          const phone = (/** @type {boolean} */ on) =>
+            page(
+              on ? 'Emulation.setDeviceMetricsOverride' : 'Emulation.clearDeviceMetricsOverride',
+              on ? { width: 390, height: 844, deviceScaleFactor: 1, mobile: true } : {},
+            );
+          await phone(true);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            'no sideways scroll at 390 px with the windows open',
+          );
+          await phone(false);
           assert.deepEqual(
             await evaluate(
               `[...document.querySelectorAll('${item} bx-ring-meter')].map((r) => r.textContent.trim()[0])`,
@@ -427,12 +439,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `document.querySelector('[data-testid="usage-no-limit"][data-provider="antigravity"] .age')?.textContent.trim() === ${JSON.stringify(none)}`,
             30000,
           );
-          await page('Emulation.setDeviceMetricsOverride', {
-            width: 390,
-            height: 844,
-            deviceScaleFactor: 1,
-            mobile: true,
-          });
+          await phone(true);
           await new Promise((done) => setTimeout(done, 300));
           assert.ok(
             await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
