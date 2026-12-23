@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: start times within the day and the Day view",
   "goal": "Each step starts when its queue frees up, not at 00:00, and the Day view shows the hours",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 (Timeline screenshot): \"all items of the day starts at 00. make a day view\"",
     "2026-12-14, owner check (chat): screenshots in PR #1650 approved (\"approve the rest\"). The look is approved; the step still lands with the PR.",
@@ -12,7 +12,8 @@
     "The Day view opens on today with Previous, Today and Next; the selection is kept like the other view settings",
     "Unit tests for the instants; browser test of the Day view",
     "2026-12-14 (Queue, agent): implemented with F-170-T11: the Gantt gets local instants (localInstant in src/timeline-rows.ts), so a step starts when its queue frees, a session at 19:00 and a night run at 23:00; the Day zoom opens on today with Previous, Today and Next in the page's words; the zoom and rows are kept on this device. Unit test of the instants (test/timeline-rows.test.ts) and the Day view in test/timeline-rows.browser.mjs (a bar starts within the day, the choice survives a reload).",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
+    "2026-12-22, closed (closing sweep #2390): #1650 merged on green CI; the owner approved its screenshots on 2026-12-14; test/timeline-rows.test.ts (instants) and test/timeline-rows.browser.mjs (the Day view) pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). It needs no model run or live service."
   ],
   "dependsOn": [
     "F-170-T11"
@@ -44,10 +45,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
@@ -66,6 +67,10 @@
     },
     {
       "pr": 1650
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

@@ -1,3 +1,4 @@
+import { retiresText } from './model-label.ts';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import {
   strengthRank,
@@ -341,7 +342,10 @@ export class ModelsPanel {
         label: m.name,
         group: isCloud ? t.mdlCatCloud : this.categoryLabel(m.category),
         rank: strengthRank(m),
-        hint: modelHint(m, cloudOff ? t.mdlCloudOff : undefined, this.priceText(m)),
+        hint:
+          [retiresText(m.retirement, t), modelHint(m, cloudOff ? t.mdlCloudOff : undefined, this.priceText(m))]
+            .filter(Boolean)
+            .join(' · ') || undefined,
         disabled: cloudOff,
       };
     });

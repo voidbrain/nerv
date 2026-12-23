@@ -2,7 +2,7 @@
 
 Fourteen jobs the owner wants NERV to do, collected on 2026-11-14 as a case study. They are examples, not a complete list; they set the scope against which features are judged ("does this get one of these jobs done?"). Personal details are made generic here because the repository is public.
 
-This is an assessment, not a decision: each job maps to the record that owns it. What ships is in the [roadmap](../ROADMAP.md) and the [backlog](../BACKLOG.md).
+This is an assessment, not a decision: each job maps to the record that owns it. What ships is in the [areas](../areas.json) and the [backlog](../BACKLOG.md).
 
 ## The jobs
 

@@ -39,6 +39,53 @@ describe('B-445 ShippedReader bounds a freeze', () => {
     },
   );
 
+  /** gh with `total` open PRs, newest first: it gives as many as --limit asks for. */
+  const openPrs = (total: number) => async (args: string[]) =>
+    JSON.stringify(
+      Array.from({ length: Math.min(total, Number(args[args.indexOf('--limit') + 1])) }, (_, i) => ({
+        number: total - i,
+        title: `B-001-T01: invented ${total - i}`,
+        body: '',
+        headRefName: 'x',
+        files: [{ path: 'src/a.ts' }],
+      })),
+    );
+
+  it('B-516-T04: more than 50 open PRs are all read, and exactly 200 are not called cut', async () => {
+    for (const total of [51, 200]) {
+      const { sources, unread } = await new ShippedReader(openPrs(total)).readOpen(['alpha']);
+      assert.equal(sources.length, total);
+      assert.deepEqual(unread, []);
+    }
+  });
+
+  it('B-516-T04: an open list cut at 200 keeps the PRs it read and says that it is cut', async () => {
+    const { sources, unread } = await new ShippedReader(openPrs(201)).readOpen(['alpha']);
+    assert.equal(sources.length, 200);
+    assert.equal(sources[0]!.ref, 'PR #201');
+    assert.deepEqual(
+      unread.map((u) => [u.repo, u.cut]),
+      [['alpha', 200]],
+    );
+    assert.match(unread[0]!.why, /cut at 200/);
+  });
+
+  it('B-516-T04: the merged list, which always has more, still reads the newest 50 and is no cut', async () => {
+    const { sources, unread } = await new ShippedReader(openPrs(300)).read(['alpha']);
+    assert.equal(sources.length, 50);
+    assert.deepEqual(unread, []);
+  });
+
+  it('B-516-T06: the files are read in the one call for the list, never one call per PR', async () => {
+    const calls: string[][] = [];
+    await new ShippedReader(async (args) => {
+      calls.push(args);
+      return openPrs(30)(args);
+    }).readOpen(['alpha']);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0]!.some((a) => a.split(',').includes('changedFiles')));
+  });
+
   it('keeps a failed read for a while, then reads again', async () => {
     let calls = 0;
     let now = 1_000_000;

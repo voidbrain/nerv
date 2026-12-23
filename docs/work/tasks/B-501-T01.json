@@ -4,13 +4,19 @@
   "parent": "B-501",
   "title": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
   "goal": "Remove a job's worktree after merge; sweep removes merged idle worktrees",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. The failing test is committed first and kept unchanged."
+    "A test: a merged job's worktree is removed after the merge, a dirty one and one a process uses are kept; worktree-sweep --apply removes merged, clean, idle worktrees (HEAD in origin/main) and keeps the others. The failing test is committed first and kept unchanged.",
+    "2026-12-22, implemented with the Harness's sweep (project-harness:B-200) on NERV's job database. The logs a landed job needs are B-553-T01. test/job-worktree-sweep.test.ts, failing first: landed goes; dirty, in use, interrupted, never committed and open PR stay. Replaces the tool of #2255"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-262-T01",
+    "B-553-T01"
+  ],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "test/job-worktree-sweep.test.ts",
+    ".harness.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,7 +36,16 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [{"pr": 2232, "note": "records PR"}],
+  "prs": [
+    {
+      "pr": 2232,
+      "note": "records PR"
+    },
+    {
+      "pr": 2452,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

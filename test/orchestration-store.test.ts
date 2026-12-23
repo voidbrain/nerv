@@ -291,7 +291,7 @@ test('F-193-T02: restart recovery after a crash mid-run never replays an effect'
 
 // Today's database (main before F-193-T02) is the Store's schema without the three tables: opening it adds them and
 // changes no other table, row or the schema version.
-test('F-193-T02: the migration adds the three tables to an existing database and leaves every row as it was', () => {
+test('F-193-T02: the migration adds the orchestration tables to an existing database and leaves every row as it was', () => {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-orchestration-migrate-'));
   const path = join(dir, 'nerv.sqlite');
   try {
@@ -346,7 +346,13 @@ test('F-193-T02: the migration adds the three tables to an existing database and
           .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'orchestration_%' ORDER BY name")
           .all() as { name: string }[]
       ).map((t) => t.name),
-      ['orchestration_chunks', 'orchestration_handoffs', 'orchestration_runs'],
+      [
+        'orchestration_chunks',
+        'orchestration_handoffs',
+        'orchestration_piece_sorties',
+        'orchestration_plan_calls',
+        'orchestration_runs',
+      ],
     );
     const now = snapshot(after);
     assert.equal(now.version, before.version, 'additive: the schema version is unchanged');

@@ -33,6 +33,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   crash or `nerv update` ends every terminal and what runs on it, also programs that ignore the hang-up; so do Close and
   the shell's own exit. Limit: a program that left the terminal by itself (`setsid`, a daemon) goes on.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
+- **After a restart** the page says that the terminals ended and offers to reopen them in the same folders. Continuing an agent's conversation there, and a warning before
+  an update ends a working agent, are F-174-T51.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |
@@ -122,7 +124,7 @@ So, by source:
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
   offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
-  nothing; a drop on the folder tree or the file viewer uploads into that folder (F-174-T13).
+  nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 
@@ -147,7 +149,8 @@ a reload).
 3. **Redaction:** the live terminal is not redacted, everything shown elsewhere is. 2026-12-09, the same "yes";
    2026-12-15: "only outside the live terminal".
 4. **A file dropped from the Mac:** found on the base by name, size and date. 2026-12-09, the same "yes"; 2026-12-15:
-   "but if dragged in file viewer can upload", so a drop on the folder tree or the viewer uploads (F-174-T13).
+   "but if dragged in file viewer can upload", so a drop on the folder tree uploads (F-174-T13). For the viewer the owner
+   replaced this on 2026-12-23 ("ok"): a drop there opens the file read-only (F-174-T50).
 
 5. **Paired phones** (F-174-T28). 2026-12-22 in chat: "4 type": a paired phone may type; the recommendation, watching
    only until switched on, is declined.

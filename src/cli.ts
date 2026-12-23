@@ -1,5 +1,8 @@
 #!/usr/bin/env -S node --use-system-ca
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { databaseInUse } from './database-in-use.ts';
 import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
@@ -13,6 +16,7 @@ import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
+import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
@@ -58,6 +62,10 @@ import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
+import { appsApi } from './apps-api.ts';
+import { IdleWatch } from './apps-idle.ts';
+import { AppRunner } from './apps-launchd.ts';
+import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -95,7 +103,7 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
-import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
+import { MAIN_SILENCE_MS } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { KajiLink, PRINT_COLOUR_FEATURE, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
@@ -229,6 +237,7 @@ let store: Store | undefined;
 let running = false;
 try {
   const home = dataHome();
+  provideModelLists(() => readModelLists(home)); // F-259-T03
   // F-016-T17 fourth review: while a promotion is unfinished no command opens the store (it would create or write
   // an empty nerv.sqlite mid-swap); only kaji promote resumes it, and help and service still answer.
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
@@ -749,6 +758,7 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         runtime.startAlerts();
+        runtime.startModelDiscovery();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(
@@ -814,9 +824,10 @@ try {
         });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
         const attackAlert = attackAlerts(
-          (message) => void runtime.notice(message, { level: 'important' }).catch(() => {}),
+          (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
+        const apps = new AppRunner(appsPlace(home));
         try {
           // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
           // (no macOS sandbox) every terminal is refused with that reason.
@@ -837,6 +848,7 @@ try {
             terminals,
             hostNames,
             onAttack,
+            apps: appsApi(apps),
             webRoot,
             ...config,
             onStop: () => close(),
@@ -959,11 +971,14 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
+        const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
           if (stopped) return;
           stopped = true;
           updates?.stop();
           clearInterval(updaterReport);
+          stopIdleWatch?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
@@ -1046,7 +1061,8 @@ try {
                 const m = await runtime.mainBase();
                 return !!m && !m.self && m.online;
               },
-              relay: (text, cards) => (kaji ? kaji.relay({ text, cards }) : Promise.resolve(false)),
+              relay: (text, cards, urgent) =>
+                kaji ? kaji.relay({ text, cards, ...(urgent ? { urgent } : {}) }) : Promise.resolve(false),
             },
             remote: {
               pendingApprovalIds: (baseId, ids) => {
@@ -1144,7 +1160,8 @@ try {
               getAoba: () => aoba,
               bases: () => runtime.bases(),
               decide: (approvalId, decision, source) => runtime.decide(approvalId, decision, source),
-              chat: (message, conversation) => runtime.chat(message, conversation),
+              chat: (message, conversation, about) =>
+                runtime.chat(message, conversation, about ? { about } : undefined),
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
             }),
@@ -1172,7 +1189,6 @@ try {
               notify: (message, level) => runtime.notice(message, { level }),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
-              quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);
@@ -1227,7 +1243,7 @@ try {
             );
           }
           // Dispatch, on the other bases: while the main base is online, requests go to its Misato (one planner, one memory).
-          runtime.setDispatch(async (message, conversation, forwarding) => {
+          runtime.setDispatch(async (message, conversation, forwarding, about) => {
             const main = await runtime.mainBase();
             if (!main || main.self || !main.online || !kaji) return undefined;
             await forwarding({
@@ -1236,8 +1252,9 @@ try {
             });
             return (await kaji.chat(
               message,
-              conversation && /^[a-z]{1,20}$/.test(conversation) ? conversation : undefined,
+              validChatConversation(conversation) ? conversation : undefined,
               MODEL_TIMEOUT_MS * MAX_STEPS * 2,
+              about,
             )) as ChatReply | undefined;
           });
           void kaji.start();
@@ -1465,7 +1482,8 @@ try {
     }
   }
 } catch (e) {
-  console.error(e instanceof Error ? e.message : 'Command failed.');
+  const said = databaseInUse(e, dataHome());
+  console.error(said instanceof Error ? said.message : 'Command failed.');
   process.exitCode = 1;
 } finally {
   if (!running) store?.close();

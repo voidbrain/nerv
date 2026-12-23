@@ -135,5 +135,10 @@
   },
   "allowScripts": {
     "node-pty": false
+  },
+  "overrides": {
+    "linkedom": {
+      "domutils": "^4.1.0"
+    }
   }
 }

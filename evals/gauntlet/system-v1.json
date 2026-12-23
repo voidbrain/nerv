@@ -552,6 +552,7 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
+        "test/misato-follows.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
