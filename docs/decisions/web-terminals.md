@@ -31,10 +31,13 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   of the same user could have opened that socket, and none can open the pipe. A crash in the host ends the terminals,
   never the service ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service stop,
   crash or `nerv update` ends every terminal and what runs on it, also programs that ignore the hang-up; so do Close and
-  the shell's own exit. Limit: a program that left the terminal by itself (`setsid`, a daemon) goes on.
+  the shell's own exit. A small shell script stays behind each shell as the
+  terminal's first process, because macOS takes the terminal's name away from what is left once that one ends. Limit: a
+  program that left the terminal by itself (`setsid`, a daemon) goes on.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
-- **After a restart** the page says that the terminals ended and offers to reopen them in the same folders. Continuing an agent's conversation there, and a warning before
-  an update ends a working agent, are F-174-T51.
+- **After a restart** the terminals have ended; the saved layout shows them closed, with a Reopen button for the same
+  folder (section 4, F-174-T03). Continuing an agent's conversation there, and a warning before an update ends a
+  working agent, are F-174-T51.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |
@@ -57,6 +60,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     folder's config and hooks would then run in the owner's own shell. For a refused command: the Mac's Terminal app.
   - NERV's data folder (`~/.nerv`: tokens, keys, conversations) is closed for reading and writing, so a lost phone that
     may type does not read NERV's token there. The cost: `nerv` commands do not work in these terminals.
+  - macOS lets nothing with raised rights start inside a sandbox: `sudo`, `ps` and `top` answer "Operation not permitted".
   - `.git/packed-refs` has to stay writable, so a program that edits it by hand can move `main`. After each terminal NERV
     compares `main` with where it was; when it moved to a commit `origin/main` does not have, the page and the ledger
     name the checkout.
