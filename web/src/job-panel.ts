@@ -20,6 +20,7 @@ import {
   BxTimelineTicks,
 } from '@voidbrain/bricks/components';
 import {
+  NOT_KEPT_REASON,
   offersJobActions,
   readOutputEvents,
   type CodingJobSummary,
@@ -108,7 +109,9 @@ const AGAIN_MS = 3000;
         <bx-timeline-ticks [label]="actionsLabel()" [labels]="words()" [actions]="rows()" (picked)="reveal($event)" />
         <bx-tabs [label]="name()" [tabs]="tabs()" [(selected)]="tab">
           <ng-template bxTabPanel="actions">
-            @if (reason()) {
+            @if (gone()) {
+              <p class="meta">{{ t().jpGone }}</p>
+            } @else if (reason()) {
               <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
             } @else {
               @if (earlier()) {
@@ -193,7 +196,7 @@ const AGAIN_MS = 3000;
             }
           </ng-template>
           <ng-template bxTabPanel="raw">
-            @if (reason()) {
+            @if (reason() && !gone()) {
               <p class="meta" data-testid="cj-not-parsed">{{ t().jpNotParsed }}</p>
             }
             <pre class="out raw" role="log" tabindex="0" [attr.aria-label]="t().cjOutput + ' ' + name()" data-testid="cj-output">{{ text() }}</pre>
@@ -387,6 +390,8 @@ export class JobPanel {
   private readonly actions = signal<readonly JobAction[]>([]);
   protected readonly earlier = signal(0);
   protected readonly reason = signal('');
+  /** The actions were read once, or never kept: only the newest jobs have them. */
+  protected readonly gone = computed(() => this.reason() === NOT_KEPT_REASON);
   protected readonly text = signal('');
   protected readonly truncated = signal(false);
   protected readonly ended = signal(false);
@@ -559,7 +564,7 @@ export class JobPanel {
 
   private onActions(read: JobActionsRead): void {
     // A runner whose stream is not parsed opens on its raw output, and says why there are no actions.
-    if (read.reason && !this.reason()) this.tab.set('raw');
+    if (read.reason && read.reason !== NOT_KEPT_REASON && !this.reason()) this.tab.set('raw');
     this.reason.set(read.reason ?? '');
     this.earlier.set(read.earlier);
     this.actions.update((kept) => mergeActions(kept, read));

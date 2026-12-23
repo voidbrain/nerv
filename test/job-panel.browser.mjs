@@ -30,6 +30,7 @@ const WORDS = {
     spent: '$0.84 · 412k tokens · API credit',
     running: 'running',
     refused: 'This job cannot be read now. NERV keeps trying.',
+    gone: 'NERV no longer keeps what this job did step by step.',
   },
   it: {
     tabs: ['Azioni', 'Modifiche', 'PR', 'Output grezzo'],
@@ -42,6 +43,7 @@ const WORDS = {
     spent: '$0.84 · 412k token · credito API',
     running: 'in corso',
     refused: 'Questo lavoro non si legge ora. NERV continua a provare.',
+    gone: 'NERV non conserva più i singoli passi di questo lavoro.',
   },
 };
 
@@ -282,6 +284,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             5000,
           );
 
+          if (width === 390) {
+            // F-216-T06: a job from before NERV kept its actions says so, and not that they cannot be read.
+            const old = li('job-0ld0ld00');
+            store.db.exec(
+              "INSERT INTO coding_runs(run_id, job_id, repo_id, agent, started, ended, state, result, older) VALUES('job-0ld0ld00', 'job-0ld0ld00', 'nerv', 'claude', '2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z', 'completed', 'finished', 1)",
+            );
+            await until(`!!document.querySelector('${old} .toggle button')`, 15000);
+            await evaluate(`document.querySelector('${old} .toggle button').click()`);
+            await until(`${text(old + ' [role=tabpanel]')} === ${JSON.stringify(W.gone)}`, 10000);
+            assert.equal(await evaluate(text(old + ' [role=tab][aria-selected=true]')), W.tabs[0]);
+          }
           if (width === 1440) {
             // The running action ends in its place; a new one comes after it.
             const before = shown.length;

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor } from './actor.ts';
-import { redactOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
+import { NOT_KEPT_REASON, redactOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 import { ACTIONS_PART, parseRunnerEvents, type JobAction, type JobActionsRead, type JobEvents } from './job-events.ts';
 import { transaction } from './sqlite-transaction.ts';
 
@@ -103,8 +103,6 @@ const DETAIL = 600;
 const PAGE = 50;
 /** One page or list in bytes: within a frame between the processes (64 KB), with room for its envelope. */
 const PAGE_BYTES = 56 * 1024;
-
-export const NOT_KEPT_REASON = 'the actions of this job are no longer kept';
 
 interface Row {
   run_id: string;

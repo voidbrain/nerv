@@ -324,6 +324,9 @@ const endOfLine = (text: string, from: number): number => {
   return at < 0 ? text.length : at;
 };
 
+/** F-216-T06: why a job has no actions to show, though its runner's are read. */
+export const NOT_KEPT_REASON = 'the actions of this job are no longer kept';
+
 /** F-216-T04: a file's whole text with its secrets hidden, and nothing else of it: the owner reads it before approving. */
 export function redactFile(text: string): { text: string; hidden: boolean } {
   let out = '';
