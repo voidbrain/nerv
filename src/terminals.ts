@@ -26,8 +26,8 @@ const CHECK_SESSION_MS = 10_000;
 /** An agent's command is typed once the shell has said nothing for this long, or at the latest after the second. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 5000;
-/** What the page's emulator sends by itself: focus, its kind, the cursor's place, a mode, a colour. */
-const EMULATOR_ANSWER = /^\x1b(\[[IO]|\[[?>]?[\d;]*(c|n|R|\$y)|\]|P)/;
+/** Only what the page's emulator sends by itself: focus, its kind, the cursor's place, a mode, a colour. */
+const EMULATOR_ANSWERS = /^(\x1b(\[[IO]|\[[?>]?[\d;]*(c|n|R|\$y)|[\]P][^\x07\x1b\r\n]*(\x07|\x1b\\)))+$/;
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -422,7 +422,10 @@ export class Terminals {
     entry.viewers.add(client);
   }
 
-  /** Types the agent's command once the shell is quiet: what a start-up file still asks does not get it as its answer. */
+  /**
+   * Types the agent's command once the shell is quiet, so not into the output of a start-up file. A question there that
+   * stands longer than QUIET_MS does get it as its answer, unless the owner answers first.
+   */
   private typeSoon(entry: Entry): void {
     const { toType } = entry;
     if (!toType) return;
@@ -438,10 +441,19 @@ export class Terminals {
     );
   }
 
-  /** The owner's Enter on an unchanged command: from now on its button runs it. */
+  /**
+   * The owner's Enter on an unchanged command: from now on its button runs it. What they type before the command stands
+   * there cancels it, so the two never join in one line, and the page hears it.
+   */
   private pressed(entry: Entry, bytes: Buffer): void {
-    if (!entry.waits || EMULATOR_ANSWER.test(bytes.toString('latin1'))) return;
-    const line = entry.waits;
+    if (!(entry.toType || entry.waits) || EMULATOR_ANSWERS.test(bytes.toString('latin1'))) return;
+    if (entry.toType) {
+      clearTimeout(entry.toType.timer);
+      entry.toType = undefined;
+      for (const client of entry.viewers) client.send(JSON.stringify({ typed: false }));
+      return;
+    }
+    const line = entry.waits!;
     entry.waits = undefined;
     if (bytes.toString() !== '\r') return;
     void this.deps.commands

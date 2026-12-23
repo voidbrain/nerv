@@ -139,6 +139,7 @@ const SAVE_AFTER_MS = 1000;
                       [busy]="busy() || full()"
                       (size)="size = $event"
                       (dropped)="refresh()"
+                      (notTyped)="note.set(t().tmNotTyped)"
                       (reopen)="open(w.folder, w.agent, w)"
                     />
                   </ng-template>

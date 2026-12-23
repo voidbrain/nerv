@@ -89,6 +89,8 @@ export class TerminalWindow {
   readonly reopen = output<void>();
   /** The connection ended, whatever the reason: the list may have changed. */
   readonly dropped = output<void>();
+  /** The owner typed before the agent's command, so the base does not type it. */
+  readonly notTyped = output<void>();
 
   protected readonly t = inject(Language).t;
   private readonly session = inject(Session);
@@ -161,7 +163,11 @@ export class TerminalWindow {
         void write(output);
         return;
       }
-      const said = JSON.parse(data) as { live: true } | { exit: number | null };
+      const said = JSON.parse(data) as { live: true } | { typed: false } | { exit: number | null };
+      if ('typed' in said) {
+        this.notTyped.emit();
+        return;
+      }
       if ('live' in said) {
         // The emulator loads on its own: focus works once it is there.
         void write('').then(() => {

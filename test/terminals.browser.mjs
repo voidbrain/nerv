@@ -22,6 +22,7 @@ const WORDS = {
     missing: 'not installed: brew install opencode',
     worktree: 'only in a worktree',
     pressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
+    notTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
     titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
@@ -38,6 +39,8 @@ const WORDS = {
     missing: 'non installato: brew install opencode',
     worktree: 'solo in un worktree',
     pressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
+    notTyped:
+      'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
     titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
@@ -77,6 +80,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     let say = () => {};
     let guarded = false;
     let installed = false;
+    /** A shell that says nothing yet, so no command is typed. */
+    let silent = false;
     const terminals = new Terminals({
       folders: () => [
         { id: 'relay', label: 'relay', path: home, readOnly: true },
@@ -109,7 +114,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             queueMicrotask(() => {
               if (m.type === 'open') {
                 hear({ type: 'opened', id });
-                hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
+                if (!silent) hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
               } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
               else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
             });
@@ -401,6 +406,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(usedCommands(store.db), [line]);
         assert.equal(await start(5), line + '\r', 'from the second time it starts by itself');
         assert.ok((await titles()).includes('Codex 2 · relay · fix-1'));
+
+        // Typing before the command: it is not typed in, and the note says so instead of "press Enter".
+        const early = commands().length;
+        silent = true;
+        await evaluate(`${agent('codex')}.click()`);
+        await until(`${windows}.length === 6`, 10000);
+        const noted = `${text('tm-note')} === ${JSON.stringify(words.notTyped)}`;
+        for (let i = 0; i < 50 && !(await evaluate(noted)); i++) {
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'x', code: 'KeyX', text: 'x' });
+          await new Promise((done) => setTimeout(done, 100));
+        }
+        assert.equal(await evaluate(text('tm-note')), words.notTyped);
+        await new Promise((done) => setTimeout(done, 400));
+        assert.ok(!commands().slice(early).join('').includes('codex'), 'no command joins it');
+        silent = false;
+        await evaluate(`${windows}.at(-1).querySelector('[data-testid="tm-close"] button').click()`);
+        await until(`${windows}.length === 5`, 10000);
 
         // A job whose worktree is there opens in a terminal, also one that began after the page was loaded.
         const inJob = `[...document.querySelectorAll('[data-testid="cj-terminal"]')]`;
