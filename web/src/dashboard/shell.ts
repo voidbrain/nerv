@@ -270,10 +270,13 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <nerv-coding-jobs-card />
-        @defer (on immediate) {
-          <nerv-terminals-panel />
-        }
+        <!-- F-174-T03: the terminals come first on a phone; where there is room they take the wide column at the right. -->
+        <div class="coding">
+          @defer (on immediate) {
+            <nerv-terminals-panel />
+          }
+          <nerv-coding-jobs-card />
+        </div>
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -519,6 +522,25 @@ const ACCENT_KEY = {
       gap: 16px;
       padding: 0;
       max-width: none;
+    }
+    .coding {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 1100px) {
+      .coding:has(> nerv-terminals-panel[data-on]) {
+        grid-template-columns: minmax(0, 28fr) minmax(0, 72fr);
+      }
+      .coding > nerv-terminals-panel[data-on] {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .coding:has(> nerv-terminals-panel[data-on]) > nerv-coding-jobs-card {
+        grid-column: 1;
+        grid-row: 1;
+      }
     }
     .glance {
       display: grid;
