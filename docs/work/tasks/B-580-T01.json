@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-580-T01",
+  "parent": "B-580",
+  "title": "Add the startup test group to .harness.json",
+  "goal": "Add the startup test group to .harness.json",
+  "status": "planned",
+  "acceptance": [
+    "test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
