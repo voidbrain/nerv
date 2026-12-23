@@ -8,7 +8,8 @@
   "acceptance": [
     "`nerv tools grant blueprints/bom_check` on NERV-01 says it is granted as a read (Pattern Green), EVA-00. Checked in the code (src/cli-commands.ts), not run.",
     "In a new conversation \"Cosa manca ancora per completare l'AOS 5 v5.1?\" is answered with no card: each missing part with needed and owned counts, or nothing missing; what is missing also reaches the inbox once (F-159-T07).",
-    "Assumed, not checked: the server is registered on NERV-01 as `blueprints` with FPVBuddy's address. The page says what to send back when it is not."
+    "Assumed, not checked: the server is registered on NERV-01 as `blueprints` with FPVBuddy's address. The page says what to send back when it is not.",
+    "2026-12-23 (owner-step check): F-159-T10 is done in the same sitting, right after this one"
   ],
   "dependsOn": [
     "F-159-T06",
@@ -31,8 +32,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-22: about 0.1 h, one command and one question; hours are kept in quarters. Not a measurement.",
-    "reviewed": "2026-12-22",
+    "basis": "Estimated 2026-12-22: about 0.1 h, one command and one question; hours are kept in quarters. Not a measurement. 2026-12-23: covers the joined checks. Not a measurement.",
+    "reviewed": "2026-12-23",
     "agentHours": 0,
     "ownerHours": 0.25,
     "ownerKind": "procedure"
@@ -42,10 +43,14 @@
     {
       "pr": 2402,
       "note": "recorded"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
     }
   ],
   "areas": [
     "assistant-skills"
   ],
-  "ownerLink": "docs/acceptance/f159-t08-blueprints-bom-check.md"
+  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#read-tools"
 }

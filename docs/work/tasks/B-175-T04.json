@@ -10,11 +10,12 @@
     "Security semantics of tainted context need explicit owner approval"
   ],
   "id": "B-175-T04",
-  "title": "Owner check in the dashboard: a second granted Grover read in one conversation",
+  "title": "Agent: a second Grover read in one conversation gets the plain message",
   "goal": "Asking two Grover questions within 30 minutes in the dashboard either answers both or explains plainly how to start clean",
   "status": "planned",
   "acceptance": [
-    "In the dashboard chat, send both Grover questions in the same place (both in the dashboard chat, not one with `nerv chat` in the terminal: the terminal and the dashboard are separate conversations, so the second question would correctly start without the first). Within 30 minutes the second answers with a plain message naming the New conversation button; after pressing it, the same question runs the Grover read"
+    "In the dashboard chat, send both Grover questions in the same place (both in the dashboard chat, not one with `nerv chat` in the terminal: the terminal and the dashboard are separate conversations, so the second question would correctly start without the first). Within 30 minutes the second answers with a plain message naming the New conversation button; after pressing it, the same question runs the Grover read",
+    "2026-12-23 (owner-step check): no person or real tent is needed: the agent runs the check in headless Chrome on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance, with Grover's dev stack (mock drivers) as the hub. B-175-T04, B-175-T07 and F-159-T05 are one sitting on the same setup"
   ],
   "resources": [
     "test/provenance.test.ts",
@@ -30,18 +31,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26: see the record. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-11-26: see the record. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.5
   },
-  "category": "owner-check",
-  "ownerLink": "docs/decisions/tainted-mcp-reads.md#owner-check",
+  "category": "evaluation",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

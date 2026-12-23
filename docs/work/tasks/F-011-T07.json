@@ -2,13 +2,16 @@
   "version": 1,
   "id": "F-011-T07",
   "parent": "F-011",
-  "title": "Owner: after your next log-in, the companion starts by itself",
+  "title": "Record from the Mac app session: the companion starts at log-in",
   "goal": "Launch at login works",
   "status": "planned",
   "acceptance": [
-    "Owner: log out of the Mac and back in (or restart it) when convenient. Expected: the NERV menu-bar icon appears by itself without opening the app; reply ok, or what you see"
+    "Owner: log out of the Mac and back in (or restart it) when convenient. Expected: the NERV menu-bar icon appears by itself without opening the app; reply ok, or what you see",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the Mac app session (B-543-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-543-T02"
+  ],
   "resources": [
     "docs/work/records/F-011.md"
   ],
@@ -24,22 +27,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Split 2026-12-21 (owner-step triage): the part of F-011-T02 that needs a log-in. Not a measurement.",
-    "reviewed": "2026-12-21",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-21 (owner-step triage): the part of F-011-T02 that needs a log-in. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "prs": [
     {
       "pr": 2284,
       "note": "owner-step triage"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
     }
   ],
   "areas": [
     "companion-and-phone"
-  ],
-  "ownerLink": "docs/acceptance/f011-companion-acceptance-procedure.md#part-1--companion-ui-notifications-and-service-controls-neo-tokyo-3-terminal--ui"
+  ]
 }

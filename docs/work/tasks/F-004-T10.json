@@ -2,16 +2,16 @@
   "version": 1,
   "id": "F-004-T10",
   "parent": "F-004",
-  "title": "Owner check: push first, Telegram as fallback on the phone",
+  "title": "Owner: phone session (push first, Telegram as fallback, and the other phone checks)",
   "goal": "The owner sees on the phone that a tapped reminder never reaches Telegram, an untapped one reaches it once after 10 minutes, and push off goes straight to Telegram",
   "status": "planned",
   "acceptance": [
     "Procedure steps 1-4 of the push-first section pass on the owner's phone with the deployed service; result recorded in F-004",
-    "The tapped reminder of step 1 is marked done in the app it opened (moved from F-004-T06, closed 2026-11-26)"
+    "The tapped reminder of step 1 is marked done in the app it opened (moved from F-004-T06, closed 2026-11-26)",
+    "2026-12-23 (owner-step check): holds the phone session: this step and B-128-T02, B-149-T03, B-170-T06, B-180-T02, B-182-T03, B-183-T02, B-194-T03, F-082-T04, F-133-T04, F-152-T10 and F-181-T59 in one sitting, with every command and expected result on the linked page"
   ],
   "dependsOn": [
-    "F-004-T09",
-    "B-170-T06"
+    "F-004-T09"
   ],
   "resources": [
     "docs/acceptance/f004-t06-phone-push-procedure.md",
@@ -30,16 +30,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h owner",
-    "basis": "Estimated 2026-11-25: three reminders and a 12-minute wait on the phone. Not a measurement. 2026-11-26: +0.25 h owner, F-004-T06's remaining check (complete a reminder from the app) merged in.",
-    "reviewed": "2026-11-26",
-    "ownerHours": 0.75,
+    "estimate": "1.0 h owner",
+    "basis": "Estimated 2026-11-25: three reminders and a 12-minute wait on the phone. Not a measurement. 2026-11-26: +0.25 h owner, F-004-T06's remaining check (complete a reminder from the app) merged in. 2026-12-23: covers the joined checks. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "ownerHours": 1,
     "agentHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",
-  "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#push-first-telegram-as-fallback-f-004-t10",
+  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#phone",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }

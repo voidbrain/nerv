@@ -2,16 +2,18 @@
   "version": 1,
   "id": "F-159-T10",
   "parent": "F-159",
-  "title": "Owner: allow Coordinator's project_links on NERV-01 and ask which projects use Bricks",
+  "title": "Record from the read tools sitting: Coordinator's project_links",
   "goal": "Misato answers what a project gives to the others and takes from them",
   "status": "planned",
   "acceptance": [
     "`nerv tools grant coordinator/project_links` on NERV-01 says it is granted as a read (Pattern Green), EVA-00. Checked in the code (src/cli-commands.ts), not run.",
     "In a new conversation \"Se cambio i Bricks, quali progetti li usano?\" is answered with no card and names the projects.",
-    "Waits for coordinator:F-061-T07 (coordinator#487, a draft on 2026-12-22) to be merged and for the Coordinator service to restart; until then the command says the tool is not there."
+    "Waits for coordinator:F-061-T07 (coordinator#487, a draft on 2026-12-22) to be merged and for the Coordinator service to restart; until then the command says the tool is not there.",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the read tools sitting (F-159-T08). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "coordinator:F-061-T07"
+    "coordinator:F-061-T07",
+    "F-159-T08"
   ],
   "resources": [
     "docs/acceptance/f159-t10-coordinator-project-links.md",
@@ -29,22 +31,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-22: about 0.1 h, one command and one question; hours are kept in quarters. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-22: about 0.1 h, one command and one question; hours are kept in quarters. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
   },
-  "category": "owner-check",
+  "category": "docs",
   "prs": [
     {
       "pr": 2402,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
       "note": "recorded"
     }
   ],
   "areas": [
     "assistant-skills"
-  ],
-  "ownerLink": "docs/acceptance/f159-t10-coordinator-project-links.md"
+  ]
 }

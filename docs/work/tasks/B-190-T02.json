@@ -2,12 +2,13 @@
   "version": 1,
   "id": "B-190-T02",
   "parent": "B-190",
-  "title": "Owner check: the installed iPhone app on the full dashboard shows the new build after an update",
+  "title": "Owner: update session (nerv update in the terminal with the app open on the phone)",
   "goal": "The installed app picks up a new build without a restart",
   "status": "planned",
   "acceptance": [
     "During the next `nerv update` that ships a new build: open the installed NERV app on the iPhone, go to the full dashboard (Dashboard link) and leave it open. Expected (F-267-T03): a line at the top says that NERV is updating, then that NERV is off and comes back; when it is back the app reloads by itself, once, and stays on the full dashboard with the new version in the header. If something you typed is still on the page, it offers Reload instead. If the app was in the background the whole time, bring it back: it reloads by itself, or shows \"A new version of NERV Agency is ready\" (\"È pronta una nuova versione\") with Reload. Reply ok, or what the app showed",
-    "Only a person with the installed app on the phone can show this; the browser part is covered by test/pwa.browser.mjs (B-190-T01) and test/update-banner.browser.mjs (F-267-T03)"
+    "Only a person with the installed app on the phone can show this; the browser part is covered by test/pwa.browser.mjs (B-190-T01) and test/update-banner.browser.mjs (F-267-T03)",
+    "2026-12-23 (owner-step check): holds the update session: this step, F-117-T05, F-267-T02 and the untapped notice of F-133-T04 at the next `nerv update`"
   ],
   "dependsOn": [
     "B-190-T01"
@@ -29,8 +30,8 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-06: one app switch after an update. Not a measurement.",
-    "reviewed": "2026-12-06",
+    "basis": "Estimated 2026-12-06: one app switch after an update. Not a measurement. 2026-12-23: covers the joined checks. Not a measurement.",
+    "reviewed": "2026-12-23",
     "ownerHours": 0.25,
     "agentHours": 0,
     "ownerKind": "procedure"
@@ -39,5 +40,11 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/work/records/B-190.md"
+  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#update",
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ]
 }

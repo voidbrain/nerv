@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-180-T02",
   "parent": "B-180",
-  "title": "Owner: Mark as read stops the Telegram fallback on the deployed dashboard",
+  "title": "Record from the phone session: Mark as read stops the Telegram fallback",
   "goal": "The covered delivery no longer reaches the Telegram fallback after Mark as read",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after the lifecycle update installs #869, with push-first and the Telegram fallback enabled: deliver a reminder so it shows in the dashboard's While you were away panel, choose Mark as read, then wait past the fallback deadline. Expected: the covered reminder no longer arrives through Telegram; a reminder outside the panel still does. Reply ok or what still arrives"
+    "On NERV-01 after the lifecycle update installs #869, with push-first and the Telegram fallback enabled: deliver a reminder so it shows in the dashboard's While you were away panel, choose Mark as read, then wait past the fallback deadline. Expected: the covered reminder no longer arrives through Telegram; a reminder outside the panel still does. Reply ok or what still arrives",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone session (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
   ],
   "dependsOn": [
-    "B-180-T01"
+    "B-180-T01",
+    "F-004-T10"
   ],
   "resources": [
     "docs/work/records/B-180.md",
@@ -27,18 +29,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-02: one reminder, one Mark as read, one wait on the base. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 0,
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-02: one reminder, one Mark as read, one wait on the base. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
     "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimateAgentHours": 0.25
   },
-  "category": "owner-check",
-  "ownerLink": "docs/acceptance/b180-t02-mark-read-live.md",
+  "category": "docs",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
   ]
 }
