@@ -203,7 +203,6 @@ import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { readUpdaterStatus } from './updater-status.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
-import { nightAt } from './night-queue.ts';
 import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
@@ -2221,11 +2220,7 @@ export class Runtime implements StoreApi {
       record: (message) => this.notice(message, { inboxOnly: true }),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
-      // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.
-      nightCovers: (at) =>
-        this.queues()
-          .nightPlans()
-          .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
+      nightCovers: (at) => this.queues().nightCovers(at),
       stuckCard: () => this.queues().anyStuck(),
       // B-454-T03: the repositories of the open steps of the queues' batches.
       queueRepos: () =>
