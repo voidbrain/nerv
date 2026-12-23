@@ -572,7 +572,7 @@
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-s",
@@ -584,7 +584,7 @@
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-t",
