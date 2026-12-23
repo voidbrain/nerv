@@ -24,8 +24,9 @@ export function watchSharedBuild(root = resolve('.'), follow = watch) {
   const watchers = levels
     .filter(({ dir }) => existsSync(dir))
     .map(({ dir, name, path }) =>
-      follow(dir, (_event, file) => {
-        if (file === name) touched.add(path);
+      follow(dir, (event, file) => {
+        // 'rename' is also what a new or a removed folder reports; 'change' is only its date or attributes.
+        if (event === 'rename' && file === name) touched.add(path);
       }),
     );
   return async () => {
