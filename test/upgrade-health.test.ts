@@ -622,9 +622,11 @@ test(
   'B-589-T02: a NERV busy past the deadline, twice, is never sent to the steps that stop it, and is confirmed once healthy',
   supported,
   async () => {
-    let busy = true;
+    let busy = true,
+      started = false;
+    // The start sees one healthy answer; from the last check on NERV is busy.
     const f = await adapterFixture((revision) =>
-      busy && revision === NEXT
+      busy && revision === NEXT && (started || !(started = true))
         ? { status: 503, body: { error: 'Process queue is full.', waiting: true } }
         : healthy(revision),
     );
