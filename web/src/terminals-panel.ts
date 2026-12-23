@@ -165,7 +165,7 @@ const SAVE_AFTER_MS = 1000;
       color: var(--warn);
     }
     .area {
-      height: max(calc(100dvh - 260px), var(--rows) * 240px);
+      height: max(calc(100dvh - 300px), var(--rows) * 240px);
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {

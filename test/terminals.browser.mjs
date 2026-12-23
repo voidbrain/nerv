@@ -155,11 +155,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(answers(), 1, 'the emulator answers what the program asked at its start');
 
         await evaluate(AXE_SOURCE);
-        // xterm lays its cursor layer over the rows, so axe cannot decide their contrast: it is measured below.
-        const measured = { '.xterm-rows': 'measured with textContrast below' };
+        // xterm lays its cursor layer over the rows, and the active window's frame lies over its title bar, so axe cannot
+        // decide their contrast: it is measured below.
+        const measured = {
+          '.xterm-rows': 'measured with textContrast below',
+          '.bx-wl-title': 'measured with textContrast below',
+        };
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe');
         assert.deepEqual(
-          await evaluate(textContrast('nerv-terminals-panel .xterm-rows')),
+          await evaluate(textContrast('nerv-terminals-panel :is(.xterm-rows, .bx-wl-title)')),
           [],
           'terminal text contrast',
         );
@@ -240,6 +244,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
           30000,
         );
+        await evaluate(AXE_SOURCE);
         assert.deepEqual(await places(), stacked);
         assert.equal(await evaluate(`!!document.activeElement?.closest('.xterm')`), false, 'a reload takes no focus');
         assert.equal(answers(), answered, 'the questions in the replay are not answered again');
@@ -255,6 +260,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
         assert.deepEqual(await places(), stacked);
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, two windows');
+        assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel .bx-wl-title')), [], 'title bar contrast');
 
         // A phone: one window at a time under tabs, and a new one comes to the front.
         await page('Emulation.setDeviceMetricsOverride', {

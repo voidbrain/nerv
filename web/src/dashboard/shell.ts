@@ -270,7 +270,6 @@ const ACCENT_KEY = {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        <!-- F-174-T03: the terminals come first on a phone; where there is room they take the wide column at the right. -->
         <div class="coding">
           @defer (on immediate) {
             <nerv-terminals-panel />
@@ -523,6 +522,7 @@ const ACCENT_KEY = {
       padding: 0;
       max-width: none;
     }
+    /* The terminals come first on a phone; where there is room they take the wide column at the right. */
     .coding {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
