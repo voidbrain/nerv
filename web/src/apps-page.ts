@@ -313,7 +313,8 @@ export class AppsPage {
 
   protected async open(id: string): Promise<void> {
     const row = this.row(id);
-    if (!row || !isAppAddress(row.address)) return;
+    // A second tap can come before Open is drawn as disabled.
+    if (!row || !isAppAddress(row.address) || this.pending().has(id)) return;
     this.said.set('');
     if (row.kind === 'site' || row.state === 'running') {
       window.open(row.address, '_blank', 'noopener,noreferrer');
