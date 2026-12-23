@@ -104,8 +104,11 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     2004), so an ordinary question of a start-up file does not get it. **Known limit:** a question that itself asks for
     paste marks (zsh's `vared`, or one after a program that left mode 2004 on) still gets the command, and Enter on it
     then counts as a run. A shell that asks for none within 10 seconds (macOS's own bash 3.2) gets no command, and the
-    page shows it for the owner to type. NERV's keys are not in that shell; a key the owner exports in their own shell
-    files is, as in any terminal.
+    page shows it for the owner to type.
+  - "Run once" counts for the whole base: a later press in a coding job's worktree starts the agent at once, with
+    whatever project settings that job left there.
+  - NERV passes no key to that shell, but a key that the owner's own shell start-up files export does reach the agent,
+    as in any terminal: "only the subscription" holds only without one.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.
