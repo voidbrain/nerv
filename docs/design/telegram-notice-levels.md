@@ -38,7 +38,9 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
   a job's lease fixed, and the queues' night card, which is for the night only.
 - **The automatic update** does not wait for a held card, nor for a run that only waits for held cards (F-249-T04). It
   still waits for every other open run: one whose turn is not over, that has a job running or ended uncertain, or an
-  action let through (by the owner or the gate) whose outcome is not known. The held card is the same after the update.
+  action let through (by the owner or the gate) that has no outcome yet. An action whose time was up or whose result was
+  lost may still run: it holds the update back for one hour, also when its run is closed. The held card is the same after
+  the update.
 - **20, update available:** one that is found at night is told in the morning, after it was applied.
 - **Another base** follows its own quiet hours, and the main base holds what it relays unless it is urgent. A card held
   only by the main base keeps the time its own base gave it. If another base takes over during the night, what this one held stays in

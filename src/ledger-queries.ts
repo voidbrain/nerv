@@ -13,6 +13,8 @@ export interface LedgerQueryHost {
   remoteResults(sortieId: string): string[];
 }
 
+const UNSETTLED_MS = 60 * 60_000;
+
 export class LedgerQueries {
   private readonly host: LedgerQueryHost;
   constructor(host: LedgerQueryHost) {
@@ -51,11 +53,24 @@ export class LedgerQueries {
       actions: actions.length,
       waiting,
       ...(r.status === 'open' && waiting && this.resting(r.id, r.source) ? { resting: true as const } : {}),
+      ...(this.unsettled(r.id) ? { unsettled: true as const } : {}),
       patterns: ballots.map((b) => b.pattern),
       why: question
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
+  }
+  /**
+   * F-249-T04: an action whose time was up, or whose result was lost, may still run. An hour is far more than the
+   * longest limit (3 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
+   */
+  private unsettled(id: string, now = new Date()): boolean {
+    return !!this.host.db
+      .prepare(
+        `SELECT 1 FROM events WHERE sortie_id=? AND kind='action.failed' AND created>?
+         AND json_extract(payload,'$.unknown')=1`,
+      )
+      .get(id, new Date(now.getTime() - UNSETTLED_MS).toISOString());
   }
   /**
    * F-249-T04: a run with a waiting card that the automatic update may pass. Its turn is over (an owner's run is one

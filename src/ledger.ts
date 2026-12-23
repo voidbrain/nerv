@@ -115,6 +115,8 @@ export interface SortieSummary {
   question?: { text: string; expires: string };
   /** F-249-T04: open, and nothing of it runs or can start before the morning: it only waits for held cards. */
   resting?: true;
+  /** F-249-T04: open or closed, an action of it ended without a known outcome in the last hour. */
+  unsettled?: true;
 }
 export interface ActionDetail {
   id: string;
@@ -882,7 +884,7 @@ export class Ledger {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { result: unknown } | { error: string },
+    outcome: { result: unknown } | { error: string; unknown?: true },
     now = new Date(),
     durationMs?: number,
     evaInstance?: EvaInstanceRef,
@@ -897,6 +899,7 @@ export class Ledger {
           {
             tool,
             error: outcome.error.slice(0, 500),
+            ...(outcome.unknown ? { unknown: true as const } : {}),
             ...(durationMs !== undefined ? { durationMs } : {}),
             ...(evaInstance ? { evaInstance } : {}),
             ...(executor ? { executor } : {}),

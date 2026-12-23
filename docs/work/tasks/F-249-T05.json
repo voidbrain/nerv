@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-249-T05",
+  "parent": "F-249",
+  "title": "The service starts no new action from the moment the updater decides, and no approval is lost",
+  "goal": "An update never cuts off an action that was approved between its check and the stop",
+  "status": "planned",
+  "acceptance": [
+    "From the moment the updater decides to stop NERV, the service starts no action: an approval that comes then decides nothing, the card stays as it is, and the answer says so in English and Italian (press again in a few minutes). An approval is never lost silently. Failing test first",
+    "Right before the stop the updater looks at the database itself, at all runs: while an approved action runs or its outcome is not known it does not stop NERV; past a stated time it gives up and changes nothing",
+    "If the update is given up, or the updater dies, the service starts actions again by itself. Tests with a stand-in host; no real update",
+    "It lands only together with F-249-T04, which is what first lets a card wait during an update",
+    "B-536-T02 stays its own step: it tells the owner about an approved action that did not run because NERV stopped"
+  ],
+  "dependsOn": [
+    "F-249-T04"
+  ],
+  "resources": [
+    "src/eva-jobs.ts",
+    "src/update-drain.ts",
+    "src/store-sorties.ts",
+    "src/ledger-queries.ts",
+    "docs/design/telegram-notice-levels.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

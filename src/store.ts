@@ -1674,7 +1674,7 @@ export class Store {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { text: string } | { error: string },
+    outcome: { text: string } | { error: string; unknown?: true },
     durationMs?: number,
   ) {
     return this.sortiesController.finishedExternal(sortieId, actionId, tool, outcome, durationMs);

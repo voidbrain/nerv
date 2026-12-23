@@ -640,6 +640,7 @@ export const methodSchemas = {
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       text: { type: 'string', maxLength: 8000 },
       error: { type: 'string', maxLength: 1000 },
+      unknown: { type: 'boolean' },
       durationMs: { type: 'number', minimum: 0 },
     },
     additionalProperties: false,

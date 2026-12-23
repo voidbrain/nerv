@@ -960,21 +960,21 @@ export class StoreSorties {
     if (raw instanceof Promise) {
       const bound = this.host.store.executorTimeoutMs ?? lateExecutorMs(tool);
       let timer: NodeJS.Timeout | undefined;
+      let timedOut = false;
       const late = new Promise<never>((_, fail) => {
-        timer = setTimeout(
-          () =>
-            fail(
-              new Error(
-                `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
-              ),
+        timer = setTimeout(() => {
+          timedOut = true;
+          fail(
+            new Error(
+              `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
             ),
-          bound,
-        );
+          );
+        }, bound);
       });
       return Promise.race([raw, late])
         .then(
           (result: unknown) => this.ran(sortieId, actionId, tool, { result }, execT0, deferRemote),
-          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote),
+          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote, timedOut),
         )
         .finally(() => clearTimeout(timer));
     }
@@ -989,6 +989,7 @@ export class StoreSorties {
     ranOutcome: RunOutcome,
     execT0: number,
     deferRemote: boolean,
+    timedOut = false,
   ): RunOutcome {
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
@@ -1034,7 +1035,8 @@ export class StoreSorties {
       // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
       outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
     }
-    this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
+    const recorded = 'error' in outcome && timedOut ? { ...outcome, unknown: true as const } : outcome;
+    this.host.ledger.finished(sortieId, actionId, tool, recorded, new Date(), durationMs);
     return outcome;
   }
 
@@ -1220,14 +1222,14 @@ export class StoreSorties {
     sortieId: string,
     actionId: string,
     tool: string,
-    outcome: { text: string } | { error: string },
+    outcome: { text: string } | { error: string; unknown?: true },
     durationMs?: number,
   ) {
     this.host.ledger.finished(
       sortieId,
       actionId,
       tool,
-      'error' in outcome ? { error: outcome.error } : { result: { text: outcome.text } },
+      'error' in outcome ? outcome : { result: { text: outcome.text } },
       new Date(),
       durationMs,
     );
