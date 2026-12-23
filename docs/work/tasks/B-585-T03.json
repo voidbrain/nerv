@@ -7,12 +7,14 @@
   "status": "implemented",
   "acceptance": [
     "The test of B-585-T01 passes unchanged. A requirement changes: until now a change inside NERV was granted also in an untrusted request. The untrusted mark alone does not ask, because the owner's own reminders and facts set it too; the gate follows where the text came from (outsideText, src/ledger.ts). So the pattern of such a change stays Green (test/ledger.test.ts) and the card comes on top",
-    "One card per change; a tool that takes several items (list items, up to 20 reminders to cancel) shows them on one card. The card says which source, and for a change that names only an ID also what it is about",
-    "Known limits: an earlier day's summary that Misato recalls counts as the owner's own (B-443); each card ends Misato's turn, so three separate changes are three cards",
+    "One card per change; a tool that takes several items (list items, up to 20 reminders to cancel) shows them on one card, which says how many it does not show. Every card of such a request names the source first, also one that asked before, and for a change that names only an ID also what it is about",
+    "Known limits: an earlier day's summary and a saved fact that Misato recalls count as the owner's own (B-585-T04); each card ends Misato's turn, so three separate changes are three cards; a document read on another base counts as outside, because this base cannot see where it came from",
     "A security review in a fresh context before it lands",
     "The card names the mail (subject and sender) or the page (address without what follows ? or #), up to three, as one plain line, since that text comes from outside too",
+    "A document saved from, or edited with, outside text keeps that origin in every later conversation, whichever tool returns it (docs.list, docs.show, docs.compute, docs.edit, pantry.check); the test tries every tool that only reads, and fails when a new one is not added to it",
     "The owner's reminders, facts, prints and own servers' granted reads ask no card, alone or in the next message: test/outside-text-writes.test.ts, and test/outside-text-chat.test.ts across chat, conversation, gate and card",
-    "2026-12-23, built: both test files pass (9 cases), and 854 tests in the 71 files that touch trust, conversations or the gate; the security review in a fresh context is still to come"
+    "2026-12-23, built: both test files pass (9 cases), and 854 tests in the 71 files that touch trust, conversations or the gate; the security review in a fresh context is still to come",
+    "2026-12-23, after the review: each finding has a test that failed first; 1,590 of 1,591 tests in 129 affected files pass, 1 skipped; the second look of the security review is still to come"
   ],
   "dependsOn": [
     "B-585-T01",

@@ -261,6 +261,8 @@ export class DocumentStore {
     id: string,
     patch: { title?: string; category?: string; body?: string },
     source = 'owner',
+    /** The untrusted request that edits it: the document is marked as that request, unless it already holds outside text. */
+    from?: { sortieId: string; outside: boolean },
   ): SavedDocument | undefined {
     const now = new Date().toISOString();
     return this.tx(() => {
@@ -274,6 +276,8 @@ export class DocumentStore {
       this.db
         .prepare('UPDATE saved_documents SET title=?, category=?, body=?, updated=? WHERE id=?')
         .run(title, category, body, now, id);
+      if (from && (from.outside || existing.tainted !== 1))
+        this.db.prepare('UPDATE saved_documents SET tainted=1, sortie_id=? WHERE id=?').run(from.sortieId, id);
       this.db.prepare('DELETE FROM saved_documents_fts WHERE document_id=?').run(id);
       this.db
         .prepare('INSERT INTO saved_documents_fts(title,category,body,document_id) VALUES(?,?,?,?)')

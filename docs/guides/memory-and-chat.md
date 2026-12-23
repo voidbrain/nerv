@@ -52,7 +52,7 @@ nerv tools remove files
 
 ## Gate rules (the Scrolls)
 
-While text from outside (a mail, a web page, an outside tool's result) is in a request or in the conversation it continues, every change inside NERV waits for your card too: reminders, lists, schedules, pantry and battery entries. The card names the source and what changes. Reading and answering stay free, and so do changes after your own reminders, facts, prints, and reads granted with `--allow-tainted`. **New conversation**, or 30 minutes without a message, starts clean.
+While text from outside (a mail, a web page, an outside tool's result) is in a request or in the conversation it continues, every change inside NERV waits for your card too: reminders, lists, schedules, pantry and battery entries. The card names the source and what changes. A document saved from such text keeps its origin: a change after reading it asks too, on any day. Reading and answering stay free, and so do changes after your own reminders, facts, prints, and reads granted with `--allow-tainted`. **New conversation**, or 30 minutes without a message, starts clean.
 
 Every action passes the deterministic gate and (for non-Green or cancel/forget actions) Casper's local intent check. Customize via `~/.nerv/scrolls.json` (`chmod 600`; unknown keys or permissive permissions refuse startup):
 

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-585-T05",
+  "parent": "B-585",
+  "title": "The day's summary leaves out conversations that held text from outside",
+  "goal": "A mail's or a page's words, also in other words, do not reach a later conversation through the summary",
+  "status": "planned",
+  "acceptance": [
+    "As the owner chooses in B-585-T04; written here for the recommended way",
+    "A failing test first: nothing of such a conversation (request, answer, result) is in what the model that writes the summary is given; with an invented model that says the mail's content in other words, a conversation the next day does not know it",
+    "A conversation with only the owner's own data stays in the summary; the summary says how many conversations were left out",
+    "Summaries written before the change are not touched; docs/guides/memory-and-chat.md says what is left out"
+  ],
+  "dependsOn": [
+    "B-585-T04"
+  ],
+  "resources": [
+    "src/runtime-instrumentality.ts",
+    "src/ledger.ts",
+    "test/**",
+    "docs/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

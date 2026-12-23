@@ -1219,7 +1219,7 @@ export async function tryRunCliCommand(
               ? 'Pattern Orange: the MAGI vote on each call, Blue after untrusted input'
               : 'Pattern Blue: you approve each call on a card';
         console.log(
-          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.${allowTainted ? ' It also runs in a conversation that saw a tool result; grant it again without --allow-tainted to stop that.' : ''}`,
+          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.${allowTainted ? ' It also runs in a conversation that saw a tool result, and its results count as your own data: after them NERV makes changes inside itself without a card. Grant it again without --allow-tainted to stop both.' : ''}`,
         );
       }
     } else throw new Error(usage);

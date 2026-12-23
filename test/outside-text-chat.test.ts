@@ -63,7 +63,7 @@ test('B-585: the message after a mail gets a card for a new reminder; after his 
     const cards = (await runtime.approvals()) as { id: string; card: { args: unknown; reason: string } }[];
     assert.equal(cards.length, 1);
     assert.deepEqual(cards[0]!.card.args, { title: 'water the mint', due: DUE });
-    assert.match(cards[0]!.card.reason, /mail "Weekly sync" from sender@example\.test/);
+    assert.match(cards[0]!.card.reason, /mail "Weekly sync" from "sender@example\.test"/);
     assert.deepEqual(await say('remember to charge the drone', 'dashboard:own'), ['charge the drone']);
     assert.equal((await say('remember to order filament', 'dashboard:fresh')).length, 2);
     assert.equal(((await runtime.approvals()) as unknown[]).length, 1, 'no other card');

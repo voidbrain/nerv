@@ -9,10 +9,10 @@ import { bundle, card } from '../src/telegram.ts';
  * owner's card. His own data (reminders, facts, his own servers) is not such text. All data here is invented.
  */
 const DUE = '2099-01-15T09:00:00Z';
-const withStore = (run: (store: Store) => void) => () => {
+const withStore = (run: (store: Store) => void | Promise<void>) => async () => {
   const store = new Store(':memory:');
   try {
-    run(store);
+    await run(store);
   } finally {
     store.close();
   }
@@ -205,14 +205,14 @@ const READS: Record<string, (doc: string) => Record<string, unknown>> = {
   'pantry.check': (documentId) => ({ documentId }),
   'weather.forecast': () => ({}),
   'fpv.blackbox_report': () => ({ csv: 'zzmark' }),
-  'fpv.wiring_answer': () => ({ fromModel: 'zzmark', toModel: 'zzmark' }),
+  'fpv.wiring_answer': () => ({ fromModel: 'Fixture FC', toModel: 'Fixture RX' }),
   'solution.runner_suggest': () => ({}),
   'printer.status': () => ({}),
 };
 
 test(
   'B-585: a document saved from a mail is still outside text in a new conversation, whichever tool returns it',
-  withStore((store) => {
+  withStore(async (store) => {
     const reads = builtinTools.filter((t) => t.effect === 'read').map((t) => t.name);
     assert.deepEqual(Object.keys(READS).sort(), reads.sort(), 'every tool that only reads is tried here');
     const doc = saveDoc(store, withMail(store), 'zzmark plan', 'Ingredients:\n- 100 g zzmark\n1. zzmark first.');
@@ -227,7 +227,8 @@ test(
       const id = open(store);
       let result: unknown;
       try {
-        result = store.runAction(id, { tool, args: READS[tool]!(doc), stage: 'production' }).result;
+        const r = store.runAction(id, { tool, args: READS[tool]!(doc), stage: 'production' });
+        result = r.pending ? await r.pending : r.result;
       } catch {
         continue; // not connected in this test: it returned nothing
       }

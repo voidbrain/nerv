@@ -22,7 +22,9 @@ import {
   type Trust,
   type Verdict,
 } from './policy.ts';
+import { changesNothing } from './fleet-chat.ts';
 import type { Step } from './misato.ts';
+import { DOCUMENTS_IN, namedSources, oneLine, OWN_DATA, outsideSentence } from './outside-text.ts';
 import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
@@ -87,6 +89,8 @@ export interface Card {
   sync: Ballot['sync'];
   verdicts: Verdict[];
   reason: string;
+  /** B-585: the reason's first sentence, when text from outside is in the request: for one message of several cards. */
+  outside?: string;
   expires: string;
   /** F-249-T03: its end is fixed by the job that asked (a worker's lease): the night does not move it. */
   fixedEnd?: true;
@@ -158,20 +162,6 @@ const canonical = (v: unknown): string =>
 export const argsHash = (args: Record<string, unknown>) => createHash('sha256').update(canonical(args)).digest('hex');
 /** B-443: sorties whose request the owner typed (direct owner actions, Misato's chat requests). */
 const OWNER_TYPED_SOURCES = new Set(['owner', 'misato']);
-/**
- * B-585: tainted intakes that are the owner's own data, not text from outside: memories Lilith recalled (B-443), his
- * reminders and facts, here or on another base, and a print's data from FPVBuddy and Blueprints. `own:` marks a look at
- * requests that held no text from outside (src/store-sorties.ts).
- */
-const OWN_DATA = /^(memory:|own:|mcp:fleet\.print$|(tool|kaji:[^:]+):(reminders\.list|memory\.recall)$)/;
-/** Text from outside on a card: one short line, no control or direction characters, no quotes that could end its own. */
-const oneLine = (text: string): string => {
-  const clean = text
-    .replace(/[\p{C}\p{Z}]+/gu, ' ')
-    .replaceAll('"', "'")
-    .trim();
-  return clean.length > 80 ? `${clean.slice(0, 80)}…` : clean;
-};
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
 export class Ledger {
   readonly db: DatabaseSync;
@@ -314,6 +304,15 @@ export class Ledger {
       this.event(sortieId, null, 'context.intake', { source, trust }, now);
     });
   }
+  /** The same source again adds no event: for a check that runs at every turn. */
+  intakeOnce(sortieId: string, source: string, trust: Trust): void {
+    const known = this.db
+      .prepare(
+        "SELECT 1 FROM events WHERE sortie_id=? AND kind='context.intake' AND json_extract(payload,'$.source')=? AND json_extract(payload,'$.trust')=?",
+      )
+      .get(sortieId, source, trust);
+    if (!known) this.intake(sortieId, source, trust);
+  }
   /**
    * F-021-T04: outside content that reached a sortie after it may have closed (another base's MCP result): the sortie is
    * marked tainted and the intake recorded, whatever its status, so later context that cites it is not trusted.
@@ -389,31 +388,40 @@ export class Ledger {
         else if (OWN_DATA.test(source)) continue;
         else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.allowTainted) continue;
         else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
-        else found.add(this.outsideLabel(id, source.replace(/^(tool|mcp):/, '')));
+        else this.sourcesOf(id, source.replace(/^(tool|mcp):/, ''), found, queue);
       }
     }
     return [...found];
   }
-  /** B-585: which mails or page a tool's results in this request hold, for the owner's card; else the tool's name. */
-  private outsideLabel(sortieId: string, tool: string): string {
+  /** What a tool's results in this request hold: the mails or page, the requests its documents came from, or its name. */
+  private sourcesOf(sortieId: string, tool: string, found: Set<string>, queue: string[]): void {
     const rows = this.db
       .prepare(
         "SELECT payload FROM events WHERE sortie_id=? AND kind='action.done' AND json_extract(payload,'$.tool')=? ORDER BY sequence",
       )
       .all(sortieId, tool) as { payload: string }[];
-    const named = rows.flatMap((row) => {
-      const result = (JSON.parse(row.payload) as { result?: unknown }).result as Record<string, unknown> | null;
-      const mails = (Array.isArray(result?.messages) ? result.messages : [result]) as Record<string, unknown>[];
-      const page = (result?.after ?? result?.before) as { url?: unknown } | undefined;
-      if (typeof page?.url === 'string') return [`page ${oneLine(page.url.split(/[?#]/)[0]!)}`];
-      return mails.flatMap((m) =>
-        typeof m?.subject === 'string' && typeof m.from === 'string'
-          ? [`mail "${oneLine(m.subject)}" from ${oneLine(m.from)}`]
-          : [],
-      );
-    });
-    if (!named.length) return tool;
-    return `${named.slice(0, 3).join('; ')}${named.length > 3 ? `; and ${named.length - 3} more` : ''} (${tool})`;
+    const results = rows.map((row) => (JSON.parse(row.payload) as { result?: unknown }).result);
+    const documents = results
+      .flatMap((r) => DOCUMENTS_IN[tool]?.(r) ?? [])
+      .flatMap((id) => (id && this.savedDocument(id)) || [])
+      .filter((d) => d.tainted);
+    // The request it was saved or last edited in may be this one: the queue visits each once.
+    for (const d of documents)
+      if (d.sortie_id) queue.push(d.sortie_id);
+      else found.add(`saved document "${oneLine(d.title)}"`);
+    if (documents.length) return;
+    const named = results.flatMap(namedSources);
+    for (const name of named.length ? named : [tool]) found.add(name);
+  }
+  private savedDocument(id: string) {
+    return this.db.prepare('SELECT title,tainted,sortie_id FROM saved_documents WHERE id=?').get(id) as
+      { title: string; tainted: number; sortie_id: string | null } | undefined;
+  }
+  /** B-585: whether a saved document holds text from outside, only the owner's private data, or neither. */
+  documentText(id: string): 'outside' | 'own' | 'trusted' {
+    const d = this.savedDocument(id);
+    if (!d?.tainted) return 'trusted';
+    return !d.sortie_id || this.outsideText(d.sortie_id).length ? 'outside' : 'own';
   }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {
@@ -443,7 +451,8 @@ export class Ledger {
           tool: p.tool,
           args: p.args,
           trust: this.gateTrust(sortieId),
-          ...(outside.length ? { outside } : {}),
+          // A question put to a tool that can also write (fleet.chat, batteries.chat) is reading, which stays free.
+          ...(outside.length && !changesNothing(p.tool, p.args) ? { outside: true } : {}),
           stage,
           cost: p.cost ?? 0,
           ...(controls ? { proactive: true } : {}),
@@ -496,6 +505,9 @@ export class Ledger {
             : `Reject limit reached (${result.reason}); the owner decides.`,
         });
       if (p.askReason && result.outcome === 'approval') result.reason = `${p.askReason} ${result.reason}`;
+      // B-585: on every card of such a request, first: also the ones that asked before.
+      const source = outside.length && result.outcome === 'approval' ? outsideSentence(outside) : undefined;
+      if (source) result.reason = `${source} ${result.reason}`;
       const actionId = randomUUID();
       this.db
         .prepare('INSERT INTO actions VALUES(?,?,?,?,?,?)')
@@ -519,6 +531,7 @@ export class Ledger {
         sync: result.sync,
         verdicts: p.votesOnly ? result.verdicts.map((v) => ({ ...v, reason: '' })) : result.verdicts,
         reason: result.reason,
+        ...(source ? { outside: source } : {}),
         expires: new Date(
           Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
         ).toISOString(),

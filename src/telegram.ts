@@ -1,3 +1,4 @@
+import { oneLine } from './outside-text.ts';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { PUSH_FALLBACK_MS } from './delivery-state.ts';
 import type { StoreApi } from './runtime.ts';
@@ -270,23 +271,39 @@ function peerLine(verdicts: { seat: string; vote: string; shadow?: boolean }[] |
     `Other bases: ${peers.map((v) => `${v.seat.slice(6)} ${v.vote === 'approve' ? '✓' : v.vote === 'reject' ? '✗' : '·'}${v.shadow ? ' (shadow)' : ''}`).join(', ')}`,
   ];
 }
+/** A card's arguments on one line: long texts and lists are cut, and it says how much is not shown (B-585). */
+function shortArgs(value: unknown): string {
+  const short = (v: unknown): unknown => {
+    if (typeof v === 'string') {
+      const clean = v.replace(/[\p{C}\p{Z}]+/gu, ' ');
+      return clean.length > 200 ? `${clean.slice(0, 200)}… (+${clean.length - 200} characters)` : clean;
+    }
+    if (Array.isArray(v))
+      return v.length > 8 ? [...v.slice(0, 8).map(short), `and ${v.length - 8} more not shown`] : v.map(short);
+    if (v && typeof v === 'object')
+      return Object.fromEntries(Object.entries(v).map(([k, x]) => [oneLine(k), short(x)]));
+    return v;
+  };
+  const text = JSON.stringify(short(value));
+  return text.length > 1800 ? `${text.slice(0, 1800)}… (+${text.length - 1800} characters)` : text;
+}
 export function card(a: Approval): { text: string; buttons: Button[][] } {
   const c = a.card;
-  const args = JSON.stringify(c.args);
   const detail =
     c.tool === 'memory.edit' && typeof c.args.oldText === 'string' && typeof c.args.text === 'string'
-      ? `${c.tool}: “${c.args.oldText}” → “${c.args.text}”`
+      ? `${c.tool}: “${oneLine(c.args.oldText, 600)}” → “${oneLine(c.args.text, 600)}”`
       : c.tool === 'coding.install_package'
-        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${String(c.args.why)}`
+        ? `${c.tool}: npm package ${String(c.args.name)}@${String(c.args.version)}${c.args.dev === true ? ' (dev)' : ''} for ${String(c.args.repoId)}, job ${String(c.args.jobId)}. Why: ${oneLine(String(c.args.why), 600)}`
         : githubCardText(c.tool, c.args, 'en') !== null
           ? `${c.tool}: ${githubCardText(c.tool, c.args, 'en')}`
-          : `${c.tool} ${args.length > 600 ? args.slice(0, 600) + '…' : args}`;
+          : `${c.tool} ${shortArgs(c.args)}`;
   const text = [
     `Needs you · Pattern ${c.pattern.toUpperCase()}`,
+    // First, so that no long change can push it off the message.
+    `Why it stopped: ${c.reason}`,
     detail,
     ...[startColourText(c.tool, c.args, 'en') ?? []].flat(),
     `Effect: ${c.effect}. Sync ${c.sync.value}%.`,
-    `Why it stopped: ${c.reason}`,
     ...peerLine(c.verdicts),
     `Expires: ${new Date(c.expires).toUTCString()} (expiry never approves)`,
   ].join('\n');
@@ -314,8 +331,9 @@ export function bundle(cards: Approval[]): { text: string; buttons: Button[][] }
   };
   const text = [
     `Needs you · ${cards.length} facts to remember (memory.remember, Pattern ${cards[0]!.card.pattern.toUpperCase()})`,
+    ...(cards[0]!.card.outside ? [cards[0]!.card.outside] : []),
     'Each one is stored only if you approve it:',
-    ...cards.map((a, i) => `${i + 1}. ${fact(a).slice(0, 300)}`),
+    ...cards.map((a, i) => `${i + 1}. ${oneLine(fact(a), 300)}`),
     `Expires: ${new Date(Math.min(...cards.map((a) => Date.parse(a.card.expires)))).toUTCString()} (expiry never approves)`,
   ].join('\n');
   return {
