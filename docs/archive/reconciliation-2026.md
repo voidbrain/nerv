@@ -1518,4 +1518,4 @@ Closing sweep #2515, records only: PRs #2279–#2512 reconciled. 78 steps and 20
 
 ## 2026-12-23 — main `c63a1b8`
 
-Records whose steps were all closed, read one by one (first batch), records only: 30 records closed. Kept open: B-108 (live Update now, B-122-T02) and B-307 (live search check, new B-307-T02).
+Records whose steps were all closed, read one by one (first batch, #2532), records only: 30 records closed. Kept open: B-108 (live Update now, B-122-T02) and B-307 (live search check, new B-307-T02).
