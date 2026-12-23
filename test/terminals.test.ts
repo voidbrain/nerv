@@ -658,6 +658,44 @@ test('a command changed before Enter, by the arrow for the last one say, does no
   assert.deepEqual(usedCommands(b.store.db), []);
 });
 
+test('what the owner types before the command stops it: nothing joins, runs by itself or counts as run', async (t) => {
+  const quiet = () => new Promise((done) => setTimeout(done, 400));
+  for (const before of [false, true]) {
+    const b = await launcher(t);
+    if (before) useCommand(b.store.db, 'agy --no-server');
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    const { client, text } = await joined(b, id);
+    client.send(Buffer.from('rm -r '));
+    b.host.say({ type: 'data', id, data: Buffer.from('ready> ') });
+    await until(() => text.some((x) => x.includes('typed')));
+    await quiet();
+    assert.deepEqual(typed(b.host), ['rm -r '], before ? 'a command used before' : 'the first time');
+    assert.deepEqual(JSON.parse(text.at(-1)!), { typed: false }, 'the page hears that no command comes');
+    client.send(Buffer.from('\r'));
+    await until(() => typed(b.host).length === 2);
+    await quiet();
+    assert.deepEqual(usedCommands(b.store.db), before ? ['agy --no-server'] : []);
+  }
+});
+
+test("only the emulator's whole answers leave the command to come; typing joined to one does not", async (t) => {
+  const b = await launcher(t);
+  const start = async () => {
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    return { id, client: (await joined(b, id)).client };
+  };
+  const answers = '\x1b[I\x1b[?1;2c\x1b[3;1R\x1b]11;rgb:0000/0000/0000\x1b\\';
+  const first = await start();
+  first.client.send(Buffer.from(answers));
+  await until(() => typed(b.host).includes('agy --no-server'));
+  const count = typed(b.host).length;
+  const second = await start();
+  second.client.send(Buffer.from('\x1b[Irm -r '));
+  await until(() => typed(b.host).length === count + 1);
+  await new Promise((done) => setTimeout(done, 400));
+  assert.deepEqual(typed(b.host).slice(count), ['\x1b[Irm -r ']);
+});
+
 test('Codex opens only in a worktree, inside its own guard; without that guard never', async (t) => {
   const b = await launcher(t);
   const ask = (folder: string) => b.call('POST', '/api/terminals', b.session, { folder, agent: 'codex' });
