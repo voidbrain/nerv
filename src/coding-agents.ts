@@ -403,6 +403,9 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   };
 }
 
+/** B-590: how long a stopped agent and what it started have to end by themselves. */
+const STOP_GRACE_MS = 5000;
+
 export function createAgentRunner(
   kind: CodingAgentKind,
   options: AgentRunnerOptions,
@@ -458,14 +461,20 @@ export function createAgentRunner(
         errors.append(d.toString());
         onOutput?.(d.toString());
       });
-      const stop = (why: string) => {
-        if (stopped) return;
-        stopped = why;
+      const signalGroup = (name: 'SIGTERM' | 'SIGKILL') => {
         try {
-          if (child.pid) process.kill(-child.pid, 'SIGTERM');
+          if (child.pid) process.kill(-child.pid, name);
         } catch {
           /* already gone */
         }
+      };
+      let kill: NodeJS.Timeout | undefined;
+      const stop = (why: string) => {
+        if (stopped) return;
+        stopped = why;
+        signalGroup('SIGTERM');
+        // B-590: the agent, or what it started, may ignore that and hold the job open.
+        kill = setTimeout(() => signalGroup('SIGKILL'), STOP_GRACE_MS);
       };
       const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
       const onAbort = () => stop('cancelled');
@@ -473,6 +482,7 @@ export function createAgentRunner(
       else signal.addEventListener('abort', onAbort, { once: true });
       const done = () => {
         clearTimeout(timer);
+        clearTimeout(kill);
         signal.removeEventListener('abort', onAbort);
         try {
           lent?.giveBack();
@@ -493,6 +503,7 @@ export function createAgentRunner(
         );
       });
       child.on('close', (code) => {
+        if (stopped) signalGroup('SIGKILL');
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
