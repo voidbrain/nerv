@@ -437,18 +437,18 @@ export class StoreSorties {
     );
   }
 
-  /** B-576: an answer on a base that is not the active main base; the card may have been answered before that. */
+  /** B-576: an answer on a base that is not the active main base; the card may have closed before that. */
   refusedHere(id: string): RpcFault {
     const card = this.host.db
       .prepare(
-        'SELECT a.decision, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+        'SELECT a.decision, a.expires, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
       )
-      .get(id) as { decision: string | null; sortieId: string } | undefined;
+      .get(id) as { decision: string | null; expires: string; sortieId: string } | undefined;
     if (!card) return this.unknownCard();
-    if (card.decision)
+    if (card.decision || card.expires <= new Date().toISOString())
       return this.refused(
-        `NERV did nothing with this answer: the card was answered before. Its request ${sortieRef(card.sortieId)}shows what happened.`,
-        `NERV non ha fatto nulla con questa risposta: la card aveva già una risposta. La sua richiesta ${sortieRef(card.sortieId)}mostra che cosa è successo.`,
+        `NERV did nothing with this answer: the card is already closed. Its request ${sortieRef(card.sortieId)}shows what happened.`,
+        `NERV non ha fatto nulla con questa risposta: la card è già chiusa. La sua richiesta ${sortieRef(card.sortieId)}mostra che cosa è successo.`,
       );
     return this.refused(
       'NERV did nothing with this answer: this base is not the active main base now, and the card still waits. Decide on the main base; if this is the main base, try again in a minute.',
