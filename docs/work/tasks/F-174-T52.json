@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-174-T52",
+  "parent": "F-174",
+  "title": "Preview window: try it with a throwaway page first (frame names, web sockets, WebRTC, keyboard focus, picture of the page)",
+  "goal": "What the design does not know yet is answered before the door is built",
+  "status": "planned",
+  "acceptance": [
+    "The questions of section 8 of docs/decisions/coding-preview-window.md are answered there, with browser and version, in Chrome and Safari",
+    "Also from section 10: Chrome's own question before a capture, another tab, a window and the screen picked by hand (each must end without a picture), and why the picture was up to 7 % less high than the frame in two of three runs",
+    "The throwaway pages are not committed; a finding that breaks the design goes back to its security review"
+  ],
+  "dependsOn": [
+    "F-174-T36"
+  ],
+  "resources": [
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "research",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

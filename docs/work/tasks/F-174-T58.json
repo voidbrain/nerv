@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-174-T58",
+  "parent": "F-174",
+  "title": "Preview window: Take a picture of the page, look at it, keep it or throw it away",
+  "goal": "The owner can show a page instead of describing it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"we talked about browser in nerv, useful for printscreen i think\"",
+    "Section 10 of docs/decisions/coding-preview-window.md: the browser captures NERV's own tab after its own question, cropped to the frame before the image is drawn; another tab, a window or the screen gives no picture and says so; no button where the browser cannot crop",
+    "Nothing is saved before Keep. Then one PNG of at most 5 MB in NERV's data folder, deleted after 7 days or with its job, or at once with Delete; the ledger has job, size and checksum, never the image",
+    "A failing test first: the kept image is the one the owner saw, byte for byte; a wrong type or size is refused; the 7 days; no tool, job, message or other base can ask for a picture",
+    "Compared with docs/design/F-174-T36/buttons-1440.png side by side; English and Italian, axe",
+    "The code gets a security review in a fresh context before it is switched on"
+  ],
+  "dependsOn": [
+    "F-174-T56",
+    "F-174-T57"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

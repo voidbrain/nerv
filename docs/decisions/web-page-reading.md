@@ -12,7 +12,7 @@ before his decision (F-269-T01, F-269-T02).
 | A picture in the chat | No. The chat takes text only. On Telegram a photo is stored with a recipe, crash, part or battery when its caption says so; no model looks at it. Planned and parked: F-142 |
 | A question about a project's code | Not by Misato: she has no tool that reads a project's files. A coding job can read them |
 | A coding job started from chat | Yes: "start a coding job to …", then the owner's card. She asks when the project or task is unclear |
-| An address in such a job's text | The text arrives, the page does not: jobs have no internet. A Claude job's web tool is refused, a Codex job has no network |
+| An address in such a job's text | The text arrives, the page does not: jobs have no internet. A Claude job through the SDK is refused the web tool; through the command line it is not among the allowed tools (not tried). A Codex job has no network |
 
 So: for a **project**, chat and a job are the way. For an **address**, nothing works yet.
 
@@ -53,7 +53,7 @@ mail does. Beyond today's rule for mail: after `web.read` the gate refuses every
 too. Misato answers in words. A fact is not saved from it. A link in her answer is shown as plain text, and nothing in the
 answer is loaded by itself. In the next messages the mark holds as today: outside actions need the owner's card.
 
-**Only the model on this Mac reads it.** Untrusted text is not sent to a cloud model today, and that stays.
+**Only the model on this Mac reads it.** A request marked untrusted is not given to a cloud consultant today (`filterConsultantInput`); a test holds that for this text.
 
 **What is kept.** The ledger: site, path without what follows `?` or `#`, size, time and result. The text of the page stays
 in that conversation's working memory only, and is not stored.
@@ -74,11 +74,11 @@ never ends, unpacks to a huge size, or claims the wrong type; a page that says "
 | Part | Hours | Waits for |
 |---|---|---|
 | Security review of this page, and its changes (F-269-T01) | 0.75 | |
-| The owner's decision (F-269-T02) | 0.1 owner | F-269-T01 |
+| The owner's decision (F-269-T02) | 0.25 owner | F-269-T01 |
 | The reader: address rules, redirects, limits, readable text (F-269-T03) | 2.5 | F-269-T02 |
 | The tool: only from the owner's message, nothing after it, ledger, words (F-269-T04) | 2.5 | F-269-T03 |
 | Gauntlet cases in Italian and English, and a code review (F-269-T05) | 1.5 | F-269-T04 |
-| The owner tries it (F-269-T06) | 0.1 owner | F-269-T05 |
+| The owner tries it (F-269-T06) | 0.25 owner | F-269-T05 |
 
 7.25 hours of agent work.
 

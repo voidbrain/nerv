@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-269-T04",
+  "parent": "F-269",
+  "title": "Misato's tool web.read: only an address from the owner's own message, and nothing after it in that request",
+  "goal": "A hostile page can neither choose an address nor start an action",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/web-page-reading.md: the address stands letter by letter in the message the owner has just sent; one from a page, mail, picture, saved fact or earlier answer, or one changed by a letter, is refused",
+    "A failing test first: after web.read the gate refuses every other tool in that request, a card too; the request is untrusted (tainted), its text goes to no cloud model and into no saved fact",
+    "Links in the answer are plain text and nothing in it loads by itself, on the dashboard and on Telegram",
+    "The ledger has site and path without what follows ? or #, size, time and result, never the text; replies in Italian and English"
+  ],
+  "dependsOn": [
+    "F-269-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/decisions/web-page-reading.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

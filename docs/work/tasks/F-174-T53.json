@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-174-T53",
+  "parent": "F-174",
+  "title": "Preview window: the door, a small process between the frame and the job's page",
+  "goal": "A page of a running job can be shown without reaching NERV, the other apps or the internet",
+  "status": "planned",
+  "acceptance": [
+    "Sections 2 and 3 of docs/decisions/coding-preview-window.md: it learns the port from the job's own processes, never from what a job writes, and checks again for each connection",
+    "A failing test first for each of the attacks 3 to 5 and 8 to 15 of section 7, with an invented hostile server; each test fails when its protection is taken away",
+    "Its own sandbox: no files, no outside network, no NERV token; limits on size and connections; it ends with the last preview"
+  ],
+  "dependsOn": [
+    "F-174-T52"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "4.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -13,7 +13,8 @@
     "How it works from a paired phone and over Tailscale, or that it does not",
     "Read F-234-T01 and T02 first (MCP Apps in a sandboxed frame) and share one frame and one policy; a review in a fresh context looks at security",
     "2026-12-22: the note is written, docs/decisions/coding-preview-window.md, proposed. Left: its security review, the picture, and the owner's answer",
-    "2026-12-22: the picture is docs/design/F-174-T36/preview-1440.png, a running job beside its page; it goes to the owner with the note's two questions"
+    "2026-12-22: the picture is docs/design/F-174-T36/preview-1440.png, a running job beside its page; it goes to the owner with the note's two questions",
+    "2026-12-23, the owner said \"ok\" in chat to \"Is the Preview window right as drawn, with those two buttons to be added?\" (picture preview-1440.png; the buttons are the picture of the page and Open in Mac terminal). It covers the window as drawn and adding the two buttons; their drawing goes to him before they are built (F-174-T57), and reading web addresses from chat is not covered (F-269). Question 2 of the note, holes instead of allowed addresses, was not named. Left: the security review in a fresh context, of docs/decisions/coding-preview-window.md with section 10 and of docs/decisions/coding-mac-terminal.md, before anything is built"
   ],
   "dependsOn": [
     "F-174-T35"
