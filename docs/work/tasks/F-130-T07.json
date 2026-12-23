@@ -64,6 +64,10 @@
     {
       "pr": 1794,
       "note": "Queue R6 skip, waits on a Bricks edge tone"
+    },
+    {
+      "pr": 2543,
+      "note": "recorded"
     }
   ]
 }
