@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 16 | 10 | 87 | 101 |
+| **This week** | 17 | 10 | 87 | 101 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 131 | 156 |
+| **Open** | 132 | 156 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1175.25 h agent + 30 h owner across 768 open steps of 131 features and 155 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1176.75 h agent + 30 h owner across 769 open steps of 132 features and 155 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -13185,6 +13185,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="f-270"></a>[✨ F-270](#top)
+
+**Review and try the ci-audit skill on NERV's GitHub Actions**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings (Planned).
+
+| | |
+|---|---|
+| **Issue** | NERV's checks are slow and landing waits for them. The ci-audit skill in makerskills (https://github.com/coreyhaines31/makerskills, MIT, read at d1ca17e61d017b2c68570e7b5261546efcda88d2) measures queue, setup and run time per job and finds scheduled runs that keep failing. Owner 2026-12-23 in chat: "ok" to a backlog item that reviews and tries it. Only this one skill of the 26; nothing is installed yet. B-486 holds the known tests-job limit. |
+| **Reproduce** | Ask which CI job wastes the most time: no measured ranking per job exists. |
+| **Check** | The skill's source and script are reviewed (docs/agents/skills.md) before any run; a read-only run gives a ranked list with minutes; each fix worth doing is a step in its owning record, and the skill is kept or dropped with a reason. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-270-t01"></a>F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-270.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-270-T01: [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
 
 </details>
 
