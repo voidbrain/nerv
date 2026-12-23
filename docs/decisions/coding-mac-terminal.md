@@ -29,11 +29,16 @@ review in a fresh context comes first.
   - **Settings**: a short list of harmless ones is allowed, such as `core.filemode`, `core.bare`, `core.ignorecase`,
     `user.name`, `branch.*.merge`, `remote.*.fetch`, and `remote.*.url` with an `https` or `ssh` address. Any other
     setting of the folder or the worktree, also one nobody has heard of yet, refuses. `include` and `core.hooksPath` are not
-    on the list. The settings are read with `git config --list --show-scope`.
-  - **Hooks**: any file in the folder's hooks folder that does not end in `.sample` refuses. One exception: the Harness's
-    push guard (`pre-push`), when two files are byte for byte those of NERV's install folder: the hook, and the
-    `tools/guard.mjs` of this folder, which the hook runs. For a push that file loads nothing else from the folder, only Node's own
-    parts. Both must be plain files, no links. A folder with another version of the guard refuses, until it has the same one.
+    on the list. The settings are read with `git config --list --show-scope`, with every file they include. A setting with
+    which Git starts a program unasked (`core.fsmonitor`, `core.hooksPath`, `filter.*`) refuses from every scope, also from
+    the owner's own settings: a worktree would run it in the folder's files.
+  - **Hooks**: NERV looks where Git itself does (`git rev-parse --git-path hooks`; the worktrees of a project share that
+    folder). Any file there that does not end in `.sample` refuses. One exception: the Harness's push guard (`pre-push`). The
+    hook must be byte for byte the text that the `tools/guard.mjs` of NERV's install folder writes, whether or not the
+    install folder has the hook itself; if that text cannot be read there, the hook refuses. The `tools/guard.mjs` of this
+    folder, which the hook runs, must be byte for byte the one of the install folder. For a push that file loads nothing else
+    from the folder, only Node's own parts. Both must be plain files, no links. A folder with another version of the guard
+    refuses, until it has the same one. F-174-T63 later accepts the unchanged guard of every published Harness release.
   - The message names the setting or the hook, and the owner can open his Terminal by hand.
 - A route of its own, outside the terminals' guard and their process.
 
@@ -55,8 +60,11 @@ The caller's network address proves nothing: behind Tailscale's proxy every requ
 forged by a program, so the sign-in is the real lock.
 
 **What is left.** Someone with the owner's open dashboard on the Mac can open an empty Terminal window. He sits at the Mac
-and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that. Settings and
-hooks an agent writes after the check, and other files a shell set up by the owner reads in a folder (`.envrc` and the like), are not covered by it.
+and could do that anyway. Agents he later starts in that window have no guard; NERV cannot prevent that. The check looks once, when
+the window opens. Not covered: settings, hooks and a `tools/guard.mjs` that an agent changes while the window is open; another
+worktree or folder the owner goes to in it, with its own `tools/guard.mjs`; the owner's own shell and Git settings files
+(`~/.zshrc`, `~/.gitconfig` and the like), apart from the Git settings named above; and other files his shell reads in a
+folder (`.envrc` and the like).
 
 **Ledger.** Opened, with folder and time. Nothing after that.
 
@@ -66,7 +74,7 @@ A paired phone, the Tailscale name, the admin token and a foreign `Origin` are r
 folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes, a line break, a
 leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder with a Git
 setting that is not on the list, an unknown one too, or with a hook (`post-index-change`, a changed copy of the push
-guard, and the right hook with a changed `tools/guard.mjs`) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
+guard, the right hook with a changed `tools/guard.mjs`, and a hook in the folder a worktree shares) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
 
 ## Other ways
 

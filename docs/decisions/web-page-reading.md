@@ -44,8 +44,8 @@ One tool, `web.read`: one public page, as text.
   `192.0.0.0/24` and the documentation ranges. For this tool also the Mac's own IPv6 prefixes, read at each request.
 - **The home's public IPv4 address is not refused, and that is a remaining risk.** NERV does not know it: Tailscale's status
   on this Mac holds only home and reserved addresses (looked at on 2026-12-23), and asking an outside service only for this
-  is not worth it. What it would take to reach something at home this way: a service at home published to the internet, a
-  router that answers its public address from inside, a name that points there, and a valid certificate for that name,
+  is not worth it. What it would take to reach something at home this way: a device or service at home that is
+  published to the internet, by the owner or by the router itself when a device asks it to (UPnP), a router that answers its public address from inside, a name that points there, and a valid certificate for that name,
   since a page without one is refused. The router's own page has no such certificate, and its home address is refused in any
   case. What could then be read is a page the internet can read too, or one that service shows only to visitors from home.
 - At most 3 redirects, each checked again in full, `https` only.
@@ -59,16 +59,20 @@ scripts fill comes out empty, and Misato says that instead of guessing. A page b
 
 **Then nothing else happens in that request.** The page's text is outside text and marks the request as untrusted, as a
 mail does. Beyond today's rule for mail: after `web.read` the gate refuses every other tool in the same request, a card
-too. Misato answers in words. A fact is not saved from it. A link in her answer is shown as plain text, and nothing in the
+too. Misato answers in words. No fact is proposed in it. A link in her answer is shown as plain text, and nothing in the
 answer is loaded by itself.
 
 **The next messages.** They carry her answer, and with it part of the page. There every change, also one inside NERV such as
 a reminder, waits for the owner's card, until a new conversation or 30 minutes of pause. That is the rule of B-585, for every
 text from outside; this tool is not switched on before it works.
 
-**Only the model on this Mac reads it.** The owner can allow untrusted tool results to go to the cloud
-(`tool-results-tainted`, `src/cloud-privacy.ts`). For this tool that setting does not count: neither the page's text nor a
-request or conversation that holds it goes to a cloud model, for planning, advice or a fallback.
+**Which model reads what.**
+
+| Text | Read by |
+|---|---|
+| The page's own text, and the request and conversation that hold it, for planning, advice or a fallback | Only the model on this Mac. The owner's setting that lets untrusted tool results go to the cloud (`tool-results-tainted`, `src/cloud-privacy.ts`) does not count for this tool |
+| At night, for the day's summary: what the owner asked and what Misato answered, so also her words about a page, never the page's own text | The model Misato uses. If that is a cloud model, only when the owner allows conversations there (`conversation`), as for every other conversation of his |
+| The summary, when it is recalled on another day | The model that answers. If that is a cloud model, only when the owner allows both summaries (`memory-summaries`) and untrusted results (`tool-results-tainted`) there; both are off unless he turns them on. The same rule holds for every marked summary today |
 
 **What is kept.** The ledger: site, path without what follows `?` or `#`, size, checksum, time and outcome. Today the ledger
 keeps every tool's result (`action.done`) and hands the first 300 characters to the next message. This tool needs a rule of
@@ -76,10 +80,13 @@ its own: its result is never written there, nor in a log or a trace. After a res
 again, or not at all. Her answer is kept like any other, for that conversation.
 
 **The day's summary.** At night NERV writes a summary of the day's conversations, and Misato can recall it on another day.
-The owner decided on 2026-12-23: a conversation with a mail or a page goes into it, with a mark, and when Misato recalls such
-a summary, every change she proposes in that conversation needs his card. So her answer about a page can be in the
-summary, in other words, never without the mark. It is built in B-585-T05, for mails and pages alike, and reading pages is
-not switched on before it works.
+The owner decided on 2026-12-23: a conversation with a mail, a page or text from a server he has not marked as his goes into
+it, with a mark, and when Misato recalls such a summary, every change she proposes in that conversation needs his card. So
+her answer about a page can be in the summary, in other words, never without the mark. This will be built in B-585-T05, for
+all such text alike, and reading pages is not switched on before it works.
+
+**Facts at night.** The same nightly run proposes facts to remember, also from such a conversation. A fact is saved only after
+the owner's card, and the card says that it comes from a conversation with text from outside (B-585-T05).
 
 **No picture of a website.** That needs a real browser running the site's scripts, a second and larger design. When
 pictures in chat exist (F-142), the owner can take one himself and send it.
