@@ -205,11 +205,11 @@ const WORDS = {
     noBatch: 'no batch frozen',
     outside: (runner: string) => `run by ${runner} outside NERV`,
     card: 'waits for your start card',
-    declined: 'declined: save the queue count to ask again',
-    expired: 'expired: save the queue count to ask again',
-    notApproved: 'refused when approved: save the queue count to ask again',
+    declined: 'declined: to ask again, press Pause, then Resume',
+    expired: 'expired: to ask again, press Pause, then Resume',
+    notApproved: 'refused when approved: to ask again, press Pause, then Resume',
     noCard: (why: string) => `no card: ${why}`,
-    coverLate: (why: string) => `no card yet: ${why} Tried again on the next pass.`,
+    coverLate: (why: string) => `no card yet: ${why} NERV tries again by itself.`,
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
@@ -313,11 +313,11 @@ const WORDS = {
     noBatch: 'nessun lotto congelato',
     outside: (runner: string) => `in mano a ${runner} fuori da NERV`,
     card: 'aspetta la tua carta di avvio',
-    declined: 'rifiutata: salva il numero di code per chiedere di nuovo',
-    expired: 'scaduta: salva il numero di code per chiedere di nuovo',
-    notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
+    declined: 'rifiutata: per chiedere di nuovo premi Metti in pausa, poi Riprendi',
+    expired: 'scaduta: per chiedere di nuovo premi Metti in pausa, poi Riprendi',
+    notApproved: "rifiutata all'approvazione: per chiedere di nuovo premi Metti in pausa, poi Riprendi",
     noCard: (why: string) => `nessuna carta: ${why}`,
-    coverLate: (why: string) => `ancora nessuna carta: ${why} Riprovo al prossimo giro.`,
+    coverLate: (why: string) => `ancora nessuna carta: ${why} NERV riprova da solo.`,
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
@@ -425,6 +425,10 @@ export class QueueSupervisor {
   private statuses: QueueStatus[] = [];
   /** B-441-T01: since when each queue that should work has started nothing. */
   private idleSince = new Map<number, string>();
+  /** The first pass of this process is over. */
+  private passed = false;
+  /** F-268: per queue whose start met a busy NERV: how many times in a row, and when it is tried again. */
+  private readonly askLater = new Map<number, { times: number; until: number; wait: string }>();
   /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
   private holds = new Map<number, { since: string; said: boolean }>();
   /** What each queue held in this pass waits on. */
@@ -435,6 +439,8 @@ export class QueueSupervisor {
   private resaved = false;
   /** F-164-T93: queues resumed since the last pass: a Stuck queue's refused card is proposed again. */
   private readonly resumed = new Set<number>();
+  /** F-268: queues the owner resumed by name since the last pass: a declined or expired card is asked again. */
+  private readonly askAgain = new Set<number>();
   private timer?: NodeJS.Timeout;
   /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
   private readonly sweptBatch = new Map<number, number>();
@@ -537,6 +543,7 @@ export class QueueSupervisor {
     } else if (action === 'resume') {
       this.store.setControl(queue, null);
       this.resumed.add(queue);
+      this.askAgain.add(queue);
       this.freezeWait.delete(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
     else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
@@ -576,6 +583,8 @@ export class QueueSupervisor {
     this.resaved = false;
     const resumed = new Set(this.resumed);
     this.resumed.clear();
+    const askAgain = new Set(this.askAgain);
+    this.askAgain.clear();
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
@@ -661,7 +670,15 @@ export class QueueSupervisor {
         st.causes = ['disk'];
         continue;
       }
-      await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
+      await this.queuePass(queue, b, g, {
+        now,
+        settings,
+        resaved: resaved || askAgain.has(queue),
+        resumed: resumed.has(queue),
+        graph,
+        st,
+        health,
+      });
     }
     await this.lateSweep(now, graph);
     await this.verifyLanded();
@@ -678,7 +695,14 @@ export class QueueSupervisor {
       if (st.heldStuck && st.control === null) st.state = 'stuck';
     }
     this.statuses = out;
-    this.idleSince = trackIdle(this.idleSince, out, count, now);
+    // F-268: at the first pass after a restart a queue stands since it last moved, not since the restart.
+    const start = (queue: number) => {
+      const frozen = this.store.current(queue)?.frozen ?? '';
+      const moved = this.store.grants.lastMoved(queue) ?? '';
+      return (moved > frozen ? moved : frozen) || null;
+    };
+    this.idleSince = trackIdle(this.idleSince, out, count, now, this.passed ? undefined : start);
+    this.passed = true;
     // A hold past its limit is idle since the hold began, so health names it at once.
     for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
   }
@@ -1127,12 +1151,13 @@ export class QueueSupervisor {
   ): Promise<void> {
     const { st } = ctx;
     const open = b.steps.some((s) => s.state === 'open');
-    const propose = () =>
-      !open
-        ? void (st.wait = this.words.done(b.batch))
-        : this.deps.coverBatch
-          ? this.underGrant(queue, b, ctx)
-          : this.propose(queue, b, ctx);
+    if (ctx.resaved || ctx.resumed) this.askLater.delete(queue);
+    const propose = () => {
+      if (!open) return void (st.wait = this.words.done(b.batch));
+      const busy = this.askLater.get(queue);
+      if (busy && ctx.now.getTime() < busy.until) return void (st.wait = busy.wait);
+      return this.deps.coverBatch ? this.underGrant(queue, b, ctx) : this.propose(queue, b, ctx);
+    };
     if (!g) return propose();
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
@@ -1150,8 +1175,8 @@ export class QueueSupervisor {
       return propose();
     }
     if (g.state === 'refused') {
-      // F-221-T01: a grant refused by a Stuck run stays Stuck until the owner saves the queue count, or (F-164-T93)
-      // resumes the queue; a declined or expired card is asked again only by a save.
+      // F-221-T01, F-164-T93: a grant refused by a Stuck run stays Stuck until the owner saves or resumes the queue; a
+      // card declined or expired is asked again when he saves or resumes this queue, not by Resume all.
       const last = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
       const stuck = last?.state === 'failed' && last.notified !== null;
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
@@ -1331,29 +1356,40 @@ export class QueueSupervisor {
       if (isBusy(e)) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = this.store.grants.get(queue, b.batch)?.state ?? null;
-        return void (st.wait = this.words.coverLate(e.message));
+        return void (st.wait = this.triedAgain(queue, e, ctx.now));
       }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);
       st.grant = 'refused';
       return void (st.wait = reason);
     }
+    this.askLater.delete(queue);
     const g = this.store.grants.get(queue, b.batch);
     st.grant = g?.state ?? null;
     if (g?.state === 'approved') return this.advance(queue, b, g, ctx);
   }
 
+  /** F-268: a start that met a busy NERV is tried again at the next pass, then after 2, 4 and at most 5 minutes. */
+  private triedAgain(queue: number, e: RpcFault, now: Date): string {
+    const times = (this.askLater.get(queue)?.times ?? 0) + 1;
+    const wait = this.words.coverLate(e.message);
+    // Half a minute less, as a pass comes each minute and never exactly on it.
+    const pause = times === 1 ? 0 : Math.min(2 ** (times - 1), 5) * 60_000 - 30_000;
+    this.askLater.set(queue, { times, until: now.getTime() + pause, wait });
+    return wait;
+  }
+
   /**
-   * B-490-T02: a batch grant refused, before this supervisor started, by a coverBatch that timed out or that a full
-   * process queue never sent: the code before B-490-T01 refused it until a save. It is covered again; once re-proposed
-   * it no longer carries that refusal, and this code never writes one, so it is tried again once.
+   * B-490-T02, F-268: a batch grant NERV itself refused, before this supervisor started, on a call that timed out or
+   * that a full process queue never sent: the code before B-490-T01 refused it until a save. It is covered again; once
+   * re-proposed it no longer carries that refusal, and this code never writes one, so it is tried again once.
    */
   private oldCoverTimeout(g: QueueGrant): boolean {
     return (
       Boolean(this.deps.coverBatch) &&
       g.decided !== null &&
       g.decided < this.started &&
-      /^(no card|nessuna carta): (nervous queue\.coverBatch timed out after \d+ ms; outcome may be unknown\.|Process queue is full\.)$/.test(
+      /^(no card|nessuna carta): (nervous \S+ timed out after \d+ ms; outcome may be unknown\.|Process queue is full\.)$/.test(
         g.reason ?? '',
       )
     );
@@ -1474,7 +1510,7 @@ export class QueueSupervisor {
       if (isBusy(e) && !ctx.switchTo) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = 'interrupted';
-        return void (st.wait = this.words.coverLate(e.message));
+        return void (st.wait = this.triedAgain(queue, e, ctx.now));
       }
       const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
       this.store.grants.refuse(queue, b.batch, reason, ctx.now);

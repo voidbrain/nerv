@@ -21,8 +21,8 @@ export function unrunText(title: string, tool: string, sortieId: string, languag
   const again =
     tool === 'queue.start_batch'
       ? it
-        ? 'Salva il numero di code per chiedere di nuovo.'
-        : 'Save the number of queues to ask again.'
+        ? 'Per chiedere di nuovo premi Metti in pausa e poi Riprendi sulla coda nel River.'
+        : 'To ask again, press Pause, then Resume, on the queue in the River.'
       : it
         ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
         : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;

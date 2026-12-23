@@ -72,11 +72,11 @@ function texts(
       return {
         en: {
           reason: `${runner} is not installed on this Mac, or NERV cannot find it.`,
-          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then save the queue count to ask for a new start card.`,
+          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then press Pause, then Resume, on the queue in the River.`,
         },
         it: {
           reason: `${runner} non è installato su questo Mac, o NERV non lo trova.`,
-          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
+          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
         },
       };
     case 'signed-out': {
@@ -84,11 +84,11 @@ function texts(
       return {
         en: {
           reason: `${runner} is signed out.`,
-          fix: `Run “${cmd}” in Terminal, then save the queue count to ask for a new start card.`,
+          fix: `Run “${cmd}” in Terminal, then press Pause, then Resume, on the queue in the River.`,
         },
         it: {
           reason: `${runner} non ha un accesso attivo.`,
-          fix: `Esegui “${cmd}” nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
+          fix: `Esegui “${cmd}” nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
         },
       };
     }
@@ -96,11 +96,11 @@ function texts(
       return {
         en: {
           reason: `${runner} could not start with this queue's settings.`,
-          fix: "Check the queue's runner and model on the Timeline, then save the queue count to ask for a new start card.",
+          fix: "Check the queue's runner and model on the Timeline, then press Pause, then Resume, on the queue in the River.",
         },
         it: {
           reason: `${runner} non è partito con le impostazioni di questa coda.`,
-          fix: 'Controlla agente e modello della coda nella Timeline, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Controlla agente e modello della coda nella Timeline, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'quota':
@@ -126,33 +126,33 @@ function texts(
       return {
         en: {
           reason: `${runner} ran out of time on the step.`,
-          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+          fix: 'Read the log’s last lines, then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} ha finito il tempo sul passo.`,
-          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Leggi le ultime righe del log, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'test-first':
       return {
         en: {
           reason: `${runner} committed the fix without committing its failing test first.`,
-          fix: 'Redo the step on a new branch: a first commit with only the failing test, then the fix; then save the queue count to ask for a new start card.',
+          fix: 'Redo the step on a new branch: a first commit with only the failing test, then the fix; then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} ha fatto il commit della correzione senza prima un commit del solo test che fallisce.`,
-          fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'fix-missing':
       return {
         en: {
           reason: `${runner} committed only the failing test, the fix is missing.`,
-          fix: 'Redo the step on a new branch: the failing test, then the fix (a step that is only a test names only test files in its resources); then save the queue count to ask for a new start card.',
+          fix: 'Redo the step on a new branch: the failing test, then the fix (a step that is only a test names only test files in its resources); then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} ha fatto il commit di solo il test che fallisce, manca la correzione.`,
-          fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'use-limit':
@@ -170,11 +170,11 @@ function texts(
       return {
         en: {
           reason: `${runner} stopped with an error.`,
-          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+          fix: 'Read the log’s last lines, then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} si è fermato con un errore.`,
-          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Leggi le ultime righe del log, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
   }

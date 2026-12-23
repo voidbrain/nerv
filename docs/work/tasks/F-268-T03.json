@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "Failing tests first, then the owner's saved queue setting is the approval",
   "goal": "Saving a queue on the signed-in page approves that queue through the gate, with who, when, agent, model and limits in the Ledger",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The setting and its approval are written in one transaction; the approval names the queue, runner, model, limits, the base and the kind of session; only a changed queue is approved, never the whole saved page, and an old page or a page that restores its own stored settings approves nothing",
     "Refused, each with a test: a chat message, a model's tool call, an MCP call, a Kaji peer, a read-only client, the admin token, a body that names its own source, and a settings row changed with no approval",
@@ -38,5 +38,11 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "Failing tests first (test/queue-owner-setting.test.ts, test/queue-needs-save.browser.mjs, a restored copy in test/restore-drill.test.ts): red on the code before, green after; the River line in Chrome at 1440 and 390 px in English and Italian. Not checked yet: the live service after an update (F-268-T06)."
+    }
   ]
 }

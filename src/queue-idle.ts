@@ -131,16 +131,18 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
- * Returns the new map; `prev` is left as it is.
+ * Returns the new map; `prev` is left as it is. `start`: since when a queue not in `prev` stands; else now.
  */
 export function trackIdle(
   prev: ReadonlyMap<number, string>,
   statuses: readonly QueueIdleStatus[],
   count: number,
   now: Date,
+  start: (queue: number) => string | null = () => null,
 ): Map<number, string> {
   const next = new Map<number, string>();
-  for (const s of statuses) if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? now.toISOString());
+  for (const s of statuses)
+    if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? start(s.queue) ?? now.toISOString());
   return next;
 }
 

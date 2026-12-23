@@ -239,6 +239,16 @@ export class QueueGrants {
     return used.includes(step) || used.length < s.steps;
   }
 
+  /** F-268: when the queue last moved: its last job's end, or its grant's last change; null when it has neither. */
+  lastMoved(queue: number): string | null {
+    const r = this.db
+      .prepare(
+        'SELECT max(at) AS at FROM (SELECT ended AS at FROM queue_jobs WHERE queue = ? UNION ALL SELECT decided FROM queue_standing WHERE queue = ?)',
+      )
+      .get(queue, queue) as { at: string | null };
+    return r.at;
+  }
+
   /** F-185-T34: the queue grant is approved on this base and its end time not reached. */
   standingLive(s: StandingGrant | null, now = new Date()): s is StandingGrant {
     return !!s && s.state === 'approved' && s.base === this.base() && (s.until === null || s.until > now.toISOString());

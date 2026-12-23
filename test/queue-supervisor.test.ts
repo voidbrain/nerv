@@ -730,7 +730,6 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     await h.supervisor.tick();
     assert.equal(h.notes.length, 1);
     assert.match(h.notes[0]!, /press Pause, then Resume, on the queue in the River/, 'what the owner does today');
-    assert.doesNotMatch(h.notes[0]!, /Resume/);
     const notes: string[] = [];
     const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
     await again.tick();
