@@ -1,8 +1,9 @@
 /**
  * F-174-T29: the guard around every terminal (docs/decisions/web-terminals.md, section 2; owner 2026-12-22: "3 y"). A
  * macOS sandbox refuses writes to NERV's install folder and the primary checkouts, whatever folder the shell is in, and
- * closes NERV's data folder: whoever types here, a lost phone too, does not reach NERV's token through a file. It
- * stops mistakes, the owner's or an agent's; it is not a wall against a program that asks another app to write.
+ * closes NERV's data folder: whoever types here, a lost phone too, does not open NERV's token from the terminal itself.
+ * It stops mistakes, the owner's or an agent's; it is not a wall against a program that asks another app, outside the
+ * guard, to write or read: that app reaches the data folder too.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
