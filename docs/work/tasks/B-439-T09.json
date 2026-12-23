@@ -22,6 +22,13 @@
     {
       "date": "2026-12-23",
       "text": "Implemented: src/agy-usage.ts reads `agy usage --json` in NERV's service (docs/model-usage.md, \"Antigravity\"). NERV keeps the reading itself and not through tools/work-usage.mjs: that harness store refuses any provider but Claude and Codex. A signed-out agy started elsewhere opened the owner's browser that day, so the reader runs it under a sandbox profile: a fake agy that tried `open`, a shell and osascript was refused, and LaunchServices did not start an invented app that it starts without the profile. One real run under the profile gave both groups (Gemini 5-hour 1% and week 4% used). Not checked: what a signed-out agy really prints. (The record B-439 was closed and archived on main meanwhile; this note was in it.)"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2527,
+      "train": 2559,
+      "commit": "932f1052d5fb069ac148236dd51734d9daed08c5"
     }
   ],
   "validation": [
