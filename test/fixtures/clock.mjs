@@ -25,9 +25,10 @@ function shiftClock(/** @type {number} */ shift) {
  * Pins this process's clock (the test's own dates and the server, which runs in it) and returns the same clock as a
  * script for `Page.addScriptToEvaluateOnNewDocument` (or a child process's `--import data:text/javascript,…`): the
  * same shift from the machine's clock, so the page, the server and a child agree on today. Call it once per file.
+ * `at` is another moment to start from.
  */
-export function pinClock() {
-  const shift = MONDAY_MORNING - Date.now();
+export function pinClock(at = MONDAY_MORNING) {
+  const shift = at - Date.now();
   shiftClock(shift);
   return `(${shiftClock.toString()})(${shift});`;
 }

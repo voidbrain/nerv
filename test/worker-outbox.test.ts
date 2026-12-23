@@ -1,11 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { Runtime } from '../src/runtime.ts';
+// @ts-expect-error a plain ES module fixture without types
+import { pinClock } from './fixtures/clock.mjs';
 import { removeDir, scope } from './fixtures/teardown.ts';
+// B-579: this file and the processes its bases start run at 21:11 UTC, after the hour the daily digest is due (08:00).
+const clock = pinClock(Date.parse('2026-12-07T21:11:00Z'));
+const fork = childProcess.fork;
+childProcess.fork = ((entry: string | URL, args: readonly string[], options: childProcess.ForkOptions) =>
+  fork(entry, args, {
+    ...options,
+    execArgv: [...(options.execArgv ?? []), '--import', `data:text/javascript,${encodeURIComponent(clock)}`],
+  })) as typeof fork;
+syncBuiltinESMExports();
 const brain = new URL('./fixtures/idle-brain.ts', import.meta.url);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => Promise<boolean>) {
@@ -262,6 +275,9 @@ test(
       save();
       assert.equal(await runtime.nervous.call('watch.poll'), 2);
       assert.equal(await runtime.nervous.call('watch.poll'), 0);
+      // B-579: on a slow machine a scheduler tick, which sends a due digest, can come before the inbox is read: always wait for one.
+      const polled = Date.now();
+      await until(async () => ((await runtime.nervous.call('runtime.ping')) as { tick: number }).tick > polled);
       const messages = (await runtime.inboxPage()).items;
       assert.equal(messages.length, 2);
       assert.ok(messages.every((m) => m.kind === 'brief'));
