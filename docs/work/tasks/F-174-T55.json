@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-174-T55",
+  "parent": "F-174",
+  "title": "Preview window: a page started in a NERV terminal",
+  "goal": "A dev server the owner starts in a NERV terminal can be shown too",
+  "status": "planned",
+  "acceptance": [
+    "Only a port on which a process of that terminal listens (section 2 of docs/decisions/coding-preview-window.md); a failing test first with a process that has left the terminal, which is not offered",
+    "The preview ends with the terminal. Also waits for the terminals' guard (F-174-T29), which is not on main yet, so no formal dependency until it is"
+  ],
+  "dependsOn": [
+    "F-174-T54",
+    "F-174-T02"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
