@@ -236,7 +236,11 @@ setInterval(() => {}, 1000);`,
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-static void note(void) { FILE *f = fopen(${JSON.stringify(join(dir, 'pid'))}, "w"); fprintf(f, "%d", getpid()); fclose(f); }
+/* Whole when it is there: a reader never finds it empty. */
+static void note(void) {
+  FILE *f = fopen(${JSON.stringify(join(dir, 'pid.new'))}, "w"); fprintf(f, "%d", getpid()); fclose(f);
+  rename(${JSON.stringify(join(dir, 'pid.new'))}, ${JSON.stringify(join(dir, 'pid'))});
+}
 int main(int argc, char **argv) {
   if (argc > 1 && !strcmp(argv[1], "helper")) { alarm(3); note(); for (;;) pause(); }
   if (${mode === 'hangs' ? 1 : 0}) { alarm(20); note(); for (;;) pause(); }
@@ -259,8 +263,9 @@ int main(int argc, char **argv) {
     compiled('shares');
     const from = Date.now();
     assert.equal((await ask()).state, 'ok');
+    // Its output closes a moment before the system lets go of a killed process's number.
+    await until(() => gone(helper()));
     assert.ok(Date.now() - from < 2500, 'not when the helper ends by itself');
-    assert.ok(gone(helper()));
   });
 
   it('answers at the time limit although something still holds its output open', async () => {
