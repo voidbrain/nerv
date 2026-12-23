@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { readChangedFiles, readFileTexts } from '../src/file-texts.ts';
+import { readChangedFiles, readFileTexts, repositoryGit } from '../src/file-texts.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-file-texts-'));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -171,4 +171,10 @@ test('a job with more text than Git may print at once keeps its list, without wh
   const files = await readChangedFiles(root, was, now);
   assert.equal(files.length, 90);
   assert.ok(files.every((f) => f.added === 16_000 && !('hides' in f)));
+});
+
+test('F-216-T04: a git that ends before it read its input does not stop NERV', async () => {
+  const git = await repositoryGit(root);
+  assert.match((await git(['--version'], 'x'.repeat(1024 * 1024))).toString(), /^git version/);
+  await assert.rejects(git(['no-such-command'], 'x'.repeat(1024 * 1024)));
 });
