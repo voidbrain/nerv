@@ -11,7 +11,7 @@
     "Links in the answer are plain text and nothing in it loads by itself, on the dashboard and on Telegram",
     "The ledger has site and path without what follows ? or #, size, time and outcome, never the text, which action.done keeps for every tool today; a test searches ledger and logs for a sentence of the page, and for the day's summary, where such a conversation goes with a mark (owner, 2026-12-23, B-585-T05), checks that recalling it makes every change ask, also when the summary says the page in other words; replies in Italian and English",
     "Not before B-585-T03 and B-585-T05 are done. Both come with PR #2522; once that is on main they are written here as prerequisites too",
-    "Which model reads what, as the table in docs/decisions/web-page-reading.md: a test shows that neither the page's text nor a request that holds it reaches a cloud model, with every cloud setting on"
+    "Which model reads what, as the table in docs/decisions/web-page-reading.md: a test shows that neither the page's text nor a request that holds it reaches a cloud model, with every cloud setting on; and another looks at what the nightly call receives (instrumentality.digest: requests, answers and action lines): her answer, and no sentence of the page"
   ],
   "dependsOn": [
     "F-269-T03"

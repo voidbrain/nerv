@@ -71,7 +71,7 @@ text from outside; this tool is not switched on before it works.
 | Text | Read by |
 |---|---|
 | The page's own text, and the request and conversation that hold it, for planning, advice or a fallback | Only the model on this Mac. The owner's setting that lets untrusted tool results go to the cloud (`tool-results-tainted`, `src/cloud-privacy.ts`) does not count for this tool |
-| At night, for the day's summary: what the owner asked and what Misato answered, so also her words about a page, never the page's own text | The model Misato uses. If that is a cloud model, only when the owner allows conversations there (`conversation`), as for every other conversation of his |
+| At night, for the day's summary: what the owner asked and what Misato answered, so also her words about a page, and up to five action lines for each conversation. Such a line holds the first 300 characters of a tool's result (`src/ledger.ts`), so `web.read` must not write its result to the ledger: then the page's own text is not among them | The model Misato uses. If that is a cloud model, only when the owner allows conversations there (`conversation`), as for every other conversation of his |
 | The summary, when it is recalled on another day | Only the model on this Mac, as every recalled summary today, whatever the cloud settings say (`fillLcl`, `src/misato.ts`) |
 
 **What is kept.** The ledger: site, path without what follows `?` or `#`, size, checksum, time and outcome. Today the ledger
@@ -82,7 +82,8 @@ again, or not at all. Her answer is kept like any other, for that conversation.
 **The day's summary.** At night NERV writes a summary of the day's conversations, and Misato can recall it on another day.
 The owner decided on 2026-12-23: a conversation with a mail, a page or text from a server he has not marked as his goes into
 it, with a mark, and when Misato recalls such a summary, every change she proposes in that conversation needs his card. So
-her answer about a page can be in the summary, in other words, never without the mark. This will be built in B-585-T05, for
+her answer about a page can be in the summary, in other words, never without the mark. An answer that repeats such a
+summary belongs to an ordinary conversation, with the mark that conversation has from recalling it. This will be built in B-585-T05, for
 all such text alike, and reading pages is not switched on before it works.
 
 **Facts at night.** The same nightly run proposes facts to remember, also from such a conversation. A fact is saved only after

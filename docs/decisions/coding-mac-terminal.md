@@ -31,7 +31,8 @@ review in a fresh context comes first.
     setting of the folder or the worktree, also one nobody has heard of yet, refuses. `include` and `core.hooksPath` are not
     on the list. The settings are read with `git config --list --show-scope`, with every file they include. A setting with
     which Git starts a program unasked (`core.fsmonitor`, `core.hooksPath`, `filter.*`) refuses from every scope, also from
-    the owner's own settings: a worktree would run it in the folder's files.
+    the owner's own settings: a worktree would run it in the folder's files. The cost: with Git LFS set up in his own Git
+    settings, which is a filter, the button would refuse every folder with Git. It is not set up on this Mac today.
   - **Hooks**: NERV looks where Git itself does (`git rev-parse --git-path hooks`; the worktrees of a project share that
     folder). Any file there that does not end in `.sample` refuses. One exception: the Harness's push guard (`pre-push`). The
     hook must be byte for byte the text that the `tools/guard.mjs` of NERV's install folder writes, whether or not the
@@ -39,7 +40,9 @@ review in a fresh context comes first.
     folder, which the hook runs, must be byte for byte the one of the install folder. For a push that file loads nothing else
     from the folder, only Node's own parts. Both must be plain files, no links. A folder with another version of the guard
     refuses, until it has the same one. F-174-T63 later accepts the unchanged guard of every published Harness release.
-  - The message names the setting or the hook, and the owner can open his Terminal by hand.
+  - **Repositories inside**: `git status` also looks into a repository that this one holds (a submodule), with that one's own
+    settings and hooks. A folder whose Git index holds one (mode 160000) refuses.
+  - The message names the setting, the hook or the repository inside, and the owner can open his Terminal by hand.
 - A route of its own, outside the terminals' guard and their process.
 
 ## Who may press it
@@ -74,7 +77,7 @@ A paired phone, the Tailscale name, the admin token and a foreign `Origin` are r
 folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes, a line break, a
 leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder with a Git
 setting that is not on the list, an unknown one too, or with a hook (`post-index-change`, a changed copy of the push
-guard, the right hook with a changed `tools/guard.mjs`, and a hook in the folder a worktree shares) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
+guard, the right hook with a changed `tools/guard.mjs`, and a hook in the folder a worktree shares) is refused, and so is a folder with a repository inside that has such a setting or hook, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
 
 ## Other ways
 
