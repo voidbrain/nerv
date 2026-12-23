@@ -848,6 +848,17 @@ export class Store {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     // B-126: wait for a briefly held lock from the first statement; busy_timeout below came too late for the reads.
     this.db = new DatabaseSync(path, { timeout: 5000 });
+    // B-574: whatever stops the opening closes the file (disposed at the end of this constructor, also after an error).
+    let opened = false;
+    using _file = {
+      [Symbol.dispose]: () => {
+        try {
+          if (!opened && this.db.isOpen) this.db.close();
+        } catch {
+          // the error that stopped the opening is the one to say
+        }
+      },
+    };
     let version: { user_version: number };
     step('first reads');
     try {
@@ -1077,6 +1088,7 @@ export class Store {
       for (const approval of pending) this.sortiesController.deliverApproval(approval.id);
     });
     if (lowered) this.db.exec(`PRAGMA synchronous=${durability}`);
+    opened = true;
   }
   private readonly watchStarted = new Date();
   private _watchController?: StoreWatch;
