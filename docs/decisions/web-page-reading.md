@@ -41,13 +41,13 @@ One tool, `web.read`: one public page, as text.
   address, through the proxy with `loopback: 'never'`. So a name that changes its answer in between gains nothing.
 - Refused by the rules NERV has (`isBlockedEgressIp`): this Mac, home networks, Tailscale's range, link-local and cloud
   addresses. To add there: `64:ff9b:1::/48`, Teredo (`2001::/32`), `fec0::/10`, `100::/64`, `198.18.0.0/15`,
-  `192.0.0.0/24` and the documentation ranges. For this tool also the Mac's own IPv6 prefixes, read at each request, and
-  the home's public address: a router may answer it from inside.
-- **How NERV learns the home's public address**: from Tailscale on this Mac (`tailscale status --json`, the addresses of
-  this Mac), just before each read. NERV asks no outside service for it, and no new one learns anything: Tailscale knows
-  the address because its own servers see this Mac's connections. Looked at on 2026-12-23 on this Mac: it is there. The
-  address stays in memory for that one check and is in no log. Without Tailscale, or without a public address in its
-  answer, NERV says so and does not read.
+  `192.0.0.0/24` and the documentation ranges. For this tool also the Mac's own IPv6 prefixes, read at each request.
+- **The home's public IPv4 address is not refused, and that is a remaining risk.** NERV does not know it: Tailscale's status
+  on this Mac holds only home and reserved addresses (looked at on 2026-12-23), and asking an outside service only for this
+  is not worth it. What it would take to reach something at home this way: a service at home published to the internet, a
+  router that answers its public address from inside, a name that points there, and a valid certificate for that name,
+  since a page without one is refused. The router's own page has no such certificate, and its home address is refused in any
+  case. What could then be read is a page the internet can read too, or one that service shows only to visitors from home.
 - At most 3 redirects, each checked again in full, `https` only.
 
 **What is sent.** One GET, with no cookie, sign-in, referrer or personal detail, and a plain program name. The site sees
@@ -72,13 +72,14 @@ request or conversation that holds it goes to a cloud model, for planning, advic
 
 **What is kept.** The ledger: site, path without what follows `?` or `#`, size, checksum, time and outcome. Today the ledger
 keeps every tool's result (`action.done`) and hands the first 300 characters to the next message. This tool needs a rule of
-its own: its result is never written there, nor in a log, a trace or a summary of the day. After a restart the page is read
+its own: its result is never written there, nor in a log or a trace. After a restart the page is read
 again, or not at all. Her answer is kept like any other, for that conversation.
 
 **The day's summary.** At night NERV writes a summary of the day's conversations, and Misato can recall it on another day.
-It would carry a page's words, also in other words, into a conversation that has no mark, where a change needs no card. So
-a conversation that holds text from outside is left out of the summary. One rule for mails and pages, proposed in
-[B-585](../work/records/B-585.md) (B-585-T04); this tool is not switched on before it works.
+The owner decided on 2026-12-23: a conversation with a mail or a page goes into it, with a mark, and when Misato recalls such
+a summary, every change she proposes in that conversation needs his card. So her answer about a page can be in the
+summary, in other words, never without the mark. It is built in B-585-T05, for mails and pages alike, and reading pages is
+not switched on before it works.
 
 **No picture of a website.** That needs a real browser running the site's scripts, a second and larger design. When
 pictures in chat exist (F-142), the owner can take one himself and send it.
@@ -94,9 +95,9 @@ never ends, unpacks to a huge size, or claims the wrong type; a page that says "
 text, in the same message and in the next; an answer with a link that carries data; the cloud allowed for untrusted results;
 a search of the ledger and logs for a sentence of the page.
 
-For the summary a search is not enough, because a model writes it in new words. That test looks at what the model is given:
-nothing of a conversation with outside text, neither request, answer nor result, reaches the call that writes it; and with
-an invented model that says the page's content in other words, a new conversation the next day still does not know it.
+For the summary a search is not enough, because a model writes it in new words. That test uses an invented model that says the
+page's content in other words: a new conversation the next day that recalls the summary asks a card for every change, and the
+card says which day's summary it was. The summary of the owner's own conversations asks none.
 
 ## Building it
 
@@ -114,4 +115,4 @@ an invented model that says the page's content in other words, a new conversatio
 ## Question for the owner
 
 May Misato read a public web page whose address you wrote in that same message, as text, and only answer about it?
-Recommended: yes. It takes the home's public address from Tailscale on this Mac, and asks nobody else for it. The cost is that she cannot act on it in one go: "read this and add a reminder" takes a second message.
+Recommended: yes. If you ever publish a service at home to the internet under its own name, she could read that page too, as a visitor from home. The cost is that she cannot act on it in one go: "read this and add a reminder" takes a second message.

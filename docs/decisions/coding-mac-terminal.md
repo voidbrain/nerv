@@ -31,7 +31,9 @@ review in a fresh context comes first.
     setting of the folder or the worktree, also one nobody has heard of yet, refuses. `include` and `core.hooksPath` are not
     on the list. The settings are read with `git config --list --show-scope`.
   - **Hooks**: any file in the folder's hooks folder that does not end in `.sample` refuses. One exception: the Harness's
-    push guard, when its file is byte for byte the one in NERV's install folder, not the one in the checkout.
+    push guard (`pre-push`), when two files are byte for byte those of NERV's install folder: the hook, and the
+    `tools/guard.mjs` of this folder, which the hook runs. For a push that file loads nothing else from the folder, only Node's own
+    parts. Both must be plain files, no links. A folder with another version of the guard refuses, until it has the same one.
   - The message names the setting or the hook, and the owner can open his Terminal by hand.
 - A route of its own, outside the terminals' guard and their process.
 
@@ -63,8 +65,8 @@ hooks an agent writes after the check, and other files a shell set up by the own
 A paired phone, the Tailscale name, the admin token and a foreign `Origin` are refused; an unknown or ended terminal, a
 folder that has gone, a link that points elsewhere and a file are refused; a folder with spaces, quotes, a line break, a
 leading dash or a name ending in `.command` opens as one folder or is refused, and nothing in it runs; a folder with a Git
-setting that is not on the list, an unknown one too, or with a hook (`post-index-change`, and a changed copy of the push
-guard) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
+setting that is not on the list, an unknown one too, or with a hook (`post-index-change`, a changed copy of the push
+guard, and the right hook with a changed `tools/guard.mjs`) is refused, and an invented program there has not run; `browser.click` refuses this page; no tool list, job or MCP server names it; the environment holds nothing of NERV's.
 
 ## Other ways
 

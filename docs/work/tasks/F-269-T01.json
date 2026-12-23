@@ -9,7 +9,8 @@
     "A reviewer in a fresh context reads docs/decisions/web-page-reading.md against the code (src/egress-proxy.ts, src/policy.ts, src/runtime-planning.ts) and posts the verdict; each finding is answered in the page",
     "It also says whether the reserved ranges isBlockedEgressIp leaves open, and the home's own public address, need a rule",
     "The owner decides after it (F-269-T02); nothing is built before",
-    "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)"
+    "2026-12-23, security review in a fresh context: APPROVE at 5bf441eb4; its last corrections are in the page (local ports through WebRTC, Git hooks, where the home address comes from, the day's summary)",
+    "2026-12-23, second look at PR #2526: two statements did not hold and are corrected: Tailscale does not give the home's public address, now a named remaining risk; the push guard's hook runs a file of the folder, now compared as well"
   ],
   "dependsOn": [],
   "resources": [
