@@ -220,49 +220,45 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until, page } = b;
         await page('Page.addScriptToEvaluateOnNewDocument', { source: GATE });
-        for (const [width, height] of [
-          [1440, 1036],
-          [390, 844],
-        ]) {
-          const mobile = width < 600;
-          await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
-          count = 40;
-          await fixture.open(b, 'landing-zone');
-          // Later than the River waits for its first landing read: the past comes on a drawn page.
-          await new Promise((done) => setTimeout(done, 1500));
-          assert.equal(await evaluate(rows), 0);
-          await evaluate('watchNow()');
-          await evaluate('letGo()');
-          await until(`${rows} === 40`, 15000);
-          await new Promise((done) => setTimeout(done, 700));
-          const tops = await evaluate('stopNow()');
-          assert.ok(tops.length > 10, `frames seen: ${tops.length}`);
-          const moved = Math.max(...tops.map((/** @type {number} */ y) => Math.abs(y - tops[0])));
-          assert.ok(moved <= 1, `at ${width} px now moved by ${moved} px`);
-          assert.ok(
-            await evaluate(
-              `(() => { const s = ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= s.top && n.bottom <= s.bottom && n.bottom <= innerHeight; })()`,
-            ),
-            'now is in view',
-          );
-          // The rows are the only buttons: nothing opens or closes the past.
-          assert.equal(await evaluate(`${head}.querySelectorAll('button').length`), 0);
-          const text = `${head}.textContent.replace(/\\s+/g, ' ').trim()`;
-          assert.equal(await evaluate(text), WORDS[language].head[0]);
-          // Scrolled up as far as it goes, the head is the first thing in the river, over the oldest train.
-          await evaluate(`${river}.querySelector('.bx-rv-scroll').scrollTo(0, 0)`);
-          await new Promise((done) => setTimeout(done, 300));
-          const at = await evaluate(
-            `(() => { const top = (e) => e.getBoundingClientRect().top; return { area: top(${river}.querySelector('.bx-rv-scroll')), head: top(${head}), first: Math.min(...[...${zone}.querySelectorAll('.bx-rv-past-row, .bx-rv-dayline, bx-batch-band')].map(top)) }; })()`,
-          );
-          assert.ok(at.head >= at.area - 1 && at.head < at.first, `the head is at the very top: ${JSON.stringify(at)}`);
-          await evaluate(AXE_SOURCE);
-          assert.deepEqual(
-            await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
-            { violations: [], undecided: [] },
-            `axe at ${width}`,
-          );
-        }
+        // One width for each language; workshop-river-steady measures the now line at both.
+        const [width, height] = language === 'en' ? [1440, 1036] : [390, 844];
+        const mobile = width < 600;
+        await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+        await fixture.open(b, 'landing-zone');
+        // Later than the River waits for its first landing read: the past comes on a drawn page.
+        await new Promise((done) => setTimeout(done, 1500));
+        assert.equal(await evaluate(rows), 0);
+        await evaluate('watchNow()');
+        await evaluate('letGo()');
+        await until(`${rows} === 40`, 15000);
+        await new Promise((done) => setTimeout(done, 700));
+        const tops = await evaluate('stopNow()');
+        assert.ok(tops.length > 10, `frames seen: ${tops.length}`);
+        const moved = Math.max(...tops.map((/** @type {number} */ y) => Math.abs(y - tops[0])));
+        assert.ok(moved <= 1, `at ${width} px now moved by ${moved} px`);
+        assert.ok(
+          await evaluate(
+            `(() => { const s = ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= s.top && n.bottom <= s.bottom && n.bottom <= innerHeight; })()`,
+          ),
+          'now is in view',
+        );
+        // The rows are the only buttons: nothing opens or closes the past.
+        assert.equal(await evaluate(`${head}.querySelectorAll('button').length`), 0);
+        const text = `${head}.textContent.replace(/\\s+/g, ' ').trim()`;
+        assert.equal(await evaluate(text), WORDS[language].head[0]);
+        // Scrolled up as far as it goes, the head is the first thing in the river, over the oldest train.
+        await evaluate(`${river}.querySelector('.bx-rv-scroll').scrollTo(0, 0)`);
+        await new Promise((done) => setTimeout(done, 300));
+        const at = await evaluate(
+          `(() => { const top = (e) => e.getBoundingClientRect().top; return { area: top(${river}.querySelector('.bx-rv-scroll')), head: top(${head}), first: Math.min(...[...${zone}.querySelectorAll('.bx-rv-past-row, .bx-rv-dayline, bx-batch-band')].map(top)) }; })()`,
+        );
+        assert.ok(at.head >= at.area - 1 && at.head < at.first, `the head is at the very top: ${JSON.stringify(at)}`);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+          { violations: [], undecided: [] },
+          `axe at ${width}`,
+        );
         count = 1;
         await fixture.open(b);
         // This tab still holds the landing read back.
