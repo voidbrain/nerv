@@ -16,6 +16,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { terminalGuard } from '../src/terminal-guard.ts';
 import { allowHelper, NODE_PTY_VERSION, startTerminalHost } from '../src/terminal-host.ts';
 import type { HostEvent } from '../src/terminals.ts';
 
@@ -154,9 +155,12 @@ test('closing a terminal ends what its hang-up handler starts and what an exited
   };
   // $1 names the file its process ID goes to; it ignores the hang-up.
   writeFileSync(join(home, 'deaf.sh'), 'trap "" HUP; sleep 300 & echo $! > "$1"');
-  writeFileSync(join(home, 'handler.sh'), 'trap "/bin/sh deaf.sh late; exit" HUP; echo $$ > ready; while :; do sleep 0.1; done');
+  writeFileSync(
+    join(home, 'handler.sh'),
+    'trap "/bin/sh deaf.sh late; exit" HUP; echo $$ > ready; while :; do sleep 0.1; done',
+  );
   const run = (...command: string[]) =>
-    host.send({ type: 'open', id: command[1]!, cwd: home, command: ['/bin/sh', ...command], env, cols: 80, rows: 24 });
+    host.send({ type: 'open', id: command[0]!, cwd: home, command: ['/bin/sh', ...command], env, cols: 80, rows: 24 });
   run('handler.sh');
   await started('ready');
   host.send({ type: 'close', id: 'handler.sh' });
@@ -165,4 +169,43 @@ test('closing a terminal ends what its hang-up handler starts and what an exited
   run('deaf.sh', 'orphan');
   const orphan = await started('orphan');
   await until(() => !alive(orphan), 'left by a shell that exited');
+});
+
+test('a guarded login shell in its terminal: job control, a refused write, and nothing left behind', mac, async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-pty-guard-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const name of ['install', 'data', 'home']) mkdirSync(join(root, name));
+  writeFileSync(join(root, 'install/app.ts'), 'kept\n');
+  const guard = terminalGuard(() => ({ installs: [join(root, 'install')], data: join(root, 'data'), primaries: [] }))!;
+  let out = '';
+  let code: number | null | undefined;
+  const host = startTerminalHost((e) => {
+    if (e.type === 'data') out += e.data.toString();
+    if (e.type === 'exit') code = e.code;
+  });
+  t.after(() => host.stop());
+  const cwd = join(root, 'home');
+  const env = { PATH: '/usr/bin:/bin', HOME: cwd, TERM: 'xterm' };
+  host.send({ type: 'open', id: 'a', cwd, command: guard.shell(['/bin/zsh', '-fl']), env, cols: 80, rows: 24 });
+  const type = (text: string) => host.send({ type: 'input', id: 'a', data: Buffer.from(text) });
+  const file = (name: string) => (existsSync(join(cwd, name)) ? readFileSync(join(cwd, name), 'utf8') : '');
+
+  type('echo $$ > shell\n');
+  await until(() => file('shell').endsWith('\n'), 'the shell runs');
+  type('sleep 200; echo $? > stopped\n');
+  await new Promise((done) => setTimeout(done, 500));
+  type('\x03');
+  await new Promise((done) => setTimeout(done, 300));
+  type(`echo x > ${join(root, 'install/app.ts')}; echo $? > refused\n`);
+  await until(() => file('refused').endsWith('\n'), 'Ctrl+C ends the command, not the shell');
+  assert.notEqual(file('refused').trim(), '0');
+  assert.equal(readFileSync(join(root, 'install/app.ts'), 'utf8'), 'kept\n');
+  // A job of its own, let go by the shell: it would outlive a shell that ends.
+  type('trap "" HUP; sleep 200 & disown; echo $! > job; exit 4\n');
+  await until(() => file('job').endsWith('\n'), 'the job runs');
+  const job = Number(file('job'));
+  t.after(() => alive(job) && process.kill(job, 'SIGKILL'));
+  await until(() => code !== undefined, 'exit');
+  assert.equal(code, 4, `the shell's own exit code: ${out.slice(-300)}`);
+  await until(() => !alive(job), 'the job ends with its terminal');
 });
