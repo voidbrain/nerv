@@ -17,7 +17,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
 | Antigravity (F-232-T01; not started by any job while B-493 is open) | `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings <file tools in the workspace, the job commands> [--model M]`; the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
@@ -331,6 +331,9 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
 
 - **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
   with the job.
+- **Actions (F-216-T02):** the same stream carries `actions` events: all the actions kept on connect, then each new or
+  changed one. An action keeps its number (`seq`) while it runs and once it ended; those numbered up to `earlier` were
+  dropped by the bound. Claude jobs have them; for the other runners `reason` says why there are none.
 - **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
   file tree, read through the owner's `gh` login, read-only.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
