@@ -2,6 +2,7 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
@@ -835,6 +836,13 @@ export class Runtime implements StoreApi {
       pausePrinter: (words, conversation, id) =>
         this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
+  }
+  /** F-174-T02: the ledger's two records of a terminal (src/terminal-ledger.ts). */
+  recordTerminalOpen(opening: TerminalOpening): Promise<string> {
+    return this.nervous.call('terminal.opened', { ...opening }) as Promise<string>;
+  }
+  async recordTerminalClosed(end: TerminalEnd): Promise<void> {
+    await this.nervous.call('terminal.closed', { ...end });
   }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
