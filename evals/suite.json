@@ -324,9 +324,6 @@
         "test/dashboard-dates.browser.mjs",
         "test/gauntlet-page.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
-        "test/job-panel.browser.mjs",
-        "test/job-page.browser.mjs",
-        "test/job-changes.browser.mjs",
         "test/forecast-one-source.browser.mjs",
         "test/forecast-saves-order.browser.mjs"
       ],
@@ -536,6 +533,50 @@
       "families": [
         "workshop-graph",
         "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-q",
+      "files": [
+        "test/job-panel.browser.mjs"
+      ],
+      "families": [
+        "coding-jobs",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-r",
+      "files": [
+        "test/job-changes.browser.mjs"
+      ],
+      "families": [
+        "coding-jobs",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-s",
+      "files": [
+        "test/job-changes-explain.browser.mjs"
+      ],
+      "families": [
+        "coding-jobs",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-t",
+      "files": [
+        "test/job-page.browser.mjs"
+      ],
+      "families": [
+        "coding-jobs",
         "accessibility"
       ],
       "minimumTests": 2

@@ -293,8 +293,8 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K and N); the browser-extended job only
-  # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
+  # B-403-T03: the browser groups run on three runners in parallel (A-D, I, L and M; E-H, J, K and N; Q-T, the coding
+  # jobs of F-216); the browser-extended job only gathers them, so the required check keeps its name. Each part uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
     if: needs.plan.outputs.frontend == 'true'
@@ -395,23 +395,62 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  browser-extended-3:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Extended Workshop browser acceptance (group Q)
+        run: node tools/evaluate.mjs --only=browser-workshop-q
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-q
+      - name: Extended Workshop browser acceptance (group R)
+        run: node tools/evaluate.mjs --only=browser-workshop-r
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-r
+      - name: Extended Workshop browser acceptance (group S)
+        run: node tools/evaluate.mjs --only=browser-workshop-s
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-s
+      - name: Extended Workshop browser acceptance (group T)
+        run: node tools/evaluate.mjs --only=browser-workshop-t
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-t
+      - name: Extended browser evaluation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-evidence-browser-extended-3
+          path: artifacts/evaluations/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   browser-extended:
-    needs: [plan, browser-extended-1, browser-extended-2]
+    needs: [plan, browser-extended-1, browser-extended-2, browser-extended-3]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Both halves passed, or the plan selected no frontend work
+      - name: Every part passed, or the plan selected no frontend work
         env:
           PLAN: ${{ needs.plan.result }}
-          HALF_1: ${{ needs.browser-extended-1.result }}
-          HALF_2: ${{ needs.browser-extended-2.result }}
+          PART_1: ${{ needs.browser-extended-1.result }}
+          PART_2: ${{ needs.browser-extended-2.result }}
+          PART_3: ${{ needs.browser-extended-3.result }}
           FRONTEND: ${{ needs.plan.outputs.frontend }}
         run: |
           test "$PLAN" = success
           # Each test ends its own line: bash -e ignores a failure inside an && group that is not the last command.
-          for half in "$HALF_1" "$HALF_2"; do
-            test "$half" = success || test "$half/$FRONTEND" = skipped/false
+          for part in "$PART_1" "$PART_2" "$PART_3"; do
+            test "$part" = success || test "$part/$FRONTEND" = skipped/false
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.

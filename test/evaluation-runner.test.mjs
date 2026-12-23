@@ -61,9 +61,10 @@ test(
       assert.ok(report.notCovered.length);
       assert.ok(report.revision.commit);
       assert.equal(report.mode, 'scripted-control-flow');
-      // 29 suite groups (browser split into browser + browser-workshop-a..n, B-403-T01 adds h, B-369-T02 i..k, F-238-T04 l, m, B-545-T01 n), so 28 are not
+      // 33 suite groups (browser split into browser + browser-workshop-a..n, B-403-T01 adds h, B-369-T02 i..k, F-238-T04 l, m, B-545-T01 n,
+      // F-216-T10 q..t), so 32 are not
       // run with --only=policy.
-      assert.equal(report.selection.notRunGroups.length, 28);
+      assert.equal(report.selection.notRunGroups.length, 32);
       assert.ok(report.revision.inputs['evals/suite.json']);
       assert.throws(() => writeReport(report, output), /exist/);
       assert.throws(() => writeReport(report, '.git/evidence.json'), /metadata/);
