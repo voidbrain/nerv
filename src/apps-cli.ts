@@ -100,22 +100,26 @@ function describe(
   for (const line of lines) io.print(line);
 }
 
-/** The last update's record, unless the app's data may still be aside: a registration would leave the app without it. */
+/**
+ * The last update's record, unless the app's data may still be aside: a registration, or a removal, would leave the app
+ * without it. Data that is elsewhere is never set aside.
+ */
 function lastUpdate({ place }: AppsTerminal, id: string): UpdateRecord | undefined {
   const [base, file] = [appBase(place, id), updateFile(place.home, id, 'json')];
   const byHand = (where: string) =>
-    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} away, and run this again.`;
+    `Its data can be in ${where}: put the right one in ${base}/data yourself, move ${file} to another place but keep it, and run this again. If the app has no launchd file, run its own installer first; the text of the old one is in that record.`;
   let last: UpdateRecord | undefined;
   try {
     last = readRecord(place.home, id);
   } catch (e) {
     throw new Error(`${(e as Error).message} ${byHand(`${base}/data, ${base}/snapshots or ${base}/data-set-aside-…`)}`);
   }
-  if (last?.phase === 'back')
+  if (last?.phase === 'back' && last.ownData) {
+    const where = [...(last.hadData ? [last.snapshot] : []), last.aside].map((name) => `${base}/${name}`);
     throw new Error(
-      `${id} is only half put back: tap Put back on its card.` +
-        (last.ownData ? ` If that keeps failing: ${byHand(`${base}/${last.snapshot} or ${base}/${last.aside}`)}` : ''),
+      `${id} is only half put back: tap Put back on its card. If that keeps failing: ${byHand(where.join(' or '))}`,
     );
+  }
   return last;
 }
 
@@ -244,6 +248,7 @@ export async function runApps(args: string[], io: AppsTerminal): Promise<void> {
     if (!mac) io.print('Apps on this machine need a Mac.');
   } else if (sub === 'remove' && id && !rest.length) {
     await notUpdating(io, id);
+    lastUpdate(io, id);
     changeApps(io.place.home, (apps) => {
       if (!apps.delete(id)) throw new Error(`No app ${id}: nerv apps lists them.`);
     });
