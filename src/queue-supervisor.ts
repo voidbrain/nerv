@@ -18,6 +18,7 @@ import {
   classifyRunFailure,
   describeFailure,
   queueState,
+  allowanceProvider,
   quotaResetAt,
   runnersWithRoom,
   type QueueState,
@@ -70,6 +71,7 @@ import {
   type TakenSteps,
   type WaitingJobCard,
 } from './step-taken.ts';
+import { AGY_USAGE_EVERY_MS } from './agy-usage.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
@@ -216,6 +218,8 @@ interface Health {
 /** Below the ledger's 8192-byte cap on an action's arguments. */
 const CARD_MAX_BYTES = 8000;
 
+/** B-492-T01: how long a window named without its share holds a queue. */
+const UNKNOWN_SHARE_MS = 60 * 60_000;
 const WORDS = {
   en: {
     noBatch: 'no batch frozen',
@@ -275,6 +279,8 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    usageReading: 'waits for the next reading of Antigravity’s limits',
+    usageUnknown: 'waits for the next reading of Antigravity’s limits: the last one gives no share for a window',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -383,6 +389,8 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
+    usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -1758,6 +1766,11 @@ export class QueueSupervisor {
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
+      const reading = this.agyReadingDue(last, ctx.now);
+      if (reading) {
+        ctx.health.until = reading.until;
+        return void (st.wait = reading.unknown ? this.words.usageUnknown : this.words.usageReading);
+      }
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped).length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
@@ -2003,14 +2016,42 @@ export class QueueSupervisor {
    * reset is the job's own, else the allowance snapshots' kept on the job row the first time one is known.
    */
   private failure(job: QueueJob): RunFailure {
-    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
-    const cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+    let cause = this.cause(job);
     let resetAt = job.resetAt;
-    if (!resetAt && (cause === 'quota' || cause === 'rate-limit')) {
-      resetAt = quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
+    // B-492-T01: what agy prints at its quota is not known, so a crash with its window used up is the quota.
+    const agyCrash = job.runner === 'antigravity' && cause === 'crash';
+    if (!resetAt && (cause === 'quota' || cause === 'rate-limit' || agyCrash)) {
+      const provider = allowanceProvider(job.runner, job.model);
+      resetAt = quotaResetAt(provider, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
+    if (agyCrash && resetAt) cause = 'quota';
     return describeFailure(cause, job.runner, resetAt);
+  }
+
+  private cause(job: QueueJob): RunFailure['cause'] {
+    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
+    return known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+  }
+
+  /**
+   * B-492-T01: whether only a later reading can say if its quota stopped an Antigravity job, and until when to wait:
+   * the last reading is older than the job's end (two readings' time at most), or it names a window without its share,
+   * which may be used up (until that window's reset, an hour at most). Null when there is nothing to wait for, as with no reading.
+   */
+  private agyReadingDue(job: QueueJob, now: Date): { until: string; unknown: boolean } | null {
+    if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
+    if (!['crash', 'quota', 'rate-limit'].includes(this.cause(job))) return null;
+    const provider = allowanceProvider(job.runner, job.model);
+    const reading = (this.deps.allowances?.() ?? []).find((s) => s.provider === provider);
+    if (!reading) return null;
+    const ended = Date.parse(job.ended);
+    const due = (until: number, unknown: boolean) =>
+      until > now.getTime() ? { until: new Date(until).toISOString(), unknown } : null;
+    if (Date.parse(reading.observedAt) < ended) return due(ended + 2 * AGY_USAGE_EVERY_MS, false);
+    if (quotaResetAt(provider, [reading], ended)) return null;
+    const reset = Math.max(0, ...(reading.unknown ?? []).map((w) => Date.parse(w.resetsAt ?? '') || 0));
+    return due(Math.min(reset, ended + UNKNOWN_SHARE_MS), true);
   }
 
   private keepsApprovals(): boolean {
