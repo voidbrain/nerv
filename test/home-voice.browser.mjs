@@ -13,12 +13,18 @@ const FAKE = `
   window.__spoken = []; window.__stopped = 0;
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start() {
+      if (window.__micThrows) throw new Error('Neutral start failure');
       window.__micLang = this.lang;
+      if (window.__micOpen) return void (window.__ear = this);
       setTimeout(() => {
         if (window.__micError) this.onerror?.({ error: window.__micError });
         else this.onresult?.({ results: [[{ transcript: window.__say }]] });
         this.onend?.();
       }, 20);
+    }
+    abort() {
+      window.__aborted = (window.__aborted ?? 0) + 1;
+      this.onend?.();
     }
   };
   Object.defineProperty(window, 'speechSynthesis', { value: {
@@ -129,4 +135,44 @@ test(
         assert.deepEqual(errors, [], 'no page errors');
       });
     }, 'it'),
+);
+
+test(
+  'F-130-T34: the microphone can be stopped, goes off with the page, and a failed start says so',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ origin, code }) => {
+      await browser(async ({ page, evaluate, until, errors, network }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+        await page('Network.enable');
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        const button = `(${card('nerv-home-chat .speak button')}?.textContent.trim() ?? '')`;
+        await until(`${button} === 'Speak'`, 30000);
+        assert.match(await evaluate(`${card('nerv-home-chat')}.textContent`), /may send your voice to its maker/);
+
+        // While it listens there is a sign, and the same button stops it.
+        await evaluate(`window.__micOpen = true`);
+        await evaluate(press('nerv-home-chat .speak'));
+        await until(`${button} === 'Stop listening' && !!${card('nerv-home-chat .listening')}`);
+        await evaluate(press('nerv-home-chat .speak'));
+        await until(`${button} === 'Speak' && window.__aborted === 1 && !${card('nerv-home-chat .listening')}`);
+
+        // Leaving the page stops it, and words that still arrive go nowhere.
+        await evaluate(press('nerv-home-chat .speak'));
+        await until(`${button} === 'Stop listening'`);
+        await evaluate(`document.querySelector('nerv-home nav a[href="/gauntlet"]').click()`);
+        await until(`!document.querySelector('nerv-home') && window.__aborted === 2`, 15000);
+        await evaluate(`window.__ear.onresult?.({ results: [[{ transcript: 'Words on another page' }]] })`);
+        await evaluate(`history.back()`);
+        await until(`${button} === 'Speak'`, 15000);
+        assert.equal(await evaluate(`!!${card('nerv-home-chat .heard')}`), false);
+        assert.ok(!network.some((r) => r.url.includes('/api/voice/')), 'nothing was sent');
+
+        // A start that fails leaves Speak usable.
+        await evaluate(`window.__micThrows = true`);
+        await evaluate(press('nerv-home-chat .speak'));
+        await until(`${button} === 'Speak' && ${card('nerv-home-chat')}.textContent.includes('I heard nothing')`);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
 );

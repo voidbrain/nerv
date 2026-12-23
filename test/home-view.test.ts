@@ -46,23 +46,42 @@ test('F-130-T33: the state line says it in words, with the reason when something
 test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {
   const save = askWords(row({}), 'en');
   assert.equal(save.title, 'Save a document');
-  assert.equal(save.detail, `Title: Neutral\nText: ${'x'.repeat(900)}`);
+  assert.deepEqual(save.fields, [
+    { name: 'Title', value: 'Neutral' },
+    { name: 'Text', value: 'x'.repeat(900) },
+  ]);
   assert.equal(askWords(row({}), 'it').title, 'Salva un documento');
-  assert.equal(askWords(row({ tool: 'memory.remember', args: { text: 'Tea at five' } }), 'en').detail, 'Tea at five');
+  assert.deepEqual(askWords(row({ tool: 'memory.remember', args: { text: 'Tea at five' } }), 'en').fields, [
+    { name: '', value: 'Tea at five' },
+  ]);
   assert.equal(askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').title, 'hub.water');
-  assert.equal(
-    askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').detail,
-    'ml: 5\nbed: {"id":1}',
-  );
+  assert.deepEqual(askWords(row({ tool: 'hub.water', args: { ml: 5, bed: { id: 1 } } }), 'en').fields, [
+    { name: 'ml', value: '5' },
+    { name: 'bed', value: '{"id":1}' },
+  ]);
   const due = (at: string) =>
-    askWords(row({ tool: 'reminders.add', args: { title: 'Tea', due: at } }), 'en', ZONE).detail;
-  assert.equal(due('2030-12-24T08:00:00Z'), 'Title: Tea\nWhen: Tuesday, 24 December 2030 at 09:00');
-  assert.equal(due('2030-12-24T08:00:07Z'), 'Title: Tea\nWhen: 2030-12-24T08:00:07Z', 'no second is left out');
+    askWords(row({ tool: 'reminders.add', args: { title: 'Tea', due: at } }), 'en', ZONE).fields[1];
+  assert.deepEqual(due('2030-12-24T08:00:00Z'), { name: 'When', value: 'Tuesday, 24 December 2030 at 09:00' });
+  assert.deepEqual(due('2030-12-24T08:00:07Z'), { name: 'When', value: '2030-12-24T08:00:07Z' }, 'no second left out');
   assert.equal(
     askWords(row({ tool: 'constructor', args: {} }), 'en').title,
     'constructor',
     'only its own list of words is read',
   );
+});
+
+test('F-130-T33: a value of several lines stays one value, never a field of its own', () => {
+  const mail = { to: 'ada@example.test', body: 'Hello\nTo: someone@example.test' };
+  assert.deepEqual(askWords(row({ tool: 'gmail.draft', args: mail }), 'en').fields, [
+    { name: 'To', value: 'ada@example.test' },
+    { name: 'Text', value: 'Hello\nTo: someone@example.test' },
+  ]);
+});
+
+test('F-130-T33: a card says when what it asks cannot be undone', () => {
+  assert.equal(askWords(row({ effect: 'irreversible' }), 'en').undo, 'This cannot be undone.');
+  assert.equal(askWords(row({ effect: 'irreversible' }), 'it').undo, 'Non si può annullare.');
+  assert.equal(askWords(row({ effect: 'reversible' }), 'en').undo, '');
 });
 
 test('F-130-T33: a seat that voted no is named with its reason', () => {
@@ -77,18 +96,22 @@ test('F-130-T33: a seat that voted no is named with its reason', () => {
   );
 });
 
-test("F-130-T33: a card says that the owner asked for it, and leaves the gate's standard reasons to the Dashboard", () => {
-  const asked = { pilot: 'misato', trust: 'trusted' } as const;
+test("F-130-T33: a card quotes the request it comes from, and leaves the gate's standard reasons to the Dashboard", () => {
+  const asked = { pilot: 'misato', title: 'Save my tea list' } as const;
   const ratio = row({ reason: 'Sync Ratio 60% below 80%.' });
-  assert.equal(askWords(ratio, 'en', ZONE, asked).why, 'You asked for it in the chat.');
-  assert.equal(askWords(ratio, 'it', ZONE, asked).why, 'L’hai chiesto nella chat.');
-  // Not said of a sortie that read something untrusted, of one NERV opened, or of one the page does not know.
-  assert.equal(askWords(ratio, 'en', ZONE, { ...asked, trust: 'tainted' }).why, '');
+  assert.equal(askWords(ratio, 'en', ZONE, asked).why, 'The request: “Save my tea list”.');
+  assert.equal(askWords(ratio, 'it', ZONE, asked).why, 'La richiesta: “Save my tea list”.');
+  // NERV keeps the first 500 characters of a request: a cut one says so.
+  assert.equal(
+    askWords(ratio, 'en', ZONE, { ...asked, title: 'x'.repeat(500) }).why,
+    `The request: “${'x'.repeat(500)}…”.`,
+  );
+  // Not said of one NERV opened, or of one the page does not know.
   assert.equal(askWords(ratio, 'en', ZONE, { ...asked, pilot: 'owner' }).why, '');
   assert.equal(askWords(ratio, 'en', ZONE).why, '');
   // A reason worth knowing before the yes stays.
   const repeat = 'NERV does not know whether docs.save took effect the first time: check before you approve.';
-  assert.equal(askWords(row({ reason: repeat }), 'en', ZONE, asked).why, `You asked for it in the chat. ${repeat}`);
+  assert.equal(askWords(row({ reason: repeat }), 'en', ZONE, asked).why, `The request: “Save my tea list”. ${repeat}`);
   // Join with the gate: its own words for these reasons are the ones left out.
   const action = { tool: 'x.y', args: {}, stage: 'production', trust: 'trusted', cost: 0 } as const;
   const yes = { seat: 'casper', vote: 'approve', reason: 'fine', confidence: 0.6 } as const;

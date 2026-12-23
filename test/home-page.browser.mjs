@@ -24,6 +24,7 @@ const fill = (/** @type {string} */ selector, /** @type {string} */ value) =>
   `(() => { const i = document.querySelector('nerv-home ${selector}'); i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`;
 const ROWS = `[...document.querySelectorAll('nerv-home nerv-reminders [data-reminder-id]')].map((r) => r.querySelector('.bx-list-row-label').textContent + ' | ' + r.querySelector('.bx-list-row-detail').textContent)`;
 const TITLES = `[...document.querySelectorAll('nerv-home nerv-reminders .bx-list-row-label')].map((e) => e.textContent)`;
+const READY = `document.querySelector('nerv-home-needs [data-card] .reject button')?.disabled === false`;
 const INBOX = `[...document.querySelectorAll('nerv-home nerv-inbox .bx-list-row-label')].map((e) => e.textContent)`;
 
 test(
@@ -180,14 +181,15 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       stage: 'prototype',
     });
     await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Rome' });
       await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 2`, 30000);
       const cards = await evaluate(
         `[...document.querySelectorAll('nerv-home-needs [data-card]')].map((c) => c.textContent.replace(/\\s+/g, ' '))`,
       );
       assert.match(cards[0], /Remember these facts.*Ada likes tea.*Ada reads maps/);
-      assert.match(cards[1], /Add a reminder.*Title: Neutral reminder.*When: Thursday, 1 January 2099 at 09:00/);
-      assert.match(cards[1], /You asked for it in the chat\. Nothing happens until you decide\. Expires in \d+ min\./);
+      assert.match(cards[1], /Add a reminder.*Title:\s*Neutral reminder.*When:\s*Thursday, 1 January 2099 at 09:00/);
+      assert.match(cards[1], /The request: “Neutral errand”\. Nothing happens until you decide\. Expires in \d+ min\./);
       assert.doesNotMatch(cards.join(' '), /Sync Ratio/, 'the ratio stays on the Dashboard');
       // The message about a card names it, and follows the decision.
       await until(`${INBOX}[0] === 'Add a reminder: waits for your yes'`);
@@ -201,10 +203,67 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
         'the service ran it once',
       );
       await until(`${INBOX}.includes('Add a reminder: asked for your yes')`);
+      await until(READY);
       await evaluate(press('[data-card] .reject'));
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 0`);
       assert.equal((await store.approvals(20)).length, 0);
       assert.match(await evaluate(`${card('nerv-home-needs')}.textContent`), /Nothing waits for you/);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
+
+test('F-130-T33: a second press never decides the card that moved up', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    const errand = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');
+    for (const title of ['One', 'Two', 'Three'])
+      store.runAction(errand, {
+        tool: 'reminders.add',
+        args: { title, due: '2099-01-01T08:00:00Z' },
+        stage: 'prototype',
+      });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      const count = `document.querySelectorAll('nerv-home-needs [data-card]').length`;
+      await until(`${count} === 3 && ${READY}`, 30000);
+      const top = `document.querySelector('nerv-home-needs [data-card] .approve button').click()`;
+      // Three presses on the same spot, 300 and 450 ms after the first.
+      await evaluate(
+        `new Promise((done) => { ${top}; setTimeout(() => { ${top} }, 300); setTimeout(() => { ${top}; done() }, 450); })`,
+      );
+      await until(`${count} === 2 && ${READY}`, 10000);
+      assert.equal(store.list().length, 1, 'one card approved, not the one that took its place');
+      // After a moment the next card can be decided.
+      await evaluate(top);
+      await until(`${count} === 1`);
+      assert.equal(store.list().length, 2);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
+
+test('F-130-T33: the time left moves, and a card that ran out says so', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    const errand = store.ledger.openSortie('misato', 'Neutral errand', 'trusted');
+    store.runAction(errand, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.addScriptToEvaluateOnNewDocument', {
+        source: `{ const Real = Date; window.__ahead = 0; window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + window.__ahead); } static now() { return Real.now() + window.__ahead; } }; }`,
+      });
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      const text = `(${card('nerv-home-needs')}?.textContent ?? '')`;
+      await until(`/Expires in 59 min/.test(${text}) && ${READY}`, 30000);
+      await evaluate(`window.__ahead = 30 * 60_000`);
+      await until(`/Expires in 29 min/.test(${text})`, 5000);
+      // It runs out while the page still shows it: the press says so, and nothing ran.
+      store.db.prepare('UPDATE approvals SET expires=?').run('2020-01-01T00:00:00.000Z');
+      await evaluate(press('[data-card] .approve'));
+      await until(`${text}.includes('This card had expired')`);
+      assert.equal(store.list().length, 0);
       assert.deepEqual(errors, [], 'no page errors');
     });
   }),

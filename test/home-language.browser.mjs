@@ -50,16 +50,26 @@ test(
         await evaluate(pick('en'));
         await until(`document.documentElement.lang === 'en'`, 10000);
 
-        // Signed in: the choice is saved, and a fresh visit follows it.
+        // Signed in: the choice is saved, and a fresh visit follows it. The page's first status, asked before the choice,
+        // answers after it: the page stays in the chosen language.
         await page('Page.navigate', { url: 'about:blank' });
+        const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{ const send = window.fetch; let first = true; window.fetch = async (...a) => { const r = await send(...a); if (first && String(a[0]).endsWith('/api/doctor')) { first = false; await new Promise((done) => (window.__answer = done)); } return r; }; }`,
+        });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
         await until(`!!${SELECT} && !!document.querySelector('nerv-home nerv-home-chat')`, 30000);
+        await until(`!!window.__answer`, 10000);
         await evaluate(pick('it'));
         await until(
           `document.querySelector('nerv-home nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
           10000,
         );
         assert.equal(readConfig(home).language, 'it');
+        await evaluate(`window.__answer()`);
+        await until(`document.querySelector('nerv-home .feed')?.textContent.trim() !== ''`, 10000);
+        await new Promise((done) => setTimeout(done, 500));
+        assert.equal(await evaluate(`document.documentElement.lang`), 'it', 'an old answer does not undo the choice');
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
         await until(`document.documentElement.lang === 'it' && ${SELECT}?.value === 'it'`, 30000);
