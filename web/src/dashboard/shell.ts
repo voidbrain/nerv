@@ -118,6 +118,11 @@ const ACCENT_KEY = {
     '[class.ws]': 'workshop',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
+    '[class.eva-old]': 'evaOld()',
+    '[attr.data-bx-theme]': "evaOld() ? 'eva' : null",
+    '[attr.data-bx-mode]': 'evaOld() ? theme.mode() : null',
+    '[attr.data-bx-accent]': 'evaOld() ? theme.choice().accent : null',
+    '[attr.data-crt]': "theme.crt() && theme.choice().theme === 'eva' ? theme.mode() : null",
   },
   template: `
     <header class="dash-head">
@@ -572,6 +577,10 @@ export class DashboardShell {
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
+  /** B-405: under Eva the full dashboard looks as the old one did (eva-dashboard.css); the other pages keep their look. */
+  protected readonly evaOld = computed(
+    () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding,
+  );
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
