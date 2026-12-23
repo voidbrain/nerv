@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { CodingJobSummary } from '../src/coding-job-output.ts';
 import type { JobAction } from '../src/job-events.ts';
-import { jobLines, jobRows, mergeActions, openedJobs, timelineWords } from '../src/job-panel.ts';
+import { jobInFocus, jobLines, jobRows, mergeActions, openedJobs, timelineWords } from '../src/job-panel.ts';
 import { Store } from '../src/store.ts';
 
 const rome = { timeZone: 'Europe/Rome' };
@@ -159,6 +159,15 @@ test('the running jobs open, up to three; a page with fewer than two open shows 
   const many = ['a', 'b', 'c', 'd'].map((id) => job(id, 'running'));
   assert.deepEqual(openedJobs([], many, many), ['a', 'b', 'c']);
   assert.deepEqual(openedJobs(['a', 'b', 'c', 'd'], many), ['b', 'c', 'd'], 'a fourth folds the one opened first');
+});
+
+test("F-216-T10: Misato's chat stays about the job the owner opened, also when another one opens by itself", () => {
+  assert.equal(jobInFocus(['a', 'b'], ['a']), 'a', 'A is open, B starts');
+  assert.equal(jobInFocus(['b', 'a', 'c'], ['a', 'c']), 'c', 'of two opened by hand, the last');
+  assert.equal(jobInFocus(['b'], ['a']), 'b', 'the one opened by hand is closed or gone');
+  assert.equal(jobInFocus(['new', 'mid', 'old'], []), 'new', 'three running at page load: the newest');
+  assert.equal(jobInFocus(['a', 'b'], []), 'a', 'nobody opened one: a new one does not take over');
+  assert.equal(jobInFocus([], ['a']), undefined);
 });
 
 test('the job list gives a job its step title, and once it ended its end and what it spent', async () => {

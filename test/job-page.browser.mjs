@@ -302,7 +302,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             evaluate(`history.pushState(null, '', '/coding/jobs/${id}'), dispatchEvent(new PopStateEvent('popstate'))`);
           await within(done);
           await until(`${text(`${came} .detail`)} === ${JSON.stringify(DONE)}`, 20000);
-          assert.equal(await evaluate(text('nerv-job-panel .title')), '𖣂 NERV F-900-T02');
+          // The project's icon is read after the job.
+          await until(`${text('nerv-job-panel .title')} === '𖣂 NERV F-900-T02'`, 10000);
 
           await open('job-01d01d00');
           await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);
