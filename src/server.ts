@@ -1,6 +1,7 @@
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
+import { parseLaneNext } from './lane-next.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
   isLoopbackBase,
@@ -14,6 +15,7 @@ import {
 } from './pairing-qr.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import type { AppsApi } from './apps-api.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
@@ -23,6 +25,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
+import { validPage } from './comms-view.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -34,6 +37,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { validCodingJobId } from './coding-job-view.ts';
+import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
@@ -52,7 +56,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
+import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -139,6 +143,8 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
+    apps?: AppsApi;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -643,6 +649,16 @@ export function makeServer(
         const result = await store.spear(path.split('/')[3]!, (b.reason as string | undefined)?.trim() ?? 'dashboard');
         if (result) reply(200, result);
         else reply(404, { error: 'No sortie with that ID.' });
+      } else if (req.method === 'POST' && /^\/api\/sorties\/[a-f0-9-]+\/retry$/.test(path)) {
+        // Admin only (read-only clients stop above): the retry goes through the gate again, like the first attempt.
+        if (!store.retrySortie) {
+          reply(503, { error: 'Retry unavailable.' });
+          return;
+        }
+        if (Object.keys(await body(req)).length) throw new Error('Retry takes no body.');
+        const result = await store.retrySortie(path.split('/')[3]!);
+        if (result) reply(200, result);
+        else reply(404, { error: 'No sortie with that ID.' });
       } else if (req.method === 'GET' && /^\/api\/sorties\/[a-f0-9-]+$/.test(path)) {
         const found = await store.sortie(path.split('/')[3]!);
         if (found) reply(200, found);
@@ -668,6 +684,9 @@ export function makeServer(
         } catch (e) {
           reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
         }
+      } else if (admin && options.apps && /^\/api\/apps(?:\/|$)/.test(path)) {
+        const { status, body: answer } = await options.apps(req, url);
+        reply(status, answer);
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
@@ -925,15 +944,26 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        let snapshots;
+        const hit = store.codexLimitHit?.() ?? null;
+        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
+        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
+        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
+        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
+        let snapshots: AllowanceSnapshot[] = [];
         try {
           snapshots = readAllowances(usageStore());
         } catch {
-          reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-          return;
+          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
+          if (!codexLimit) {
+            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
+            return;
+          }
         }
         const credit = store.apiCreditGrants?.();
-        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince));
+        reply(
+          200,
+          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+        );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');
@@ -1519,6 +1549,7 @@ export function makeServer(
         });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
+        // F-216-T02: and its actions, all that are kept on connect, then each new or changed one.
         const jobId = decodeURIComponent(path.split('/')[4]!);
         const after = Number(url.searchParams.get('after') ?? 0);
         if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
@@ -1538,6 +1569,9 @@ export function makeServer(
           res.setTimeout(0);
           res.write(': connected\n\n');
           let offset = after;
+          let seen = 0;
+          let told = false;
+          let misses = 0;
           let quiet = Date.now();
           let busy = false;
           const timer = setInterval(async () => {
@@ -1547,6 +1581,24 @@ export function makeServer(
               if (!authorized() || res.writableLength > 262144) return void res.destroy();
               const read = await store.codingJobOutput!(jobId, offset);
               if (!read) return void res.end();
+              let more = false;
+              // Actions that cannot be read now are asked for again next time, five times at most once the job has
+              // ended: the words go on, and the end comes.
+              try {
+                do {
+                  more = false;
+                  const part = await store.codingJobActions?.(jobId, seen);
+                  misses = 0;
+                  if (!part || (told && !part.actions.length)) break;
+                  more = part.more;
+                  told = true;
+                  seen = part.cursor;
+                  quiet = Date.now();
+                  res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
+                } while (more && res.writableLength < 131072);
+              } catch {
+                more = ++misses < 5;
+              }
               if (read.text || read.offset !== offset) {
                 offset = read.offset;
                 quiet = Date.now();
@@ -1555,7 +1607,7 @@ export function makeServer(
                 quiet = Date.now();
                 res.write(': heartbeat\n\n');
               }
-              if (read.done) {
+              if (read.done && !more) {
                 res.write('event: end\ndata: {}\n\n');
                 res.end();
               }
@@ -1577,8 +1629,12 @@ export function makeServer(
         else if (!store.codingJobView) reply(503, { error: 'Coding jobs unavailable.' });
         else {
           const view = await store.codingJobView(jobId);
-          if (view) reply(200, view);
-          else reply(404, { error: 'No such coding job.' });
+          if (view) {
+            const job = (await store.codingJobList?.())?.find((j) => j.jobId === jobId || j.worktreeJob === jobId);
+            const reason = job && parseRunnerEvents(job.agent, []).reason;
+            const actions = reason ? { parsed: false, reason } : { parsed: true };
+            reply(200, { ...view, ...(job ? { actions } : {}) });
+          } else reply(404, { error: 'No such coding job.' });
         }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
@@ -1701,6 +1757,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.modelCatalogue());
+      } else if (req.method === 'GET' && path === '/api/models/lists') {
+        if (url.search) throw new Error('The model lists take no query parameters.');
+        if (!store.modelLists) {
+          reply(503, { error: 'Model lists unavailable.' });
+          return;
+        }
+        reply(200, store.modelLists());
       } else if (req.method === 'GET' && path === '/api/models') {
         if (!store.modelSetup) {
           reply(503, { error: 'Model setup unavailable.' });
@@ -1766,6 +1829,12 @@ export function makeServer(
         }
         const result = await store.reloadModels();
         reply(result.error ? 400 : 200, result);
+      } else if (req.method === 'GET' && path === '/api/chat') {
+        // F-250-T01: admin only, as the POST: what Misato still sees of a chat's own conversation.
+        const conversation = url.searchParams.get('conversation');
+        if ([...url.searchParams.keys()].length !== 1 || !validChatConversation(conversation))
+          throw new Error('Conversation is required: a short lowercase name or dashboard:<id>.');
+        reply(200, { exchanges: (await store.chatHistory?.(conversation)) ?? [] });
       } else if (req.method === 'POST' && path === '/api/chat') {
         // Admin only: a request to Misato, who plans and proposes actions through the gate.
         if (!store.chat) {
@@ -1774,15 +1843,16 @@ export function makeServer(
         }
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['message', 'conversation', 'requestId'].includes(k)) ||
+          Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about'].includes(k)) ||
           typeof b.message !== 'string' ||
           !b.message.trim() ||
           b.message.length > 4000 ||
+          (b.about !== undefined && !validPage(b.about)) ||
           (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
           (b.requestId !== undefined && (typeof b.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId)))
         )
           throw new Error(
-            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>.',
+            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>; about is one line, up to 300 characters.',
           );
         // Each step may wait for Misato and Casper.
         const budget = MODEL_TIMEOUT_MS * MAX_STEPS * 2 + 5000;
@@ -1798,6 +1868,7 @@ export function makeServer(
             200,
             await store.chat(b.message.trim(), b.conversation as string | undefined, {
               ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
+              ...(typeof b.about === 'string' ? { about: b.about } : {}),
               signal: ac.signal,
             }),
           );
@@ -1872,23 +1943,23 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'next', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
-          !Array.isArray(b.refs) ||
-          b.refs.some((r) => typeof r !== 'string') ||
+          (b.next === undefined ? !Array.isArray(b.refs) : b.refs !== undefined) ||
+          (Array.isArray(b.refs) && b.refs.some((r) => typeof r !== 'string')) ||
           typeof b.model !== 'string' ||
           (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
           (b.jobs !== undefined && typeof b.jobs !== 'number') ||
           (b.until !== undefined && typeof b.until !== 'string')
         )
           throw new Error(
-            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+            'A lane needs refs (repo:STEP-ID strings) or next (count, category and optionally repo), never both, model, capUsd (or jobs for an opencode lane) and optionally until.',
           );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(
           200,
           await store.proposeLane({
-            refs: b.refs as string[],
+            ...(b.next !== undefined ? { next: parseLaneNext(b.next) } : { refs: b.refs as string[] }),
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
             ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
@@ -2173,7 +2244,11 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
+      // B-436-T06, B-436-T07: the queue was full, or no answer came in time (`late`): the page waits and asks again.
+      // Only a read: a write may have done part of its work, or its outcome is not known.
+      if (req.method === 'GET' && e instanceof RpcFault && (e.code === -32004 || e.code === -32001))
+        reply(503, { error: e.message, waiting: true, ...(e.code === -32001 ? { late: true } : {}) });
+      else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
   const server = options.tls

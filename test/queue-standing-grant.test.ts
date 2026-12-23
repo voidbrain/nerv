@@ -6,10 +6,10 @@
 // opener. Invented steps and repositories only; nothing reaches GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
@@ -93,6 +93,8 @@ function setup(
     coverBatch?: (store: Store, p: Parameters<Store['queueCoverBatch']>[0]) => Promise<{ approvalId: string }>;
     /** B-476-T01: the fake agent makes these commits, in order, each writing its files (path -> content). */
     agentCommits?: Record<string, string>[];
+    /** B-551-T01: the fake agent then marks its own step so in the queue, as nerv queue N done or skip does. */
+    agentMarks?: { step: string; state: 'done' | 'skipped'; note: string };
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -131,6 +133,10 @@ function setup(
           }
           git(worktree, 'add', '.');
           git(worktree, 'commit', '-qm', `step ${agents.length}: ${Object.keys(files).join(', ')}`);
+        }
+        if (options.agentMarks) {
+          const { step, ...mark } = options.agentMarks;
+          store.queues().progress(1, step, mark);
         }
         return ok;
       }
@@ -1062,6 +1068,42 @@ describe(
       );
     });
 
+    it(
+      'B-516-T02: a covered push whose step another PR did opens nothing, and the job line names that PR',
+      {
+        skip: process.platform === 'win32',
+      },
+      async () => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        approveAllow(h);
+        const bin = join(dirname(h.dbPath), 'other-pr-bin');
+        mkdirSync(bin);
+        const other = [
+          { number: 645, title: 'F-001-T01: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+        ];
+        writeFileSync(
+          join(bin, 'gh'),
+          `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(JSON.stringify(other))});\n`,
+        );
+        chmodSync(join(bin, 'gh'), 0o755);
+        const path = process.env.PATH;
+        process.env.PATH = bin + delimiter + path;
+        try {
+          await h.supervisor.tick();
+          await h.settled();
+        } finally {
+          process.env.PATH = path;
+        }
+        assert.equal(h.opened.length, 0, 'no PR opened');
+        const [notice] = h.notices();
+        assert.equal(notice!.outcome, 'failed');
+        assert.match(notice!.summary!, /PR #645/);
+        assert.doesNotMatch(notice!.summary!, /from the job view/, 'opening it again would be refused too');
+      },
+    );
+
     it('B-450 review: a restart during the push still writes the job line, with the PR it opens on resume', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -1339,14 +1381,21 @@ describe(
 
     it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
       assert.throws(
-        () => parseNightCard({ queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until }] }),
+        () =>
+          parseNightCard({
+            queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until, grant: 'invented' }],
+          }),
         /opencode-local/,
       );
-      const it = nightRequest({ queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until }] }, 'it', {
-        now: new Date(),
-        timeZone: 'Europe/Rome',
-        own: [3],
-      });
+      const it = nightRequest(
+        { queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until, grant: 'invented' }] },
+        'it',
+        {
+          now: new Date(),
+          timeZone: 'Europe/Rome',
+          own: [3],
+        },
+      );
       assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
       assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
       assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
@@ -1382,7 +1431,7 @@ describe(
     // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
     // limited to fewer repositories names only those.
     it('the standing queue card names the repositories it covers, in English and Italian', () => {
-      const card = { queue: 1, runner: 'claude' as const, model: 'default' };
+      const card = { queue: 1, runner: 'claude' as const, model: 'default', grant: 'invented' };
       const now = new Date();
       assert.match(
         allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),
@@ -1641,6 +1690,112 @@ describe(
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 1, 'the PR opened');
+    });
+  },
+);
+
+// B-551-T01: a queue job on a 'Failing test first' step that commits the failing test and no fix (gauntlet-protocol#253)
+// ended completed, its PR opened and its step stayed done.
+describe(
+  'B-551-T01 a Failing test first step: a job without the fix does not count as completed',
+  { skip: process.platform === 'win32' },
+  () => {
+    const B1 = 'alpha:B-001-T01';
+    const task = (resources: string[]) => ({
+      'docs/work/tasks/B-001-T01.json': JSON.stringify({ title: 'Failing test first: invented bug', resources }),
+    });
+    const later = { step: B1, state: 'done' as const, note: 'Only the test: the fix belongs to a later step' };
+    const run = async (options: Parameters<typeof setup>[0]) => {
+      const h = setup({ nodes: [node(B1)], baseFiles: task(['AGENTS.md']), ...options });
+      h.queues.freeze(1, [B1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'the step started');
+      return h;
+    };
+    const job = (h: ReturnType<typeof setup>) => h.queues.grants.jobs(1, 1)[0]!;
+    const step = (h: ReturnType<typeof setup>) => h.queues.current(1)!.steps[0]!;
+
+    it('only the test, marked done by the job itself: no PR, the step is open again, one retry, then Stuck', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'fails\n', 'docs/work/records/B-001.md': 'the fix comes later\n' }],
+        agentMarks: later,
+      });
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(h.of('coding.push_pr').length, 0, 'no Open PR card and no push');
+      assert.equal(job(h).state, 'failed');
+      assert.equal(job(h).cause, 'fix-missing');
+      assert.match(job(h).reason ?? '', /only the failing test, the fix is missing/);
+      assert.equal(step(h).state, 'open', 'the step the job marked done is open again');
+      assert.equal(step(h).note, null, "the job's own note is gone with its mark");
+      assert.equal(h.notices().find((n) => n.jobId === job(h).jobId)?.outcome, 'failed');
+
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'the step ran again');
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'nothing retries in a loop');
+      const st = h.supervisor.status().find((s) => s.queue === 1)!;
+      assert.equal(st.state, 'stuck');
+      assert.match(st.wait ?? '', /only the failing test, the fix is missing/);
+      assert.equal(step(h).state, 'open');
+      assert.equal(h.opened.length, 0, 'still no PR');
+    });
+
+    it('test and source in one commit, marked done by the job: the step is open again too (B-476-T01)', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'fails\n', 'src/invented.ts': 'fix\n' }],
+        agentMarks: later,
+      });
+      assert.equal(job(h).cause, 'test-first');
+      assert.equal(step(h).state, 'open');
+    });
+
+    it('a step the job skipped with its reason stays skipped', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'passes\n' }],
+        agentMarks: { step: B1, state: 'skipped', note: 'Already fixed on main' },
+      });
+      assert.equal(step(h).state, 'skipped');
+      assert.equal(step(h).note, 'Already fixed on main');
+    });
+
+    it('a changelog entry beside the test is not the fix', async () => {
+      for (const entry of ['changelog/unreleased/B-001.md', 'CHANGELOG.md']) {
+        const h = await run({
+          agentCommits: [{ 'test/invented.test.ts': 'fails\n', [entry]: 'fixed\n' }],
+          agentMarks: later,
+        });
+        assert.equal(job(h).cause, 'fix-missing', entry);
+        assert.equal(h.opened.length, 0, entry);
+      }
+    });
+
+    const opens = async (options: Parameters<typeof setup>[0]) => {
+      const h = await run({ agentMarks: { ...later, note: 'Done' }, ...options });
+      assert.equal(job(h).cause, null, 'not sent back');
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.equal(step(h).state, 'done');
+    };
+
+    it('a step whose resources are only tests and records is complete with the test alone', async () => {
+      await opens({
+        baseFiles: task(['test/invented.test.ts', 'docs/work/records/B-001.md', 'generated:backlog-views']),
+        agentCommits: [{ 'test/invented.test.ts': 'steady\n' }],
+      });
+    });
+
+    it('a job that changes only records is not refused', async () => {
+      await opens({ agentCommits: [{ 'docs/work/records/B-001.md': 'measured\n' }] });
+    });
+
+    it('a fix in a guide or a script counts as the fix', async () => {
+      for (const fix of ['docs/guides/invented.md', 'tools/invented.mjs'])
+        await opens({ agentCommits: [{ 'test/invented.test.ts': 'fails\n' }, { [fix]: 'fix\n' }] });
     });
   },
 );

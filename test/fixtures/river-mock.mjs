@@ -12,13 +12,45 @@ import { makeServer } from '../../src/server.ts';
 import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
+ * F-238-T07: opens every card, as the toolbar's Stack all does; the River itself opens compact.
+ * @param {{ evaluate: Function, until: Function }} b
+ */
+export async function stackAll({ evaluate, until }) {
+  await until(`!!document.querySelector('[data-testid="wg-river"] bx-batch-band')`, 15000);
+  const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+  const closed = `[...document.querySelectorAll('[data-testid="wg-river"] :is(.bx-bb-stack-toggle, .bx-lb-stack)[aria-pressed="false"]')]`;
+  // Under 900 px Stack all is in the ⋯ menu: there each card's own button.
+  if (await evaluate(`!${all}`)) await evaluate(`${closed}.forEach((x) => x.click())`);
+  else if ((await evaluate(`${all}.getAttribute('aria-pressed')`)) !== 'true') await evaluate(`${all}.click()`);
+  await until(`${closed}.every((x) => x.closest('[data-zone="past"]'))`, 5000);
+}
+
+/**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[] }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]> }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
- *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane.
+ *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
+ *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
+ *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
+ *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id).
  */
-export async function riverMock({ language, clock, past, setup, prs = [], implemented = [] }) {
+export async function riverMock({
+  language,
+  clock,
+  past,
+  setup,
+  prs = [],
+  implemented = [],
+  landers = [],
+  trains,
+  repos = [{ id: 'alpha', emoji: '🅰', label: 'Alpha' }],
+  batches = [],
+  titles,
+  later = true,
+  landingRead,
+  openPrs = {},
+}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -49,11 +81,29 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
         : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
+  for (const [i, { id: repo }] of repos.slice(1).entries())
+    for (let n = 1; n <= 20; n++) {
+      const stepId = id(n).replace('F-001', `F-00${i + 2}`);
+      nodes.push(
+        node(n, {
+          id: `${repo}:${stepId}`,
+          stepId,
+          parent: `F-00${i + 2}`,
+          repo,
+          category: 'code',
+          source: { file: `docs/work/tasks/${stepId}.json`, url: null },
+          ...(n === 3 ? { claim } : {}),
+        }),
+      );
+    }
+  for (const n of nodes)
+    Object.assign(n, { prs: (openPrs[n.id] ?? []).map((number) => ({ number, state: 'open', ci: null })) });
+  if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
     nodes,
     edges: [],
-    repos: [{ id: 'alpha', emoji: '🅰', label: 'Alpha' }],
+    repos,
   });
   const cli = (/** @type {number} */ q, /** @type {string[]} */ ...a) => {
     const r = spawnSync(
@@ -66,14 +116,16 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
   cli(1, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
   for (const n of [1, 2, 3]) cli(1, 'done', `alpha:${id(n)}`, '--pr', '9');
   cli(2, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`));
+  batches.forEach((steps, i) => cli(3 + i, 'freeze', ...steps));
   const store = new Store(databasePath(home), undefined, { home });
   store.forecastSettings().save({
-    queues: 2,
+    queues: 2 + batches.length,
     hoursPerDay: 4,
     runs: [
       { runner: 'claude', model: 'default', start: 'now' },
       { runner: 'antigravity', model: 'default', start: 'now' },
-      { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
+      ...batches.map((_, i) => ({ runner: i % 2 ? 'claude' : 'codex', model: 'default', start: 'now' })),
+      ...(later ? [{ runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 }] : []),
     ],
   });
   // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
@@ -91,10 +143,13 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
       return store.queues().controls();
     },
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
-    landingZone: async () => ({
+    ...(trains ? { liveIndexLanding: async () => ({ state: 'ready', hours: 0.5 }) } : {}),
+    // `landingRead`: what the Landing zone's read answers in place of its lists; null: the lists; a throw: HTTP 500.
+    landingZone: async () => (await landingRead?.()) ?? ({
       state: 'ready',
       prs,
-      trains: [
+      landers,
+      trains: trains?.(at) ?? [
         {
           repo: 'alpha',
           number: 71,
@@ -135,18 +190,32 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
     /**
      * Logs the browser in, opens the Workshop and shows the River once its bands and Landing cells are drawn.
      * @param {{ page: Function, evaluate: Function, until: Function }} b
+     * @param {string} [held] B-535: the reads whose path has it wait, for a page that gates its fetches.
      */
-    async open({ page, evaluate, until }) {
+    async open({ page, evaluate, until }, held = '') {
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
       await page('Page.navigate', { url: 'about:blank' });
       await page('Page.addScriptToEvaluateOnNewDocument', { source: clock });
+      if (held) {
+        await page('Page.navigate', { url: origin + '/manifest.webmanifest' });
+        await evaluate(`sessionStorage.setItem('held', ${JSON.stringify(held)})`);
+      }
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
       await until(`document.documentElement.lang === '${language}'`, 10000);
       await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
+    },
+    /**
+     * B-535: opens the past, folded to the last landed train until then, with its own button.
+     * @param {{ evaluate: Function, until: Function }} b
+     */
+    async openPast({ evaluate, until }) {
+      const button = `document.querySelector('[data-testid="wg-river"] .bx-rv-past-open')`;
+      await until(`!!${button}`, 10000);
+      if (await evaluate(`${button}.getAttribute('aria-expanded') === 'false'`)) await evaluate(`${button}.click()`);
     },
     /** F-164-T93: the queues' stored controls, without their times. */
     controls() {

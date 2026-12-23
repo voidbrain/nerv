@@ -1,7 +1,8 @@
 import type { ChannelState } from './channel-state.ts';
+import type { NoticeSetting } from './notice-levels.ts';
 
 export type ChatCommandName =
-  'help' | 'status' | 'cards' | 'reminders' | 'why' | 'brief' | 'pilots' | 'bases' | 'spear' | 'log';
+  'help' | 'status' | 'cards' | 'reminders' | 'why' | 'brief' | 'pilots' | 'bases' | 'spear' | 'log' | 'notices';
 
 export interface CommandCatalogEntry {
   readonly name: ChatCommandName;
@@ -82,7 +83,52 @@ export const COMMAND_CATALOG: readonly CommandCatalogEntry[] = [
     summaryIt: 'Imposta il dettaglio della traccia in chat',
     readOnly: false,
   },
+  {
+    name: 'notices',
+    usage: '/notices important|info|all',
+    summaryEn: 'Choose which notices are sent at once',
+    summaryIt: 'Scegli quali avvisi arrivano subito (/notifiche importanti|informative|tutte)',
+    readOnly: false,
+  },
 ];
+
+/** F-249-T02: what the owner may write after `/notices` or `/notifiche`. */
+const NOTICE_WORDS: Readonly<Record<string, NoticeSetting>> = {
+  important: 'important',
+  importanti: 'important',
+  info: 'info',
+  informative: 'info',
+  all: 'all',
+  tutte: 'all',
+};
+export const noticeSetting = (target: string | undefined): NoticeSetting | undefined => {
+  const word = target?.toLowerCase();
+  return word && Object.hasOwn(NOTICE_WORDS, word) ? NOTICE_WORDS[word] : undefined;
+};
+
+const SENT_NOW = {
+  en: {
+    important: 'only the important ones; info waits for the daily digest, and debug stays in the inbox',
+    info: 'important and info; debug stays in the inbox',
+    all: 'all of them',
+  },
+  it: {
+    important:
+      'solo le importanti; le informative aspettano il riepilogo giornaliero, quelle di debug restano nella inbox',
+    info: 'importanti e informative; quelle di debug restano nella inbox',
+    all: 'tutte',
+  },
+};
+export function unknownNoticeSetting(word: string, language: 'en' | 'it'): string {
+  return language === 'it'
+    ? `Non conosco "${word}". Scegli: /notifiche importanti|informative|tutte.`
+    : `I do not know "${word}". Choose: /notices important|info|all.`;
+}
+export function noticesText(setting: NoticeSetting, language: 'en' | 'it'): string {
+  return language === 'it'
+    ? `Notifiche inviate subito: ${SENT_NOW.it[setting]}.\nPer cambiare: /notifiche importanti|informative|tutte.`
+    : `Notices sent at once (${setting}): ${SENT_NOW.en[setting]}.\nTo change it: /notices important|info|all.`;
+}
 
 const KNOWN_COMMANDS = new Set<string>(COMMAND_CATALOG.map((c) => c.name));
 
@@ -108,7 +154,8 @@ export function readCommand(text: string): { name: ChatCommandName | 'unknown'; 
   if (alias) return { name: 'status', target: alias[1]!.trim() };
   const match = /^\/([a-z]+)(?:@[a-z0-9_]+)?(?:\s+(.{1,80}))?$/i.exec(value);
   if (!match) return value.startsWith('/') ? { name: 'unknown' } : undefined;
-  const name = match[1]!.toLowerCase();
+  const word = match[1]!.toLowerCase();
+  const name = word === 'notifiche' ? 'notices' : word;
   return {
     name: KNOWN_COMMANDS.has(name) ? (name as ChatCommandName) : 'unknown',
     ...(match[2] ? { target: match[2].trim() } : {}),

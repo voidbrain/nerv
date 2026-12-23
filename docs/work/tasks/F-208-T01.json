@@ -4,7 +4,7 @@
   "parent": "F-208",
   "title": "Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded",
   "goal": "Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-11 (~18:40): \"the dialog details still not convince me at 100%. not really clear. probably we can dump Needs and waits no it since already Depends on and Unlocks. Acceptance if this is useful for you, not really for me. anyway the to do and decide cards details dont clearly tell what the problem is and what to do / decide.\"",
     "Needs and Waits on it (the branch tree of F-164-T78, web/src/work-graph.ts and its tests test/workshop-branches.test.ts and test/workshop-branches.browser.mjs) are removed with their state and helpers; Depends on and Unlocks (B-237) stay",
@@ -13,7 +13,8 @@
     "Browser test committed failing first; axe; Italian and English. Placement is F-208-T02, the owner choice",
     "Searched 2026-12-11: B-237 (closed, made the refs readable), F-164-T90 (closed, the 40% bottom sheet), F-164-T78 (built the tree), F-178-T04 (Bricks dialog) and F-178-T10 (do and decide icons) do not cover the content",
     "2026-12-15 (Queue NB, agent, branch queue/nb-1215): implemented, tests committed first (test/workshop-step-details.browser.mjs in en and it with axe and the phone, replacing test/workshop-branches.browser.mjs; test/owner-brief.test.ts; the join in test/live-index-record.test.ts). Needs and Waits on it are removed with branchRows, goToCard, their words, styles and test/workshop-branches.test.ts; Depends on and Unlocks stay. Acceptance folds in a closed bx-disclosure. An open owner step opens under its title with a --warn-edged block: Problem (the first sentence of its record's Issue, src/owner-brief.ts problemOf, served by live-index/record as `problem`), then To do with the text to paste (pasteTexts; the copy button stays F-207-T01) or To decide with the lettered options of its acceptance, \"(A) … (B) …\" (decisionOptions, served as `options`), else the step title. Assumption, cheap to change: the options are read from the acceptance's (A)/(B) markers, since steps have no options field. Placement stays the bottom sheet until F-178-T04 builds the side sheet (F-208-T02, A). Screenshots in en and it compared with the style guide (Owner brief line).",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22, closed (closing sweep #2390): #1741 merged on green CI; problemOf and decisionOptions (src/owner-brief.ts) are served with the record, branchRows is gone; test/workshop-step-details.browser.mjs (en, it, folded acceptance, axe, 390 px), test/owner-brief.test.ts and test/live-index-record.test.ts pass in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since). The side sheet is F-178-T04, open for the owner's look."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +49,10 @@
     {
       "pr": 1741,
       "note": "implemented (Queue NB)"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

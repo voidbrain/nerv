@@ -3,7 +3,8 @@
  * 2026-12-17: "the finished are finished but waiting to merge? what is their situation? how many checks done/to do?").
  * Read from the Landing zone's own gh lists (src/landing-zone.ts, kept 5 minutes): no read of its own. Plain TypeScript.
  */
-import { outcome, parsePrState, type PrStatus } from './pr-state.ts';
+import { failedChecks, outcome, parsePrState, type PrStatus } from './pr-state.ts';
+import { prSentBack } from './queue-land.ts';
 
 /** One PR of a repository's recent list, as a step's landing reads it. */
 export interface PrLanding {
@@ -14,10 +15,22 @@ export interface PrLanding {
   checks: { passed: number; total: number };
   /** The names of the failed checks. */
   failed: string[];
+  /** F-238-T04: the failed checks whose run GitHub links; absent with none. */
+  runs?: { name: string; url: string }[];
   mergedAt: string | null;
   /** The open or landed train that carries it (the train PR's number), or null. */
   train: number | null;
+  /** F-238-T04: the review GitHub asks for or got; absent when gh names none. */
+  review?: 'required' | 'changes' | 'approved';
+  /** F-241-T08: a review sent it back on its current head, with its first finding (null: not known); absent otherwise. */
+  sentBack?: { reason: string | null };
 }
+
+const REVIEW: Record<string, PrLanding['review']> = {
+  REVIEW_REQUIRED: 'required',
+  CHANGES_REQUESTED: 'changes',
+  APPROVED: 'approved',
+};
 
 /** A done queue step and its PR; `status` is 'unknown' when the PR is not among its repository's recent PRs. */
 export interface StepLanding {
@@ -50,6 +63,8 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
       return [];
     }
     const rollup = (Array.isArray(r.statusCheckRollup) ? r.statusCheckRollup : []) as Record<string, unknown>[];
+    const runs = failedChecks(pr, r).filter((c) => c.url);
+    const back = prSentBack(r);
     const passed = rollup.filter((c) => !!c && typeof c === 'object' && outcome(c) === 'passed').length;
     return [
       {
@@ -58,8 +73,11 @@ export function prLandings(repo: string, list: unknown): PrLanding[] {
         status: pr.status,
         checks: { passed, total: rollup.length },
         failed: pr.failed,
+        ...(runs.length ? { runs } : {}),
         mergedAt: typeof r.mergedAt === 'string' && r.mergedAt ? r.mergedAt : null,
         train: trainOf.get(pr.pr) ?? null,
+        ...(REVIEW[String(r.reviewDecision)] ? { review: REVIEW[String(r.reviewDecision)]! } : {}),
+        ...(back ? { sentBack: back } : {}),
       },
     ];
   });

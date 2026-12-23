@@ -1,3 +1,4 @@
+import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
@@ -18,7 +19,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import type { QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
-import { Session } from './session.ts';
+import { RequestError, Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
 const LEGACY_KEY = 'nerv.workshop.forecast';
@@ -30,6 +31,20 @@ function legacy(): Partial<ForecastSettings> {
   } catch {
     return {};
   }
+}
+
+export type QueueControlAction = 'pause' | 'stop' | 'resume';
+
+/** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
+const CONTROL_LIMIT_MS = 10_000;
+
+/** B-545: the control a queue holds after each action. */
+export const CONTROL_AFTER = { pause: 'paused', stop: 'stopped', resume: null } as const;
+
+function without<K, V>(map: ReadonlyMap<K, V>, key: K): ReadonlyMap<K, V> {
+  const next = new Map(map);
+  next.delete(key);
+  return next;
 }
 
 /**
@@ -61,16 +76,33 @@ export class ForecastStore {
    * sets them when it reads the job list. None: every landed step counts for Claude.
    */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** F-241-T08: whether the last read of that list answered: with no list, nobody can be said to be on a step. */
+  readonly jobsRead = signal(false);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
+  /** B-545: whether the last read of the controls answered; null until the first one ends. */
+  readonly controlsRead = signal<boolean | null>(null);
+  /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
+  readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
+  readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
 
+  /** F-259-T03: the models each runner's provider lists, as the service answered; none: the names in the code. */
+  private readonly modelLists = signal<ModelLists>({});
+
   constructor() {
+    provideModelLists(() => this.modelLists());
     void this.load();
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('models/lists')
+      .then((r) => this.modelLists.set(r as ModelLists))
+      .catch(() => {
+        /* not read: the forms offer the models named in the code */
+      });
     void this.session
       .request('live-index/queues-ran')
       .then((r) => this.queuesRan.set(Math.max(1, Number((r as { average?: unknown }).average) || 1)))
@@ -86,16 +118,7 @@ export class ForecastStore {
       })
       .catch(() => this.landingHours.set(null));
     void this.loadNights();
-    void this.session
-      .request('queues/controls')
-      .then((r) => {
-        const v = r as { controls: QueueControlState[]; spend?: { queue: number; usd: number }[] };
-        this.controls.set(v.controls);
-        this.spend.set(v.spend ?? []);
-      })
-      .catch(() => {
-        /* not read: no queue is drawn paused or stopped */
-      });
+    void this.readControls();
     void this.session
       .request('usage')
       .then((r) => {
@@ -187,13 +210,82 @@ export class ForecastStore {
     );
   }
 
-  /** F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93); the controls after it. */
-  async control(queue: number, action: 'pause' | 'stop' | 'resume'): Promise<void> {
-    const r = (await this.session.request('queues/controls', {
-      method: 'POST',
-      body: JSON.stringify({ queue, action }),
-    })) as { controls: QueueControlState[] };
-    this.controls.set(r.controls);
+  /** B-545: counts the changes to the controls, so a read that began before one never lands after it. */
+  private controlChanges = 0;
+
+  /** B-545: each queue's control as the service holds it now; read again while the River is open. */
+  async readControls(): Promise<void> {
+    const before = this.controlChanges;
+    try {
+      const v = (await this.session.request('queues/controls', {
+        signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
+      })) as {
+        controls: QueueControlState[];
+        spend?: { queue: number; usd: number }[];
+      };
+      if (before !== this.controlChanges) return;
+      this.controls.set(v.controls);
+      this.spend.set(v.spend ?? []);
+      this.controlsRead.set(true);
+      // A change said to have failed that the service holds after all.
+      const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;
+      this.failed.update((m) => new Map([...m].filter(([q, f]) => held(q) !== CONTROL_AFTER[f.action])));
+    } catch {
+      if (before === this.controlChanges) this.controlsRead.set(false);
+    }
+  }
+
+  /** B-545: each queue's last change asked for: the next one waits for it, so the service sees them in order. */
+  private readonly asked = new Map<number, Promise<void>>();
+
+  /**
+   * F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93). B-545: `pending` until the
+   * service answers or its time is up; a change refused or without an answer goes into `failed`. The controls are read
+   * behind it, and that read takes back a failure whose change did happen.
+   */
+  control(queue: number, action: QueueControlAction): Promise<void> {
+    this.failed.update((m) => without(m, queue));
+    this.pending.update((m) => new Map(m).set(queue, action));
+    const mine: Promise<void> = (this.asked.get(queue) ?? Promise.resolve())
+      .then(() => this.sendControl(queue, action))
+      .then((outcome) => {
+        // A newer change of this queue waits: it says how it ends.
+        if (this.asked.get(queue) !== mine) return;
+        this.asked.delete(queue);
+        if (outcome !== 'done')
+          this.failed.update((m) => new Map(m).set(queue, { action, answered: outcome === 'refused' }));
+        this.pending.update((m) => without(m, queue));
+        void this.readControls();
+      });
+    this.asked.set(queue, mine);
+    return mine;
+  }
+
+  /** B-545: whether the service took the change, refused it or said nothing in time. */
+  private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
+    const want = CONTROL_AFTER[action];
+    this.controlChanges++;
+    try {
+      await this.session.request('queues/controls', {
+        method: 'POST',
+        body: JSON.stringify({ queue, action }),
+        signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
+      });
+      this.controls.update((all) => [
+        ...all.filter((c) => c.queue !== queue),
+        ...(want ? [{ queue, control: want }] : []),
+      ]);
+      return 'done';
+    } catch (e) {
+      return e instanceof RequestError && e.status ? 'refused' : 'silent';
+    } finally {
+      this.controlChanges++;
+    }
+  }
+
+  /** B-545: the owner closed a queue's failure. */
+  dismissFailed(queue: number): void {
+    this.failed.update((m) => without(m, queue));
   }
 
   keep(next: Partial<ForecastSettings>): void {

@@ -721,7 +721,8 @@ test('F-121-T06: a plate of two parts, two copies each, goes to the slicing base
         profileName: 'Test TPU 0.4',
         prints: 1,
       },
-      material: 'TPU, black',
+      material: 'TPU',
+      colour: 'black',
       externalSpool: true,
     };
     const reply = await completeRemotePrint(home, { base: 'NERV-02', prepared }, send, [L, R]);

@@ -11,7 +11,6 @@ import { TelegramApi, TelegramChannel, startChats, telegramBase, BUNDLE_WAIT_MS 
 import { Store } from '../src/store.ts';
 import type { StoreApi } from '../src/runtime.ts';
 import { formatBatteryStateLines } from '../src/batteries.ts';
-import { watchQuiet } from '../src/watch.ts';
 import { codingNoticeText } from '../src/coding-job-notice.ts';
 const OWNER = 1111,
   STRANGER = 2222;
@@ -674,6 +673,8 @@ test(
     const config = {
       timeZone: 'UTC',
       models: { local: { baseUrl: model.url, model: 'm' } },
+      // F-249-T02: a watch's result is info; this test is about quiet hours, so it sends every level.
+      notices: { telegramLevel: 'all' },
       watch: {
         triggers: [
           {
@@ -1064,78 +1065,13 @@ test('F-016-T19 review (#704): hydrating twice never doubles the card messages',
   }
 });
 
-test('B-446-T01: in quiet hours coding-job notices wait for one digest when they end; cards and the inbox stay immediate', async () => {
-  const token = 'tg-b446-t01-token';
-  const tg = await fakeTelegram(token);
-  const home = mkdtempSync(join(tmpdir(), 'nerv-tg-b446-'));
-  const store = new Store(join(home, 'nerv.sqlite'));
-  // The 2026-12-17 shape: queue jobs ending 23:21-00:22 CET, quiet hours 23:00-08:00 Europe/Rome.
-  let clock = new Date('2026-12-17T22:21:00Z');
-  const quiet = { from: '23:00', until: '08:00' };
-  const jobs = [
-    'Coding job b-441-t02-4afe84b4 (nerv, claude) completed: agent reports success; branch coding/b-441-t02-4afe84b4; 120 tokens. PR #1904.',
-    'Coding job f-181-t48-1c2d3e4f (nerv, claude) completed: agent reports a problem; branch coding/f-181-t48-1c2d3e4f; 90 tokens. Tests failed.',
-    'Coding job f-223-t10-5a6b7c8d (bricks, claude) failed: could not run: usage limit.',
-  ];
-  const apiStore = {
-    inboxPage: store.inboxPage.bind(store),
-    approvals: store.approvals.bind(store),
-    pendingApprovalIds: store.pendingApprovalIds.bind(store),
-    decide: store.decide.bind(store),
-    quietHours: () => watchQuiet(clock, 'Europe/Rome', quiet),
-  } as unknown as StoreApi;
-  const channel = new TelegramChannel({
-    api: new TelegramApi(token, tg.base),
-    store: apiStore,
-    chatId: OWNER,
-    statePath: join(home, 'telegram-state.json'),
-    log: () => {},
-  });
-  const coding = () => tg.sent().filter((m) => /Coding job/.test(m.text));
-  try {
-    const sortie = store.ledger.openSortie('misato', 'Night card sortie', 'trusted');
-    await store.ledger.propose(sortie, { tool: 'memory.remember', args: { text: 'Night fact' }, stage: 'production' });
-    await channel.start(30);
-    store.addCodingJobNotice(jobs[0]!);
-    clock = new Date('2026-12-17T23:21:00Z');
-    store.addCodingJobNotice(jobs[1]!);
-    clock = new Date('2026-12-17T23:22:00Z');
-    store.addCodingJobNotice(jobs[2]!);
-    // A card is never held: it reaches Telegram in quiet hours.
-    await until(() => tg.sent().some((m) => m.reply_markup));
-    await wait(300);
-    assert.equal(coding().length, 0, 'no coding-job notice reaches Telegram in quiet hours');
-    // The inbox and River still show each at once.
-    assert.deepEqual(
-      (await store.inboxPage(0, 20)).items.filter((i) => i.kind === 'coding_job').map((i) => i.message),
-      jobs,
-    );
-    clock = new Date('2026-12-18T07:05:00Z');
-    await until(() => coding().length > 0);
-    await wait(300);
-    assert.equal(coding().length, 1, 'one digest, not one message per job');
-    const digest = coding()[0]!.text;
-    for (const step of ['b-441-t02', 'f-181-t48', 'f-223-t10']) assert.match(digest, new RegExp(step));
-    assert.match(digest, /completed: agent reports success/);
-    assert.match(digest, /failed: could not run/);
-    assert.match(digest, /PR #1904/);
-    // A notice after quiet hours goes out at once, as before.
-    store.addCodingJobNotice('Coding job f-090-t07-9e8f7a6b (nerv, claude) completed: agent reports success.');
-    await until(() => coding().length === 2);
-    assert.doesNotMatch(coding()[1]!.text, /b-441-t02/);
-  } finally {
-    await channel.stop();
-    store.close();
-    await tg.close();
-    rmSync(home, { recursive: true, force: true });
-  }
-});
-
 test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with ⏰; the digest lists one line per job', async () => {
   const token = 'tg-b450-token';
   const tg = await fakeTelegram(token);
   const home = mkdtempSync(join(tmpdir(), 'nerv-tg-b450-'));
-  const store = new Store(join(home, 'nerv.sqlite'));
+  // F-249-T02: a finished job is info; this test is about how each outcome reads, so it sends every level.
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ notices: { telegramLevel: 'all' } }));
+  const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
   let quietNow = false;
   const apiStore = {
     inboxPage: store.inboxPage.bind(store),
@@ -1151,6 +1087,7 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
     chatId: OWNER,
     statePath: join(home, 'telegram-state.json'),
     log: () => {},
+    morningWaitMs: 0,
   });
   const done = {
     outcome: 'done' as const,
@@ -1203,7 +1140,7 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
     assert.equal(tg.sent().length, 2, 'held in quiet hours');
     quietNow = false;
     await until(() => tg.sent().length === 3);
-    assert.equal(tg.sent()[2]!.text, 'Coding jobs during quiet hours (2):\n• ❌ B-002-T01\n• ✅ F-001-T01 · PR #7');
+    assert.equal(tg.sent()[2]!.text, 'During the quiet hours (2):\n• ❌ B-002-T01\n• ✅ F-001-T01 · PR #7');
     assert.doesNotMatch(
       tg
         .sent()

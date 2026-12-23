@@ -113,8 +113,46 @@ function stuckWorld(language: 'en' | 'it', count = 2) {
     setNodes: (n: WorkGraphNode[]) => (nodes = n),
     nodes: () => nodes,
     at: (iso: string) => (clock = new Date(iso)),
+    now: () => clock,
   };
 }
+
+// B-441-T01: a freeze that left a step out for an unreleased change (F-185-T22) names that wait in the queue's health,
+// not 'other' or no cause at all.
+describe('B-441-T01 a queue that waits only for a release says so in its health', () => {
+  const unreleased = new Map([[LIB, `${LIB} is merged (#4) but in no published release of lib (latest v1.0.0)`]]);
+  const waitsRelease = [
+    node(T2, 2, { dependsOn: [LIB] }),
+    node(LIB, 50, { state: 'done', status: 'closed', agentReady: false }),
+  ];
+  for (const [language, wait, action] of [
+    ['en', `${T2} waits for a release with ${LIB}`, 'starts once the release is published'],
+    ['it', `${T2} aspetta un rilascio con ${LIB}`, 'avvia quando la release è pubblicata'],
+  ] as const)
+    it(`after its last batch ended (${language})`, async () => {
+      const w = stuckWorld(language);
+      w.at('2030-01-09T09:00:00Z');
+      w.q.freeze(1, [T4], w.now());
+      w.q.progress(1, T4, { state: 'done', pr: 8 }, w.now());
+      w.q.sweep(1, 'skipped', 'nothing landed', w.now());
+      w.q.report(1, REPORT, w.now());
+      w.setNodes(waitsRelease);
+      assert.equal(w.q.next(1, waitsRelease, w.now(), unreleased).frozen, false);
+      await w.supervisor.tick();
+      w.at('2030-01-09T09:11:00Z');
+      const h = w.supervisor.health(w.now()).find((x) => x.queue === 1)!;
+      assert.deepEqual([h.state, h.causes, h.wait, h.action], ['idle', ['release'], wait, action]);
+    });
+
+  it('before its first batch', async () => {
+    const w = stuckWorld('en');
+    w.setNodes(waitsRelease);
+    w.q.next(1, waitsRelease, w.now(), unreleased);
+    await w.supervisor.tick();
+    const h = w.supervisor.health(w.now()).find((x) => x.queue === 1)!;
+    assert.deepEqual([h.state, h.causes], ['waiting', ['release']]);
+  });
+});
 
 describe('B-435-T04 a stuck queue sends the owner one information card saying why', () => {
   it('holds the card through quiet hours, says it once after, and never asks for an approval', async () => {

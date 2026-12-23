@@ -30,6 +30,7 @@ import { Runtime } from '../src/runtime.ts';
 import { OWNER_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { CODE, fakePrinter, PRINTER } from './fixtures/fake-printer.ts';
 import { slicedPlate } from './fixtures/print-meshes.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 /** A full status report as the A1 sends it (OpenBambuAPI, pushing.pushall), neutral values. */
 const PRINTING = {
@@ -458,7 +459,7 @@ describe('F-087-T11: through the base that has the printer', () => {
     });
     try {
       await runtime.ready();
-      await runtime.kaji.add(records);
+      await enrolBases(runtime, records);
       runtime.setBaseKey(A.publicKey);
       const link = (la = new KajiLink({
         baseId: 'NERV-01',

@@ -12,6 +12,7 @@ import { signedHeaders } from '../../src/kaji-auth.ts';
 import { signRecord, type RegistryBody } from '../../src/kaji.ts';
 import { Runtime } from '../../src/runtime.ts';
 import { closeServer, removeDir, scope } from './teardown.ts';
+import { enrolBases } from './enrol.ts';
 export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 // B-118: every resource is registered in a teardown scope as it is created (test/fixtures/teardown.ts), so a test
 // cancelled at its timeout before its own `finally` still has its two Runtimes, links and HTTP server closed.
@@ -120,7 +121,7 @@ export async function fixture(heartbeatMs = 500, workerHeartbeatMs = heartbeatMs
     record({ kind: 'enrol', baseId: 'NERV-02', name: 'Harbor', publicKey: b.publicKey, address: '127.0.0.1:1' }),
     record({ kind: 'main', baseId: 'NERV-01' }),
   ];
-  await Promise.all([ra.kaji.add(records), rb.kaji.add(records)]);
+  await Promise.all([enrolBases(ra, records), enrolBases(rb, records)]);
   const main = new WorkerLink({
     id: 'NERV-01',
     key: a.privateKey,

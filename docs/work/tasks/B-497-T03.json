@@ -4,15 +4,26 @@
   "parent": "B-497",
   "title": "printer.start labels checked against the slice record, so a mismatched label is refused",
   "goal": "printer.start labels checked against the slice record, so a mismatched label is refused",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The parts, drone and sha256 labels are bound to the slice record for that gcode3mfPath (printer.start checks them on the slicing base, or the coordinator fills them in from the fleet.print slice of the same path); a label that does not match the slice is refused before anything reaches the printer; the sha256 named is the part files' and the gcode file's own hash is checked too; failing test first."
+    "The parts, drone and sha256 labels are bound to the fleet.print slice of the same gcode3mfPath on the same base; a label, file or material that does not match is refused before any card or anything reaches the printer; another base's request keeps its card on the printer's base without the labels it cannot check; no seat's own words are on the card; failing test first. The gcode file's own hash is B-497-T04.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2408 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-497-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/store-sorties.ts",
+    "src/printer-lan.ts",
+    "src/ledger.ts",
+    "test/printer-start-card.test.ts",
+    "test/printer-control.test.ts",
+    "test/peer-approval.test.ts",
+    "test/printer-lan.test.ts",
+    "docs/work/records/B-497.md",
+    "docs/work/tasks/B-497-T03.json",
+    "docs/decisions/bambu-print-handoff.md",
+    "docs/agents/areas/distributed.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,10 +40,19 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
     "reviewed": "2026-12-20",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2408,
+      "note": "recorded"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
+    }
+  ],
   "areas": [
     "fpv"
   ]

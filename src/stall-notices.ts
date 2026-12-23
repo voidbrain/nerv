@@ -39,6 +39,8 @@ export interface Stall {
   repo?: string;
   /** A queue stall of a night queue. */
   night?: boolean;
+  /** B-441-T02: an idle queue's causes (src/queue-idle.ts): each is said once in its spell. */
+  causes?: string[];
 }
 
 export interface StallInput {
@@ -156,6 +158,7 @@ export function scanStalls(input: StallInput): StallScan {
       kind: 'idle',
       since: q.since!,
       what: [q.wait ?? '', q.action ?? ''],
+      ...(q.causes ? { causes: q.causes } : {}),
     }));
   stalls.push(...idleQueues);
 

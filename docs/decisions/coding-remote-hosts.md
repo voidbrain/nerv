@@ -1,6 +1,6 @@
 # Terminals and file browsing on other machines: SSH and SFTP (F-174-T14)
 
-Status: **proposed, the owner decides** (2026-12-19). Owner in chat, 2026-12-15: "in code page, i will run terminal inside
+Status: **approved by the owner** (2026-12-19, answers at the end). Owner in chat, 2026-12-15: "in code page, i will run terminal inside
 windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see
 folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex.."
 Nothing here is built. It extends [web terminals](web-terminals.md), which stays local only; this is the one
@@ -38,7 +38,7 @@ exception, and it is the owner's own SSH, not the Kaji line.
   `ServerAliveInterval=30` so a dead link ends the window). The window header shows the host label, a lock mark and the
   state (connecting, open, ended).
 - **Same gate.** `terminal.open` through `Ledger.propose` and `Ledger.authorize`, with the host label as the target; the
-  signed-in click is the approval if the owner's answer to question 2 of the web terminals design stands. The ledger
+  signed-in click is the approval (the owner's answer 2 in the web terminals design). The ledger
   keeps the label, the device, start, end, exit code and byte counts; never the command line or what was typed.
 - **Redaction** is the same as local: the live window is not redacted, everything shown elsewhere is.
 - **The environment** is the allowlist of the local terminals plus `SSH_AUTH_SOCK` for this process only; NERV's secrets
@@ -96,7 +96,8 @@ SSH). The list lives in one table in `src/`, so a new agent is one row. NERV doe
 Estimates at agent speed, not measurements: (1) saved hosts: read `~/.ssh/config`, the list and its settings page, 2 h;
 (2) a terminal over SSH in the terminal host, 2 h, after F-174-T02; (3) the SFTP tree, read-only, 3 h, after F-174-T07;
 (4) the agent shortcut buttons, 1.5 h; (5) the owner's check on NERV-02 (a terminal, a folder tree, a dropped path),
-0.25 h owner. The Bricks needs (host picker, tree rows with a lock mark) are recorded in bricks when the design is
+0.25 h owner. Recorded 2026-12-22 as F-174-T24 (1), F-174-T25 (2), F-174-T26 (3, on F-174-T13's tree) and F-174-T27 (5);
+(4) is F-174-T12. The Bricks needs (host picker, tree rows with a lock mark) are recorded in bricks when the design is
 approved.
 
 ## Open questions for the owner

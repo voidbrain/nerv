@@ -2,6 +2,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
+import { shippedSteps } from './queues.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -64,9 +65,12 @@ export type CodingJobAgentRunner = ((
   /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
   onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
-  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
 };
+
+/** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
+export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
@@ -180,6 +184,8 @@ export const GH_MISSING =
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
 const GH_TIMEOUT_MS = 60_000;
+/** B-516-T02: the look for another PR of the step holds the nervous loop too, so it gives up soon. */
+const OTHER_PR_TIMEOUT_MS = 10_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
 function timedOut(what: string, ms: number, e: unknown): unknown {
@@ -210,6 +216,84 @@ export function defaultPrOpener(
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
     throw timedOut('gh pr create', timeoutMs, e);
   }
+}
+
+/** B-516-T02: whether a push's error says that another PR has the job's step (refuseStepInOtherPr): a retry says it again. */
+export const inOtherPr = (error: string): boolean => /^PR #\d+ already has /.test(error);
+
+/** The step a queue job's branch names (`coding/<id>-<8 hex>`), or undefined. */
+export const branchStep = (branch: string) =>
+  /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+
+/**
+ * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
+ * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
+ * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
+ */
+function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
+  const step = branchStep(branch);
+  if (!step) return;
+  type Listed = {
+    number: number;
+    title: string;
+    state: string;
+    headRefName: string;
+    mergeCommit: { oid: string } | null;
+    files: { path: string }[];
+  };
+  let prs: Listed[];
+  try {
+    // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
+    const search = `"${step.replace(/-T\d+$/, '')}" in:title OR head:coding/${step.toLowerCase()}-`;
+    prs = JSON.parse(
+      execFileSync(
+        'gh',
+        [
+          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', search],
+          ...['--json', 'number,title,state,headRefName,mergeCommit,files'],
+        ],
+        {
+          cwd: repoPath,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          encoding: 'utf8',
+          env: repositoryGitEnv(repoPath),
+          timeout: OTHER_PR_TIMEOUT_MS,
+        },
+      ),
+    ) as Listed[];
+  } catch (e) {
+    console.error(
+      `${branch}: other PRs of ${step} not checked: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+    );
+    return;
+  }
+  const atStart = (oid: string) => {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', oid, head], {
+        cwd: repoPath,
+        stdio: 'ignore',
+        env: repositoryGitEnv(repoPath),
+      });
+      return true;
+    } catch {
+      return false; // not in the job's history, or a commit this repository does not have yet
+    }
+  };
+  const repo = basename(repoPath);
+  const other = prs.find(
+    (p) =>
+      p.headRefName !== branch &&
+      (p.state === 'OPEN' || (p.state === 'MERGED' && !(p.mergeCommit && atStart(p.mergeCommit.oid)))) &&
+      !(p.files.length && p.files.every((f) => /^docs\/(work|archive)\//.test(f.path))) &&
+      shippedSteps(
+        [`${repo}:${step}`],
+        [{ repo, ref: `PR #${p.number}`, text: `${p.title}\n${p.headRefName.toUpperCase()}` }],
+      ).size > 0,
+  );
+  if (other)
+    throw new Error(
+      `PR #${other.number} already has ${step} (${other.state === 'OPEN' ? 'open' : 'merged'}): nothing was pushed and no PR was opened. This job's work stays on ${branch}.`,
+    );
 }
 
 /** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
@@ -876,12 +960,24 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     );
   const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
-  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  // tools/worktree-sweep.mjs reads two logs: a `commit:` entry in the branch's tells that the job made commits, so its
+  // worktree goes once they are on main; the last HEAD move tells how long the worktree is idle. That one comes last: a
+  // stop before it leaves a worktree the sweep counts as active and keeps.
+  const message = made.stdout.trim() ? "commit: taken from the job's run" : 'reset: the run made no commit';
+  await run(['update-ref', '-m', message, `refs/heads/${branch}`, head], repoEnv);
+  mkdirSync(join(admin, 'logs'));
+  const now = Math.floor(Date.now() / 1000);
+  writeFileSync(
+    join(admin, 'logs', 'HEAD'),
+    `${head} ${head} NERV <nerv@localhost> ${now} +0000\treset: the run ended\n`,
+    { flag: 'wx' },
+  );
   return note;
 }
 
@@ -958,6 +1054,7 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
+  refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
@@ -1072,7 +1169,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
   const { head, remote } = naming;
   const branch = request.branch.trim();
-  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const step = branchStep(branch);
   const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
   const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
@@ -1637,7 +1734,7 @@ export async function runCodingJobInWorktree(
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
-  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  // B-387-T02: a job the runner refuses (see `refusal`) leaves no worktree or branch behind.
   const refused = runner.refusal?.();
   if (refused)
     return {
@@ -2025,13 +2122,32 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** B-476-T01: records and prose, which may go in either commit. */
 const NOT_SOURCE = /^docs\/|\.md$/;
+/** B-551-T01: the backlog's own files and the changelog, never a fix; a guide or another document can be one. */
+const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$|^changelog\/|(^|\/)CHANGELOG\.md$/;
+
+/**
+ * B-551-T01: whether a step's `resources` say its task is only a test (a flaky test made steady, a missing test
+ * added): they name a test, and nothing but tests, records and generated files.
+ */
+export function isTestOnlyStep(resources: readonly string[]): boolean {
+  return (
+    resources.some((r) => TEST_FILE.test(r)) &&
+    resources.every((r) => TEST_FILE.test(r) || RECORD_FILE.test(r) || r.startsWith('generated:'))
+  );
+}
 
 /**
  * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
- * before the first one that changes source must change a test (that commit changes no source, being before it). A
- * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ * before the first one that changes source must change a test (that commit changes no source, being before it).
+ * B-551-T01: a branch that changes a test and otherwise only records holds no fix, so it is refused too, unless the
+ * step is only a test (`testOnly`). A branch with no test and no source is not refused. Git runs in the repository's
+ * own checkout, as jobBranchCommits does.
  */
-export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+export function testFirstRefusal(
+  repo: AllowedCodingRepo,
+  branch: string,
+  testOnly = false,
+): { cause: 'test-first' | 'fix-missing'; reason: string } | null {
   const { base, head } = jobBranchCommits(repo, branch);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = (args: string[]) =>
@@ -2044,12 +2160,23 @@ export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): strin
     .split('\n')
     .filter(Boolean);
   let testSeen = false;
+  let fixSeen = false;
   for (const sha of commits) {
     const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
     const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
     if (source && !testSeen)
-      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+      return {
+        cause: 'test-first',
+        reason: `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`,
+      };
     if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+    if (files.some((f) => !TEST_FILE.test(f) && !RECORD_FILE.test(f))) fixSeen = true;
   }
+  if (testSeen && !fixSeen && !testOnly)
+    return {
+      cause: 'fix-missing',
+      reason:
+        'its branch holds only the failing test, the fix is missing. The fix is part of this step: commit the failing test alone first, then the fix.',
+    };
   return null;
 }

@@ -1,0 +1,208 @@
+import { computed, effect, inject, linkedSignal, Service, signal, untracked } from '@angular/core';
+import {
+  failureLine,
+  freshLine,
+  isCommand,
+  newConversationId,
+  pendingLine,
+  rememberedLines,
+  replyLines,
+  savedConversation,
+  type CommsLine,
+} from '../../src/comms-view.ts';
+import { cancelledLine, queuedLine, type TraceLine } from '../../src/comms-trace.ts';
+import { Language } from './language.ts';
+import { RequestError, Session } from './session.ts';
+
+/** B-175: the conversation is kept for this tab, under the same key as the old dashboard, so a reload stays in it. */
+const CONVERSATION = 'nerv.dashboard.conversation';
+
+/** A line said in this tab. */
+export interface Said extends TraceLine {
+  conversation: string;
+  /** What the request is doing (planning, queued, cancelled): the Comms log says it, the floating chat has its own line. */
+  progress?: boolean;
+  /** Said before a reload: read back from the service, which gives no time. */
+  kept?: boolean;
+  /** A queued request's line offers Cancel until it is used. */
+  cancel?: string;
+}
+
+/**
+ * F-250-T01: the one conversation with Misato, whatever the page: its id, its lines and what waits, for the floating
+ * chat (workshop-chat.ts) and the Dashboard's Comms panel, two views of it. The page and what is selected there are its
+ * About line.
+ */
+@Service()
+export class MisatoChat {
+  private readonly session = inject(Session);
+  private readonly language = inject(Language);
+  private readonly lang = computed(() => this.language.lang());
+  /** Whether the floating chat is open; it stays so from page to page. */
+  readonly open = signal(false);
+  /** The page's name, and what is selected on it (a step, a sortie, a job, a run row's agents) or ''. */
+  readonly page = signal('');
+  readonly item = signal('');
+  /** The About line: "Workshop · Harness:F-119-T12"; cleared by its chip until the page or the item changes. */
+  readonly about = linkedSignal(() => [this.page(), this.item()].filter(Boolean).join(' · '));
+  /** What was said in this tab, in the order it was said. */
+  readonly said = signal<readonly Said[]>([]);
+  private readonly conversation = signal('');
+  private readonly waiting = signal<readonly string[]>([]);
+  readonly pending = computed(() => this.waiting().includes(this.conversation()));
+  /** The floating chat's lines: this conversation's, without the progress the chat shows on a line of its own. */
+  readonly lines = computed(() => this.said().filter((l) => l.conversation === this.conversation() && !l.progress));
+  /** The messages kept by the service could not be read: the chat says so and offers to try again. */
+  readonly unread = signal(false);
+  private seq = 0;
+  /** Counts sign-ins and sign-outs: what was asked before one never shows after it. */
+  private signIn = 0;
+
+  constructor() {
+    const kept = savedConversation(this.kept());
+    if (kept) this.conversation.set(kept);
+    else this.start();
+    // Signing out clears what was said here, and a reply still on its way is dropped; signing in again reads back what
+    // Misato still sees, as a reload does.
+    effect(() => {
+      const signedIn = !!this.session.token();
+      untracked(() => {
+        this.signIn++;
+        this.said.set([]);
+        this.waiting.set([]);
+        this.unread.set(false);
+        if (signedIn) void this.remember();
+      });
+    });
+  }
+
+  /** Opens the chat about something other than the page's selection. */
+  ask(about: string): void {
+    this.item.set(about);
+    this.about.set([this.page(), about].filter(Boolean).join(' · '));
+    this.open.set(true);
+  }
+
+  /** Sends to Misato (or a slash command to Maya); the reply's sortie, when there is one. */
+  async send(text: string, about = ''): Promise<string> {
+    const message = text.trim();
+    if (!message) return '';
+    const lang = this.lang();
+    this.keep();
+    const conversation = this.conversation();
+    const signIn = this.signIn;
+    const add = (progress: boolean, ...lines: (CommsLine & { cancel?: string })[]) =>
+      signIn === this.signIn && this.add(conversation, lines, progress);
+    add(false, { who: 'you', text: message, tone: 'none' });
+    add(true, pendingLine(message, lang));
+    this.waiting.update((w) => [...w, conversation]);
+    const requestId = crypto.randomUUID();
+    let settled = false;
+    // As live.js: a request still unanswered shortly after it went says how many requests wait ahead of it.
+    const queueTimer = isCommand(message)
+      ? null
+      : setTimeout(async () => {
+          const queued = await this.session
+            .request('queue')
+            .then((q) => queuedLine(q, requestId, lang))
+            .catch(() => null);
+          if (queued && !settled) add(true, { who: 'misato', text: queued, tone: 'warn', cancel: requestId });
+        }, 60);
+    try {
+      const reply = await this.session.request('chat', {
+        method: 'POST',
+        body: JSON.stringify({ message, conversation, requestId, ...(about ? { about: about.slice(0, 300) } : {}) }),
+      });
+      add(false, ...replyLines(reply, lang));
+      const sortieId = (reply as { sortieId?: unknown } | null)?.sortieId;
+      return typeof sortieId === 'string' ? sortieId : '';
+    } catch (e) {
+      add(false, failureLine(e instanceof RequestError ? e.message : String(e), lang));
+      return '';
+    } finally {
+      settled = true;
+      if (queueTimer) clearTimeout(queueTimer);
+      if (signIn === this.signIn) this.waiting.update((w) => w.filter((_, i) => i !== w.indexOf(conversation)));
+    }
+  }
+
+  /** Cancel on a queued request's line: DELETE /api/queue/<id>, and the trace says how it went. */
+  async cancel(line: Said): Promise<void> {
+    const id = line.cancel;
+    if (!id) return;
+    this.said.update((all) => all.map((l) => (l === line ? { ...l, cancel: undefined } : l)));
+    let problem: string | undefined;
+    try {
+      await this.session.request('queue/' + encodeURIComponent(id), { method: 'DELETE' });
+    } catch (e) {
+      problem = e instanceof Error ? e.message : String(e);
+    }
+    this.add(line.conversation, [{ who: 'misato', ...cancelledLine(this.lang(), problem) }], true);
+  }
+
+  /** New conversation: Misato no longer sees the earlier messages, and the floating chat starts with Maya saying so. */
+  fresh(): void {
+    this.unread.set(false);
+    this.start();
+    this.keep();
+    this.say(freshLine(this.lang()));
+  }
+
+  /** A line of NERV's own in this conversation. */
+  say(line: CommsLine): void {
+    this.add(this.conversation(), [line]);
+  }
+
+  private add(conversation: string, lines: readonly (CommsLine & { cancel?: string })[], progress = false): void {
+    const at = Date.now();
+    this.said.update((shown) => [
+      ...shown,
+      ...lines.map((l) => ({ ...l, at, key: `tab:${this.seq++}`, sortie: '', chat: true, conversation, progress })),
+    ]);
+  }
+
+  /** After a reload or a sign-in: the messages Misato still sees, from the service; the browser keeps none. */
+  async remember(): Promise<void> {
+    const conversation = savedConversation(this.kept());
+    if (!conversation) return;
+    const signIn = this.signIn;
+    this.unread.set(false);
+    try {
+      const body = await this.session.request('chat?conversation=' + encodeURIComponent(conversation));
+      if (signIn !== this.signIn) return;
+      const lines = rememberedLines(body).map((l) => ({
+        ...l,
+        at: 0,
+        kept: true,
+        key: `kept:${this.seq++}`,
+        sortie: '',
+        chat: true,
+        conversation,
+      }));
+      this.said.update((shown) => [...lines, ...shown]);
+    } catch {
+      if (signIn === this.signIn && conversation === this.conversation()) this.unread.set(true);
+    }
+  }
+
+  private start(): void {
+    this.conversation.set(newConversationId(crypto.getRandomValues(new Uint8Array(8))));
+  }
+
+  /** Kept for a reload once something is said: a tab that never wrote to Misato stores nothing. */
+  private keep(): void {
+    try {
+      sessionStorage.setItem(CONVERSATION, this.conversation());
+    } catch {
+      // a private window keeps it until the reload
+    }
+  }
+
+  private kept(): string | null {
+    try {
+      return sessionStorage.getItem(CONVERSATION);
+    } catch {
+      return null;
+    }
+  }
+}

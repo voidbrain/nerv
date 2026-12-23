@@ -3,14 +3,13 @@
  * lander opens) are read through gh: an open train is landing, one merged in the last day moved to the past. Each
  * names its PRs, its checks in words and each failed check with the link that opens its run. Plain TypeScript.
  */
-import { failedChecks } from './lander.ts';
 import { execFile } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
-import { parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
+import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
 import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
@@ -68,11 +67,14 @@ export type LandingZoneView =
       trains: LandingTrainView[];
       /** F-238-T01: every PR of the lists read, with its status, checks and train, for the queue steps' landing. */
       prs: PrLanding[];
+      /** F-238-T04: each repository's running lander with the PRs it holds, in a train or not yet. */
+      landers?: { repo: string; prs: number[] }[];
     }
   | { state: 'failed'; reason: string };
 
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
+const LIST_FIELDS = `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`;
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
 /** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
@@ -223,7 +225,15 @@ export function landingTrains(
 /** Reads the trains of every solution repository in the coding allowlist, the whole answer kept 5 minutes. */
 /** gh off the service's event loop. */
 const ghListAsync = async (args: string[]): Promise<string> =>
-  (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
+  (
+    await promisify(execFile)('gh', args, {
+      encoding: 'utf8',
+      env: gitCommandEnv(),
+      timeout: 20_000,
+      // F-241-T08: anyone can comment on a public PR, at length; past the default 1 MiB the whole read would fail.
+      maxBuffer: 64 * 1024 * 1024,
+    })
+  ).stdout;
 
 export class LandingZoneReader {
   /** B-368-T02: the gh lists are kept, not the trains: the running landers are read at every view. */
@@ -270,15 +280,7 @@ export class LandingZoneReader {
         let row: Record<string, unknown> | null = null;
         try {
           const raw: unknown = JSON.parse(
-            await this.run([
-              'pr',
-              'view',
-              String(pr),
-              '--repo',
-              `voidbrain/${repo}`,
-              '--json',
-              `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
-            ]),
+            await this.readPrs(['pr', 'view', String(pr), '--repo', `voidbrain/${repo}`]),
           );
           if (raw && typeof raw === 'object' && (raw as { number?: unknown }).number === pr)
             row = raw as Record<string, unknown>;
@@ -305,9 +307,13 @@ export class LandingZoneReader {
         ? this.kept.view
         : await this.readLists(repos, now);
     if (!('lists' in fresh)) return fresh;
-    const extra = await this.namedRows(fresh.lists, named, now);
+    // F-238-T04: a lander's PRs outside its repository's newest 30 are read as the named ones are.
+    const held = new Map(fresh.lists.map(([repo]) => [repo, this.held(repo)]));
+    const holds = [...held].flatMap(([repo, h]) => (h?.prs ?? []).map((pr) => ({ repo, pr })));
+    const extra = await this.namedRows(fresh.lists, [...named, ...holds], now);
     return {
       state: 'ready',
+      landers: [...held].flatMap(([repo, h]) => (h ? [{ repo, prs: h.prs }] : [])),
       prs: fresh.lists.flatMap(([repo, list]) =>
         prLandings(repo, [...(list as unknown[]), ...(extra.get(repo) ?? [])]),
       ),
@@ -317,7 +323,7 @@ export class LandingZoneReader {
             typeof r?.number === 'number' ? [[r.number, r] as const] : [],
           ),
         );
-        const trains = landingTrains(repo, list, now, this.held(repo)).map((t) =>
+        const trains = landingTrains(repo, list, now, held.get(repo)).map((t) =>
           t.number === null ? t : { ...t, ...trainJobs(rows.get(t.number), runs[t.number] ?? {}) },
         );
         // F-191-T13: NERV's own landings no train or lander carries yet, as one NERV landing of the repository.
@@ -329,6 +335,20 @@ export class LandingZoneReader {
         return [{ ...nerv!, nerv: true }, ...trains];
       }),
     };
+  }
+
+  /**
+   * F-241-T08: PRs with their comments, for the verdict that sent one back (src/queue-land.ts). Anyone may comment on a
+   * public PR: when gh's answer is too large or too slow, it is asked again without them, so the zone still works.
+   */
+  private async readPrs(args: string[]): Promise<string> {
+    try {
+      return await this.run([...args, '--json', `comments,${LIST_FIELDS}`]);
+    } catch (e) {
+      const { code, killed } = e as { code?: unknown; killed?: unknown };
+      if (code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' && killed !== true) throw e;
+      return this.run([...args, '--json', LIST_FIELDS]);
+    }
   }
 
   private async readLists(repos: PrRepos, now: number) {
@@ -345,7 +365,7 @@ export class LandingZoneReader {
     const lists: RepoList[] = [];
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
-        const out = await this.run([
+        const out = await this.readPrs([
           'pr',
           'list',
           '--repo',
@@ -354,8 +374,6 @@ export class LandingZoneReader {
           'all',
           '--limit',
           '30',
-          '--json',
-          `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
         ]);
         const list: unknown = JSON.parse(out);
         // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted

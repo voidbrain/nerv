@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-261-T03",
+  "parent": "F-261",
+  "title": "Owner: final acceptance of the right column's panels against the approved drawings",
+  "goal": "Owner: final acceptance of the right column's panels against the approved drawings",
+  "status": "planned",
+  "acceptance": [
+    "Open http://127.0.0.1:4317/workshop on the Mac, press Batch river and compare the right column with docs/design/river-v2/panels-default-1440.png; click a batch and a step, drag Planned out and back, and compare with panels-open-1440.png. Expected: every zone matches and the page does not move",
+    "Answer in chat: \"panels accepted\", or what differs (each becomes a step)"
+  ],
+  "dependsOn": [
+    "F-261-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-238-T06",
+      "kind": "distinct",
+      "why": "F-238-T06 accepts the landing area on the left (landers, trains, return lines) once F-238 is built; this one accepts the right column's panels, which wait for a Bricks dock and come later."
+    }
+  ]
+}

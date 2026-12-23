@@ -256,6 +256,17 @@ function readPlate(home: string, path: string): { name: string; content: Buffer 
   return { name: basename(real), content: readFileSync(real) };
 }
 
+/** B-497-T03: the material of a file in this base's own `prints-out`, named by its plain path; undefined for any other. */
+export function ownPlateMaterial(home: string, path: string): string | undefined {
+  const out = join(home, 'prints-out');
+  try {
+    if (path !== join(out, basename(path)) && path !== join(realpathSync(out), basename(path))) return undefined;
+    return slicedPlateMaterial(readPlate(home, path).content);
+  } catch {
+    return undefined;
+  }
+}
+
 // --- MQTT 3.1.1, the few packets the printer's local broker needs ----------------------------------------------------
 
 const str = (text: string) => {

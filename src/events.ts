@@ -56,7 +56,8 @@ export interface EventPayloads {
   } & StepTokens;
   'misato.answered': { text: string; questionSequence: number };
   'misato.unanswered': { questionSequence: number };
-  'misato.request': { text: string; conversation?: string };
+  /** `about`: the page the request was written from and what was selected there (F-250-T01), never in its text. */
+  'misato.request': { text: string; conversation?: string; about?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
   'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;
@@ -123,6 +124,8 @@ export interface EventPayloads {
     executor?: Executor;
   };
   'sortie.done': Record<string, never>;
+  /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
+  'sortie.retried': { of: string; attempt: number; repeat: boolean };
   /** B-495: why the turn failed, in words, when the service knows it. */
   'sortie.failed': { reason?: string };
 }
@@ -169,6 +172,7 @@ export const EVENT_KINDS = [
   'action.done',
   'action.failed',
   'sortie.done',
+  'sortie.retried',
   'sortie.failed',
 ] as const satisfies readonly EventKind[];
 /** One event as read back. `v` is the schema version it was written under; events written before versioning read as 1. */

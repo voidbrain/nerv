@@ -1,6 +1,8 @@
 import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
@@ -18,12 +20,14 @@ import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
 import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
 import { readConfig, readScrolls } from './config.ts';
+import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
+import type { NoticeLevel } from './notice-levels.ts';
 import { landFailure } from './queue-land.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
@@ -40,10 +44,18 @@ const step = async (name: string) => {
 await step('modules loaded');
 await step('opening the database');
 // argv: database path, then the data home whose scrolls.json sets the gate rules (defaults when absent).
-const store = new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.argv[3]) : undefined, {
-  ...(process.argv[3] ? { home: process.argv[3] } : {}),
-  onStep: (name) => watch.step(name),
-});
+const openStore = () => {
+  try {
+    return new Store(process.argv[2]!, process.argv[3] ? readScrolls(process.argv[3]) : undefined, {
+      ...(process.argv[3] ? { home: process.argv[3] } : {}),
+      onStep: (name) => watch.step(name),
+    });
+  } catch (e) {
+    throw databaseInUse(e, process.argv[3]);
+  }
+};
+const store = openStore();
+provideModelLists(() => readModelLists(process.argv[3] ?? '')); // F-259-T03: the models a queue may name
 // F-121-T02: under the test runner only, a test's Runtime records Bambu Connect hand-offs to a file.
 const bambuLaunchLog = process.argv.find((arg) => arg.startsWith('--bambu-launch-log='))?.slice(19);
 if (bambuLaunchLog && underTestRunner()) {
@@ -85,7 +97,7 @@ try {
 const prPoller = new PrPoller(store.prThreads, undefined, {
   name: (naming) => nameOpenedPrAsync(naming),
   transient: transientPushError,
-  notify: (message) => store.addCodingJobNotice(message),
+  notify: (message) => store.addCodingJobNotice(message, undefined, undefined, 'info'),
 });
 prPoller.start();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
@@ -118,7 +130,9 @@ const resumeLimited = () => {
   resuming = true;
   void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
-    notify: (message) => store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message).id,
+    notify: (message, level) =>
+      store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
+        .id,
   })
     .catch(() => console.error('Session-limit resume pass failed.'))
     .finally(() => {
@@ -212,6 +226,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.list() ?? [];
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
+      case 'coding.actions':
+        return store.codingJobs?.actions(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'queue.coverBatch':
@@ -313,6 +329,8 @@ process.on('message', (value: unknown) => {
         return store.inboxAnswer(params.id as string, params.answer);
       case 'deliveries.state':
         return store.deliveryState(params.id as string);
+      case 'deliveries.unread':
+        return store.unreadDeliveries(params.ids as string[]);
       case 'push.status': {
         const subs = store.listPushSubscriptions();
         return { subscribed: subs.length > 0, count: subs.length };
@@ -326,6 +344,7 @@ process.on('message', (value: unknown) => {
         return store.addBrief(params.message as string, new Date(), params.day as string | undefined, {
           beforeStop: params.beforeStop === true,
           inboxOnly: params.inboxOnly === true,
+          ...(params.level ? { level: params.level as NoticeLevel } : {}),
         });
       case 'inbox.lastBrief':
         return store.lastBrief();
@@ -343,8 +362,10 @@ process.on('message', (value: unknown) => {
         return store.expiredApprovals(params.since as string);
       case 'approvals.pendingIds':
         return store.pendingApprovalIds(params.ids as string[]);
+      case 'approvals.hold':
+        return store.holdApprovals(params.ids as string[]);
       case 'approvals.pending':
-        return store.approvals(params.limit as number | undefined);
+        return store.approvals(params.limit as number | undefined, params.offset as number | undefined);
       case 'batteries.cards':
         return store.batteryCards();
       case 'batteries.register':
@@ -387,6 +408,13 @@ process.on('message', (value: unknown) => {
         return store.explain(params.ref as string);
       case 'sorties.spear':
         return store.spear(params.id as string, params.reason as string);
+      case 'sorties.retry':
+        // Its refusals are for the owner to read (F-257-T01).
+        return store.retrySortie(params.id as string).catch((e: unknown) => {
+          throw e instanceof RpcFault
+            ? e
+            : new RpcFault(REFUSED_BEFORE_GATE, e instanceof Error ? e.message.slice(0, 500) : 'Refused.');
+        });
       case 'context.intake':
         return store.ledger.intake(
           params.sortieId as string,

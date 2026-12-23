@@ -198,23 +198,26 @@ async function queues(
   const db = new DatabaseSync(':memory:');
   const store = new QueueStore(db);
   const at = { now: Date.parse('2030-01-08T09:00:00Z') };
-  const github: { count: number | null; calls: number } = { count: options.start ?? 0, calls: 0 };
-  const reader = new WaitingChecks(
-    async () => {
-      github.calls++;
-      if (github.count === null) throw new Error('invented outage');
-      return waiting(github.count);
-    },
-    () => at.now,
-  );
+  const github: { count: number | null; calls: number; partial?: boolean } = { count: options.start ?? 0, calls: 0 };
+  const newReader = () =>
+    new WaitingChecks(
+      async () => {
+        github.calls++;
+        if (github.count === null) throw new Error('invented outage');
+        return waiting(github.count);
+      },
+      () => at.now,
+    );
+  let reader = newReader();
   const cards: StartBatchCard[] = [];
   const approved = new Set<string>();
   const started: string[] = [];
   const notes: string[] = [];
   const log: string[] = [];
   const quiet = { on: false };
+  const levels: string[] = [];
   const nodes = [...(options.first ?? [A]), B].map(node);
-  const supervisor = new QueueSupervisor({
+  const deps = {
     db,
     settings: () => ({ queues: 2 }),
     nodes: async () => nodes,
@@ -238,14 +241,24 @@ async function queues(
       store.grants.setJobId(store.grants.claimJob({ ...p, runner: 'claude', model: 'default', round }), jobId);
       return { state: 'running' as const, jobId };
     },
-    notify: (m: string) => notes.push(m),
+    notify: (m: string, level: string) => {
+      notes.push(m);
+      levels.push(level);
+    },
     log: (m: string) => log.push(m),
     quiet: () => quiet.on,
     timeZone: () => 'UTC',
     now: () => new Date(at.now),
-    waitingChecks: (repos: readonly string[]) => reader.read(repos),
+    waitingChecks: async (repos: readonly string[]) =>
+      github.partial ? { count: 1, oldest: null, unread: ['beta'] } : reader.read(repos),
     ...(options.limit !== undefined ? { waitingChecksLimit: options.limit } : {}),
-  } as unknown as QueueSupervisorDeps);
+  } as unknown as QueueSupervisorDeps;
+  let supervisor = new QueueSupervisor(deps);
+  /** NERV stops and starts again on the same database: nothing in memory is left. */
+  const restart = () => {
+    reader = newReader();
+    supervisor = new QueueSupervisor(deps);
+  };
   store.freeze(1, options.first ?? [A], new Date(at.now), { briefs: options.briefs ?? {} });
   store.freeze(2, [B]);
   await supervisor.tick();
@@ -262,7 +275,23 @@ async function queues(
     await supervisor.tick();
   };
   const health = () => supervisor.health(new Date(at.now));
-  return { supervisor, store, github, started, notes, log, nodes, tick, health, at, quiet };
+  return {
+    get supervisor() {
+      return supervisor;
+    },
+    store,
+    github,
+    started,
+    notes,
+    levels,
+    log,
+    nodes,
+    tick,
+    health,
+    at,
+    quiet,
+    restart,
+  };
 }
 
 const words = {
@@ -327,14 +356,18 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     assert.ok(h.health().every((q) => q.state === 'waiting'));
   });
 
-  it('after 60 minutes of one hold one notice goes out, with the count and the oldest wait', async () => {
+  it('after 60 minutes of one hold an info notice is written, after 2 hours one important notice, never more', async () => {
     const h = await queues({ start: 63 });
     await h.tick();
     for (let i = 0; i < 11; i++) await h.tick(5);
     assert.deepEqual(h.notes, [], '55 minutes');
-    for (let i = 0; i < 40; i++) await h.tick(5);
-    assert.equal(h.notes.length, 1, 'one for both queues, never again in this hold');
+    for (let i = 0; i < 12; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info'], '1 h 55 min: one for both queues');
     assert.match(h.notes[0]!, /since .*09:00.*63 checks.*oldest.*08:20/);
+    // F-249-T02: as NERV's own hold of a queue (QUEUE_HOLD_STUCK_MS), work standing still for 2 hours is important.
+    for (let i = 0; i < 100; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important'], 'one for both queues, never again in this hold');
+    assert.match(h.notes[1]!, /since .*09:00.*GitHub is busy.*63 checks.*start again by themselves/);
   });
 
   it('a new hold is said again, after its own 60 minutes', async () => {
@@ -366,6 +399,112 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     await h.tick(5);
     assert.equal(h.notes.length, 1);
     assert.match(h.notes[0]!, /63 controlli/);
+  });
+
+  it('a hold already over 2 hours when quiet hours end is said once, as important', async () => {
+    const h = await queues({ start: 63, language: 'it' });
+    h.quiet.on = true;
+    await h.tick();
+    for (let i = 0; i < 30; i++) await h.tick(5);
+    h.quiet.on = false;
+    for (let i = 0; i < 5; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['important']);
+    assert.match(h.notes[0]!, /GitHub è occupato.*63 controlli.*ripartono da sole/);
+  });
+
+  it('F-260-T03: at night, over 2 hours is said when a night queue should be working; the 1 hour info stays held', async () => {
+    for (const covered of [true, false]) {
+      const h = await queues({ start: 63 });
+      h.quiet.on = true;
+      // Queue 1 has an approved batch: its night is now, or began and ended before now.
+      const clock = (hours: number) => {
+        const d = new Date(h.at.now + hours * 3_600_000);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+      h.store.setNight(1, {
+        runner: 'claude',
+        model: 'default',
+        ...(covered ? { from: clock(-1), to: clock(8) } : { from: clock(-9), to: clock(-1) }),
+      });
+      await h.tick();
+      for (let i = 0; i < 23; i++) await h.tick(5);
+      assert.deepEqual(h.levels, [], '1 h 55 min: the info waits for quiet hours to end');
+      for (let i = 0; i < 20; i++) await h.tick(5);
+      assert.deepEqual(h.levels, covered ? ['important'] : [], `a night queue in its hours: ${covered}`);
+      h.quiet.on = false;
+      await h.tick(5);
+      assert.deepEqual(h.levels, ['important'], 'once in the hold, never again in the morning');
+    }
+  });
+
+  it('F-260-T03: a night queue with no confirmed batch covers nothing', async () => {
+    const h = await queues({ start: 63 });
+    h.quiet.on = true;
+    h.store.setNight(3, { runner: 'claude', model: 'default', from: '00:00', to: '23:59' });
+    await h.tick();
+    for (let i = 0; i < 40; i++) await h.tick(5);
+    assert.deepEqual(h.levels, []);
+  });
+
+  it('F-260-T03: a restart of NERV carries the hold on: said once, with its true start', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 13; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info']);
+    h.restart();
+    for (let i = 0; i < 12; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important'], '2 h 5 min, half of it before the restart');
+    assert.match(h.notes[1]!, /since .*09:00/);
+    h.restart();
+    for (let i = 0; i < 40; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important'], 'never again in this hold');
+  });
+
+  it('F-260-T03: a hold that ended while NERV was off is not carried on', async () => {
+    // Off for longer than a hold may go unseen; or back at once, with GitHub free at the first pass.
+    for (const off of [30, 1]) {
+      const h = await queues({ start: 63 });
+      await h.tick();
+      for (let i = 0; i < 13; i++) await h.tick(5);
+      assert.deepEqual(h.levels, ['info']);
+      h.restart();
+      if (off === 1) {
+        h.github.count = 10;
+        await h.tick(off);
+        assert.deepEqual(h.started, [A, B], 'the first pass sees GitHub free and starts both');
+        // Both wait to start again, at a GitHub that is busy again: a new hold.
+        for (const job of ['job-1', 'job-2'])
+          h.store.grants.endJob(job, 'failed', 'claude exit 1: Claude AI usage limit reached', new Date(h.at.now), {
+            cause: 'quota',
+            resetAt: new Date(h.at.now + 60_000).toISOString(),
+          });
+        h.github.count = 63;
+        await h.tick(3);
+      } else await h.tick(off);
+      for (let i = 0; i < 11; i++) await h.tick(5);
+      assert.deepEqual(h.levels, ['info'], `${off} min off: the new hold needs its own 60 minutes`);
+      await h.tick(5);
+      assert.deepEqual(h.levels, ['info', 'info']);
+    }
+  });
+
+  it('F-260-T03: a count that misses a repository after a restart does not end the hold', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 24; i++) await h.tick(5);
+    assert.deepEqual(h.levels, ['info', 'important']);
+    h.restart();
+    h.github.partial = true;
+    await h.tick(1);
+    assert.deepEqual(h.started, [A, B], 'the low count lets both start');
+    for (const job of ['job-1', 'job-2'])
+      h.store.grants.endJob(job, 'failed', 'claude exit 1: Claude AI usage limit reached', new Date(h.at.now), {
+        cause: 'quota',
+        resetAt: new Date(h.at.now + 60_000).toISOString(),
+      });
+    h.github.partial = false;
+    for (let i = 0; i < 40; i++) await h.tick(3);
+    assert.deepEqual(h.levels, ['info', 'important'], 'the same hold: never said again');
   });
 
   it('silences its own late notices, never those of a queue that is not held', async () => {

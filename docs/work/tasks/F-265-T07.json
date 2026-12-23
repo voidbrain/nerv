@@ -6,17 +6,22 @@
   "goal": "The owner brings an app up to date without a terminal",
   "status": "planned",
   "acceptance": [
-    "Update runs the install command registered with the app, fixed and shown at registration, on the owner's tap only; the card shows installing, then the new version or the failure in one sentence",
-    "A failed update leaves the version that ran before running, as the contract asks of each app; no update runs while a coding job uses the same checkout; NERV never pulls or switches a checkout",
+    "Update runs as a launchd job of its own by the contract's phases (\"Update\"), on the owner's tap only; the previous version stays beside the new one and only the launchd file changes; it refuses while the app is busy, asks again before the stop, and holds the app's lock; the card shows Updating, then the new version or the failure in one sentence",
+    "A kill is tested in every phase and between the steps of going back: before switch nothing of the app changed; from switch on the card says Update unfinished and the owner's Put back gives the old version and its data, also when it was itself killed; a new version that is Running after a kill counts as updated. The record of the way back is complete on disk before switch; a missing record, or an app that does not stop, changes nothing. Every phase has its time limit. The new version is the commit fixed at the start; neither NERV nor the update pulls, switches or builds in a checkout; an app that was off is off again. Tested too: a new version Running after a kill in try shows Running and not Changed; Put back stays when the app did not stop; a kill between the two files of done and then Put back leaves both naming the old folder",
+    "NERV deletes only what its own list of made folders and snapshots names, written before each is made; a path that already exists and is not listed stops the update, and a missing or unreadable list deletes nothing and is not replaced; a version folder also needs the exact place and an app.json with the app's id and the commit of its name; the owner's checkout, or anything on no list, stays. Older snapshots than the last three go by that list. Before the tap the page says the line about a tab that still holds something unsaved",
     "Failing-first tests with the stand-in app; security review in a fresh context"
   ],
   "dependsOn": [
     "F-265-T04",
-    "F-265-T05"
+    "F-265-T05",
+    "F-265-T06"
   ],
   "resources": [
-    "src/apps.ts",
+    "src/apps-update.ts",
+    "src/apps-api.ts",
+    "src/apps-cli.ts",
     "web/src/apps-page.ts",
+    "web/src/i18n.ts",
     "test/apps-update.test.ts"
   ],
   "capabilities": [
@@ -31,12 +36,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Follows T04's rules. Not a measurement.",
+    "estimate": "2 h agent",
+    "basis": "Re-estimated 2026-12-22 at agent speed, 2.5 h before: with two versions side by side there is one rename to undo and no app code in the recovery. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1.25,
+    "agentHours": 2,
     "baselineAgentHours": 1.25,
-    "estimateAgentHours": 1.25
+    "estimateAgentHours": 2
   },
   "category": "code",
   "areas": [
