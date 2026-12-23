@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { consultantAsk, filterConsultantInput, misatoAsk, parseAdvice } from '../src/misato.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A fake local model: the consultant gives `advice`, Casper approves, Misato follows its script; every Misato prompt is kept. */
 async function fake(advice: string, script: string[]) {
@@ -223,7 +224,7 @@ test(
     await r.ready();
     r.setBaseKey(k1);
     const issued = new Date().toISOString();
-    await r.kaji.add([
+    await enrolBases(r, [
       signRecord(root.privateKey, {
         kind: 'enrol',
         serial: 1,
