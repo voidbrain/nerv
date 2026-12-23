@@ -8,10 +8,18 @@
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "One button per installed agent CLI (missing ones greyed with the install hint); the window opens in the chosen repository or worktree with that agent's command typed in, on its own subscription or account; Claude via the API is not a terminal button (claude-sdk jobs cover it). Bricks first for the buttons; browser test en and it with axe",
-    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 4: a command he has not used before waits for his Enter; after its first run the button may run it"
+    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 4: a command he has not used before waits for his Enter; after its first run the button may run it",
+    "A test that no API key from NERV's environment or config reaches the window: each agent runs only on the subscription or account it is signed in with (owner asked 2026-12-22 in chat: \"coding page terminal too, also a shortcut to launch claude, agy, etc. (subs and token or only sub?)\"; answered: only that)",
+    "Owner 2026-12-22 in chat: \"1a\": the Codex button starts Codex with its own sandbox off, only inside the guard of F-174-T29; without the guard the button is off with its reason",
+    "Coordinator 2026-12-22, from the drawing of the whole page: on the phone the launch buttons sit behind one \"+\". \"Open in a terminal\" on a job follows F-174-T02: the same folder list, sign-in, ticket and guard",
+    "Tried 2026-12-23 inside the guard of F-174-T29, invented folders, no model: a sandbox with other rules does not start (exit 71, \"sandbox-exec: sandbox_apply: Operation not permitted\"); claude 2.1.355, codex 0.171.0-alpha.13.2 and agy 1.6.2 start (`--version`, `--help`). Their own sandbox: Claude Code's is off by default and no settings file on this Mac turns it on; agy's is off without `--sandbox`; Codex's stops every command (tried 2026-12-22), so it is off by the owner's \"1a\". A command run by Claude Code or agy itself was not tried: that needs a model",
+    "Recommended 2026-12-23, session flags only, no saved setting changed: `codex --no-daemon --sandbox danger-full-access` in its tighter guard (built in F-174-T29); `agy --no-server`, never with `--sandbox`; `claude --settings '{\"sandbox\":{\"enabled\":false}}'`, so a sandbox switched on later does not break its commands. `--no-daemon` and `--no-server` matter for safety: without them Codex and agy may use a server that already runs outside the guard. A test pins each command. Claude Code and agy get the ordinary guard: NERV's folders and the primary checkouts are closed, the rest of the home folder is not. To look at before their buttons: whether Qwen Code and OpenCode use a shared server",
+    "Built in F-174-T29 on 2026-12-23 for a plain `codex` or `agy` typed by hand: the guard refuses the socket of Codex's shared server (tested with a stand-in server) and the terminals set AGY_ENABLE_SHARED_SERVER=0 (found in agy's program, its effect not tried). To see here with the real programs: that a plain start then goes on without the server, or what it says",
+    "Looked up 2026-12-23: the guard now closes Codex's second socket (`~/.codex/ipc`) and OpenCode's background service (F-174-T29). OpenCode's button starts `opencode --standalone`, always. Qwen Code's help names no shared service. Claude's background service is closed as well: see here that a plain `claude` works past its trust question. To add here: a check that notices when a new version of Claude, Codex, OpenCode or agy moves its service to another path or port, by looking for the known names in the installed program and saying so on the page"
   ],
   "dependsOn": [
-    "F-174-T02"
+    "F-174-T02",
+    "F-174-T29"
   ],
   "resources": [
     "AGENTS.md"

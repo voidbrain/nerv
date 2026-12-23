@@ -137,3 +137,61 @@ test(
     }
   },
 );
+
+// F-181-T47: a batch in no train sits where it ended: before the first train landed after it, also on a day with no
+// train of its own, not after the last train of its day.
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `a past batch in no train sits in time order between the trains (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const DAY = 24 * 60;
+      const train = (/** @type {number} */ number, /** @type {string} */ at) => ({
+        repo: 'alpha',
+        number,
+        members: [number - 1],
+        checks: 'passed',
+        failed: [],
+        landed: true,
+        mergedAt: at,
+        startedAt: at,
+        prs: [{ number: number - 1, title: 'Invented', checks: 'passed', merged: true }],
+      });
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        trains: (at) => [train(71, at(2 * DAY)), train(73, at(300)), train(75, at(90))],
+        past: (now) => {
+          const at = (/** @type {number} */ min) => new Date(now - min * 60_000).toISOString();
+          const batch = (/** @type {number} */ queue, /** @type {number} */ number, /** @type {number} */ ended) => ({
+            queue,
+            batch: number,
+            frozen: at(ended + 60),
+            ended: at(ended),
+            steps: [{ step: 'alpha:F-001-T93', state: 'done', pr: 99, note: null, updated: at(ended) }],
+          });
+          return [batch(1, 12, DAY), batch(2, 6, 200)];
+        },
+      });
+      try {
+        await browser(async (b) => {
+          const { evaluate, until } = b;
+          await fixture.open(b);
+          await fixture.openPast(b);
+          const zone = `document.querySelector('[data-testid="wg-river"] [data-zone="past"]')`;
+          await until(`!!${zone}?.querySelector('[data-batch-id="q1-p12"]')`, 10000);
+          const order = `[...${zone}.querySelectorAll('.bx-rv-past-row, bx-batch-band[data-batch-id]')].map((e) =>
+          e.dataset.batchId ?? e.closest('[data-train-id]').dataset.trainId)`;
+          assert.deepEqual(await evaluate(order), ['alpha#71', 'q1-p12', 'alpha#73', 'q2-p6', 'alpha#75']);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+            { violations: [], undecided: [] },
+          );
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
+}

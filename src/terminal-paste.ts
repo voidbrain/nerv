@@ -1,0 +1,29 @@
+/**
+ * F-174-T02: pasted text as a terminal emulator sends it. A shell or an agent that asked for paste marks (mode 2004)
+ * gets the text between them, so a line break in it waits for the owner's Enter instead of running at once.
+ */
+const ESC = String.fromCharCode(27);
+const MODES = new RegExp(`${ESC}(?:\\[\\?([\\d;]*)([hl])|c)`, 'g');
+/** Longer than any mode sequence: one that is split over two frames is still seen. */
+const TAIL = 64;
+
+export class PasteMode {
+  private on = false;
+  private tail = '';
+
+  /** Reads the terminal's output for the program's wish; the last one stands. */
+  see(output: Uint8Array): void {
+    let text = this.tail;
+    for (const byte of output) text += String.fromCharCode(byte);
+    for (const [, modes, set] of text.matchAll(MODES))
+      if (modes === undefined) this.on = false;
+      else if (modes.split(';').includes('2004')) this.on = set === 'h';
+    this.tail = text.slice(-TAIL);
+  }
+
+  /** What to send for a paste: Enter as the keyboard sends it, and no escape that could end the marks early. */
+  text(pasted: string): string {
+    const lines = pasted.replaceAll(/\r?\n/g, '\r');
+    return this.on ? `${ESC}[200~${lines.replaceAll(ESC, '')}${ESC}[201~` : lines;
+  }
+}

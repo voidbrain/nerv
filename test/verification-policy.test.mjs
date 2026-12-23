@@ -356,7 +356,7 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
   for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
-test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three parallel jobs and the required browser-extended check passes only when all did', () => {
+test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three parallel jobs and the required browser-extended check passes only when all did', () => {
   const job = (name) => {
     const start = workflow.indexOf('\n  ' + name + ':\n');
     assert.ok(start >= 0, name + ' job');
@@ -366,9 +366,9 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
   const parts = [1, 2, 3].map((n) => job('browser-extended-' + n)),
     gate = job('browser-extended');
   for (const [i, groups] of [
-    ['abcd', 'efghqrst'],
-    ['efgh', 'abcdqrst'],
-    ['qrst', 'abcdefgh'],
+    ['abcd', 'efghqrstu'],
+    ['efgh', 'abcdqrstu'],
+    ['qrstu', 'abcdefgh'],
   ].entries()) {
     for (const g of groups[0]) assert.match(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
     for (const g of groups[1]) assert.doesNotMatch(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
@@ -376,6 +376,14 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
     assert.match(parts[i], /timeout-minutes: 20/);
     assert.match(parts[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
   }
+  // B-369-T04: six more groups inside the same three jobs, each in one job only.
+  for (const [i, groups] of ['vw', '', 'pxyz'].entries())
+    for (const g of groups)
+      assert.deepEqual(
+        parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
+        [0, 1, 2].map((n) => (n === i ? 1 : 0)),
+        'group ' + g,
+      );
   assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3\]/);
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');

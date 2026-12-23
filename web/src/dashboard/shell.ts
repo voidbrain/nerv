@@ -8,6 +8,8 @@ import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { JobPage } from '../job-page.ts';
+import { JobsList } from '../jobs-list.ts';
+import { TerminalsPanel } from '../terminals-panel.ts';
 import { ModelsPanel } from '../models-panel.ts';
 import { Modules, ModulesPanel } from '../modules-panel.ts';
 import { Session } from '../session.ts';
@@ -90,6 +92,8 @@ const ACCENT_KEY = {
     AgendaCard,
     CodingJobsCard,
     JobPage,
+    JobsList,
+    TerminalsPanel,
     LanguageControl,
     CommsPanel,
     WorkshopChat,
@@ -273,7 +277,14 @@ const ACCENT_KEY = {
         @for (id of codingJobs(); track id) {
           <nerv-job-page [jobId]="id" />
         } @empty {
-          <nerv-coding-jobs-card />
+          @if (codingList) {
+            <nerv-jobs-list />
+          } @else {
+            <nerv-coding-jobs-card />
+            @defer (on immediate) {
+              <nerv-terminals-panel />
+            }
+          }
         }
       } @else {
         @if (problemText(); as text) {
@@ -580,6 +591,8 @@ export class DashboardShell {
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
+  /** F-216-T09: /coding/jobs lists every coding job. */
+  protected readonly codingList = this.route.snapshot.data['codingList'] === true;
   /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   protected readonly codingJobs = computed(() => this.params().getAll('job'));
