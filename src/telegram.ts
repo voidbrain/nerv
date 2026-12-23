@@ -1154,6 +1154,8 @@ export class TelegramChannel {
       this.unwritten.delete(id);
     } catch (e) {
       if (isQueueRefusal(e)) this.unwritten.set(id, { outcome, ...(reason === undefined ? {} : { reason }) });
+      // Another error may last: it must not hold back the push fallback of every other message.
+      else this.unwritten.delete(id);
       this.refused('Telegram delivery state', e, 'not recorded');
     }
   }
