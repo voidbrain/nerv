@@ -17,7 +17,7 @@
     "2026-12-23, built: /coding/jobs/<id> (web/src/job-page.ts, src/job-page.ts) reads its run from F-216-T08's history and shows the panel of F-216-T03 at full width. The job's name in the list on /coding leads to it. The badge has the result's one word with its icon, as the owner wanted for the list. The link back goes to /coding until F-216-T09 builds the list of all jobs",
     "2026-12-23, NOT the whole drawing yet; the page is complete only with these steps: Try again and Ask for changes with the line that explains each (F-216-T11), links to the place that failed (F-216-T15), and the list of all jobs, which the link back then names \"All coding jobs\" (F-216-T09)",
     "2026-12-23, different from the drawing on purpose: \"nothing pushed\" and \"Nothing was pushed.\" show only when the job's branch was not at the origin, else a job with no PR says \"NERV opened none\"; on the phone the Cost tile says the tokens large and the subscription small; the queue's batch shows when NERV kept it",
-    "2026-12-23, after the coordinator's look at the pictures: the reason of a failure stands without NERV's technical words; the branch and folder of the work it left are in the PR tab. Stop names its run, so the page of an ended run cannot stop the job's next one. On the phone a row's note and time wrap together: Bricks B-115-T01, here with its pin"
+    "2026-12-23, after the coordinator's look at the pictures: the reason of a failure stands without NERV's technical words; the branch and folder of the work it left are in the PR tab. Stop names its run, so the page of an ended run cannot stop the job's next one. On the phone a row's note and time wrap together: Bricks B-116-T01, here with its pin"
   ],
   "dependsOn": [
     "F-216-T04",
