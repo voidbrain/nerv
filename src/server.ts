@@ -64,6 +64,7 @@ import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
 import { stepLandings } from './step-landing.ts';
+import { gateCallTimeoutMs } from './executors.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -615,6 +616,9 @@ export function makeServer(
           ('useSuggestedFix' in b && typeof b.useSuggestedFix !== 'boolean')
         )
           throw new Error('Decision must be approve, reject or edit.');
+        // B-436-T03: an approved push and its PR answer after minutes; the idle limit would close this connection first.
+        req.setTimeout(gateCallTimeoutMs(undefined)! + 5000);
+        res.once('finish', () => req.socket.setTimeout(15000));
         // F-066-T02: the admin token is the API client; a dashboard session is the dashboard.
         const decided = await store.decide(
           path.split('/').at(-1)!,
@@ -957,12 +961,13 @@ export function makeServer(
         const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
         const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
         const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        let snapshots: AllowanceSnapshot[] = [];
+        const agy = store.agyUsage?.() ?? null;
+        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
         try {
-          snapshots = readAllowances(usageStore());
+          snapshots = [...readAllowances(usageStore()), ...snapshots];
         } catch {
-          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
-          if (!codexLimit) {
+          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
+          if (!codexLimit && !agy) {
             reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
             return;
           }
@@ -970,7 +975,15 @@ export function makeServer(
         const credit = store.apiCreditGrants?.();
         reply(
           200,
-          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+          usageView(
+            snapshots,
+            Date.now(),
+            store.runnerLastStarts?.(),
+            credit?.grants,
+            credit?.spentSince,
+            codexLimit,
+            agy?.state,
+          ),
         );
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).

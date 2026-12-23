@@ -158,13 +158,8 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import {
-  readAllowances,
-  recordsWorkUsage,
-  silentSources,
-  workUsageStore,
-  type ApiCreditGrant,
-} from './usage-allowance.ts';
+import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
+import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
@@ -274,6 +269,8 @@ export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }
 const DIGEST_LABEL = 'The daily digest of notices';
 /** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
 const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
+/** The coding job whose branch an Open PR card pushes. */
+const pushedJob = (args: Record<string, unknown>): string => String(args.branch ?? '').replace(/^coding\//, '');
 export const OWNER_SOURCE = 'owner';
 /** F-169-T02: what comes before the owner's note in a coding job's prompt. */
 export const STEP_NOTE = "\n\nThe owner's note on this step (";
@@ -710,6 +707,38 @@ export class Store {
     this.ledger.decide(p.approvalId, 'approve', `grant:${grant}`);
     return p.approvalId;
   }
+  /** B-436-T03: false when the queue grant that approved it ended; a card the owner approved holds. */
+  queueGrantHolds(approvalId: string | undefined): boolean {
+    const row = this.db.prepare('SELECT source FROM approvals WHERE id=?').get(approvalId ?? '') as
+      { source: string | null } | undefined;
+    if (!row?.source?.startsWith('grant:')) return true;
+    const s = this.queues().grants.standingById(row.source.slice('grant:'.length));
+    return this.queues().grants.standingLive(s) && s.queue <= this.queueCount();
+  }
+  /** B-436-T03: the database is closed or the service that started this process is gone: nothing new starts. */
+  stopping(): boolean {
+    return !this.db.isOpen || process.connected === false;
+  }
+  /**
+   * B-436-T03: an action that was still in line at a stop, or whose end can no longer be written: the next start runs
+   * it, or says what is known of it.
+   */
+  leftToNextStart(actionId: string): boolean {
+    return !this.db.isOpen || (this.stopping() && this.ledger.waits(actionId));
+  }
+  /** B-436-T03: a push a queue grant approved was running when NERV stopped: its job's line is written, once. */
+  tellCutOffGrantPush(actionId: string): void {
+    const row = this.db
+      .prepare(
+        "SELECT x.args FROM actions x JOIN approvals a ON a.action_id = x.id WHERE x.id = ? AND x.tool = 'coding.push_pr' AND a.source LIKE 'grant:%'",
+      )
+      .get(actionId) as { args: string } | undefined;
+    if (!row) return;
+    this.settleGrantPush(pushedJob(JSON.parse(row.args) as Record<string, unknown>), 'failed', {
+      error:
+        'NERV stopped while its PR under a queue grant was being opened, so it may be open or not. Look at the open PRs on GitHub before you open it from the job view.',
+    });
+  }
   /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>
@@ -720,12 +749,21 @@ export class Store {
       const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
       this.settleGrantPush(jobId, 'done', typeof prUrl === 'string' ? { prUrl } : undefined);
     };
+    const { actionId } = this.db
+      .prepare('SELECT action_id AS actionId FROM approvals WHERE id = ?')
+      .get(approvalId) as { actionId: string };
     try {
       const out = this.decide(approvalId, 'approve', `grant:${grant}`);
       if (out.pending)
         void out.pending.then(
-          (o) => ('error' in o && o.error ? told(o.error) : opened('result' in o ? o.result : undefined)),
-          (e: unknown) => told(e instanceof Error ? e.message : String(e)),
+          (o) => {
+            if (this.leftToNextStart(actionId)) return;
+            if ('error' in o && o.error) told(o.error);
+            else opened('result' in o ? o.result : undefined);
+          },
+          (e: unknown) => {
+            if (!this.leftToNextStart(actionId)) told(e instanceof Error ? e.message : String(e));
+          },
         );
       else if (out.error) told(out.error);
       else opened(out.result);
@@ -771,14 +809,15 @@ export class Store {
   resumeGrantPushes(): void {
     const rows = this.db
       .prepare(
-        "SELECT a.id, a.source, x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id JOIN grants g ON g.action_id = x.id WHERE x.tool = 'coding.push_pr' AND a.decision = 'approve' AND a.source LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL",
+        "SELECT a.id, a.source, x.id AS actionId, x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id JOIN grants g ON g.action_id = x.id WHERE x.tool = 'coding.push_pr' AND a.decision = 'approve' AND a.source LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL",
       )
-      .all() as { id: string; source: string; args: string; sortieId: string }[];
+      .all() as { id: string; source: string; actionId: string; args: string; sortieId: string }[];
     for (const r of rows) {
+      // B-436-T03: this process still has it in line.
+      if (this.ledger.waits(r.actionId)) continue;
       const grant = r.source.slice('grant:'.length);
-      const branch = String((JSON.parse(r.args) as { branch?: unknown }).branch ?? '');
-      const jobId = branch.startsWith('coding/') ? branch.slice('coding/'.length) : branch;
       const args = JSON.parse(r.args) as Record<string, unknown>;
+      const jobId = pushedJob(args);
       // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop or Pause
       // committed by the service either lands before the check (no push) or waits until the approval is written.
       const fresh = transaction(this.db, () => {
@@ -1897,11 +1936,7 @@ export class Store {
     };
   }
   private silentUsageSources() {
-    try {
-      return silentSources(readAllowances(workUsageStore()), this.runnerLastStarts(), Date.now());
-    } catch {
-      return [];
-    }
+    return silentSources(allowanceReadings(this.home), this.runnerLastStarts(), Date.now());
   }
   /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
   private coordinatorDoctor() {
@@ -2201,6 +2236,10 @@ export class Store {
   /** B-512-T01: the newest Codex queue job's usage-limit failure, for /api/usage. */
   codexLimitHit() {
     return codexLimitHit(this.db);
+  }
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage() {
+    return readAgyUsage(this.home);
   }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {

@@ -29,4 +29,4 @@ Moved to [behaviour checks](behaviour-checks.md) unchanged, with two rules added
 
 ## Periodic token review
 
-Run when `reviews.token.days` triggers (or on demand) and write `docs/reviews/token/<YYYY-MM-DD>.md`. Inputs: recent `work-usage` reports and `rule-load` measurements. Scan outside practice via generic web-search queries (no project names, data, code or usage figures) and record an `adopt` / `adapt` / `reject` table with reasons and sources. Rule changes still go through rule review; never edit rules unattended.
+Run when `reviews.token.days` triggers (or on demand) and write `docs/reviews/token/<YYYY-MM-DD>.md`. Inputs: `node tools/work-usage.mjs report --summary` (one line per repository; the full report lists every job, so filter it by `--item` or `--task`) and `rule-load` measurements. Scan outside practice via generic web-search queries (no project names, data, code or usage figures) and record an `adopt` / `adapt` / `reject` table with reasons and sources. Rule changes still go through rule review; never edit rules unattended.

@@ -688,6 +688,8 @@
         "shared/",
         "web/",
         "test/job-panel.browser.mjs",
+        "test/river-queue-health.browser.mjs",
+        "test/workshop-river-past.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
