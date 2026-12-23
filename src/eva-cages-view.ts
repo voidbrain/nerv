@@ -2,8 +2,26 @@
  * F-130-T31: the EVA cages on the workspace: the rows and words of the old dashboard (dashboard.js renderCages and
  * drawHeartbeats) for GET /api/eva/instances. Plain TypeScript, no framework; Italian and English.
  */
-import type { EvaInstanceInfo, EvaInstancesSnapshot } from './eva-pool.ts';
 
+/** GET /api/eva/instances, as src/eva-pool.ts answers it: named here, so the page does not compile the pool. */
+export interface EvaInstanceInfo {
+  jobId: string;
+  evaClass: 'eva-00' | 'eva-01' | 'eva-02' | 'eva-03';
+  pilot: string | null;
+  state: 'running' | 'waiting' | 'uncertain';
+  sortieId?: string;
+}
+export interface EvaInstancesSnapshot {
+  machines: {
+    machineId: string;
+    machineName: string;
+    self: boolean;
+    online: boolean;
+    reported: boolean;
+    limits?: { instances: number };
+    instances: EvaInstanceInfo[];
+  }[];
+}
 export type CagesLanguage = 'en' | 'it';
 export type CageTone = 'ok' | 'warn' | 'danger' | 'neutral';
 

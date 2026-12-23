@@ -1,8 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxAvatar, BxBadge, BxHeartbeatTrace } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
-import { cagesView, cagesWords } from '../../src/eva-cages-view.ts';
-import type { EvaInstancesSnapshot } from '../../src/eva-pool.ts';
+import { cagesView, cagesWords, type EvaInstancesSnapshot } from '../../src/eva-cages-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
