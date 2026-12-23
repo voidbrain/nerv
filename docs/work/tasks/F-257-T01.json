@@ -22,6 +22,10 @@
     {
       "pr": 2421,
       "note": "the retry, wired in the service; reworked after its security review"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "id": "F-257-T01",

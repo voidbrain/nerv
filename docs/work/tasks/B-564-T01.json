@@ -42,6 +42,10 @@
     {
       "pr": 2421,
       "note": "contained"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

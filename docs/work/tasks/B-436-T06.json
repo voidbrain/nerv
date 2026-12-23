@@ -50,6 +50,10 @@
     {
       "pr": 2445,
       "note": "the page says what waits and tries again by itself"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [
