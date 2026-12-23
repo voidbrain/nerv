@@ -74,11 +74,12 @@ describe(
 );
 
 it('B-586: an MCP server that closes its input fails the call, not NERV', async () => {
-  const script = `process.stdin.once('data', () => {
-  process.stdin.once('close', () => console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} })));
-  process.stdin.destroy();
-  setTimeout(() => process.exit(3), 1000);
-});`;
+  // Through the file number: closing process.stdin would leave the pipe itself open.
+  const script = `const fs = require('node:fs');
+fs.readSync(0, Buffer.alloc(65536));
+fs.closeSync(0);
+console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+setTimeout(() => process.exit(3), 1000);`;
   const client = new McpClient({ id: 'sample', command: process.execPath, args: ['-e', script] });
   try {
     await assert.rejects(client.listTools(), /MCP server ended \(exit 3\)/);
