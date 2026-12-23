@@ -403,7 +403,7 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   };
 }
 
-/** B-590: how long a stopped agent and what it started have to end by themselves. */
+/** B-591: how long a stopped agent and what it started have to end by themselves. */
 const STOP_GRACE_MS = 5000;
 
 export function createAgentRunner(
@@ -473,7 +473,7 @@ export function createAgentRunner(
         if (stopped) return;
         stopped = why;
         signalGroup('SIGTERM');
-        // B-590: the agent, or what it started, may ignore that and hold the job open.
+        // B-591: the agent, or what it started, may ignore that and hold the job open.
         kill = setTimeout(() => signalGroup('SIGKILL'), STOP_GRACE_MS);
       };
       const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);

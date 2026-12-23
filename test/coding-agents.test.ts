@@ -389,7 +389,7 @@ describe('F-090-T06 coding agent adapters', () => {
     ['an agent that ignores the stop, with what it started', "trap '' TERM", ''],
     ['what an agent started that ignores the stop', '', '>/dev/null 2>&1'],
   ])
-    it(`B-590: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
+    it(`B-591: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
       const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
       dirs.push(dir);
       const bin = join(dir, 'agent');

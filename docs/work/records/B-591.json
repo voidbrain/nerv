@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-590",
+  "id": "B-591",
   "kind": "bug",
   "title": "A stopped or timed-out coding agent that ignores SIGTERM runs on",
   "priority": "P2",

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-590-T01",
-  "parent": "B-590",
+  "id": "B-591-T01",
+  "parent": "B-591",
   "title": "A stop ends an agent that ignores SIGTERM, with everything it started",
   "goal": "Five seconds after a stop, NERV ends the agent's whole process group",
   "status": "implemented",
