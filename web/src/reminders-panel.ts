@@ -106,6 +106,7 @@ const SHOWN = 3;
     }
     .edit {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 10px;
       padding: 12px;
       border: 1px solid var(--border);
