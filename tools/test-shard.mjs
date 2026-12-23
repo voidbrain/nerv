@@ -26,7 +26,6 @@ const SECONDS = {
   'test/gauntlet.test.mjs': 475,
   'test/publish-views.test.mjs': 116,
   'test/coding-job.test.ts': 178,
-  'test/shared-build.test.mjs': 78,
   'test/misato.test.ts': 70,
   'test/worker-link-heartbeat.test.ts': 47,
   'test/telegram.test.ts': 46,

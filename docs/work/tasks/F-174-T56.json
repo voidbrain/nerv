@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T56",
+  "parent": "F-174",
+  "title": "Preview window: security review of the built code in a fresh context, and its fixes",
+  "goal": "The box holds in the code, not only in the design",
+  "status": "planned",
+  "acceptance": [
+    "A reviewer who built none of it tries the 17 attacks of section 7 on the merged state and posts the verdict with the commit; each finding is fixed or recorded",
+    "The preview is switched on only after an approval"
+  ],
+  "dependsOn": [
+    "F-174-T54"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "test/**",
+    "docs/decisions/coding-preview-window.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
