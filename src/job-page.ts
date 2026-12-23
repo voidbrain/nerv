@@ -3,8 +3,9 @@
  * word of its result, and its facts as tiles, in both languages. What NERV does not know is said so. No framework.
  */
 import type { CodingRun } from './coding-job-history.ts';
+import { offersJobActions, type CodingJobRetry } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
-import { span, tokenCount } from './job-panel.ts';
+import { paidBy, span, tokenCount } from './job-panel.ts';
 
 const WORDS = {
   en: {
@@ -26,7 +27,8 @@ const WORDS = {
     from: 'from',
     cost: 'Cost',
     subscription: 'Subscription',
-    claude: 'Claude subscription',
+    account: (agent: string) => `${agent} subscription`,
+    local: 'Local model',
     credit: 'API credit',
     startedBy: 'Started by',
     you: 'You',
@@ -59,7 +61,8 @@ const WORDS = {
     from: 'dal',
     cost: 'Costo',
     subscription: 'Abbonamento',
-    claude: 'abbonamento Claude',
+    account: (agent: string) => `abbonamento ${agent}`,
+    local: 'Modello locale',
     credit: 'credito API',
     startedBy: 'Avviato da',
     you: 'Te',
@@ -86,6 +89,22 @@ const LOOK = {
 /** The result as one word, with its icon (🧱 Bricks) and tone. */
 export function resultOf(run: Pick<CodingRun, 'result'>, language: DateLanguage) {
   return { word: WORDS[language].results[run.result], ...LOOK[run.result] };
+}
+
+/**
+ * F-216-T11: what an ended job offers on its page: a failed or stopped one can be tried again when NERV knows what it was
+ * started with; changes can be asked while its folder is there and its PR is not merged.
+ */
+export function jobOffers(run: CodingRun): { retry?: CodingJobRetry; ask: boolean } {
+  return {
+    ...(run.retry ? { retry: run.retry } : {}),
+    ask: offersJobActions(run.state) && !run.noFolder && run.prState !== 'merged',
+  };
+}
+
+/** F-216-T11: all the words a job tried again starts with, its steps too; the owner reads them before the press. */
+export function retryText(retry: CodingJobRetry): string {
+  return [retry.prompt, ...(retry.steps ?? []).map((step, i) => `${i + 1}. ${step}`)].join('\n\n');
 }
 
 /** "#9001, merged", for the link to a job's PR. */
@@ -147,13 +166,19 @@ export function jobFacts(
 
   const tokens = run.spend?.tokens ? tokenCount(run.spend.tokens, language) : '';
   const cost: JobFact = { label: w.cost, value: missing, detail: '' };
-  if (run.billing === 'api-credit') {
+  const paid = paidBy(run);
+  if (paid === 'credit') {
     if (run.spend) cost.value = `$${run.spend.costUsd.toFixed(2)}`;
     cost.detail = [tokens, w.credit].filter(Boolean).join(' · ');
-  } else if (tokens && run.agent === 'claude') {
+  } else if (tokens && paid === 'subscription') {
+    const agent = run.agent === 'codex' ? 'Codex' : 'Claude';
     cost.value = w.subscription;
-    cost.detail = `${tokens} · Claude`;
-    cost.narrow = { value: tokens, detail: w.claude };
+    cost.detail = `${tokens} · ${agent}`;
+    cost.narrow = { value: tokens, detail: w.account(agent) };
+  } else if (tokens && paid === 'local') {
+    cost.value = w.local;
+    cost.detail = tokens;
+    cost.narrow = { value: tokens, detail: w.local };
   } else if (tokens) {
     cost.value = tokens;
     cost.detail = run.agent;

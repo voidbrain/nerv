@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-444-T14",
+  "parent": "B-444",
+  "title": "Find why the Gauntlet ledger test nears its 600-second limit on Windows",
+  "goal": "test/gauntlet-ledger.test.mjs stays well under its limit on Windows without a longer limit",
+  "status": "planned",
+  "acceptance": [
+    "Evidence, windows-1 on 2026-12-23: #2549, run 51370930399, job 158756937056: B-165 failed because its child, node --test test/gauntlet.test.mjs, was stopped at its 600 s limit (status null; the file took 667.6 s). In 17 other runs that day the file passed in 288-604 s, median 412 s; the child's limit was set from 183-345 s measured on 2026-12-17. In the failed run test/gauntlet.test.mjs itself passed on windows-2 in 371 s, as on other branches, and #2549 adds one case to it: nothing points to that PR. Find what makes the second copy of the file slow there and take it away; the ledger stays byte-identical and the child exits 0 on every host; the limit is not raised and the test is not loosened"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
