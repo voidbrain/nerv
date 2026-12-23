@@ -9,11 +9,14 @@ const at = (file: string) => JSON.stringify(new URL(`../src/${file}`, import.met
 
 describe('B-586-T02: ending a child that never started', { skip: process.platform === 'win32' }, () => {
   for (const [what, script] of [
-    ['killChild', `const { spawn } = await import('node:child_process');
+    [
+      'killChild',
+      `const { spawn } = await import('node:child_process');
 const { killChild } = await import(${at('kill-child.ts')});
 const child = spawn('/nowhere/program');
 child.on('error', () => {});
-killChild(child);`],
+killChild(child);`,
+    ],
     [
       'an MCP client closed at once',
       `const { McpClient } = await import(${at('mcp.ts')});

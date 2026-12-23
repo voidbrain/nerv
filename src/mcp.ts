@@ -13,6 +13,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { BLUEPRINTS_READS, BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { effects, type Effect } from './policy.ts';
+import { killChild } from './kill-child.ts';
 
 export interface McpTool {
   name: string;
@@ -382,7 +383,7 @@ export class McpClient implements McpConnection {
     child.stdin!.on('error', () => {
       setTimeout(() => {
         fail(`MCP server closed its input${tail()}.`);
-        child.kill();
+        killChild(child);
       }, 1000).unref();
     });
     child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
@@ -453,7 +454,7 @@ export class McpClient implements McpConnection {
     this.closed = true;
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
-    this.child?.kill();
+    if (this.child) killChild(this.child);
   }
 }
 

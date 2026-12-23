@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
+import { killChild } from './kill-child.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -929,8 +930,8 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
     for (const p of [pack, index]) p.on('error', () => undefined);
     if (pack.pid === undefined || index.pid === undefined) {
-      pack.kill();
-      index.kill();
+      killChild(pack);
+      killChild(index);
       throw new Error(failed);
     }
     // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Once index-pack

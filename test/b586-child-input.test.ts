@@ -72,10 +72,11 @@ describe(
       it(`${command} cannot start${packed ? ', for a pack' : ''}`, async () => {
         const spawn = child.spawn as (...args: unknown[]) => unknown;
         let stopped = 0;
-        mock.method(child, 'spawn', (file: string, args: string[], ...rest: unknown[]) =>
+        // With no time limit: Node 24 keeps the timer of a child that never started, and this file would wait for it.
+        mock.method(child, 'spawn', (file: string, args: string[], options: object) =>
           file === 'git' && args[0] === command && ++stopped
-            ? spawn('/nowhere/git', args, ...rest)
-            : spawn(file, args, ...rest),
+            ? spawn('/nowhere/git', args, { ...options, timeout: undefined })
+            : spawn(file, args, options),
         );
         syncBuiltinESMExports();
         const done = await job({}, packed);
