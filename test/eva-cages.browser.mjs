@@ -48,7 +48,7 @@ test('F-130-T31 join: the EVA cages beat on, and a pilot is renamed on its card'
       memoryScope: 'notes',
       evaClass: 'eva-01',
       stage: 'prototype',
-      version: '1.0.0',
+      version: 1,
     },
   ];
   store.pilotRoster = () => roster;
