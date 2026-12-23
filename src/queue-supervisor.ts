@@ -214,6 +214,8 @@ interface Health {
 /** Below the ledger's 8192-byte cap on an action's arguments. */
 const CARD_MAX_BYTES = 8000;
 
+/** B-492-T01: how long a window named without its share holds a queue. */
+const UNKNOWN_SHARE_MS = 60 * 60_000;
 const WORDS = {
   en: {
     noBatch: 'no batch frozen',
@@ -1977,7 +1979,7 @@ export class QueueSupervisor {
   /**
    * B-492-T01: whether only a later reading can say if its quota stopped an Antigravity job, and until when to wait:
    * the last reading is older than the job's end (two readings' time at most), or it names a window without its share,
-   * which may be used up (until that window's reset). Null when there is nothing to wait for, as with no reading.
+   * which may be used up (until that window's reset, an hour at most). Null when there is nothing to wait for, as with no reading.
    */
   private agyReadingDue(job: QueueJob, now: Date): { until: string; unknown: boolean } | null {
     if (job.runner !== 'antigravity' || !job.ended || job.resetAt) return null;
@@ -1990,7 +1992,8 @@ export class QueueSupervisor {
       until > now.getTime() ? { until: new Date(until).toISOString(), unknown } : null;
     if (Date.parse(reading.observedAt) < ended) return due(ended + 2 * AGY_USAGE_EVERY_MS, false);
     if (quotaResetAt(provider, [reading], ended)) return null;
-    return due(Math.max(0, ...(reading.unknown ?? []).map((w) => Date.parse(w.resetsAt ?? '') || 0)), true);
+    const reset = Math.max(0, ...(reading.unknown ?? []).map((w) => Date.parse(w.resetsAt ?? '') || 0));
+    return due(Math.min(reset, ended + UNKNOWN_SHARE_MS), true);
   }
 
   /** B-516-T03: the steps a finished job's waiting Open PR card holds; none on a database that keeps no approvals. */
