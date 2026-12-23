@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-216-T14",
+  "parent": "F-216",
+  "title": "Move monaco-editor to a release without the two dompurify notices",
+  "goal": "No known vulnerability in what the diff view loads",
+  "status": "planned",
+  "acceptance": [
+    "monaco-editor 0.58.0 carries dompurify 3.4.17 with GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (one high, one moderate). On 2026-12-21 no release had a fixed copy (Bricks B-092)",
+    "Starts when `npm view monaco-editor@latest dependencies.dompurify` prints 3.5.0 or newer; the same version as Bricks builds with, Bricks first",
+    "npm run deps:audit names neither notice any more; the diff view's browser tests pass unchanged"
+  ],
+  "dependsOn": [
+    "F-216-T04"
+  ],
+  "resources": [
+    "package.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22: a version bump and its checks. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}
