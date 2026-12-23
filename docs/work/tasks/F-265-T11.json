@@ -42,5 +42,6 @@
   "areas": [
     "security"
   ],
-  "prs": []
+  "prs": [],
+  "ownerLink": "docs/decisions/app-contract.md#who-can-read-or-change-an-apps-data-on-this-mac"
 }

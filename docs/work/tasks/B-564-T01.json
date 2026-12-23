@@ -4,10 +4,11 @@
   "parent": "B-564",
   "title": "The event-loop test asks whether the process answers during a git call, not how late a timer is",
   "goal": "The event-loop test asks whether the process answers during a git call, not how late a timer is",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The test does not depend on the machine's speed, and still fails with the git calls that blocked the event loop (3dfc35676).",
-    "2026-12-22: a trace of every synchronous call, with and without coverage, found no git call that runs synchronously while a job starts (until its agent runs) or its commits are adopted. What holds the loop there is short: starting a child process (up to 31 ms under coverage) and a folder lookup on macOS (B-564-T02). CI's 202 and 209 ms were not traced on its own machine; without a synchronous git call they are its load. The test no longer measures time: its git asks the test process and waits up to 10 s for the answer, which a process blocked on that git cannot give. Shown on both sides: with the blocking code of 3dfc35676 both cases fail and name the git call; on main both pass."
+    "2026-12-22: a trace of every synchronous call, with and without coverage, found no git call that runs synchronously while a job starts (until its agent runs) or its commits are adopted. What holds the loop there is short: starting a child process (up to 31 ms under coverage) and a folder lookup on macOS (B-564-T02). CI's 202 and 209 ms were not traced on its own machine; without a synchronous git call they are its load. The test no longer measures time: its git asks the test process and waits up to 10 s for the answer, which a process blocked on that git cannot give. Shown on both sides: with the blocking code of 3dfc35676 both cases fail and name the git call; on main both pass.",
+    "2026-12-23, closed (closing sweep): #2421 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -19,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -27,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +51,10 @@
     {
       "pr": 2421,
       "note": "contained"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [
