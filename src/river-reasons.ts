@@ -159,7 +159,7 @@ interface Edge {
 export function waitsThrough(plan: readonly Waiting[]): (to: string, from: string) => string | null {
   const last = new Map<number, string>();
   const follows: Edge[] = [];
-  for (const b of plan.toSorted((a, z) => a.round - z.round)) {
+  for (const b of [...plan].sort((a, z) => a.round - z.round)) {
     const before = last.get(b.queue);
     if (before !== undefined) follows.push({ from: before, to: b.id });
     last.set(b.queue, b.id);
