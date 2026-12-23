@@ -38,6 +38,8 @@ const MAX_GIT_OUTPUT = 16 * 1024 * 1024;
 const MAX_BRANCHES = 1000;
 /** A longer name is given in part: a commit can hold one of any length. */
 const MAX_NAME = 1000;
+/** In bytes, the longest path a system opens. Linux and Windows also limit what one argument of git can hold. */
+const MAX_PATH = 4096;
 const MAX_RUNNING = 2;
 
 export type CompareWay = 'everything' | 'since-split';
@@ -405,18 +407,20 @@ const inTree = (path: string) =>
 async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Resolved, 'side'>> {
   const { algorithm, scratch } = state;
   const index = join(await mkdtemp(join(scratch, 'index-')), 'index');
+  let shared: string | undefined;
   try {
     const { data, stat } = await readPlain(join(tree.admin, 'index'), MAX_INDEX);
     await writeFile(index, data);
     // Git reads a file again when it changed about when the index was written, so the copy must not look newer.
     const time = Math.floor(stat.mtimeMs / 1000);
     await utimes(index, time, time);
+    shared = await sharedPart(tree.admin, data);
   } catch (e) {
     if ((e as { code?: string }).code !== 'ENOENT') throw e;
   }
   const env: NodeJS.ProcessEnv = { ...state.run.env, GIT_WORK_TREE: tree.path, GIT_INDEX_FILE: index };
   const run = state.run.with(env, state.reading);
-  await joinIndex(tree.admin, dirname(index), run);
+  if (shared) await joinIndex(join(tree.admin, shared), dirname(index), run);
   const marked = await clearMarks(tree.path, run);
   const changed = (
     await run.git(['-C', tree.path, 'diff-files', '--name-only', '-z', '--no-ext-diff', '--ignore-submodules=all'])
@@ -438,7 +442,9 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   };
   const kept = await filtered([...changed, ...untracked], state.reading);
   const readUntil = state.now() + state.reading.left;
-  const notRead: NotRead[] = [];
+  const notRead: NotRead[] = [...marked.keys()]
+    .filter((path) => path.includes('\uFFFD'))
+    .map((path) => ({ path, tracked: true, why: 'name' }));
   const removed: string[] = [];
   const entries: string[] = [];
   const folders = new Map<string, Promise<boolean>>([['.', Promise.resolve(true)]]);
@@ -518,11 +524,22 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   return { tree: made, notRead, untracked: untracked.filter(Boolean), filtered };
 }
 
-/** An index split in two has its shared part in the Git folder: both are copied and made one here, never in the project. */
-async function joinIndex(admin: string, own: string, run: Run): Promise<void> {
+/** The file with the shared part of an index split in two: its `link` part, near the end, has that file's number. */
+async function sharedPart(admin: string, index: Buffer): Promise<string | undefined> {
   const parts = (await readdir(admin)).filter((name) => /^sharedindex\.[0-9a-f]{40,64}$/.test(name));
-  if (!parts.length) return;
-  for (const name of parts) await writeFile(join(own, name), (await readPlain(join(admin, name), MAX_INDEX)).data);
+  if (!parts.length) return undefined;
+  // The word can stand in a file's name too: then no file has the number after it.
+  for (let at = index.lastIndexOf('link'); at > 0; at = index.lastIndexOf('link', at - 1)) {
+    const number = index.subarray(at + 8, at + 40).toString('hex');
+    const named = parts.find((name) => number.startsWith(name.slice('sharedindex.'.length)));
+    if (named) return named;
+  }
+  return undefined;
+}
+
+/** Both parts of a split index, copied and made one here, never in the project. */
+async function joinIndex(shared: string, own: string, run: Run): Promise<void> {
+  await writeFile(join(own, basename(shared)), (await readPlain(shared, MAX_INDEX)).data);
   // Git looks for that part in its own folder.
   await writeFile(join(own, 'HEAD'), `${'0'.repeat(40)}\n`);
   await run.with({ ...run.env, GIT_DIR: own }).git(['update-index', '--no-split-index', '--force-write-index']);
@@ -535,9 +552,11 @@ async function clearMarks(path: string, run: Run): Promise<Map<string, 'unchange
   for (const line of all)
     if (/^[a-zS] /.test(line)) marked.set(line.slice(2), /^s/i.test(line) ? 'left-out' : 'unchanged');
   if (!marked.size) return marked;
-  const names = [...marked.keys()].join('\0') + '\0';
+  // One in another encoding cannot be named to git: it keeps its mark, and is listed as not compared.
+  const names = [...marked.keys()].filter((name) => !name.includes('\uFFFD')).join('\0');
+  if (!names) return marked;
   for (const mark of ['--no-assume-unchanged', '--no-skip-worktree'])
-    await run.git(['-C', path, 'update-index', mark, '-z', '--stdin'], names);
+    await run.git(['-C', path, 'update-index', mark, '-z', '--stdin'], `${names}\0`);
   return marked;
 }
 
@@ -586,7 +605,8 @@ async function listFiles(run: Run, before: string, after: string): Promise<Liste
   const lines = readCounts(fields.slice(at));
   for (const file of files) {
     const counted = lines.get(file.path);
-    if ([file.path, file.from].some((name) => name?.includes('\uFFFD'))) file.missing = 'name';
+    if ([file.path, file.from].some((name) => name && (name.includes('\uFFFD') || Buffer.byteLength(name) > MAX_PATH)))
+      file.missing = 'name';
     else if (counted && file.missing !== 'repository') Object.assign(file, counted);
     else file.missing ??= 'binary';
   }
