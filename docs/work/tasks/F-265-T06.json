@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "An app stops after a while without use, or stays always on",
   "goal": "Apps opened from NERV do not stay running for days",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in apps.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
     "An app with a visible page, use inside the time or something unsaved (busy) is never stopped; a hidden tab does not keep it running (assumption in the contract); one whose last use cannot be read is left running",
@@ -19,7 +19,9 @@
     "src/apps-cli.ts",
     "src/cli.ts",
     "test/apps-idle.test.ts",
-    "src/apps-launchd.ts"
+    "src/apps-launchd.ts",
+    "src/cli-help.ts",
+    "test/fixtures/fake-mac.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -47,6 +49,10 @@
   "prs": [
     {
       "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2465,
       "note": "recorded"
     }
   ]

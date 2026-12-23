@@ -1831,7 +1831,7 @@ function readCatalog(root, config, edits, at) {
               texts.some((k) => typeof e[k] !== 'string' || !e[k].trim() || e[k].length > 2000) ||
               (field === 'results' && !['owner', 'live'].includes(e.kind)) ||
               [e.pr, e.train].some((n) => n !== undefined && !(Number.isSafeInteger(n) && n > 0)) ||
-              (e.commit !== undefined && !/^[0-9a-f]{7,40}$/.test(e.commit)) ||
+              (e.commit !== undefined && !(typeof e.commit === 'string' && /^[0-9a-f]{7,40}$/.test(e.commit))) ||
               (e.link !== undefined &&
                 (typeof e.link !== 'string' || !e.link || e.link.length > 500 || /\s/.test(e.link))),
           ))

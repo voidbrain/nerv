@@ -63,6 +63,7 @@ import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { appsApi } from './apps-api.ts';
+import { IdleWatch } from './apps-idle.ts';
 import { AppRunner } from './apps-launchd.ts';
 import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
@@ -822,11 +823,12 @@ try {
           (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
         );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
+        const apps = new AppRunner(appsPlace(home));
         try {
           server = makeServer(runtime, () => readToken(home), {
             hostNames,
             onAttack,
-            apps: appsApi(new AppRunner(appsPlace(home))),
+            apps: appsApi(apps),
             webRoot,
             ...config,
             onStop: () => close(),
@@ -949,11 +951,14 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
+        const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
           if (stopped) return;
           stopped = true;
           updates?.stop();
           clearInterval(updaterReport);
+          stopIdleWatch?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
