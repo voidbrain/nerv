@@ -6,6 +6,7 @@ import {
   flowRoutes,
   flowStages,
   flowVote,
+  replayFrame,
   sortieFlow,
   STAGES,
   stageTime,
@@ -224,4 +225,24 @@ test('F-130-T07: on the map no route runs behind a third stage', () => {
 
 test('F-130-T07: times in words', () => {
   assert.deepEqual([850, 4200, 184_000].map(stageTime), ['850 ms', '4.2 s', '3 min 4 s']);
+});
+
+test('F-130-T07: a replay lights the way stage by stage, then shows the sortie as it is', () => {
+  const ballot = { effect: 'reversible', pattern: 'blue', executor: 'eva-01', outcome: 'approval', reason: 'Low sync.' };
+  const f = flow({
+    status: 'failed',
+    detail: [action('done', 'grant'), action('rejected', 'approval', { ballot })],
+  });
+  const frame = (k: number) => replayFrame(f, k)!;
+  assert.deepEqual([frame(0).states.detect, frame(0).states.intake, frame(0).states.debrief], ['on', '', '']);
+  assert.deepEqual(lit(frame(0)), [], 'nothing is lit before it is passed, a way back included');
+  assert.deepEqual([frame(3).states.route, frame(3).states.plan], ['done', 'on']);
+  assert.deepEqual(lit(frame(3)), ['detect>intake', 'intake>route', 'route>plan']);
+  // The vote stays hidden until its stage is passed.
+  assert.equal(flowVote(frame(4), 'en', false).result, null);
+  assert.equal(flowVote(frame(5), 'en', false).result!.outcome, 'approval');
+  assert.ok(flowStages(frame(3), T0, 'en', false).every((c) => c.time === ''), 'no times while it plays');
+  // Eight stages passed: after the last one there is no frame, so the sortie itself shows.
+  assert.equal(frame(7).states.debrief, 'on');
+  assert.equal(replayFrame(f, 8), null);
 });

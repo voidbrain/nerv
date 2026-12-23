@@ -13,6 +13,7 @@ import {
   flowStages,
   flowVote,
   flowWords,
+  replayFrame,
   sortieFlow,
   type FlowDetail,
   type StageCard,
@@ -22,6 +23,9 @@ import { LiveFeed } from './live-feed.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
+
+/** How long the replay stays on each stage, as on the old page. */
+const REPLAY_MS = 450;
 
 /**
  * F-130-T07: the Sephirot: the way the sortie picked in Sorties took through the stages, from its actions
@@ -185,13 +189,20 @@ export class SortieFlow {
   private readonly now = signal(Date.now());
   private readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly w = computed(() => flowWords(this.language.lang(), this.eva()));
-  protected readonly flow = computed(
+  private readonly picked = computed(
     () => {
       const detail = this.detail();
       return detail && detail.id === this.sortie() ? sortieFlow(detail, this.feed.trace(), this.consultant()) : null;
     },
     { equal: sameValue },
   );
+  /** The stage the replay of a sortie just picked is at; null when none plays. */
+  private readonly frame = signal<number | null>(null);
+  protected readonly flow = computed(() => {
+    const flow = this.picked();
+    const k = this.frame();
+    return (flow && k !== null && replayFrame(flow, k)) || flow;
+  });
   private readonly stages = computed(() => flowStages(this.flow(), this.now(), this.language.lang(), this.eva()), {
     equal: sameValue,
   });
@@ -240,9 +251,26 @@ export class SortieFlow {
       this.feed.sorties(); // read again when the feed changes
       untracked(() => void this.read(id));
     });
+    // A sortie just picked plays its way stage by stage, once, then shows as it is; not with reduced motion.
+    const ready = computed(() => this.picked() !== null && this.sortie());
+    effect((stop) => {
+      if (!ready() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      this.frame.set(0);
+      const play = setInterval(() => {
+        const next = untracked(this.frame)! + 1;
+        const flow = untracked(this.picked);
+        if (flow && replayFrame(flow, next)) return this.frame.set(next);
+        clearInterval(play);
+        this.frame.set(null);
+      }, REPLAY_MS);
+      stop(() => {
+        clearInterval(play);
+        this.frame.set(null);
+      });
+    });
     // The running stage counts its time.
     effect((stop) => {
-      if (this.flow()?.status !== 'active') return;
+      if (this.picked()?.status !== 'active') return;
       const tick = setInterval(() => this.now.set(Date.now()), 1000);
       stop(() => clearInterval(tick));
     });

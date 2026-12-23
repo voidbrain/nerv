@@ -74,6 +74,8 @@ export interface Flow {
   forwarded: string;
   origin: string;
   actions: readonly FlowAction[];
+  /** A frame of the replay: no times, and the vote only once its stage is passed. */
+  replay?: true;
 }
 
 type Payload = Record<string, unknown>;
@@ -203,8 +205,22 @@ function declined(f: Pick<Flow, 'states' | 'forwarded' | 'actions'> & { passedAp
   );
 }
 
+/**
+ * The old page's replay (dashboard.js replayFrame): the sortie with its first `k` stages passed and the next one on;
+ * null once every stage has been shown.
+ */
+export function replayFrame(f: Flow, k: number): Flow | null {
+  const order = STAGES.filter((id) => reached(f.states[id]));
+  const phase = order[k];
+  if (!phase) return null;
+  const states = { ...f.states };
+  order.forEach((id, i) => (states[id] = i < k ? 'done' : i === k ? 'on' : ''));
+  return { ...f, status: 'active', phase, states, times: {}, replay: true };
+}
+
 /** B-112: whether the sortie went back to Misato from this stage. */
 function wentBack(f: Flow, from: Stage): boolean {
+  if (f.replay && f.states[from] !== 'done') return false;
   const later = (i: number) => i < f.actions.length - 1;
   if (from === 'eva') return f.actions.some((a, i) => later(i) && (a.status === 'done' || a.status === 'failed'));
   if (from === 'magi')
@@ -482,7 +498,7 @@ export function flowStages(f: Flow | null, now: number, language: DateLanguage, 
   };
   return STAGES.map((id, i) => {
     const state = f?.states[id] ?? '';
-    const ms = state === 'on' ? now - f!.phaseStarted : state === 'done' ? f!.times[id] : undefined;
+    const ms = f?.replay ? undefined : state === 'on' ? now - f!.phaseStarted : state === 'done' ? f!.times[id] : undefined;
     return {
       id,
       n: i + 1,
@@ -510,7 +526,7 @@ export function flowStages(f: Flow | null, now: number, language: DateLanguage, 
 /** The MAGI's seats for the latest action, then any extra seat; the outcome, pattern and reason of its ballot. */
 export function flowVote(f: Flow | null, language: DateLanguage, eva: boolean) {
   const w = WORDS[language];
-  const ballot = f?.actions.at(-1)?.ballot;
+  const ballot = f?.replay && f.states.magi !== 'done' ? undefined : f?.actions.at(-1)?.ballot;
   const verdicts = ballot?.verdicts;
   const tone = (vote: string): SeatCard['tone'] =>
     vote === 'approve' ? 'ok' : vote === 'reject' ? 'danger' : vote === 'abstain' ? 'warn' : 'neutral';
