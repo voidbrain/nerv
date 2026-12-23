@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-456-T03",
+  "parent": "B-456",
+  "title": "Owner check: a real print from Tabgha after its update",
+  "goal": "Owner check: a real print from Tabgha after its update",
+  "status": "planned",
+  "acceptance": [
+    "On Tabgha with a build that has #2049: printer.start sends the job over FTPS and the A1 starts it, or the refusal names the port and the certificate CN seen; Misato's reply matches what happened. The result is recorded here with the date"
+  ],
+  "dependsOn": [
+    "B-442-T01"
+  ],
+  "resources": [
+    "docs/work/records/**",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23: one print and a look at the reply. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ],
+  "ownerLink": "docs/work/records/B-456.md"
+}
