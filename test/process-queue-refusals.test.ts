@@ -213,3 +213,54 @@ test('B-436-T04: a refused "answers again" notice of the main base is told on th
   assert.equal(sent.length, 2, sent.join('\n'));
   assert.match(sent[1]!, /answers again/);
 });
+
+test('B-436-T04: after a late "answers again" notice, a new silence of the main base is told again', async () => {
+  const sent: string[] = [];
+  let late = false;
+  const w = new MainWatcher({
+    limitMs: MAIN_SILENCE_MS,
+    notify: (m) => {
+      sent.push(m);
+      if (late) throw LATE();
+    },
+    timeZone: () => 'Europe/Rome',
+  });
+  const main = { id: 'NERV-01', label: 'Alpha (NERV-01)' };
+  const beat = (heard: boolean, lastHeard: string, at: string) =>
+    w.beat(main, heard, `2026-03-02T${lastHeard}:00.000Z`, new Date(`2026-03-02T${at}:00.000Z`));
+  await beat(false, '11:00', '11:30');
+  late = true;
+  await assert.rejects(beat(true, '11:40', '11:40'), 'the owner has the notice, its answer came late');
+  late = false;
+  for (const at of ['11:41', '11:54', '11:56', '12:30', '13:40']) await beat(false, '11:40', at);
+  assert.equal(sent.length, 3, sent.join('\n'));
+  assert.match(sent[1]!, /answers again/);
+  assert.match(sent[2]!, /has not answered since 12:40 \(16 minutes\)/);
+  for (const at of ['13:41', '13:42']) await beat(true, at, at);
+  assert.equal(sent.length, 4, sent.join('\n'));
+  assert.match(sent[3]!, /answers again, after 121 minutes/, 'the silence of the second outage, once');
+});
+
+test('B-436-T04: a kept outcome that then fails with another error does not hold back the push fallback', async () => {
+  let fault: () => Error = REFUSED;
+  let fallbacks = 0;
+  const item = { id: 'r1', kind: 'reminder', message: 'Water the plants', sequence: 1 };
+  const t = channel({
+    approvals: async () => [],
+    inboxPage: async (sequence = 0) => ({ items: sequence < 1 ? [item] : [], next: { sequence: 1, id: 'r1' } }),
+    recordDelivery: async () => {
+      throw fault();
+    },
+    pushFallback: async () => (fallbacks++, []),
+  } as unknown as Partial<StoreApi>);
+  try {
+    await t.pass();
+    assert.deepEqual([t.sent.length, fallbacks], [1, 0], 'refused: the fallback waits');
+    fault = () => new Error('invented lasting error');
+    for (let n = 0; n < 3; n++) await t.pass();
+    assert.equal(t.sent.length, 1);
+    assert.equal(fallbacks, 3, 'the other messages are not held back');
+  } finally {
+    t.done();
+  }
+});
