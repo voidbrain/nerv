@@ -28,8 +28,8 @@ export interface ChangedFile {
   missing?: 'binary' | 'large' | 'name';
   /** What it became, when that is not only its text: a program one can run or no longer, a link or a file again. */
   turned?: 'program' | 'plain' | 'link' | 'file';
-  /** A secret value is hidden in one of its changed lines. */
-  hides?: true;
+  /** How many of its changed lines hide a secret value; absent for none, and when the job's text is too much to read. */
+  hides?: number;
   before?: number;
   after?: number;
 }
@@ -59,12 +59,12 @@ function turnedTo(before: string, after: string): ChangedFile['turned'] {
   return after === PROGRAM ? 'program' : before === PROGRAM ? 'plain' : undefined;
 }
 
-/** Whether a file's part of a diff hides a value in a changed line; a hidden one beside it was there before. */
-function hidesChange(diff: string): boolean {
+/** How many changed lines of a file's part of a diff hide a value; a hidden one beside them was there before. */
+function hiddenLines(diff: string): number {
   const lines = diff.split('\n');
   const shown = redactDiff(diff).text.split('\n');
   const first = lines.findIndex((line) => line.startsWith('@@ '));
-  return first >= 0 && lines.some((line, i) => i > first && /^[+-]/.test(line) && line !== shown[i]);
+  return first < 0 ? 0 : lines.filter((line, i) => i > first && /^[+-]/.test(line) && line !== shown[i]).length;
 }
 
 const STATES: Record<string, ChangedFile['state']> = { A: 'added', D: 'deleted', R: 'renamed' };
@@ -112,12 +112,21 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
     }
   }
   // The same files in the same order, a part each; two for one that became a link or a file. A large one has no text.
-  const text = (await git(['-c', `core.bigFileThreshold=${MAX_TEXT + 1}`, 'diff', ...same])).toString();
-  const diffs = text.split(/^(?=diff --git )/m).filter(Boolean);
+  let text: string;
+  try {
+    text = (await git(['-c', `core.bigFileThreshold=${MAX_TEXT + 1}`, 'diff', ...same])).toString();
+  } catch (error) {
+    // The list is worth more than the words about hidden values: each file still says so when it is open.
+    if ((error as NodeJS.ErrnoException).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return files;
+    throw error;
+  }
+  // Only after a line's end as Git writes it: a file's own text can have other ones.
+  const diffs = text.split(/(?<=\n)(?=diff --git )/).filter(Boolean);
+  if (diffs.length !== kinds.reduce((n, two) => n + (two ? 2 : 1), 0))
+    throw new Error("Git's list of files and its diff do not match.");
   for (const [i, file] of files.entries()) {
-    const own = diffs.splice(0, kinds[i] ? 2 : 1);
-    if (!own.length) throw new Error('Git listed a file that its diff does not have.');
-    if (own.some(hidesChange)) file.hides = true;
+    const lines = diffs.splice(0, kinds[i] ? 2 : 1).reduce((n, own) => n + hiddenLines(own), 0);
+    if (lines) file.hides = lines;
   }
   return files;
 }

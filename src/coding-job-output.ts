@@ -94,6 +94,7 @@ const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
 const KEY_BEGIN = new RegExp(
   String.raw`${KEY_LINE}(?!\\*["'` + '`' + String.raw`)/\]](?!${GAP},${GAP}${QUOTE}(?:[A-Za-z0-9+/=]{16}|Proc-Type)))`,
 );
+const KEY_FIRST = new RegExp(KEY_LINE);
 const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
 /** A first line up to where the text says which of the two it is. */
 const KEY_UNDECIDED = new RegExp(
@@ -184,60 +185,108 @@ const KEY_BODY =
 /** A full line of one, whose key may have started before the text; a hash (hex) has no capitals beside small letters. */
 const KEY_FULL = /^\s*["'`]?(?=[a-z0-9+/]{0,75}[A-Z])(?=[A-Z0-9+/]{0,75}[a-z])[A-Za-z0-9+/]{60,76}(?:\\n)?["'`]?,?\s*$/;
 
-/** A line between a key's first and last one, with what a comment, a list or a joined string puts around it. */
-const KEY_MARKED =
-  /^[\s"'`*#+>|]*(?:[A-Za-z0-9+/]{16,}={0,2}|[A-Za-z0-9+/]+={1,2}|=[A-Za-z0-9+/]{4}|(?:Proc-Type|DEK-Info):.*)(?:\\+[nr])*["'`]?[\s+,;\\]*$/;
+/** What a comment, a list or a string puts before a key's line, between two lines in one, and after a line. */
+const KEY_LEAD = /^(?:[\s"'`*#>|;([{+-]|\/[/*]|[bru]["'])+/;
+const KEY_SPLIT = /(?:\\{1,8}[nrt]|<br ?\/?>|[\s,])+/;
+const KEY_TAIL = /^(?:\\[nr]?|["'`)\]}>;+*/-])*$/;
 /** Between a key's first line and its body: an empty line, or a header ("Version: …"). */
 const KEY_ABOVE = /^\W*(?:[A-Za-z][A-Za-z-]*: .*)?$/;
 /** The last line of a key, after a line of its body: as long as what is left of it. */
 const KEY_REST = /^[\s"'`*#+>|]*[A-Za-z0-9+/]+(?:\\+[nr])*["'`]?[\s+,;\\]*$/;
-/** A key's lines in one string; and a run that long is no code, whatever stands around it. */
-const KEY_STRING = /^(?=.*[A-Za-z0-9+/]{16})(?:\\+[nr]|[A-Za-z0-9+/=:,\s-])*["'`]?[\s+,;\\]*$/;
-const KEY_RUN = /(?:\\{1,8}[nr]|[A-Za-z0-9+/]){40,}={0,2}/g;
+/** A run too long for a word, whatever stands around it; a key's lines in one string are one run. */
+const KEY_RUN = /(?:\\{1,8}[nr]|<br ?\/?>|[A-Za-z0-9+/]){40,}={0,2}/g;
+/** Small letters, capitals and digits: a line of a key has all three, a path or a name of a program seldom. */
+const mixed = (text: string): boolean => /[a-z]/.test(text) && /[A-Z]/.test(text) && /\d/.test(text);
 
-/**
- * What to hide of the text between a key's markers. Only what looks like a key: the markers can stand in a comment, and
- * a job must not hide its code with them.
- */
-function keySpans(text: string, from: number, to: number): [number, number][] {
-  const spans: [number, number][] = [];
-  let body = false;
-  for (let at = from; at < to;) {
-    const end = Math.min(endOfLine(text, at), to);
-    const line = text.slice(at, end);
-    const rest = body && KEY_REST.test(line);
-    body = KEY_MARKED.test(line) || KEY_STRING.test(line);
-    if (body || rest) spans.push([at, end]);
-    else for (const m of line.matchAll(KEY_RUN)) spans.push([at + m.index, at + m.index + m[0].length]);
-    at = end + 1;
+const isLong = (text: string): boolean => text.length >= 40 && mixed(text);
+
+/** What a line is made of when it holds nothing but a key's lines; `short`: it ends with a key's last line. */
+function keyLine(line: string): { long: boolean; short: boolean; mixed: boolean } | undefined {
+  const found = { long: false, short: false, mixed: false };
+  for (const token of line.split(KEY_SPLIT)) {
+    if (!/[A-Za-z0-9]/.test(token)) continue;
+    const bare = token.replace(KEY_LEAD, '');
+    const [body] = /^=?[A-Za-z0-9+/]+={0,2}/.exec(bare) ?? [''];
+    // After the last line only a checksum ("=AbCd").
+    if (!body || !KEY_TAIL.test(bare.slice(body.length)) || (found.short && !body.startsWith('='))) return undefined;
+    if (body.length < 16) found.short = true;
+    else {
+      found.long = true;
+      found.mixed ||= mixed(body);
+    }
   }
-  return spans;
+  return found.long || found.short ? found : undefined;
+}
+
+/** Whether nothing but what can be a key stands between its two lines, each on its own: a short one has no digit. */
+function onlyKey(between: string): boolean {
+  const [first, ...lines] = between.split('\n');
+  return (
+    !first!.trim() &&
+    /[a-z]/.test(between) &&
+    /[A-Z]/.test(between) &&
+    lines.every((line) => !/[A-Za-z0-9]/.test(line) || keyLine(line))
+  );
 }
 
 /**
- * Where the secrets of a part of a file are, in order and apart. A key with no last line ends where its lines stop
- * looking like one. A job writes this text, so nothing here may take long for a long one.
+ * What to hide after a private key's first line, up to `to`, or with no last line (`open`) up to where the lines stop
+ * reading like a key. Only what reads like one: the markers can stand in a comment, and a job must not hide its code
+ * with them. A word of 16 letters and more is hidden only beside a line of a key, or alone between the two
+ * markers: there a real key counts for more than a word, and the owner sees how many lines are hidden.
  */
+function keySpans(text: string, from: number, to: number, open: boolean): [number, number][] {
+  const spans: [number, number][] = [];
+  let run: [number, number][] = [];
+  const alone = !open && onlyKey(text.slice(from, to));
+  let isKey = alone;
+  let before: 'long' | 'short' | undefined;
+  /** What stood before a run in the line above: the key's last line has the same before it. */
+  let lead: string | undefined;
+  const flush = () => {
+    if (isKey) spans.push(...run);
+    run = [];
+    isKey = alone;
+    before = undefined;
+  };
+  for (let at = from; at < to;) {
+    const end = Math.min(endOfLine(text, at), to);
+    const line = text.slice(at, end);
+    const key = keyLine(line);
+    if (key && (key.long || before === 'long' || (before && /^\W*=/.test(line)))) {
+      run.push([at, end]);
+      isKey ||= key.mixed;
+      before = key.short ? 'short' : 'long';
+      lead = undefined;
+    } else {
+      flush();
+      const runs = [...line.matchAll(KEY_RUN)].filter((m) => m[0].split(KEY_SPLIT).some(isLong));
+      const after = lead !== undefined && line.startsWith(lead) ? line.slice(lead.length) : '';
+      const [rest] = /^[A-Za-z0-9+/]+={0,2}/.exec(after) ?? [''];
+      const last = rest && KEY_TAIL.test(after.slice(rest.length).trim());
+      if (open && at > from && !runs.length && !last && !KEY_ABOVE.test(line)) break;
+      for (const m of runs) spans.push([at + m.index, at + m.index + m[0].length]);
+      if (last && !runs.length) spans.push([at + lead!.length, at + lead!.length + rest.length]);
+      lead = runs.length ? line.slice(0, runs[0]!.index) : undefined;
+    }
+    at = end + 1;
+  }
+  flush();
+  return spans;
+}
+
+/** Where the secrets of a part of a file are, in order and apart. A job writes this text: a long one may take no time. */
 function secretSpans(text: string): [from: number, to: number][] {
   const spans: [number, number][] = [];
   let ends = true;
   for (let at = 0; ;) {
-    const begin = KEY_BEGIN.exec(text.slice(at));
+    const begin = KEY_FIRST.exec(text.slice(at));
     if (!begin) break;
     const from = at + begin.index + begin[0].length;
     const end = ends && KEY_END.exec(text.slice(from));
     if (!end) ends = false;
-    at = end ? from + end.index : endOfLine(text, from);
-    let body = false;
-    while (!end && at < text.length) {
-      const to = endOfLine(text, at + 1);
-      const line = text.slice(at + 1, to);
-      const rest = body && KEY_REST.test(line);
-      body = KEY_MARKED.test(line);
-      if (!body && !rest && !KEY_ABOVE.test(line)) break;
-      at = to;
-    }
-    spans.push(...keySpans(text, from, at));
+    at = end ? from + end.index : from;
+    spans.push(...keySpans(text, from, end ? at : text.length, !end));
   }
   let at = 0;
   let run: [number, number][] = [];
