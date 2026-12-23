@@ -1,0 +1,180 @@
+// F-268-T07 (owner 2026-12-23, "OK but i can override"): at 90% of a subscription's five-hour window its queues start
+// nothing new; "Go on anyway" lifts it until the window renews, only from the owner's page or phone session. Invented
+// readings in a throwaway store; no provider is asked.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import type { AllowanceBucket, AllowanceSnapshot } from '../src/usage-allowance.ts';
+import { subscriptionOf, windowUse } from '../src/window-hold.ts';
+import { ownerSession } from './fixtures/owner-session.ts';
+
+const HOUR = 3_600_000;
+const NOW = Date.parse('2030-01-08T09:00:00.000Z');
+const iso = (ms: number) => new Date(ms).toISOString();
+const session = (usedPercent: number, resetsAt: string | null): AllowanceBucket => ({
+  bucket: 'five_hour',
+  usedPercent,
+  windowMinutes: 300,
+  resetsAt,
+});
+const reading = (buckets: AllowanceBucket[], observedAt = iso(NOW), provider = 'claude'): AllowanceSnapshot => ({
+  provider,
+  observedAt,
+  buckets,
+});
+
+describe('F-268-T07 the rule', () => {
+  const until = iso(NOW + 3 * HOUR);
+
+  it('holds from 90% of the five-hour window until it renews', () => {
+    assert.deepEqual(windowUse('claude', [reading([session(90, until)])], NOW), { state: 'held', percent: 90, until });
+    assert.deepEqual(windowUse('claude', [reading([session(89.9, until)])], NOW), { state: 'free' });
+    assert.deepEqual(windowUse('claude', [reading([session(97, until)])], NOW + 3 * HOUR), { state: 'free' });
+  });
+
+  it('a reading with no reset holds for the length of its window', () => {
+    const held = windowUse('claude', [reading([session(95, null)])], NOW);
+    assert.deepEqual(held, { state: 'held', percent: 95, until: iso(NOW + 5 * HOUR) });
+  });
+
+  it('counts the five-hour window only, and only this provider’s', () => {
+    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: iso(NOW + 48 * HOUR) };
+    assert.deepEqual(windowUse('codex', [reading([week], iso(NOW), 'codex')], NOW), { state: 'free' });
+    assert.deepEqual(windowUse('codex', [reading([session(95, until)])], NOW), { state: 'unread' });
+  });
+
+  it('no reading, or one over a day old, is unread', () => {
+    assert.deepEqual(windowUse('claude', [], NOW), { state: 'unread' });
+    const old = reading([session(95, iso(NOW - 24 * HOUR))], iso(NOW - 25 * HOUR));
+    assert.deepEqual(windowUse('claude', [old], NOW), { state: 'unread' });
+  });
+
+  it('an API-key job, a local model and an agent with no reading are on no such window', () => {
+    assert.deepEqual(['claude', 'codex', 'claude-sdk', 'opencode-local', 'antigravity'].map(subscriptionOf), [
+      'claude',
+      'codex',
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
+describe('F-268-T07 Go on anyway', () => {
+  const token = 'w'.repeat(32);
+  let dir: string;
+  let store: Store;
+  let kept: string | undefined;
+  const at = Date.now();
+  const until = iso(at + 3 * HOUR);
+  const read = (percent: number) =>
+    writeFileSync(
+      join(dir, 'allowances', 'a'.repeat(64) + '.json'),
+      JSON.stringify({ version: 1, ...reading([session(percent, until)], iso(at)) }),
+    );
+  beforeEach(() => {
+    kept = process.env.NERV_WORK_USAGE_STORE;
+    dir = mkdtempSync(join(tmpdir(), 'nerv-window-'));
+    mkdirSync(join(dir, 'allowances'));
+    process.env.NERV_WORK_USAGE_STORE = dir;
+    store = new Store(':memory:');
+  });
+  afterEach(() => {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+    if (kept === undefined) delete process.env.NERV_WORK_USAGE_STORE;
+    else process.env.NERV_WORK_USAGE_STORE = kept;
+  });
+  const rows = () =>
+    (
+      store.db
+        .prepare(
+          'SELECT x.args, a.decision, a.source FROM actions x JOIN approvals a ON a.action_id = x.id ORDER BY x.rowid',
+        )
+        .all() as { args: string; decision: string; source: string }[]
+    ).map((r) => ({ ...r, args: JSON.parse(r.args) as unknown }));
+
+  it('is written in the Ledger, holds until the window renews, is said once and can be taken back', () => {
+    read(93);
+    store.saveQueueGoOn({ provider: 'claude', on: true }, 'phone');
+    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), true);
+    assert.equal(store.queues().grants.goesOn('codex', new Date(at)), false);
+    assert.equal(store.queues().grants.goesOn('claude', new Date(until)), false, 'the next window has its own 90%');
+    store.saveQueueGoOn({ provider: 'claude', on: false }, 'page');
+    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), false);
+    assert.deepEqual(rows(), [
+      { args: { provider: 'claude', until }, decision: 'approve', source: 'owner-setting:phone' },
+      { args: { provider: 'claude', until: null }, decision: 'approve', source: 'owner-setting:page' },
+    ]);
+    const told = store.inboxPage(0, 20).items.map((i) => i.message);
+    assert.equal(told.length, 2);
+    assert.match(told[1]!, /Claude.*until/);
+  });
+
+  it('a window under 90% has nothing to lift', () => {
+    read(50);
+    assert.throws(() => store.saveQueueGoOn({ provider: 'claude', on: true }, 'page'), /not at 90%/);
+    assert.deepEqual(rows(), []);
+  });
+
+  it('chat, a model, an MCP call, another base, the CLI and the API cannot make or approve it', () => {
+    read(93);
+    const args = { provider: 'claude', until };
+    for (const action of [
+      { tool: 'queue.go_on', args },
+      { tool: ' Queue.Go_On ', args },
+      { tool: 'kaji.run', args: { base: 'NERV-02', tool: 'queue.go_on', args } },
+    ]) {
+      const sortie = store.ledger.openSortie('misato', 'an invented request', 'trusted');
+      assert.throws(() => store.runAction(sortie, { ...action, stage: 'production' }), /page or the phone|no tool/);
+    }
+    const sortie = store.ledger.openSortie('owner', 'an invented request', 'trusted');
+    const { approvalId } = store.ledger.propose(sortie, { tool: 'queue.go_on', args, stage: 'production' });
+    for (const source of ['telegram', 'peer:NERV-01', 'api', 'cli', 'grant:invented'])
+      assert.throws(() => store.decide(approvalId!, 'approve', source), /page or the phone/);
+    assert.equal(store.queues().grants.goesOn('claude', new Date(at)), false);
+  });
+
+  it('the route takes a page session, never the admin token, and the queues move at once', async () => {
+    read(93);
+    const saved: boolean[] = [];
+    Object.assign(store, { queuesSaved: async (changed: boolean) => void saved.push(changed) });
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const send = async (bearer: string, body: unknown) =>
+      (
+        await fetch(origin + '/api/queues/window', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      ).status;
+    try {
+      const page = await ownerSession(origin, token);
+      assert.equal(await send(token, { provider: 'claude', on: true }), 403);
+      for (const bad of [
+        { provider: 'claude' },
+        { provider: 'other', on: true },
+        { provider: 'claude', on: true, until },
+      ])
+        assert.equal(await send(page, bad), 400, JSON.stringify(bad));
+      assert.deepEqual(rows(), []);
+      assert.equal(await send(page, { provider: 'claude', on: true }), 200);
+      assert.equal(rows()[0]!.source, 'owner-setting:page');
+      assert.deepEqual(saved, [false]);
+      read(40);
+      assert.equal(await send(page, { provider: 'claude', on: true }), 409);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+    }
+  });
+});
