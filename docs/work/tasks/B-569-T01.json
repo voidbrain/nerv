@@ -4,10 +4,11 @@
   "parent": "B-569",
   "title": "A lane made in the last minute of the day ends the next day",
   "goal": "A lane made in the last minute of the day ends the next day",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test, committed failing first with a fixed clock: a lane without --until made at 23:59:00 or 23:59:30 ends at 23:59 the next day; one made at 23:58:30 or at 00:00 ends at 23:59 the same day",
-    "The lane tests give their lanes an end an hour away, so they pass at any time of day"
+    "The lane tests give their lanes an end an hour away, so they pass at any time of day",
+    "2026-12-23, closed (closing sweep): #2478 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -21,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -29,7 +39,7 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left",
+    "estimate": "0 remaining",
     "basis": "Implemented 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-23",
     "agentHours": 0
@@ -39,6 +49,10 @@
     {
       "pr": 2478,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

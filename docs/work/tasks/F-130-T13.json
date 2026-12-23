@@ -8,7 +8,9 @@
   "acceptance": [
     "/dashboard/ redirects to the workspace view and nerv open opens it; the old worker is replaced by one that unregisters itself, so installed apps move",
     "Old dashboard files, their tests and docs mentions are removed (no dead code); every section's join test passes",
-    "The simple view (F-130-T16) is kept and still links to the full dashboard; only the old web/public/dashboard page is retired"
+    "The simple view (F-130-T16) is kept and still links to the full dashboard; only the old web/public/dashboard page is retired",
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated.\" This step never starts before that word is recorded on F-130-T36, even if every other step is closed; the links to the old page stay visible until then",
+    "2026-12-23: also moved with the page: the Mac companion's dashboard link (NativeApproval.dashboardURL in native/NervMenuBar/Sources/NervMenuBar/Approvals.swift opens /dashboard/), nerv launch and nerv open dashboard (src/cli.ts, src/cli-commands.ts), the README and the guides, and the links in the Dashboard's and Workshop's header"
   ],
   "dependsOn": [
     "F-130-T02",
@@ -24,12 +26,20 @@
     "F-130-T12",
     "F-130-T16",
     "F-130-T17",
-    "F-130-T19"
+    "F-130-T19",
+    "F-130-T31",
+    "F-130-T32",
+    "F-130-T33",
+    "F-130-T34",
+    "F-130-T36"
   ],
   "resources": [
     "web/public/dashboard/**",
     "src/server.ts",
     "src/cli.ts",
+    "src/cli-commands.ts",
+    "native/NervMenuBar/**",
+    "README.md",
     "test/**",
     "docs/**",
     "docs/work/records/F-130.md",

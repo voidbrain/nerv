@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 6 | 34 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 6 | 54 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -17531,6 +17531,728 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-11 |
 | Verification | Pending |
 | Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+## Closed 2026-12-23
+
+### B-510
+
+**The train panel says 'Merge merge expected': the label and the value both say merge**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | bx-train-panel's Merge fact (label rvTpMerge 'Merge' / 'Merge') is followed by the River's expectedMerge value, which is worded rvTrainExpected 'merge expected {time}' / 'merge previsto {time}', so the panel reads 'Merge merge expected today 13:30' on the River and, since F-191-T04 (#2288), on the Timeline calendar too (review of #2288). |
+| **Reproduce** | Open a landing train's panel on the River or the Timeline calendar: the expected merge line reads 'Merge merge expected today 13:30'. |
+| **Check** | The panel's expected merge line says merge once, in Italian and English, on the River and the Timeline; the River's train head keeps its own wording; a failing browser test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-510-T01. 2026-12-22: B-510-T01 reworked in #2327. Its first version removed the words everywhere, so the River's train head read "started 21:59 · today 22:29" (browser-extended-1 failed on it), against the Check. Now only the panel drops them (`riverTrain`'s `panel`), and the head's expectation is main's again.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-513
+
+**River band words: a carried batch reads "skipped in" / "saltato in", and Italian "portato in" for carried to**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | web/src/i18n.ts rvBandFrom is "skipped in" (en) / "saltato in" (it) where the band means carried from; rvBandTo (it) is "portato in" where it means "portato a". Found by the F-238-T03 agent, 2026-12-21. |
+| **Reproduce** | Open the River with a batch carried from an earlier batch: its band says skipped in. |
+| **Check** | The carried words read carried from / portato da and carried to / portato a. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-513-T01. Records PR #2303. 2026-12-22: B-513-T01 implemented in #2329 (failing test first, then the words). Two River browser tests still expected the old tick words and failed in CI; their tick expectations follow the new requirement, their card expectations stay.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-521
+
+**The task panel says a feature matches its approved mock once any owner-check step is closed, even a decision that never compared the build**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-21 by the F-181 closing sweep: src/feature-mock.ts readFeatureMock sets accepted to any closed or verified owner-check step of the feature, so for F-181 it answers matches: true through F-181-T36 (the owner's pick of which milestones show, 2026-12-14) and F-181-T04 (layout choice), while no owner step has compared the built River with mock2-1440.png. The rule (docs/backlog/feature-plans.md, Approved mocks, Final owner acceptance) wants the last owner step after the UI steps; F-181-T58 is that step and is planned. |
+| **Reproduce** | node -e on this checkout: readFeatureMock([{id:'nerv',localPath:'.'}],'nerv','F-181') returns accepted F-181-T36 and matches true; the task panel of a River step shows the mock as matched. |
+| **Check** | Only the feature's final acceptance step (an owner-check with ownerKind procedure that names the mock picture, or a field the rule defines) makes the panel say it matches; a closed decision owner-check does not; test/feature-mock.test.ts has the F-181 shape (a closed decision step, an open final step) failing first; the panel still reads 'Does not match the mock yet' for F-181 until F-181-T58 closes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-21: opened; first step B-521-T01. Recorded in [#2343](https://github.com/voidbrain/nerv/pull/2343) (F-181 closing sweep).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### B-525
+
+**The Consultant picker lists its Off option last, after every model**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Since #2331 (F-130-T25, 2026-12-22) the Models panel's Consultant picker shows Off after every model group. NERV passes Off first (consultantOptions, web/src/models-panel.ts), but 🧱 Bricks' bx-combobox puts options without a group after the grouped ones; NERV's former combobox put them first. A current model missing from the catalogue has no group either, so it drops to the end in all four pickers. |
+| **Reproduce** | Open the Models panel and focus the Consultant picker: Off is the last option, below the cloud models. |
+| **Check** | Off is the first option of the Consultant picker in every sort (as listed, A to Z, strongest), in English and Italian. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-525-T01. 2026-12-22: B-525-T01 implemented on job branch (queue/q2-b173): failing browser test first, then Off in a first group of its own (groups keep the order given). Browser test runs in CI only; not run locally. 2026-12-22, review of #2370 (CHANGES at ab304266): the browser test left the shared sort on A-Z, so the next list opened scrolled and its contrast check could not decide; that last click is gone. The test now checks every sort in Italian too (first option Spento). On macOS the whole browser test passes, and without the change in web/src/models-panel.ts both checks fail, each on its own.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-531
+
+**Two root activations started together can both be refused: port in use**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | On Linux two root-migration applies that reserve the runtime port at the same moment can both fail with 'The configured runtime port is in use' while nothing holds it: neither runs. Nothing is changed; a new apply works. In CI it fails test/root-migration.test.ts 'concurrent root activation processes…' now and then on unrelated PRs. |
+| **Reproduce** | test/root-migration.test.ts, 'two activations that reserve the port at the same moment are never both refused': a preload stretches the listen window; without the fix both processes exit 2. |
+| **Check** | Of two activations started together one completes, on every OS; the CI test no longer fails for this. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-531-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-536
+
+**A Reject after NERV stops between an approval and its run runs the action**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Review of #2335 (2026-12-22). An approval is recorded first and its action runs right after. If NERV stops in between, the grant stays unused for 60 seconds. In that time any later answer to the same card runs the action, a Reject too: decideCore (src/store-sorties.ts) looks at the recorded approval and the unused grant, not at the new answer. It holds for every tool with an executor, not only the queue cards. |
+| **Reproduce** | On a throwaway database: make a card, record its approval through the ledger alone (the stop), open the store again, then reject the card within 60 seconds. The action runs. |
+| **Check** | Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-536-T01. 2026-12-22, what a restart does with an approval that was recorded and not run (decided from the code): - NERV runs nothing by itself. It cannot tell how old the owner's intent is, and the grant's 60 seconds are there to end it. A push a queue grant approved is an exception and keeps its own path (Store.resumeGrantPushes, re-checked first). - The owner's repeated Approve within the 60 seconds runs it, once: the grant is single-use. After that it is refused as expired. - An outside (MCP) tool's call is made by the resumed chat request, within the same 60 seconds (F-123); it is the other exception. - A Reject withdraws it, for an outside tool too: the grant is revoked and the card reads reject, so no later answer runs it. - The owner is not told yet that it did not run: B-536-T02. 2026-12-22 (B-536-T02, the plan, written with the failing tests in test/unrun-approval.test.ts): - Correction: only a proposal's request (Instrumentality, Marduk) closes as done after such a stop; the owner's own request already closes as failed. Nobody is told in either case. - Texts, English: "You approved “<request>”, but NERV stopped before running it: nothing happened. Ask again if you still want it." For a queue card the last sentence is "The queue asks again with a new card."; for a batch's start card, "Save the number of queues to ask again." - Texts, Italian: "Hai approvato “<richiesta>”, ma NERV si è fermato prima di eseguirlo: non è successo nulla. Chiedilo di nuovo se serve ancora." For a queue card: "La coda chiede di nuovo con una nuova carta."; for a batch's start card: "Salva il numero di code per chiedere di nuovo." - Left: a start-up step in the nervous process, after Store.resumeGrantPushes and before the first tick (Store.closeUnrunApprovals). For each open request with an approved action that never ran, it revokes the grant, records action.failed with the text, ends the request as failed (a chat request gets the text as its reply; one with another card still waiting stays open, and the action reads as not run when it resumes), ends the queue's grant and sends one inbox message. Later taps read the same text (Store.decide, decisionText). - It changes the decision above: once a start has withdrawn the approval, no late Approve runs the action, not even within the 60 seconds, since the owner is told it did not run. - A base that starts many times in a row says it once: the grant's revocation and the message are written together, and a revoked grant is not read again. - Not covered: a card made for another base stays with its worker job. 2026-12-22 (B-536-T02, review of 2867e9ba, CHANGES; failing tests first): - Only the main base takes an approval back. A base that lost the role while it was stopped cannot know whether the new main ran the action, so it says and changes nothing, and its requests stay open. It is done on the first tick with the role (Store.tick), at start or whenever the role is gained; after a takeover the new main tells it, once. - Without the role a chat request with such an action waits instead of resuming (Store.claimResume). - A resumed request leaves a card made for another base to its worker job, as the start does. - A Reject of a taken back package card still ends the package request, once, and the card then reads reject. - A lane whose card was taken back may ask for its card again (Lanes.releaseCard). - Known limit: a main base that tells it and stops before its state is copied to the standby is followed by a new main that tells it again. 2026-12-22 (B-536-T02, second review, approved at cb2ebfe3 with this change asked): a take-back that fails, for example on a busy database, is tried again after 30 seconds and holds back no other. Until it succeeds its request stays open, so the owner is always told before it closes. Known limit (review of a396c834): after a late take-back (a retry, or the main role gained later) a proposal with other decided cards can stay open until the next card expires or NERV restarts. The owner is still told. 2026-12-23 (#2446, after its CI run): the B-026 test in test/ledger.test.ts expected a proposal whose approved action never ran to close as done. This step changes that on purpose: it stays open until the owner is told, then ends as failed. The test now says so, and a refused proposal left open still closes as done. 2026-12-23 (#2446, after CI on 41b27820): the first tick created the `lanes` table on every new base, because the look for approvals that did not run opened the lanes although it had no lane's card. It opens them now only for such a card (test/startup-tables.test.ts, B-444-T11, failed before and passes).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-542
+
+**A gate call that times out is told to the planner as malformed, though the action may have run**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | src/runtime-planning.ts turns every error of the gate call except REFUSED_BEFORE_GATE into 'The gate refused this action as malformed', a 5000 ms RPC timeout ('outcome may be unknown') included. The action can have run: the planner, told it was refused, may do it a second time (a duplicate reminder), and the owner reads a wrong reason. Found 2026-12-22 reading a failed Windows check of #2400. |
+| **Reproduce** | In the F-026 reserved-action budget test (test/watch-runtime.test.ts), stop the nervous process (SIGSTOP) for 5.3 s at its first actions.act: step 1 is 'invalid … malformed' and 'Budget fixture 0' is in the reminders. Stopped at actions.preview instead, step 1 is 'invalid' and nothing ran: that is the CI failure. |
+| **Check** | A gate call with an unknown outcome is recorded as such (or its recorded action is read back), never as malformed, and the planner does not repeat it; an error before the action was sent says so; failing test first with a stalled nervous process, en and it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-542-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-548
+
+**A card's menu loses a key pressed as Suggest runner's answer arrives: Escape leaves it open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | When a card's menu opens, NERV asks which runner to suggest. When the answer came, `settleSuggestion` (web/src/work-graph.ts) closed the menu and opened it again on the next draw, so that the longer item could not run past the screen's edge. A key pressed in that moment was lost: Escape closed the menu and the redraw opened it again, and an arrow's move went back to the first item. Seen as a failed browser job on #2415, a PR that does not touch the menu. |
+| **Reproduce** | Open a card's ⋯ menu and press Escape just as the Suggest runner line changes from loading to its answer: the menu stays open. `test/workshop-card-menu.browser.mjs` presses the key at exactly that moment. |
+| **Check** | The browser test fails without the fix and passes with it, in English and Italian: Escape closes the menu for good, and an arrow's move stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; B-548-T01 implemented: the menu stays open and only its item changes. 🧱 Bricks places an open menu again when its items change since bricks:B-063-T01, in the version NERV uses, so the redraw was no longer needed. Not a fault of the test alone: a person pressing Escape at that moment hits it too. Searched first: B-313 and F-185-T28 do not cover it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-552
+
+**An approved action for another base can run a second time when its result cannot be recorded**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | decide() (src/store-sorties.ts) runs a worker-bound card's action inside the same transaction as the approval. When recording the result fails, the approval and its used grant roll back, but an effect outside the database (a sent mail, a started print) stays: the card reads as open again and a second Approve runs the action again. The path without a card (a worker's action its ballot grants, runAction with a worker) has the same shape. The owner is told only 'Internal error.', on this base and through kaji.run, and may ask again for something that already happened. Found by reading in the review of B-542-T03, 2026-12-22; older than that change. Reproduced the same day by test/worker-approval-once.test.ts. |
+| **Reproduce** | On a real Store: a worker-bound approval whose executor has an outside effect and whose result the ledger refuses; approve it, then approve it again. |
+| **Check** | The outside effect happens once, and the owner reads that it may have happened and to check before asking again. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-552-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-553
+
+**A coding job's git logs are lost with its run, so its merged worktree is never freed**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Since B-452-T03 a run's commits are taken into the repository without the worktree's HEAD log and without a commit entry in the branch's log. The worktree sweep reads both: a landed job looks active and without commits of its own, so its folder stays for good. |
+| **Reproduce** | Run test/job-worktree-sweep.test.ts on main before the fix: the landed job's worktree is kept. |
+| **Check** | A landed, clean and idle job worktree goes with the sweep; a dirty, used, interrupted, never committed or still open one stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-553-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-556
+
+**config.json refuses every coding repository on a Windows base**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | readConfig in src/config.ts accepts a codingRepos localPath only when it starts with "/", so a Windows path such as C:\\repos\\alpha is refused with "Invalid codingRepos", though it is absolute. A Windows base can have no coding repository, and so no landing or queue work on one either. Coding jobs run on macOS and Linux only today (B-390-T01), so nothing in use is broken; it matters when a Windows base should code. The tests that write codingRepos skip on Windows (test/feature-mock.test.ts names the reason; test/lander-notices.test.ts does with B-538-T02), so CI does not show it. |
+| **Reproduce** | On Windows, write codingRepos with an absolute localPath to config.json and start NERV, or run test/lander-notices.test.ts there without its skip (windows-1 of run 51151687269). |
+| **Check** | On Windows, readConfig takes an absolute Windows path and still refuses a relative one; the tests skipped only for this reason run there. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: found in the CI of #2443. Low priority until a Windows base should code; coding jobs themselves do not run on Windows yet. 2026-12-22: B-556-T01 built: `isRepoPath` in src/config.ts takes an absolute path of the base's own platform. A claude-sdk job had no Windows refusal of its own, as the other agents have (a path such as `/repos/alpha` passed before and could reach it), so it says "coding jobs run on macOS and Linux bases, not Windows" now, before a worktree is made. Four tests skipped only for the path run on Windows again; test/lanes.test.ts stays skipped, since a lane starts coding jobs. Not run on Windows here: its CI is the check. 2026-12-22, review (APPROVE at 5c1df807, two should-fix): a lane whose job is refused on Windows stops with that reason instead of "its cap is reached", in English and Italian; the other agents have the same `refusal`, so a refused job leaves no worktree or branch there. Failing tests first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-558
+
+**A store in memory leaves an empty photo folder in the temporary folder**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | `PhotoStore` (src/photos.ts) made a `nerv-photos-*` folder in the temporary folder each time a store opened in memory, with or without a photo, and nothing removed it. On 2026-12-22 the owner's Mac held about 126,000 of them: almost no space, but every scan of that folder is slow. Only tests open a store in memory; the service keeps its photos in NERV's home. |
+| **Reproduce** | Run a test that opens `new Store(':memory:')` and count `nerv-photos-*` in the temporary folder before and after. |
+| **Check** | `test/photos.test.ts`, "B-558": a store in memory makes no folder until its first photo, then one for all of them; reading and removing a photo still work. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-22: opened; first step B-558-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-569
+
+**A lane made between 23:59 and midnight is refused: it would end before it starts**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | `createLane` (src/store.ts) ends a lane without `--until` at 23:59 of the day. From 23:59 to midnight that is already past, so every new lane is refused with "The lane would end before it starts". CI hits it too: test/lanes.test.ts makes its lanes on the real clock, and failed around 00:00 UTC in the tests-4 job of #2462 and in a local run. |
+| **Reproduce** | `nerv lane propose` without `--until` at 23:59:30, or test/lanes.test.ts, "B-569", with a fixed clock. |
+| **Check** | The same test: made at 23:59:30, the lane ends at 23:59 the next day; made earlier, the same day. The other lane tests give their lanes an end an hour away. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; B-569-T01 implemented. An end the owner gives with `--until` that is already past is still refused.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-571
+
+**NERV does not notice that its pinned Bricks build is gone**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23, 01:35: main pinned the 🧱 Bricks next build next-054ae9a, and Bricks deleted it when its eleventh newer build came (bricks:B-114). From then on npm ci failed with a 404 on every machine without the file in its cache: the Windows jobs of three PRs within two minutes. check:bricks-pin kept passing: it reads only the age of the pin. |
+| **Reproduce** | Pin a next build whose release does not exist and run npm run check:bricks-pin: it passes. |
+| **Check** | npm run check:bricks-pin fails and names the build when GitHub says that the pinned file is gone; without a network it says that it could not look, and passes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-571-T01. 2026-12-23: the coordinator session put the release back at about 01:50 from a cached file whose sha512 equals the lock file's. Tried on the way: the newest build then, next-74555fb, passes typecheck and build, but the River's lines changed with bricks#632, so workshop-river-default-lines and workshop-river-lines fail without the page's part, which is on feat/river-lines-pin (F-238-T11). So the pin moves with that branch, not in a PR of its own. The published 0.40.0 is older than what F-238-T04 uses.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-572
+
+**A consultant test fails when another test's client calls the port its fake model was given**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/consultant.test.ts, "Misato is told the reply language outright", failed once on GitHub (#2473, tests-4, job 158192485476) with "Cannot read properties of undefined (reading '0')": its fake model got a JSON request without `messages`. The log does not say which request it was. The most likely one is a heartbeat of another test: files that run beside this one take bases down on purpose and keep sending `POST /kaji/heartbeat` to a port that is closed by then, and the system can give that port to the fake. |
+| **Reproduce** | Not reproduced by itself: 6 of 6 runs passed. `test/consultant.test.ts`, "B-572", sends such a request to the fake; before the fix the fake crashed on it. |
+| **Check** | The same test: a stranger's request gets 404 and one line that names it, and the test goes on; a request of the test's own that is no chat fails it by name. If a consultant test fails again this way, the log says what was asked. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; B-572-T01 implemented. What was checked: - NERV sends its model nothing else in this test. The other calls with a JSON body and no `messages` are `/api/show`, for a coding job or the page with the model list, and `/api/generate`, the warm-up, which reads `/api/ps` first; the fake would have failed on that with another error. There is no embedding call in src/. - #2473 is not the cause: its change to src/config.ts is about removing the lock of a config.json save, and changes no model call. - With every failed local request of 129 other test files listed (names in b, c and d, kaji and model), 85 were `POST /kaji/heartbeat` to a closed port, most from common-settings and the coordinator tests. On GitHub the coordinator test that partitions bases was running in the same shard when this one failed. Other tests have a fake model of the same kind and can fail the same way; they are left as they are until one does.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-574
+
+**When another NERV process holds the database, NERV does not say what to do, and a failed open keeps the file open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23, review of #2467 (both older than it): when the switch to WAL fails, the Store throws without closing its file, although the comment for B-126 a few lines above says that it must (Windows then cannot remove or reopen the file). And the owner reads only 'database is locked', in the terminal and when the service does not start: not what holds it, nor what to do |
+| **Reproduce** | In a scratch home, hold a write lock on nerv.sqlite from one process for more than 5 seconds and run nerv list: it prints only 'database is locked' |
+| **Check** | The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-574-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-577
+
+**A coding job that printed a lot cannot be opened: its output does not fit in one answer**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | Opening a coding job whose kept output is near its limit fails with 'Response exceeds IPC bound; pagination required': the dashboard gets a 400 and shows no output, as long as the service knows the job. NERV keeps up to 65,536 characters of a job, and one answer between its processes holds 65,536 bytes. Accents, line breaks, colour codes and quotes take more bytes than characters, so it starts well below the limit. Found on 2026-12-23 in the review of F-216-T06; on main since F-090-T10 |
+| **Reproduce** | Run a coding job that prints more than 64 KB, then open it on /coding; test/job-output-parts.test.ts does so through the real processes |
+| **Check** | test/job-output-parts.test.ts: all that is kept arrives, in order, in parts, and then the end |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-577-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-578
+
+**Dependabot alerts 8, 11 and 12: domutils in the tests' packages**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-23: three open Dependabot alerts (one high, two medium) for domutils up to 4.0.2, fixed in 4.1.0. Only development packages use it: linkedom (the tests' page) and beasties in Angular's build. Dependabot cannot lift it, because htmlparser2 10.1.0, which linkedom 0.18.15 (the latest) needs, asks for ^3.2.2 |
+| **Reproduce** | npm ls domutils on main: 4.0.2 at the top and 3.2.2 under linkedom's htmlparser2 |
+| **Check** | npm ls domutils shows no version under 4.1.0, npm audit names no domutils, and the tests that use linkedom pass |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-578-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-579
+
+**Tests: after 08:00 UTC the daily digest can add a third message to the F-026 worker outbox test**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/worker-outbox.test.ts (F-026: proactive remote progress/results) counts two messages and can find three. Seen on 2026-12-22 at 21:20 UTC on windows-2 of #2367, which changes nothing near it. The test ends its quiet hours, and with them the daily digest is due at 08:00 UTC: after that hour the next tick of the scheduler (every 250 ms) sends a digest of the two notices. A slow machine leaves time for that tick between the two notices and the count. It can fail on any PR |
+| **Reproduce** | Run the test at a clock after 08:00 UTC and wait for one tick of the scheduler before the count: 3 instead of 2, every time |
+| **Check** | The test runs at a fixed 21:11 UTC, always waits for a tick, and finds two messages. No expected number changes |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-579-T01. 2026-12-23, B-579-T01: test committed failing first (3 instead of 2, every run). The file and the processes its bases start run at 21:11 UTC, and the test waits for one scheduler tick before it counts. - The product is right: a digest missed earlier in the day is sent at the next tick (F-249-T02), and it is a message in the inbox. Only the set-up changes: info notices are sent at once there, so no digest is due. - Not proven for the run on #2367: its log does not show the third message. - Sister tests: 13 test files that count messages or use quiet hours ran at 21:11 and 06:11 UTC with a forced tick before each read of the inbox. Only this test failed, and only at 21:11, so no other test changes. - Not the cause of the failure in train #2254: that was a time limit in test/watch-runtime.test.ts (B-503).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-580
+
+**The checks chosen for a change never name the start-up tables test**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: its steps are closed, their PRs merged on green CI.
+
+| | |
+|---|---|
+| **Issue** | test/startup-tables.test.ts is in no test group of .harness.json, so a change limited to src/model-usage.ts, whose tables the Store opens at start, does not run it, and the plan names no group for the start of the nervous process |
+| **Reproduce** | Plan the checks for src/model-usage.ts: the selected tests leave out test/startup-tables.test.ts |
+| **Check** | test/verification-policy.test.mjs: a change of src/model-usage.ts, src/store.ts or src/nervous-process.ts selects test/startup-tables.test.ts, and src/lanes.ts and src/store-sorties.ts still ask for the full suite |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: its steps are closed, their PRs merged on green CI. 2026-12-23: opened; first step B-580-T01. 2026-12-23: found on #2446 (B-536-T02), whose first version made the nervous process create the `lanes` table after start; CI caught it because the plan was full. The `startup` group is this project's only, not the template's: the groups in `.harness.json` name NERV's files. Every module that `src/nervous-process.ts` reaches and that creates tables is unmapped or a risk path, so it asks for the full suite, except `src/model-usage.ts`, which asked only for the usage tests. `src/lanes.ts` and `src/store-sorties.ts` fit no existing group, and mapping them would shrink their checks from the full suite to a few tests, so they stay unmapped.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
 
 </details>
 
