@@ -23,6 +23,7 @@ node tools/work-usage.mjs phase --job=JOB_UUID --activity=review
 node tools/work-usage.mjs pause --job=JOB_UUID --from=2026-01-01T10:00:00Z --to=2026-01-01T13:00:00Z
 node tools/work-usage.mjs import --job=JOB_UUID --file=/private/path/usage-metadata.json
 node tools/work-usage.mjs finish --job=JOB_UUID --coverage=partial --outcome=done
+node tools/work-usage.mjs report --summary
 node tools/work-usage.mjs report --repository=project-harness --item=F-048
 node tools/work-usage.mjs report --repository=project-harness --item=F-048 --task=F-048-T02
 ```
