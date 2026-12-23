@@ -59,7 +59,7 @@ import { PixelMark } from './pixel-mark.ts';
               <nerv-pixel-mark key="magi" />
               {{ s.n }} · <span lang="he" dir="rtl" aria-hidden="true">{{ s.hebrew }}</span> {{ s.sephirah }} ·
               <b>{{ tree().system }}</b> <span class="time">{{ s.time }}</span>
-              <span lang="ja" aria-hidden="true">· 提訴</span> · <span class="tool">{{ s.note }}</span>
+              &ngsp;<span lang="ja" aria-hidden="true">· 提訴</span> · <span class="tool">{{ s.note }}</span>
             </div>
             <div class="seats" role="list" [attr.aria-label]="votes()">
               @for (v of tree().seats; track v.seat) {

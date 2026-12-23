@@ -38,7 +38,7 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['panel count', '#p-sorties > .hdr .sub', 'nerv-sorties-panel .so-meta', PART],
   ['page header', 'header.top', '.dash-head', [...BOX, 'border-left', 'box-shadow']],
   ['name', '.brand-block', '.dash-brand', [...PART, 'font-weight']],
-  ['live line', '.banner.shadow', '.eva-live', [...BOX, 'font-size']],
+  ['live line', 'aside.banner', '.eva-live', [...BOX, 'font-size']],
   ['title', '.brand h1', '.dash-title b', [...TEXT, 'font-weight']],
   ['title in Japanese', '.brand h1 .k', '.dash-title [lang=ja]', [...TEXT, 'font-weight']],
   ['line under the title', '.brand .tag', '.dash-title small', TEXT],
@@ -226,6 +226,7 @@ test(
           await evaluate(`document.querySelector('.so-row').click()`);
           await until(`!!document.querySelector('.sd-votes li') && document.body.textContent.includes('承認')`, 10000);
           scripts.push(await evaluate(SCRIPTS));
+          await evaluate(`document.querySelector('.so-row').click()`);
           assert.deepEqual(
             scripts.map((s) => s.found),
             oldScripts,
@@ -271,7 +272,7 @@ test(
             await evaluate(`(() => {
               const top = (e) => Math.round(e.getBoundingClientRect().top);
               const mode = document.querySelector('nerv-settings-panel [data-field=mode]');
-              const usage = document.querySelector('.glance-tile[data-tile=usage] .bx-stat-detail');
+              const usage = document.querySelector('.glance-tile[data-tile=budget] .bx-stat-detail');
               const update = document.querySelector('nerv-health-panel [data-row=update] dd');
               const wide = Object.assign(document.createElement('select'), { innerHTML: '<option>Apply after notice</option>' });
               mode.after(wide);
@@ -346,7 +347,11 @@ test(
           '.dash-head select',
         ])
           assert.equal((await styles(sel, ['font-size']))?.['font-size'], '16px', sel);
-        assert.equal(await evaluate('document.documentElement.scrollWidth'), 390, 'no wider than the phone');
+        assert.equal(
+          await evaluate('document.documentElement.scrollWidth <= innerWidth'),
+          true,
+          'no wider than the phone',
+        );
         assert.equal(
           await evaluate(
             `[...document.querySelectorAll('.dash-brand, .dash-title b')].every((e) => e.getBoundingClientRect().height < 45)`,

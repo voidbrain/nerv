@@ -50,14 +50,54 @@
   & main > nerv-update-prompt:not(:has(.open)) {
     margin-bottom: -8px;
   }
-  & .dash-head :is(label, .feed, nav a) {
+  /* The old LIVE line over the header: the connection, the links and the language, which the old header did not have. */
+  & > .eva-live {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    font-size: 11px;
+  }
+  & .eva-live nav {
+    flex-wrap: wrap;
+    margin: 0 0 0 auto;
+  }
+  & :is(.dash-head, .eva-live) :is(label, .feed, nav a) {
     font-size: 10px;
   }
-  & .dash-head label {
+  & :is(.dash-head, .eva-live) label {
+    color: var(--muted);
     text-transform: uppercase;
   }
-  & .dash-head nav a {
+  & .eva-live nav a {
     color: var(--text);
+  }
+  & .dash-title {
+    flex: 1 1 0;
+    min-width: min-content;
+    margin: 0;
+    line-height: 1.4;
+  }
+  & .dash-title b {
+    display: block;
+    color: var(--title);
+    font-size: 17px;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+  }
+  & .dash-title [lang='ja'] {
+    color: var(--kanji);
+  }
+  & .dash-title small {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 10px;
+    letter-spacing: 0.12em;
   }
   & .dash-brand {
     display: flex;
@@ -70,7 +110,11 @@
     font-weight: 900;
     letter-spacing: 0.16em;
   }
-  & .dash-brand span {
+  & a.dash-brand span {
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  & .dash-brand > span:last-child {
     padding: 1px 5px;
     background: var(--brand-fg);
     color: var(--brand-bg);
@@ -79,7 +123,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }
-  & .dash-head select {
+  & :is(.dash-head, .eva-live) select {
     padding: 4px 8px;
     background: var(--bg);
     font-size: 11px;
@@ -98,8 +142,16 @@
     color: var(--accent);
   }
   & .clock {
+    display: block;
     font-size: 11px;
     line-height: 1.2;
+    text-align: right;
+  }
+  & .clock .chrome-btn {
+    margin: -5px 0 -5px 4px;
+  }
+  & .clock > span {
+    display: block;
   }
   & .clock b {
     color: var(--title);
@@ -311,7 +363,6 @@
     overflow-wrap: anywhere;
   }
   & .so-pattern {
-    margin-left: 0.6em;
     padding: 1px 6px;
     border-radius: 1px;
     font-size: 9px;
@@ -458,7 +509,7 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 
 /* B-405-T02: the old page's columns: two up to 1200 px with the middle one on top, one up to 720 px. */
 .dash.eva-old {
-  & > :is(.dash-head, main) {
+  & > :is(.eva-live, .dash-head, main) {
     width: 100%;
     max-width: 1720px;
     margin-inline: auto;
@@ -553,7 +604,7 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
 
 @media (max-width: 850px), (pointer: coarse) {
   .dash.eva-old .nerv-panel :is(.so-search, select, input:not([type='checkbox'], [type='radio'])),
-  .dash.eva-old .dash-head select {
+  .dash.eva-old :is(.dash-head, .eva-live) select {
     font-size: var(--control-font);
   }
 }
@@ -564,12 +615,15 @@ html:has(.dash.eva-old)::-webkit-scrollbar-thumb,
   .dash.eva-old .dash-brand {
     font-size: 15px;
   }
+  .dash.eva-old .dash-title b {
+    font-size: 13px;
+  }
 }
 
 /* The CRT's brightness dips darken the page itself, not the scanlines over it (the old .wrap); none in light mode, where
    they would take small text under its contrast, and none under reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .dash[data-crt='dark'] > :is(.dash-head, main) {
+  .dash[data-crt='dark'] > :is(.eva-live, .dash-head, main) {
     animation: nerv-crt-flicker 31s steps(1, end) infinite;
   }
 }

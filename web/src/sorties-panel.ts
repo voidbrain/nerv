@@ -64,8 +64,7 @@ import { Panel } from './ui.ts';
               @if (eva()) {
                 <span class="so-title">{{ s.id }} · {{ s.title }}</span>
                 <span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
-                <span class="so-sub">{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {
-                  <span class="so-pattern" role="img" [attr.data-pattern]="p" [title]="'Pattern ' + p" [attr.aria-label]="'Pattern ' + p">{{ p[0]?.toUpperCase() }}</span>}</span>
+                <span class="so-sub">{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {&ngsp;<span class="so-pattern" role="img" [attr.data-pattern]="p" [title]="'Pattern ' + p" [attr.aria-label]="'Pattern ' + p">{{ p[0]?.toUpperCase() }}</span>}</span>
                 @if (s.why) {
                   <span class="so-why">{{ s.why }}</span>
                 }

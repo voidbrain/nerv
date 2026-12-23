@@ -139,11 +139,29 @@ function wideScreen() {
     '[attr.data-crt]': "theme.crt() && theme.choice().theme === 'eva' ? theme.mode() : null",
   },
   template: `
+    @if (evaOld()) {
+      <!-- The old page's LIVE line, over its header: what the old header did not have stands here, so it keeps one line. -->
+      <div class="eva-live">
+        <p class="feed" role="status">{{ feedLabel() }}</p>
+        <ng-container [ngTemplateOutlet]="links" />
+        <nerv-language-control />
+      </div>
+    }
     <header class="dash-head">
-      <a class="dash-brand" routerLink="/"
-        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
-      >
-      <p class="feed" role="status">{{ feedLabel() }}</p>
+      @if (evaOld()) {
+        <a class="dash-brand" routerLink="/"
+          ><span><span lang="ja" aria-hidden="true">特務機関</span>NERV</span> <span>AGENCY</span></a
+        >
+        <p class="dash-title" lang="en">
+          <b>TACTICAL COMMAND <span lang="ja" aria-hidden="true">// 中央作戦司令部</span></b>
+          <small>SEELE SCROLLS ENFORCED // CENTRAL DOGMA LEDGER · LILITH MEMORY</small>
+        </p>
+      } @else {
+        <a class="dash-brand" routerLink="/"
+          >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+        >
+        <p class="feed" role="status">{{ feedLabel() }}</p>
+      }
       @if (workshop && session.token()) {
         <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
         <p class="feed ws-status">
@@ -171,31 +189,36 @@ function wideScreen() {
           </button>
         </p>
       }
-      @if (session.token()) {
-        <nerv-usage-rings />
-        <nerv-running-agents />
+      @if (!evaOld()) {
+        <ng-container [ngTemplateOutlet]="links" />
       }
-      @if (!workshop) {
-        <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
-        <nerv-base-switcher />
-      }
-      <nav [attr.aria-label]="t().dashViews">
-        @if (workshop || coding || gauntlet) {
-          <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+      <ng-template #links>
+        @if (session.token()) {
+          <nerv-usage-rings />
+          <nerv-running-agents />
         }
         @if (!workshop) {
-          <!-- Owner 2026-12-14: "Workshop link yes". -->
-          <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
+          <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
+          <nerv-base-switcher />
         }
-        @if (!coding) {
-          <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
-        }
-        @if (!gauntlet) {
-          <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
-        }
-        <a routerLink="/">{{ t().simpleView }}</a>
-        <a href="/dashboard/">{{ t().oldDashboard }}</a>
-      </nav>
+        <nav [attr.aria-label]="t().dashViews">
+          @if (workshop || coding || gauntlet) {
+            <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+          }
+          @if (!workshop) {
+            <!-- Owner 2026-12-14: "Workshop link yes". -->
+            <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
+          }
+          @if (!coding) {
+            <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
+          }
+          @if (!gauntlet) {
+            <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
+          }
+          <a routerLink="/">{{ t().simpleView }}</a>
+          <a href="/dashboard/">{{ t().oldDashboard }}</a>
+        </nav>
+      </ng-template>
       <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
            colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
       @if (workshop) {
@@ -208,7 +231,9 @@ function wideScreen() {
         </div>
       }
       <ng-template #display>
-        <nerv-language-control />
+        @if (!evaOld()) {
+          <nerv-language-control />
+        }
         <label
           >{{ t().themeLabel }}
           <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">

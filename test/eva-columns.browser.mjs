@@ -16,7 +16,7 @@ import { browser } from './fixtures/browser.mjs';
 
 /** The old page's parts, column by column, by the id each has on the new page (it has them in the same words). */
 const LEFT = ['needs', 'sorties', 'next'];
-const MIDDLE = ['detail', 'comms'];
+const MIDDLE = ['flow', 'detail', 'comms'];
 const RIGHT = ['away', 'health', 'settings', 'usage', 'bases', 'pilots', 'tools', 'skills', 'lilith'];
 
 const ids = `[...document.querySelectorAll('.board > .col')].map((c) => [...c.querySelectorAll('nerv-panel[id]')].map((p) => p.id))`;
@@ -106,7 +106,11 @@ test('B-405-T02: under EVA the full dashboard has the old page’s columns', { t
       for (const [i, [w, h]] of WIDTHS.entries()) {
         await size(/** @type {number} */ (w), /** @type {number} */ (h));
         assert.deepEqual(await evaluate(boxes('.board > .col')), old[i], `columns at ${w} px`);
-        assert.equal(await evaluate('document.documentElement.scrollWidth'), w, `no wider than ${w} px`);
+        assert.equal(
+          await evaluate('document.documentElement.scrollWidth <= innerWidth'),
+          true,
+          `no wider than ${w} px`,
+        );
       }
 
       // Wide: the page stands still, each column scrolls, and the keyboard reaches it by name.
