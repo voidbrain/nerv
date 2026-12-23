@@ -50,6 +50,9 @@ const PAIRS = /** @type {[string, string, string, string[]][]} */ ([
   ['small button, chosen', '.btn.sm[data-f].on', '.so-btn[aria-pressed=true]', PART],
   ['search field', '#sortie-q', '.so-search', PART],
   ['sortie', '#sortie-list .card', '.so-row', BOX],
+  ['sortie title', '#sortie-list .row > .b', '.so-title', [...TEXT, 'font-weight']],
+  ['sortie reason', '#sortie-list .whyline', '.so-why', [...TEXT, 'opacity']],
+  ['sortie pattern', '#sortie-list .row.small .badge', '.so-pattern', PART],
   ['sortie badge', '#sortie-list .row > .badge', '.so-state', [...PART.filter((p) => p !== 'border'), 'font-weight']],
   [
     'approval card, blue',
@@ -108,6 +111,9 @@ const WORDS = `(async () => {
     asked: all('.nd-asked').map((t) => /^asked \\d+ s ago$/.test(t)),
     keys: all('.nd-keys kbd').filter((k, i) => getComputedStyle(document.querySelectorAll('.nd-keys kbd')[i]).borderStyle === 'solid'),
     quietRow: document.querySelector('[data-field=quietFrom]').closest('.hour').contains(document.querySelector('[data-field=quietUntil]')) ? document.querySelector('[data-field=quietFrom]').closest('.hour').previousElementSibling.textContent.trim() : 'two rows',
+    row: [...document.querySelectorAll('.so-row')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim().replace(/\\d\\d:\\d\\d/, 'TIME').replace(/S-[0-9A-F]{4}/, 'S-ID')),
+    find: document.querySelector('.so-search').placeholder.endsWith(' ( / )'),
+    updates: [...document.querySelectorAll('nerv-settings-panel form :is(h3, .grid > span)')].filter((e) => e.textContent.trim() === 'Updates' && getComputedStyle(e).display !== 'none').length,
     plan: all('.sd-votes li').map((t) => t.split(':')[0]).slice(0, 2),
   };
 })()`;
@@ -206,9 +212,37 @@ test(
               asked: [true, true],
               keys: ['a', 'r', '/'],
               quietRow: 'Quiet hours',
+              row: [
+                'S-ID · Neutral errand NEEDS YOU TIME · 1 action G Waits for you to approve reminders.add: Sync Ratio 60% below 80%.',
+                'S-ID · Neutral facts NEEDS YOU TIME · 1 action B Waits for you to approve memory.remember: Casper (intent) verdict unavailable; the owner decides.',
+              ],
+              find: true,
+              updates: 1,
               plan: ['MELCHIOR', 'BALTHASAR'],
             },
             `${mode}: the old page's words`,
+          );
+          // Side by side as on the old page, and nothing cut off that the old page shows whole.
+          assert.deepEqual(
+            await evaluate(`(() => {
+              const top = (e) => Math.round(e.getBoundingClientRect().top);
+              const mode = document.querySelector('nerv-settings-panel [data-field=mode]');
+              const usage = document.querySelector('.glance-tile[data-tile=usage] .bx-stat-detail');
+              const update = document.querySelector('nerv-health-panel [data-row=update] dd');
+              const wide = Object.assign(document.createElement('select'), { innerHTML: '<option>Apply after notice</option>' });
+              mode.after(wide);
+              wide.style.cssText = 'position:absolute;width:auto';
+              const need = wide.getBoundingClientRect().width;
+              wide.remove();
+              return {
+                asked: [...document.querySelectorAll('.nd-asked')].map((e) => top(e) === top(e.nextElementSibling)),
+                mode: mode.getBoundingClientRect().width >= need,
+                usage: usage.getBoundingClientRect().height < 20,
+                update: !update.querySelector('button') || update.querySelector('button').getBoundingClientRect().left > update.querySelector('span').getBoundingClientRect().right,
+              };
+            })()`),
+            { asked: [true, true], mode: true, usage: true, update: true },
+            `${mode}: the old page's lines`,
           );
           const tones = ['--ok', '--danger', '--warn'];
           assert.deepEqual(
@@ -273,8 +307,8 @@ test(
         });
         const simple = await evaluate(WORDS);
         assert.deepEqual(
-          [simple.seats, simple.toolFirst, simple.quietRow, simple.plan],
-          [['RULES', 'PROTECT'], [false, false], 'two rows', ['RULES', 'PROTECT']],
+          [simple.seats, simple.toolFirst, simple.quietRow, simple.plan, simple.find, simple.updates],
+          [['RULES', 'PROTECT'], [false, false], 'two rows', ['RULES', 'PROTECT'], false, 2],
           'Simple keeps its words',
         );
         assert.deepEqual(
