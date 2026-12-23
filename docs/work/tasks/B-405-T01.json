@@ -4,14 +4,18 @@
   "parent": "B-405",
   "title": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
   "goal": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
-  "status": "planned",
+  "status": "ready",
   "acceptance": [
     "A browser test, committed failing first, compares the computed styles (border-radius, font-size, font-family, line-height, padding, border) of matching parts in the old and the new dashboard under Eva, orange, dark and light, and they match; screenshots of both side by side at 1440 px match for the owner; Simple is unchanged (its tests unchanged and passing).",
     "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt: test/eva-old-look.browser.mjs and the EVA rules in web/src/dashboard/shell.ts, web/src/ui.ts and web/src/styles.css; the 🧱 Bricks eva.css spacing sits on Bricks branch fix/b-405-eva-old-look, no PR. Bricks first. The record came from branch fix/b-405-eva-old-look (PR #1765, closed, branch kept)."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "web/src/dashboard/shell.ts",
+    "web/src/ui.ts",
+    "web/src/styles.css",
+    "web/src/crt-overlay.ts",
+    "test/eva-old-look.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
