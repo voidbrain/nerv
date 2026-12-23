@@ -8,12 +8,13 @@
   "acceptance": [
     "Failing tests first: no stored level is Normal; the level and its approval are written in one transaction and in the Ledger, with who, when and the maximum approved; every refused source of the decision page has a test",
     "It uses the approval of F-268-T03 for the kind of session and the audit, no second mechanism. The save carries the level the page saw and is refused if that has changed (tested with two pages)",
-    "A level without a valid approval (a restored copy, a changed row) counts as Normal, or Low if it was Low; a row that cannot be read counts as Low; each is said once",
+    "A row changed without an approval counts as the lower of that row and the last approved level; with none approved, as Normal, or Low if it is Low; a row that cannot be read counts as Low; each is said once",
     "Nothing follows the level yet: this step changes no behaviour of queues or jobs",
-    "A test shows that the code that decides about cards does not read the level: the same action asks the same card at all four levels"
+    "A test shows that the code that decides about cards does not read the level: the same action asks the same card at all four levels",
+    "The server refuses to save a level that is not built yet, whatever the page sends (tested without the page). A stored one counts as Normal, and needs a new Save once it is built"
   ],
   "dependsOn": [
-    "F-273-T03",
+    "F-273-T02",
     "F-268-T03",
     "F-268-T04",
     "B-479-T01"

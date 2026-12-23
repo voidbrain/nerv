@@ -12,7 +12,9 @@
     "English and Italian, 1440 and 390 px. Security review"
   ],
   "dependsOn": [
-    "F-273-T05"
+    "F-273-T05",
+    "F-273-T03",
+    "F-273-T18"
   ],
   "resources": [
     "src/usage-level.ts",

@@ -1,8 +1,8 @@
 # Four levels for how much NERV may use (F-273)
 
-Status: the levels and their limits are **decided** by the owner (chat, 2026-12-23 and 24). The consent and money rules are
-**proposed**: the first security review (F-273-T02, 2026-12-24) asked for changes, which are in here; it reads them again.
-Three questions to the owner are open. No code before.
+Status: the levels and their limits are **decided** by the owner (chat, 2026-12-23 and 24). The **first part** has passed its
+security review (F-273-T02, 2026-12-24) and may be built. The **later part** is **proposed**: it has its own review first
+(F-273-T18). Three questions to the owner are open; none of them holds the first part. Nothing is built.
 
 ## The levels
 
@@ -29,10 +29,11 @@ pauses or asks on High too, and no session gets paid API use from a level.
 | Part | What | Hours |
 |---|---|---|
 | First | Low and Normal, the most queues at once, the switch. Every queue keeps its own agent. **No paid use beyond today's:** a queue the owner saved on the API agent works as now on Normal and waits on Low. Local models are not yet chosen by a level | 16.5 |
-| Later | The allowed list and moves, High, the new money rules, Ridiculous, a level for one queue or job | 20 |
+| Later | Its security review, the allowed list and moves, High, the new money rules, Ridiculous, a level for one queue or job | 21 |
 
-Before the review the whole was 26.5 hours. It is now 36.5, and 0.5 of the owner's. The switch shows High and Ridiculous as
-not available until they are built.
+Before the review the whole was 26.5 hours. It is now 37.5, and 0.5 of the owner's. The switch shows High and Ridiculous as
+not available until they are built. **The server refuses to save a level that is not built yet, whatever the page sends.** A
+stored one counts as Normal, and needs a new Save once it is built.
 
 ## At every level
 
@@ -60,19 +61,24 @@ models of chat are **not** in it: they keep their own spend window (F-140-T03).
    amount, 20 at most.
 3. **Reserved before it is sent.** Before each paid request NERV reserves the most it can cost, its input and its largest
    possible answer, in one transaction with the total, for all processes. What does not fit is not sent. When the answer is
-   counted, the rest is given back. A cut-off or uncounted answer costs the most it could.
+   counted, the rest is given back. A cut-off or uncounted answer costs the most it could. A request that uses something the
+   price table does not cover (a paid tool, a faster service) is not sent.
 4. **Only through NERV's proxy,** and only to a model with a known price. No price, no count or a spending record that cannot
    be read: no paid use.
 5. **The clock.** If the Mac's clock runs backwards, or differs from the provider's by more than 10 minutes, Ridiculous ends and
-   paid use stops until the owner says go on.
-6. **A restored database** may have lost spending: no paid use for 24 hours after it.
+   paid use stops until the owner says go on. It is compared before the first paid request after each start or sleep, and with
+   the latest time NERV has stored.
+6. **A restored database** may have lost spending: no paid use for 24 hours after it. How a restored copy is
+   recognised is found first, with a record outside the database; if it cannot be told, no paid use for 24 hours.
 7. **One paying base.** The owner names one NERV base that may use paid API; the others never do, so nothing must be agreed
    between bases that cannot reach each other. If that base is away, there is no paid use. Another base becomes the paying
-   one only by the owner's choice on it, and starts paying after 24 hours.
+   one only by the owner's choice on it, and starts paying after 24 hours. The choice is tied to that Mac, not only to the
+   base's name: a copied home does not pay.
 8. **A second guard outside NERV:** the owner sets a spending limit at each provider (F-273-T17).
 
 Today's proxy checks the budget only before each request, so requests sent together pass it: in the review six at once with a
-1 dollar budget counted 6.24. That fault is fixed on its own; F-273-T09 builds on the fix.
+1 dollar budget counted 6.24. That fault is fixed on its own (B-603); F-273-T09 builds on the fix. High's paid use stays off
+until the stops of rules 5 to 7 are built (F-273-T16).
 
 **Past 90% of a subscription** NERV first checks that extra paid use is turned off there. If it is on, or cannot be read, the
 90% holds and one card asks.
@@ -85,9 +91,10 @@ Saving a level is the owner's approval of what the table says for it, up to its 
   message, a model's tool call, MCP, a job, another base, the admin token.
 - **How:** the level, its approval and its Ledger entry are written together. The page sends the level it saw, and the save is
   refused if that has changed. Going up asks for one confirmation that shows what is approved, and sends one message to the
-  phone. Going down works at once.
-- **What approves nothing:** a restored copy, a changed row, an old page. A level without a valid approval counts as Normal,
-  or Low if it was Low. A level that cannot be read counts as Low.
+  phone. For Ridiculous it says that this goes above the owner's own daily setting. Going down works at once.
+- **What approves nothing:** a restored copy, a changed row, an old page. A row changed without an approval counts as the
+  lower of that row and the last approved level; with none approved, as Normal, or Low if it is Low. A level that cannot be
+  read counts as Low.
 - **Running jobs** are never stopped by a lower level; it applies to the next job.
 
 ### The rules it changes
@@ -105,8 +112,8 @@ PR names the agent that did the work.
 
 - It is set for one job, or until 24 hours are over. The end is stored as a time when it is set; a restart, a sleep or setting
   it again does not give more money, and only the owner can set it again.
-- **After the end** no new paid request is sent, except by jobs already running, up to what was reserved for them. Sessions
-  pause at their next step if they are over 90%.
+- **At the end** only requests already sent are finished. A paid job stops there, its work saved on its branch. Sessions over
+  90% pause at their next step.
 - **The level before** returns only if its approval is still valid; otherwise Normal.
 - At 90% a session writes its note and goes on. If the subscription stops it at 100%, it stays stopped with its note. A queue's
   job that is cut off is started again by another agent only after NERV has seen the first one end.
@@ -132,7 +139,7 @@ stay global: one job on Ridiculous spends from the same 20 dollars.
    whose trial is done and whose sandbox is at least as strict as the agent they replace.
 2. May one queue or job have a higher level than the global one? **Recommended:** yes, with its own Save, inside the global
    number of queues, money and list.
-3. Does a raise to Ridiculous also need a tap in Telegram? **Recommended:** yes. Asked on 2026-12-24, not decided.
+3. Does a raise to Ridiculous also need a tap in Telegram? **Recommended:** yes. Asked on 2026-12-24, not decided. Needed before F-273-T10.
 
 ## For the builder
 
