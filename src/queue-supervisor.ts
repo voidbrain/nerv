@@ -505,6 +505,7 @@ const STUCK_CAUSE: Record<RunFailure['cause'], QueueCause> = {
   timeout: 'run-stopped',
   'test-first': 'run-stopped',
   'fix-missing': 'run-stopped',
+  'sandbox-check': 'run-stopped',
   'use-limit': 'run-stopped',
   'day-credit': 'credit',
   'git-settings': 'git-settings',
@@ -2270,7 +2271,7 @@ export class QueueSupervisor {
       if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
     }
     if (agyCrash && resetAt) cause = 'quota';
-    return describeFailure(cause, job.runner, resetAt);
+    return describeFailure(cause, job.runner, resetAt, job.reason ?? '');
   }
 
   private cause(job: QueueJob): RunFailure['cause'] {

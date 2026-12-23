@@ -476,7 +476,20 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 - **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the
   conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). What B-493-T07 must settle about them is in
   that step.
-- **`npm ci --offline` cannot work in an agy job**: `~/.npm` is denied, reads included (B-493-T07 settles it).
+- **Where "always allow" is saved.** agy in a terminal saves such a rule in its own settings, which a job replaces; the
+  Antigravity app and agy's remote control save it in the file they share, which a job does not (read 2026-12-23 in agy
+  1.6.3 and from the two files; the question itself was not seen). A shared rule stops the next agy job: the job and the
+  queue name it, with the line that moves it into agy's own settings (`tools/agy-shared-rules.mjs`, `--undo` to go back).
+- **An agy job's packages come from NERV** (B-493-T07, `src/agy-packages.ts`): `~/.npm` is denied, reads included, so
+  before agy runs NERV itself runs `npm ci --offline --ignore-scripts` when the worktree has no `node_modules`. npm runs
+  outside a sandbox there, so it gets `package.json`, `package-lock.json` and `.npmrc` as they landed, in a new folder
+  beside the worktree, without the owner's npm settings; only `node_modules` moves into the worktree. A branch that
+  changed one of the three files, a repository with npm workspaces and a package missing from npm's cache fail the job
+  with a setup error. So a job that got a new package (F-228) cannot go on with agy: another runner takes it. The job
+  rules tell agy that it installs nothing, and never to ask to leave its sandbox.
+- **In a queue** a failed self-check has a cause of its own, `sandbox-check` (`src/queue-health.ts`): the queue is Stuck
+  at once with one message, the step goes back to Ready and nothing is retried, except after an agy that updated itself,
+  which is tried once more.
 
 ## A job that needs a package (F-228)
 

@@ -120,6 +120,14 @@ export interface CodingJobAgentOutput {
   unsettledUsd?: number;
 }
 
+/** What a runner's `prepare` gets: the job's folders, and the landed commit its branch leaves the default branch at. */
+export interface JobPreparation {
+  repoPath: string;
+  worktreePath: string;
+  start: string | undefined;
+  signal: AbortSignal;
+}
+
 export type CodingJobAgentRunner = ((
   worktreePath: string,
   prompt: string,
@@ -133,6 +141,8 @@ export type CodingJobAgentRunner = ((
   refusal?: () => string | undefined;
   /** F-268-T05: that refusal is the day's API credit. */
   outOfDayCredit?: () => boolean;
+  /** B-493-T07: what NERV does in the worktree before the agent starts; a failure ends the job without it. */
+  prepare?: (job: JobPreparation) => Promise<void>;
 };
 
 /** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
@@ -1879,6 +1889,7 @@ export async function runCodingJobInWorktree(
     try {
       // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
       if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
+      await runner.prepare?.({ repoPath, worktreePath, start, signal: controller.signal });
       task = await stepTask(repoPath, start, request.stepId);
       prompt = await withStepProcedures(request.prompt, repoPath, start, agentsMd, task);
     } catch (e) {

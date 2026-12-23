@@ -13,6 +13,7 @@ import {
   openLentFolder,
   type JobMark,
 } from './agy-leftovers.ts';
+import { installAgyPackages } from './agy-packages.ts';
 import type { AgySandbox } from './agy-program.ts';
 import {
   agyChanged,
@@ -37,7 +38,7 @@ import { claudeLimit, codexLimitMessage, limitResetOf } from './agent-limits.ts'
 import { opencodeStart } from './opencode-sandbox.ts';
 import { gitCommandEnv, toolDirs } from './tool-path.ts';
 import { toolsOfJob } from './job-tools.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import { AGY_JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
 import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent, tiedToJob, type JobTie, type LeftByStop } from './process-tree.ts';
@@ -162,7 +163,12 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
     // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
     // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    const args = [
+      '-p',
+      `${AGY_JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
+      '--output-format',
+      'stream-json',
+    ];
     const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
     args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
@@ -916,6 +922,8 @@ export function createAgentRunner(
       },
     );
   };
+  if (kind === 'antigravity')
+    run.prepare = (job) => installAgyPackages(job, (options.env ?? process.env).HOME || homedir());
   // B-556: asked before the job's worktree is made, so a refused job leaves none.
   run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);
   return run;

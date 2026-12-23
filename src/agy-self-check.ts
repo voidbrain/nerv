@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
@@ -295,6 +296,9 @@ async function agyList(input: AgySelfCheckInput, command: string, cwd = input.wo
   return (JSON.parse(out) as { command: { data: unknown } }).command.data;
 }
 
+/** What moves the rules agy shares with the Antigravity app into agy's own settings, which a job replaces. */
+const MOVE_RULES = join(import.meta.dirname, '..', 'tools', 'agy-shared-rules.mjs');
+
 const some = (names: string[]) =>
   `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
 
@@ -304,6 +308,7 @@ const some = (names: string[]) =>
  */
 async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void> {
   const rules = { allow: [] as string[], ask: [] as string[], deny: [] as string[] };
+  const shared: string[] = [];
   try {
     const { permissions } = (await agyList(input, '/permissions', cwd)) as { permissions: Record<string, unknown>[] };
     for (const { scope, ...lists } of permissions) {
@@ -312,6 +317,7 @@ async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void>
         const known = rules[kind as keyof typeof rules] as string[] | undefined;
         if (!known || !Array.isArray(list) || !list.every((rule) => typeof rule === 'string')) throw new Error(kind);
         known.push(...list);
+        if (kind === 'allow' && scope === 'shared') shared.push(...list);
       }
     }
   } catch (e) {
@@ -321,6 +327,10 @@ async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void>
   const { deny } = (JSON.parse(input.settings) as { permissions: { deny: string[] } }).permissions;
   const missing = deny.filter((rule) => !rules.deny.includes(rule));
   if (missing.length) throw new Error(`agy does not list the deny rule ${missing[0]}`);
+  if (shared.length)
+    throw new Error(
+      `agy has saved rules that also apply to a job: ${some(shared)}. Move them with: node ${MOVE_RULES.replace(homedir(), '~')}`,
+    );
   if (rules.allow.length)
     throw new Error(
       `agy's saved settings allow ${some(rules.allow)}; an allowed command may leave the sandbox. Remove the saved allow rules in agy (/permissions)`,
