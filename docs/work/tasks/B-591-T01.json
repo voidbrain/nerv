@@ -2,15 +2,16 @@
   "version": 1,
   "id": "B-591-T01",
   "parent": "B-591",
-  "title": "Raise the two texts' contrast under the CRT dip, and measure them on every run",
-  "goal": "Raise the two texts' contrast under the CRT dip, and measure them on every run",
+  "title": "Measure the MAGI texts on every run, outside the CRT dip",
+  "goal": "Measure the MAGI texts on every run, outside the CRT dip",
   "status": "planned",
   "acceptance": [
-    "Both texts reach 4.5:1 at the deepest dip, and test/angular.browser.mjs waits for the replay to end before it measures, so that it finds the fault on every run without the fix. The limit is not loosened."
+    "With both MAGI texts always on the page (the replay finished) and the CRT flicker stopped, test/angular.browser.mjs measures them at 4.5:1 or more in every theme, mode and colour, whatever the machine's speed. The 4.5 limit is unchanged.",
+    "Decided 2026-12-23 by the coordinator: the old page keeps its look, because the owner wants its Eva exactly so, and a dip of a few hundred milliseconds is not a reading problem. So the test's requirement changes: it no longer measures inside a dip. A text under 4.5:1 without the dip goes back to the coordinator."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "test/angular.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
