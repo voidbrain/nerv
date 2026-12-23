@@ -1517,6 +1517,17 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     assert.equal(h.starts.length, 2);
   });
 
+  it('a share that never comes holds the queue for an hour, not until the reset: then it is a crash like any other', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: '2030-01-14T12:00:00.000Z' }];
+    const h = await failed([{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }]);
+    h.advance(59 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.advance(2 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
   it('when no newer reading comes, the step is tried again as after any crash', async () => {
     const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')]);
     h.advance(11 * 60_000);
