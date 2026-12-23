@@ -72,7 +72,14 @@ import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-w
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
 import { landingBoard, prQueues } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
-import { backReason, landerReasons, needReasons, startReason } from '../../src/river-reasons.ts';
+import {
+  backReason,
+  landerReasons,
+  needReasons,
+  startReason,
+  waitsNote,
+  waitsThrough,
+} from '../../src/river-reasons.ts';
 import { batchLanding, landingParts, stepPrLine, type BatchLanding } from '../../src/batch-landing.ts';
 import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -607,6 +614,15 @@ function storedFlag(key: string): boolean {
     .rv-river.rv-lines-on {
       --rv-gap-room: calc(var(--bx-river-gap-needs) + 10px);
       --rv-gap-least: var(--rv-gap-room);
+    }
+    /* What a batch waits on, and through which batch, has two lines on its card; longer is cut, whole on hover. */
+    .rv-river.rv-lines-on ::ng-deep :is([data-zone='queued'], [data-zone='future']) .bx-bb-note-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      margin-block-end: var(--bx-space-2);
+      padding-block-end: 0;
+      white-space: normal;
     }
     /* The switch off: where the queues do not fit and the River scrolls sideways anyway, the gaps have room for the lines
        of the card looked at. Where they fit, all stays as it is. */
@@ -1730,6 +1746,7 @@ export class RiverView {
     b: RiverPlanBatch,
     plan: readonly RiverPlanBatch[],
     times: ReadonlyMap<string, RiverStepTime>,
+    through: ReturnType<typeof waitsThrough> | null,
   ): { note?: string } {
     const t = this.t();
     const land = this.landings().get(b.id);
@@ -1768,14 +1785,10 @@ export class RiverView {
       ];
       return parts.length ? { note: parts.join(' · ') } : {};
     }
-    const waits = b.dependsOn.flatMap((id) => {
-      const d = plan.find((x) => x.id === id);
-      return d && d.queue !== b.queue ? [this.label(d)] : [];
-    });
-    const words = [
-      ...(state ? [state] : []),
-      ...(waits.length ? [t.rvNoteWaits.replace('{batches}', waits.join(', '))] : []),
-    ];
+    const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
+    // With the lines on, also through which batch a wait follows that has no line of its own.
+    const waits = waitsNote(b.id, plan, (id) => labels.get(id)!, t, through);
+    const words = [...(state ? [state] : []), ...(waits ? [waits] : [])];
     return words.length ? { note: words.join(' · ') } : {};
   }
   protected readonly batches = computed(() => [
@@ -1914,6 +1927,8 @@ export class RiverView {
     const carries = this.carries();
     const details = this.tickDetails();
     const titles = new Map(this.nodes().map((n) => [n.id, n.title]));
+    // F-238-T13: which waits have no line of their own, where the lines are drawn.
+    const through = this.dependencyLines() && !this.onPhone() ? waitsThrough(plan) : null;
     const stepOf = (id: string) => ({ id: this.cardIds().get(id) ?? refName(repos, id), title: titles.get(id) ?? '' });
     return plan.map((b) => {
       // F-185-T19: a step its queue carried from an earlier batch says from where, and why it was skipped there.
@@ -1933,7 +1948,7 @@ export class RiverView {
               ...(b.zone === 'running' || this.noEnd().has(b.queue) ? {} : { time: this.clock(start) }),
               ...(this.noEnd().has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
-        ...this.note(b, plan, times.steps),
+        ...this.note(b, plan, times.steps, through),
         queue: this.queueNames()[b.queue - 1]!,
         zone: b.zone,
         done: b.done,

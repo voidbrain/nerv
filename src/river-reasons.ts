@@ -24,6 +24,8 @@ export interface ReasonWords {
   rvWhyMoved: string;
   rvWhyInTrain: string;
   rvWhyCarries: string;
+  rvNoteWaits: string;
+  rvNoteThrough: string;
 }
 
 /** The longest reason, and how many of several are named before "+ N more". */
@@ -142,4 +144,69 @@ export function landerReasons(
         )
       : reasonLine(l.noTrainReason),
   };
+}
+
+type Waiting = Pick<RiverPlanBatch, 'id' | 'queue' | 'round' | 'dependsOn'>;
+interface Edge {
+  readonly from: string;
+  readonly to: string;
+}
+
+/**
+ * F-238-T13: the waits with no line of their own, each with the batch it is said through: by the rule 🧱 Bricks draws by
+ * (`impliedNeeds`, `throughNeeds`), a wait that follows from the order of a queue or from other waits has none.
+ */
+export function waitsThrough(plan: readonly Waiting[]): (to: string, from: string) => string | null {
+  const last = new Map<number, string>();
+  const follows: Edge[] = [];
+  for (const b of plan.toSorted((a, z) => a.round - z.round)) {
+    const before = last.get(b.queue);
+    if (before !== undefined) follows.push({ from: before, to: b.id });
+    last.set(b.queue, b.id);
+  }
+  const has = (edges: readonly Edge[], from: string, to: string) => edges.some((l) => l.from === from && l.to === to);
+  const before = (edges: readonly Edge[], id: string) => {
+    const seen = new Set([id]);
+    for (const at of seen) for (const l of edges) if (l.to === at) seen.add(l.from);
+    return seen;
+  };
+  let edges: Edge[] = plan.flatMap((b) =>
+    b.dependsOn.filter((from) => !has(follows, from, b.id)).map((from) => ({ from, to: b.id })),
+  );
+  for (const need of edges) {
+    const rest = edges.filter((l) => l !== need);
+    if (before([...rest, ...follows], need.to).has(need.from)) edges = rest;
+  }
+  const lines = [...edges, ...follows];
+  return (to, from) =>
+    has(lines, from, to) ? null : (lines.find((l) => l.to === to && before(lines, l.from).has(from))?.from ?? null);
+}
+
+/**
+ * What a card says it waits on in other queues: "waits on Q-02·1; Q-03·1 through Q-01·3". With the lines drawn
+ * (`through`, from `waitsThrough`), those with a line first, then the ones that follow from another batch, with that batch.
+ */
+export function waitsNote(
+  id: string,
+  plan: readonly Waiting[],
+  label: (id: string) => string,
+  words: ReasonWords,
+  through: ((to: string, from: string) => string | null) | null,
+): string | null {
+  const byId = new Map(plan.map((b) => [b.id, b]));
+  const b = byId.get(id)!;
+  const on = b.dependsOn.filter((d) => byId.has(d) && byId.get(d)!.queue !== b.queue);
+  if (!on.length) return null;
+  const groups = new Map<string | null, string[]>();
+  for (const d of on) {
+    const by = through?.(id, d) ?? null;
+    groups.set(by, [...(groups.get(by) ?? []), d]);
+  }
+  const parts = [...groups]
+    .sort(([a], [z]) => Number(a !== null) - Number(z !== null))
+    .map(([by, those]) => {
+      const batches = those.map(label).join(', ');
+      return by === null ? batches : fill(words.rvNoteThrough, { batches, through: label(by) });
+    });
+  return fill(words.rvNoteWaits, { batches: parts.join('; ') });
 }
