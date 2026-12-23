@@ -47,8 +47,8 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
   old page can send old values.
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
-- One use limit per claude job, subscription included: `apiCredit.jobUsd`, 3 dollars when none is set (F-268-T02 has the
-  measured use, B-582 what happens at the limit).
+- One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
+  job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
 
 ## At 90% of a subscription's window
 

@@ -1649,7 +1649,8 @@ export class QueueSupervisor {
       this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
       st.wait = this.words.card;
     } catch (e) {
-      if (isBusy(e)) {
+      // A switch offer (F-221-T02) is refused as before: a new round would ask for the limited runner again.
+      if (isBusy(e) && !ctx.switchTo) {
         this.store.grants.retry(queue, b.batch, e.message, ctx.now);
         st.grant = 'interrupted';
         return void (st.wait = this.words.coverLate(e.message));
@@ -1693,7 +1694,8 @@ export class QueueSupervisor {
       st.grant = 'ended';
       return void (st.wait = this.words.done(b.batch));
     }
-    const jobs = this.store.grants.jobs(queue, b.batch, g.round);
+    const every = this.store.grants.jobs(queue, b.batch);
+    const jobs = every.filter((j) => j.round === g.round);
     const tried = new Set(jobs.map((j) => j.step));
     // F-221-T01 (F-164-T92): an open step whose last job failed is retried, waits for a limit's reset, or stops the
     // queue as Stuck with one inbox message.
@@ -1702,6 +1704,21 @@ export class QueueSupervisor {
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
+      // B-582: a job of any round reached its use limit since the step was last opened: the step is left out and the
+      // batch goes on without it.
+      const spent = every.find((j) => j.step === s.step && j.cause === 'use-limit' && j.ended! >= (s.updated ?? ''));
+      if (spent) {
+        const why = this.failure(spent)[this.deps.language()].reason;
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: `${why} (coding/${spent.jobId})` },
+          ctx.now,
+          (await ctx.graph()) ?? undefined,
+        );
+        left = true;
+        continue;
+      }
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
       if (last?.state === 'failed' && last.stopped && last.cause === 'cancelled') {
         retry.add(s.step);
@@ -1744,22 +1761,14 @@ export class QueueSupervisor {
       const failure = this.failure(last);
       const runs = mine.filter((j) => !j.stopped).length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
-      if (action.do === 'retry' || (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())) {
+      // 'skip' here: the step was opened again after its job's use limit, so it starts again.
+      if (
+        action.do === 'retry' ||
+        action.do === 'skip' ||
+        (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())
+      ) {
         retry.add(s.step);
         tried.delete(s.step);
-        continue;
-      }
-      if (action.do === 'skip') {
-        // B-582: its job reached its use limit: the step is left out and the batch goes on without it.
-        const why = failure[this.deps.language()].reason;
-        this.store.progress(
-          queue,
-          s.step,
-          { state: 'skipped', note: `${why} (coding/${last.jobId})` },
-          ctx.now,
-          (await ctx.graph()) ?? undefined,
-        );
-        left = true;
         continue;
       }
       if (action.do === 'wait') {
