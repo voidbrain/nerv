@@ -193,6 +193,8 @@ export interface InboxEntry {
   notice?: CodingJobNotice;
   /** F-249-T02: below the owner's notice level: no channel sends it. */
   held?: true;
+  /** F-249-T03: also sent in quiet hours. */
+  urgent?: true;
   /** F-249-T02: the daily digest, for Telegram only: the Mac app shows no banner for it. */
   digest?: true;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
@@ -1232,6 +1234,7 @@ export class Store {
     return (this._pushController ??= new StorePush({
       db: this.db,
       deliveries: this.deliveryChannels,
+      mayPush: (id, now) => !this.watchController.watchIsQuiet(now) || this.noticeLevels.urgent(id),
       getPushFetch: () => this.pushFetch,
       getPushSubject: () => (this.home ? readConfig(this.home).push?.subject : undefined),
       // B-161-T03: push delivery failing twice in a row reaches the owner's inbox once (Telegram delivers it).
@@ -1287,7 +1290,12 @@ export class Store {
   /** F-004-T09: claims, once, the reminders queued for the phone that Telegram must now send. */
   pushFallback(deadlineMs: number): FallbackItem[] {
     this.assertActiveCoordinator();
-    return this.deliveryChannels.claimFallback(deadlineMs);
+    return this.deliveryChannels
+      .claimFallback(deadlineMs)
+      .map((i) => ({ ...i, ...(this.noticeLevels.urgent(i.id) ? { urgent: true as const } : {}) }));
+  }
+  unreadDeliveries(ids: string[]): string[] {
+    return this.deliveryChannels.unread(ids);
   }
   /** F-124-T01: every channel's state for one inbox item. */
   deliveryState(deliveryId: string): DeliveryState {
@@ -1444,6 +1452,12 @@ export class Store {
   inboxPage(after = 0, limit = 5, afterId?: string): InboxPage {
     return this.inboxController.inboxPage(after, limit, afterId);
   }
+  /** F-249-T03: cards held in quiet hours count their time from when these end; nothing changes outside them. */
+  holdApprovals(ids: string[], now = new Date()): void {
+    this.assertActiveCoordinator();
+    const end = this.watchController.watchQuietEnds(now);
+    if (end) this.ledger.holdApprovals(ids, end, now);
+  }
   approvals(limit = 5) {
     return this.inboxController.approvals(limit);
   }
@@ -1452,7 +1466,7 @@ export class Store {
   }
   /** F-172-T03: attack alerts raised in this process, told to the owner through the inbox. */
   private readonly attackAlert = attackAlerts(
-    (message) => void this.addBrief(message, new Date(), undefined, { level: 'important' }),
+    (message) => void this.addBrief(message, new Date(), undefined, { level: 'urgent' }),
   );
   private _sortiesController?: StoreSorties;
   private get sortiesController(): StoreSorties {

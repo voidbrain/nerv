@@ -458,6 +458,9 @@ export class Runtime implements StoreApi {
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
   }
+  async unreadDeliveries(ids: string[]) {
+    return (await this.nervous.call('deliveries.unread', { ids })) as string[];
+  }
   async pushStatus() {
     return (await this.nervous.call('push.status')) as { subscribed: boolean; count: number };
   }
@@ -474,6 +477,10 @@ export class Runtime implements StoreApi {
   }
   async pendingApprovalIds(ids: string[]) {
     return (await this.nervous.call('approvals.pendingIds', { ids })) as string[];
+  }
+  /** F-249-T03: these cards wait for the morning, and their time counts from then. */
+  async holdApprovals(ids: string[]) {
+    await this.nervous.call('approvals.hold', { ids });
   }
   async approvals(limit = 5) {
     return (await this.nervous.call('approvals.pending', { limit })) as Approval[];
@@ -781,7 +788,8 @@ export class Runtime implements StoreApi {
       channelState: () => this.channelState(),
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
-      notice: (message) => this.notice(message, { level: 'important' }),
+      // A cooking timer the owner set.
+      notice: (message) => this.notice(message, { level: 'urgent' }),
       toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
@@ -1559,7 +1567,7 @@ export class Runtime implements StoreApi {
     timeZone: 'Europe/Rome',
     channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
   };
-  /** B-446-T01: NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
+  /** NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
   quietHours(now = new Date()): boolean {
     return watchQuiet(
       now,

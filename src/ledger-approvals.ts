@@ -27,8 +27,8 @@ export class LedgerApprovals {
     this.host = host;
   }
   pendingApprovals(now = new Date(), limit = 5): Approval[] {
-    // Up to 20: one Instrumentality night can propose 10 facts, sent to the owner as one bundled card (F-022).
-    if (!Number.isInteger(limit) || limit < 1 || limit > 20) throw new Error('Invalid approval page.');
+    // Telegram reads up to 100, a night's cards; one Instrumentality night can propose 10 facts, sent to the owner as one bundled card (F-022).
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error('Invalid approval page.');
     return (
       this.host.db
         .prepare(
@@ -71,6 +71,30 @@ export class LedgerApprovals {
         )
         .all(...ids, iso(now)) as { id: string }[]
     ).map((r) => r.id);
+  }
+  /**
+   * F-249-T03 (owner 2026-12-23): cards held in quiet hours have their full time from `until`, when they are sent. Asking
+   * again changes nothing. Three keep their own end: one a job's lease fixed, one that moves a machine (its moment
+   * passes) and the night card (it is for the night only).
+   */
+  hold(ids: string[], until: Date, now = new Date()): void {
+    this.host.tx(() => {
+      const read = this.host.db.prepare(
+        'SELECT a.card,a.expires,x.created FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND a.expires>?',
+      );
+      for (const id of ids) {
+        const row = read.get(id, iso(now)) as { card: string; expires: string; created: string } | undefined;
+        if (!row) continue;
+        const card = JSON.parse(row.card) as Card;
+        if (card.fixedEnd || card.effect === 'physical' || card.tool === 'queue.allow_night') continue;
+        const time = Date.parse(row.expires) - Date.parse(row.created);
+        if (Date.parse(row.expires) >= until.getTime() + Math.min(time, 3_600_000)) continue;
+        const expires = iso(until, time);
+        this.host.db
+          .prepare('UPDATE approvals SET expires=?,card=? WHERE id=?')
+          .run(expires, JSON.stringify({ ...card, expires }), id);
+      }
+    });
   }
   /** Applied once: repeating a decision returns the first outcome. Expiry never approves. */
   decide(

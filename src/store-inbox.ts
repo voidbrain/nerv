@@ -247,6 +247,7 @@ export class StoreInbox {
           ...(notice ? { notice } : {}),
           ...(held ? { held: true } : {}),
           ...(level === 'digest' ? { digest: true } : {}),
+          ...(level === 'urgent' ? { urgent: true } : {}),
           ...(approvalId && expires
             ? { approval: { id: approvalId, expires, pending: decision === null && expires > now } }
             : {}),
@@ -264,8 +265,16 @@ export class StoreInbox {
 
   approvals(limit = 5) {
     let quiet: boolean | undefined;
+    const request = this.host.db.prepare(
+      "SELECT json_extract(payload,'$.conversation') AS conversation, created AS at FROM events WHERE sortie_id=? AND kind='misato.request' ORDER BY sequence DESC LIMIT 1",
+    );
+    const asked = (sortieId: string) => {
+      const r = request.get(sortieId) as { conversation: string | null; at: string } | undefined;
+      return r?.conversation ? { asked: { conversation: r.conversation, at: r.at } } : {};
+    };
     return this.host.ledger.pendingApprovals(new Date(), limit).map((a) => ({
       ...a,
+      ...asked(a.card.sortieId),
       ...(this.host.watch.get(a.card.sortieId) && (quiet ??= this.host.watchIsQuiet())
         ? { notify: false as const }
         : {}),

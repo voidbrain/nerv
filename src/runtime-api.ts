@@ -225,7 +225,7 @@ export interface OwnerAction {
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
-  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
@@ -438,6 +438,8 @@ export interface StoreApi {
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;
+  /** F-249-T03: which of these inbox items the owner has not read or opened yet. */
+  unreadDeliveries?(ids: string[]): string[] | Promise<string[]>;
   savePushSubscription?(sub: {
     endpoint: string;
     p256dh: string;
@@ -455,6 +457,8 @@ export interface StoreApi {
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
   approvals(limit?: number): Approval[] | Promise<Approval[]>;
+  /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
+  holdApprovals?(ids: string[]): void | Promise<void>;
   expiredApprovals?(
     since: string,
   ):

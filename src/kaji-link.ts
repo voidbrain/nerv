@@ -192,6 +192,8 @@ export interface DispatchedReply {
 export interface Relay {
   text: string;
   cards: { id: string; label: string }[];
+  /** F-249-T03: may be shown in the main base's quiet hours; without it the main base holds it for the morning. */
+  urgent?: true;
 }
 const UUID = /^[a-f0-9-]{36}$/;
 /** Keeps a relay that is plain text and well-formed card references; the main base builds the buttons itself. */
@@ -213,6 +215,7 @@ export function sanitizeRelay(value: unknown): Relay | undefined {
     ? {
         text: v.text,
         cards: cards.map((c) => ({ id: (c as { id: string }).id, label: (c as { label: string }).label })),
+        ...(v.urgent === true ? { urgent: true as const } : {}),
       }
     : undefined;
 }

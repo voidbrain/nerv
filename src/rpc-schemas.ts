@@ -418,6 +418,14 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'deliveries.unread': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 1, maxLength: 64 } },
+    },
+    additionalProperties: false,
+  },
   'deliveries.state': {
     type: 'object',
     required: ['id'],
@@ -433,7 +441,7 @@ export const methodSchemas = {
       day: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
       beforeStop: { type: 'boolean' },
       inboxOnly: { type: 'boolean' },
-      level: { enum: ['important', 'info', 'debug'] },
+      level: { enum: ['urgent', 'important', 'info', 'debug'] },
     },
     additionalProperties: false,
   },
@@ -473,9 +481,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'approvals.hold': {
+    type: 'object',
+    required: ['ids'],
+    properties: {
+      ids: { type: 'array', maxItems: 200, uniqueItems: true, items: { type: 'string', pattern: '^[a-f0-9-]{36}$' } },
+    },
+    additionalProperties: false,
+  },
   'approvals.pending': {
     type: 'object',
-    properties: { limit: { type: 'integer', minimum: 1, maximum: 20 } },
+    properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } },
     additionalProperties: false,
   },
   'batteries.cards': {

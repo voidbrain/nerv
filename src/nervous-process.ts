@@ -316,6 +316,8 @@ process.on('message', (value: unknown) => {
         return store.inboxAnswer(params.id as string, params.answer);
       case 'deliveries.state':
         return store.deliveryState(params.id as string);
+      case 'deliveries.unread':
+        return store.unreadDeliveries(params.ids as string[]);
       case 'push.status': {
         const subs = store.listPushSubscriptions();
         return { subscribed: subs.length > 0, count: subs.length };
@@ -347,6 +349,8 @@ process.on('message', (value: unknown) => {
         return store.expiredApprovals(params.since as string);
       case 'approvals.pendingIds':
         return store.pendingApprovalIds(params.ids as string[]);
+      case 'approvals.hold':
+        return store.holdApprovals(params.ids as string[]);
       case 'approvals.pending':
         return store.approvals(params.limit as number | undefined);
       case 'batteries.cards':

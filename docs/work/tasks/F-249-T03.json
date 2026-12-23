@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-249-T03",
+  "parent": "F-249",
+  "title": "In quiet hours only reminders, alarms and \"NERV is down\" reach the owner; the rest comes when they end",
+  "goal": "At night the owner is not woken by a notice or a card; nothing is lost, and in the morning one message and the waiting cards arrive",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"i am still receiving telegram notification in silent hours\". To the list of what may still come at night: yes to \"reminders and timers you set yourself\", \"security warnings, and serious alarms from things like the grow tent\" and \"a warning that NERV itself is down\"; no to cards: \"you will not wake me up to auth a card\"",
+    "In quiet hours (watch.quietHours) only notices 2, 3, 8, 11 and 13 of docs/design/telegram-notice-levels.md, and 18b, which the updater sends while NERV is stopped, reach Telegram or the phone. Everything else, cards included, is in the inbox at once and waits. An answer to what the owner writes at night, and a card from it, come at once",
+    "When they end: one message with what is still unread, then each card that still waits, with its buttons; one answered, void or replaced is left out. A held card's time counts from then; nothing is approved or started by waiting. A restart at night loses and sends nothing",
+    "One place decides on each way out: TelegramChannel.out for Telegram and StorePush.queuePushFirst for the phone; a test fails when another file calls the Bot API or sends a push",
+    "It replaces \"cards are never held\" (B-446-T01, 2026-12-18), \"important at once, also in quiet hours\" (F-249-T02, and 51 of B-538-T02) and the 07:00 summary of a silent main base (F-135-T06, 2026-12-09)",
+    "2026-12-23: built, with test/night-silence.test.ts first. Not checked: a real night"
+  ],
+  "dependsOn": [
+    "F-249-T02"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/design/telegram-notice-levels.md",
+    "src/telegram.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0.25 h agent: independent review and landing",
+    "basis": "Built 2026-12-23; no actual: time not measured. Remaining work estimated, not measured.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
