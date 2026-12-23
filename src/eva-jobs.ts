@@ -155,14 +155,23 @@ export function drainUpdating(db: DatabaseSync, owner = process.pid, now = new D
   });
 }
 
+/** The longest an update keeps actions from starting: its wait for the running ones (5 minutes) and the stop. */
+const GATE_MS = 15 * 60_000;
+
 /**
- * F-249-T05: an updater is about to stop the service that has run since `since` (ISO time), so no action starts in it.
- * The service it starts afterwards is a later one and works at once; an updater that gave up or died holds nothing.
+ * F-249-T05: an updater is about to stop the service, so no action starts, in any process of NERV. It ends when the
+ * service is stopped (`drainStopped`), when the updater gives up or dies, and after 15 minutes in any case: where start
+ * times cannot be read (Windows), another process can have a dead updater's id.
  */
-export function stoppingForUpdate(db: DatabaseSync, since: string): boolean {
+export function stoppingForUpdate(db: DatabaseSync, now = Date.now()): boolean {
   if (activeDrain(db)?.reason !== 'update') return false;
   const { phase } = db.prepare('SELECT phase FROM eva_drain WHERE id=1').get() as { phase: string };
-  return phase.startsWith('updating ') && phase.slice('updating '.length) >= since;
+  return phase.startsWith('updating ') && Math.abs(now - Date.parse(phase.slice('updating '.length))) < GATE_MS;
+}
+
+/** The service is stopped: what the update starts next may start actions. Coding jobs still wait for its end. */
+export function drainStopped(db: DatabaseSync, owner = process.pid): void {
+  db.prepare("UPDATE eva_drain SET phase='stopped' WHERE owner=?").run(owner);
 }
 
 interface Row {

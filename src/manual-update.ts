@@ -56,9 +56,11 @@ export interface ManualUpdateDeps {
   fetchRevision?: (revision: string) => Promise<void>;
   /**
    * F-226: the outside updater drains NERV (no new coding job starts) and waits for the running jobs instead of being
-   * refused by them; the drain is kept until the update ends.
+   * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped.
    */
-  drain?: () => Promise<Drained>;
+  drain?: (stopped: () => Promise<boolean>) => Promise<Drained>;
+  /** The language of a drain's refusal; English by default. */
+  language?: 'en' | 'it';
   /** B-555-T02: why the disk is too full for the update, asked before the stop. */
   shortOfSpace?: () => string | undefined;
 }
@@ -103,6 +105,17 @@ function receiptAbsent(deps: ManualUpdateDeps, host: ServiceHost, digest: string
     return false;
   }
 }
+
+const NOTHING_STOPPED = {
+  en: {
+    already: 'Nothing was stopped: NERV was stopped already.',
+    runs: 'Nothing was stopped; NERV keeps running the current revision.',
+  },
+  it: {
+    already: 'Non ho fermato nulla: NERV era già fermo.',
+    runs: 'Non ho fermato nulla: NERV continua con la versione di adesso.',
+  },
+};
 
 /**
  * Execute a manual update through the reviewed service lifecycle update path (`planService` -> `applyService`),
@@ -194,6 +207,7 @@ async function updateOnce(
   }
 
   let stoppedHere = false;
+  let serviceStopped: (() => void) | undefined;
   if (deps.stopFirst) {
     if (deps.fetchRevision) {
       try {
@@ -214,16 +228,20 @@ async function updateOnce(
     // between this plan and the stop; any other blocker refuses first, before a wait.
     const jobs = (b: string) => b.startsWith(AGENT_JOBS_RUNNING);
     if (deps.drain && preview.blockers.every((b) => b === STOP_FIRST || jobs(b))) {
-      const drain = await deps.drain();
+      const drain = await deps.drain(() => observedStopped(host));
       if (!drain.ok)
         return {
           outcome: 'refused',
           channel,
           revision: targetRevision,
           reasons: drain.reasons,
-          recovery: [...drain.recovery, 'Nothing was stopped; NERV keeps running the current revision.'],
+          recovery: [
+            ...drain.recovery,
+            NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
+          ],
         };
       drained(drain.release);
+      serviceStopped = drain.stopped;
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
     const full = deps.shortOfSpace?.();
@@ -235,11 +253,7 @@ async function updateOnce(
         revision: targetRevision,
         planDigest: preview.digest,
         reasons: other,
-        recovery: [
-          (await observedStopped(host))
-            ? 'Nothing was stopped: NERV was stopped already.'
-            : 'Nothing was stopped; NERV keeps running the current revision.',
-        ],
+        recovery: [NOTHING_STOPPED.en[(await observedStopped(host)) ? 'already' : 'runs']],
       };
     if (preview.blockers.length) {
       const stopped = await stopService(deps, host);
@@ -248,6 +262,11 @@ async function updateOnce(
         return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished) : unfinished;
       }
       stoppedHere = stopped === 'here';
+    }
+    try {
+      serviceStopped?.();
+    } catch {
+      /* actions start again when the drain ends */
     }
   }
 

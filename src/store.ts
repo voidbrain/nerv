@@ -30,6 +30,7 @@ import {
 } from './health-samples.ts';
 import { LinkLoadTracker } from './link-load.ts';
 import { EvaJobs, stoppingForUpdate } from './eva-jobs.ts';
+import { REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
 import { defaultEvaLimits, type EvaInstanceInfo, type EvaInstancesSnapshot } from './eva-pool.ts';
 import {
   exportCoordinatorSnapshot,
@@ -974,13 +975,14 @@ export class Store {
     this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
-    const opened = new Date().toISOString();
-    this.ledger.mayStart = () => {
-      if (!stoppingForUpdate(this.db, opened)) return;
-      throw new Error(
+    this.ledger.mayStart = (tool) => {
+      // The owner can always pause a print. Only his own words start this tool (StoreSorties.pausePrinter).
+      if (tool === 'printer.pause' || !stoppingForUpdate(this.db)) return;
+      throw new RpcFault(
+        REFUSED_BEFORE_GATE,
         this.home && readConfig(this.home).language === 'it'
-          ? 'NERV sta per fermarsi per un aggiornamento, quindi non ha fatto nulla. Riprova tra qualche minuto.'
-          : 'NERV is about to stop for an update, so it did nothing. Try again in a few minutes.',
+          ? 'NERV sta per fermarsi per un aggiornamento: non ha fatto né inviato nulla. Riprova tra qualche minuto.'
+          : 'NERV is about to stop for an update: nothing was done or sent. Try again in a few minutes.',
       );
     };
     // F-223-T03: the lane question, with the lane's and the day's spend as the runner counts them.

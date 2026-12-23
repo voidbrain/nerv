@@ -16,30 +16,33 @@ export interface LedgerQueryHost {
 const UNSETTLED_MS = 60 * 60_000;
 
 /**
- * F-249-T05: the tools of the actions that may still run, in all runs: `running` were let through and have no outcome
- * yet; `unknown` ended without a known one. An action older than an hour counts no more (NERV stopped while it ran).
+ * F-249-T05: the actions that may still run, in all runs, and until when they can hold an update back: `running` were
+ * let through and have no outcome yet; `unknown` ended without a known one. After an hour an action counts no more.
  */
-export function unfinishedActions(db: DatabaseSync, now: Date): { running: string[]; unknown: string[] } {
+export function unfinishedActions(
+  db: DatabaseSync,
+  now: Date,
+): { running: string[]; unknown: string[]; until: string } {
   // As for the coding jobs: a database without a ledger has run no action.
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='grants'").get())
-    return { running: [], unknown: [] };
+    return { running: [], unknown: [], until: now.toISOString() };
   const since = new Date(now.getTime() - UNSETTLED_MS).toISOString();
-  const tools = (sql: string, ...args: string[]) =>
-    (db.prepare(sql).all(...args) as { tool: string }[]).map((r) => r.tool);
-  return {
-    running: tools(
-      `SELECT DISTINCT x.tool FROM grants g JOIN actions x ON x.id=g.action_id
-       WHERE (g.used>? OR (g.used IS NULL AND g.revoked IS NULL AND g.expires>?))
-       AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
-      since,
-      now.toISOString(),
-    ),
-    unknown: tools(
-      `SELECT DISTINCT json_extract(payload,'$.tool') AS tool FROM events
-       WHERE kind='action.failed' AND created>? AND json_extract(payload,'$.unknown')=1`,
-      since,
-    ),
-  };
+  const read = (sql: string, ...args: string[]) => db.prepare(sql).all(...args) as { tool: string; at: string }[];
+  const running = read(
+    `SELECT x.tool,coalesce(g.used,x.created) AS at FROM grants g JOIN actions x ON x.id=g.action_id
+     WHERE (g.used>? OR (g.used IS NULL AND g.revoked IS NULL AND g.expires>?))
+     AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+    since,
+    now.toISOString(),
+  );
+  const unknown = read(
+    `SELECT json_extract(payload,'$.tool') AS tool,created AS at FROM events
+     WHERE kind='action.failed' AND created>? AND json_extract(payload,'$.unknown')=1`,
+    since,
+  );
+  const last = Math.max(now.getTime() - UNSETTLED_MS, ...[...running, ...unknown].map((a) => Date.parse(a.at)));
+  const names = (of: { tool: string }[]) => [...new Set(of.map((a) => a.tool))];
+  return { running: names(running), unknown: names(unknown), until: new Date(last + UNSETTLED_MS).toISOString() };
 }
 
 export class LedgerQueries {

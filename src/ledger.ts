@@ -165,8 +165,8 @@ export class Ledger {
   readonly approvalTtlMs: number;
   /** F-223-T03: set by the Store; without it no proposal is ever covered by a lane. */
   laneCover?: LaneCoverHook;
-  /** F-249-T05: set by the Store; throws when no action may start, so a card that is approved then keeps waiting. */
-  mayStart?: () => void;
+  /** F-249-T05: set by the Store; throws when the tool may not start, so a card that is approved then keeps waiting. */
+  mayStart?: (tool: string) => void;
   /** Granted MCP tools (F-021), refreshed from config by the scheduler before each preview and action. */
   private external = new Map<string, Tool>();
   setExternal(tools: Tool[]): void {
@@ -220,7 +220,7 @@ export class Ledger {
     return transaction(this.db, work);
   }
   private issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string {
-    this.mayStart?.();
+    this.mayStart?.(tool);
     const id = randomUUID();
     this.db
       .prepare('INSERT INTO grants VALUES(?,?,?,?,?,NULL,NULL)')

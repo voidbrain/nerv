@@ -437,7 +437,8 @@ export class StoreSorties {
   }
 
   decideCore(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
-    const { result, run } = this.decideCard(id, decision, source, options);
+    // One transaction: an approval that is refused (F-249-T05) changes nothing on the card.
+    const { result, run } = transaction(this.host.db, () => this.decideCard(id, decision, source, options));
     return run ? run.go() : result;
   }
 
