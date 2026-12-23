@@ -331,7 +331,8 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
 - **Changes (F-216-T04):** `GET /api/coding/jobs/<id>/changes` gives the changed files with their counts and the commit
   they were read at; `…/changes/<n>` gives one file's two texts, by its place in that list, when the reader opens it.
   Both hide secrets, and only them: a job writes these texts, so between a private key's markers only what looks like a
-  key is hidden, never code. The list says which file hides a value in a changed line. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
+  key is hidden, never code. The list says in how many changed
+  lines a file hides a value. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
   or one over the limit has its size, no text.
 - **The code editor (F-216-T04):** Monaco is asked for when a file opens, never before: the build moves its files to a
   service worker group that is fetched on use (`tools/lazy-editor.mjs`). Its signs are letters of a font inside its
