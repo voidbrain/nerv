@@ -586,6 +586,13 @@ function validGrant(g: unknown): g is ApiCreditGrant {
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
 
+/**
+ * B-582 (owner 2026-12-23): one limit per job for every claude job, the API-credit job cap; on a subscription it is the
+ * list price of what the job used, not money paid. 3 dollars when none is set: past jobs used up to about 2 (an
+ * API-credit job then keeps DEFAULT_API_CREDIT_CAPS).
+ */
+export const claudeJobLimitUsd = (caps: ApiCreditCaps | undefined): number => caps?.jobUsd ?? 3;
+
 /** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
 export function validateApiCredit(value: unknown): ApiCreditCaps {
   const v = value as Record<string, unknown>;

@@ -53,6 +53,8 @@ export interface AgentResult {
   tokens: number;
   /** null when the agent does not report a cost (Codex, agy). */
   costUsd: number | null;
+  /** B-582: claude stopped at `--max-budget-usd`. */
+  reachedLimit?: true;
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
@@ -234,6 +236,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
           }
         : {}),
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
+      ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
         ? { limitResetAt: limitResetOf(j.result)! }
@@ -503,6 +506,15 @@ export function createAgentRunner(
         if (kind === 'claude' && code !== 0) {
           try {
             const r = parseAgentOutput(kind, stdout);
+            if (r.reachedLimit)
+              return resolve({
+                testPassed: false,
+                testSummary: `Stopped: it reached its limit of $${(options.maxBudgetUsd ?? 0).toFixed(2)} (used $${(r.costUsd ?? 0).toFixed(2)}).`,
+                tokens: r.tokens,
+                costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
+                reachedLimit: true,
+              });
             if (r.limitResetAt !== undefined && r.sessionId)
               return resolve({
                 testPassed: false,
