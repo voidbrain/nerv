@@ -253,8 +253,24 @@ test(
         await until(`${INBOX}.length === 2`, 30000);
         await new Promise((done) => setTimeout(done, 500));
         assert.equal(readAt('short'), null, 'off screen is not read');
-        await evaluate(`${card('nerv-inbox')}.scrollIntoView()`);
-        assert.ok(await settled(() => readAt('short')), 'on screen is read');
+        const short = card('[data-inbox-id=short]');
+        const pause = (/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms));
+        const tab = (/** @type {string} */ state) =>
+          evaluate(
+            `Object.defineProperty(document, 'visibilityState', { configurable: true, value: '${state}' }); document.dispatchEvent(new Event('visibilitychange'))`,
+          );
+        // B-597: a row that stands on screen only for a moment is not read, nor is one in a hidden tab.
+        await evaluate(`${short}.scrollIntoView()`);
+        await pause(300);
+        await evaluate(`scrollTo(0, 0)`);
+        await pause(1500);
+        assert.equal(readAt('short'), null, 'on screen for a moment is not read');
+        await tab('hidden');
+        await evaluate(`${short}.scrollIntoView()`);
+        await pause(1500);
+        assert.equal(readAt('short'), null, 'in a hidden tab is not read');
+        await tab('visible');
+        assert.ok(await settled(() => readAt('short')), 'on screen for a second is read');
         assert.equal(readAt('long'), null, 'only its start was shown');
         assert.equal(await evaluate(`document.querySelector('nerv-inbox img') === null`), true, 'a message stays text');
         await evaluate(press('[data-inbox-id=long] bx-button'));
