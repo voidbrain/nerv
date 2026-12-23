@@ -50,7 +50,7 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveFlow', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveFlow', 'moveEva'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',

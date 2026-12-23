@@ -1,6 +1,15 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { BxBadge, BxDisclosure, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
+import {
+  BxBadge,
+  BxDisclosure,
+  BxTabPanel,
+  BxTabs,
+  BxTopologyMap,
+  type TabItem,
+  type TopologyPacket,
+} from '@voidbrain/bricks/components';
+import { basesMap, heartbeats } from '../../src/bases-map.ts';
 import { basesView, basesWords, type BaseRow } from '../../src/bases-view.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { Language } from './language.ts';
@@ -16,11 +25,12 @@ const POLL_MS = 10_000;
  * MAIN, address, key and when it was last heard, a peer's health reasons, and its Telegram route with Midori's API
  * state, route check and last send; revoked bases folded away; the header counts the bases online and Midori's state.
  * The Chronicle tab says planned: the old page has no live milestones either. This base's phone push and role models
- * are in Health and Models. The topology map is F-130-T32. Rows and words in src/bases-view.ts.
+ * are in Health and Models. F-130-T32: the topology map heads the Bases tab (src/bases-map.ts); a
+ * peer's new heartbeat sends a packet to this base, and picking a base on the map marks its row. Rows and words in src/bases-view.ts.
  */
 @Component({
   selector: 'nerv-bases-panel',
-  imports: [Panel, BxBadge, BxDisclosure, BxTabs, BxTabPanel, NgTemplateOutlet],
+  imports: [Panel, BxBadge, BxDisclosure, BxTabs, BxTabPanel, BxTopologyMap, NgTemplateOutlet],
   template: `
     <nerv-panel [heading]="w().title" headingId="dash-bases" id="bases">
       <span panel-meta class="meta" data-testid="ba-sub">
@@ -31,6 +41,16 @@ const POLL_MS = 10_000;
       }
       <bx-tabs [label]="w().title" [tabs]="tabs()" [(selected)]="tab" data-testid="ba-tabs">
         <ng-template bxTabPanel="bases">
+          @if (map(); as m) {
+            <bx-topology-map
+              [label]="m.label"
+              [labels]="m.labels"
+              [nodes]="m.nodes"
+              [links]="m.links"
+              [packets]="packets()"
+              [(selected)]="picked"
+            />
+          }
           @for (b of view().rows; track b.id) {
             <ng-container *ngTemplateOutlet="base; context: { $implicit: b }" />
           } @empty {
@@ -53,7 +73,7 @@ const POLL_MS = 10_000;
       </bx-tabs>
     </nerv-panel>
     <ng-template #base let-b>
-      <div class="base" [attr.data-base]="b.id">
+      <div class="base" [class.picked]="picked() === b.id" [attr.data-base]="b.id">
         <p class="head">
           <strong [class]="b.tone">{{ b.title }}</strong>
           <span class="marks">
@@ -128,6 +148,9 @@ const POLL_MS = 10_000;
       margin: 0;
       font-size: 14px;
     }
+    .picked {
+      box-shadow: inset 3px 0 var(--accent);
+    }
     .marks {
       display: inline-flex;
       gap: 4px;
@@ -141,6 +164,12 @@ export class BasesPanel {
   protected readonly tab = signal<string>('bases');
   private readonly body = signal<unknown>(null, { equal: sameValue });
   private readonly now = signal(Date.now());
+  private readonly heard = new Map<string, string>();
+  protected readonly packets = signal<readonly TopologyPacket[]>([]);
+  protected readonly picked = signal<string | null>(null);
+  protected readonly map = computed(() => basesMap(this.body(), this.now(), this.language.lang()), {
+    equal: sameValue,
+  });
   protected readonly read = signal(false);
   protected readonly failure = signal('');
   protected readonly w = computed(() => basesWords(this.language.lang(), this.theme.choice().theme === 'eva'));
@@ -162,7 +191,10 @@ export class BasesPanel {
 
   private async load(): Promise<void> {
     try {
-      this.body.set(await this.session.request('bases'));
+      const body = await this.session.request('bases');
+      const beats = heartbeats(body, this.heard);
+      if (beats.length) this.packets.set(beats);
+      this.body.set(body);
       this.now.set(Date.now());
       this.read.set(true);
       this.failure.set('');

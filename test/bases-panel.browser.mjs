@@ -19,6 +19,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
   const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+  let heard = ago(12);
   store.bases = async () => [
     {
       baseId: 'NERV-01',
@@ -43,7 +44,7 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
       self: false,
       online: true,
       main: false,
-      lastSeen: ago(12),
+      lastSeen: heard,
       health: { state: 'degraded', reasons: ['disk nearly full'] },
       channelFresh: false,
       channel: null,
@@ -86,6 +87,32 @@ test('F-130-T30 join: the bases panel reads the Kaji line from the service', { t
         { borderTopWidth: '0px', borderRadius: '0px', backgroundColor: 'rgba(0, 0, 0, 0)' },
         'the tab panel has no frame of its own',
       );
+
+      // F-130-T32: the map says every base and link, a new heartbeat sends a packet, and a still page stops the motion.
+      const map = `${panel}.querySelector('bx-topology-map')`;
+      const words = await evaluate(`${map}.textContent.replace(/\\s+/g, ' ')`);
+      for (const said of [
+        'Alpha',
+        'online · main base · this machine',
+        'Beta',
+        'degraded',
+        'Midori · Telegram',
+        'responding',
+      ])
+        assert.ok(words.includes(said), `${said} in: ${words}`);
+      assert.match(words, /Beta to Alpha: route/);
+      assert.match(words, /Alpha to Midori · Telegram: Telegram route, responding/);
+      await evaluate(`{
+        window.sent = 0;
+        new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach((n) => (window.sent += n.classList?.contains('bx-tm-packet') ? 1 : 0)))).observe(${map}, { childList: true, subtree: true });
+      }`);
+      heard = ago(1);
+      await until(`window.sent === 1`, 20000);
+      assert.equal(await evaluate(`${map}.getAttribute('data-moving')`), 'true');
+      await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+      await until(`${map}.getAttribute('data-moving') !== 'true'`, 5000);
+      await evaluate(`[...${map}.querySelectorAll('button')].find((b) => b.textContent.includes('Beta')).click()`);
+      await until(`${panel}.querySelector('[data-base="NERV-02"]').classList.contains('picked')`, 5000);
 
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-bases-panel')), { violations: [], undecided: [] }, 'axe');
