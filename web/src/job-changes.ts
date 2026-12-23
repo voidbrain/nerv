@@ -305,7 +305,8 @@ export class JobChanges {
     const turned = f.turned && { program: t.jcProgram, plain: t.jcPlain, link: t.jcLink, file: t.jcNoLink }[f.turned];
     const why = f.missing && { binary: t.jcBinary, large: t.jcLarge, name: t.jcName }[f.missing];
     const size = sizeWords(f, this.language.lang());
-    return [state, turned, why, size, f.hides && t.jcHides].filter(Boolean).join(' · ');
+    const hides = f.hides === 1 ? t.jcHides : f.hides && t.jcHidesMany.replace('{n}', String(f.hides));
+    return [state, turned, why, size, hides].filter(Boolean).join(' · ');
   }
 
   private path(jobId: string): string {

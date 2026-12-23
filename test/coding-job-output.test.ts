@@ -637,3 +637,10 @@ it('markers around commands hide none of them, in a file and in a diff', () => {
     assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(text), hidden: 0 });
   }
 });
+
+it('one word alone between the two markers can be a short key: hidden, and the diff counts it', () => {
+  const text = 'first();\n# -----BEGIN PRIVATE KEY-----\nshutdownEverythingNow\n# -----END PRIVATE KEY-----\nlast();\n';
+  const shown = text.replace('shutdownEverythingNow', '[redacted]');
+  assert.deepEqual(redactFile(text), { text: shown, hidden: true });
+  assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(shown), hidden: 1 });
+});

@@ -106,7 +106,7 @@ test('the list says which files hide a value in a changed line, and what else ch
     names,
   );
   assert.deepEqual(files, [
-    { path: 'c.yml', state: 'modified', added: 1, removed: 1, hides: 1 },
+    { path: 'c.yml', state: 'modified', added: 1, removed: 1, hides: 2 },
     { path: 'far.yml', state: 'modified', added: 1, removed: 0 },
     { path: 'run.sh', state: 'modified', added: 0, removed: 0, turned: 'program' },
     { path: 'turn', state: 'modified', added: 1, removed: 1, turned: 'link' },
