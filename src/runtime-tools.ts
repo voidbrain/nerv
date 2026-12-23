@@ -234,6 +234,7 @@ export async function callGrantedMcp(options: {
 }): Promise<{ text?: string; error?: string; structured?: unknown }> {
   const t0 = performance.now();
   const { granted } = options;
+  let timedOut = false;
   let out = (await options
     .toolsProcess()
     .call(
@@ -241,11 +242,16 @@ export async function callGrantedMcp(options: {
       { server: granted.server, tool: granted.tool, args: options.args, fingerprint: granted.fingerprint },
       options.timeoutMs ?? 120_000,
     )
-    .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    .catch((e) => {
+      timedOut = e instanceof RpcFault && e.code === -32001;
+      return { error: e instanceof Error ? e.message : 'The tools process did not answer.' };
+    })) as {
     text?: string;
     error?: string;
     structured?: unknown;
   };
+  // F-249-T04: a call whose time was up, here or at the server, may still run.
+  const unknown = timedOut || /did not answer .*in time/.test(out.error ?? '');
   // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
   const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
   if (inbox)
@@ -260,7 +266,9 @@ export async function callGrantedMcp(options: {
     actionId: options.actionId,
     tool: options.tool,
     durationMs: Math.max(0, Math.round(performance.now() - t0)),
-    ...(out.error ? { error: out.error.slice(0, 1000) } : { text: (out.text ?? '').slice(0, 8000) }),
+    ...(out.error
+      ? { error: out.error.slice(0, 1000), ...(unknown ? { unknown } : {}) }
+      : { text: (out.text ?? '').slice(0, 8000) }),
   });
   await (options.finishBestEffort ? finished.catch(() => undefined) : finished);
   return out;
