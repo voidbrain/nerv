@@ -13,9 +13,9 @@ const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
 const RIVER = `document.querySelector('[data-testid="wg-river"]')`;
 
-for (const [language, noRoom, waits, through] of /** @type {const} */ ([
-  ['en', 'no room for a line', 'waits on', 'through'],
-  ['it', 'linea senza spazio', 'aspetta', 'tramite'],
+for (const [language, noRoom, waits, through, other] of /** @type {const} */ ([
+  ['en', 'no room for a line', 'waits on', 'through', 'other'],
+  ['it', 'linea senza spazio', 'aspetta', 'tramite', 'altr'],
 ]))
   test(`a dependency whose line has no room says so on its card (${language})`, { timeout: 180000 }, async () => {
     const fixture = await riverMock({
@@ -71,6 +71,25 @@ for (const [language, noRoom, waits, through] of /** @type {const} */ ([
           `(() => { const r = ${row}; return { cut: r.scrollHeight > r.clientHeight + 1 || r.scrollWidth > r.clientWidth + 1, lines: Math.round(r.clientHeight / parseFloat(getComputedStyle(r).lineHeight)) }; })()`,
         );
         assert.deepEqual(seen, { cut: false, lines: 2 });
+        // F-238-T14: a card that counts some of them names every one on hover and in the popover a press opens.
+        const counted = `[...${RIVER}.querySelectorAll('.bx-bb-note')].filter((n) => /\\+ \\d+ ${other}/.test(n.textContent))`;
+        const whole = await evaluate(`${counted}.map((n) => n.title)`);
+        assert.ok(whole.length > 0, 'a card that counts');
+        for (const said of whole) {
+          assert.ok(said.includes(waits), said);
+          assert.doesNotMatch(said, /\+ \d+/);
+        }
+        await evaluate(`${counted}[0].querySelector('button').click()`);
+        await until(
+          `document.body.innerText.includes(${JSON.stringify(whole[0].slice(whole[0].indexOf(waits)))})`,
+          5000,
+        );
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Escape',
+          code: 'Escape',
+          windowsVirtualKeyCode: 27,
+        });
         assert.ok(missing.length > 0, 'a plan with a line that has no room');
         assert.deepEqual(
           missing.filter((/** @type {{ told: boolean }} */ m) => !m.told),

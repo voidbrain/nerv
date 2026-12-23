@@ -202,8 +202,18 @@ const row = (/** @type {number} */ number, /** @type {string | null} */ finding,
     : [],
 });
 const SENT = {
-  en: { fixing: '↩ fixing 🧱 #65', fixed: '#65 fixed in Q-03·1', nobody: '#58 sent back · nobody on it' },
-  it: { fixing: '↩ sistema 🧱 #65', fixed: '#65 si sistema in Q-03·1', nobody: '#58 da rifare · nessuno ci lavora' },
+  en: {
+    fixing: '↩ fixing 🧱 #65',
+    fixed: '#65 fixed in Q-03·1',
+    nobody: '#58 sent back · nobody on it',
+    outside: '#59 being fixed outside the queues',
+  },
+  it: {
+    fixing: '↩ sistema 🧱 #65',
+    fixed: '#65 si sistema in Q-03·1',
+    nobody: '#58 da rifare · nessuno ci lavora',
+    outside: '#59 si sistema fuori dalle code',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -213,7 +223,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     async () => {
       const w = SENT[language];
       const reader = new LandingZoneReader(
-        () => JSON.stringify([row(41, null), row(65, 'The list is empty.'), row(58, 'The menu closes too soon.')]),
+        () =>
+          JSON.stringify([
+            row(41, null),
+            row(65, 'The list is empty.'),
+            row(58, 'The menu closes too soon.'),
+            row(59, 'The menu has no name.'),
+          ]),
         undefined,
         (repo) => (repo === 'beta' ? { prs: [41, 65], since: '2030-01-07T08:30:00Z' } : null),
       );
@@ -224,6 +240,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         later: false,
         batches: [['beta:F-002-T01', 'beta:F-002-T02', 'beta:F-002-T04']],
         openPrs: { 'beta:F-002-T02': [65], 'beta:F-002-T09': [58] },
+        // F-238-T08: an agent outside NERV works on #59, whose step is in no queue.
+        setup: (store) => store.outsideAgents().start('beta:F-002-T08', 'fixes the menu', 59),
         landingRead: () => reader.read({ allowlist: () => ['beta'], solution: async () => ['beta'] }),
       });
       try {
@@ -244,6 +262,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await settle();
             const board = await evaluate(`${BOARD}.textContent.replace(/\\s+/g, ' ')`);
             assert.ok(board.includes(w.fixed), board);
+            assert.ok(board.includes(w.outside), board);
             assert.ok(!board.includes('The menu'), 'the reason is the line’s own, not on the card');
             if (width === 1440) {
               assert.deepEqual(await evaluate(lines), [['fix', 'beta', 'q3-b1']]);
