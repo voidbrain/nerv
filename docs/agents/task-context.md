@@ -12,7 +12,7 @@ At a new independent task, follow this guide: persist the current scope and use 
 |---|---|
 | Continue implementation, debugging, review fixes or CI for the same outcome | Keep the current task/thread; a new message, tool call or retry is not a new independent job |
 | Start a different independent task after the current scope is safely recorded | Prefer a fresh thread through an already authorized host capability, using a short persisted handoff and authoritative repository sources |
-| Continue the same task near a context limit | Use supported compaction after preserving unresolved state; a compacted thread remains the same task |
+| Continue the same task near a context limit | Use supported compaction after preserving unresolved state; a compacted thread remains the same task, and keeps AGENTS.md but not the procedures: re-read a procedure before the next action it triggers |
 | Fresh-thread/compaction tools are unavailable | State the capability limit briefly, keep input/output focused and continue authorized work without claiming a reset happened |
 
 A backlog item may have several independently reviewable tasks; the handoff follows the actual boundary, not an automatic restart for every child action. User instructions and existing work/permission boundaries take precedence. A fresh thread does not itself create a sandbox, change a branch or terminate processes.

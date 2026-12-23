@@ -876,12 +876,24 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     );
   const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
-  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  // tools/worktree-sweep.mjs reads two logs: a `commit:` entry in the branch's tells that the job made commits, so its
+  // worktree goes once they are on main; the last HEAD move tells how long the worktree is idle. That one comes last: a
+  // stop before it leaves a worktree the sweep counts as active and keeps.
+  const message = made.stdout.trim() ? "commit: taken from the job's run" : 'reset: the run made no commit';
+  await run(['update-ref', '-m', message, `refs/heads/${branch}`, head], repoEnv);
+  mkdirSync(join(admin, 'logs'));
+  const now = Math.floor(Date.now() / 1000);
+  writeFileSync(
+    join(admin, 'logs', 'HEAD'),
+    `${head} ${head} NERV <nerv@localhost> ${now} +0000\treset: the run ended\n`,
+    { flag: 'wx' },
+  );
   return note;
 }
 
