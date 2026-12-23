@@ -40,14 +40,15 @@ export function compareApi(
       const found = project(repo);
       checkSides(request);
       const title = `Compare ${repo}: ${request.from} with ${request.to} (${request.way})`;
-      const finish = await ledger(redactOutput(title).slice(0, 500));
+      let finish: Awaited<ReturnType<typeof ledger>> | undefined;
+      const started = async () => void (finish = await ledger(redactOutput(title).slice(0, 500)));
       let status: 'done' | 'failed' = 'failed';
       try {
-        const comparison = await compareVersions(found, request);
+        const comparison = await compareVersions(found, request, { started });
         status = 'done';
         return comparison;
       } finally {
-        await finish(status).catch(() => undefined);
+        await finish?.(status).catch(() => undefined);
       }
     },
     file: async (repo, request) => compareFile(project(repo), request),

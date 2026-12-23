@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { compareVersions } from '../src/version-compare.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -103,6 +104,19 @@ describe('F-174-T32 the routes', () => {
         [{ ...query, list, n: '0', path: '.env' }, 400],
       ] as const)
         assert.equal((await s.get('/file', q)).status, wanted, JSON.stringify(q));
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('writes nothing in the ledger for a comparison that is refused because two run', async () => {
+    const p = project();
+    const s = await serve(p);
+    try {
+      const two = [1, 2].map(() => compareVersions(p.allowed, { from: 'main', to: 'branch:work', way: 'everything' }));
+      assert.equal((await s.get('', query)).status, 503);
+      assert.deepEqual(await s.runtime.sorties(), []);
+      await Promise.all(two);
     } finally {
       await s.close();
     }
