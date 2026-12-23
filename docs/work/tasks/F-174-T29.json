@@ -15,7 +15,8 @@
     "Said in the page and the design: it stops mistakes, it is not a wall against a program that asks another app to write; git pull in a primary checkout and changes to ~/.nerv-app are refused in these terminals. Security review",
     "Seen 2026-12-23: inside any macOS sandbox `sudo`, `ps` and `top` do not start (\"Operation not permitted\"), because they run with raised rights. The page says so",
     "Security review 2026-12-23, each with a test that failed first: `main` cannot be moved by a prepared folder in the place of `.git/refs/heads`; the Codex window writes only in its own repository's git data; a folder with an odd name is protected and closes no terminal; no signal leaves a terminal",
-    "Coordinator 2026-12-23: OpenCode's background service and Codex's second socket are closed in both profiles, for reading, writing and connecting, each with a test that failed first; the page says to start OpenCode with `opencode --standalone`. Read in OpenCode 2.1.2's program, not tried with the real one"
+    "Coordinator 2026-12-23: OpenCode's background service and Codex's second socket are closed in both profiles, for reading, writing and connecting, each with a test that failed first; the page says to start OpenCode with `opencode --standalone`. Read in OpenCode 2.1.2's program, not tried with the real one",
+    "Coordinator 2026-12-23: Claude's background service is closed too, socket and folder, with a test that failed first. Known limit, said in the page and the design: Claude's agent view and `--bg` do not work in NERV's terminals. Tried with Claude Code 2.1.357: `claude -p` answers; the window was seen up to its trust question only"
   ],
   "dependsOn": [
     "F-174-T02"

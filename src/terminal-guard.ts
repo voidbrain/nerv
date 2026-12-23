@@ -161,22 +161,27 @@ function ownPort(folder: string): number[] {
 }
 
 /**
- * A server that Codex or OpenCode shares between its windows may run outside the guard, and would run there what one in
- * the terminal hands it. Codex's sockets are closed. OpenCode's service is closed twice: the files with its address and
- * password, also of the one that keeps its terminals (`pty`), and its port. The port also covers a file elsewhere, and
- * none starts there from inside either: it would leave its terminal and outlive it. `opencode --standalone` works.
+ * A server that Codex, OpenCode or Claude shares between its windows may run outside the guard, and would run there
+ * what one in the terminal hands it. Codex's sockets are closed. OpenCode's service is closed twice: the files with
+ * its address and password, also of the one that keeps its terminals (`pty`), and its port. The port also covers a
+ * file elsewhere, and none starts there from inside either: it would leave its terminal and outlive it. `opencode
+ * --standalone` works. Claude's takes sessions started with `--bg` or in its agent view: its sockets, and its folder
+ * with the key and the jobs.
  */
-function noSharedServers(codexHome: string, { folders, ports }: OpenCodePlaces): string {
+function noSharedServers(codexHome: string, { folders, ports }: OpenCodePlaces, claudeHome: string): string {
+  const daemon = join(real(claudeHome), 'daemon');
   const codex = real(codexHome);
   const own = folders.map(real);
   const names = '(regex #"/service[^/]*\\.json[^/]*$")';
-  const literals = [...new Set(own.flatMap((p) => [p, join(p, 'pty'), ...above(p)]))];
+  const literals = [...new Set([daemon, ...own.flatMap((p) => [p, join(p, 'pty')])].flatMap((p) => [p, ...above(p)]))];
   const closed = [...new Set([...ports, ...own.flatMap(ownPort)])];
   const at = (side: string) => closed.map((port) => `(${side} ip "*:${port}")`).join(' ');
   return [
     `(deny network-outbound (literal ${quoted(join(codex, 'app-server-control/app-server-control.sock'))}))`,
     `(deny network-outbound (subpath ${quoted(join(codex, 'ipc'))}))`,
     ...own.map((p) => `(deny file-read-data file-write* (require-all (subpath ${quoted(p)}) ${names}))`),
+    `(deny file-read-data file-write* (subpath ${quoted(daemon)}))`,
+    `(deny network-outbound network-bind (regex #"/cc-daemon-[0-9]+/"))`,
     `(deny file-write-unlink ${literals.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
     `(deny network-outbound ${at('remote')})`,
     `(deny network-bind ${at('local')})`,
@@ -207,6 +212,7 @@ export function terminalGuard(
   places: () => GuardPlaces,
   codexHome = process.env.CODEX_HOME ?? join(homedir(), '.codex'),
   openCode = openCodePlaces(),
+  claudeHome = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'),
 ): Guard | undefined {
   if (process.platform !== 'darwin' || !existsSync(SANDBOX)) return undefined;
   const now = (): GuardPlaces => {
@@ -214,7 +220,12 @@ export function terminalGuard(
     return { installs: installs.map(real), data: real(data), primaries: primaries.map(real) };
   };
   return {
-    shell: (command) => [SANDBOX, '-p', `${guardProfile(now())}\n${noSharedServers(codexHome, openCode)}`, ...command],
+    shell: (command) => [
+      SANDBOX,
+      '-p',
+      `${guardProfile(now())}\n${noSharedServers(codexHome, openCode, claudeHome)}`,
+      ...command,
+    ],
     codex: (worktree, repo, command = CODEX) => {
       const kept = now();
       const at = real(worktree);
@@ -222,7 +233,7 @@ export function terminalGuard(
       if (!kept.primaries.includes(primary)) throw new Error('Codex opens only in a worktree of a listed repository.');
       if ([...kept.installs, kept.data, ...kept.primaries].some((p) => at === p || at.startsWith(p + sep)))
         throw new Error('Codex does not open in a protected folder.');
-      const profile = `${codexProfile(kept, at, primary, codexHome)}\n${noSharedServers(codexHome, openCode)}`;
+      const profile = `${codexProfile(kept, at, primary, codexHome)}\n${noSharedServers(codexHome, openCode, claudeHome)}`;
       return [SANDBOX, '-p', profile, ...command];
     },
     mains: () => mainRefs(now().primaries),
