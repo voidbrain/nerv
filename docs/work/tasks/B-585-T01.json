@@ -10,7 +10,7 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "test/outside-text-writes.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

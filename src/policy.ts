@@ -201,6 +201,8 @@ export interface Action {
   stage: Stage;
   cost: number;
   proactive?: boolean;
+  /** B-585: where the text from outside in this request or its conversation came from; none when there is none. */
+  outside?: readonly string[];
 }
 export interface Verdict {
   seat: string;
@@ -392,6 +394,13 @@ export function ballot(
       : undefined;
   const base = { effect, pattern, executor, verdicts, sync: { value, inputs }, ...(blocked ? { blocked } : {}) };
   if (veto) return { ...base, outcome: 'reject', reason: `${veto.seat}: ${veto.reason}` };
+  // B-585: text from outside may have written this change, so the owner reads it first, also where it is Green.
+  if (effect === 'write-local' && pattern !== 'blue' && action.outside?.length)
+    return {
+      ...base,
+      outcome: 'approval',
+      reason: `This request or its conversation holds text from outside (${action.outside.slice(0, 3).join(', ')}): the owner decides each change.`,
+    };
   if (needsCasper && (!casper || casper.vote !== 'approve'))
     return { ...base, outcome: 'approval', reason: 'Casper (intent) verdict unavailable; the owner decides.' };
   if (pattern === 'blue') return { ...base, outcome: 'approval', reason: BLUE_REASON };

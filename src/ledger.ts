@@ -158,6 +158,12 @@ const canonical = (v: unknown): string =>
 export const argsHash = (args: Record<string, unknown>) => createHash('sha256').update(canonical(args)).digest('hex');
 /** B-443: sorties whose request the owner typed (direct owner actions, Misato's chat requests). */
 const OWNER_TYPED_SOURCES = new Set(['owner', 'misato']);
+/**
+ * B-585: tainted intakes that are the owner's own data, not text from outside: memories Lilith recalled (B-443), his
+ * reminders and facts, here or on another base, and a print's data from FPVBuddy and Blueprints. `own:` marks a look at
+ * requests that held no text from outside (src/store-sorties.ts).
+ */
+const OWN_DATA = /^(memory:|own:|mcp:fleet\.print$|(tool|kaji:[^:]+):(reminders\.list|memory\.recall)$)/;
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
 export class Ledger {
   readonly db: DatabaseSync;
@@ -349,6 +355,37 @@ export class Ledger {
     };
     return tainted.length && tainted.every((e) => recalledOnly(e.source)) ? 'trusted' : 'tainted';
   }
+  /**
+   * B-585: the sources of text from outside in this request, followed through the conversation and the pieces it builds
+   * on; empty when there is none. Stricter than `trust`, which the owner's own data taints too (cloud privacy), so his
+   * everyday changes need no card. A granted read he opted in as his own server's (`allowTainted`) counts as his own.
+   * Anything unknown counts as outside.
+   */
+  outsideText(sortieId: string): string[] {
+    const found = new Set<string>();
+    const seen = new Set<string>();
+    const queue = [sortieId];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const events = this.db
+        .prepare(
+          "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') ORDER BY sequence",
+        )
+        .all(id) as { kind: string; payload: string }[];
+      if (!events.length) found.add('an unknown request');
+      for (const e of events) {
+        const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
+        if (trust !== 'tainted') continue;
+        if (e.kind === 'sortie.opened') found.add(`a request from ${source}`);
+        else if (OWN_DATA.test(source)) continue;
+        else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.allowTainted) continue;
+        else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
+        else found.add(source.replace(/^(tool|mcp):/, ''));
+      }
+    }
+    return [...found];
+  }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {
     if (
@@ -371,11 +408,13 @@ export class Ledger {
         .get(sortieId) as { stage: Stage; max_actions: number } | undefined;
       const stages: Stage[] = ['prototype', 'test', 'production'];
       const stage = controls && stages.indexOf(controls.stage) < stages.indexOf(p.stage) ? controls.stage : p.stage;
+      const outside = this.outsideText(sortieId);
       const result = ballot(
         {
           tool: p.tool,
           args: p.args,
           trust: this.gateTrust(sortieId),
+          ...(outside.length ? { outside } : {}),
           stage,
           cost: p.cost ?? 0,
           ...(controls ? { proactive: true } : {}),

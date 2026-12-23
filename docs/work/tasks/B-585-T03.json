@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-585-T03",
+  "parent": "B-585",
+  "title": "Changes inside NERV after outside text wait for the owner's card, which names the change and the source",
+  "goal": "Text from outside can no longer lead to a change the owner has not read",
+  "status": "planned",
+  "acceptance": [
+    "The test of B-585-T01 passes unchanged. A requirement changes: until now a change inside NERV was granted also in an untrusted request. The untrusted mark alone does not ask, because the owner's own reminders and facts set it too; the gate follows where the text came from (outsideText, src/ledger.ts). So the pattern of such a change stays Green (test/ledger.test.ts) and the card comes on top",
+    "One card per change; a tool that takes several items (list items, up to 20 reminders to cancel) shows them on one card. The card says which source, and for a change that names only an ID also what it is about",
+    "Known limits: an earlier day's summary that Misato recalls counts as the owner's own (B-443); each card ends Misato's turn, so three separate changes are three cards",
+    "A security review in a fresh context before it lands; not landed before the owner's yes (B-585-T02)"
+  ],
+  "dependsOn": [
+    "B-585-T01",
+    "B-585-T02"
+  ],
+  "resources": [
+    "src/policy.ts",
+    "src/ledger.ts",
+    "src/store-sorties.ts",
+    "test/**",
+    "docs/**"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

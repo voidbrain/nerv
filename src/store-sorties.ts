@@ -850,8 +850,14 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
-      const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
+      const proposed = this.host.ledger.propose(
+        sortieId,
+        about && !proposal.askReason ? { ...normalizedProposal, askReason: about } : normalizedProposal,
+        new Date(),
+        approvalUntil,
+      );
       if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
@@ -874,6 +880,29 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
+  private namedByID({ tool, args }: Proposal): string | undefined {
+    const ids = (Array.isArray(args.ids) ? args.ids : [args.id]).filter((id) => typeof id === 'string').slice(0, 20);
+    const named = ids.flatMap((id) => {
+      if (/^reminders\.(update|cancel|restore)$/.test(tool)) {
+        const r = this.host.db.prepare('SELECT title,due FROM reminders WHERE id=?').get(id) as
+          { title: string; due: string } | undefined;
+        return r ? [`"${r.title}" (${r.due})`] : [];
+      }
+      if (tool === 'memory.forget') {
+        const f = this.host.db.prepare('SELECT text FROM facts WHERE id=?').get(id) as { text: string } | undefined;
+        return f ? [`"${f.text}"`] : [];
+      }
+      if (tool === 'docs.forget') {
+        const d = this.host.db.prepare('SELECT title FROM saved_documents WHERE id=?').get(id) as
+          { title: string } | undefined;
+        return d ? [`"${d.title}"`] : [];
+      }
+      return [];
+    });
+    return named.length ? `About ${named.join(', ')}.` : undefined;
   }
 
   /** Runs an action its ballot granted, its grant already used, and closes its sortie. `once`: another base's (B-552). */
@@ -1086,12 +1115,12 @@ export class StoreSorties {
     if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
-    if ('result' in outcome && judge)
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        judge(outcome.result, (id) => this.host.ledger.trust(id)),
-      );
+    if ('result' in outcome && judge) {
+      const trust = judge(outcome.result, (id) => this.host.ledger.trust(id));
+      // B-585: requests tainted only by the owner's own data are his own data here too.
+      const outside = judge(outcome.result, (id) => (this.host.ledger.outsideText(id).length ? 'tainted' : 'trusted'));
+      this.host.ledger.intake(sortieId, (trust === outside ? 'tool:' : 'own:') + tool, trust);
+    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
