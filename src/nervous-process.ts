@@ -12,7 +12,7 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
-import { readTerminalLayout, saveTerminalLayout } from './terminal-layout.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
@@ -696,6 +696,11 @@ process.on('message', (value: unknown) => {
         return readTerminalLayout(store.db, params.device as string);
       case 'terminal.saveLayout':
         saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
+        return {};
+      case 'terminal.usedCommands':
+        return usedCommands(store.db);
+      case 'terminal.useCommand':
+        useCommand(store.db, params.line as string);
         return {};
       case 'actions.act':
         store.ledger.setExternal(external());

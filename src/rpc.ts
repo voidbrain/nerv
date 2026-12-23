@@ -177,6 +177,8 @@ export const communicationGraph = [
       'terminal.closed',
       'terminal.layout',
       'terminal.saveLayout',
+      'terminal.usedCommands',
+      'terminal.useCommand',
       'misato.note',
       'misato.resumable',
       'misato.interrupted',

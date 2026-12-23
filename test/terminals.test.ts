@@ -613,7 +613,7 @@ const FOLDERS = [
 const launcher = (t: TestContext, options: Partial<ConstructorParameters<typeof Terminals>[0]> = {}) =>
   base(t, {
     folders: () => FOLDERS,
-    codex: (tree, repo, command) => ['codex-guard', tree, repo, ...command],
+    codex: (tree, repo, command = []) => ['codex-guard', tree, repo, ...command],
     hasProgram: () => true,
     ...options,
   });
@@ -646,13 +646,13 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
   assert.equal(typed(b.host)[4], 'qwen', 'another command waits again');
 });
 
-test('a command changed or left before Enter does not count as run', async (t) => {
+test('a command changed before Enter, by the arrow for the last one say, does not count as run', async (t) => {
   const b = await launcher(t);
   const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
   b.host.say({ type: 'data', id, data: Buffer.from('ready> ') });
   await until(() => typed(b.host).length === 1);
   const { client } = await joined(b, id);
-  client.send(Buffer.from('\x03'));
+  client.send(Buffer.from('\x1b[A'));
   client.send(Buffer.from('\r'));
   await until(() => typed(b.host).length === 3);
   assert.deepEqual(usedCommands(b.store.db), []);

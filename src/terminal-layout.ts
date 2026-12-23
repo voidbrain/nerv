@@ -1,5 +1,6 @@
 /**
  * F-174-T03: where each device last had its terminal windows. Only places and folder names: nothing typed or shown.
+ * F-174-T12: which of the launch buttons' fixed commands the owner has run once with their own Enter.
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -11,6 +12,10 @@ CREATE TABLE IF NOT EXISTS terminal_layouts (
   windows TEXT NOT NULL,
   saved TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS terminal_commands (
+  line TEXT PRIMARY KEY,
+  first_run TEXT NOT NULL
+);
 `;
 
 /** More than can be open at once: a window whose terminal ended keeps its place until the owner closes it. */
@@ -19,8 +24,11 @@ const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 
 const isWindow = (w: unknown): w is SavedWindow => {
-  if (typeof w !== 'object' || w === null || Object.keys(w).sort().join() !== KEYS.join()) return false;
-  const { id, folder, x, y, width, height } = w as Record<string, unknown>;
+  if (typeof w !== 'object' || w === null) return false;
+  const { agent, ...rest } = w as Record<string, unknown>;
+  if ('agent' in w && !(typeof agent === 'string' && /^[a-z]{1,20}$/.test(agent))) return false;
+  if (Object.keys(rest).sort().join() !== KEYS.join()) return false;
+  const { id, folder, x, y, width, height } = rest;
   return (
     typeof id === 'string' &&
     UUID.test(id) &&
@@ -50,4 +58,17 @@ export function saveTerminalLayout(db: DatabaseSync, device: string, windows: re
       `INSERT INTO terminal_layouts (device, windows, saved) VALUES (?, ?, ?)
        ON CONFLICT (device) DO UPDATE SET windows = excluded.windows, saved = excluded.saved`,
     ).run(device, JSON.stringify(windows), new Date().toISOString());
+}
+
+export const usedCommands = (db: DatabaseSync): string[] =>
+  db
+    .prepare('SELECT line FROM terminal_commands ORDER BY line')
+    .all()
+    .map((row) => String(row.line));
+
+export function useCommand(db: DatabaseSync, line: string): void {
+  db.prepare('INSERT OR IGNORE INTO terminal_commands (line, first_run) VALUES (?, ?)').run(
+    line,
+    new Date().toISOString(),
+  );
 }

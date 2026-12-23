@@ -450,6 +450,9 @@ export const messages = {
       'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
     tmReadOnly: 'sola lettura',
     tmGuard: 'Da questi terminali non si scrive nelle cartelle di NERV né nei checkout principali.',
+    tmMissing: 'non installato: {command}',
+    tmWorktreeOnly: 'solo in un worktree',
+    tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
     tmMore: 'Altro',
     tmGuardMore:
       'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere un’altra app.',
@@ -2182,6 +2185,9 @@ export const messages = {
     tmNoGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
     tmReadOnly: 'read-only',
     tmGuard: "Terminals here cannot write to NERV's own folders or the primary checkouts.",
+    tmMissing: 'not installed: {command}',
+    tmWorktreeOnly: 'only in a worktree',
+    tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     tmMore: 'More',
     tmGuardMore:
       "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write.",

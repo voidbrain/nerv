@@ -88,7 +88,12 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   - Gemini's and Qwen Code's help name none; their programs were not read.
   - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
     in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
-    block for its commands is lost with its sandbox (owner 2026-12-22: "1a").
+    block for its commands is lost with its sandbox (owner 2026-12-22: "1a"). Its shell starts there too, so zsh says
+    once that it cannot write its history file.
+  - The launch buttons (F-174-T12) type one of the fixed commands of `src/terminal-agents.ts` into a login shell and
+    never a text the page sends. The first time it waits for the owner's Enter; once run unchanged it starts by itself
+    on this base. NERV's keys are not in that shell; a key the owner exports in their own shell files is, as in any
+    terminal.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.

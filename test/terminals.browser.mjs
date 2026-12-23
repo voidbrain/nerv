@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
-import { readTerminalLayout, saveTerminalLayout } from '../src/terminal-layout.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -19,6 +19,9 @@ const WORDS = {
   en: {
     noGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
     readOnly: 'relay · read-only',
+    missing: 'not installed: brew install opencode',
+    worktree: 'only in a worktree',
+    pressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
     titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
@@ -29,6 +32,9 @@ const WORDS = {
   it: {
     noGuard: 'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
     readOnly: 'relay · sola lettura',
+    missing: 'non installato: brew install opencode',
+    worktree: 'solo in un worktree',
+    pressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
     titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
@@ -56,8 +62,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       folders: () => [
         { id: 'relay', label: 'relay', path: home, readOnly: true },
         { id: 'home', label: '~', path: home },
-        { id: 'relay/fix-1', label: 'relay · fix-1', path: home },
+        { id: 'relay/fix-1', label: 'relay · fix-1', path: home, repo: '/invented/relay' },
       ],
+      codex: (_tree, _repo, command = []) => command,
+      commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
+      hasProgram: (name) => name !== 'opencode',
       record: { open: async () => 'sortie', close: async () => {} },
       layouts: {
         read: async (device) => readTerminalLayout(store.db, device),
@@ -300,7 +309,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 2`, 10000);
         await pick('home');
+        const shown = `document.querySelector('[data-testid="tm-open"]').checkVisibility()`;
+        assert.equal(await evaluate(shown), false, 'the launch buttons stand behind the plus');
+        await press('tm-plus');
+        await until(shown, 5000);
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, plus open');
         await press('tm-open');
+        await until(`!${shown}`, 5000);
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 3`, 10000);
         await until(
           `document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].getAttribute('aria-selected') === 'true'`,
@@ -316,7 +331,56 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe at 390 px');
 
-        for (let n = 2; n >= 0; n--) {
+        // An agent's button: its command is typed in and waits for Enter, once; Codex only in a worktree; a missing one says how.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const agent = (id) => `document.querySelector('nerv-terminals-panel [data-agent="${id}"] button')`;
+        const why = (id) =>
+          `(document.querySelector('nerv-terminals-panel [data-why="${id}"]')?.textContent ?? '').trim()`;
+        await until(`${agent('opencode')}.checkVisibility()`, 5000);
+        assert.equal(await evaluate(`${agent('opencode')}.disabled`), true);
+        assert.equal(await evaluate(why('opencode')), words.missing);
+        assert.equal(await evaluate(`${agent('codex')}.disabled`), true);
+        assert.equal(await evaluate(why('codex')), words.worktree);
+        await pick('relay/fix-1');
+        await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
+        const line = 'codex --no-daemon --sandbox danger-full-access';
+        const commands = () => asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
+        const start = async (n) => {
+          await evaluate(`${agent('codex')}.click()`);
+          await until(`${windows}.length === ${n}`, 10000);
+          for (let i = 0; i < 100 && !commands().at(-1)?.startsWith(line); i++)
+            await new Promise((done) => setTimeout(done, 50));
+          return commands().at(-1);
+        };
+        assert.equal(await start(4), line);
+        await until(`${text('tm-note')} === ${JSON.stringify(words.pressEnter)}`, 5000);
+        assert.ok((await titles()).includes('Codex · relay · fix-1'));
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, launch buttons');
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 13,
+          text: '\r',
+        });
+        for (let i = 0; i < 100 && !usedCommands(store.db).length; i++)
+          await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(usedCommands(store.db), [line]);
+        assert.equal(await start(5), line + '\r', 'from the second time it starts by itself');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 5`, 10000);
+
+        for (let n = 4; n >= 0; n--) {
           await press('tm-close');
           await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === ${n}`, 10000);
         }

@@ -46,9 +46,33 @@ const SAVE_AFTER_MS = 1000;
               [value]="folder()"
               (valueChange)="picked.set($event)"
             />
-            <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="open()">{{
-              t().tmOpen
-            }}</bx-button>
+            <bx-button
+              class="plus"
+              size="sm"
+              data-testid="tm-plus"
+              controls="tm-launch"
+              [ariaLabel]="t().tmOpen"
+              [expanded]="plus()"
+              (click)="plus.set(!plus())"
+              >+</bx-button
+            >
+            <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
+              @for (a of list()?.agents; track a.id) {
+                <bx-button
+                  size="sm"
+                  [attr.data-agent]="a.id"
+                  [disabled]="busy() || full() || !folder() || !!whyOff(a)"
+                  (click)="launch(a.id)"
+                  >{{ a.name }}</bx-button
+                >
+                @if (whyOff(a); as why) {
+                  <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
+                }
+              }
+              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
+                t().tmOne
+              }}</bx-button>
+            </div>
           </div>
           <div class="row">
             <span class="meta count" data-testid="tm-count">{{ count() }}</span>
@@ -96,25 +120,25 @@ const SAVE_AFTER_MS = 1000;
                       icon="close"
                       size="sm"
                       data-testid="tm-close"
-                      [label]="t().tmClose + ' · ' + name(w.folder)"
+                      [label]="t().tmClose + ' · ' + title(w)"
                       (pressed)="close(w.id)"
                     />
                   </ng-template>
                   <ng-template
                     [bxWindow]="w.id"
-                    [bxWindowTitle]="t().tmOne + ' · ' + name(w.folder)"
+                    [bxWindowTitle]="title(w)"
                     [bxWindowState]="state"
                     [bxWindowActions]="actions"
                   >
                     <nerv-terminal-window
                       [terminal]="w.id"
-                      [label]="t().tmOne + ' · ' + name(w.folder)"
+                      [label]="title(w)"
                       [running]="runs(w.id)"
                       [fresh]="fresh() === w.id"
                       [busy]="busy() || full()"
                       (size)="size = $event"
                       (dropped)="refresh()"
-                      (reopen)="open(w)"
+                      (reopen)="open(w.folder, w.agent, w)"
                     />
                   </ng-template>
                 }
@@ -165,6 +189,9 @@ const SAVE_AFTER_MS = 1000;
       align-items: center;
       gap: 8px;
     }
+    .plus {
+      display: none;
+    }
     .count {
       flex: 1;
     }
@@ -184,8 +211,12 @@ const SAVE_AFTER_MS = 1000;
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {
-      .presets {
+      .presets,
+      .launch:not([data-open]) {
         display: none;
+      }
+      .plus {
+        display: block;
       }
       .area {
         height: auto;
@@ -210,6 +241,8 @@ export class TerminalsPanel {
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
   protected readonly more = signal(false);
+  /** On a phone the launch buttons stand behind a "+". */
+  protected readonly plus = signal(false);
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly folders = computed(() =>
@@ -251,6 +284,16 @@ export class TerminalsPanel {
   protected name(folder: string): string {
     return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
   }
+  protected title(w: SavedWindow): string {
+    const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
+    return `${agent ?? this.t().tmOne} · ${this.name(w.folder)}`;
+  }
+  /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
+  protected whyOff(agent: TerminalList['agents'][number]): string {
+    if (agent.install) return this.t().tmMissing.replace('{command}', agent.install);
+    const inWorktree = this.list()?.folders.find((f) => f.id === this.folder())?.worktree;
+    return agent.worktreeOnly && !inWorktree ? this.t().tmWorktreeOnly : '';
+  }
   protected readOnly(folder: string): boolean {
     return this.list()?.folders.find((f) => f.id === folder)?.readOnly === true;
   }
@@ -285,7 +328,7 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
-      for (const x of terminals) if (!this.windows().some((w) => w.id === x.id)) this.add(x.id, x.folder);
+      for (const x of terminals) if (!this.windows().some((w) => w.id === x.id)) this.add(x);
     } catch (e) {
       this.failed(e);
     }
@@ -296,16 +339,20 @@ export class TerminalsPanel {
     this.note.set(status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message);
   }
 
-  /** Opens a terminal in the folder picked, or in place of a window whose terminal ended. */
-  protected async open(instead?: SavedWindow): Promise<void> {
+  protected launch(agent?: string): Promise<void> {
+    this.plus.set(false);
+    return this.open(this.folder(), agent);
+  }
+  /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
+  protected async open(folder: string, agent?: string, instead?: SavedWindow): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
-      const { id } = (await this.session.request('terminals', {
+      const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
-        body: JSON.stringify({ folder: instead?.folder ?? this.folder(), ...this.size }),
-      })) as { id: string };
-      this.note.set('');
+        body: JSON.stringify({ folder, ...(agent && { agent }), ...this.size }),
+      })) as { id: string; waits: boolean };
+      this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       await this.refresh(instead && { from: instead.id, to: id });
       this.layout()?.show(id);
@@ -337,14 +384,17 @@ export class TerminalsPanel {
     if (this.closing.size) setTimeout(() => void this.refresh(), 500);
   }
 
-  private add(id: string, folder: string): void {
+  private add({ id, folder, agent }: TerminalList['terminals'][number]): void {
     let windows = this.windows();
     if (windows.length >= MAX_WINDOWS) {
       const closed = windows.find((w) => !this.runs(w.id));
       windows = windows.filter((w) => w !== closed);
     }
     const cell = freeCell(windows);
-    const next = [...windows, { id, folder, ...(cell ?? { x: 0, y: 0, width: 1, height: 1 }) }];
+    const next = [
+      ...windows,
+      { id, folder, ...(agent && { agent }), ...(cell ?? { x: 0, y: 0, width: 1, height: 1 }) },
+    ];
     this.change(cell ? next : tiled(next, 'grid'));
   }
   protected arrange(preset: WindowPreset): void {

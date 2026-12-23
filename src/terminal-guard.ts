@@ -130,7 +130,7 @@ function codexProfile(places: GuardPlaces, worktree: string, repo: string, codex
  * Codex with its own sandbox off: written only here, so it cannot start without the profile around it. `--no-daemon`:
  * else it uses the Codex server that may already run outside the guard, and its commands would have no sandbox at all.
  */
-const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
+export const CODEX = ['codex', '--no-daemon', '--sandbox', 'danger-full-access'];
 
 export interface OpenCodePlaces {
   /** OpenCode's state and config folders. */
