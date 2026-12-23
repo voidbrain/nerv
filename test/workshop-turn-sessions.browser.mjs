@@ -140,7 +140,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await keptBecomes(picked);
 
         // F-170-T10: Not scheduled is a filter of the list; a kept step leaves it. The settings survive a reload,
-        // and settings left on this device by an older page move to the service once.
+        // and settings left on this device by an older page move to the service once. Requirement changed (F-268-T03): not
+        // its queues, as only the owner's own Save sets those.
         const kind = q('[data-testid="wg-list-kind"]');
         const pick = (v) =>
           `(() => { const s = ${kind}; s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change')); })()`;
@@ -148,7 +149,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${q(turnSession)}`, 5000);
         await evaluate(pick(''));
         await until(`!!${q(turnSession)}`, 5000);
-        await evaluate(`localStorage.setItem('nerv.workshop.forecast', JSON.stringify({ queues: 3 }))`);
+        await evaluate(`localStorage.setItem('nerv.workshop.forecast', JSON.stringify({ queues: 3, hoursPerDay: 6 }))`);
         store.forecastSettings().save({});
         // A fragment-only change does not reload the page: navigate away first, then sign in again.
         const again = await (
@@ -156,9 +157,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/workshop#code=' + again.code });
-        for (let i = 0; i < 100 && store.forecastSettings().get().queues !== 3; i++)
+        for (let i = 0; i < 100 && store.forecastSettings().get().hoursPerDay !== 6; i++)
           await new Promise((done) => setTimeout(done, 100));
-        assert.deepEqual(store.forecastSettings().get(), { queues: 3 });
+        assert.deepEqual(store.forecastSettings().get(), { hoursPerDay: 6 });
         await until(`localStorage.getItem('nerv.workshop.forecast') === null`, 5000);
         assert.deepEqual(errors, [], 'no page errors');
       });

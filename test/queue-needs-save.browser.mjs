@@ -14,8 +14,24 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { wait: 'Q-01, Q-02 wait for your Save: press it once', save: 'Save', changed: 'changed elsewhere' }],
-  ['it', { wait: 'Q-01, Q-02 aspettano un tuo Salva: premilo una volta', save: 'Salva', changed: 'cambiate altrove' }],
+  [
+    'en',
+    {
+      credit: 'API credit: at most $5.00 a day, $1.00 per job',
+      wait: 'Q-01, Q-02 wait for your Save: press it once',
+      save: 'Save',
+      changed: 'changed elsewhere',
+    },
+  ],
+  [
+    'it',
+    {
+      credit: 'Credito API: al massimo $5.00 al giorno, $1.00 per job',
+      wait: 'Q-01, Q-02 aspettano un tuo Salva: premilo una volta',
+      save: 'Salva',
+      changed: 'cambiate altrove',
+    },
+  ],
 ])) {
   test(`the River asks for one Save, and a press approves the queues (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-needs-save-web-'));
@@ -45,10 +61,13 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const store = new Store(':memory:', undefined, { home });
     const run = { runner: /** @type {const} */ ('claude'), model: 'default', start: /** @type {const} */ ('now') };
-    store.forecastSettings().save({ queues: 2, runs: [run, run] });
+    store.forecastSettings().save({ queues: 2, runs: [run, { ...run, runner: 'claude-sdk' }] });
     const live = (/** @type {number} */ q) => store.queues().grants.standingLive(store.queues().grants.standing(q));
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      creditLimits: () => ({ jobUsd: 1, dayUsd: 5 }),
+      queueControls: () => [],
+      queueControl: async () => [],
       queueHealth: () =>
         [1, 2].map((queue) => ({
           queue,
@@ -85,6 +104,11 @@ for (const [language, words] of /** @type {const} */ ([
           });
           await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.wait)})`, 15000);
           assert.equal((await evaluate(text('rv-save-queues'))).trim(), words.save);
+          if (width === 1440)
+            assert.ok(
+              (await evaluate(text('rv-credit'))).includes(words.credit),
+              'the limits in force, not the ones meant',
+            );
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-needs-save"]')),
             { violations: [], undecided: [] },

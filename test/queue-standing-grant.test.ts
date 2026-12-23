@@ -92,6 +92,8 @@ function setup(
     agentMarks?: { step: string; state: 'done' | 'skipped'; note: string };
     /** B-582: the fake agent writes a file, commits nothing and ends so, by the number of its run (from 1). */
     agentStops?: (run: number) => CodingJobAgentOutput | undefined;
+    /** Review of #2530: runs while a pass reads the graph. */
+    duringPass?: () => void;
     /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
     actFails?: (call: number, tool: string) => { error: Error; made?: true } | undefined;
   } = {},
@@ -179,7 +181,10 @@ function setup(
     new QueueSupervisor({
       db: store.db,
       settings: () => store.forecastSettings().get(),
-      nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
+      nodes: async () => {
+        options.duringPass?.();
+        return options.nodes ?? [node(A1), node(A2), node(A3)];
+      },
       repos: () => ['alpha'],
       queueRunner: () => runner,
       localModel: () => undefined,
@@ -1578,5 +1583,52 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
     await h.supervisor.tick();
     await h.settled();
     assert.equal(h.agents.length, 2);
+  });
+});
+
+// Review of #2530: a pass ended the fresh approval of a Save made while it ran, with the settings it had read before.
+describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex') => ({ runner, model: 'default', start: 'now' as const });
+  for (const [name, before, after] of [
+    ['turns a queue on', [run('claude')], [run('claude'), run('claude')]],
+    ['changes its agent', [run('claude'), run('claude')], [run('claude'), run('codex')]],
+  ] as const)
+    it(`${name}: its approval stays`, async () => {
+      const at: { save: (() => void) | null } = { save: null };
+      const h = setup({
+        duringPass: () => {
+          const save = at.save;
+          at.save = null;
+          save?.();
+        },
+      });
+      const saves = (runs: readonly ReturnType<typeof run>[]) =>
+        h.store.saveQueueSetting(
+          { queues: runs.length, runs, seen: h.store.forecastSettings().get(), save: [1, 2] },
+          'page',
+        );
+      saves(before);
+      h.queues.freeze(1, [A1]);
+      h.queues.freeze(2, [A2]);
+      at.save = () => void saves(after);
+      await h.supervisor.tick();
+      assert.equal(at.save, null, 'the Save came during the pass');
+      const s = h.queues.grants.standing(2);
+      assert.equal(h.queues.grants.standingLive(s), true);
+      assert.equal(s?.runner, after[1].runner);
+    });
+
+  it('a queue whose saved end has passed starts nothing, also on an approval with no end', async () => {
+    const h = setup();
+    h.store.saveQueueSetting(
+      { queues: 1, runs: [run('claude')], seen: h.store.forecastSettings().get(), save: [1] },
+      'page',
+    );
+    h.queues.freeze(1, [A1]);
+    h.store.forecastSettings().save({ queues: 1, runs: [{ ...run('claude'), until: { at: Date.now() - 60_000 } }] });
+    await h.supervisor.tick();
+    await h.settled();
+    assert.equal(h.agents.length, 0);
+    assert.equal(h.queues.grants.standing(1)?.state, 'ended');
   });
 });

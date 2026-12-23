@@ -65,6 +65,7 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
         ['queue.set', 'approve', 'owner-setting:page'],
       ],
     );
+    // The limits that apply to that runner: the day's API credit is no limit of a subscription, dollars none of codex.
     assert.deepEqual(rows[0]!.args, {
       queue: 1,
       runner: 'claude',
@@ -72,8 +73,9 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
       until,
       base: null,
       jobUsd: 3,
-      dayUsd: 5,
+      dayUsd: null,
     });
+    assert.deepEqual([rows[1]!.args.jobUsd, rows[1]!.args.dayUsd], [null, null]);
     const [message, ...others] = told(store);
     assert.deepEqual(others, [], 'one message for the Save');
     assert.match(message!, /Q-01: claude/);
@@ -100,6 +102,42 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     assert.deepEqual(save(store, 2, [run('claude'), run('codex')], { save: [1, 2] }).approved, []);
     assert.equal(actions(store).length, 2);
     assert.equal(told(store).length, 1);
+  });
+
+  // Review of #2530: each of these saved the setting and left the earlier permission, which had no end, alive.
+  for (const [name, queues, next] of [
+    ['whose end has passed', 1, run('claude', { until: { at: Date.now() - 60_000 } })],
+    ['on an agent that asks with its own cards', 1, run('opencode-local')],
+    ['that turns the queue off', 0, run('claude')],
+  ] as const)
+    it(`a Save ${name} ends the earlier permission at once`, () => {
+      const store = open();
+      const more = queues ? [] : [run('codex')];
+      save(store, 1 + more.length, [...more, run('claude')]);
+      assert.equal(standing(store).length, 1 + more.length);
+      const out = save(store, 1, queues ? [next] : [run('codex')]);
+      assert.deepEqual(out.approved, []);
+      assert.deepEqual(
+        standing(store).map((s) => s.runner),
+        queues ? [] : ['codex'],
+      );
+    });
+
+  it('an API-credit queue names its real limits; a dollar cap that goes is said and written', () => {
+    const store = open();
+    const sdk = (capUsd?: number) => run('claude-sdk', capUsd ? { capUsd, capSince: 1 } : {});
+    save(store, 1, [sdk(20)]);
+    assert.deepEqual(
+      [actions(store)[0]!.args.jobUsd, actions(store)[0]!.args.dayUsd, actions(store)[0]!.args.capUsd],
+      [1, 5, 20],
+    );
+    assert.match(told(store)[0]!, /at most \$5\.00 a day on the API credit/);
+    assert.match(told(store)[0]!, /at most \$20\.00 for this queue/);
+    assert.deepEqual(save(store, 1, [sdk()]).approved, [1]);
+    assert.equal(actions(store).length, 2);
+    assert.equal(actions(store)[1]!.args.capUsd, null);
+    assert.ok(told(store).some((m) => /no longer a cap of its own/.test(m)));
+    assert.deepEqual(save(store, 1, [sdk()], { save: [1] }).approved, [], 'nothing changed: nothing is said again');
   });
 
   it('an old page saves nothing: the queues changed since it read them', () => {
