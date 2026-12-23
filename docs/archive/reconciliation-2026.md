@@ -1522,4 +1522,4 @@ Records whose steps were all closed, read one by one (first batch, #2532), recor
 
 ## 2026-12-23 — main `c63a1b8`
 
-Records whose steps were all closed (second batch), records only: 21 closed. Kept open: B-456 (real print on Tabgha, B-456-T03) and B-494 (slice on Tabgha, B-494-T02).
+Records whose steps were all closed (second batch, #2533), records only: 21 closed. Kept open: B-456 (real print on Tabgha, B-456-T03) and B-494 (slice on Tabgha, B-494-T02).
