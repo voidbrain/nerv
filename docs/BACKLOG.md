@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1188.75 h agent + 30 h owner across 787 open steps of 133 features and 158 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1188.25 h agent + 30 h owner across 788 open steps of 133 features and 158 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -955,55 +955,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-486"></a>[🐞 B-486](#top)
-
-**Linux CI tests job cancelled at its 20-minute limit: test:coverage outgrew one runner**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-20: the tests job (npm run test:coverage, timeout-minutes 20) was cancelled at 20 minutes in the runs of 11:22, 11:39 and 12:02 UTC (job 156203074825) and passed once in 15 minutes; validate and full-suite then fail as followers, so no PR or merge train lands. |
-| **Reproduce** | gh api --allow-escape-sequences repos/voidbrain/nerv/actions/jobs/156203074825/logs: every test passed (4137 tests, fail 0, cancelled 0) and the coverage report printed; the job was cancelled 1 s later, at the limit. |
-| **Check** | The Linux suite with coverage finishes well inside its limit on a full run, coverage still merged and checked against main's baseline, and validate stays the one required check under its name |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-486-t02"></a>B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI | — | 0 h | 1 h | Planned | ci-and-tests | — |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-486-t01"></a>B-486-T01 — Find where the tests job's time goes and shard the suite with merged coverage | — | 0 h | Completed | [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-486.md) · [Notes](work/notes/B-486/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-20 |
-| Verification | Pending |
-| Reviewed | 2026-12-20 |
-
-</details>
-
----
-
 ### <a id="b-489"></a>[🐞 B-489](#top)
 
 **A LAN print starts and the A1 cancels it at once: the sliced plate has the generic fdm_machine_common start gcode, not the A1's**
@@ -1914,6 +1865,56 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-19 |
 | Verification | Pending |
 | Reviewed | 2026-12-19 |
+
+</details>
+
+---
+
+### <a id="b-486"></a>[🐞 B-486](#top)
+
+**Linux CI tests job cancelled at its 20-minute limit: test:coverage outgrew one runner**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20: the tests job (npm run test:coverage, timeout-minutes 20) was cancelled at 20 minutes in the runs of 11:22, 11:39 and 12:02 UTC (job 156203074825) and passed once in 15 minutes; validate and full-suite then fail as followers, so no PR or merge train lands. |
+| **Reproduce** | gh api --allow-escape-sequences repos/voidbrain/nerv/actions/jobs/156203074825/logs: every test passed (4137 tests, fail 0, cancelled 0) and the coverage report printed; the job was cancelled 1 s later, at the limit. |
+| **Check** | The Linux suite with coverage finishes well inside its limit on a full run, coverage still merged and checked against main's baseline, and validate stays the one required check under its name |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-486-t02"></a>B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI | — | 0 h | 1 h | Planned | ci-and-tests | — |
+| 🟢 Small | <a id="b-486-t03"></a>B-486-T03 — One gate job fewer in a row: validate merges the coverage itself | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2 h | 1 of 3 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-486-t01"></a>B-486-T01 — Find where the tests job's time goes and shard the suite with merged coverage | — | 0 h | Completed | [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-486.md) · [Notes](work/notes/B-486/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-486-T03: [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
 
 </details>
 
@@ -12457,6 +12458,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-270"></a>[✨ F-270](#top)
+
+**Review and try the ci-audit skill on NERV's GitHub Actions**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | NERV's checks are slow and landing waits for them. The ci-audit skill in makerskills (https://github.com/coreyhaines31/makerskills, MIT, read at d1ca17e61d017b2c68570e7b5261546efcda88d2) measures queue, setup and run time per job and finds scheduled runs that keep failing. Owner 2026-12-23 in chat: "ok" to a backlog item that reviews and tries it. Only this one skill of the 26; nothing is installed yet. B-486 holds the known tests-job limit. |
+| **Reproduce** | Ask which CI job wastes the most time: no measured ranking per job exists. |
+| **Check** | The skill's source and script are reviewed (docs/agents/skills.md) before any run; a read-only run gives a ranked list with minutes; each fix worth doing is a step in its owning record, and the skill is kept or dropped with a reason. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-270-t01"></a>F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings | 1.5 h | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record; [PR #2565](https://github.com/voidbrain/nerv/pull/2565) ci-audit tried read-only, findings ranked, skill dropped |
+| 🟢 Small | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-270.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-270-T01: [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record; [PR #2565](https://github.com/voidbrain/nerv/pull/2565) ci-audit tried read-only, findings ranked, skill dropped. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
 ### <a id="f-271"></a>[✨ F-271](#top)
 
 **Harness 14.15.0: parallel PRs no longer conflict over maintenance reviews**
@@ -13423,47 +13465,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="f-270"></a>[✨ F-270](#top)
-
-**Review and try the ci-audit skill on NERV's GitHub Actions**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings (Planned).
-
-| | |
-|---|---|
-| **Issue** | NERV's checks are slow and landing waits for them. The ci-audit skill in makerskills (https://github.com/coreyhaines31/makerskills, MIT, read at d1ca17e61d017b2c68570e7b5261546efcda88d2) measures queue, setup and run time per job and finds scheduled runs that keep failing. Owner 2026-12-23 in chat: "ok" to a backlog item that reviews and tries it. Only this one skill of the 26; nothing is installed yet. B-486 holds the known tests-job limit. |
-| **Reproduce** | Ask which CI job wastes the most time: no measured ranking per job exists. |
-| **Check** | The skill's source and script are reviewed (docs/agents/skills.md) before any run; a read-only run gives a ranked list with minutes; each fix worth doing is a step in its owning record, and the skill is kept or dropped with a reason. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-270-t01"></a>F-270-T01 — Review ci-audit's source, then run it read-only on NERV and rank the findings | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-270.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-270-T01: [PR #2541](https://github.com/voidbrain/nerv/pull/2541) record. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-23 |
-| Verification | Pending |
-| Reviewed | 2026-12-23 |
 
 </details>
 
