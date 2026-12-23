@@ -925,6 +925,14 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'ignore', 'pipe'],
       timeout: ADOPT_TIMEOUT_MS,
     });
+    const failed = `NERV could not take the job's objects from ${own}.`;
+    // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
+    for (const p of [pack, index]) p.on('error', () => undefined);
+    if (pack.pid === undefined || index.pid === undefined) {
+      pack.kill();
+      index.kill();
+      throw new Error(failed);
+    }
     // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Once index-pack
     // ended, pack-objects would wait to write for ever, so its output is closed too.
     index.stdin.on('error', () => undefined).on('close', () => pack.stdout.destroy());
@@ -932,7 +940,7 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     pack.stdin.on('error', () => undefined).end(ids.join('\n') + '\n');
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
-    if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+    if (packed !== 0 || indexed !== 0) throw new Error(failed);
   }
   for (const file of packs) {
     // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
@@ -946,10 +954,13 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
         stdio: ['pipe', 'ignore', 'ignore'],
         timeout: ADOPT_TIMEOUT_MS,
       });
+      const failed = `NERV could not take the job's objects from the pack ${file}.`;
+      index.on('error', () => undefined);
+      if (index.pid === undefined) throw new Error(failed);
       createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
       index.stdin.on('error', () => undefined);
       const code = await new Promise<number | null>((r) => index.on('close', r));
-      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+      if (code !== 0) throw new Error(failed);
     } finally {
       closeSync(fd);
     }
