@@ -120,6 +120,35 @@ test('B-434: with queues A and C stopped, Q-02 shows its running batch and the f
   assert.deepEqual([...new Set(paused.map((b) => b.queue))], [1, 2, 3]);
 });
 
+// F-238-T11 (review of #2494): a line and "waits on" only where work is still waited for.
+test('F-238-T11: a batch and a pool step wait on no step that is done, also one done in a running batch', () => {
+  const nodes = Array.from({ length: 24 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const on = (n: number, ...needs: number[]) =>
+    Object.assign(nodes[n]!, { state: 'locked', dependsOn: needs.map((i) => nodes[i]!.id) });
+  on(20, 2);
+  on(21, 2, 3);
+  const current = new Map([
+    [1, nodes.slice(0, 10).map((n, i) => ({ step: n.id, state: i === 2 ? 'done' : 'open' }))],
+    [2, nodes.slice(10, 20).map((n) => ({ step: n.id, state: 'open' }))],
+  ]) as ReadonlyMap<number, { step: string; state: 'done' | 'open' }[]>;
+  const holding = (n: number) =>
+    riverPlan(nodes, { queues: 2, current }).find((b) => b.steps.some((s) => s.id === nodes[n]!.id))!;
+  assert.deepEqual(
+    holding(21).needs.map((n) => [n.step, n.needs, n.batch]),
+    [['alpha:S21', 'alpha:S03', 'q1-b1']],
+  );
+  assert.deepEqual(holding(21).dependsOn, ['q1-b1']);
+  on(21, 2);
+  assert.deepEqual(holding(21).dependsOn, [], 'the one step needed is done');
+  on(21, 2, 3);
+  const first = riverPlan(nodes, { queues: 2, current }).filter((b) => b.round === 1);
+  const pool = riverPool(nodes, first, [], 0, []).groups.flatMap((g) => g.steps);
+  const step = (n: number) => pool.find((s) => s.id === nodes[n]!.id)!;
+  assert.deepEqual(step(20).dependsOn, []);
+  assert.deepEqual(step(21).dependsOn, ['q1-b1']);
+  assert.deepEqual(step(21).needs, [{ step: 'alpha:S21', needs: 'alpha:S03', batch: 'q1-b1' }]);
+});
+
 // B-334-T01: with no store batch, the first batch is planned (queued), never Running.
 test('F-181-T03, B-334: a later batch takes the steps whose prerequisites an earlier batch finishes, and says so', () => {
   const nodes = [
