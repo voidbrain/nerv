@@ -567,6 +567,24 @@ test(
       });
       for (const lang of ['en', 'it']) {
         await language(lang);
+        if (lang === 'en') {
+          // The inbox answers before the reminders: its row stands on screen until their list pushes it down.
+          await evaluate(
+            `{const send=window.fetch;window.restoreFetch=()=>{window.fetch=send};window.fetch=async(...a)=>{const r=await send(...a);if(String(a[0]).includes('reminders'))await new Promise(d=>setTimeout(d,500));return r};scrollBy(0,document.querySelector('.inbox p').getBoundingClientRect().top-innerHeight+150)}`,
+          );
+          await evaluate(`document.querySelector('header button').click()`);
+          const row = `[...document.querySelectorAll('.inbox p')].find(e=>e.textContent.includes(${JSON.stringify(deliveredTitle)}))`;
+          await until(`${row}!==undefined`);
+          assert.equal(await evaluate(`${row}.getBoundingClientRect().bottom<innerHeight`), true, 'on screen at first');
+          await until(`${row}.getBoundingClientRect().top>innerHeight`);
+          await new Promise((done) => setTimeout(done, 1200));
+          assert.equal(
+            store.inbox().find((d) => d.reminder_id === delivered.id)?.read_at ?? null,
+            null,
+            'an inbox row on screen for a moment is not read',
+          );
+          await evaluate('window.restoreFetch()');
+        }
         await evaluate(`document.querySelector('header button').click()`);
         await until(`document.querySelector('.inbox').textContent.includes(${JSON.stringify(deliveredTitle)})`);
         assert.equal(await evaluate(`document.querySelectorAll('.inbox p').length`), 1, 'one local delivery shown');
