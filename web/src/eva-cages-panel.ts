@@ -55,7 +55,7 @@ const POLL_MS = 10_000;
         <ul class="machines">
           @for (m of view().machines; track m.id) {
             <li [attr.data-machine]="m.id">
-              <strong [class.ok]="m.online">{{ m.name }}</strong> <span class="meta">{{ m.line }}</span>
+              <strong [class.ok]="m.online">{{ m.name }}</strong>&ngsp;<span class="meta">{{ m.line }}</span>
               @if (m.note) {
                 <span class="meta">· {{ m.note }}</span>
               }
@@ -88,6 +88,9 @@ const POLL_MS = 10_000;
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);
+      --bx-avatar-bg: var(--bg);
+      --bx-avatar-fg: var(--text);
+      --bx-avatar-border: var(--border);
     }
     p {
       margin: 0;
