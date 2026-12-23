@@ -16,7 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const OTHER = 'https://nerv-02.tail1234.ts.net';
 const CLEAN = { violations: [], undecided: [] };
-const RUN = { channel: 'main', revision: 'b'.repeat(40) };
+const RUN = { channel: /** @type {const} */ ('main'), revision: 'b'.repeat(40) };
 /** @typedef {import('../src/dashboard-theme.ts').ThemeChoice} Choice */
 /** @type {Choice} */
 const PLAIN = { theme: 'simple', mode: 'dark', accent: 'orange' };
@@ -186,8 +186,19 @@ test(
           await check('nerv-dashboard', choice, BOTH, Object.values(choice).join(' · '));
         }
 
-        // The update line, on its own: nothing waits.
+        // The Simple view with its Doctor, in the same looks: every text can be read.
         busy = false;
+        for (const [name, choice] of looks) {
+          await open('/', choice);
+          await until(`document.querySelectorAll('nerv-nodo nav button').length === 3`, 30000);
+          await until(`!document.querySelector('nerv-nodo .connect')`, 30000);
+          await evaluate(`document.querySelectorAll('nerv-nodo nav button')[2].click()`);
+          await until(`!!document.querySelector('.doctor-check')`, 30000);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('nerv-nodo')), CLEAN, `axe Simple view ${name}`);
+        }
+
+        // The update line, on its own: nothing waits.
         // It runs, then ends while the page is open: a page tells only the endings that it saw coming.
         for (const accent of /** @type {const} */ (['orange', 'mono'])) {
           const choice = { ...PLAIN, accent },

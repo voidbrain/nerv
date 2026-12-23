@@ -4,9 +4,10 @@
   "parent": "B-588",
   "title": "Failing tests first, then the chosen theme on the document root and the old palette gone",
   "goal": "Failing tests first, then the chosen theme on the document root and the old palette gone",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "In every theme, mode and colour the lines above the page have the page's own tokens and font, also right after a change without a reload; the Simple view, sign-in and first paint follow the chosen theme; an old value fails a test; pictures before and after at 1440 and 390 px."
+    "In every theme, mode and colour the lines above the page have the page's own tokens and font, also right after a change without a reload; the Simple view, sign-in and first paint follow the chosen theme; an old value fails a test; pictures before and after at 1440 and 390 px.",
+    "2026-12-23, the lines, the Simple view, sign-in and first paint follow the chosen theme (test/page-theme.browser.mjs: 24 looks on the open Workshop, four looks on four pages, axe on the lines and on the Simple view with its Doctor; it failed on the old build); old values fail test/old-palette.test.ts. Pictures before and after at 1440 and 390 px were read by the agent; the owner has not looked yet"
   ],
   "dependsOn": [],
   "resources": [
