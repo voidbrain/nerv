@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-238-T13",
+  "parent": "F-238",
+  "title": "A dependency's line with no room says so on its card",
+  "goal": "With the dependency lines on, a line that finds no room is never missing without a word",
+  "status": "planned",
+  "acceptance": [
+    "The coordinator, 2026-12-23, from the review of #2494: with far more dependencies than today (70% of the steps: 2 of 25 lines with 4 queues) a line can find no room and nothing says so, as the River turned off the words 🧱 Bricks has for it",
+    "The card that waits says which batch has no line to it, in 🧱 Bricks' own row and NERV's words, Italian and English; nothing where every line is drawn, with the switch off, or on a phone, which draws no such line",
+    "A browser test, failing first, on a plan where 70% of the steps depend on another"
+  ],
+  "dependsOn": [
+    "F-238-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
