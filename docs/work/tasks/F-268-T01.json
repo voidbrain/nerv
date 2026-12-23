@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "The decision page and the pages it replaces",
   "goal": "The decision page and the pages it replaces",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A queue the owner set on the signed-in page starts and goes on with no card, also after a changed model, a restart, an update and Resume. No model, chat message, MCP call or sandboxed job can make or widen that permission (tests, failing first). Pause and Stop work at once. The daily and per-job limits hold with no card. Pushes that touch .github/ or guard files, and opencode-local jobs, still ask, by day."
   ],
