@@ -328,6 +328,13 @@ match keep the owner's card. Nothing merges: the lander does, after CI and revie
   dropped by the bound. Claude jobs have them; for the other runners `reason` says why there are none.
 - **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
   file tree, read through the owner's `gh` login, read-only.
+- **Changes (F-216-T04):** `GET /api/coding/jobs/<id>/changes` gives the changed files with their counts and the commit
+  they were read at; `…/changes/<n>` gives one file's two texts, by its place in that list, when the reader opens it.
+  Both hide secrets. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
+  or one over the limit has its size, no text.
+- **The code editor (F-216-T04):** Monaco is asked for when a file opens, never before: the build moves its files to a
+  service worker group that is fetched on use (`tools/lazy-editor.mjs`). Its signs are letters of a font inside its
+  stylesheet, so the page's policy allows fonts from the page and from `data:` addresses.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job

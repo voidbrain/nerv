@@ -256,7 +256,8 @@ export class JobChanges {
     const s = this.shown();
     if (!s) return 0;
     const view = this.view();
-    return viewHeight(view === 'original' ? [s.before] : view === 'modified' ? [s.after] : [s.before, s.after], view);
+    const texts = view === 'original' ? [s.before] : view === 'modified' ? [s.after] : [s.before, s.after];
+    return viewHeight(texts, view, this.changes()?.files[this.opened() ?? -1]?.removed);
   });
 
   constructor() {

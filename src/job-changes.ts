@@ -86,9 +86,9 @@ export function fileTree(paths: readonly string[]): TreeEntry[] {
 const LINE = 19;
 const TALLEST = 480;
 
-/** The height of the code in px: the file's own up to a limit; an inline diff may show both texts' lines. */
-export function viewHeight(texts: readonly string[], view: FileView): number {
+/** The height of the code in px: the file's own up to a limit; an inline diff has the new text and the removed lines. */
+export function viewHeight(texts: readonly string[], view: FileView, removed = 0): number {
   const lines = texts.map((t) => t.split('\n').length);
-  const shown = view === 'inline' ? lines.reduce((a, b) => a + b, 0) : Math.max(...lines);
+  const shown = view === 'inline' ? (lines.at(-1) ?? 0) + removed : Math.max(...lines);
   return Math.min(TALLEST, shown * LINE + 2 * LINE);
 }
