@@ -41,7 +41,8 @@ export async function repositoryGit(repoPath: string): Promise<(args: string[], 
   const run = promisify(execFile);
   return async (args, input = '') => {
     const done = run('git', args, { cwd: repoPath, env, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 });
-    done.child.stdin!.end(input);
+    // Git can end before it read this (EPIPE); how it ended says what went wrong.
+    done.child.stdin!.on('error', () => {}).end(input);
     return (await done).stdout;
   };
 }
