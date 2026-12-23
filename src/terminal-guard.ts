@@ -99,6 +99,7 @@ const refusals = ({ installs, data, primaries }: GuardPlaces, open: readonly str
     `(deny file-write-unlink ${parents.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
     // An install that is also a primary checkout stays closed as a whole.
     ...open.filter((p) => !installs.includes(p)).map(gitWrites),
+    ...primaries.filter((p) => !open.includes(p)).flatMap((p) => pointers(join(p, '.git'))),
     ...NO_SIGNALS,
   ];
 };
