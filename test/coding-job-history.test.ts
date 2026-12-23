@@ -354,6 +354,25 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('Stop names its run: the page of an ended run never stops the follow-up that runs now', async () => {
+    let waiting = false;
+    const s = open(newDb(), async (_w, _say, signal) => {
+      if (waiting) await new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('stopped'))));
+      return {};
+    });
+    try {
+      const jobId = await s.ran();
+      waiting = true;
+      const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
+      const { runId } = s.store.codingJobs!.followUp({ jobId, prompt: 'again' }, sortie);
+      assert.throws(() => s.store.codingJobs!.stop(jobId, jobId), /not running/);
+      assert.deepEqual(s.store.codingJobs!.stop(jobId, runId).stopping, [runId]);
+      await s.store.codingJobs!.settled(runId);
+    } finally {
+      s.store.close();
+    }
+  });
+
   it('a stopped job is stopped; one that runs is running', async () => {
     const s = open(newDb(), async (_w, _say, signal) => {
       await new Promise((r) => signal.addEventListener('abort', r));

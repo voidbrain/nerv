@@ -65,6 +65,7 @@ test('a failed job on API credit that a queue started', () => {
   };
   const all = facts(over);
   assert.deepEqual(all[0], ['PR', 'none', 'NERV opened none']);
+  assert.deepEqual(facts({ ...over, pushed: false })[0], ['PR', 'none', 'nothing pushed']);
   assert.deepEqual(all[1], ['Tests', '2 failed', '12 passed']);
   assert.deepEqual(all[4], ['Cost', '$0.84', '412k tokens · API credit']);
   assert.deepEqual(all[5], ['Started by', 'Queue 2', 'batch 3']);

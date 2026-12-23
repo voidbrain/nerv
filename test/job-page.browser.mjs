@@ -32,9 +32,10 @@ const WORDS = {
     facts: ['Tests 212 passed none failed', 'Files changed 5 +37 −5'],
     cost: ['Cost Subscription 96k tokens · Claude', 'Cost 96k tokens Claude subscription'],
     by: 'Started by You by hand',
-    failedFacts: ['PR none NERV opened none', 'Tests 2 failed 12 passed'],
+    why: `${WHY}. Nothing was pushed.`,
+    failedFacts: ['PR none nothing pushed', 'Tests 2 failed 12 passed'],
     failedCost: 'Cost $0.84 412k tokens · API credit',
-    queue: 'Started by Queue 2',
+    queue: 'Started by Queue 2 batch 3',
     older: 'Older job: tests, files changed, tokens and cost were not kept.',
     notKept: 'Tests not kept',
     gone: 'NERV no longer keeps what this job did step by step.',
@@ -50,9 +51,10 @@ const WORDS = {
     facts: ['Test 212 superati nessuno fallito', 'File modificati 5 +37 −5'],
     cost: ['Costo Abbonamento 96k token · Claude', 'Costo 96k token abbonamento Claude'],
     by: 'Avviato da Te a mano',
-    failedFacts: ['PR nessuna NERV non ne ha aperte', 'Test 2 falliti 12 superati'],
+    why: `${WHY}. Non è stato inviato nulla.`,
+    failedFacts: ['PR nessuna niente inviato', 'Test 2 falliti 12 superati'],
     failedCost: 'Costo $0.84 412k token · credito API',
-    queue: 'Avviato da Coda 2',
+    queue: 'Avviato da Coda 2 lotto 3',
     older: 'Lavoro vecchio: test, file modificati, token e costo non sono stati salvati.',
     notKept: 'Test non salvato',
     gone: 'NERV non conserva più i singoli passi di questo lavoro.',
@@ -162,6 +164,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         sortie,
       ).jobId;
       await jobs.settled(failed)?.catch(() => {});
+      store.db
+        .prepare(
+          "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, started) VALUES(2, 3, 'bricks:F-901-T04', ?, 'claude-sdk', 'm', 'failed', 0, 't')",
+        )
+        .run(failed);
       store.db.exec(
         "INSERT INTO coding_runs(run_id, job_id, repo_id, agent, started, ended, state, result, older) VALUES('job-01d01d00', 'job-01d01d00', 'nerv', 'claude', '2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z', 'completed', 'finished', 1)",
       );
@@ -250,11 +257,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await open(failed);
           await until(`${text('nerv-job-panel .state')} === ${JSON.stringify(W.failed)}`, 30000);
           await until(`document.querySelectorAll('nerv-job-page bx-timeline-item').length >= 3`, 20000);
-          assert.ok((await evaluate(text(`${came} .detail`))).includes(WHY));
+          assert.equal(await evaluate(text(`${came} .detail`)), W.why);
           const bad = await evaluate(facts);
           assert.deepEqual(bad.slice(0, 2), W.failedFacts);
           assert.deepEqual(bad.slice(4), [W.failedCost, W.queue]);
           await check('job-page-failed');
+          // Where the work is stands in the PR tab, not in the result.
+          await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[2].click()`);
+          await until(`${text('[data-testid="cj-leftover"]')}.includes('branch coding/${failed}')`, 10000);
 
           await open('job-01d01d00');
           await until(`${text(came)}.includes(${JSON.stringify(W.older)})`, 30000);
