@@ -3,6 +3,8 @@ import { dataHome } from './config.ts';
 import {
   AGENT_JOBS_RUNNING,
   applyService,
+  held,
+  journal,
   macServiceHost,
   planService,
   serviceReceipt,
@@ -26,13 +28,20 @@ export interface ManualUpdateResult {
   receipt?: ServiceReceipt;
   /** F-179-T01: what entered with a completed update (`nerv update`). */
   entered?: UpdateEntered;
+  /** B-555-T02: this update stopped NERV and it was seen stopped at the end. */
+  stopped?: true;
 }
 
 export interface ManualUpdateDeps {
   resolveUpdate: (channel: UpdateChannel, refresh: boolean) => Promise<UpdateAvailability>;
   lifecycleHost?: () => ServiceHost;
   plan?: (host: ServiceHost, action: 'update' | 'stop' | 'start', nextRevision?: string) => Promise<ServicePlan>;
-  applyPlan?: (host: ServiceHost, plan: ServicePlan, confirm: string) => Promise<ServiceReceipt>;
+  applyPlan?: (
+    host: ServiceHost,
+    plan: ServicePlan,
+    confirm: string,
+    onStep?: (step: string) => void,
+  ) => Promise<ServiceReceipt>;
   readReceipt?: (host: ServiceHost, digest: string) => ServiceReceipt | { state: 'absent' };
   /**
    * B-108: true when this runs inside the service it would update (dashboard Update now, scheduled apply). The
@@ -50,7 +59,13 @@ export interface ManualUpdateDeps {
    * refused by them; the drain is kept until the update ends.
    */
   drain?: () => Promise<Drained>;
+  /** B-555-T02: why the disk is too full for the update, asked before the stop. */
+  shortOfSpace?: () => string | undefined;
 }
+
+/** The recovery line of a refusal found only after the stop: the service runs again, but it was stopped. */
+export const STOPPED_THEN_STARTED =
+  'The service was stopped for the update, then started again on the current revision.';
 
 /** The planner's blocker for a running service: the only one the outside updater resolves itself, by stopping it. */
 const STOP_FIRST = 'Stop the selected service and descendants first.';
@@ -211,7 +226,8 @@ async function updateOnce(
       drained(drain.release);
       if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     }
-    const other = preview.blockers.filter((b) => b !== STOP_FIRST);
+    const full = deps.shortOfSpace?.();
+    const other = [...preview.blockers.filter((b) => b !== STOP_FIRST), ...(full ? [full] : [])];
     if (other.length)
       return {
         outcome: 'refused',
@@ -219,15 +235,45 @@ async function updateOnce(
         revision: targetRevision,
         planDigest: preview.digest,
         reasons: other,
-        recovery: ['Nothing was stopped; NERV keeps running the current revision.'],
+        recovery: [
+          (await observedStopped(host))
+            ? 'Nothing was stopped: NERV was stopped already.'
+            : 'Nothing was stopped; NERV keeps running the current revision.',
+        ],
       };
     if (preview.blockers.length) {
       const stopped = await stopService(deps, host);
-      if (stopped) return { channel, revision: targetRevision, ...stopped };
-      stoppedHere = true;
+      if (typeof stopped === 'object') {
+        const unfinished = { channel, revision: targetRevision, ...stopped };
+        return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished) : unfinished;
+      }
+      stoppedHere = stopped === 'here';
     }
   }
 
+  const result = await planAndApply(deps, host, channel, targetRevision, stoppedHere);
+  // B-555: refused means that nothing was changed, so a service stopped here runs again whatever refused. An uncertain
+  // end keeps the lifecycle's claim and is never followed by a start: the owner recovers it.
+  if (!stoppedHere || result.outcome === 'completed') return result;
+  if (result.outcome === 'refused') return startAgain(deps, host, result);
+  return sayStopped(host, result);
+}
+
+/** B-555: an uncertain end of our own stop or update says first that NERV is stopped, when that is seen. */
+async function sayStopped(host: ServiceHost, result: ManualUpdateResult): Promise<ManualUpdateResult> {
+  return (await observedStopped(host))
+    ? { ...result, stopped: true, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] }
+    : result;
+}
+
+/** The update of a stopped service. `refused` only when source, data and service are as they were. */
+async function planAndApply(
+  deps: ManualUpdateDeps,
+  host: ServiceHost,
+  channel: UpdateChannel,
+  targetRevision: string,
+  stoppedHere: boolean,
+): Promise<ManualUpdateResult> {
   let plan: ServicePlan;
   try {
     plan = await (deps.plan ?? planService)(host, 'update', targetRevision);
@@ -244,21 +290,6 @@ async function updateOnce(
   }
 
   if (plan.blockers.length > 0) {
-    if (stoppedHere) {
-      const restarted = await startService(deps, host);
-      return {
-        outcome: restarted ? 'refused' : 'uncertain',
-        channel,
-        revision: targetRevision,
-        planDigest: plan.digest,
-        reasons: plan.blockers,
-        recovery: [
-          restarted
-            ? 'The service was stopped for the update, then started again on the current revision.'
-            : 'The service was stopped for the update and did not start again: run `nerv nodes lifecycle-inspect --action start`.',
-        ],
-      };
-    }
     return {
       outcome: 'refused',
       channel,
@@ -276,7 +307,7 @@ async function updateOnce(
     if (receipt.state === 'refused') {
       const reasons = receipt.rehearsal?.blockers?.length
         ? receipt.rehearsal.blockers
-        : ['Upgrade rehearsal refused the candidate revision.'];
+        : [receipt.refusal ?? 'Upgrade rehearsal refused the candidate revision.'];
       return {
         outcome: 'refused',
         channel,
@@ -284,7 +315,9 @@ async function updateOnce(
         planDigest: plan.digest,
         reasons,
         recovery: [
-          'Service and data remain unchanged at the previous revision. Resolve the rehearsal blockers before retrying.',
+          receipt.refusal
+            ? 'Code and data are as they were. Resolve the reason above, then run nerv update again.'
+            : 'Service and data remain unchanged at the previous revision. Resolve the rehearsal blockers before retrying.',
         ],
         receipt,
       };
@@ -315,6 +348,17 @@ async function updateOnce(
     };
   } catch (error) {
     const stored = readStoredReceipt(deps, host, plan.digest);
+    // B-555: our own stop is in the journal, so one that holds no receipt for this plan means that the update was refused
+    // before it was accepted. Without that stop a journal may not exist yet, which proves nothing.
+    if (stoppedHere && !stored && receiptAbsent(deps, host, plan.digest))
+      return {
+        outcome: 'refused',
+        channel,
+        revision: targetRevision,
+        planDigest: plan.digest,
+        reasons: [errorMessage(error)],
+        recovery: ['The update did not begin. Run nerv update again.'],
+      };
     return {
       outcome: 'uncertain',
       channel,
@@ -335,9 +379,11 @@ async function updateOnce(
 async function stopService(
   deps: ManualUpdateDeps,
   host: ServiceHost,
-): Promise<Pick<ManualUpdateResult, 'outcome' | 'reasons' | 'recovery' | 'planDigest' | 'receipt'> | undefined> {
+): Promise<
+  Pick<ManualUpdateResult, 'outcome' | 'reasons' | 'recovery' | 'planDigest' | 'receipt'> | 'here' | 'already'
+> {
   const now = await host.inspect();
-  if (now.registration === 'absent' && now.runtime === 'stopped') return undefined;
+  if (now.registration === 'absent' && now.runtime === 'stopped') return 'already';
   let plan: ServicePlan;
   try {
     plan = await (deps.plan ?? planService)(host, 'stop');
@@ -397,16 +443,73 @@ async function stopService(
       reasons: [`Stopping the service ended ${receipt.state}.`],
       recovery: [`Inspect the stop with \`nerv nodes lifecycle-status --digest ${plan.digest}\`.`],
     };
-  return undefined;
+  return 'here';
 }
 
-/** B-108: put the service back after a refusal found only once it was stopped. True when it runs again. */
-async function startService(deps: ManualUpdateDeps, host: ServiceHost): Promise<boolean> {
+/** B-108, B-555: put the service back after a refusal found only once it was stopped. */
+async function startAgain(
+  deps: ManualUpdateDeps,
+  host: ServiceHost,
+  refused: ManualUpdateResult,
+): Promise<ManualUpdateResult> {
+  let why: string[];
+  let recovery: string[] = [];
+  let plan: ServicePlan | undefined;
   try {
-    const plan = await (deps.plan ?? planService)(host, 'start');
-    if (plan.blockers.length) return false;
-    return (await (deps.applyPlan ?? applyService)(host, plan, plan.digest)).state === 'completed';
+    plan = await (deps.plan ?? planService)(host, 'start');
+    why = plan.blockers;
+    if (!why.length) {
+      const receipt = await (deps.applyPlan ?? applyService)(host, plan, plan.digest);
+      if (receipt.state === 'completed')
+        return {
+          ...refused,
+          recovery: [STOPPED_THEN_STARTED, ...refused.recovery],
+        };
+      why = [`The start ended ${receipt.state}.`];
+      recovery = receipt.recovery ?? [];
+    }
+  } catch (error) {
+    why = [errorMessage(error)];
+    recovery = (plan && readStoredReceipt(deps, host, plan.digest)?.recovery) ?? [];
+  }
+  // A start that failed late may have left NERV running: it is called stopped only when that is observed.
+  const stopped = await observedStopped(host);
+  const start = 'nerv service start; if it refuses, nerv nodes lifecycle-inspect --action start says why.';
+  return {
+    ...refused,
+    outcome: 'uncertain',
+    ...(stopped ? { stopped } : {}),
+    reasons: [...refused.reasons, ...why.map((reason) => `NERV did not start again: ${reason}`)],
+    recovery: [
+      stopped
+        ? 'NERV is stopped: the update was refused and changed nothing, but the start after it did not succeed.'
+        : 'NERV may be running: the update was refused and changed nothing, but the start after it was not confirmed. Check with nerv service status.',
+      ...recovery,
+      !claimed(host)
+        ? `Start it with ${start}`
+        : recovery.length
+          ? `An unfinished operation holds the service: release it as above first, then run ${start}`
+          : 'Another operation holds the service, or its journal cannot be read: nerv nodes lifecycle-inspect --action start says which.',
+    ],
+  };
+}
+
+/** False also when the service cannot be read: NERV is called stopped only when that is seen. */
+async function observedStopped(host: ServiceHost): Promise<boolean> {
+  const now = await host.inspect().catch(() => undefined);
+  return now?.registration === 'absent' && now.runtime === 'stopped';
+}
+
+/** True while an unfinished lifecycle operation holds the service, or when that cannot be read: a start is refused then. */
+function claimed(host: ServiceHost): boolean {
+  try {
+    const db = journal(host.context);
+    try {
+      return held(db);
+    } finally {
+      db?.close();
+    }
   } catch {
-    return false;
+    return true;
   }
 }
