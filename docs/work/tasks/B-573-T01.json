@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-573-T01",
+  "parent": "B-573",
+  "title": "List a submodule's change in the job view and the Changes tab, without entering it",
+  "goal": "List a submodule's change in the job view and the Changes tab, without entering it",
+  "status": "planned",
+  "acceptance": [
+    "The new test lists the submodule with its commit before and after and failed before the fix; the B-390 tests still pass, so git enters no submodule the job's index names."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts", "src/file-texts.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

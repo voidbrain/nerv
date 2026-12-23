@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-585-T02",
+  "parent": "B-585",
+  "title": "Owner: may every change inside NERV wait for your card while a mail, a page or another outside text is in the conversation?",
+  "goal": "The new rule is the owner's",
+  "status": "closed",
+  "acceptance": [
+    "The question: after Misato has read a mail or a web page, may every change she proposes in that conversation (reminders, lists, schedules, pantry, batteries) wait for your card, until you start a new conversation or pause for 30 minutes? Recommended: yes. Reading and answering stay free",
+    "Not asked for: your own reminders, saved facts, FPVBuddy and Blueprints data for a print, and tools of your own servers that you granted with \"runs after tool results\". A granted tool without that mark, for example of Grover, does ask",
+    "Answered by the owner on 2026-12-23 in chat: \"Mail and web pages: a card before Misato ok\", to \"a card before Misato changes anything while such text is in the conversation?\""
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/records/B-585.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Answered by the owner in chat on 2026-12-23; owner time not measured.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

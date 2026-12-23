@@ -17,6 +17,8 @@ export interface Tool {
   /** F-021: the EVA class an MCP tool was granted for (B-025). */ eva?: Executor;
   /** B-175 stage 2: the owner lets this granted read run at its EVA class in a tainted conversation. */
   allowTainted?: true;
+  /** B-585: the server is marked as the owner's own (src/own-servers.ts): its text asks no card for a change inside NERV. */
+  mine?: true;
   /** B-163-T04: its result carries data from outside (mail, a page, screen text), so it taints the sortie it runs in. */
   outside?: true;
 }
@@ -201,6 +203,8 @@ export interface Action {
   stage: Stage;
   cost: number;
   proactive?: boolean;
+  /** B-585: this request or its conversation holds text from outside, and the action would change something. */
+  outside?: true;
 }
 export interface Verdict {
   seat: string;
@@ -392,6 +396,9 @@ export function ballot(
       : undefined;
   const base = { effect, pattern, executor, verdicts, sync: { value, inputs }, ...(blocked ? { blocked } : {}) };
   if (veto) return { ...base, outcome: 'reject', reason: `${veto.seat}: ${veto.reason}` };
+  // B-585: text from outside may have written this change, so the owner reads it first, also where it is Green.
+  if (effect === 'write-local' && pattern !== 'blue' && action.outside)
+    return { ...base, outcome: 'approval', reason: 'The owner decides each change after it.' };
   if (needsCasper && (!casper || casper.vote !== 'approve'))
     return { ...base, outcome: 'approval', reason: 'Casper (intent) verdict unavailable; the owner decides.' };
   if (pattern === 'blue') return { ...base, outcome: 'approval', reason: BLUE_REASON };

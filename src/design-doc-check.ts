@@ -75,7 +75,11 @@ export function ownerCheckFor(input: {
  * Called when a job for `stepId` has completed: reads the design documents its branch adds or changes, and commits an
  * owner-check task for them on the branch (NERV's own commit, `commitOnJobTip`). Returns the new step's id, or undefined.
  */
-export function leaveOwnerCheck(repo: AllowedCodingRepo, res: CodingJobResult, stepId: string): string | undefined {
+export async function leaveOwnerCheck(
+  repo: AllowedCodingRepo,
+  res: CodingJobResult,
+  stepId: string,
+): Promise<string | undefined> {
   const branch = jobBranchCommits(repo, res.branch);
   if (branch.count < 1) return undefined;
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
@@ -104,7 +108,9 @@ export function leaveOwnerCheck(repo: AllowedCodingRepo, res: CodingJobResult, s
   const file = join(res.worktreePath, made.file);
   writeFileSync(file, made.content);
   try {
-    commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) => add('--', made.file));
+    await commitOnJobTip(res.worktreePath, `${made.id}: owner check for ${docs.join(', ')}`, (add) =>
+      add('--', made.file),
+    );
   } catch (e) {
     rmSync(file, { force: true }); // never left for a later run's commit to take
     throw e;

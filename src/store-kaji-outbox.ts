@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Speared } from './speared.ts';
 import type { Decision, Ledger } from './ledger.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -200,9 +201,19 @@ export class StoreKajiOutbox {
     ).map((r) => ({ ...r, attempted: !!r.attempted, legacy: !!r.legacy }));
   }
 
-  spear(id: string, reason: string) {
+  /**
+   * The owner's stop. A sortie that has ended is left as it is, without an event (F-130-T37), unless it left a card that
+   * waits or a grant that could still be used: those are withdrawn. Its requests for another base are cancelled too.
+   */
+  spear(id: string, reason: string): Speared {
     return transaction(this.host.db, () => {
-      const result = this.host.ledger.spear(id, reason);
+      const sortie = this.host.db.prepare('SELECT status FROM sorties WHERE id=?').get(id) as
+        { status: string } | undefined;
+      const ended = sortie && sortie.status !== 'open' ? sortie.status : undefined;
+      const result: Speared =
+        ended && !this.leftOver(id)
+          ? { ended, revoked: 0, stoodDown: 0, happened: [] }
+          : { ...(ended ? { ended } : {}), ...this.host.ledger.spear(id, reason) };
       this.host.db
         .prepare(
           'INSERT OR IGNORE INTO worker_outbox_cancels SELECT id,?,? FROM kaji_outbox WHERE sortie_id=? AND done IS NULL',
@@ -215,6 +226,15 @@ export class StoreKajiOutbox {
       ).n;
       return { ...result, ...(remotePending ? { remotePending } : {}) };
     });
+  }
+
+  /** Whether a sortie still has a card that waits or a grant that could be used. */
+  private leftOver(id: string): boolean {
+    return !!this.host.db
+      .prepare(
+        'SELECT 1 FROM actions x LEFT JOIN approvals a ON a.action_id=x.id LEFT JOIN grants g ON g.action_id=x.id WHERE x.sortie_id=? AND ((a.id IS NOT NULL AND a.decision IS NULL) OR (g.id IS NOT NULL AND g.used IS NULL AND g.revoked IS NULL AND g.expires>?)) LIMIT 1',
+      )
+      .get(id, new Date().toISOString());
   }
 
   attemptWorkerOutbox(id: string): void {

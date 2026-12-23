@@ -1,0 +1,103 @@
+# What of the old dashboard is on the new one
+
+For the owner, before the old page (`/dashboard/`) goes: every panel, text, number and control of it, and where it is on the full dashboard (`/full`). Compared on 2026-12-23 by reading both pages' code; the pictures of each part come with F-130-T35. The old page stays until the owner says that everything is there (F-130-T36).
+
+**There**: on the new page now. **Step**: missing or different, with the step that brings it. **Dropped**: left out, with the reason.
+
+## Header and strip
+
+| Old page | New page |
+|---|---|
+| NERV, clock, theme, mode, colour, CRT | There |
+| 特務機関, AGENCY, TACTICAL COMMAND // 中央作戦司令部, the line below it, the date | Step: B-405, under Eva |
+| LIVE line: this base, the main base or none, recent sorties, time of the last read | Step: B-405, under Eva |
+| Build number, copied on a press | There |
+| Spear of Longinus for everything | Dropped: hidden on the live page, it only worked in the demo. One sortie: see its plan |
+| Five tiles, each leading to its panel | There. "Broken or stuck" is called "Health": step B-405 |
+
+## Needs you
+
+| Old page | New page |
+|---|---|
+| Action, pattern, arguments, sync and how it was reached, votes, why it stopped, when it expires, spelling fix | There |
+| Approve once, Edit, Reject; several facts in one card | There |
+| "undo: …" or "no undo", "asked 3 s ago" | Step: B-405. The old page had them from a list of its own and from when the page was opened; the new one asks the service |
+| Executor | Dropped: always "—" on the live page |
+| Keys a and r, each pressed twice; the empty text | There |
+| MELCHIOR, BALTHASAR, CASPER under Eva | Step: B-405 |
+
+## Sorties and the plan
+
+| Old page | New page |
+|---|---|
+| Filters, search in all history, Load older sorties, status, number of actions, why | There |
+| The / key to the search | Step: B-405 |
+| Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | Step: F-130-T42 |
+| Cost "$0.000" and "Aoba", the same on every row | Step: B-405, under Eva, with the true cost and channel; nothing where they are not known |
+| Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
+| Spear this sortie, its question and what it did | There |
+| Started by, Advised by, planning rounds, timings, durations, reply, why there are no actions | Step: F-130-T41 |
+| Inspect on another base, forwarded and answered | Step: F-130-T41 |
+| Sephirot, the MAGI at its heart, the timeline | Step: F-130-T07 |
+
+## Coming up
+
+| Old page | New page |
+|---|---|
+| Waiting requests with Cancel, delivered reminders with Done, the next reminders | There |
+| Edit and Cancel a reminder, "in 5 min", all-day and from–to, that there are more | On Home (F-130-T33). On the full page, step: F-130-T39 |
+
+## Comms
+
+| Old page | New page |
+|---|---|
+| Trace, All, This sortie and Chat only, ask Misato, New conversation, slash commands | There |
+| One line each with its small portrait, colour by kind, filters in the title bar | Step: B-405, under Eva |
+
+## Debrief, Health, Settings
+
+| Old page | New page |
+|---|---|
+| What ended, reminders delivered, open a sortie, Mark as read, Hyuga's brief | There. Coloured numbers: step B-405 |
+| Health rows, Run doctor, the update and its progress | There |
+| Update schedule, quiet hours, daily brief, Apply, Reload models, paired devices, Pair a device, Revoke | There |
+| Quiet hours on one row | Step: B-405, under Eva |
+| Telegram fresh for, change the time zone, Sync Ratio 80% | Step: F-130-T38 |
+| Notifications on and off | There |
+| Why they cannot be turned on: blocked, not allowed, not set up | Step: F-130-T43 |
+
+## Models, battery, bases, cages
+
+| Old page | New page |
+|---|---|
+| Each role's and pilot's model | There, in Models |
+| Keep loaded, first reply cold and warm, the cloud route on or off, how many local models, Ollama's address, the error when they cannot be read | Step: F-130-T40 |
+| Model usage with Older and Newer | There |
+| Battery and fleet | Dropped: they are FPVBuddy's (owner, 2026-11-25) and show through it |
+| Bases: state, main, address, key, last heard, reasons, Telegram route and API; revoked ones folded; Chronicle | There |
+| The map of the bases | Step: F-130-T32 |
+| EVA cages and heartbeats | Step: F-130-T31 |
+
+## Pilots, tools, skills, memory
+
+| Old page | New page |
+|---|---|
+| Pilots by stage, who thinks now | There. Call names: step F-130-T31 |
+| Tools with their grants; skills by stage | There |
+| Facts: add, edit, forget, shareable, history; summaries | There |
+
+## The ways in: Mac menu, commands, the installed app
+
+| Old page | New page |
+|---|---|
+| Mac menu: the approvals entry opens `/dashboard/` | Step: F-130-T13 points it at the full page. Its other entry already opens the new page. The approvals themselves are there |
+| `nerv launch` starts NERV and opens `/dashboard/` | Step: F-130-T13. `nerv open full` already opens the full page |
+| `nerv open dashboard` opens `/dashboard/` | Step: F-130-T13 |
+| Installed app: own icon, full screen, stays signed in after a pairing code, notifications, a tap opens it | There: the new app does the same, opening on `/` |
+| Installed app: an opened reminder is confirmed twice, by the worker and by the page, so it does not also go to Telegram | Step: F-130-T44. Today the new app confirms once, and iOS can lose that |
+| Pairing QR and link: the page shows the code and how to install the app | Step: F-130-T45. Today the QR opens the old page, so what is installed from it is the old app |
+| Installed app: address and icon | Step: F-130-T13. The phone treats it as another app: install the new one, type a new pairing code and turn notifications on there; the steps are in F-130-T46 |
+
+## Not done yet
+
+A picture of each part, and a try of the new installed app on the real phone: F-130-T35 and F-130-T46.

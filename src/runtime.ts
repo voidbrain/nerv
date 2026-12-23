@@ -4,6 +4,7 @@ import { provideModelLists, type ListedModel, type ModelLists } from './runner-m
 import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
+import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
@@ -17,7 +18,7 @@ import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
@@ -50,6 +51,7 @@ import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsV
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
   MODEL_TIMEOUT_MS,
@@ -212,6 +214,8 @@ import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
+import { ChangeExplanations, explainChange } from './change-explain.ts';
+import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -334,6 +338,7 @@ export class Runtime implements StoreApi {
     params: Record<string, unknown>,
     timeoutMs: number,
     onUsage?: (observation: UsageObservation | null) => void,
+    model?: ModelCall,
   ): Promise<unknown> {
     return callModelWithUsage({
       home: this.home,
@@ -344,6 +349,7 @@ export class Runtime implements StoreApi {
       timeoutMs,
       onPromptMetrics: (m) => this.recordPromptSample(m),
       ...(onUsage ? { onUsage } : {}),
+      ...(model ? { model } : {}),
     });
   }
   async modelUsage(before?: number, limit?: number) {
@@ -561,13 +567,9 @@ export class Runtime implements StoreApi {
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
   async spear(id: string, reason: string) {
     if (!(await this.sortie(id))) return null;
-    const result = (await this.nervous.call('sorties.spear', { id, reason })) as {
-      remotePending: number;
-      revoked: number;
-      stoodDown: number;
-      happened: { actionId: string; tool: string; inverse: string | null }[];
-    };
+    const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
     if (result.remotePending) this.peersController.triggerCancelRemote();
+    if (result.ended) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {
@@ -1823,7 +1825,7 @@ export class Runtime implements StoreApi {
       home: this.home,
       nervous: this.nervous,
       brain: this.brain,
-      modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+      modelCall: (...call) => this.modelCall(...call),
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
@@ -1947,8 +1949,8 @@ export class Runtime implements StoreApi {
   async reloadModels() {
     return this.routesController.reloadModels();
   }
-  async ask(ask: Ask) {
-    return this.routesController.ask(ask);
+  async ask(ask: Ask, call?: ModelCall) {
+    return this.routesController.ask(ask, call);
   }
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */
   private async routes(): Promise<{ routes?: Record<RouteName, RouteHealth>; degraded: string[] }> {
@@ -1967,6 +1969,10 @@ export class Runtime implements StoreApi {
   async codingJobList() {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
+  /** F-216-T08: a page of every coding job's runs. */
+  async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
+    return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
+  }
   async codingJobOutput(jobId: string, after: number) {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;
@@ -1976,9 +1982,30 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
       import('./job-events.ts').JobActionsRead | undefined;
   }
+  private codingJob(jobId: string) {
+    return findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
-    const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+    const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  async codingJobChanges(jobId: string) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobChanges(job);
+  }
+  private readonly changeExplanations = new ChangeExplanations();
+  async explainCodingJob(jobId: string, input: unknown) {
+    const job = this.codingJob(jobId);
+    if (!job) return undefined;
+    const goal = async () => {
+      const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
+      return stepGoal(job.repoPath, run?.stepId);
+    };
+    return explainChange({ job, goal, ask: this.ask.bind(this) }, input, this.changeExplanations);
+  }
+  async codingJobFile(jobId: string, head: string, n: number) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobFile(job, head, n);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
