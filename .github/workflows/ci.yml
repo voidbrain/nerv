@@ -293,7 +293,7 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K and N); the browser-extended job only
+  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K, N and O); the browser-extended job only
   # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
@@ -386,6 +386,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-n
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-n
+      - name: Extended Workshop browser acceptance (group O)
+        run: node tools/evaluate.mjs --only=browser-workshop-o
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

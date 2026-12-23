@@ -21,6 +21,16 @@ export interface LedgerApprovalHost {
   issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string;
 }
 
+/** The executor's check said no: the grant was not used for this call. */
+export class GrantDenied extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(`A.T. Field denied: ${reason}.`);
+    this.name = 'GrantDenied';
+    this.reason = reason;
+  }
+}
+
 export class LedgerApprovals {
   private readonly host: LedgerApprovalHost;
   constructor(host: LedgerApprovalHost) {
@@ -284,7 +294,7 @@ export class LedgerApprovals {
       this.host.event(g.sortie_id, g.action_id, 'grant.used', {}, now);
       return undefined;
     });
-    if (reason) throw new Error(`A.T. Field denied: ${reason}.`);
+    if (reason) throw new GrantDenied(reason);
   }
   /** Spear of Longinus: revoke grants, stand down approvals, close the sortie. Effects already executed are reported, never assumed undone. */
   spear(

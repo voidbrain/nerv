@@ -601,7 +601,7 @@
         "shared/",
         "web/",
         "test/workshop-river-returns.browser.mjs",
-        "test/workshop-river-steady.browser.mjs",
+        "test/workshop-river-line-reasons.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -628,6 +628,37 @@
         "shared/",
         "web/",
         "test/workshop-river-queue-feedback.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-o",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-o",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river-steady.browser.mjs",
+        "test/workshop-river-line-room.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
+        "test/workshop-river-default-lines.browser.mjs",
+        "test/positions-arrange.browser.mjs",
+        "test/workshop-chat-theme.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

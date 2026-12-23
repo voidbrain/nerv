@@ -65,7 +65,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     compares `main` with where it was; when it moved to a commit `origin/main` does not have, the page and the ledger
     name the checkout.
   - No signal leaves a terminal: what runs in it can stop its own jobs, and no process outside, the owner's others
-    included. Else SIGUSR1 would make NERV's service open Node's debugger, and whoever connects runs code outside.
+    included, so nothing in it can stop or disturb NERV's service.
   - macOS starts no sandbox with other rules inside this one (tried 2026-12-23: "sandbox_apply: Operation not
     permitted", exit 71). An agent that puts its own sandbox around each command starts, but its commands fail there.
   - Codex and agy hand their work to a shared server on the Mac when one runs. One started outside the guard works

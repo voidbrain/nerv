@@ -1,8 +1,9 @@
 /**
  * B-536-T02: an approval is recorded first and its action runs right after. When NERV stops in between, nothing runs by
- * itself; once NERV is back as the main base the approval is taken back and the owner reads once that the action did not
- * run. Any other base cannot know: the main base may have run it since.
+ * itself; once NERV is back as the main base the approval is taken back and the owner reads once that NERV has no
+ * record of its run. Any other base cannot know: the main base may have run it since.
  */
+import { sortieRef } from './brief.ts';
 import { ownerLanguage } from './config.ts';
 import { hasExecutor } from './executors.ts';
 import type { Ledger } from './ledger.ts';
@@ -12,8 +13,11 @@ import { transaction } from './sqlite-transaction.ts';
 import { MISATO_SOURCE, OWNER_SOURCE } from './store.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
-/** What the owner reads, in NERV's language: the request, that nothing happened, and how to ask again. */
-export function unrunText(title: string, tool: string, language: 'it' | 'en'): string {
+/**
+ * What the owner reads, in NERV's language: the request, what NERV knows, and how to ask again. It never says that
+ * nothing happened (B-576): in a database restored from an older copy the action may have run.
+ */
+export function unrunText(title: string, tool: string, sortieId: string, language: 'it' | 'en'): string {
   const it = language === 'it';
   const again =
     tool === 'queue.allow' || tool === 'queue.allow_night'
@@ -25,12 +29,12 @@ export function unrunText(title: string, tool: string, language: 'it' | 'en'): s
           ? 'Salva il numero di code per chiedere di nuovo.'
           : 'Save the number of queues to ask again.'
         : it
-          ? 'Chiedilo di nuovo se serve ancora.'
-          : 'Ask again if you still want it.';
+          ? `Prima di chiederlo di nuovo, guarda la sua richiesta ${sortieRef(sortieId)}e quelle più nuove per lo stesso lavoro, e controlla se è già stato fatto.`
+          : `Before you ask for it again, look at its request ${sortieRef(sortieId)}and at newer ones for the same work, and check whether it is already done.`;
   const what = title.slice(0, 120);
   return it
-    ? `Hai approvato “${what}”, ma NERV si è fermato prima di eseguirlo: non è successo nulla. ${again}`
-    : `You approved “${what}”, but NERV stopped before running it: nothing happened. ${again}`;
+    ? `Hai approvato “${what}”, ma NERV si è fermato e non gli risulta che sia partito, quindi ha ritirato la tua approvazione. ${again}`
+    : `You approved “${what}”, but NERV stopped and has no record that it ran, so it took your approval back. ${again}`;
 }
 
 export interface UnrunHost {
@@ -62,7 +66,7 @@ function takeBack(
   r: { actionId: string; tool: string; args: Record<string, unknown>; sortieId: string; title: string },
 ) {
   if (!host.ledger.revokeUnrun(r.actionId)) return null;
-  const text = unrunText(r.title, r.tool, ownerLanguage(host.home));
+  const text = unrunText(r.title, r.tool, r.sortieId, ownerLanguage(host.home));
   host.ledger.finished(r.sortieId, r.actionId, r.tool, { error: text });
   if (r.tool === 'lane.approve') host.lanes().releaseCard(String(r.args.laneId));
   return text;
