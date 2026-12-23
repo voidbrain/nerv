@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   afterRunFailure,
+  allowanceProvider,
   classifyRunFailure,
   describeFailure,
   queueState,
@@ -167,4 +168,12 @@ test('B-551-T01: a job sent back for its missing fix is retried once, then Stuck
   const words = describeFailure('fix-missing', 'claude', null);
   assert.match(words.en.reason, /only the failing test, the fix is missing/);
   assert.match(words.it.reason, /solo il test che fallisce, manca la correzione/);
+});
+
+test('B-492-T01: an Antigravity job counts against the group its model is in; any other runner against its own name', () => {
+  assert.equal(allowanceProvider('antigravity', 'default'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'gemini-4-hydrogen-medium'), 'antigravity');
+  assert.equal(allowanceProvider('antigravity', 'claude-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('antigravity', 'gpt-invented'), 'antigravity-others');
+  assert.equal(allowanceProvider('codex', 'gpt-invented'), 'codex');
 });

@@ -1445,3 +1445,69 @@ describe('B-516-T01 QueueSupervisor: no second job for a step with an open PR, a
     assert.ok(h.status(1).causes.includes('in-pr'));
   });
 });
+
+describe('B-492-T01: an Antigravity step stopped by its quota waits for the reset agy usage names', () => {
+  const reset = '2030-01-08T12:00:00.000Z';
+  const reading = (usedPercent: number, observedAt: string, provider = 'antigravity'): AllowanceSnapshot => ({
+    provider,
+    observedAt,
+    buckets: [{ bucket: 'gemini-5h', usedPercent, windowMinutes: 300, resetsAt: reset }],
+  });
+  const failed = async (allowances: AllowanceSnapshot[]) => {
+    const h = harness({
+      queues: 1,
+      local: false,
+      nodes: [node(A1, { runner: 'antigravity' })],
+      allowances,
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.advance(60_000);
+    // What agy prints at its quota is not known, so the job's end says only that it crashed.
+    h.endJob('job-1', 'failed', 'agy ended ERROR', { cause: 'crash' });
+    await h.supervisor.tick();
+    return h;
+  };
+
+  it('waits when the window of its model is used up, then goes on by itself, with no message', async () => {
+    const h = await failed([reading(100, '2030-01-08T09:01:30.000Z')]);
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.notes.length, 0);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a reading from before the job ended says nothing yet: the queue waits for the next one', async () => {
+    const readings = [reading(97, '2030-01-08T09:00:30.000Z')];
+    const h = await failed(readings);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    readings[0] = reading(100, '2030-01-08T09:05:30.000Z');
+    h.advance(5 * 60_000);
+    await h.supervisor.tick();
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.starts.length, 1);
+  });
+
+  it('when no newer reading comes, the step is tried again as after any crash', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')]);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a crash with room left, or with only the other group used up, is a crash', async () => {
+    const h = await failed([
+      reading(40, '2030-01-08T09:01:30.000Z'),
+      reading(100, '2030-01-08T09:01:30.000Z', 'antigravity-others'),
+    ]);
+    assert.equal(h.starts.length, 2);
+  });
+});
