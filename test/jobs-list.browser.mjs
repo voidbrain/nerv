@@ -34,6 +34,7 @@ const WORDS = {
     none: 'No coding job matches these filters.',
     card: `🧱 Bricks F-901-T04 Failed Week numbers in the calendar`,
     cardEnd: `14 min 412k tokens · $0.84 ${WHY}`,
+    window: "Claude's 5-hour window is at 93%.",
     starting: 'Starting…',
     draining:
       'Not started. NERV starts no new jobs now: it is about to stop, for an update for example. Start the job again when NERV is back.',
@@ -54,6 +55,7 @@ const WORDS = {
     none: 'Nessun lavoro di codice corrisponde a questi filtri.',
     card: `🧱 Bricks F-901-T04 Fallito Week numbers in the calendar`,
     cardEnd: `14 min 412k token · $0.84 ${WHY}`,
+    window: 'La finestra di 5 ore di Claude è al 93%.',
     starting: 'Avvio…',
     draining:
       'Non avviato. NERV ora non avvia nuovi lavori: sta per fermarsi, per esempio per un aggiornamento. Avvia di nuovo il lavoro quando NERV è tornato.',
@@ -263,7 +265,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       },
     });
     const token = 'p'.repeat(32);
-    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+    const usage = join(root, 'usage');
+    mkdirSync(join(usage, 'allowances'), { recursive: true });
+    writeFileSync(
+      join(usage, 'allowances', 'a'.repeat(64) + '.json'),
+      JSON.stringify({
+        version: 1,
+        source: 'test',
+        eventId: 'e1',
+        provider: 'claude',
+        observedAt: new Date(Date.now() - 5 * MIN).toISOString(),
+        buckets: [
+          {
+            bucket: 'five_hour',
+            usedPercent: 93,
+            windowMinutes: 300,
+            resetsAt: new Date(Date.now() + 150 * MIN).toISOString(),
+          },
+        ],
+      }),
+    );
+    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome', usageStore: usage });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     try {
@@ -444,12 +466,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await set('jf-project', 'nerv');
           await set('jf-step', 'F-900-T05');
           await until(`${off} === false`, 5000);
+          // 90% or more of the agent's five-hour window: said above Start, which stays the owner's choice.
+          const nearly = text('[data-testid="jf-window"]');
+          await until(`${nearly} === ${JSON.stringify(W.window)}`, 10000);
           await check('new-job-step', 'nerv-job-form');
           await set('jf-agent', 'claude-sdk');
           await evaluate(`document.querySelectorAll('nerv-job-form [role=tab]')[1].click()`);
           await until(`${off} === true`, 5000);
           await set('jf-task', W.task);
           await until(`${off} === false`, 5000);
+          assert.equal(await evaluate(nearly), '', 'API credit has no such window');
           await check('new-job-task', 'nerv-job-form');
           const before = pressed.length;
           await evaluate(
