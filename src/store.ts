@@ -15,7 +15,13 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import { standingPushRefusal, type CodingJobAgentRunner, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
+import {
+  inOtherPr,
+  standingPushRefusal,
+  type CodingJobAgentRunner,
+  type CodingJobPrOpener,
+  type PrNaming,
+} from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -673,7 +679,7 @@ export class Store {
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>
       this.settleGrantPush(jobId, 'failed', {
-        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
+        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)}${inOtherPr(error) ? '' : ' Open it from the job view.'}`,
       });
     const opened = (result: unknown) => {
       const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
