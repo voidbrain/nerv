@@ -92,6 +92,8 @@ function setup(
     agentMarks?: { step: string; state: 'done' | 'skipped'; note: string };
     /** B-582: the fake agent writes a file, commits nothing and ends so, by the number of its run (from 1). */
     agentStops?: (run: number) => CodingJobAgentOutput | undefined;
+    /** F-268-T05: when the day's API credit is back for a whole job (null: it is there). */
+    creditBackAt?: () => string | null;
     /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
     actFails?: (call: number, tool: string) => { error: Error; made?: true } | undefined;
   } = {},
@@ -204,6 +206,7 @@ function setup(
       stopJob: async (q) => store.queueStopJob(q),
       cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
       coverBatch: options.coverBatch ? (p) => options.coverBatch!(store, p) : async (p) => store.queueCoverBatch(p),
+      ...(options.creditBackAt ? { creditBackAt: options.creditBackAt } : {}),
       now: () => clock ?? new Date(),
     });
   let supervisor = newSupervisor();
@@ -1578,5 +1581,99 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
     await h.supervisor.tick();
     await h.settled();
     assert.equal(h.agents.length, 2);
+  });
+});
+
+// F-268-T05 (review of #2511): the day's API credit says nothing about the step: it waits, then starts again by itself.
+describe('F-268-T05 the day’s API credit is used up', { skip: process.platform === 'win32' }, () => {
+  const refused: CodingJobAgentOutput = {
+    testPassed: false,
+    testSummary: 'Not started: the daily API-credit cap of $5.00 is reached ($5.00 spent today).',
+    tokens: 0,
+    costUsd: 0,
+    notStarted: true,
+    cut: 'day',
+  };
+  const { notStarted: _, ...ran } = refused;
+  const stopped: CodingJobAgentOutput = {
+    ...ran,
+    testSummary: 'Stopped: the job reached its API-credit cap of $0.05 (spent $0.05).',
+    tokens: 900,
+    costUsd: 0.05,
+  };
+  for (const [name, end] of [
+    ['refused', refused],
+    ['cut short', stopped],
+  ] as const)
+    for (const language of ['en', 'it'] as const)
+      it(`a job ${name} leaves its step to start again when the credit is there (${language})`, async () => {
+        let back: string | null = '2030-01-08T23:00:00.000Z';
+        const h = setup({ language, creditBackAt: () => back, agentStops: (run) => (run <= 2 ? end : undefined) });
+        h.queues.freeze(1, [A1, A2]);
+        await h.supervisor.tick();
+        ownerSaves(h);
+        await h.supervisor.tick();
+        await h.settled();
+        const first = h.queues.grants.jobs(1, 1)[0]!;
+        assert.equal(first.cause, 'day-credit');
+        if (end === stopped) {
+          assert.match(git(h.repo, 'log', '-1', '--format=%s', `coding/${first.jobId}`), /^WIP: job ran out of credit/);
+          assert.equal(git(h.repo, 'show', `coding/${first.jobId}:half.txt`), 'half\n');
+        }
+        for (let i = 0; i < 3; i++) {
+          await h.supervisor.tick();
+          await h.settled();
+        }
+        assert.equal(h.agents.length, 1, 'nothing starts while there is no credit');
+        const wait = h.supervisor.status()[0]!.wait ?? '';
+        assert.match(wait, language === 'en' ? /^the day's API credit is used up/ : /^il credito API di oggi è finito/);
+        assert.equal(h.pending().length, 0, 'no card');
+        back = null;
+        for (let i = 0; i < 6; i++) {
+          await h.supervisor.tick();
+          await h.settled();
+        }
+        assert.deepEqual(
+          h.queues.grants.jobs(1, 1).map((j) => j.step),
+          [A1, A1, A1, A2],
+          'twice without credit is no failed step: it goes on',
+        );
+        assert.equal(h.opened.length, 2);
+      });
+
+  it('a job cut by its queue’s own cap keeps its work on its branch', async () => {
+    const h = setup({ agentStops: (run) => (run === 1 ? { ...stopped, cut: 'cap' } : undefined) });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    await h.settled();
+    const job = h.queues.grants.jobs(1, 1)[0]!;
+    assert.equal(git(h.repo, 'show', `coding/${job.jobId}:half.txt`), 'half\n');
+    assert.equal(h.opened.length, 0, 'half work opens no PR');
+  });
+
+  it('the inbox line of a job whose use is unknown says so, never 0 tokens', async () => {
+    const h = setup({
+      agentStops: (run) =>
+        run === 1
+          ? {
+              testPassed: false,
+              testSummary: 'Stopped: it reached its limit of 30 minutes; its use was not measured.',
+              tokens: 0,
+              costUsd: 0,
+              reachedLimit: true,
+            }
+          : undefined,
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    ownerSaves(h);
+    await h.supervisor.tick();
+    await h.settled();
+    const id = h.queues.grants.jobs(1, 1)[0]!.jobId;
+    const line = h.store.inboxPage(0, 20).items.find((i) => i.message.includes(id))!.message;
+    assert.match(line, /; tokens not measured\. Stopped: it reached its limit/);
+    assert.doesNotMatch(line, /\b0 tokens/);
   });
 });

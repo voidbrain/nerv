@@ -416,17 +416,61 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  for (const [kind, limited] of [
+    ['codex', true],
+    ['antigravity', true],
+    ['opencode', true],
+    ['claude', false],
+  ] as const)
+    it(
+      `F-268-T05: at its time ${kind} ${limited ? 'reached its use limit, not measured' : 'timed out: its limit is in dollars'}`,
+      { skip: !unix && 'process groups are POSIX-only' },
+      async () => {
+        const slow = fakeAgent('', { sleepMs: 30000 });
+        const run = createAgentRunner(kind, { bin: slow.bin, model: 'm', timeoutMs: 300 })(
+          slow.work,
+          'p',
+          new AbortController().signal,
+        );
+        if (!limited) return assert.rejects(run, /timed out after 300 ms/);
+        const out = await run;
+        assert.equal(out.reachedLimit, true);
+        assert.equal(out.testPassed, false);
+        assert.match(out.testSummary, /^Stopped: it reached its limit of \d+ minutes; its use was not measured\.$/);
+        assert.equal(out.usage, undefined, 'unknown, never zero');
+      },
+    );
+
+  it('F-268-T05: an agy job stopped at its time says what its steps used', { skip: !unix }, async () => {
+    // As a real run printed it (2026-12-23): each step's own use; their sum was the end result's.
+    const step = (input_tokens: number, output_tokens: number, cache_read_tokens: number) =>
+      JSON.stringify({
+        event: 'step_update',
+        step_update: { usage: { input_tokens, output_tokens, cache_read_tokens } },
+      });
+    const slow = fakeAgent([step(14100, 162, 0), '{"event":"step_update"}', step(2400, 64, 11893)].join('\n'), {
+      sleepMs: 30000,
+    });
+    const out = await createAgentRunner('antigravity', { bin: slow.bin, timeoutMs: 1500 })(
+      slow.work,
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.reachedLimit, true);
+    assert.equal(out.tokens, 28619);
+    assert.doesNotMatch(out.testSummary, /not measured/);
+  });
+
   it('stops on timeout and on cancel', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     const slow = fakeAgent('', { sleepMs: 30000 });
     const t0 = Date.now();
-    await assert.rejects(
-      createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 300 })(
-        slow.work,
-        'p',
-        new AbortController().signal,
-      ),
-      /timed out after 300 ms/,
+    // Requirement changed (F-268-T05): opencode reports no use while it works, so its time is its use limit.
+    const late = await createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 300 })(
+      slow.work,
+      'p',
+      new AbortController().signal,
     );
+    assert.equal(late.reachedLimit, true);
     const ac = new AbortController();
     const p = createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 60000 })(slow.work, 'p', ac.signal);
     setTimeout(() => ac.abort(), 200);
