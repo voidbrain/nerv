@@ -6,7 +6,16 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settings, notesDir, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
+import {
+  settings,
+  notesDir,
+  TASK,
+  TASK_CATEGORIES,
+  MARK_KINDS,
+  validMarks,
+  taskCatalog,
+  localDate,
+} from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
 import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
 
@@ -429,6 +438,47 @@ export function step(root, parent, args, date = today()) {
   };
   const file = join(tasks, id + '.json');
   if (existsSync(file)) throw Error(`${file} exists`);
+  writeFileSync(file, JSON.stringify(task, null, 2) + '\n');
+  return { id, file };
+}
+
+// F-163-T01: add to an existing step's acceptance (a dated line), prs ({pr, note}) and status, and nothing else in its file.
+const STEP_STATUSES = ['planned', 'ready', 'implemented', 'verified', 'closed'];
+export function accept(root, id, args, date = localDate(Date.now())) {
+  const o = options(args, ['text', 'pr', 'pr-note', 'status']);
+  const file = join(paths(root).tasks, id + '.json');
+  if (!TASK.test(id) || !existsSync(file)) throw Error(`No step ${id} to accept on`);
+  const text = o.text && one(o, 'text').trim();
+  if (/[\r\n]/.test(text)) throw Error('--text is one line');
+  const line = `${date}, ${text}`;
+  if (line.length > 2000) throw Error('--text is too long: 2,000 characters at most, the date included');
+  const status = o.status && one(o, 'status');
+  if (status && !STEP_STATUSES.includes(status)) throw Error(`--status is one of ${STEP_STATUSES.join(', ')}`);
+  if (o.pr && !/^[1-9]\d*$/.test(one(o, 'pr'))) throw Error('--pr is a number');
+  const pr = o.pr && Number(one(o, 'pr'));
+  if (o['pr-note'] && !o.pr) throw Error('--pr-note needs --pr');
+  if (!text && !o.pr && !status) throw Error('accept needs --text, --pr or --status');
+  // the catalog's own rules decide, once on the repository as it is and once with this step's change, before anything is
+  // written: a step that is already invalid is named, never taken for this one
+  const check = (what, edits) => {
+    try {
+      taskCatalog(root, settings(root), edits);
+    } catch (e) {
+      throw Error(`${what}: ${e.message}`);
+    }
+  };
+  check('Nothing is changed, the task catalog is already invalid');
+  const before = readFileSync(file, 'utf8');
+  const task = JSON.parse(before);
+  if (JSON.stringify(task, null, 2) + '\n' !== before)
+    throw Error(`${file} is not in the two-space format new.mjs writes: other lines would change, edit it by hand`);
+  if (pr && (task.prs ?? []).some((p) => p.pr === pr)) throw Error(`PR ${pr} is already listed on ${id}`);
+  if (text && task.acceptance.includes(line)) throw Error(`"${line}" is already in the acceptance of ${id}`);
+  if (text) task.acceptance = [...task.acceptance, line];
+  if (pr) task.prs = [...(task.prs ?? []), { pr, ...(o['pr-note'] ? { note: one(o, 'pr-note') } : {}) }];
+  if (status) task.status = status;
+  check(`${id} is left unchanged`, { [id + '.json']: task });
+  if (readFileSync(file, 'utf8') !== before) throw Error(`${id} changed meanwhile: run accept again`);
   writeFileSync(file, JSON.stringify(task, null, 2) + '\n');
   return { id, file };
 }
@@ -1112,10 +1162,15 @@ const USAGE = `node tools/new.mjs <kind> [options]
              [--marks "K: label"] writes the record and its T01 step
   step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C] [--area A]
              [--marks "K: label"]
-             writes the next step of <ID>; C is code, docs, research, evaluation, owner-check, night-run, purchase or
+             writes the next step of <ID> (resources: the AGENTS.md placeholder; a step that edits AGENTS.md adds
+             contract:agents-md to them, B-201-T03); C is code, docs, research, evaluation, owner-check, night-run, purchase or
              hardware, required once workItems.categoryRequired is true; A is one of docs/areas.json's areas, required
              there unless the record's other steps have one (the step takes the newest); K is rule, format, process,
              release or tool, the label one line (a trend chart marks the day the step closes)
+  accept <STEP> [--text T] [--pr N [--pr-note N]] [--status S]
+             adds to an existing step: "<today>, T" to its acceptance, {pr, note} to its prs (a PR already listed is
+             refused) and its status (planned, ready, implemented, verified or closed); the rest of its file stays. A
+             dated note on a record is note <ID> --text T (one file per note), not accept
   pr --ids ID,… --summary S (--test T… | --no-test N…) --agent A [--change C…] [--owner O…] [--verify V…]
              [--review R…]                                         prints the PR description
   brief --repo OWNER/NAME --task T [--land yes|no] [--report R]  prints the standard sub-agent rules
@@ -1178,6 +1233,8 @@ if (isMain()) {
       process.stdout.write(night([target, ...rest]));
     } else if (kind === 'handoff') {
       process.stdout.write(handoff([target, ...rest]));
+    } else if (kind === 'accept') {
+      console.log(`Updated ${accept(process.cwd(), target, rest).file}.`);
     } else if (kind === 'step') {
       const made = step(process.cwd(), target, rest);
       console.log(`Wrote ${made.id}.`);

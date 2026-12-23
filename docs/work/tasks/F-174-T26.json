@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-174-T26",
+  "parent": "F-174",
+  "title": "The folder tree of a saved host over SFTP, read-only",
+  "goal": "The folder tree of a saved host over SFTP, read-only",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-19 in chat: \"ok\"; docs/decisions/coding-remote-hosts.md section 4: the system sftp in batch mode, no new package; folders, sizes and dates, and a file up to 2 MB in the viewer of F-174-T13, after a binary check; it starts in the remote home and never follows a link out of the opened folder without saying so; no copy or cache on disk",
+    "A failing test first, with a stand-in sftp program; a remote file dropped on a terminal pastes its quoted remote path"
+  ],
+  "dependsOn": [
+    "F-174-T13",
+    "F-174-T24"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

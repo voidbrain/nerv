@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 // @ts-expect-error a plain ES module tool without types
-import { SLOWEST, shardArgs } from '../tools/test-shard.mjs';
+import { SLOWEST, secondsOf, shardArgs } from '../tools/test-shard.mjs';
 
 // B-198: the Windows CI job runs the same suite as `npm test`, two files at a time. The script must never drift from
 // `test` in anything but that flag, or the Windows job would stop proving what the other jobs prove.
@@ -75,4 +75,16 @@ test('B-486-T01: test-shard gives an --alone file its own shard and deals every 
     assert.ok(shards[i + 1]!.includes(file), file + ' leads shard ' + (i + 2));
   assert.ok(shardArgs(script, 2, 4, alone).includes('--experimental-test-coverage'));
   assert.throws(() => shardArgs(script, 1, 1, alone), /Cannot shard/);
+});
+
+// B-568-T02: Windows shard 1 held both files that run the Gauntlet tests again in a child (gauntlet-ledger 358 s,
+// shared-build 78 s, which then passed its 120 s limit), while shard 3 had half the work of shard 2.
+test('B-568: test-shard keeps shared-build off the Gauntlet files and gives every Windows shard about the same time', () => {
+  const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:windows-ci'] as string;
+  const shards = [1, 2, 3].map((shard) => (shardArgs(script, shard, 3) as string[]).filter((a) => !a.startsWith('-')));
+  const of = (file: string) => shards.findIndex((files) => files.includes(file));
+  for (const gauntlet of ['test/gauntlet-ledger.test.mjs', 'test/gauntlet.test.mjs'])
+    assert.notEqual(of('test/shared-build.test.mjs'), of(gauntlet), gauntlet);
+  const seconds = shards.map((files) => files.reduce((sum, file) => sum + secondsOf(file), 0));
+  assert.ok(Math.max(...seconds) - Math.min(...seconds) < 60, seconds.map(Math.round).join(', '));
 });

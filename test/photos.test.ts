@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -407,4 +407,29 @@ describe('F-098-T03: photos on crashes, parts and batteries', () => {
       cleanup();
     }
   });
+});
+
+it('B-558: a store in memory makes its photo folder only for a photo', (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'nerv-photos-test-'));
+  const names = ['TMPDIR', 'TEMP', 'TMP'];
+  const before = names.map((name) => process.env[name]);
+  Object.assign(process.env, { TMPDIR: temp, TEMP: temp, TMP: temp });
+  t.after(() => {
+    names.forEach((name, i) => {
+      if (before[i] === undefined) delete process.env[name];
+      else process.env[name] = before[i];
+    });
+    rmSync(temp, { recursive: true, force: true });
+  });
+  const store = new Store(':memory:');
+  t.after(() => store.close());
+  assert.equal(store.photos.get('none'), undefined);
+  assert.equal(store.photos.remove('none'), false);
+  assert.deepEqual(readdirSync(temp), []);
+
+  const ids = [1, 2].map(() => store.photos.attach({ ownerKind: 'part', ownerId: 'p1', bytes: PNG_HEADER }).id);
+  assert.deepEqual(readdirSync(temp).length, 1, 'one folder for all its photos');
+  assert.deepEqual(store.photos.get(ids[0]!)?.bytes, PNG_HEADER);
+  assert.equal(store.photos.remove(ids[1]!), true);
+  assert.equal(store.photos.get(ids[1]!), undefined);
 });

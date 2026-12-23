@@ -1,6 +1,6 @@
 # Remote inference endpoints
 
-**Status: agreed, 13 November 2026 (F-006-T01).** F-006-T06 (configuration validation) is implemented; F-006-T02 (selection contract) and F-006-T08 (waiting and expiry) build on it.
+**Status: agreed, 13 November 2026 (F-006-T01); one exception in section 3 added by the owner, 22 December 2026 (F-263-T02).** F-006-T06 (configuration validation) is implemented; F-006-T02 (selection contract) and F-006-T08 (waiting and expiry) build on it.
 
 ## Problem
 
@@ -38,6 +38,7 @@ The privacy classes become three. Nothing existing is reclassified:
 ### 3. When the endpoint is unavailable: wait within a budget, then expire
 
 - **No silent fallback, ever.** A role bound to a remote endpoint is never switched to the local route, another base or the cloud. This keeps the existing rule that a failed route reports failure, and the rule that local-only text never leaves its host.
+- **The one exception (owner, 22 December 2026, F-263 question 1: "y"; not built yet, F-263-T05):** while the main base is off, a role on another base may use a second choice that the owner set before, for that role on that base, and every answer it gives shows it. Without such a choice the role refuses, as above. Casper never gets a cloud choice; `local-only` requests and text from outside never go to the cloud; no credential is copied from another base. Design: [F-263](../design/F-263.md).
 - **Not online at selection:** the request waits for that base, bounded by the caller's deadline. Interactive chat waits at most the existing brain budget (`MODEL_TIMEOUT_MS`, 120 s), then answers that the endpoint is unavailable. A background job waits until its own deadline, then expires with an explicit `endpoint unavailable` outcome. Nothing waits without a deadline.
 - **Sent, no reply:** inference has no external effect, so a bounded retry **to the same endpoint** is allowed. It counts against the same token and time budget, and the attempt count is recorded. Any effect that follows a reply goes through the normal ledger path once, on the calling base.
 - **Sleeping Mac:** NERV does not wake a base implicitly. Wake-on-LAN, where it exists, is a separate explicit capability (runtime boundaries, "Overlay and sleeping workers").
@@ -50,7 +51,7 @@ The privacy classes become three. Nothing existing is reclassified:
 | Point `models.local.baseUrl` at the Mac's Ollama over Tailscale | Ollama has no authentication: any tailnet device could use it, and the Mac would have to listen beyond loopback. NERV enrolment, revocation and fencing would not apply. It also breaks the loopback guarantee. |
 | Trust Tailscale identity (tailnet ACLs) instead of enrolment | Transport identity is separate from NERV enrolment and authorization ([runtime boundaries](runtime-boundaries.md)). A tailnet change must not grant model access to private prompts. |
 | Widen `local-only` to "any base the owner owns" | It silently changes the meaning of every existing ask and of Casper's privacy promise. A new explicit class keeps old data where it was. |
-| Fall back to local or cloud when the remote endpoint is down | It contradicts the no-fallback rule, can send data to a host it was not granted for, and changes the model behind qualification evidence. |
+| Fall back to local or cloud when the remote endpoint is down, beyond the one exception in section 3 | It contradicts the no-fallback rule, can send data to a host it was not granted for, and changes the model behind qualification evidence. |
 | A separate inference daemon or a new port | A second authenticated surface to secure and supervise. The worker channel already has signing, sessions, bounds and reconciliation. |
 
 ## Consequences and open points for the next steps

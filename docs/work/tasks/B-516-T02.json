@@ -4,14 +4,20 @@
   "parent": "B-516",
   "title": "A finished job's late PR is not opened when another PR already did its step",
   "goal": "A finished job's late PR is not opened when another PR already did its step",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first, across the PR card or executor and GitHub's PRs: a job of step X ended with a commit and no PR; another PR naming X merged or is open meanwhile; approving or proposing the job's coding.push_pr then opens nothing and the card or notice names that PR",
-    "Evidence: project-harness:B-201-T02's job b-201-t02-742ada24 committed on 2026-12-21 at 13:11 UTC; an agent claimed the same step at 13:46 UTC and merged it as project-harness #645 at 14:22 UTC; the job's PR #661 opened at 16:55 UTC"
+    "Evidence: project-harness:B-201-T02's job b-201-t02-742ada24 committed on 2026-12-21 at 13:11 UTC; an agent claimed the same step at 13:46 UTC and merged it as project-harness #645 at 14:22 UTC; the job's PR #661 opened at 16:55 UTC",
+    "2026-12-22: just before a queue job's push, NERV asks GitHub for another PR that names the step by its title, or by a queue job's branch (coding/<step>-...): open, or merged since the job began. Then nothing is pushed and no PR opens; the card's answer, or the job's line under a queue grant, names that PR and the branch that keeps the work. An agent's own branch that names the step under a title that does not is not found: GitHub's search does not read the words of a branch. PRs of records only, closed ones and ones already in the job's history do not count. When GitHub does not answer within 10 seconds the push goes on. Tests: test/coding-job-other-pr.test.ts and test/queue-standing-grant.test.ts, failing first."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "src/store.ts",
+    "test/coding-job-other-pr.test.ts",
+    "test/queue-standing-grant.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T02.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -25,13 +31,18 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 h left",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2475,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
