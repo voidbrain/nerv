@@ -42,7 +42,7 @@ npm run check:conventions # stack conventions (docs/agents/<stack>.md) and unuse
 npm run format:check      # Prettier on src/, test/ and web/src TypeScript and JavaScript; `npm run format` fixes it <!-- project -->
 npm run lint              # ESLint with TypeScript rules: backend, tests, NERV's own tools, web/src <!-- project -->
 npm run check:tooling     # a formatter check and a linter exist and run in CI (required for every stack)
-npm run check:fast        # single pre-push bundle: format, lint, typecheck, backlog/roadmap/rules/maintenance <!-- project -->
+npm run check:fast        # single pre-push bundle: format, lint, typecheck, backlog/queue/rules/maintenance <!-- project -->
 npm run code:map -- <path> # exports with line ranges: read those lines, not the whole file
 ```
 

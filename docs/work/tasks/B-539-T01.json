@@ -4,9 +4,10 @@
   "parent": "B-539",
   "title": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
   "goal": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A new definition and launcher name Homebrew's opt link when it exists; an existing definition that names the Cellar path is still recognised as NERV's own; fnm, nvm and other Node paths stay as they were (failing test first)"
+    "A new definition and launcher name Homebrew's opt link when it exists; an existing definition that names the Cellar path is still recognised as NERV's own; fnm, nvm and other Node paths stay as they were (failing test first)",
+    "2026-12-23, closed (derived closing, F-034-T02): #2400 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,6 +42,10 @@
     {
       "pr": 2400,
       "note": "recorded"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
     }
   ],
   "areas": [

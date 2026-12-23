@@ -52,6 +52,7 @@ import { Runtime } from '../src/runtime.ts';
 import { STARTUP_MS } from '../src/process-client.ts';
 import { Store } from '../src/store.ts';
 import { signRecord } from '../src/kaji.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const pilot = (over: Partial<Pilot> & { id: string }): Pilot => ({
   name: over.id,
   domain: 'things',
@@ -667,34 +668,32 @@ test('F-045-T05: remote pilots chosen, granted, and run through the authenticate
     const session = '00000000-0000-4000-8000-000000000001';
     try {
       await rt.ready();
-      await rt.nervous.call('kaji.add', {
-        records: [
-          signRecord(root.privateKey, {
-            kind: 'enrol',
-            serial: 1,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-01',
-            name: 'Main',
-            publicKey: owner.publicKey,
-            address: '127.0.0.1:9001',
-          }),
-          signRecord(root.privateKey, {
-            kind: 'enrol',
-            serial: 2,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-02',
-            name: 'Tabgha',
-            publicKey: self.publicKey,
-            address: '127.0.0.1:9002',
-          }),
-          signRecord(root.privateKey, {
-            kind: 'main',
-            serial: 3,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-01',
-          }),
-        ],
-      });
+      await enrolBases(rt, [
+        signRecord(root.privateKey, {
+          kind: 'enrol',
+          serial: 1,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-01',
+          name: 'Main',
+          publicKey: owner.publicKey,
+          address: '127.0.0.1:9001',
+        }),
+        signRecord(root.privateKey, {
+          kind: 'enrol',
+          serial: 2,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-02',
+          name: 'Tabgha',
+          publicKey: self.publicKey,
+          address: '127.0.0.1:9002',
+        }),
+        signRecord(root.privateKey, {
+          kind: 'main',
+          serial: 3,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-01',
+        }),
+      ]);
       await rt.worker.open('MAGI-01', session, workerKey, ownerKey);
 
       const ungranted = (await rt.runFromPeer(

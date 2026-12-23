@@ -4,10 +4,11 @@
   "parent": "B-530",
   "title": "Plant the link under a free prefix and check why the job was refused",
   "goal": "Plant the link under a free prefix and check why the job was refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The link is planted under a prefix no object uses, and each refusal test checks NERV's own reason; with `ab` made first, the test passes",
-    "2026-12-22: implemented. Collision forced on macOS: the old test fails ('Change' !== 'init'); with only the new reason check it fails on EEXIST; with the free prefix too it passes. No separate failing test: the fault is in the test itself"
+    "2026-12-22: implemented. Collision forced on macOS: the old test fails ('Change' !== 'init'); with only the new reason check it fails on EEXIST; with the free prefix too it passes. No separate failing test: the fault is in the test itself",
+    "2026-12-23, closed (derived closing, F-034-T02): #2374 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,13 +29,17 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed, once the cause was known. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2374,
       "note": "recorded"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
     }
   ],
   "areas": [

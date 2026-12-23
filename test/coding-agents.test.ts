@@ -55,7 +55,9 @@ describe('F-090-T06 coding agent adapters', () => {
       '-p',
       'do X',
       '--output-format',
-      'json',
+      // F-216-T02: the messages as they come, for the job panel (the command line asks for --verbose with it).
+      'stream-json',
+      '--verbose',
       '--permission-mode',
       'acceptEdits',
       '--setting-sources=',

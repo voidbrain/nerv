@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-175-T06",
+  "parent": "F-175",
+  "title": "The 🗿 Clay page in NERV shows another's change live and saves edits as operations",
+  "goal": "The owner and an agent work on the same board in NERV without losing an edit",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"clay board is only for human, in nerv will be too + agent chat to work together?\"",
+    "NERV serves the open file itself, so it needs both halves on its own server: it applies each operation to the file as it is now (clay:B-005-T01's rule) and tells the open page when the file changes (clay:F-002-T09's host interface); no second copy of either rule in NERV",
+    "Two browsers on one board, and a page and an agent, keep every edit and see each other's within 2 seconds; tests across the API and the page, committed failing first",
+    "Italian and English; axe clean"
+  ],
+  "dependsOn": [
+    "F-175-T04",
+    "clay:B-005-T01",
+    "clay:F-002-T09"
+  ],
+  "resources": [
+    "web/src/**",
+    "src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "category": "code"
+}

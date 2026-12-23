@@ -10,11 +10,11 @@
     "A running step in the River shows the compact tick strip (bricks:F-058-T02) and opens its job panel on /coding on click; a step whose job NERV did not start shows no strip",
     "The Dashboard's coding jobs card shrinks to a summary (\"3 jobs running\", with waiting and failed counts in words) linking to /coding, as docs/decisions/web-terminals.md section 1 says; the full card's code, state and tests are removed, not left behind",
     "Coordinated with F-185-T21 (the views while agents run): this step lands after it and keeps its queue count views",
-    "A browser test across the River, the Dashboard and /coding committed failing first; Italian and English; axe; 390 px"
+    "A browser test across the River, the Dashboard and /coding committed failing first; Italian and English; axe; 390 px",
+    "2026-12-22: no longer waits for F-185-T21. Read against main, what is left of that step is not used here: this step needs only the job's actions (F-216-T02) and the ticks (bricks:F-058-T02)"
   ],
   "dependsOn": [
     "F-216-T03",
-    "F-185-T21",
     "bricks:F-058-T02"
   ],
   "resources": [
