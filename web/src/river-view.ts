@@ -343,7 +343,7 @@ function storedFlag(key: string): boolean {
         [openGroups]="openGroups()"
         [(groupBy)]="groupBy"
         [allLines]="dependencyLines()"
-        [waitsWords]="false"
+        [waitsWords]="!onPhone()"
         [returns]="returns()"
         [tools]="false"
         (openGroupsChange)="keepOpenGroups($event)"
@@ -1418,6 +1418,8 @@ export class RiverView {
   /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
   private readonly openedTrain = signal<string | null>(null);
   private readonly river = viewChild(BxRiver);
+  /** One queue at a time, so no line across the queues: none is missing there. */
+  protected readonly onPhone = computed(() => !!this.river()?.narrow());
   private readonly landers = viewChild(BxLandingBoard);
   /** B-356-T01: the open train with its project and the batches it carried. */
   protected readonly trainPanel = computed(() => {
@@ -2514,6 +2516,8 @@ export class RiverView {
       fixing: t.rvReturnFixing,
       carriedFrom: t.rvReturnFrom,
       carriedTo: t.rvReturnTo,
+      // F-238-T13: on the card that waits, where a dependency's line has no room.
+      waitsOnBatch: t.rvLineNoRoom,
       // F-181-T33: the past by train, the pool's flow (🧱 Bricks 0.32.0, F-033-T19, F-033-T22).
       pr: t.rvPr,
       prs: t.rvPrs,
