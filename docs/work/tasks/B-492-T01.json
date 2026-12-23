@@ -4,9 +4,10 @@
   "parent": "B-492",
   "title": "Capture agy's quota message and read it as a limit with its reset",
   "goal": "Capture agy's quota message and read it as a limit with its reset",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "agy's quota message (captured from a real run, or agy usage) is read as a limit with its reset time, and the queue waits for it; a test with the captured text."
+    "agy's quota message (captured from a real run, or agy usage) is read as a limit with its reset time, and the queue waits for it; a test with the captured text.",
+    "2026-12-23, read from agy usage, not from agy's own quota message, which nobody has seen: an Antigravity job that fails while the window of its model (Gemini, or Claude and GPT) is used up waits for that window's reset; one that failed after the last reading waits for the next, 10 minutes at most; a window named without its share may be used up, so the queue waits for a reading that has it, an hour at most, and says so; then it is a crash like any other. Only a crash, quota or rate limit waits. The 90% rule is F-268-T07; it finds the readings in the queue supervisor's allowances"
   ],
   "dependsOn": [],
   "resources": [
@@ -16,6 +17,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2527,
+      "train": 2574,
+      "commit": "dbb95bca91c1d10ff52bd7bfaf181a3fbe5c8127"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,7 +40,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2527,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

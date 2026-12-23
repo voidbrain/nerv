@@ -7,6 +7,7 @@ import type { BoardLander } from '../src/landing-board.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import {
   backReason,
+  failedWhy,
   landerReasons,
   needReasons,
   reasonLine,
@@ -172,6 +173,14 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     assert.equal(
       backReason('failed', '#17', ['browser 3', 'lint', 'unit'], en),
       '#17 failed: browser 3, lint + 1 more',
+    );
+    // F-238-T12: a failed check with its test, a check from the next by a semicolon then
+    const checks = [{ name: 'browser 3', test: 'the list shows its rows' }, { name: 'lint' }];
+    assert.equal(failedWhy([checks[1]!, { name: 'unit' }], en), 'lint, unit');
+    assert.equal(failedWhy(checks, en), 'browser 3, the list shows its rows; lint');
+    assert.equal(
+      backReason('failed', '#17', failedWhy(checks.slice(0, 1), it_), it_),
+      '#17 non passa: browser 3, the list shows its rows',
     );
     assert.equal(backReason('sent-back', '#18', 'The test\n  is missing', en), '#18 sent back: The test is missing');
     assert.equal(

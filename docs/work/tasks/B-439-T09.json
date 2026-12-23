@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-439-T09",
+  "parent": "B-439",
+  "title": "Antigravity's real 5-hour and weekly limits in the header's rings",
+  "goal": "The owner sees how much of Antigravity's limits is used and when they reset, as for Claude",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"Antigravity, still no limit known on rings? should show the month and 5 hours limit\" (agy has a 5-hour and a weekly window, no month). NERV's service reads agy usage --json about every 5 minutes, one at a time, and shows Gemini's two windows as S and W rings with their resets; the Claude and GPT models' windows open under its name (hover, touch and keyboard); a window agy names without its share is \"not known\", never 0%; failing tests first, with a fake agy",
+    "Not installed, signed out, no share or no answer: no limit known, with the reason; a failed reading keeps the last one with its time; nothing else agy prints is kept",
+    "agy can never open a browser or start another program from the reader (macOS sandbox profile; without it agy does not run), and one that asks to sign in is ended at once and asked again after an hour",
+    "2026-12-23, after merge trains #2559 and #2560 failed on Linux in test/agy-usage.test.ts. A real fault, failing test first: NERV noted a started agy only after the start, so one killed in between left an agy that the next start did not know and never ended. The run now writes its own note before it becomes agy, and without the note agy does not start. Two races in the tests only: the output of a killed helper closes a moment before its process number is free, so the test waits for the number, still within its 2.5 s; and the stand-in's number is now written whole before anything reads it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Implemented: src/agy-usage.ts reads `agy usage --json` in NERV's service (docs/model-usage.md, \"Antigravity\"). NERV keeps the reading itself and not through tools/work-usage.mjs: that harness store refuses any provider but Claude and Codex. A signed-out agy started elsewhere opened the owner's browser that day, so the reader runs it under a sandbox profile: a fake agy that tried `open`, a shell and osascript was refused, and LaunchServices did not start an invented app that it starts without the profile. One real run under the profile gave both groups (Gemini 5-hour 1% and week 4% used). Not checked: what a signed-out agy really prints. (The record B-439 was closed and archived on main meanwhile; this note was in it.)"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2527,
+      "train": 2574,
+      "commit": "dbb95bca91c1d10ff52bd7bfaf181a3fbe5c8127"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2527,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
