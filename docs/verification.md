@@ -13,6 +13,8 @@ At job start, run `npm run check:freshness` and `npm run verification:plan` with
 | Native companion | Node pairing/protocol regressions plus Swift/TLS fixture and ad-hoc package build |
 | Authentication, persistence, grants, worker protocol, shared contracts, dependencies, policy/workflow/planner or unknown path | Complete deterministic CI |
 
+The `startup` group (B-580) covers what the nervous process opens at start, with `test/startup-tables.test.ts`. A module the Store opens at start belongs in it only when it is already in another group or in the risk list (today `src/model-usage.ts`). `src/lanes.ts`, `src/store-sorties.ts` and the others stay in no group on purpose: an unmapped source asks for the full suite, a mapped one only for its group's tests.
+
 Risk mappings deliberately stay conservative. A shared runtime change usually requires full CI; optimization still avoids duplicate push workflows, repeated local full/evaluation runs and unrelated stress/model campaigns. Add or widen groups when a changed join cannot be established. Test-only changes run the changed test plus mapped join tests; deletion without remaining regressions fails explicitly.
 
 Full deterministic CI consists of all Node tests with Linux coverage, typecheck, Angular build/browser/axe, headless lifecycle and Windows full tests/service integration. The macOS checks (macOS-only Node tests, native Swift/TLS and ad-hoc packaging) are not part of it: they run after merge (below). It does not include repeated stress campaigns, paid/real-model evaluation, physical phone acceptance, production notarization or target-host trials. Those retain their owning records and explicit risk/request triggers.
