@@ -14,7 +14,8 @@
     "F-174-T12"
   ],
   "resources": [
-    "src/terminal-*.ts",
+    "src/terminal-guard.ts",
+    "src/terminal-agents.ts",
     "src/terminals.ts",
     "web/src/terminals-panel.ts",
     "web/src/i18n.ts",
