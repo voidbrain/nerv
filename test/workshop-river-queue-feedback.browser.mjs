@@ -47,9 +47,9 @@ const PHONE = { width: 390, height: 844, deviceScaleFactor: 1, mobile: true };
 // The page's POSTs to the queue controls: held until released, or answered with an error.
 const HOLD = `(() => {
   const real = window.fetch.bind(window);
-  // A request's time limit runs short here; what the page asked for is kept.
+  // The time limit runs short while the service is to stay silent; what the page asked for is kept.
   const limit = AbortSignal.timeout.bind(AbortSignal);
-  AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(ms > 1000 ? 300 : ms); };
+  AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(window.__controls.mode.startsWith('silent') ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
   window.fetch = (url, init) => {
     const c = window.__controls;
