@@ -123,6 +123,8 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
+  /** F-268-T05: when the day's API credit has room for a whole job again; null: now (absent: always now). */
+  creditBackAt?(): string | null;
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
@@ -259,6 +261,8 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    dayCredit: (at: string) =>
+      `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} is held by ${held}'s limit until ${at}. ${other} is signed in and has room: approve this card to finish the batch on ${other}, or decline to wait for the reset.`,
@@ -367,6 +371,8 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    dayCredit: (at: string) =>
+      `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
       `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
@@ -1615,8 +1621,14 @@ export class QueueSupervisor {
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
+      // F-268-T05: the day's API credit refused the job or cut it short: the step waits for the credit, on no card.
+      const creditBack = last.cause === 'day-credit' ? (this.deps.creditBackAt?.() ?? null) : null;
+      if (creditBack) {
+        ctx.health.until = creditBack;
+        return void (st.wait = this.words.dayCredit(creditBack));
+      }
       const failure = this.failure(last);
-      const runs = mine.filter((j) => !j.stopped).length;
+      const runs = mine.filter((j) => !j.stopped && j.cause !== 'day-credit').length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
       // 'skip' here: the step was opened again after its job's use limit, so it starts again.
       if (

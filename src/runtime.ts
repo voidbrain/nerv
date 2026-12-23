@@ -42,11 +42,12 @@ import {
   validateChannelFresh,
   validateLanguage,
   validateTimeZone,
+  DEFAULT_API_CREDIT_CAPS,
   DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
-import { ApiCreditSpend } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
@@ -2238,6 +2239,13 @@ export class Runtime implements StoreApi {
           return [];
         }
       },
+      creditBackAt: () =>
+        creditBackAt(
+          new ApiCreditSpend(this.healthDb!),
+          config()?.apiCredit ?? DEFAULT_API_CREDIT_CAPS,
+          new Date(),
+          this.scheduleSettings().timeZone,
+        ),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home

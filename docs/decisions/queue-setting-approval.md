@@ -1,7 +1,7 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) and the 90% rule (F-268-T07) are not yet.
+Built in F-268-T03, F-268-T04 and F-268-T05 (the use limits); the 90% rule (F-268-T07) is not yet.
 
 ## The owner's words
 
@@ -49,6 +49,12 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
 - One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
   job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+- The other agents take no limit in their command. Their time is their use limit: 30 minutes, then the job is stopped,
+  its work is kept on its branch and the queue takes the next step. Codex: whether it reports tokens before its end is
+  not checked yet (F-268-T09), so its use at the stop is not measured. OpenCode reports none. Antigravity reports each
+  step's tokens as it works, so a stopped job says what it used; a limit in tokens waits for measured jobs (F-268-T10).
+- When the day's API credit refuses a job or cuts it short, the step waits, with no card, and starts again when there is
+  credit for a whole job: the next local midnight at the latest. What the job had written stays on its branch.
 
 ## The two cards that remain
 

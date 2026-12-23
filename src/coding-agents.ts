@@ -314,6 +314,20 @@ function parseAgyStream(stdout: string): AgentResult {
   };
 }
 
+/** F-268-T05: what an agy run has used so far: each step reports its own use (their sum is the end result's). */
+function agyUsedSoFar(stdout: string): number {
+  let tokens = 0;
+  for (const line of stdout.split('\n')) {
+    try {
+      const { step_update: step } = JSON.parse(line) as { step_update?: { usage?: Record<string, unknown> } };
+      tokens += num(step?.usage?.input_tokens) + num(step?.usage?.output_tokens) + num(step?.usage?.cache_read_tokens);
+    } catch {
+      continue;
+    }
+  }
+  return tokens;
+}
+
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
 
 /** Only the variables an agent needs to find its own login and tools; NERV's secrets and tokens never pass. */
@@ -470,7 +484,8 @@ export function createAgentRunner(
           /* already gone */
         }
       };
-      const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
+      const late = `timed out after ${options.timeoutMs} ms`;
+      const timer = setTimeout(() => stop(late), options.timeoutMs);
       const onAbort = () => stop('cancelled');
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
@@ -501,6 +516,19 @@ export function createAgentRunner(
         if (read) stdout = read.result || read.other || read.cut;
         const back = done();
         if (back) return reject(back);
+        // F-268-T05: only claude takes a limit in dollars; the others' time is their use limit.
+        if (stopped === late && kind !== 'claude') {
+          const tokens = kind === 'antigravity' ? agyUsedSoFar(stdout) : 0;
+          return resolve({
+            testPassed: false,
+            testSummary:
+              `Stopped: it reached its limit of ${Math.round(options.timeoutMs / 60_000)} minutes` +
+              (tokens ? '.' : '; its use was not measured.'),
+            tokens,
+            costUsd: 0,
+            reachedLimit: true,
+          });
+        }
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {

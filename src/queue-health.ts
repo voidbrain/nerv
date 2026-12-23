@@ -17,7 +17,8 @@ export type RunFailureCause =
   | 'timeout'
   | 'test-first'
   | 'fix-missing'
-  | 'use-limit';
+  | 'use-limit'
+  | 'day-credit';
 export interface Words {
   en: string;
   it: string;
@@ -166,6 +167,17 @@ function texts(
           fix: 'Il suo lavoro è sul suo branch; la coda continua con il passo successivo.',
         },
       };
+    case 'day-credit':
+      return {
+        en: {
+          reason: "The day's API credit is used up.",
+          fix: 'Nothing to do: the step starts again when there is credit for a whole job.',
+        },
+        it: {
+          reason: 'Il credito API di oggi è finito.',
+          fix: 'Niente da fare: il passo riparte quando c’è credito per un job intero.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -222,6 +234,9 @@ export function afterRunFailure(
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
     case 'use-limit':
       return { do: 'skip' };
+    // F-268-T05: the supervisor asks first whether the credit is there.
+    case 'day-credit':
+      return { do: 'retry', freshSession: true };
     case 'crash':
     case 'timeout':
       return attempt < 2

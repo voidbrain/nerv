@@ -52,6 +52,8 @@ export interface CodingJobAgentOutput {
   limit?: { sessionId: string; resetAt: number };
   /** B-582: the job's own use limit stopped it, as the runner's result says; never read from the agent's words. */
   reachedLimit?: true;
+  /** F-268-T05: a budget below the job's own stopped or refused it: what was left of the day's credit, or a lane's or queue's cap. */
+  cut?: 'day' | 'cap';
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
@@ -69,6 +71,8 @@ export type CodingJobAgentRunner = ((
 ) => Promise<CodingJobAgentOutput>) & {
   /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
+  /** F-268-T05: that refusal is the day's API credit. */
+  outOfDayCredit?: () => boolean;
 };
 
 /** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
@@ -109,6 +113,8 @@ export interface CodingJobResult {
   limit?: { sessionId: string; resetAt: number };
   /** B-582: the job's own use limit stopped it: failed, its work kept on its branch. */
   reachedLimit?: true;
+  /** F-268-T05: the day's API credit refused it, or cut it short. */
+  dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
 }
@@ -1613,7 +1619,11 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
  * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
  * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
-function keepWork(worktreePath: string, branch: string, why: 'timed out' | 'failed' | 'reached its limit'): string {
+function keepWork(
+  worktreePath: string,
+  branch: string,
+  why: 'timed out' | 'failed' | 'reached its limit' | 'ran out of credit',
+): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${why}`;
   try {
@@ -1749,6 +1759,7 @@ export async function runCodingJobInWorktree(
       diffSummary: '',
       testResult: { passed: false, summary: refused },
       spend: { tokens: 0, costUsd: 0 },
+      ...(runner.outOfDayCredit?.() ? { dayCredit: true } : {}),
     };
   mkdirSync(worktreesDir, { recursive: true });
 
@@ -1934,14 +1945,16 @@ export async function runCodingJobInWorktree(
         spend,
         reachedLimit: true,
       };
+    const kept = out.cut && !out.notStarted ? ` ${keepWork(worktreePath, branch, 'ran out of credit')}` : '';
     return {
-      status: out.notStarted ? 'not_started' : 'completed',
+      status: out.notStarted ? 'not_started' : out.cut === 'day' ? 'failed' : 'completed',
       repoId: repo.id,
       worktreePath,
       branch,
       diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}` },
+      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}${kept}` },
       spend,
+      ...(out.cut === 'day' ? { dayCredit: true } : {}),
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {

@@ -24,6 +24,8 @@ import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './co
 import type { CreditGrant } from './api-credit-proxy.ts';
 import { SDK_MODELS } from './cloud-models.ts';
 import { queueName } from './queue-runs.ts';
+import { localDay } from './chronicle.ts';
+import { addDaysToDayKey, localDayTimeToUtc } from './reminder-time.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
@@ -167,6 +169,13 @@ export class ApiCreditSpend {
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** F-268-T05: when the day's credit has room for a whole job: null when it has now, else the next local midnight. */
+export function creditBackAt(spend: ApiCreditSpend, caps: ApiCreditCaps, now: Date, timeZone: string): string | null {
+  const today = localDay(now.toISOString(), timeZone);
+  if (round(caps.dayUsd - spend.spentOn(today)) >= caps.jobUsd) return null;
+  return localDayTimeToUtc(addDaysToDayKey(today, 1), '00:00', timeZone).toISOString();
+}
+
 function pidAlive(pid: number): boolean {
   if (pid === process.pid) return true;
   try {
@@ -268,12 +277,13 @@ export function createClaudeSdkRunner(
   const windows = platform === 'win32' && !options.query ? NO_CODING_ON_WINDOWS : undefined;
   const query = options.query ?? (sdkQuery as SdkQuery);
   /** The day cap and the lane cap: a refusal in words, or what is left of each. */
-  const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {
+  const room = (): { refused: string; day?: true } | { day: string; left: number; laneLeft: number } => {
     const day = options.today();
     const used = options.spend.usedOn(day);
     const left = round(options.caps.dayUsd - used.settled - used.held);
     if (left <= 0)
       return {
+        day: true,
         refused:
           `Not started: the daily API-credit cap of ${usd(options.caps.dayUsd)} is reached ` +
           `(${usd(used.settled)} spent today, ${usd(used.held)} held by running jobs).`,
@@ -302,7 +312,15 @@ export function createClaudeSdkRunner(
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
     const r = room();
-    if ('refused' in r) return { notStarted: true, testPassed: false, testSummary: r.refused, tokens: 0, costUsd: 0 };
+    if ('refused' in r)
+      return {
+        notStarted: true,
+        testPassed: false,
+        testSummary: r.refused,
+        tokens: 0,
+        costUsd: 0,
+        ...(r.day ? { cut: 'day' } : {}),
+      };
     const { day, left, laneLeft } = r;
     const lane = options.lane;
     const budget = Math.min(options.caps.jobUsd, left, laneLeft);
@@ -453,7 +471,7 @@ export function createClaudeSdkRunner(
           tokens,
           costUsd,
           // B-582: only the job's own limit; a budget cut by the day, a lane or a queue says nothing about the job.
-          ...(budget === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
+          ...(budget === options.caps.jobUsd ? { reachedLimit: true } : { cut: left <= laneLeft ? 'day' : 'cap' }),
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
@@ -477,6 +495,10 @@ export function createClaudeSdkRunner(
     if (windows) return windows;
     const r = room();
     return 'refused' in r ? r.refused : undefined;
+  };
+  run.outOfDayCredit = () => {
+    const r = room();
+    return 'refused' in r && r.day === true;
   };
   return run;
 }
