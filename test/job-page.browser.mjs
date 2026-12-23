@@ -33,7 +33,7 @@ const WORDS = {
     cost: ['Cost Subscription 96k tokens · Claude', 'Cost 96k tokens Claude subscription'],
     by: 'Started by You by hand',
     why: `${WHY}. Nothing was pushed.`,
-    failedFacts: ['PR none nothing pushed', 'Tests 2 failed 12 passed'],
+    failedFacts: ['PR none nothing pushed', 'Tests 2 failed 12 passed', 'Files changed 3 +61 −5'],
     failedCost: 'Cost $0.84 412k tokens · API credit',
     queue: 'Started by Queue 2 batch 3',
     older: 'Older job: tests, files changed, tokens and cost were not kept.',
@@ -52,7 +52,7 @@ const WORDS = {
     cost: ['Costo Abbonamento 96k token · Claude', 'Costo 96k token abbonamento Claude'],
     by: 'Avviato da Te a mano',
     why: `${WHY}. Non è stato inviato nulla.`,
-    failedFacts: ['PR nessuna niente inviato', 'Test 2 falliti 12 superati'],
+    failedFacts: ['PR nessuna niente inviato', 'Test 2 falliti 12 superati', 'File modificati 3 +61 −5'],
     failedCost: 'Costo $0.84 412k token · credito API',
     queue: 'Avviato da Coda 2 lotto 3',
     older: 'Lavoro vecchio: test, file modificati, token e costo non sono stati salvati.',
@@ -118,6 +118,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       runnerFor: (agent) => async (worktree, prompt, _s, _onOutput, onMessage) => {
         if (agent === 'claude-sdk') {
           for (const m of FAILED) onMessage?.(m);
+          // It leaves its work uncommitted; NERV commits that for it and counts it.
+          writeFileSync(join(worktree, 'calendar.ts'), 'new\n'.repeat(38));
+          writeFileSync(join(worktree, 'dates.ts'), 'new\n'.repeat(13));
+          writeFileSync(join(worktree, 'f0.txt'), 'new\n'.repeat(10));
           throw new CodingAgentError(WHY, { tokens: 412_300, costUsd: 0.84 });
         }
         if (prompt.includes('invented-wait')) {
@@ -259,7 +263,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.querySelectorAll('nerv-job-page bx-timeline-item').length >= 3`, 20000);
           assert.equal(await evaluate(text(`${came} .detail`)), W.why);
           const bad = await evaluate(facts);
-          assert.deepEqual(bad.slice(0, 2), W.failedFacts);
+          assert.deepEqual(bad.slice(0, 3), W.failedFacts);
           assert.deepEqual(bad.slice(4), [W.failedCost, W.queue]);
           await check('job-page-failed');
           // Where the work is stands in the PR tab, not in the result.

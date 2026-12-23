@@ -385,6 +385,30 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('the files of a failed run count what NERV committed for it; work nobody committed is not counted as none', async () => {
+    let stop = () => {};
+    const s = open(newDb(), async (w) => {
+      writeFileSync(join(w, 'left1.txt'), 'x\n'.repeat(4));
+      writeFileSync(join(w, 'left2.txt'), 'x\n');
+      stop();
+      throw new Error('broke');
+    });
+    try {
+      await s.ran();
+      const [failed] = (await runsOf(s.store)).runs;
+      assert.match(failed!.leftover!, /is committed as "WIP: job failed"/);
+      assert.deepEqual([failed!.filesChanged, failed!.lines], [2, { added: 5, removed: 0 }]);
+      const jobs = s.store.codingJobs!;
+      stop = () => void jobs.stop(jobs.list()[0]!.jobId);
+      await s.ran();
+      const [stopped] = (await runsOf(s.store)).runs;
+      assert.equal(stopped!.result, 'stopped');
+      assert.deepEqual([stopped!.filesChanged, stopped!.lines], [undefined, undefined]);
+    } finally {
+      s.store.close();
+    }
+  });
+
   it('Stop names its run: the page of an ended run never stops the follow-up that runs now', async () => {
     let waiting = false;
     const s = open(newDb(), async (_w, _say, signal) => {
