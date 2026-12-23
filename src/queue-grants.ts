@@ -192,21 +192,6 @@ export class QueueGrants {
     return r ? { ...r } : null;
   }
 
-  /** F-185-T34: a grant that waits for its approval; null while the queue has a live one. It starts nothing by itself. */
-  proposeStanding(
-    queue: number,
-    choice: { runner: Runner; model: string; until: string | null; steps: number | null },
-    now = new Date(),
-  ): StandingGrant | null {
-    const id = randomUUID();
-    const changed = this.db
-      .prepare(
-        "INSERT OR IGNORE INTO queue_standing(id, queue, runner, model, until, steps, base, state, created) VALUES(?, ?, ?, ?, ?, ?, ?, 'proposed', ?)",
-      )
-      .run(id, queue, choice.runner, choice.model, choice.until, choice.steps, this.base(), now.toISOString()).changes;
-    return changed ? this.standingById(id) : null;
-  }
-
   /** F-268-T03: the owner's Save, approved in the Ledger as `approval`, takes the place of the queue's grant. */
   setStanding(
     s: { queue: number; runner: Runner; model: string; until?: string; steps?: number; base: string | null },
@@ -238,6 +223,21 @@ export class QueueGrants {
         "UPDATE queue_grants SET state = 'interrupted', reason = ?, decided = ? WHERE queue = ? AND state = 'approved' AND cover IS NOT NULL",
       )
       .run(reason.slice(0, 500), at, queue);
+  }
+
+  /**
+   * F-268-T04: a Save ends a batch with a start card of its own (an unsandboxed queue's, or a switch to another agent),
+   * approved or still asking: it takes no more steps, and its running job goes on. The cards that may still wait.
+   */
+  endOwnBatch(queue: number, reason: string, now = new Date()): string[] {
+    const own = "queue = ? AND cover IS NULL AND state IN ('proposed', 'approved')";
+    const cards = this.db
+      .prepare(`SELECT approval FROM queue_grants WHERE ${own} AND state = 'proposed' AND approval IS NOT NULL`)
+      .all(queue) as { approval: string }[];
+    this.db
+      .prepare(`UPDATE queue_grants SET state = 'interrupted', reason = ?, decided = ? WHERE ${own}`)
+      .run(reason.slice(0, 500), now.toISOString(), queue);
+    return cards.map((c) => c.approval);
   }
 
   /** Review of #1888: the distinct steps started under a queue grant (a retry of a step counts once). */
@@ -313,7 +313,7 @@ export class QueueGrants {
 
   /**
    * Claims the card for a batch before it is made: a new `proposed` grant, or a refused or interrupted one proposed
-   * again (a new round, the old approval forgotten). Null when another tick holds it: only one card is ever made.
+   * again (a new round, the old approval and its cover forgotten). Null when another tick holds it: only one card is ever made.
    * F-221-T02: `switchTo` marks the round's card as the offer of another runner while a limit holds the queue.
    */
   propose(
@@ -331,19 +331,21 @@ export class QueueGrants {
           "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, reason, created, switch_to) VALUES(?, ?, ?, NULL, 'proposed', ?, 1, NULL, ?, ?) " +
             "ON CONFLICT(queue, batch) DO UPDATE SET state = 'proposed', approval = NULL, frozen = excluded.frozen, " +
             'steps = excluded.steps, round = round + 1, reason = NULL, created = excluded.created, decided = NULL, ' +
-            "switch_to = excluded.switch_to WHERE state IN ('refused', 'interrupted')",
+            "switch_to = excluded.switch_to, cover = NULL WHERE state IN ('refused', 'interrupted')",
         )
         .run(queue, batch, frozen, JSON.stringify(steps), at, switchTo).changes > 0;
     return changed ? this.get(queue, batch) : null;
   }
 
-  /** The card made for a proposed grant of this round. */
-  setApproval(queue: number, batch: number, round: number, approval: string): void {
-    this.db
-      .prepare(
-        "UPDATE queue_grants SET approval = ? WHERE queue = ? AND batch = ? AND round = ? AND state = 'proposed'",
-      )
-      .run(approval, queue, batch, round);
+  /** The card made for a proposed grant of this round; false when the grant no longer waits for it. */
+  setApproval(queue: number, batch: number, round: number, approval: string): boolean {
+    return (
+      this.db
+        .prepare(
+          "UPDATE queue_grants SET approval = ? WHERE queue = ? AND batch = ? AND round = ? AND state = 'proposed'",
+        )
+        .run(approval, queue, batch, round).changes > 0
+    );
   }
 
   /** A proposed grant is refused (the card denied, expired or never made), with the reason. */

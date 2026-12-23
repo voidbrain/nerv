@@ -1515,15 +1515,28 @@ export class QueueSupervisor {
     const card = this.card(queue, b, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
-    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
+    // F-268-T04: a Save made since this pass read the settings wins: no card for what the queue was before it.
+    const claimed = transaction(this.deps.db, () => {
+      const saved = this.deps.settings();
+      const terms = (of: typeof ctx.settings) => this.queueTerms(queue, of, ctx.now);
+      return queue <= (saved.queues ?? 0) && isDeepStrictEqual(terms(saved), terms(ctx.settings))
+        ? { grant: this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner) }
+        : null;
+    });
+    if (!claimed) return void (this.again = true);
+    const { grant } = claimed;
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
+    const waits = async (id: string) => {
+      if (this.store.grants.setApproval(queue, b.batch, grant.round, id)) return this.waitCard(st, this.words.card, id);
+      this.again = true;
+      await this.deps
+        .cancelCard?.(id)
+        .catch(() => console.error(`The start card of ${queueName(queue)} from before its Save was not declined.`));
+    };
     // B-581: the card of an earlier try whose answer came late is this batch's card.
     const made = this.lateCard(card, ctx.now);
-    if (made) {
-      this.store.grants.setApproval(queue, b.batch, grant.round, made);
-      return this.waitCard(st, this.words.card, made);
-    }
+    if (made) return waits(made);
     try {
       const res = await this.deps.act({
         request: `${ctx.switchTo ? `${ctx.switchTo.why} ` : ''}${own ? `${ownCardNote(this.deps.language())} ` : ''}${cardRequest(card, this.deps.language())}`,
@@ -1531,8 +1544,7 @@ export class QueueSupervisor {
         args: { ...card },
       });
       if (!res.approvalId) throw new Error(res.reason);
-      this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
-      this.waitCard(st, this.words.card, res.approvalId);
+      await waits(res.approvalId);
     } catch (e) {
       // A switch offer (F-221-T02) is refused as before: a new round would ask for the limited runner again.
       if (isBusy(e) && !ctx.switchTo) {

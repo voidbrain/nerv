@@ -649,8 +649,8 @@ test(
 async function covered(b: Awaited<ReturnType<typeof bench>>, jobs: string[]) {
   b.store.forecastSettings().save({ queues: 1 });
   const { grants } = b.store.queues();
-  const grant = grants.proposeStanding(1, { runner: 'claude', model: 'default', until: null, steps: null })!;
-  b.store.db.prepare("UPDATE queue_standing SET state='approved' WHERE id=?").run(grant.id);
+  grants.setStanding({ queue: 1, runner: 'claude', model: 'default', base: null }, 'invented-save');
+  const grant = grants.standing(1)!;
   const cover = grants.pushCover.bind(grants);
   const pushes: CodingPrProposal['args'][] = [];
   grants.pushCover = () => grants.standingById(grant.id);

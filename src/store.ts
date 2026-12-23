@@ -2158,19 +2158,30 @@ export class Store {
       const touched = new Set([...changedQueues(before, settings, now), ...save]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
+      const ended = 'the owner saved the queue again';
+      // F-268-T04: a batch on a card of its own ends with it, and its card still waiting is declined.
+      const endOwnBatch = (queue: number) => {
+        for (const card of grants.endOwnBatch(queue, ended, now)) this.decide(card, 'reject', `owner-setting:${by}`);
+      };
       for (let queue = 1; queue <= 8; queue++) {
         if (queue <= queues && !touched.has(queue)) continue;
         const t = terms(settings, queue);
+        const was = terms(before, queue);
         // An earlier Save's permission never outlives this one: off, past its end, or (B-447-T06) on an unsandboxed
         // agent, which asks with its own cards.
-        if (queue > queues || t.runner === 'opencode-local' || (t.until !== null && t.until <= now.toISOString())) {
-          grants.endStanding(queue, 'the owner saved the queue again', now);
+        const off = queue > queues || (t.until !== null && t.until <= now.toISOString());
+        if (off || t.runner === 'opencode-local') {
+          grants.endStanding(queue, ended, now);
+          if (off || !isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]))
+            endOwnBatch(queue);
           continue;
         }
-        const cap = terms(before, queue).capUsd;
+        const cap = was.capUsd;
         const live = grants.standing(queue);
         if (
           grants.standingLive(live, now) &&
+          // Its last job may still run: the Save allows the next ones.
+          (live.steps === null || grants.stepsUsed(live.id).length < live.steps) &&
           t.capUsd === cap &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
@@ -2187,6 +2198,7 @@ export class Store {
             : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
           ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
         };
+        endOwnBatch(queue);
         this.approveQueue(action, by);
         set.push(action);
       }

@@ -14,8 +14,9 @@ Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) an
 1. The queue that the owner saves on the signed-in page is the approval. It goes through the gate and into the Ledger
    with that source: who, when, which queue, runner, model and limits. The gate is never passed by.
 2. No queue card and no night card, and no new card after a number of steps, a model the owner changed, a restart, an
-   update or Resume. Pause and Stop work at once: neither lets a step start. Pause does not hold the PR of a
-   job that has finished; Stop does.
+   update or Resume. Pause and Stop work at once: neither lets a step start. The PR of a job that has
+   finished opens also while the queue is paused, and after it was removed, reached its end or was saved again: only Stop
+   holds it.
 3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
    per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
    disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
@@ -46,6 +47,11 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
   session; the admin token still pauses, stops and freezes the next batch, which gives nothing a permission does not.
 - A Save ends the queue's earlier permission in the same transaction when it turns the queue off, sets an end that has
   passed or an agent with cards of its own.
+- A Save that changes a queue's agent or end, or turns it off, also ends a batch that has a card of its own (the two
+  cards below): it starts no more steps, and a card still waiting is declined, so a late tap starts nothing. A running
+  job goes on and hands in its work.
+- A queue whose number of steps is used up starts nothing more until the owner saves it again. A Save while its last job
+  still runs counts, and allows that number of steps again.
 - The Ledger keeps the dollar limits that apply to that agent, and a cap of the queue's own that is set or taken away. The
   message and the Run panel show the API credit's limits in force, so a missing setting is seen.
 - Each new or changed permission sends one plain message that names the queue, agent and model, so a change the owner
