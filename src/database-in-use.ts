@@ -11,8 +11,8 @@ export function databaseInUse(error: unknown, home?: string): unknown {
   }
   return new Error(
     language === 'it'
-      ? 'Un altro processo di NERV sta usando il database: aspetta un minuto e riprova. Se succede ancora, chiudi gli altri comandi nerv aperti. (database is locked)'
-      : 'Another NERV process is using the database, so wait a minute and try again. If it happens again, close the other nerv commands that are open. (database is locked)',
+      ? 'Un altro programma, probabilmente un altro processo di NERV, sta usando un database che serve a NERV: aspetta un minuto e riprova. Se succede ancora, chiudi gli altri comandi nerv aperti. (database is locked)'
+      : 'Another program, probably another NERV process, is using a database that NERV needs, so wait a minute and try again. If it happens again, close the other nerv commands that are open. (database is locked)',
     { cause: error },
   );
 }

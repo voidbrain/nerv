@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "The file is closed when the switch to WAL fails; nerv and the service's start error say that another NERV process is using the database and what to do, in the owner's language",
-    "2026-12-23: on an existing database the lock does not fail at the switch to WAL but at the first write after it, so any failure while the Store opens closes the file. The message is said by the nerv command and in the service's start error, in the owner's language, and keeps '(database is locked)' at its end. Failing tests first: test/store-open-busy.test.ts"
+    "2026-12-23: on an existing database the lock does not fail at the switch to WAL but at the first write after it, so any failure while the Store opens closes the file. The message is said by the nerv command and in the service's start error, in the owner's language, and keeps '(database is locked)' at its end. Failing tests first: test/store-open-busy.test.ts",
+    "2026-12-23, after the review of 5e43bf777: a close that fails does not hide why the opening failed (failing test first), and the message says 'a database that NERV needs', because every busy database of a nerv command gets it"
   ],
   "dependsOn": [],
   "resources": [

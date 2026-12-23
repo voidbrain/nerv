@@ -841,7 +841,15 @@ export class Store {
     this.db = new DatabaseSync(path, { timeout: 5000 });
     // B-574: whatever stops the opening closes the file (disposed at the end of this constructor, also after an error).
     let opened = false;
-    using _file = { [Symbol.dispose]: () => void (!opened && this.db.isOpen && this.db.close()) };
+    using _file = {
+      [Symbol.dispose]: () => {
+        try {
+          if (!opened && this.db.isOpen) this.db.close();
+        } catch {
+          // the error that stopped the opening is the one to say
+        }
+      },
+    };
     let version: { user_version: number };
     step('first reads');
     try {
