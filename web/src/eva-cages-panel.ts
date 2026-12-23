@@ -43,7 +43,7 @@ const POLL_MS = 10_000;
               />
               @for (j of c.jobs; track j.id) {
                 <p class="job">
-                  <span><strong>{{ j.pilot }}</strong> <span class="meta">{{ j.line }}</span></span>
+                  <span><strong>{{ j.pilot }}</strong>&ngsp;<span class="meta">{{ j.line }}</span></span>
                   <bx-badge [tone]="j.tone">{{ j.state }}</bx-badge>
                 </p>
               } @empty {
@@ -130,6 +130,11 @@ const POLL_MS = 10_000;
       border-radius: 4px;
       background: var(--panel2);
       overflow-wrap: anywhere;
+    }
+    /* The state under the line: the moving sweep passes beside the line, never over words. */
+    bx-heartbeat-trace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
     .head,
     .job {
