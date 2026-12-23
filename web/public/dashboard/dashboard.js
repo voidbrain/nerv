@@ -454,7 +454,26 @@ function healthIssues() {
 }
 
 /* ================= RENDER: needs you ================= */
+/* B-599: a decision takes one card. When a card goes, the next one moves under the pointer (its button is the same
+   element with a new id), so a press counts only when it began on the card it decides, no decision runs, and the cards
+   have stood still for a moment since they were drawn. */
+var needsOrder = "", needsMoved = -Infinity, needsPress = null, deciding = 0; // var: renderNeeds may run before this line
+function needsSettled(at) {
+  if (at - needsMoved >= 700) return true;
+  needsMoved = Math.max(needsMoved, at); return false;
+}
+function mayDecide(button, at) {
+  const press = needsPress; needsPress = null;
+  return !deciding && (!press || press.key === (button.dataset.ap || button.dataset.ids)) && needsSettled(press ? press.at : at);
+}
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest && e.target.closest("[data-ap],[data-ids]");
+  needsPress = b ? { key:b.dataset.ap || b.dataset.ids, at:e.timeStamp } : null;
+}, true);
 function renderNeeds() {
+  const order = state.approvals.map(ap => ap.id).join(" ");
+  if (needsOrder && order !== needsOrder) needsMoved = performance.now();
+  needsOrder = order;
   const box = document.getElementById("needs-list");
   setText(document.getElementById("needs-count"), state.approvals.length);
   if (!state.approvals.length) { patchHTML(box, "<div class='muted small'>Nothing needs you. When an action needs your yes, its card appears here with the exact action, why it stopped and when it expires: answer here, with the keys a and r, or on Telegram.</div>"); return; }
@@ -1373,6 +1392,7 @@ setInterval(() => { if (LIVE) return; BASES.forEach(b => { if (b.status === "onl
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button,[data-s],a"); if (!t) return;
+  if ((t.dataset.bundleDecision || t.dataset.ap) && !mayDecide(t, e.timeStamp)) return;
   if (t.dataset.bundleDecision) { decideMany(t.dataset.ids.split(","), t.dataset.bundleDecision); return; }
   if (t.dataset.ap) { decide(t.dataset.ap, t.dataset.d); return; }
   if (t.dataset.s) {
@@ -1416,6 +1436,7 @@ document.addEventListener("keydown", e => {
   const ap = state.approvals.find(x => x.id === (inCard ? inCard.dataset.card : armed && armed.id)) || state.approvals[0];
   if (!ap) { keyNote("Nothing waits for you."); return; }
   e.preventDefault();
+  if (e.repeat || deciding || !needsSettled(e.timeStamp)) return;
   if (armed && armed.id === ap.id && armed.d === d) { disarm((d === "approve" ? "Approving once: " : "Rejecting: ") + humanAction(ap.action) + "."); decide(ap.id, d); return; }
   armed = { id:ap.id, d }; clearTimeout(armTimer); armTimer = setTimeout(() => disarm(), 5000); renderNeeds();
   keyNote("Press " + e.key + " again within 5 s to " + (d === "approve" ? "approve once" : "reject") + ": " + humanAction(ap.action) + ". Esc cancels.");
