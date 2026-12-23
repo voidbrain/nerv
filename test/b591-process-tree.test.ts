@@ -52,87 +52,91 @@ function machine(rows: Row[], check = '') {
   };
 }
 
-describe('B-591: a stop never signals a program the agent did not start', { skip: process.platform === 'win32' }, () => {
-  it("another program got the agent's number, and started a program of its own", async () => {
-    const m = machine([
-      [AGENT, 1, AGENT, EARLY],
-      [STARTED, AGENT, STARTED, EARLY],
-    ]);
-    m.onFirstSignal(() => {
-      m.agent.exitCode = 0;
-      m.table([
-        [STARTED, 1, STARTED, EARLY],
-        [AGENT, 1, AGENT, LATE],
-        [FOREIGN, AGENT, AGENT, LATE],
+describe(
+  'B-591: a stop never signals a program the agent did not start',
+  { skip: process.platform === 'win32' },
+  () => {
+    it("another program got the agent's number, and started a program of its own", async () => {
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [STARTED, AGENT, STARTED, EARLY],
       ]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([
+          [STARTED, 1, STARTED, EARLY],
+          [AGENT, 1, AGENT, LATE],
+          [FOREIGN, AGENT, AGENT, LATE],
+        ]);
+      });
+      await endAgent(m.child, 300, m.ps);
+      assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
     });
-    await endAgent(m.child, 300, m.ps);
-    assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
-    assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
-    assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
-  });
 
-  it('another program got the number of one the agent had started', async () => {
-    const m = machine([
-      [AGENT, 1, AGENT, EARLY],
-      [STARTED, AGENT, STARTED, EARLY],
-    ]);
-    m.onFirstSignal(() => {
-      m.agent.exitCode = 0;
-      m.table([[STARTED, 1, STARTED, LATE]]);
-    });
-    await endAgent(m.child, 300, m.ps);
-    assert.deepEqual(
-      m.sent.filter(([, signal]) => signal !== 'SIGTERM'),
-      [],
-    );
-  });
-
-  it('the process table cannot be read once the agent has ended', async () => {
-    const m = machine([
-      [AGENT, 1, AGENT, EARLY],
-      [STARTED, AGENT, STARTED, EARLY],
-    ]);
-    m.onFirstSignal(() => {
-      m.agent.exitCode = 0;
-      m.table(null);
-    });
-    await endAgent(m.child, 300, m.ps);
-    assert.deepEqual(
-      m.sent.filter(([, signal]) => signal !== 'SIGTERM'),
-      [],
-    );
-  });
-
-  it("another program had the agent's number, and left one in its group, before the stop", async () => {
-    const m = machine([[FOREIGN, 1, AGENT, LATE]]);
-    m.agent.exitCode = 0;
-    await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
-    assert.deepEqual(m.sent, []);
-  });
-
-  it('what an agent that had ended left in its group is ended, with what that started since', async () => {
-    // Start times are read in one language, whatever the owner's.
-    const m = machine(
-      [
-        [STARTED, 1, AGENT, EARLY],
-        [OTHER, STARTED, OTHER, LATE],
-        [FOREIGN, 1, FOREIGN, EARLY],
-      ],
-      '[ "$LC_ALL" = C ] || exit 1',
-    );
-    m.agent.exitCode = 0;
-    await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
-    for (const signal of ['SIGTERM', 'SIGKILL'])
+    it('another program got the number of one the agent had started', async () => {
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [STARTED, AGENT, STARTED, EARLY],
+      ]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[STARTED, 1, STARTED, LATE]]);
+      });
+      await endAgent(m.child, 300, m.ps);
       assert.deepEqual(
-        m.sent.filter(([, s]) => s === signal).map(([pid]) => pid),
-        [STARTED, OTHER],
+        m.sent.filter(([, signal]) => signal !== 'SIGTERM'),
+        [],
       );
-  });
+    });
 
-  it('an agent that never started is not signalled', async () => {
-    const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
-    await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
-    assert.deepEqual(m.sent, []);
-  });
-});
+    it('the process table cannot be read once the agent has ended', async () => {
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [STARTED, AGENT, STARTED, EARLY],
+      ]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table(null);
+      });
+      await endAgent(m.child, 300, m.ps);
+      assert.deepEqual(
+        m.sent.filter(([, signal]) => signal !== 'SIGTERM'),
+        [],
+      );
+    });
+
+    it("another program had the agent's number, and left one in its group, before the stop", async () => {
+      const m = machine([[FOREIGN, 1, AGENT, LATE]]);
+      m.agent.exitCode = 0;
+      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      assert.deepEqual(m.sent, []);
+    });
+
+    it('what an agent that had ended left in its group is ended, with what that started since', async () => {
+      // Start times are read in one language, whatever the owner's.
+      const m = machine(
+        [
+          [STARTED, 1, AGENT, EARLY],
+          [OTHER, STARTED, OTHER, LATE],
+          [FOREIGN, 1, FOREIGN, EARLY],
+        ],
+        '[ "$LC_ALL" = C ] || exit 1',
+      );
+      m.agent.exitCode = 0;
+      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      for (const signal of ['SIGTERM', 'SIGKILL'])
+        assert.deepEqual(
+          m.sent.filter(([, s]) => s === signal).map(([pid]) => pid),
+          [STARTED, OTHER],
+        );
+    });
+
+    it('an agent that never started is not signalled', async () => {
+      const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
+      await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
+      assert.deepEqual(m.sent, []);
+    });
+  },
+);

@@ -468,11 +468,17 @@ export function createAgentRunner(
         onOutput?.(d.toString());
       });
       let ended: Promise<void> = Promise.resolve();
+      let endedAt: number | undefined;
+      child.once('exit', () => (endedAt = Date.now()));
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
-        ended = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS);
+        // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
+        ended = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+        });
       };
       const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
       const onAbort = () => stop('cancelled');

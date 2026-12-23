@@ -507,7 +507,12 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
         detached: true,
         stdio: [spec.onBridgeLine ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       });
-      if (child.pid) tracker = new DescendantTracker(child.pid, spec.psPath ?? '/bin/ps');
+      if (child.pid)
+        tracker = new DescendantTracker(
+          child.pid,
+          spec.psPath ?? '/bin/ps',
+          () => child.exitCode === null && child.signalCode === null,
+        );
       // B-586: a job can end or close its input before an answer (EPIPE); how it ended says the rest.
       child.stdin?.on('error', () => undefined);
 
