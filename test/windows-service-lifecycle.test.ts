@@ -563,3 +563,65 @@ test('B-091: Windows inspect waits for a live database lock held by an exiting s
     rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
   }
 });
+
+for (const changed of [false, true])
+  test(`B-589: a busy Windows service that misses the final look ${changed ? 'and runs as another process ends uncertain' : 'is asked again'}`, async () => {
+    let running = false,
+      nervous = 9999998,
+      hangs = false;
+    const server = createServer((req, res) => {
+      if (!running) return void req.socket.destroy();
+      if (hangs) return;
+      const processes = { nervous, brain: 2, brainAlive: true };
+      res.end(
+        JSON.stringify({
+          base: defaultBase,
+          build: { commit: SHA_A },
+          database: { quick_check: 'ok' },
+          processes,
+          models: {},
+        }),
+      );
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { root, context } = makeFixture((server.address() as { port: number }).port);
+    try {
+      const run = async (program: string, args: string[]) => {
+        const all = args.join(' ');
+        const ok = (out = '') => ({ status: 0, out, err: '' });
+        if (program === context.node) return ok(all.includes('--version') ? 'v24.0.0\n' : '');
+        if (program === 'git')
+          return ok(
+            all.includes('rev-parse') ? SHA_A : all.includes('get-url') ? 'https://github.com/voidbrain/nerv.git' : '',
+          );
+        if (program === 'schtasks') {
+          if (args[0] === '/Run') running = true;
+          if (args[0] === '/Query' && !running) return { status: 1, out: '', err: 'cannot find the file specified' };
+          const task = `wscript.exe //B //Nologo "${join(context.home, 'nerv-service.vbs')}"`;
+          return ok(`TaskName: \\NERV Agency\r\nStatus: Running\r\nTask To Run: ${task}\r\n`);
+        }
+        if (all.includes('GetProcessById')) return ok(`133000000000000000|${context.node}\r\n`);
+        const cli = `"${context.node}" ${join(context.source, 'src', 'cli.ts')} serve`;
+        return ok(running ? `99999|1|node.exe|${cli}\r\n${nervous}|99999|node.exe|node nervous\r\n` : '');
+      };
+      const host = windowsServiceAdapter(context, run, {}, { timeoutMs: 100, attempts: 1 });
+      const health = host.health!;
+      host.finalCheck = { deadlineMs: 5000, intervalMs: 10 };
+      host.health = async (p) => {
+        const h = await health(p);
+        hangs = true;
+        if (changed) nervous = 8888888;
+        setTimeout(() => (hangs = false), 250);
+        return h;
+      };
+      const plan = await planService(host, 'install');
+      assert.deepEqual(plan.blockers, []);
+      const applied = applyService(host, plan, plan.digest);
+      if (changed) await assert.rejects(applied, /process of the health check is gone \(pid 9999998\)/);
+      else assert.equal((await applied).state, 'completed');
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    }
+  });
