@@ -8,7 +8,7 @@
   "acceptance": [
     "Failing tests first, on invented readings: from 90% of the week no queue and no keeper job starts a job on that subscription, a running one finishes; other subscriptions, local models and the API key are not touched; an old or missing reading holds nothing and is said once",
     "The same hold as F-268-T07's five hours in src/window-hold.ts, with the same number and the weekly window of F-272-T02's reading, for queues and for keeper jobs (F-192-T01). When both windows are full, both must be free or lifted",
-    "Until F-272-T06 is there: Go on anyway (F-268-T07, F-268-T08) lifts the week too, apart from the five hours, and the hold ends when the week renews. From F-272-T06 on, the card decides",
+    "Until F-272-T06 is there: Go on anyway (F-268-T07, F-268-T08) lifts the week too, apart from the five hours, and the hold ends when the week renews, as there is no question yet. From F-272-T06 on, no answer starts nothing and only choice 1 goes on after the reset",
     "The River's line names the week and its reset day (F-268-T08's line, no second one), in English and Italian"
   ],
   "dependsOn": [

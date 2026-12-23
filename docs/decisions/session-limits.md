@@ -8,6 +8,8 @@ the restart is **decided and ready to build** (by the coordinator, after two rev
 | First step | F-272-T01 to T06, T08, T11 | 14 |
 | Later, not designed yet | F-272-T07, T09, T10, after the owner's yes (T12) | about 9, and 0.25 of the owner's |
 
+The design is ready, but T02 waits for F-268-T07 (#2546, still open), and T06 and T11 also for F-268-T08.
+
 This page is the level Normal of [the four levels](usage-levels.md). It holds for the coordinator session and its agents
 together: they use the same subscription.
 
@@ -21,7 +23,8 @@ together: they use the same subscription.
 The card's choices, in the owner's order: 1 wait for the reset; 2 hand over to another subscription; 3 paid API use inside
 the daily 5 dollars; 4 go on with the last 10%. Never a silent switch (F-221-T02).
 **No answer starts nothing,** also after the week has renewed: everything on that subscription stays paused and the question
-stays open. It goes on after the weekly reset only if the owner chose 1. In the first step the card shows 2 and 3 as not
+stays open. It goes on after the weekly reset only if the owner chose 1. One exception: until the card is built (F-272-T06)
+there is no question, so the queues' weekly hold (F-272-T11) ends when the week renews. In the first step the card shows 2 and 3 as not
 available yet for a session; a queue's agent the owner changes as today.
 
 Queues and keeper jobs hold at both 90% lines too and follow the same card. This was a line of the coordinator's proposal of
@@ -37,7 +40,8 @@ not go on, NERV sends one message. So NERV never puts a second session on a bran
    in its own window, three minutes after the reset, with the agent program's one-time schedule. Then it does nothing. For
    the week it sets the wake-up only once the owner has chosen to wait, and the pause cannot be taken before his answer.
 2. Waking, or when the owner writes in the window: it first reads the limits. Still over: the pause stays, and it moves to
-   the new reset with a new wake-up. Under: it **takes** the pause in NERV, which works once, and goes on with its whole
+   the new reset with a new wake-up. If the **week** is at its stop by then, the pause becomes a weekly one: no wake-up, and it
+   waits for the card. Under: it **takes** the pause in NERV, which works once, and goes on with its whole
    conversation. If NERV does not answer, it does not go on, and says so. If the owner wrote first and the wake-up comes
    later, it sees that its own session took the pause, and does nothing more.
 3. NERV counts 15 minutes after the reset in which the Mac was awake (it looks every minute; after a gap the count starts

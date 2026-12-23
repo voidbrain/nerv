@@ -6,7 +6,7 @@
   "goal": "A paused session goes on by itself, and NERV never puts a second session on its branch",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; NERV not reachable, it does not go on. NERV starts nothing",
+    "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; the week at its stop on waking, the five-hour pause becomes a weekly one, with no wake-up, and waits for the card (tested); NERV not reachable, it does not go on. NERV starts nothing",
     "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so. A wake-up that finds its own session has taken the pause already (the owner wrote first) does nothing more and reports no conflict",
     "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
     "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
