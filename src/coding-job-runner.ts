@@ -1026,6 +1026,14 @@ export class CodingJobs {
     return this.deps.allowlist().map((r) => r.id);
   }
 
+  /** F-216-T11: why this agent starts no job now (the day's API-credit limit is reached, say), asked before a start. */
+  refusal(ask: { agent?: unknown; model?: unknown; jobId?: unknown }): string | undefined {
+    const job = typeof ask.jobId === 'string' ? this.history.firstOf(ask.jobId) : ask;
+    if (!job || !isCodingAgent(String(job.agent))) return undefined;
+    const model = typeof job.model === 'string' ? job.model : undefined;
+    return this.deps.runnerFor(job.agent as CodingJobAgent, model).refusal?.();
+  }
+
   /** F-216-T11: what a failed or stopped run's job was started with, for the owner's Try again. */
   startedWith(runId: string): CodingJobRetry | undefined {
     const run = this.history.page({ run: runId }).runs[0];

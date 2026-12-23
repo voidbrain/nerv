@@ -1029,6 +1029,8 @@ export class StoreSorties {
     if (drain) return this.unstarted(sortieId, new EvaDrainingError(drain).message);
     let ran: RunOutcome;
     try {
+      const refused = this.host.store.codingJobs?.refusal(args);
+      if (refused) return this.unstarted(sortieId, refused);
       const { actionId, ballot, approvalId } = ledger.propose(sortieId, proposal);
       const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', 'owner-press') : { grantId: undefined };
       if (ballot.outcome === 'reject' || !grantId) return this.unstarted(sortieId, ballot.reason);

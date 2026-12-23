@@ -54,6 +54,19 @@ const KINDS: readonly { test: RegExp; failure: ActionFailure }[] = [
     },
   },
   {
+    test: /^Not started: the daily API-credit cap/,
+    failure: {
+      en: {
+        reason: 'The limit for API credit today is reached.',
+        next: 'Start the job tomorrow, or choose an agent on your subscription.',
+      },
+      it: {
+        reason: 'Il limite di credito API di oggi è raggiunto.',
+        next: 'Avvia il lavoro domani, o scegli un agente del tuo abbonamento.',
+      },
+    },
+  },
+  {
     test: /has no folder any more; start a new job|is merged; start a new job|is not known; start a new job/,
     failure: {
       en: {
