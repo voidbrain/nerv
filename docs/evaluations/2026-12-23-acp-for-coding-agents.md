@@ -37,7 +37,7 @@ What ACP would add: questions to the owner while a job runs, for agy, Codex and 
 - **B. ACP for OpenCode only.** It speaks ACP itself and would gain questions and token counts. It stays without a sandbox (B-491). One more connection to maintain beside the four adapters.
 - **C. ACP for agy too.** Only after a check that `agy acp` can be given the deny list for one job. The security review then waits for the new connection.
 
-Codex and Claude Code are not worth moving in any case: each needs an adapter package between NERV and the agent that changes every few days, and Claude's wraps the SDK NERV already uses directly.
+Codex and Claude Code are not worth moving in any case: each needs an adapter package between NERV and the agent that changes every few days (8 and 11 releases since 1 December), and Claude's wraps the SDK NERV already uses directly.
 
 **What happens to what is built for agy**
 
