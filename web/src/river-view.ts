@@ -2021,6 +2021,7 @@ export class RiverView {
               projectLabel: repoMark(repos, repoId).name,
               areaStyle: area,
               stateWord: words,
+              owner: s.owner,
               ...(finish ? { meta: finish } : {}),
               tooltip: [`${name} ${s.title}`, words, brief, s.hours === null ? '' : `${s.hours} h`, finish]
                 .filter((w) => w)
