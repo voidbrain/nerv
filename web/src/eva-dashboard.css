@@ -364,6 +364,27 @@
   & .nd-chip[data-vote='reject'] {
     color: var(--danger);
   }
+  & .nd-keys {
+    font-size: 9px;
+  }
+  & .nd-keys kbd {
+    padding: 0 3px;
+    border: 1px solid var(--border);
+  }
+
+  /* The Debrief's numbers in the colour of their outcome. */
+  & .aw-summary [data-tone] {
+    font-weight: 700;
+  }
+  & .aw-summary [data-tone='ok'] {
+    color: var(--ok);
+  }
+  & .aw-summary [data-tone='danger'] {
+    color: var(--danger);
+  }
+  & .aw-summary [data-tone='warn'] {
+    color: var(--warn);
+  }
 
   /* Comms: the log on a darker ground. */
   & nerv-comms-panel bx-message-log {

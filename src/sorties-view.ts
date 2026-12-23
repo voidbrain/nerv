@@ -131,7 +131,7 @@ export interface PlanView {
 }
 
 /** dashboard.js renderDetail: the plan (one action at a time) and the current action's ballot. */
-export function planView(d: FeedSortieDetail, language: DateLanguage): PlanView {
+export function planView(d: FeedSortieDetail, language: DateLanguage, eva = false): PlanView {
   const actions = d.detail.map((a, i) => ({
     id: a.id,
     n: i + 1,
@@ -159,7 +159,7 @@ export function planView(d: FeedSortieDetail, language: DateLanguage): PlanView 
       verdicts: (b.verdicts ?? []).map((v) => ({
         seat: v.seat,
         vote: v.vote,
-        text: `${seatLabel(v.seat, language)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`,
+        text: `${seatLabel(v.seat, language, eva)}${v.shadow ? ' ' + (language === 'it' ? '(ombra)' : '(shadow)') : ''}: ${v.reason}`,
       })),
     },
   };

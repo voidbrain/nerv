@@ -1,9 +1,10 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { BxSwipeConfirm } from '@voidbrain/bricks/components';
-import { expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
+import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
@@ -30,7 +31,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           </p>
           <p class="nd-meta">{{ c.sortie }} · {{ c.sortieTitle }}</p>
           @if (c.kind === 'single') {
-            <pre class="nd-args">{{ c.args }}</pre>
+            <pre class="nd-args">{{ eva() ? c.tool + ' ' : '' }}{{ c.args }}</pre>
             @if (c.fix) {
               <p class="nd-small">
                 {{ t().ndFix }} <strong>{{ c.fix }}</strong>
@@ -39,7 +40,14 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
             }
             <dl class="nd-kv">
               <dt>{{ t().ndEffect }}</dt>
-              <dd>{{ c.effect }}</dd>
+              <dd>
+                {{ c.effect }}
+                @if (c.undo) {
+                  · <span class="nd-undo">{{ t().ndUndo }} {{ c.undo }}</span>
+                } @else if (c.undo === null) {
+                  · <span class="nd-undo nd-danger">{{ t().ndNoUndo }}</span>
+                }
+              </dd>
               @if (c.sync; as s) {
                 <dt>{{ t().ndSync }}</dt>
                 <dd><b [class.nd-ok]="s.ok" [class.nd-warn]="!s.ok">{{ s.value }}%</b> = {{ s.formula }}</dd>
@@ -69,7 +77,12 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           <p class="nd-why"><b>{{ t().ndWhy }}</b> {{ c.reason }}</p>
           @if (c.kind === 'single') {
             @let left = expiry(c.expires);
-            <p class="nd-meta" [class.nd-warn]="left.soon">{{ t().ndExpires }} {{ left.text }} · {{ t().ndNever }}</p>
+            <p class="nd-meta nd-row">
+              @if (c.asked !== undefined) {
+                <span class="nd-asked">{{ ago(c.asked) }}</span>
+              }
+              <span [class.nd-warn]="left.soon">{{ t().ndExpires }} {{ left.text }} · {{ t().ndNever }}</span>
+            </p>
           }
           @if (armed()?.id === c.id) {
             <p class="nd-meta nd-warn" role="status">{{ armed()!.decision === 'approve' ? t().ndArmApprove : t().ndArmReject }}</p>
@@ -106,7 +119,9 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
       }
       <p role="status" class="nd-meta" [class.nd-danger]="note()?.bad">{{ note()?.text ?? '' }}</p>
       @if (cards().length) {
-        <p class="nd-meta nd-small">{{ t().ndKeys }}</p>
+        <p class="nd-meta nd-small nd-keys">
+          {{ t().ndKeys }} <kbd>a</kbd> {{ t().ndKeyA }} · <kbd>r</kbd> {{ t().ndKeyR }} · <kbd>/</kbd> {{ t().ndKeyFind }}
+        </p>
       }
     </nerv-panel>
   `,
@@ -161,6 +176,9 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
     }
     .nd-meta {
       color: var(--muted);
+    }
+    .nd-keys kbd {
+      font: inherit;
     }
     .nd-small {
       font-size: 0.8rem;
@@ -253,8 +271,11 @@ export class NeedsPanel {
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
+  private readonly theme = inject(ThemeService);
+  private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
+  protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly cards = computed(() =>
-    needCards(this.feed.approvals(), this.feed.sorties(), this.lang.lang() === 'it' ? 'it' : 'en'),
+    needCards(this.feed.approvals(), this.feed.sorties(), this.language(), this.eva()),
   );
   protected readonly busy = signal(false);
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);
@@ -267,6 +288,10 @@ export class NeedsPanel {
 
   protected expiry(expires: number) {
     return expiresIn(expires, Date.now());
+  }
+
+  protected ago(asked: number): string {
+    return askedAgo(asked, Date.now(), this.language());
   }
 
   /** a or r: the first press arms the focused card (else the first), the second decides it. */

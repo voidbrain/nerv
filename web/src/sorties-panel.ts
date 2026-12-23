@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, model, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, model, signal, viewChild } from '@angular/core';
 import { keyed, toSortie, type FeedSortie, type SortieRow } from '../../src/dashboard-view.ts';
 import {
   actionCount,
@@ -26,6 +26,7 @@ import { Panel } from './ui.ts';
 @Component({
   selector: 'nerv-sorties-panel',
   imports: [Panel],
+  host: { '(document:keydown)': 'find($event)' },
   template: `
     <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties" id="sorties">
       <span panel-meta class="so-meta">{{ line() }}</span>
@@ -38,7 +39,9 @@ import { Panel } from './ui.ts';
       </div>
       <label class="bx-sr-only" for="so-q">{{ t().soSearch }}</label>
       <input
+        #box
         id="so-q"
+        aria-keyshortcuts="/"
         class="so-search"
         type="search"
         autocomplete="off"
@@ -182,6 +185,7 @@ export class SortiesPanel {
   protected readonly problem = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private searchSeq = 0;
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   protected readonly rows = computed(() => mergeSorties(this.feed.sorties(), this.older(), this.matches()));
@@ -193,6 +197,15 @@ export class SortiesPanel {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** The / key goes to the search, as on the old page; not while the owner types. */
+  protected find(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement | null;
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    this.box().nativeElement.focus();
   }
 
   protected label(f: SortieFilter): string {

@@ -4,6 +4,7 @@ import { planView, type FeedSortieDetail } from '../../src/sorties-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 /**
@@ -149,6 +150,7 @@ export class SortieDetail {
   private readonly session = inject(Session);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
+  private readonly theme = inject(ThemeService);
   protected readonly t = this.lang.t;
   /** The picked sortie's id, or none. */
   readonly sortie = input<string | null>(null);
@@ -156,7 +158,9 @@ export class SortieDetail {
   protected readonly problem = signal('');
   protected readonly plan = computed(() => {
     const d = this.detail();
-    return d && d.id === this.sortie() ? planView(d, this.lang.lang() === 'it' ? 'it' : 'en') : null;
+    return d && d.id === this.sortie()
+      ? planView(d, this.lang.lang() === 'it' ? 'it' : 'en', this.theme.choice().theme === 'eva')
+      : null;
   });
 
   constructor() {
