@@ -1841,10 +1841,7 @@ export class QueueSupervisor {
       return void (st.wait = this.words.githubBusy(busyGithub.count));
     }
     st.waiting = next.waiting;
-    if (uncertain && !next.step) {
-      st.causes = ['other'];
-      return void (st.wait = uncertain);
-    }
+    if (uncertain && !next.step) waits.push(uncertain);
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
