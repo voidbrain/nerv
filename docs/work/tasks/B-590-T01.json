@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-590-T01",
+  "parent": "B-590",
+  "title": "A stop ends an agent that ignores SIGTERM, with everything it started",
+  "goal": "Five seconds after a stop, NERV ends the agent's whole process group",
+  "status": "implemented",
+  "acceptance": [
+    "A test first, failing without the change: an agent and a child of it that both ignore SIGTERM are gone after a cancel, and the job settles."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "test/coding-agents.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

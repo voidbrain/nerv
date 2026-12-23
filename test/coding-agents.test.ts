@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -383,6 +383,30 @@ describe('F-090-T06 coding agent adapters', () => {
     await assert.rejects(p, /cancelled/);
     assert.ok(Date.now() - t0 < 10000);
   });
+
+  it(
+    'B-590: ends an agent that ignores the stop, with what it started',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // Both end by themselves after 20 s, whatever the test does.
+      writeFileSync(
+        bin,
+        `#!/bin/sh\ntrap '' TERM\n(for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done) &\necho $! > '${dir}/child'\nfor i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done\n`,
+      );
+      chmodSync(bin, 0o755);
+      const from = Date.now();
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'child'))) await new Promise((r) => setTimeout(r, 20));
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 15_000, 'not at its own end');
+      assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
+    },
+  );
 
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
