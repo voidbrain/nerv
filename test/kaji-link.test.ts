@@ -34,6 +34,7 @@ import { KAJI_REPLY_MISMATCH, KAJI_REPLY_UNBOUND } from '../src/kaji-auth.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => Promise<boolean> | boolean, ms = process.platform === 'win32' ? 15000 : 6000) {
   const end = Date.now() + ms;
@@ -483,8 +484,8 @@ test(
     try {
       await a.ready();
       await b.ready();
-      assert.equal(await a.kaji.add(records), 2);
-      assert.equal(await b.kaji.add(records), 2);
+      assert.equal(await enrolBases(a, records), 2);
+      assert.equal(await enrolBases(b, records), 2);
       a.setBaseKey(A.publicKey);
       b.setBaseKey(B.publicKey);
       let report: ChannelState = {
@@ -910,7 +911,7 @@ test('F-107-T02: heartbeats report validated reachable peers across two KajiLink
   );
   const rtA = new Runtime(join(dirA, 'rt.sqlite'), undefined, dirA);
   await rtA.ready();
-  await rtA.kaji.add([r1, r2]);
+  await enrolBases(rtA, [r1, r2]);
   rtA.setBaseKey(a.publicKey);
   const linkA = new KajiLink({
     baseId: 'NERV-01',
