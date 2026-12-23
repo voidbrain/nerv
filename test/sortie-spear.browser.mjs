@@ -19,12 +19,16 @@ const WORDS = {
     ask: /^Stop S-[0-9A-F]{4}\? Unused grants are revoked and waiting cards stood down\. What already ran is not undone\.$/,
     done: /^Stopped: 0 grants revoked, 1 card stood down\. Already done: reminders\.add \(undo: reminders\.cancel\)\.$/,
     refused: 'Not stopped: Neutral refusal.',
+    late: /^S-[0-9A-F]{4} had already ended\. Nothing was stopped or changed\.$/,
+    far: /1 request for another base is being cancelled; it may still happen there\.$/,
   },
   it: {
     stop: 'Ferma questa sortita',
     ask: /^Fermare S-[0-9A-F]{4}\? I permessi non usati sono revocati e le schede in attesa ritirate\. Ciò che è già stato fatto non si annulla\.$/,
     done: /^Fermata: 0 permessi revocati, 1 scheda ritirata\. Già fatto: reminders\.add \(si annulla con: reminders\.cancel\)\.$/,
     refused: 'Non fermata: Neutral refusal.',
+    late: /^S-[0-9A-F]{4} era già finita\. Niente è stato fermato o cambiato\.$/,
+    far: /1 richiesta per un’altra base è in annullamento; può ancora avvenire lì\.$/,
   },
 };
 
@@ -42,6 +46,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const ended = store.ledger.openSortie('misato', 'Neutral ended', 'trusted');
     store.runAction(ended, { tool: 'reminders.list', args: {}, stage: 'production' });
     store.ledger.close(ended, 'done');
+    const late = store.ledger.openSortie('misato', 'Neutral late', 'trusted');
+    const far = store.ledger.openSortie('misato', 'Neutral far', 'trusted');
+    store.queueRemote(far, 'NERV-02', 'reminders.add', reminder);
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -62,7 +69,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.querySelector('nerv-sorties-panel [data-key="${sortie}"] button').click()`);
         };
         await page('Page.navigate', { url: origin + '/full#code=' + code });
-        await until(`document.querySelectorAll('nerv-sorties-panel [data-key]').length === 2`, 30000);
+        await until(`document.querySelectorAll('nerv-sorties-panel [data-key]').length === 4`, 30000);
         if (language === 'it')
           await evaluate(
             `(() => { const s = document.querySelectorAll('nerv-dashboard select')[0]; s.value = 'it'; s.dispatchEvent(new Event('change')); })()`,
@@ -131,6 +138,45 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await pick(ended);
         await until(`${plan}.querySelectorAll('[data-action]').length === 1`, 10000);
         assert.equal(await evaluate(`${text('sd-spear-note')} ?? ''`), '');
+
+        // It ended while the question was open: nothing is stopped, and the page says so.
+        const press = async () => {
+          await until(`!!${at('sd-spear')}`, 10000);
+          await evaluate(`${at('sd-spear')}.click()`);
+          await until(`!!${at('sd-spear-yes')}`, 5000);
+          await evaluate(`${at('sd-spear-yes')}.click()`);
+        };
+        await pick(late);
+        Object.assign(store, {
+          spear: (/** @type {string} */ s, /** @type {string} */ reason) => {
+            if (s === late) store.ledger.close(late, 'done');
+            return spear(s, reason);
+          },
+        });
+        await press();
+        await until(`!!${text('sd-spear-note')}`, 5000);
+        assert.match(await evaluate(text('sd-spear-note')), w.late);
+        assert.equal(store.events(late).filter((e) => e.kind === 'spear').length, 0, 'no stop is written');
+
+        // Work given to another base: it was asked to cancel, and may still happen.
+        await pick(far);
+        await press();
+        await until(`!!${text('sd-spear-note')}`, 5000);
+        assert.match(await evaluate(text('sd-spear-note')), w.far);
+        assert.equal(store.cancelledWorkerOutbox().length, 1, 'the cancellation is on its way');
+
+        // A question left open is not waiting on the way back.
+        const again = store.ledger.openSortie('misato', 'Neutral again', 'trusted');
+        await until(`!!document.querySelector('nerv-sorties-panel [data-key="${again}"]')`, 20000);
+        await pick(again);
+        await until(`!!${at('sd-spear')}`, 10000);
+        await evaluate(`${at('sd-spear')}.click()`);
+        await until(`!!${at('sd-spear-yes')}`, 5000);
+        await pick(ended);
+        await until(`!${at('sd-spear-yes')}`, 5000);
+        await pick(again);
+        await until(`!!${at('sd-spear')} || !!${at('sd-spear-yes')}`, 10000);
+        assert.equal(await evaluate(`!!${at('sd-spear-yes')}`), false, 'the question is asked again');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
