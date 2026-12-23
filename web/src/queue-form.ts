@@ -1,3 +1,4 @@
+import { modelLabel } from './model-label.ts';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { BxButton, BxDialog, BxFormField, BxInput, BxSelect, type SelectOption } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
@@ -139,7 +140,7 @@ export class QueueForm {
 
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly models = computed<SelectOption[]>(() =>
-    runnerModels(this.runner()).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+    runnerModels(this.runner()).map((m) => ({ value: m, label: modelLabel(this.runner(), m, this.t()) })),
   );
   protected readonly whenOptions = computed<SelectOption[]>(() => [
     { value: 'now', label: this.t().qfNow },

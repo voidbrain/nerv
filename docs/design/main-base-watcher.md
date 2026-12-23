@@ -34,6 +34,7 @@ The main tells its peers before a planned stop (an update or `nerv service stop`
 expected time back; the watcher waits for that time plus the limit before it speaks. Sleep counts as down: a sleeping
 Mac delivers no reminders, so the owner should know; the owner who sleeps it every night can choose C, or a quiet window
 (no notice between 23:00 and 07:00, one summary at 07:00).
+Since 2026-12-23 (F-249-T03) the notice also comes at night: the owner wants "a warning that NERV itself is down" then.
 
 The notice also says that Grover and FPVBuddy alerts are not being delivered while the main base is silent (F-135-T07): module alerts go through the main base.
 

@@ -17,6 +17,8 @@ const PUSH_LABEL = 'Push delivery to the phone';
 export interface StorePushHost {
   readonly db: DatabaseSync;
   readonly deliveries: DeliveryChannels;
+  /** F-249-T03: false in quiet hours for an item that is not urgent. */
+  mayPush(deliveryId: string, now: Date): boolean;
   getPushFetch(): typeof fetch;
   getPushSubject(): string | undefined;
   /** B-161-T03: the repeat-failure tracker of the data home; none without one. */
@@ -123,10 +125,14 @@ export class StorePush {
     );
   }
 
-  /** F-004-T09, F-133: with a subscribed device a new reminder or brief goes to the phone first; without one, to Telegram. */
+  /**
+   * F-004-T09, F-133: with a subscribed device a new reminder or brief goes to the phone first; without one, to Telegram.
+   * F-249-T03: the one place where an item is queued for the phone. In quiet hours only an urgent one is; the rest is
+   * Telegram's, which holds it for the morning message.
+   */
   queuePushFirst(deliveryId: string, now: Date): void {
     const devices = (this.host.db.prepare('SELECT count(*) AS n FROM push_subscriptions').get() as { n: number }).n;
-    if (devices > 0) this.host.deliveries.queuePush(deliveryId, now);
+    if (devices > 0 && this.host.mayPush(deliveryId, now)) this.host.deliveries.queuePush(deliveryId, now);
   }
 
   async dispatchPushReminders(reminders: Reminder[]): Promise<void> {

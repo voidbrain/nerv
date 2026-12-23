@@ -4,13 +4,43 @@
   "parent": "F-250",
   "title": "One Misato conversation follows you across pages",
   "goal": "One Misato conversation follows you across pages",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "One floating chat on every page (Workshop, dashboard, Coding page) with one conversation id kept for the session: moving between pages keeps the messages and what Misato sees; the page and selected item travel as the About line; New conversation still starts fresh; a browser test moves River, dashboard, Coding page and Misato's next turn carries the earlier messages."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "docs/STYLE-GUIDE.md",
+    "docs/architecture/runtime.md",
+    "docs/work/records/F-250.md",
+    "docs/work/tasks/F-250-T01.json",
+    "evals/gauntlet/system-v1.json",
+    "evals/suite.json",
+    "src/comms-view.ts",
+    "src/events.ts",
+    "src/ledger.ts",
+    "src/runtime-api.ts",
+    "src/runtime-chat.ts",
+    "src/runtime-planning.ts",
+    "src/runtime.ts",
+    "src/server.ts",
+    "test/comms-panel.browser.mjs",
+    "test/comms-view.test.ts",
+    "test/misato-follows.browser.mjs",
+    "test/misato.test.ts",
+    "test/native-auth.test.ts",
+    "test/printer-control.test.ts",
+    "test/workshop-chat.browser.mjs",
+    "test/workshop-river-panels.browser.mjs",
+    "web/src/chat-open.ts",
+    "web/src/coding-jobs-card.ts",
+    "web/src/comms-panel.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/misato-chat.ts",
+    "web/src/run-block.ts",
+    "web/src/styles.css",
+    "web/src/work-graph.ts",
+    "web/src/workshop-chat.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -34,6 +64,14 @@
     {
       "pr": 2121,
       "note": "record"
+    },
+    {
+      "pr": 2440,
+      "note": "recorded"
+    },
+    {
+      "pr": 2421,
+      "note": "contained: joined with F-257-T01 after #2440"
     }
   ],
   "areas": [

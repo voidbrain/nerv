@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-565-T02",
+  "parent": "B-565",
+  "title": "A secret written with Markdown marks shows in neither the job view nor the raw output",
+  "goal": "Marks inside or around a secret do not keep it visible",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-22, from the review of B-565-T01: `**password**: value` and a token cut by marks (`ghp_**…**`) match no pattern, so they show in the rendered documents, the diff and the raw output (B-550's patterns are the same)",
+    "A failing test first, invented values: a name in bold, italics or code before its value, and a token with marks inside it, in the raw output, the diff and a rendered document; ordinary bold text stays",
+    "If a case cannot be hidden without hiding ordinary words, it is named and accepted in the record"
+  ],
+  "dependsOn": [
+    "B-565-T01"
+  ],
+  "resources": [
+    "src/coding-job-output.ts",
+    "src/coding-job-view.ts",
+    "test/coding-job-output.test.ts",
+    "test/coding-job-view.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

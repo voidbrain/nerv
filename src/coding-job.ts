@@ -64,9 +64,12 @@ export type CodingJobAgentRunner = ((
   /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
   onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
-  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
 };
+
+/** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
+export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
@@ -876,12 +879,24 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     );
   const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
   await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
-  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  // tools/worktree-sweep.mjs reads two logs: a `commit:` entry in the branch's tells that the job made commits, so its
+  // worktree goes once they are on main; the last HEAD move tells how long the worktree is idle. That one comes last: a
+  // stop before it leaves a worktree the sweep counts as active and keeps.
+  const message = made.stdout.trim() ? "commit: taken from the job's run" : 'reset: the run made no commit';
+  await run(['update-ref', '-m', message, `refs/heads/${branch}`, head], repoEnv);
+  mkdirSync(join(admin, 'logs'));
+  const now = Math.floor(Date.now() / 1000);
+  writeFileSync(
+    join(admin, 'logs', 'HEAD'),
+    `${head} ${head} NERV <nerv@localhost> ${now} +0000\treset: the run ended\n`,
+    { flag: 'wx' },
+  );
   return note;
 }
 
@@ -1637,7 +1652,7 @@ export async function runCodingJobInWorktree(
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
-  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  // B-387-T02: a job the runner refuses (see `refusal`) leaves no worktree or branch behind.
   const refused = runner.refusal?.();
   if (refused)
     return {

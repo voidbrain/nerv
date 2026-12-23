@@ -27,13 +27,13 @@ export async function stackAll({ evaluate, until }) {
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]> }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
  *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
  *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane; F-238-T04:
  *   `landers` (the running ones), `trains` (in place of the two below), `repos` (the first is alpha; each other has 20
  *   steps, of F-002, F-003 and so on), `batches` (the batches of the queues after the second) and `titles` (the steps' titles, in
- *   turn), `later` (false: no queue set for later).
+ *   turn), `later` (false: no queue set for later); F-241-T08: `openPrs` (each step's open PRs, by its id).
  */
 export async function riverMock({
   language,
@@ -49,6 +49,7 @@ export async function riverMock({
   titles,
   later = true,
   landingRead,
+  openPrs = {},
 }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
@@ -95,6 +96,8 @@ export async function riverMock({
         }),
       );
     }
+  for (const n of nodes)
+    Object.assign(n, { prs: (openPrs[n.id] ?? []).map((number) => ({ number, state: 'open', ci: null })) });
   if (titles) nodes.forEach((n, i) => (n.title = titles[i % titles.length]));
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,

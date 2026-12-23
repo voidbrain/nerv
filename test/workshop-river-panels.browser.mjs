@@ -204,8 +204,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
 // F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
 const ABOUT = {
-  en: /^About: Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03: Q-03 · claude$/,
-  it: /^Riguardo a: Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03: Q-03 · claude$/,
+  en: /^About: Workshop · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03: Q-03 · claude$/,
+  it: /^Riguardo a: Workshop · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03: Q-03 · claude$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`each run row asks Misato about its agents (${language})`, { timeout: 180000 }, async () => {

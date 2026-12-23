@@ -1,56 +1,56 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-21T11:26:04.008Z",
+  "reviewed": "2026-12-22T21:12:42.649Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
-    "AGENTS.md": "eaf8bc0a8dbbfc184b1bc74ff4fd18e56ec115bb647d0c680d15fe1c8ddd694f",
-    "docs/BACKLOG-RULES.md": "db76d56253b191a0178c95c55be255e48961be05f24335ffb7efc8f796df7b87",
-    "docs/agents/architecture-review.md": "8ce97ccb0de183650bf4cd7f53ddeeb859c4d8eddb41e18dfdb3852115154059",
+    "AGENTS.md": "4b0a9ce4202850c0e8eb43ece2b3b1d6a1aec9015f86ab03b2813621f4bccd3e",
+    "docs/BACKLOG-RULES.md": "914d32a463319130aeaccc06b5cddcd27629eb6c9a97bb7e500d2c2ffc3d8acd",
+    "docs/agents/architecture-review.md": "85b25c304497685212f58599b92df3d85bf0d947ec231736feab00ae63610fb6",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
     "docs/agents/audit-outputs.md": "2d760d4cef06075adf7dfccf05bd25316c367f839deeafa458c1d203e8ed8089",
     "docs/agents/audit.md": "1580298b4adbb8d0a9462b8bf0a2533c8dffea75a167e6fd7677fa9c020e61f5",
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
-    "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
+    "docs/agents/change-impact.md": "c6b7748bac2022ee9f860e6282f5039fe14ff5e1a82e97383221a703d3ff712b",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
-    "docs/agents/parallel-work-landing.md": "a40913b754db2c5c35bbf4c53e902580be4bbf098c3a896bcbe2190e11aff4df",
+    "docs/agents/parallel-work-landing.md": "8d19979ec6e57cc9b16bc2eea8a16be3c57ae7e5748fc6a510c45a3097c511fa",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work-queues.md": "cbd4dce910164fdff4deb778f427eeb1932b034961f8f0974fa684ded840ebda",
-    "docs/agents/parallel-work-tasks.md": "1348c2a750312090f359363941f44404533f875e3e02b176b02bde5ec75c7604",
-    "docs/agents/parallel-work.md": "4b56a082615a95e2b3a0d175d18ae567748c883bf362ff54f104bb3b5ae6811d",
-    "docs/agents/procedures.md": "01b236507a63e53a9419e8bfd9cd658f56f6020755a5c8f799ca8323b7cddf54",
+    "docs/agents/parallel-work-queues.md": "c1074cf225c877cc5414d5797fd6e4747d4ff66cfcd80f85d2eeceb5e04eb3b4",
+    "docs/agents/parallel-work-tasks.md": "f440a64747c2ecec3f39540ee43b38e6945ccc70f205d1f05c7cf4dadb5853c4",
+    "docs/agents/parallel-work.md": "5a13f7560a93a57251a98b8930b8707739fb3052ef30eb0b3e9e1be9dc3a243d",
+    "docs/agents/procedures.md": "a2830d58cede1c684a44ee05f30d6a2d3e49e0a2198d26529761cb48ab93df33",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
     "docs/agents/skills.md": "19188993940c915ad662a6a7d2d633d5fb177799ca51cb1e802d8ac0e5d22c74",
     "docs/agents/solution-profile.md": "a817895f48345e60103937226c2702bbbd07aeac08193e45f03d8a9d1e832015",
-    "docs/agents/task-context.md": "ef77c0b5f751e848cb7046cd9a19207eec608e60b1ec5a0028251398b54fb8d5",
+    "docs/agents/task-context.md": "6cd40c6a863b051b749200914f6af60018bcbc216093cd896c7f0f64c13db5ca",
     "docs/agents/work-usage-launch.md": "3225858b8b840322d2bb073f30659c376826eea3d1f772df8582fb37eef74465",
     "docs/agents/work-usage.md": "9a4c574e6cd2b0af3ddd1cb5a70560dc84c962c991d42567b7829b9a25cae3be",
-    "docs/backlog/closure.md": "a12d17d048a26b0c5e29fcd1ce4483f336ad223ea1078b71905027f4e36e0b4f",
+    "docs/backlog/closure.md": "1192daba27769f67d59c126cdd511c0d590747fceaf0dfa7ba31de019a5eae88",
     "docs/backlog/documentation.md": "fdcf09f3fa8fe177b01a2dae3039fa8176d0a03dd997bf50576b3f76e681dde5",
     "docs/backlog/estimates.md": "464a51ccad0db3958a2afa36caa2ffd79e780c49fe66cab01d1a7d0793411912",
     "docs/backlog/evaluations.md": "7540bf69b6b5d40dc09dc9ce82138218525733c5f602945bdaa58d5c3a743f37",
-    "docs/backlog/feature-plans.md": "1de8df9ba6d0e736aa7abd0ae59c41d6a81c631215824f0d80398294a8b6e1a0",
+    "docs/backlog/feature-plans.md": "d93b9c93239d699fcad6e51d59a8ccc4b0f78b0e4ba7500a0cedb9bdc2fc05f5",
     "docs/backlog/human-action.md": "b260512f54a80f0cda65e7b3ff9a45d3b8005de8653071d62b285bd57637c68a",
-    "docs/backlog/ledger-header.md": "d1a81e1a8c178958632af0e83624df275b6e58dacc84c7092cce4fb1a798b812",
+    "docs/backlog/ledger-header.md": "4a3186cfe396b2c9694feb7f366256fa4f162a5bfc6adff0919b37c519ab9961",
     "docs/backlog/ordering.md": "954b8cd116de1809bf285c12de9483f8c560d202c20ac7bf3597ec52e68a867b",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
-    "docs/backlog/records-json.md": "7d0f312ef09b454b0878c53f9a3d9a0702b31e52d253e277f3b72d9d5d302bde",
-    "docs/backlog/records.md": "b849ecc70fe159850f6a5018c480d27bb029baa6f4ddab2f47fd9c2723f08e46",
+    "docs/backlog/records-json.md": "f79f01c2e89c77b070495526ae2474d48d9a1a428d77daff675a77be05df3919",
+    "docs/backlog/records.md": "b36d561aa679ec04c877576da1849cd8146f5e40d969130e4650ba911d23c852",
     "docs/backlog/review.md": "e6727f19b5872dfe3278e6e948433cc15100d5f2f3e72e7c9d335455465c8759",
-    "docs/backlog/step-fields.md": "e69c66ee9246ae03a21228d0e2373ac626a41ba18782d4ab28a7dfe8ecc1755f",
+    "docs/backlog/step-fields.md": "de5ef40446e83ae012fa164fc6df57c328cbe534ed88a205956852e80871cc3b",
     "docs/backlog/steps.md": "45b404e334b5bb761914d9376d76bcaa3dff3408af5254c34369c8ea111969d2",
-    "tools/task-claims.mjs": "b1e8ae8168e05a98bf82579d74315b376797cfa58549997925a52eaa0c1abd03",
+    "tools/task-claims.mjs": "4bd49d69ec65ddc31cd24190045935868f797024476253da8c984a469c44a436",
     "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
-    "tools/work-items.mjs": "9559daa4cb37bbe6f267b173d4e95c416071ebb21980d5dea92b7795ef94b18a",
+    "tools/work-items.mjs": "b741e3a951421702a3dffa37074dd0e4dc336c275152b1a98aba3c7f150e82bb",
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
-    "samples": 28,
-    "latestAt": "2026-12-21T11:26:01.862Z",
+    "samples": 29,
+    "latestAt": "2026-12-22T17:03:31.313Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -76,31 +76,37 @@
         }
       },
       "reconciliation": {
-        "samples": 28,
+        "samples": 29,
         "durationMs": {
-          "observed": 28,
+          "observed": 29,
           "missing": 0,
-          "median": 275179
+          "median": 286950
         },
         "conflicts": {
           "observed": 15,
-          "missing": 13,
+          "missing": 14,
           "median": 0
         },
         "unnecessaryPrompts": {
           "observed": 8,
-          "missing": 20,
+          "missing": 21,
           "median": 0
         },
         "repeatedContextLoads": {
           "observed": 8,
-          "missing": 20,
+          "missing": 21,
           "median": 0.5
         }
       }
     }
   },
   "outcomes": [
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "AGENTS.md",
+      "evidence": "F-262-T01: Harness 14.9.1 to 14.13.0; copied tools and pages byte for byte, adapted files with the template diff, every project line kept. AGENTS.md: re-read a procedure after a compaction (F-161) and the sweep may remove a finished coding job's detached worktree (B-200); the optional guard's adapter also refuses an install in a shared primary checkout (B-218); backlog pages: evidence goes into the step's JSON (F-155), with a landing history (F-155-T06). No other requirement added or removed"
+    },
     {
       "kind": "none",
       "disposition": "no-change",
