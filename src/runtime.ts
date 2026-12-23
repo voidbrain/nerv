@@ -1,6 +1,7 @@
 import type { NoticeLevel } from './notice-levels.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
+import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
@@ -1886,9 +1887,20 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
       import('./job-events.ts').JobActionsRead | undefined;
   }
+  private codingJob(jobId: string) {
+    return findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
-    const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+    const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  async codingJobChanges(jobId: string) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobChanges(job);
+  }
+  async codingJobFile(jobId: string, head: string, n: number) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobFile(job, head, n);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
