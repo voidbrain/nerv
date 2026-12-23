@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-405-T02",
+  "parent": "B-405",
+  "title": "Under Eva the full dashboard has the old page's three columns",
+  "goal": "The same parts in the same columns as the old page",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23: \"the old page has three columns on a wide screen: same, for eva theme at least\". Under Eva, above 1200 px: three columns 3.2, 6 and 3.6 wide as on the old page, each scrolling by itself; up to 1200 px two, the middle one on top; up to 720 px one",
+    "Left: Needs you, Sorties, Coming up, agenda (batteries when Home has landed); middle: Sephirot, plan detail, Comms, live index, running agents; right: Debrief, Health, Settings, push, Models, usage, modules, Bases, EVA cages, Pilots, Tools, Skills, Lilith",
+    "The page's code has the order that is seen, in both themes; a theme change moves panels without building them again, so what is typed or open stays",
+    "Each column is a named area the keyboard reaches and scrolls; nothing at a column's end is under the chat button",
+    "Simple is unchanged; one picture of Simple with three columns for the owner",
+    "test/eva-columns.browser.mjs, failing first; pictures old beside new at 1440, 1920 and 390 px"
+  ],
+  "dependsOn": [
+    "B-405-T01"
+  ],
+  "resources": [
+    "web/src/dashboard/shell.ts",
+    "web/src/dashboard/eva-columns.ts",
+    "web/src/eva-dashboard.css",
+    "web/src/i18n.ts",
+    "test/eva-columns.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
