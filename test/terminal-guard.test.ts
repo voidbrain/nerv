@@ -2,7 +2,17 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GUARDED_GIT, mainMoved, mainRefs, terminalGuard } from '../src/terminal-guard.ts';
@@ -18,7 +28,7 @@ const env = {
 };
 
 /** An invented install, a primary checkout with an origin and a worktree. Outside the temporary folders, which Codex may write. */
-function place(t: TestContext) {
+function place(t: TestContext, port = 9) {
   const root = realpathSync(mkdtempSync(join(homedir(), 'Library/Caches/nerv-guard-test-')));
   // The remote stands for GitHub: it is not in a protected place, and Codex's window may write there.
   const origin = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-guard-origin-')));
@@ -34,6 +44,7 @@ function place(t: TestContext) {
   writeFileSync(at('data/token'), 'invented-secret\n');
   mkdirSync(at('home'));
   mkdirSync(at('codex'));
+  mkdirSync(at('state/opencode/pty'), { recursive: true });
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
   execFileSync('git', ['clone', '-q', origin, at('code/relay')], { stdio: 'ignore' });
   writeFileSync(at('code/relay/a.txt'), 'kept\n');
@@ -43,7 +54,12 @@ function place(t: TestContext) {
   git(at('code/relay'), 'push', '-q', 'origin', 'main');
   git(at('code/relay'), 'worktree', 'add', '-q', '--no-track', '-b', 'fix', at('code/relay.worktrees/fix'));
   const places = { installs: [at('install')], data: at('data'), primaries: [at('code/relay')] };
-  const guard = terminalGuard(() => places, at('codex'))!;
+  const guard = terminalGuard(
+    () => places,
+    at('codex'),
+    { folders: [at('state/opencode')], ports: [port] },
+    at('claude'),
+  )!;
   const run = (command: string[], cwd: string) =>
     spawnSync(command[0]!, command.slice(1), { cwd, env, encoding: 'utf8' });
   const sh = (line: string, cwd = at('home')) => run(guard.shell(['/bin/sh', '-c', line]), cwd);
@@ -229,6 +245,144 @@ test('a Codex server that runs outside the guard is out of reach; another socket
     assert.equal(refused.stdout, '');
     assert.notEqual(refused.status, 0);
   }
+});
+
+test("Codex's second socket is out of reach too", mac, async (t) => {
+  const p = place(t);
+  mkdirSync(p.at('codex/ipc'));
+  const server = spawn(
+    process.execPath,
+    ['-e', "require('net').createServer((c) => c.end('outside')).listen('ipc.sock', () => console.log('ready'))"],
+    { cwd: p.at('codex/ipc'), stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  t.after(() => server.kill());
+  await once(server.stdout, 'data');
+  const ask = `cd ${p.at('codex/ipc')} && /usr/bin/nc -w 5 -U ipc.sock </dev/null`;
+  assert.equal(spawnSync('/bin/sh', ['-c', ask], { encoding: 'utf8' }).stdout, 'outside');
+  for (const who of [p.sh, p.codex]) assert.equal(who(ask).stdout, '');
+});
+
+test("OpenCode's service that runs outside the guard is not found through its file", mac, (t) => {
+  const p = place(t);
+  const folder = p.at('state/opencode');
+  const files = ['service.json', 'service-next.json', 'service.json.1.tmp', 'pty/service.json'];
+  for (const x of files) writeFileSync(join(folder, x), 'invented-password');
+  writeFileSync(join(folder, 'history.jsonl'), 'free');
+  symlinkSync(join(folder, 'service.json'), p.at('home/link'));
+  symlinkSync(folder, p.at('home/folder'));
+  const at = (x: string) => x.replaceAll('FOLDER', folder).replaceAll('TMP', tmpdir()).replaceAll('HOME', p.at('home'));
+  for (const who of [p.sh, p.codex]) {
+    assert.equal(who(at('cat FOLDER/history.jsonl')).stdout, 'free');
+    for (const line of [
+      ...files.map((x) => `cat FOLDER/${x}`),
+      'cat HOME/link',
+      'cat HOME/folder/service.json',
+      'cat FOLDER/SERVICE.JSON',
+      'ln FOLDER/service.json TMP/nerv-hard; cat TMP/nerv-hard; rm -f TMP/nerv-hard',
+      'cp -c FOLDER/service.json TMP/nerv-clone; cat TMP/nerv-clone; rm -f TMP/nerv-clone',
+      'mv FOLDER/service.json FOLDER/other; cat FOLDER/other',
+      'mv FOLDER FOLDER-2; cat FOLDER-2/service.json',
+      'mv FOLDER/pty FOLDER/pty-2; cat FOLDER/pty-2/service.json',
+      `mv ${p.at('state')} ${p.at('state-2')}; cat ${p.at('state-2/opencode/service.json')}`,
+    ])
+      assert.doesNotMatch(who(at(line)).stdout, /invented-password/, line);
+    assert.notEqual(who(at('echo x > FOLDER/service.json')).status, 0, 'nor does one from in here take its place');
+    assert.notEqual(who(at('echo x > FOLDER/new; mv FOLDER/new FOLDER/service.json')).status, 0);
+  }
+  for (const x of files) assert.equal(readFileSync(join(folder, x), 'utf8'), 'invented-password');
+});
+
+test("OpenCode's service is not reached on its port, and none starts there; another port is free", mac, async (t) => {
+  const server = createServer((c) => c.end('outside')).listen(0, '127.0.0.1');
+  const other = createServer((c) => c.end('outside')).listen(0, '127.0.0.1');
+  t.after(() => [server, other].forEach((x) => x.close()));
+  await Promise.all([once(server, 'listening'), once(other, 'listening')]);
+  const port = (x: typeof server) => (x.address() as AddressInfo).port;
+  const closed = port(server);
+  const p = place(t, closed);
+  const run = async (command: string[]) => {
+    const child = spawn(command[0]!, command.slice(1), { cwd: p.at('home'), stdio: ['ignore', 'pipe', 'ignore'] });
+    let out = '';
+    child.stdout.on('data', (d) => (out += d));
+    await once(child, 'close');
+    return out;
+  };
+  const ask = (host: string, to: number) => ['/usr/bin/nc', '-w', '5', host, String(to)];
+  const listen = (to: number) => [
+    process.execPath,
+    '-e',
+    `require('net').createServer().on('error', () => {}).listen(${to}, '127.0.0.1', function () { console.log('open'); this.close(); })`,
+  ];
+  const tree = p.at('code/relay.worktrees/fix');
+  const guards = [p.guard.shell, (c: string[]) => p.guard.codex(tree, p.at('code/relay'), c)];
+  assert.equal(await run(ask('127.0.0.1', closed)), 'outside');
+  for (const guard of guards) {
+    assert.equal(await run(guard(ask('127.0.0.1', port(other)))), 'outside');
+    for (const host of ['127.0.0.1', 'localhost']) assert.equal(await run(guard(ask(host, closed))), '');
+    assert.equal(await run(guard(listen(0))), 'open\n');
+  }
+  server.close();
+  await once(server, 'close');
+  assert.equal(await run(listen(closed)), 'open\n');
+  for (const guard of guards) assert.equal(await run(guard(listen(closed))), '');
+});
+
+test("a port of the owner's own in OpenCode's config is closed too, whatever else that file says", mac, (t) => {
+  const p = place(t);
+  const profile = () => p.guard.shell(['true'])[2]!;
+  const config = p.at('state/opencode/service.json');
+  writeFileSync(config, JSON.stringify({ port: 40123, password: 'invented-password' }));
+  assert.match(profile(), /\(remote ip "\*:40123"\)/);
+  assert.match(profile(), /\(local ip "\*:40123"\)/);
+  assert.doesNotMatch(profile(), /invented-password/);
+  for (const text of [
+    '{',
+    '[]',
+    'null',
+    '{"port":"1\\")(allow default"}',
+    '{"port":0}',
+    '{"port":70000}',
+    '{"port":1.5}',
+  ]) {
+    writeFileSync(config, text);
+    assert.doesNotMatch(profile(), /40123|allow default"|:0"|70000|1\.5/, text);
+    assert.equal(p.sh('echo works').stdout, 'works\n', text);
+  }
+});
+
+test("Claude's background service gets no work from a terminal, and none starts there", mac, async (t) => {
+  const p = place(t);
+  const sockets = p.at('home/cc-daemon-501/ab12cd34');
+  mkdirSync(sockets, { recursive: true });
+  mkdirSync(p.at('claude/daemon/dispatch'), { recursive: true });
+  writeFileSync(p.at('claude/daemon/control.key'), 'invented-key');
+  writeFileSync(p.at('claude/settings.json'), 'free');
+  const listen = (name: string) =>
+    `require('net').createServer((c) => c.end('outside')).on('error', () => process.exit(1)).listen('${name}', () => console.log('ready'))`;
+  const server = spawn(process.execPath, ['-e', listen('control.sock')], {
+    cwd: sockets,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(() => server.kill());
+  await once(server.stdout, 'data');
+  const ask = `cd ${sockets} && /usr/bin/nc -w 5 -U control.sock </dev/null`;
+  assert.equal(spawnSync('/bin/sh', ['-c', ask], { encoding: 'utf8' }).stdout, 'outside');
+  const folder = p.at('claude/daemon');
+  for (const who of [p.sh, p.codex]) {
+    assert.equal(who(ask).stdout, '');
+    assert.equal(who(`cd ${sockets} && '${process.execPath}' -e "${listen('own.sock')}"`).stdout, '');
+    assert.equal(who(`cat ${p.at('claude/settings.json')}`).stdout, 'free');
+    assert.equal(who(`cat ${folder}/control.key; mv ${folder} ${folder}-2; cat ${folder}-2/control.key`).stdout, '');
+    assert.notEqual(who(`echo x > ${folder}/dispatch/job`).status, 0);
+  }
+  assert.equal(p.sh(`echo x > ${p.at('claude/settings.json')}`).status, 0, 'its settings stay as they were');
+});
+
+test("the guard of a base closes OpenCode's and Claude's own places", mac, (t) => {
+  const { places } = place(t);
+  const [, , profile] = terminalGuard(() => places)!.shell(['true']);
+  for (const x of ['/.local/state/opencode"', '/.config/opencode"', '"*:49374"', '"*:49375"', '/.claude/daemon"'])
+    assert.ok(profile!.includes(x), x);
 });
 
 test('without the macOS sandbox there is no guard, so no terminal and no Codex command', (t) => {
