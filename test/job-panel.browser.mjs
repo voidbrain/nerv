@@ -298,8 +298,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('${first} summary').click()`);
             await until(`document.querySelector('${first}').open`, 5000);
             server.closeAllConnections();
-            tell(say('Back again.'));
-            await until(`${rows(running)}.at(-1)?.includes('Back again.')`, 20000);
+            // Not a message: two in a row would fold into one row.
+            for (const m of call('Bash', { command: 'git status' }, 'clean')) tell(m);
+            await until(`${rows(running)}.at(-1)?.includes('git status')`, 20000);
             assert.equal(await evaluate(`document.querySelector('${first}').open`), true, 'the opened row stays open');
             assert.equal((await evaluate(rows(running))).length, after.length + 1);
             assert.equal(
