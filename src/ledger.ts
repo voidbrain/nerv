@@ -65,6 +65,8 @@ export interface Proposal {
   alwaysAsk?: true;
   /** B-497-T03: the card carries no seat's own words, only its vote (the log keeps them); set only by NERV's own callers. */
   votesOnly?: true;
+  /** F-193-T13: called right before a granted executor runs; a throw stops it. In-process only. */
+  beforeRun?: () => void;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -509,6 +511,9 @@ export class Ledger {
   note<
     K extends
       | 'misato.request'
+      | 'piece.opened'
+      | 'piece.handoff'
+      | 'piece.refused'
       | 'misato.context.error'
       | 'misato.step'
       | 'misato.waiting'
@@ -725,6 +730,8 @@ export class Ledger {
       decision: string;
       result?: unknown;
       error?: string;
+      /** B-536-T02: approved, and its single-use grant was never used: it did not run (yet, for an outside tool). */
+      notRun?: true;
     }[];
   } | null {
     return this.tx(() => {
@@ -742,9 +749,9 @@ export class Ledger {
       const decisions = ids.flatMap((id) => {
         const row = this.db
           .prepare(
-            'SELECT a.decision,x.id AS action_id,x.tool,x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?',
+            'SELECT a.decision,x.id AS action_id,x.tool,x.args,g.id IS NOT NULL AND g.used IS NULL AS unused FROM approvals a JOIN actions x ON x.id=a.action_id LEFT JOIN grants g ON g.action_id=x.id WHERE a.id=?',
           )
-          .get(id) as { decision: string; action_id: string; tool: string; args: string } | undefined;
+          .get(id) as { decision: string; action_id: string; tool: string; args: string; unused: number } | undefined;
         if (!row) return [];
         const done = this.db
           .prepare(
@@ -760,6 +767,7 @@ export class Ledger {
             decision: row.decision,
             ...(done?.kind === 'action.done' ? { result: outcome.result } : {}),
             ...(done?.kind === 'action.failed' ? { error: outcome.error } : {}),
+            ...(row.decision === 'approve' && row.unused ? { notRun: true as const } : {}),
           },
         ];
       });
@@ -951,8 +959,17 @@ export class Ledger {
   decide(approvalId: string, decision: Decision, source: string, now = new Date()) {
     return this.approvals.decide(approvalId, decision, source, now);
   }
-  withdraw(approvalId: string, decision: Exclude<Decision, 'approve'>, source: string, now = new Date()): boolean {
-    return this.approvals.withdraw(approvalId, decision, source, now);
+  withdraw(
+    approvalId: string,
+    decision: Exclude<Decision, 'approve'>,
+    source: string,
+    now = new Date(),
+    takenBack = false,
+  ): boolean {
+    return this.approvals.withdraw(approvalId, decision, source, now, takenBack);
+  }
+  revokeUnrun(actionId: string, now = new Date()): boolean {
+    return this.approvals.revokeUnrun(actionId, now);
   }
   expiredSince(since: string, limit = 20): { tool: string; sortieId: string; title: string; expired: string }[] {
     return this.approvals.expiredSince(since, limit);

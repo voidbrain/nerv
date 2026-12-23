@@ -34,6 +34,16 @@ Every orchestration plan is decomposed and validated **before** any chunk runs:
   - `reviewer` runs read-only against the coder's declared diff/output and acceptance criteria, emitting a structured verdict (`approve` | `request_changes` | `escalate`) plus concise findings.
 - **Channel / trust boundary**: all specialist outputs remain unprivileged proposals until Misato/coordinator commits state or the owner approves gated actions.
 
+- **The turns as built (F-193-T13, `src/orchestration-turns.ts`)**:
+  - The coder may name only the tools of a fixed list; any other tool, and a change to an item outside the piece's keys, is refused before the gate. Every other call goes through `Ledger.propose` in the piece's own sortie, with the pilot's stage and at most 6 actions. NERV asks no Casper vote here, so an action that needs one waits for the owner's card.
+  - A change runs with no person present only when it is Green, the pilot is at Production and the item is one of the piece's keys. In practice these are `reminders.update` and `reminders.restore`.
+  - At most 6 model calls in a coder turn, 1 per review, 60 per approved plan. A cloud pilot passes the same category, Scrolls and monthly-limit checks as Misato; text from outside keeps a piece, and those that build on it, on the local route.
+  - What ran goes to the reviewer and to the pieces that build on the result as data of its own (`recordedByNerv`, from the ledger), apart from the pilot's text, so a pilot cannot write a false record.
+  - Cancelling a plan rejects its open cards, also one approved whose action had not run yet.
+  - The 5 minutes per piece start again after a Resume or a restart of the service; the 60 model calls do not.
+  - `beforeRun` writes that a change starts, and stays outside the code that reports "it may have run": a refusal before the action is not a possible effect (for merges with B-542-T03 and B-552).
+  - The turns run beside the ledger in the nervous process. Their model calls go to the coordinator and from there to the brain (`src/orchestration-link.ts`), and an abort drops the model's connection.
+
 ### 3. Ordered dependencies and item locks
 
 - Each chunk declares `dependsOn: string[]` referencing earlier chunk IDs in the same orchestration run.
@@ -63,6 +73,7 @@ Every orchestration plan is decomposed and validated **before** any chunk runs:
 | `ItemLockUncertainError` or external effect uncertainty | `blocked` (`uncertain_effect`) | Never auto-retries external effects; surfaces `UncertainEffectRecord` to owner. |
 | Worker/process crash mid-chunk | `reviewing` stays; `coding`/`refining` → `blocked` (`interrupted_during_mutation`) or `queued` (Section 5, step 3) | Startup recovery inspects last committed `handoffSeq` (see Section 5); never replays non-idempotent side effects automatically. A recovery that blocks a piece also blocks the run (the owner's decision resumes it) unless the plan sets `allowPartial` (F-193-T03; there is no `interrupted` state). |
 | A step runs past `chunkWallTimeoutMs` | `failed` (`step_timeout`), or `blocked` (`uncertain_effect`) when a mutating call had started | The step is cancelled and the partial output kept in the handoff (F-193-T03). A step that throws is `failed` (`step_failed`). |
+| A turn reaches a limit (F-193-T13) | `blocked` (`call_limit_reached`, `action_limit_reached`, `plan_call_limit_reached` or `cloud_limit_reached`) | The piece keeps what it had in its handoff to the owner. No model can raise a limit. |
 
 ### 5. Resumable handoff history
 
@@ -71,6 +82,8 @@ Every state transition and role handoff is persisted synchronously in SQLite bef
 - **`orchestration_runs`**: `id`, `sortie_id`, `status`, `plan_json`, `limits_json`, `created_at`, `updated_at`.
 - **`orchestration_chunks`**: `run_id`, `chunk_id`, `status`, `depends_on_json`, `round`, `item_keys_json`, `updated_at`.
 - **`orchestration_handoffs`**: `(run_id, chunk_id, handoff_seq)` primary key, `from_role`, `to_role`, `verdict`, `summary`, `artifact_refs_json`, `created_at`.
+- **`orchestration_piece_sorties`** (F-193-T13): the piece's own sortie, one for all its rounds: `run_id`, `chunk_id`, `sortie_id`.
+- **`orchestration_plan_calls`** (F-193-T13): the model calls made for one approved plan (`sortie_id`, `plan_hash`, `calls`), at most 60; the count only grows.
 
 On restart recovery:
 
