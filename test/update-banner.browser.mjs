@@ -20,6 +20,28 @@ const RUN = { channel: 'main', revision: 'b'.repeat(40) };
 /** @type {import('../src/manual-update.ts').ManualUpdateResult} */
 const DONE = { outcome: 'completed', channel: 'main', revision: RUN.revision, reasons: [], recovery: [] };
 const TEXT = `(document.querySelector('[data-testid="update-banner"]')?.textContent ?? '')`;
+/** Before the page's own code: its repeated reads can run now instead of after 10 s to 5 minutes, and be waited for. */
+const POLLS = `{
+  const repeated = new Map(), set = window.setInterval, clear = window.clearInterval, get = window.fetch;
+  let open = 0, last = 0;
+  window.setInterval = (run, ms, ...more) => {
+    const id = set.call(window, run, ms, ...more);
+    if (ms >= 5000) repeated.set(id, run);
+    return id;
+  };
+  window.clearInterval = (id) => (repeated.delete(id), clear.call(window, id));
+  window.fetch = (...ask) => {
+    open++;
+    return get.apply(window, ask).finally(() => (open--, (last = performance.now())));
+  };
+  window.readAll = () => {
+    last = performance.now();
+    document.dispatchEvent(new Event('visibilitychange'));
+    for (const run of [...repeated.values()]) run();
+    return repeated.size;
+  };
+  window.quiet = () => !open && performance.now() - last > 500;
+}`;
 const says = (/** @type {string} */ text) => `${TEXT}.includes(${JSON.stringify(text)})`;
 
 test(
@@ -81,6 +103,11 @@ test(
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: `${origin}${path}#code=${login.code}` });
         };
+        /** Every section reads once more, and has its answer. */
+        const readAll = async () => {
+          assert.ok((await evaluate(`readAll()`)) >= 5, 'the sections read by themselves');
+          await until(`quiet()`, 15000);
+        };
         const noError = async () => {
           const text = await evaluate(`document.body.innerText`);
           assert.doesNotMatch(
@@ -92,6 +119,7 @@ test(
           page('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
 
         // The dashboard: started from a terminal, so nothing on the page asked for it.
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: POLLS });
         await open('/full');
         await until(`document.body.innerText.toLowerCase().includes('connected · live')`, 30000);
         await evaluate(`window.before = true`);
@@ -116,13 +144,13 @@ test(
 
         // The brain goes first: every section reads a base that is stopping.
         brainAlive = false;
-        await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
-        await new Promise((done) => setTimeout(done, 2000));
+        await readAll();
         await noError();
         await stop();
         await until(says('NERV is off while it updates'), 15000);
-        // Long enough for every section's own poll to meet a NERV that is off.
-        await new Promise((done) => setTimeout(done, 12000));
+        // Every section's own poll meets a NERV that is off, and so does the stream's stand-in, which reads every 5 s.
+        await readAll();
+        await new Promise((done) => setTimeout(done, 6000));
         assert.ok(await evaluate(says('Last step: Stopping the service')));
         await noError();
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="service-waiting"]')`), false, 'one line');
@@ -138,7 +166,7 @@ test(
         await start();
         await until(says('Checking that NERV answers'), 15000);
         // The sections read a base whose brain has not started yet.
-        await new Promise((done) => setTimeout(done, 5000));
+        await readAll();
         await noError();
         brainAlive = true;
         markUpdaterFinished(home, DONE);
@@ -147,7 +175,8 @@ test(
           30000,
         );
         await evaluate(`window.after = true`);
-        await new Promise((done) => setTimeout(done, 7000));
+        await until(`document.body.innerText.toLowerCase().includes('connected · live')`, 30000);
+        await readAll();
         assert.equal(await evaluate(`window.after`), true, 'reloaded once');
         assert.equal(await evaluate(TEXT), '');
         await shot('1440-4-back');

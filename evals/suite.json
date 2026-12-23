@@ -377,7 +377,6 @@
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
         "test/base-offer.browser.mjs",
-        "test/update-banner.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/surface-join.browser.mjs",
         "test/health-diagnostics.browser.mjs",
@@ -502,14 +501,16 @@
       "id": "browser-workshop-l",
       "files": [
         "test/workshop-river-landing-board.browser.mjs",
-        "test/workshop-river-landing-read.browser.mjs"
+        "test/workshop-river-landing-read.browser.mjs",
+        "test/update-banner.browser.mjs"
       ],
       "families": [
+        "dashboard-operator",
         "workshop-graph",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-m",
