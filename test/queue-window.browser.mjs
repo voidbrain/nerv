@@ -23,6 +23,7 @@ for (const [language, words] of /** @type {const} */ ([
       press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
       on: 'Q-01 goes on past 90% of the Claude window until ',
       back: 'Q-01: stop at 90% again',
+      cost: 'Past 100% this can cost money, if paid extra use is on in your Claude account: NERV cannot see that.',
       refused: 'Q-02: NERV did not take the change: Claude is not at 90%',
     },
   ],
@@ -34,6 +35,7 @@ for (const [language, words] of /** @type {const} */ ([
       press: ['Q-01: vai avanti lo stesso', 'Q-02: vai avanti lo stesso'],
       on: 'Q-01 va avanti oltre il 90% della finestra di Claude fino alle ',
       back: 'Q-01: fermati di nuovo al 90%',
+      cost: 'Oltre il 100% può costare denaro, se nel tuo account Claude è attivo l’uso extra a pagamento: NERV non può vederlo.',
       refused: 'Q-02: NERV non ha preso il cambio: Claude is not at 90%',
     },
   ],
@@ -129,6 +131,8 @@ for (const [language, words] of /** @type {const} */ ([
               `[...document.querySelectorAll('[data-testid="rv-window"] button')].find((b) => b.textContent.trim() === ${JSON.stringify(name)}).click()`,
             );
           const drawn = async (/** @type {string} */ state) => {
+            // Going on can also run past 100%: what that may cost is read before the press, and while a queue goes on.
+            assert.equal((await evaluate(text('rv-window'))).split(words.cost).length, 2, `the cost, once, ${state}`);
             for (const width of [1440, 390]) {
               await page('Emulation.setDeviceMetricsOverride', {
                 width,
