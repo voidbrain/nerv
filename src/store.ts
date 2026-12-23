@@ -2291,5 +2291,6 @@ export class Store {
   close() {
     this.landerValue?.stop();
     this.db.close();
+    this.photos.close();
   }
 }

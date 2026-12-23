@@ -51,7 +51,7 @@ export interface ServicePrerequisites {
   issues: string[];
 }
 export interface DoctorUnanswered {
-  outcome: 'timeout' | 'http' | 'error';
+  outcome: 'timeout' | 'http' | 'busy' | 'error';
   status?: number;
   ms: number;
   attempts: number;
@@ -192,6 +192,13 @@ export interface ServiceReceipt {
   rehearsal?: Pick<RehearsalReport, 'source' | 'result' | 'blockers'>;
   health?: ServiceHealthCheck;
   recovery?: string[];
+  /** B-589-T02: the owner closed an uncertain update with `nerv update --confirm-running` after this fresh health check. */
+  confirmed?: {
+    at: string;
+    health: ServiceHealthCheck;
+    /** Settings changed since the update began, by name. */
+    changed?: string[];
+  };
   restoredBackup?: { digest: string; schema: number; revision: string };
   /** B-290-T01: a stop's processes, each with its identity (start time and arguments) when it was read before the stop. */
   planned?: { pid: number; identity?: string }[];
@@ -484,8 +491,11 @@ export async function probeDoctor(
         signal: AbortSignal.timeout(options.timeoutMs),
       });
       if (r.ok) return { ok: true, body: (await r.json()) as DoctorAnswer };
-      await r.body?.cancel();
-      last = { outcome: 'http', status: r.status };
+      // B-589-T02: NERV's own 503 with `waiting` (server.ts: its queue is full, or an internal call was late).
+      const busy =
+        r.status === 503 && ((await r.json().catch(() => null)) as { waiting?: unknown } | null)?.waiting === true;
+      if (!r.bodyUsed) await r.body?.cancel();
+      last = { outcome: busy ? 'busy' : 'http', status: r.status };
     } catch (e) {
       last = { outcome: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'error' };
     }
@@ -506,9 +516,11 @@ export const DOCTOR_UNANSWERED =
 export const doctorUnanswered = (d: DoctorUnanswered): string =>
   (d.outcome === 'http'
     ? `NERV answered its health check with HTTP ${d.status} (${d.attempts} attempts, ${seconds(d.ms)} in all)`
-    : d.outcome === 'timeout'
-      ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
-      : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
+    : d.outcome === 'busy'
+      ? `NERV answered its health check that it is busy (${d.attempts} attempts, ${seconds(d.ms)} in all)`
+      : d.outcome === 'timeout'
+        ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
+        : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
   `, ${DOCTOR_UNANSWERED}`;
 export function blockers(action: Action, o: ServiceObservation, next?: string): string[] {
   const out: string[] = [];
@@ -770,6 +782,8 @@ export interface Result {
 const OUTPUT_BOUND = 1048576;
 /** B-555-T02: the command was given up on, so it may still be running and changing files. */
 export class CommandUnfinished extends Error {}
+/** Stopped at its time limit, as a command on a busy machine. */
+export class CommandTimedOut extends CommandUnfinished {}
 /**
  * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
  * arrives, and only what it keeps counts against the bound (B-362).
@@ -794,7 +808,7 @@ export async function command(
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
-      fail(new CommandUnfinished('Lifecycle command timed out; effects remain uncertain.'));
+      fail(new CommandTimedOut('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
     /** False once the output passed its bound: the command is stopped and named (B-362). */
     const within = (more: number) => {

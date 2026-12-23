@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-130-T41",
+  "parent": "F-130",
+  "title": "A sortie's plan on /full says who asked, who advised, how long and what was answered",
+  "goal": "The plan tells the whole story again",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "The plan shows started by and its status, Advised by, the planning rounds, timings and each action's duration, and Misato's reply; a sortie with no actions says why",
+    "A sortie forwarded to another base has Inspect on that base (GET /api/bases/:id/sorties/:id) and the words for forwarded and answered; a base that does not answer is said",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+  ],
+  "dependsOn": [
+    "F-130-T06",
+    "F-130-T37"
+  ],
+  "resources": [
+    "web/src/sortie-detail.ts",
+    "src/sorties-view.ts",
+    "test/sorties-panel.browser.mjs",
+    "web/src/i18n.ts",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

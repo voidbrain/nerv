@@ -1515,3 +1515,15 @@ Merge train #2501: #2477, #2465, merged together from main and tested by one CI 
 ## 2026-12-23 — main `c63a1b8`
 
 Closing sweep #2515, records only: PRs #2279–#2512 reconciled. 78 steps and 20 records closed; the CI of each closed step's PRs was read (#2420 landed in green train #2493).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed, read one by one (first batch, #2532), records only: 30 records closed. Kept open: B-108 (live Update now, B-122-T02) and B-307 (live search check, new B-307-T02).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed (second batch, #2533), records only: 21 closed. Kept open: B-456 (real print on Tabgha, B-456-T03) and B-494 (slice on Tabgha, B-494-T02).
+
+## 2026-12-23 — merge train #2539
+
+Merge train #2539: #2532, #2533, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.

@@ -4,6 +4,7 @@ import {existsSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import WebSocket from 'ws';
+import './temp-folder.ts';
 // B-419: the server's header usage rings read the harness work-usage store; a browser test never reads this machine's
 // own (an owner's snapshots made the rings appear and the dashboard axe passes fail on the Mac only). A test that wants
 // rings passes its own `usageStore`.

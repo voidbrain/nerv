@@ -21,6 +21,7 @@ import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
 import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
+import { ownServers } from './own-servers.ts';
 import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
@@ -164,6 +165,7 @@ const external = () => {
     const t = process.argv[3] ? readConfig(process.argv[3]).tools : undefined;
     // F-159: an off module's grants are kept in config.json but grant nothing until it is on again.
     const off = (t?.mcp ?? []).filter((s) => s.off).map((s) => s.id);
+    const mine = t ? ownServers(process.argv[3]!, t.mcp) : new Set<string>();
     return (t?.grants ?? [])
       .filter((g) => !off.includes(g.server))
       .map((g) => ({
@@ -171,6 +173,7 @@ const external = () => {
         effect: g.effect,
         eva: `eva-${g.eva}` as const,
         ...(g.allowTainted ? { allowTainted: true as const } : {}),
+        ...(mine.has(g.server) ? { mine: true as const } : {}),
       }));
   } catch {
     return [];

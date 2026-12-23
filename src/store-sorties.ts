@@ -1,3 +1,4 @@
+import { firstOf, oneLine } from './outside-text.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -856,8 +857,14 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
-      const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
+      const proposed = this.host.ledger.propose(
+        sortieId,
+        about && !proposal.askReason ? { ...normalizedProposal, askReason: about } : normalizedProposal,
+        new Date(),
+        approvalUntil,
+      );
       if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
@@ -880,6 +887,29 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
+  private namedByID({ tool, args }: Proposal): string | undefined {
+    const ids = (Array.isArray(args.ids) ? args.ids : [args.id]).filter((id) => typeof id === 'string').slice(0, 20);
+    const named = ids.flatMap((id) => {
+      if (/^reminders\.(update|cancel|restore)$/.test(tool)) {
+        const r = this.host.db.prepare('SELECT title,due FROM reminders WHERE id=?').get(id) as
+          { title: string; due: string } | undefined;
+        return r ? [`"${oneLine(r.title, 60)}" (${r.due})`] : [];
+      }
+      if (tool === 'memory.forget') {
+        const f = this.host.db.prepare('SELECT text FROM facts WHERE id=?').get(id) as { text: string } | undefined;
+        return f ? [`"${oneLine(f.text, 200)}"`] : [];
+      }
+      if (tool === 'docs.forget') {
+        const d = this.host.db.prepare('SELECT title FROM saved_documents WHERE id=?').get(id) as
+          { title: string } | undefined;
+        return d ? [`"${oneLine(d.title)}"`] : [];
+      }
+      return [];
+    });
+    return named.length ? `About ${firstOf(named, 10, ', ')}.` : undefined;
   }
 
   /** Runs an action its ballot granted, its grant already used, and closes its sortie. `once`: another base's (B-552). */
@@ -1162,18 +1192,30 @@ export class StoreSorties {
     if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
-    if ('result' in outcome && judge)
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        judge(outcome.result, (id) => this.host.ledger.trust(id)),
-      );
+    if ('result' in outcome && judge) {
+      const { ledger } = this.host;
+      const trust = judge(outcome.result, {
+        sortie: (id) => ledger.trust(id),
+        document: (id) => (ledger.documentText(id) === 'trusted' ? 'trusted' : 'tainted'),
+      });
+      // B-585: a result tainted only by the owner's own data is his own data here too.
+      const outside = judge(outcome.result, {
+        sortie: (id) => (ledger.outsideText(id).length ? 'tainted' : 'trusted'),
+        document: (id) => (ledger.documentText(id) === 'outside' ? 'tainted' : 'trusted'),
+      });
+      this.host.ledger.intake(sortieId, (trust === outside ? 'tool:' : 'own:') + tool, trust);
+    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
       // F-121-T05: approved on a card, no coordinator is waiting to read FPVBuddy and Blueprints: nothing is sliced.
       outcome = {
-        result: { handled: true, sliced: false, reply: 'Approved after the request; ask again to print it.' },
+        result: {
+          handled: true,
+          sliced: false,
+          reply:
+            'Approved after the request: nothing was printed. Start a new conversation and ask for the print there.',
+        },
       };
     }
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
@@ -1181,7 +1223,12 @@ export class StoreSorties {
       // Approved on a card: no coordinator is waiting to send the part, so nothing is sent or half done.
       const { base, prepared } = outcome.result.remote;
       outcome = {
-        result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
+        result: finishPrintPart(
+          prepared,
+          new Error(
+            `approved after the request; start a new conversation and ask for the print there to send it to ${base}.`,
+          ),
+        ),
       };
     }
     if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {

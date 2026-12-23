@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-174-T57",
+  "parent": "F-174",
+  "title": "Owner: are the two buttons right as drawn, Take a picture and Open in Mac terminal?",
+  "goal": "Neither button is built before the owner has seen it",
+  "status": "planned",
+  "acceptance": [
+    "Picture: docs/design/F-174-T36/buttons-1440.png. The owner said \"ok\" on 2026-12-23 to adding the two buttons, not yet to this drawing",
+    "The question: may both be built as drawn? Yes, or what to change. Recommended: yes",
+    "To know before the answer: a picture given to a Claude job goes to Claude, in the cloud; NERV keeps it for 7 days, or until the job is deleted"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/F-174-T36/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/design/F-174-T36/README.md#the-two-buttons"
+}
