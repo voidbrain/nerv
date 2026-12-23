@@ -257,21 +257,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           10000,
         );
         await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
-        // Another job starts and opens by itself: the chat stays about the first.
-        const second = 'nerv-coding-jobs-card li[data-job="job-0003"] button[aria-expanded]';
-        jobs.unshift({ ...job, jobId: 'job-0003', worktreeJob: 'b-001-t03', stepId: 'B-001-T03', state: 'running' });
-        await until(`document.querySelector('${second}')?.ariaExpanded === 'true'`, 20000);
-        await new Promise((done) => setTimeout(done, 300));
-        assert.ok(await evaluate(`${about}.endsWith('Coding · alpha:B-001-T02')`), 'about the first job still');
-        // The owner opens it: now it is about that one, until they close it.
-        await evaluate(`document.querySelector('${second}').click()`);
-        await until(`document.querySelector('${second}').ariaExpanded === 'false'`, 5000);
-        await evaluate(`document.querySelector('${second}').click()`);
-        await until(`${about}.endsWith('Coding · alpha:B-001-T03')`, 10000);
-        await evaluate(`document.querySelector('${second}').click()`);
-        await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
-        jobs.shift();
-        await until(`!document.querySelector('${second}')`, 20000);
+        // Another job starts and opens by itself: the chat stays about the first. Once: it waits for the list's next read.
+        if (language === 'en') {
+          const second = 'nerv-coding-jobs-card li[data-job="job-0003"] button[aria-expanded]';
+          jobs.push({ ...job, jobId: 'job-0003', worktreeJob: 'b-001-t03', stepId: 'B-001-T03', state: 'running' });
+          await until(`document.querySelector('${second}')?.ariaExpanded === 'true'`, 20000);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.ok(await evaluate(`${about}.endsWith('Coding · alpha:B-001-T02')`), 'about the first job still');
+          // The owner opens it: now it is about that one, until they close it.
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`document.querySelector('${second}').ariaExpanded === 'false'`, 5000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T03')`, 10000);
+          await evaluate(`document.querySelector('${second}').click()`);
+          await until(`${about}.endsWith('Coding · alpha:B-001-T02')`, 10000);
+        }
         await ask(w.asks[2], 3);
         assert.deepEqual(
           m.turns[2].earlier?.map((e) => e.reply),

@@ -47,15 +47,18 @@ const PHONE = { width: 390, height: 844, deviceScaleFactor: 1, mobile: true };
 // The page's POSTs to the queue controls: held until released, or answered with an error.
 const HOLD = `(() => {
   const real = window.fetch.bind(window);
-  // A request's time limit runs short here; what the page asked for is kept.
+  // The time limit runs short while the service is to stay silent; what the page asked for is kept.
   const limit = AbortSignal.timeout.bind(AbortSignal);
-  AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(ms > 1000 ? 300 : ms); };
+  AbortSignal.timeout = (ms) => { window.__controls.limit = ms; return limit(window.__controls.mode.startsWith('silent') ? 300 : ms); };
   window.__controls = { mode: 'pass', held: [] };
   window.fetch = (url, init) => {
     const c = window.__controls;
     // The first reads of the controls fail when the test asks for it.
     if (String(url).includes('queues/controls') && init?.method !== 'POST' && sessionStorage.getItem('b545-unread'))
       return Promise.resolve(new Response('{"error":"invented"}', { status: 500, headers: { 'content-type': 'application/json' } }));
+    // B-570: a read that takes its time on a busy machine.
+    if (String(url).includes('queues/controls') && init?.method !== 'POST' && c.slow)
+      return new Promise((done) => setTimeout(done, c.slow)).then(() => real(url, init));
     // The reads of the controls never end, whether the change itself is answered or not.
     if (String(url).includes('queues/controls') && init?.method !== 'POST' && c.mode.endsWith('unread'))
       return new Promise(() => {});
@@ -118,7 +121,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const head = `(${river}.querySelector('.bx-rv-head')?.textContent ?? '').replace(/\\s+/g, ' ')`;
     const notes = `[...${river}.querySelectorAll('.bx-bb-note')].map((e) => e.textContent).join(' ')`;
     // Whether a card's line shows these words whole: the line may be cut only after them.
-    const shown = `(words) => [...${river}.querySelectorAll('.bx-bb-note')].some((e) => {
+    // The words stand in the line's button since 🧱 Bricks F-033-T44 (a press opens the note in full).
+    const shown = `(words) => [...${river}.querySelectorAll('.bx-bb-note-text')].some((e) => {
       const text = [...e.childNodes].find((n) => n.nodeType === 3 && words.test(n.data));
       if (!text || !e.checkVisibility()) return false;
       const m = words.exec(text.data);
@@ -248,6 +252,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           assert.ok((await menu()).includes(w.pause));
           store?.queues().setControl(1, 'stopped');
+          await evaluate('void (window.__controls.slow = 400)');
           // The River reads its live state every 30 s.
           await new Promise((done) => setTimeout(done, 32000));
           const now = await menu();

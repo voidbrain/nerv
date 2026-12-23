@@ -239,9 +239,7 @@
         "test/workshop-river-queue-form.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
-        "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
-        "test/workshop-river-batch-menu.browser.mjs",
         "test/workshop-landing-jobs.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",
@@ -272,7 +270,6 @@
         "test/workshop-stall-alerts.browser.mjs",
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
-        "test/workshop-chat-theme.browser.mjs",
         "test/workshop-queues-select.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/workshop-turn.browser.mjs",
@@ -280,7 +277,6 @@
         "test/workshop-verify.browser.mjs",
         "test/workshop-working.browser.mjs",
         "test/workshop-window.browser.mjs",
-        "test/positions-arrange.browser.mjs",
         "test/project-names.browser.mjs",
         "test/runway-panel.browser.mjs",
         "test/tree-highlight.browser.mjs",
@@ -401,7 +397,6 @@
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
-        "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-river-carried-card.browser.mjs",
         "test/workshop-river-now-next.browser.mjs"
       ],
@@ -481,8 +476,7 @@
         "test/dashboard-shell.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/workshop-project-chip.browser.mjs",
-        "test/reorder-follow.browser.mjs",
-        "test/misato-follows.browser.mjs"
+        "test/reorder-follow.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -516,7 +510,7 @@
       "id": "browser-workshop-m",
       "files": [
         "test/workshop-river-returns.browser.mjs",
-        "test/workshop-river-steady.browser.mjs"
+        "test/workshop-river-line-reasons.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -528,11 +522,30 @@
     {
       "id": "browser-workshop-n",
       "files": [
-        "test/workshop-river-queue-feedback.browser.mjs"
+        "test/workshop-river-queue-feedback.browser.mjs",
+        "test/workshop-river-queue-menu.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-o",
+      "files": [
+        "test/workshop-river-steady.browser.mjs",
+        "test/workshop-river-line-room.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
+        "test/workshop-river-default-lines.browser.mjs",
+        "test/positions-arrange.browser.mjs",
+        "test/workshop-chat-theme.browser.mjs"
+      ],
+      "families": [
+        "workshop-graph",
+        "workshop-river",
+        "workshop-turn",
         "accessibility"
       ],
       "minimumTests": 2
@@ -573,10 +586,12 @@
     {
       "id": "browser-workshop-t",
       "files": [
-        "test/job-page.browser.mjs"
+        "test/job-page.browser.mjs",
+        "test/misato-follows.browser.mjs"
       ],
       "families": [
         "coding-jobs",
+        "workshop-turn",
         "accessibility"
       ],
       "minimumTests": 2
