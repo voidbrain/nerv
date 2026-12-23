@@ -27,6 +27,7 @@ import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { validPage } from './comms-view.ts';
 import { ownerApproval } from './batch-river.ts';
+import { runRows } from './queue-runs.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -922,12 +923,34 @@ export function makeServer(
           return;
         }
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
+        const agents = store.queueHealth
+          ? runRows(store.forecastSettings?.().get() ?? {}, Date.now()).flatMap((r) => r.agents)
+          : [];
         reply(200, {
-          // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval.
+          // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval, and the jobs its
+          // limit leaves.
           batches: store.queueBatches().map((b) => {
             const grants = store.queueHealth ? store.queues?.().grants : undefined;
-            const approval = grants ? ownerApproval(grants.get(b.queue, b.batch), grants.standing(b.queue)) : null;
-            return { ...b, prWait: store.queuePrWait?.(b) ?? null, ...(approval ? { approval } : {}) };
+            const own = grants?.get(b.queue, b.batch) ?? null;
+            const run = agents.find((a) => a.queue === b.queue)?.run;
+            const steps = run?.until && 'steps' in run.until ? run.until.steps : null;
+            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card.
+            const counted = run?.runner !== 'opencode-local';
+            const jobs = (counted ? grants?.jobLimit(b.queue, steps) : steps && { left: steps, started: [] }) || null;
+            // The limit binds the jobs of the queue's own approval: a batch started on a card of its own, or run by an
+            // agent outside NERV, runs whole.
+            const whole = (own?.state === 'approved' && !own.cover) || (b.agent && !b.agent.ended);
+            const limit =
+              jobs && whole ? { left: b.steps.filter((s) => s.state === 'open').length, started: [] } : jobs;
+            // Once the limit is used up only a save asks again.
+            const used = limit?.left === 0;
+            const approval = grants && !used ? ownerApproval(own, grants.standing(b.queue)) : null;
+            return {
+              ...b,
+              prWait: store.queuePrWait?.(b) ?? null,
+              ...(approval ? { approval } : {}),
+              ...(grants ? { limit } : {}),
+            };
           }),
           past: store.queuePast?.() ?? [],
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.

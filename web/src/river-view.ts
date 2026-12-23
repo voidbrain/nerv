@@ -59,6 +59,7 @@ import {
   overQueues,
   servedLanes,
   APPROVAL_NEXT,
+  STOPS_AFTER,
   waitReason,
   tickState,
   type CarryBatch,
@@ -180,6 +181,8 @@ interface ServedBatch extends ServedLane {
   agent?: QueueAgent | null;
   /** B-602: what its queue still needs from the owner (ownerApproval). */
   approval?: 'waits' | 'next';
+  /** B-602: the jobs its queue's limit leaves and the steps it started (QueueGrants.jobLimit); null with no limit. */
+  limit?: { left: number; started: string[] } | null;
 }
 
 /**
@@ -1586,6 +1589,7 @@ export class RiverView {
       numbers: this.numbers(),
       closed: this.closedLanes(),
       limits: this.runLimits(),
+      started: new Set(this.served().flatMap((b) => b.limit?.started ?? [])),
       heldSkips: heldSkipSteps(
         this.skipMarks(),
         new Map(this.nodes().map((n) => [n.id, n])),
@@ -1776,7 +1780,11 @@ export class RiverView {
       // B-602: a queue just resumed is read as paused until NERV's next pass.
       const wait = state ?? (health && !this.resumedSince(health) ? queueHealthWait(health) : null);
       const why =
-        reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? (this.approvalWait(b.queue) ?? t.rvNoJob) : null;
+        reason === 'paused'
+          ? t.rvQueuePaused
+          : reason === 'no-job' && b.stopsAfter !== 0
+            ? (this.approvalWait(b.queue) ?? t.rvNoJob)
+            : null;
       const next = open[0];
       const at =
         next && !this.noEnd().has(b.queue)
@@ -1791,6 +1799,9 @@ export class RiverView {
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(!wait && why ? [why] : []),
+        ...((b.stopsAfter ?? null) === null || (wait && b.stopsAfter === 0)
+          ? []
+          : [STOPS_AFTER[this.language()](b.stopsAfter!)]),
         ...(now ? [t.rvRunStepNow.replace('{step}', short(now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
@@ -1914,15 +1925,18 @@ export class RiverView {
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
       ),
   );
-  /** B-602: the jobs each queue's run is limited to (+ Queue's "N jobs"), by queue. */
-  private readonly runLimits = computed(
-    () =>
-      new Map(
-        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
-          .flatMap((r) => r.agents)
-          .flatMap((a) => (a.run?.until && 'steps' in a.run.until ? [[a.queue, a.run.until.steps] as const] : [])),
-      ),
-  );
+  /** B-602: the jobs a limited queue may still start: as NERV counts them, else its setting (+ Queue's "N jobs"). */
+  private readonly runLimits = computed(() => {
+    const limits = new Map(
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
+        .flatMap((r) => r.agents)
+        .flatMap((a) => (a.run?.until && 'steps' in a.run.until ? [[a.queue, a.run.until.steps] as const] : [])),
+    );
+    for (const { queue, limit } of this.served())
+      if (limit) limits.set(queue, limit.left);
+      else if (limit === null) limits.delete(queue);
+    return limits;
+  });
   /**
    * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A what-if
    * draws a queue above the count only as one that runs again, so there a drain is left out.

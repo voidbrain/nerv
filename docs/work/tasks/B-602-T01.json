@@ -6,11 +6,13 @@
   "goal": "A batch the store still has open with nothing left to do stands in the River's past; a skipped step never looks done; a queue limited to N jobs plans N steps; a queue that needs the owner's approval says so.",
   "status": "implemented",
   "acceptance": [
-    "The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval."
+    "The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval.",
+    "A frozen batch larger than its queue's limit shows only the steps that will run and says that the queue stops after them; once the jobs are used up nothing more is planned and the card asks for a save, not an approval."
   ],
   "dependsOn": [],
   "resources": [
     "src/batch-river.ts",
+    "src/queue-grants.ts",
     "src/server.ts",
     "web/src/river-view.ts",
     "test/river-added-queue.test.ts",
