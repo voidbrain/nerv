@@ -340,7 +340,8 @@ test('F-163-T01: a page may ask only the known bases, each checked again where t
     assert.equal(alive.cors, TWO);
     const page = await get('/', { host: `nerv-01.${TAILNET}` });
     assert.equal(/connect-src ([^;]*);/.exec(page.csp)?.[1], `'self' ${TWO}`, page.csp);
-    assert.equal(page.csp.split(';').length, 8, page.csp);
+    // F-216-T04 (deliberate): font-src is the ninth, for the code editor's icons.
+    assert.equal(page.csp.split(';').length, 9, page.csp);
     assert.equal(full, 0, 'the full base list is never built for an answer without a credential');
   } finally {
     await new Promise((done) => server.close(done));

@@ -29,7 +29,8 @@
     "Where the two aims meet, the key counts for more. So a job can still hide one word of 16 letters or more when it stands alone between the two markers, or right beside a line that reads like a key, and a run of 40 or more letters and digits: the row counts these lines too",
     "Known gaps: a part of a key in a comment, in a hunk that shows neither its first line nor more of it, is not recognised; a key put on one line with spaces instead of line ends is recognised when its lines had 60 characters or more, as programs write them, or 40 with small letters, capitals and digits; and a job whose changes are over 16 MB of text has a list that does not say which file hides a value, while each opened file still does. A comma joins words, so a line such as \"/usr/local/bin/Deploy2, prod\" between the markers is hidden whole; the row counts it",
     "The Italian test of the job panel failed once for the reviewer, after 69 s on a busy Mac, and passed twice after that; its error was not kept",
-    "2026-12-23, third review: a command with an argument shows too, whatever its first word looks like. A file that repeats a key's first line took 13.5 s to read at 256 KB; each line is read once now, and the test of time has this shape for a file and for a diff"
+    "2026-12-23, third review: a command with an argument shows too, whatever its first word looks like. A file that repeats a key's first line took 13.5 s to read at 256 KB; each line is read once now, and the test of time has this shape for a file and for a diff",
+    "2026-12-23, found by CI on Linux: Monaco dims the number of an empty last line there (contrast 1.56). job-changes.ts gives it the colour of the other line numbers until 🧱 Bricks' code view does; to record in Bricks with NERV's next Bricks change"
   ],
   "dependsOn": [
     "F-216-T03",
