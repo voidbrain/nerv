@@ -131,6 +131,26 @@ for (const [language, goal, says] of [
     );
   });
 
+test('F-193-T13: a change that the run refuses to start does not run, and is not told as one that may have run', async () => {
+  await withPlan(
+    {
+      coder: [
+        (ask) => act('reminders.update', { id: /reminder:([\w-]+)/.exec(ask.prompt)![1], title: 'Changed' }),
+        { reply: 'It was refused.' },
+      ],
+    },
+    async ({ store, run, runner, asks, title, sortie }) => {
+      store.orchestration.mutationStarted = () => {
+        throw new Error('this attempt can no longer act');
+      };
+      assert.equal(await runner.run(run), 'completed');
+      assert.equal(title(), 'Pack the bag');
+      assert.match(asks[1]!.prompt, /this attempt can no longer act/);
+      assert.ok(!kinds(store, sortie()).includes('grant.used'));
+    },
+  );
+});
+
 test('F-193-T13: a Prototype pilot changes nothing; the refusal goes back to it', async () => {
   await withPlan(
     {
