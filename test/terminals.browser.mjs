@@ -262,6 +262,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
         assert.deepEqual(await places(), stacked);
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, two windows');
+
+        // What the guard stops: one short line, the rest behind More.
+        const rest = `document.getElementById('tm-guard-more')`;
+        assert.equal(await evaluate(`${rest}.checkVisibility()`), false);
+        await press('tm-more');
+        await until(`${rest}.checkVisibility() && ${rest}.textContent.includes('sudo')`, 5000);
+        await press('tm-more');
+        await until(`!${rest}.checkVisibility()`, 5000);
+
+        // The last window ends above the chat button, also at the end of a page that scrolls.
+        for (const height of [900, 600]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
+          await until(
+            `(() => {
+              scrollTo(0, document.documentElement.scrollHeight);
+              const end = Math.max(...${windows}.map((w) => w.getBoundingClientRect().bottom));
+              return end <= document.querySelector('.bx-chat-fab').getBoundingClientRect().top;
+            })()`,
+            5000,
+          );
+        }
         assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel .bx-wl-title')), [], 'title bar contrast');
 
         // A phone: one window at a time under tabs, and a new one comes to the front.
