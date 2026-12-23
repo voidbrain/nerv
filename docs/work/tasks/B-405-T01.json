@@ -11,11 +11,11 @@
   ],
   "dependsOn": [],
   "resources": [
-    "web/src/dashboard/shell.ts",
-    "web/src/ui.ts",
-    "web/src/styles.css",
+    "web/src/eva-dashboard.css",
+    "web/src/dashboard/eva-columns.ts",
     "web/src/crt-overlay.ts",
-    "test/eva-old-look.browser.mjs"
+    "test/eva-old-look.browser.mjs",
+    "test/eva-columns.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
