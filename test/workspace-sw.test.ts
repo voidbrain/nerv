@@ -138,7 +138,9 @@ test('F-130-T44: the page reports the receipt in its address, and each kept one 
       history: { replaceState: (_s: unknown, _t: string, url: string) => void (address = url) },
       caches: { open: async (name: string) => (assert.equal(name, 'nerv-push-app'), cache) },
       navigator: {
-        serviceWorker: { getRegistration: async () => ({ getNotifications: async () => tags.map((tag) => ({ tag })) }) },
+        serviceWorker: {
+          getRegistration: async () => ({ getNotifications: async () => tags.map((tag) => ({ tag })) }),
+        },
       },
       document: { visibilityState: 'visible', addEventListener: (_t: string, fn: () => void) => visible.push(fn) },
       fetch: async (_url: string, init: { body: string }) => {
