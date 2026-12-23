@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, randomUUID, verify, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, sign, verify, type KeyObject } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -621,6 +621,46 @@ describe('F-016-T15: 5-step quiesce-merge-swap under serve guard', () => {
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
+    }
+  });
+});
+
+describe('B-516-T08: a copy from a main on the version before step_holds', () => {
+  it('is taken by a newer standby, whose own table stays there and empty', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-b516-t11-'));
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const source = new Store(':memory:');
+    const standby = new Store(join(dir, 'coordinator-standby.sqlite'));
+    try {
+      const exported = source.exportCoordinatorSnapshot({
+        root: 'root-fp-1',
+        sourceBaseId: 'NERV-01',
+        coordinatorEpoch: 4,
+        coordinatorFence: 10,
+        headSeq: 50,
+        privateKey,
+      });
+      // The older main names every table it knows, and not this one.
+      const { step_holds: _table, ...tables } = exported.tables;
+      const { step_holds: _count, ...tableCounts } = exported.manifest.tableCounts;
+      assert.ok(_table, 'this version names the table');
+      const manifest = {
+        ...exported.manifest,
+        tableCounts,
+        sha256: createHash('sha256').update(canonical(tables), 'utf8').digest('hex'),
+      };
+      const signature = sign(null, Buffer.from(canonical(manifest), 'utf8'), privateKey).toString('base64');
+      standby.importStandbySnapshot({
+        frames: [Buffer.from(JSON.stringify({ manifest, signature, tables }), 'utf8')],
+        publicKey,
+        expectedRoot: 'root-fp-1',
+        expectedMainBaseId: 'NERV-01',
+      });
+      assert.equal((standby.db.prepare('SELECT count(*) AS n FROM step_holds').get() as { n: number }).n, 0);
+    } finally {
+      source.close();
+      standby.close();
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

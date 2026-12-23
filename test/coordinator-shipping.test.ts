@@ -29,6 +29,7 @@ import { KajiLink } from '../src/kaji-link.ts';
 import { Registry, baseKey, signRecord, type RegistryBody } from '../src/kaji.ts';
 import { pruneRetention } from '../src/retention.ts';
 import { Store } from '../src/store.ts';
+import { heldSteps } from '../src/step-holds.ts';
 import type { Stall } from '../src/stall-notices.ts';
 import { StallLedger, checkStalls } from '../src/stall-watch.ts';
 
@@ -1032,6 +1033,82 @@ describe('F-249-T02: a digest told before a coordinator hand-over is not told ag
       } finally {
         promoted.close();
       }
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe('B-516-T08: a finished step stays held after a coordinator hand-over', () => {
+  const STEP = 'alpha:F-001-T01';
+  /** A finished job of X: its hold and its Open PR card. */
+  const finished = (store: Store, n: number) => {
+    const jobId = `f-00${n}-t01-742ada24`;
+    store.db
+      .prepare('INSERT INTO step_holds(job_id, step, since) VALUES(?, ?, ?)')
+      .run(jobId, `alpha:F-00${n}-T01`, new Date().toISOString());
+    return store.proposeCodingPr({
+      jobId,
+      args: {
+        worktreePath: `/invented/alpha.worktrees/job-${jobId}`,
+        branch: `coding/${jobId}`,
+        baseBranch: 'main',
+        title: 'Invented',
+        body: 'Invented.',
+        diffSummary: '1 commit',
+        head: 'a'.repeat(40),
+      },
+    }) as string;
+  };
+  const heldOn = (home: string) =>
+    readStandby(home, (db) => {
+      // Read only, as the promoted store: a hold with no row would be made here from its card.
+      const rows = (db.prepare('SELECT count(*) AS n FROM step_holds').get() as { n: number }).n;
+      const held = [...heldSteps(db)].map(([step, h]) => `${step} ${h.state}`).sort();
+      assert.equal(rows, held.length, 'the rows came from the main');
+      return held;
+    });
+
+  it('with a card that waits and with a push that failed, by seed and by batch', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      finished(x.store, 1);
+      assert.match(await kaji(x.home, x.store, ['standby', B]), /Seeded NERV-02/);
+      assert.deepEqual(heldOn(b.home), [`${STEP} card`]);
+      x.store.codingPrOpener = () => {
+        throw new Error('invented');
+      };
+      x.store.decide(finished(x.store, 2), 'approve', 'owner');
+      await x.lease.shipper(x.link).tick();
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+      assert.deepEqual(heldOn(b.home), [`${STEP} card`, 'alpha:F-002-T01 failed']);
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('a standby on the older version refuses the batch; updated, it goes on where it stopped', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      await kaji(x.home, x.store, ['standby', B]);
+      const seeded = readStandby(b.home, headOf);
+      finished(x.store, 1);
+      // The older version's own check: a table it does not know makes the whole batch invalid.
+      const replicate = x.link.replicate.bind(x.link);
+      x.link.replicate = async (to, batch, lease) =>
+        batch.changes.some((c) => c.table === 'step_holds')
+          ? { ok: false, reason: 'invalid_batch', expectedSeq: 0 }
+          : replicate(to, batch, lease);
+      const shipper = x.lease.shipper(x.link);
+      assert.equal(await shipper.tick(), 'refused');
+      assert.match(replicationStatus(x.store.db).peer?.lastError ?? '', /refused a batch/);
+      assert.deepEqual(readStandby(b.home, headOf), seeded, 'it keeps the older data');
+      x.link.replicate = replicate;
+      await shipper.tick();
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+      assert.deepEqual(heldOn(b.home), [`${STEP} card`]);
     } finally {
       await t.close();
     }

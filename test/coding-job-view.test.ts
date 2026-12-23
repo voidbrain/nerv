@@ -320,6 +320,28 @@ describe('F-090-T11 coding job view data', () => {
     assert.match(view.docs.find((d) => d.path === 'long.md')!.html, /\[document truncated\]/);
   });
 
+  it('B-516-T08: says when the branch has work that its merged or closed PR does not', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const first = readCodingJobView(loc, fakeGh([])).head;
+    const as = (state: string) => {
+      const asked: string[][] = [];
+      // The PR has the first run's commit, and one GitHub added.
+      const gh: GhRunner = (args) => {
+        asked.push(args);
+        const pr = JSON.parse(fakeGh([])(args, '')) as object;
+        return JSON.stringify({ ...pr, state, commits: [{ oid: first }, { oid: 'a'.repeat(40) }] });
+      };
+      const { newWork } = readCodingJobView(loc, gh);
+      assert.match(asked[0]!.at(-1)!, /commits/);
+      return newWork;
+    };
+    assert.deepEqual(['OPEN', 'MERGED', 'CLOSED'].map(as), [false, false, false], 'all of it is in the PR');
+    writeFileSync(join(worktree, 'index.ts'), 'export const value = 3;\n');
+    git(worktree, 'commit', '-qam', 'another run');
+    assert.deepEqual(['OPEN', 'MERGED', 'CLOSED'].map(as), [false, true, true]);
+  });
+
   it('reports no PR when gh finds none', () => {
     const { repoPath, jobId } = makeJob();
     const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;

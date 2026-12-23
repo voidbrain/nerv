@@ -14,6 +14,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import { protectedPushFiles, type CodingJobAgentOutput } from '../src/coding-job.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -1053,6 +1054,45 @@ describe(
         h.notices().map((n) => [n.outcome, n.queue, n.prUrl]),
         [['done', 1, 'https://example.invalid/alpha/pull/1']],
       );
+    });
+
+    it('B-516-T08: a card made later is approved by the grant only when the newest run passed', async () => {
+      const later = async (newest?: 'failed' | 'completed' | 'cancelled') => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        approveAllow(h);
+        const propose = h.store.proposeCodingPr.bind(h.store);
+        h.store.proposeCodingPr = () => {
+          throw new Error('invented: no card');
+        };
+        await h.supervisor.tick();
+        await h.settled();
+        h.store.proposeCodingPr = propose;
+        const { jobId } = h.store.codingJobs!.list()[0]!;
+        if (newest) {
+          const jobs = new EvaJobs(h.store.db);
+          const id = `coding-${jobId}-r1234`;
+          await new Promise((r) => setTimeout(r, 5));
+          jobs.begin({
+            id,
+            sortieId: h.store.ledger.openSortie('owner', 'x', 'trusted'),
+            key: 'coding:alpha',
+            hash: 'h',
+          });
+          jobs.finish(id, newest, 'invented');
+        }
+        await h.store.checkStepHolds(new Date(Date.now() + 120_000));
+        const [card] = h.of('coding.push_pr');
+        return { grant: !!card!.source?.startsWith('grant:'), says: String(card!.args.body), opened: h.opened.length };
+      };
+      const passed = await later();
+      assert.deepEqual([passed.grant, passed.opened], [true, 1], 'the grant is live');
+      for (const newest of ['failed', 'completed', 'cancelled'] as const) {
+        const card = await later(newest);
+        assert.deepEqual([card.grant, card.opened], [false, 0], `${newest}: the owner decides`);
+        assert.doesNotMatch(card.says, /The job passed/);
+      }
     });
 
     it('B-436-T03: a covered push that could not begin holds its step until the restart that runs it, once', async () => {

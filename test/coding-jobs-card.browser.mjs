@@ -86,6 +86,9 @@ test('the Coding jobs card streams a running job’s redacted output until it en
   const jobHead = () =>
     execFileSync('git', ['-C', repo, 'rev-parse', `coding/${firstJob()}`], { encoding: 'utf8' }).trim();
   let prOpen = false;
+  let prState = 'OPEN';
+  /** @type {string[]} */
+  let prCommits = [];
   const allow = [{ id: 'sample', localPath: repo, defaultBranch: 'main' }];
   // The job data through the real reader, with gh faked: no PR until the test opens one.
   Object.assign(store, {
@@ -113,7 +116,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
           if (!prOpen) throw new Error('no pull requests found');
           return JSON.stringify({
             number: 7,
-            state: 'OPEN',
+            state: prState,
+            commits: prCommits.map((oid) => ({ oid })),
             url: 'https://github.invalid/o/r/pull/7',
             statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }],
             reviews: [],
@@ -309,6 +313,28 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       );
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the job view open');
+
+      // B-516-T08: its PR merged or closed: Open PR is there only when the branch has work that PR does not have.
+      const again = async (state, commits) => {
+        prState = state;
+        prCommits = commits;
+        await evaluate(`document.querySelector('${row} .toggle button').click()`);
+        await until(`!document.querySelector('${row} [data-testid="cj-view"]')`, 5000);
+        await evaluate(`document.querySelector('${row} .toggle button').click()`);
+        await openTab(3);
+        await until(
+          `document.querySelector('${row} [data-testid="cj-pr"]')?.textContent.trim().endsWith('${state.toLowerCase()}')`,
+          10000,
+        );
+        return evaluate(
+          `['cj-open-pr', 'cj-approve'].filter((id) => document.querySelector('${row} [data-testid="' + id + '"]'))`,
+        );
+      };
+      const head = execFileSync('git', ['-C', repo, 'rev-parse', `coding/${jobId}`], { encoding: 'utf8' }).trim();
+      assert.deepEqual(await again('MERGED', [head]), []);
+      assert.deepEqual(await again('MERGED', ['a'.repeat(40)]), ['cj-open-pr']);
+      assert.deepEqual(await again('CLOSED', ['a'.repeat(40)]), ['cj-open-pr']);
+      assert.deepEqual(await again('OPEN', ['a'.repeat(40)]), ['cj-approve']);
 
       await choose(evaluate, SELECT.lang, 'it');
       await until(`document.querySelector('${row} .toggle')?.textContent.includes('Nascondi')`, 5000);
