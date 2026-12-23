@@ -4,9 +4,9 @@
   "parent": "F-263",
   "title": "Owner: answer the six questions of the design",
   "goal": "The owner decides what a base may do on its own",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The answers to the six questions in docs/design/F-263.md, in the owner's words, are recorded there and in F-263. Open first: does NERV-02 get its own API key (recommended: yes) and NERV-03 none (recommended)"
+    "The owner's answers of 2026-12-22 to the six questions in docs/design/F-263.md are recorded there and in F-263, in the owner's words; question 2 (NERV-02: API key or subscription) is still open and moved to F-263-T10"
   ],
   "dependsOn": [
     "F-263-T01"
@@ -27,11 +27,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 hours",
+    "basis": "Answered by the owner in chat on 2026-12-22; owner time not measured. Question 2 split off as F-263-T10.",
     "reviewed": "2026-12-22",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

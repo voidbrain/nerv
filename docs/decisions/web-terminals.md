@@ -1,9 +1,10 @@
 # Web terminals, the Coding page and what moves over from herdr (F-174-T01)
 
-Status: **proposed, the owner decides** (2026-12-09). Owner direction 2026-12-03 ("part of the porting of herdr, with
+Status: **approved by the owner** (2026-12-09 and 2026-12-15, answers at the end); two questions are
+open, at the end. Owner direction 2026-12-03 ("part of the porting of herdr, with
 windows with magnetic borders"; "drag and drop in future terminal in browser for path") and 2026-12-04 (live coding
-gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. Nothing
-here is built yet. F-174-T02 starts only after the owner's answers below.
+gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. The
+Coding page is built (F-174-T11); the terminals are not.
 
 ## 1. The Coding page
 
@@ -39,7 +40,8 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **The shell.** The owner's login shell (`$SHELL -l`) as the owner's user, in a folder chosen from: an allowlisted
   repository's worktree, a coding job's worktree ("open in a terminal" on the job view), or the home folder. The
   primary checkouts and `~/.nerv-app` are offered read-only in the list (opening one there shows the AGENTS.md
-  warning) and never used as a default. The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
+  warning) and never used as a default. A real shell can write there, so how to keep this is open question 2 below.
+  The environment is the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config variables); NERV's own secrets and variables are never passed.
 - **Limits.** At most 8 terminals per base. A terminal ends when its shell exits or the owner closes it; there is no
   idle kill (an agent may run for hours). Each keeps the last 256 KB of output in memory only, so a reload or a second
@@ -54,16 +56,18 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   `POST /api/terminals/:id/ticket` (bearer session) for a single-use ticket that lives 30 seconds, then opens
   `GET /terminal?ticket=…` as a WebSocket. The upgrade checks the ticket (constant-time, then deletes it) and that
   `Origin` is this base's own dashboard origin; anything else gets a 401 before the socket opens.
+- **Paired devices.** A paired phone has the owner's full powers and stays signed in until 90 days without use. Whether
+  it may type in a terminal is open (F-174-T28); until the owner answers, the server refuses terminals to every paired
+  device.
 - **The gate.** Opening a terminal is an owner action, `terminal.open`, through `Ledger.propose` and
-  `Ledger.authorize` like every other. Question 2 is how it is approved: (a) the signed-in owner's click is the
-  approval, as for the other dashboard owner actions (recommended); (b) an approval card each time. Keystrokes are the
+  `Ledger.authorize` like every other. The signed-in owner's click is the approval, with no card (answer 2). Keystrokes are the
   owner's own input on an open terminal and are not gated one by one; a terminal is never opened by a model, a pilot
   or a scheduled job.
 - **Ledger.** `terminal.open` and `terminal.close` with the folder, the device, start and end, exit code and the byte
   counts in and out. Never what was typed or shown.
-- **Redaction.** F-174-T02's acceptance asks for output "redacted as in the job view". Redacting the live byte stream
+- **Redaction.** Redacting the live byte stream
   breaks full-screen programs (escape sequences, a secret split across redraws) and hides from the owner what their
-  own shell printed. Proposed (question 3): the live window is not redacted; everything a terminal shows elsewhere
+  own shell printed. So (answer 3) the live window is not redacted; everything a terminal shows elsewhere
   (the last line on a window header, the Dashboard line, any summary) goes through `redactOutput`
   (`src/coding-job-output.ts`), as the job view does.
 
@@ -94,11 +98,10 @@ So, by source:
 
 - **From NERV** (a blueprint file, an upload, a worktree file in the tree view): the drag carries NERV's own path in a
   private data type, and the drop pastes it quoted. No question.
-- **From the Mac** (question 4): (a) the base looks for the dropped file by name, size and modification time in the
+- **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
-  offer a choice, none says so (recommended; works when the browser runs on the base itself); (b) the file is
-  uploaded to NERV's uploads folder and the stored path is pasted (works from any device, but F-174-T04 says nothing
-  is uploaded by the drop itself, so this would be a separate button).
+  offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+  nothing; a drop on the folder tree or the file viewer uploads into that folder (F-174-T13).
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 
@@ -115,11 +118,24 @@ The drop never presses Enter: it pastes, quoted for the owner's shell, and the o
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).
 
+## Owner answers
+
+1. **The pty:** `node-pty` in a separate terminal host process. 2026-12-09 in chat: "node-pty ok"; 2026-12-15: "a".
+2. **Opening a terminal:** the signed-in click is the approval, no card. 2026-12-09 in chat: "terminals id say yes";
+   confirmed 2026-12-15.
+3. **Redaction:** the live terminal is not redacted, everything shown elsewhere is. 2026-12-09, the same "yes";
+   2026-12-15: "only outside the live terminal".
+4. **A file dropped from the Mac:** found on the base by name, size and date. 2026-12-09, the same "yes"; 2026-12-15:
+   "but if dragged in file viewer can upload", so a drop on the folder tree or the viewer uploads (F-174-T13).
+
 ## Open questions for the owner
 
-1. The pty: `node-pty` in a separate terminal host process (A, recommended), `script` (B) or tmux (C)?
-2. Opening a terminal: is the signed-in click the approval (recommended), or a card each time?
-3. Redaction: leave the live terminal unredacted and redact everything shown elsewhere (recommended), or redact the
-   live stream too and accept broken full-screen programs?
-4. A file dropped from the Mac: find it on the base by name, size and date (recommended), or upload it on a separate
-   button?
+F-174-T28 holds both.
+
+1. **Paired phones.** May a paired phone type in a terminal, or only watch? A terminal can do everything the owner can do on the Mac, and a
+   paired phone stays signed in until 90 days without use, so whoever holds it unlocked could type there. Recommended: a
+   phone only watches, and the owner switches typing on for a device in Settings, from the Mac. The four answers above did
+   not ask this. Until it is answered, F-174-T02 refuses terminals to every paired device.
+2. **`~/.nerv-app` and the primary checkouts.** This design offers them read-only, but a real shell can write there, also
+   after a `cd` from another folder. Is a warning enough, or should a sandbox refuse writes to them in every terminal?
+   Until it is answered, F-174-T02 opens no terminal in them.
