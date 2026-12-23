@@ -43,7 +43,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1141.25 h agent + 35.5 h owner across 778 open steps of 129 features and 160 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 1141.25 h agent + 35.5 h owner across 779 open steps of 129 features and 160 other records. 178.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -9364,7 +9364,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | [B-538-T02](#b-538-t02), `project-harness:F-164-T01` | [B-501-T01](#b-501-t01), [F-264-T01](#f-264-t01) | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | [B-538-T02](#b-538-t02), `project-harness:F-164-T01` | [B-501-T01](#b-501-t01), [B-501-T03](#b-501-t03), [F-264-T01](#f-264-t01) | 🤖 | — | — |
 
 💻 **→** Next: F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs (Implemented; verification pending).
 
@@ -9378,7 +9378,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-262-t01"></a>F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs | — | 0 h | 0.5 h | Implemented; verification pending | `project-harness:F-164-T01`, [B-538-T02](#b-538-t02) | [B-501-T01](#b-501-t01), [F-264-T01](#f-264-t01) | ci-and-tests | [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟢 Small | <a id="f-262-t01"></a>F-262-T01 — The verification planner names its level, and records-only PRs keep skipping the heavy jobs | — | 0 h | 0.5 h | Implemented; verification pending | `project-harness:F-164-T01`, [B-538-T02](#b-538-t02) | [B-501-T01](#b-501-t01), [B-501-T03](#b-501-t03), [F-264-T01](#f-264-t01) | ci-and-tests | [PR #2389](https://github.com/voidbrain/nerv/pull/2389) recorded; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | | | |
 
 <details>
@@ -9419,9 +9419,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-501-t01"></a>B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees | — | 0 h | 4 h | Implemented; verification pending | [F-262-T01](#f-262-t01), [B-553-T01](#b-553-t01) | [B-501-T02](#b-501-t02) | coding-agents | [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟡 Medium | <a id="b-501-t01"></a>B-501-T01 — Remove a job's worktree after merge; sweep removes merged idle worktrees | — | 0 h | 4 h | Implemented; verification pending | [F-262-T01](#f-262-t01), [B-553-T01](#b-553-t01) | [B-501-T02](#b-501-t02), [B-501-T03](#b-501-t03) | coding-agents | [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
+| 🟢 Small | <a id="b-501-t03"></a>B-501-T03 — The sweep and the lander keep a folder whose own log alone names a commit | — | 0 h | 0 h | Implemented; verification pending | [B-501-T01](#b-501-t01), [F-262-T01](#f-262-t01) | — | coding-agents | [PR #2477](https://github.com/voidbrain/nerv/pull/2477) recorded |
 | 🟡 Medium | <a id="b-501-t02"></a>B-501-T02 — A landed job with a follow-up still waiting keeps its folder | — | 0 h | 2 h | Planned | [B-501-T01](#b-501-t01) | — | coding-agents | [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 6 h | 0 of 2 completed | | | | |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -9430,7 +9431,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-501-T01: [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded · B-501-T02: [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded. — |
+| PR / evidence | Steps: B-501-T01: [PR #2232](https://github.com/voidbrain/nerv/pull/2232) records PR; [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded · B-501-T02: [PR #2452](https://github.com/voidbrain/nerv/pull/2452) recorded · B-501-T03: [PR #2477](https://github.com/voidbrain/nerv/pull/2477) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
@@ -10155,15 +10156,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-265-t02"></a>F-265-T02 — The contract an app follows so NERV can start, check and stop it | 0.75 h | 0 h | 0 h | Implemented; verification pending | — | [F-265-T03](#f-265-t03) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
 | 🟢 Small | <a id="f-265-t03"></a>F-265-T03 — Registered apps and their state: nerv apps add, list, remove | 1.5 h | 0 h | 0 h | Implemented; verification pending | [F-265-T02](#f-265-t02) | [F-265-T04](#f-265-t04), [F-265-T10](#f-265-t10), [F-265-T13](#f-265-t13) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
 | 🟢 Small | <a id="f-265-t04"></a>F-265-T04 — Start, wait and Stop an app through launchd | 2 h | 0 h | 0 h | Implemented; verification pending | [F-265-T03](#f-265-t03) | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | security | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
+| 🟢 Small | <a id="f-265-t06"></a>F-265-T06 — An app stops after a while without use, or stays always on | 1 h | 0 h | 1 h | Implemented; verification pending | [F-265-T04](#f-265-t04) | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded |
 | 🟢 Small | <a id="f-265-t10"></a>F-265-T10 — NERV's coding jobs cannot reach the apps' ports | 1 h | 0 h | 0 h | Implemented; verification pending | [F-265-T03](#f-265-t03) | [F-265-T08](#f-265-t08), [F-265-T11](#f-265-t11) | security | 🤖 | [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
+| 🟢 Small | <a id="f-265-t13"></a>F-265-T13 — A comment mark that is no comment hides nothing in another launchd file | 0.5 h | 0 h | 0.5 h | Implemented; verification pending | [F-265-T03](#f-265-t03) | — | security | 🤖 | [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded |
 | 🟡 Medium | <a id="f-265-t05"></a>F-265-T05 — The Apps page: a card per app with its state, Open and Stop | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), `bricks:F-006-T27` | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08), [F-265-T12](#f-265-t12) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟢 Small | <a id="f-265-t06"></a>F-265-T06 — An app stops after a while without use, or stays always on | 1 h | 0 h | 1 h | Planned | [F-265-T04](#f-265-t04) | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟡 Medium | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06) | [F-265-T08](#f-265-t08) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t08"></a>F-265-T08 — Owner: open, stop and look from the phone | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07), [F-265-T10](#f-265-t10) | [F-265-T09](#f-265-t09) | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t09"></a>F-265-T09 — Later: Misato opens an app when asked | 1 h | 0 h | 1 h | Planned | [F-265-T08](#f-265-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t11"></a>F-265-T11 — Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T10](#f-265-t10) | [F-265-T12](#f-265-t12) | security | ⏳ 🤔 | — |
 | 🟢 Small | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T11](#f-265-t11), `hobo:F-038-T01` | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
-| 🟢 Small | <a id="f-265-t13"></a>F-265-T13 — A comment mark that is no comment hides nothing in another launchd file | 0.5 h | 0 h | 0.5 h | Planned | [F-265-T03](#f-265-t03) | — | security | ⏳ 🤖 | — |
 | 🔴 Large | **Total** | 11.75 h | 0 h (0 of 13 steps recorded) | 6.5 h agent + 0.75 h owner | 1 of 13 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -10181,7 +10182,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded. — |
+| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T13: [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded. — |
 | Components | — |
 | Decisions | — |
 | Mock | docs/design/F-265/apps-1440.png, docs/design/F-265/apps-390.png · docs/design/F-265/apps-drawing.ts.txt · 2026-12-22 · owner |
