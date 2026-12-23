@@ -47,5 +47,11 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2549,
+      "note": "implemented"
+    }
   ]
 }
