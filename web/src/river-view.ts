@@ -76,6 +76,7 @@ import { landingBoard, prQueues } from '../../src/landing-board.ts';
 import { riverReturns } from '../../src/river-returns.ts';
 import {
   backReason,
+  failedWhy,
   landerReasons,
   needReasons,
   startReason,
@@ -1423,7 +1424,7 @@ export class RiverView {
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
         to: end(r.to),
-        ...why('failed', `#${r.pr}`, r.reason ?? failed.map((f) => f.name)),
+        ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
       };
     });
   });
