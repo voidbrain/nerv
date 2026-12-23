@@ -490,8 +490,8 @@ setTimeout(() => process.exit(), 5000);
         return false;
       }
     };
+    // One left is not signalled here: it ends by itself.
     const left = runs();
-    if (left) process.kill(pid, 'SIGKILL');
     return { left, said: (file: string) => existsSync(join(dir, file)) };
   }
 
@@ -518,6 +518,33 @@ setTimeout(() => process.exit(), 5000);
         "process.on('SIGTERM', () => setTimeout(() => { fs.writeFileSync('done', ''); process.exit(); }, 700));";
       const { left, said } = await stopWith(slow, false, 4000);
       assert.deepEqual([left, said('done')], [false, true]);
+    },
+  );
+
+  it(
+    'B-591: a stopped job ends although a program NERV cannot find holds its output open',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-orphan-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // In a group of its own, and its parent has ended; it ends by itself after 12 s.
+      const middle = `require('node:child_process').spawn(process.execPath, ['-e', "require('node:fs').writeFileSync('up', ''); setTimeout(() => {}, 12000)"], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();`;
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(middle)}], { stdio: 'inherit' });
+setTimeout(() => {}, 12000);
+`,
+      );
+      chmodSync(bin, 0o755);
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+      const from = Date.now();
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 6000, 'not when that program ends');
     },
   );
 
