@@ -42,7 +42,7 @@ const WORDS = {
     lane: /^A lane turns on only by a tap in Telegram; here it can only be rejected\.$/,
     queue: /^A queue card is approved only by a tap in Telegram; here it can only be rejected\.$/,
     unknown:
-      /^NERV did nothing with this answer: it has no card with that ID here\. Look at the cards that wait now, and at the latest requests before you ask for it again\.$/,
+      /^NERV did nothing with this answer: it has no card with that ID here\. Before you ask for it again, look at the cards that wait now and check whether it is already done\.$/,
     standby:
       /^NERV did nothing with this answer: this base is not the active main base now, and the card still waits\. Decide on the main base; if this is the main base, try again in a minute\.$/,
     closed:
@@ -57,7 +57,7 @@ const WORDS = {
     lane: /^Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
     queue: /^Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare\.$/,
     unknown:
-      /^NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID\. Guarda le card che aspettano ora, e le ultime richieste prima di chiederlo di nuovo\.$/,
+      /^NERV non ha fatto nulla con questa risposta: qui non ha una card con questo ID\. Prima di chiederlo di nuovo, guarda le card che aspettano ora e controlla se è già stato fatto\.$/,
     standby:
       /^NERV non ha fatto nulla con questa risposta: questa base ora non è la base principale attiva, e la card aspetta ancora\. Decidi sulla base principale; se è questa, riprova tra un minuto\.$/,
     closed:
