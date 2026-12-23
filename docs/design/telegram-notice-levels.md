@@ -33,8 +33,11 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
 - **When they end:** one message with what is still unread, together with the daily digest if that is due then. It goes to
   Telegram only, as the digest does; without Telegram it stays in the inbox. Then each card that still waits, with its
   buttons, and only the first with a sound. A card answered, void or replaced meanwhile is not sent.
-- **A held card's time** counts from the end of the quiet hours. Three keep their own end: a card that moves a machine, one
+- **A held card's time** counts from the end of the quiet hours. One that still has an hour then, such as a 24-hour card,
+  is not moved. Three keep their own end: a card that moves a machine, here or on another base, one
   a job's lease fixed, and the queues' night card, which is for the night only.
+- **The automatic update** does not wait for held cards, nor for a run whose turn is over and that waits only for them;
+  they are the same after it. Anything that still runs holds it back as before.
 - **20, update available:** one that is found at night is told in the morning, after it was applied.
 - **Another base** follows its own quiet hours, and the main base holds what it relays unless it is urgent. A card held
   only by the main base keeps the time its own base gave it. If another base takes over during the night, what this one held stays in
@@ -137,7 +140,7 @@ F-249-T02 gave these the level of the closest notice above; the owner has not be
 |---|---|---|---|---|---|
 | 47 | Update moved to the next apply hour because the hour was missed (B-526) | "Update abc1234 was not applied…" | `update-scheduler.ts` | **important** | as 20: the owner can still say "wait" |
 | 48 | Update time could not be saved (B-526); once per start of NERV, until it can be saved | "… could not be saved…" | `update-scheduler.ts` | **important** | nothing is installed until it is fixed |
-| 49 | Queues start nothing because GitHub is busy (F-260-T01): once after 1 h, once more after 2 h; one for all queues | "The queues start nothing since 10:15 because GitHub is busy…" | `queue-supervisor.ts` | info after 1 h; **important** after 2 h | as 29: resumes alone, and over 2 h work stands still, as 25; the important one is also said in quiet hours while a night queue should be working (F-260-T03) |
+| 49 | Queues start nothing because GitHub is busy (F-260-T01): once after 1 h, once more after 2 h; one for all queues | "The queues start nothing since 10:15 because GitHub is busy…" | `queue-supervisor.ts` | info after 1 h; **important** after 2 h | as 29: resumes alone, and over 2 h work stands still, as 25; since 2026-12-23 it waits in quiet hours too |
 | 50 | The daily digest failed for a whole day, also when `config.json` cannot be read; once, and a line on Health | "The daily digest of notices failed for a whole day…" | `failure-tracker.ts` (called in `store.ts`) | **important** | info notices reach no phone until it works; "works again" is info, as 17 |
 | 51 | A landing the owner asked for himself was refused, failed or waits for something he must do (B-538-T02) | the texts of 43 and 44 | `lander.ts` | **important** | it needs the owner; since 2026-12-23 it waits in quiet hours. One that landed stays 45, info |
 

@@ -50,11 +50,33 @@ export class LedgerQueries {
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
       actions: actions.length,
       waiting,
+      ...(r.status === 'open' && waiting && this.resting(r.id, r.source) ? { resting: true as const } : {}),
       patterns: ballots.map((b) => b.pattern),
       why: question
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
+  }
+  private resting(id: string, source: string, now = new Date()): boolean {
+    const none = (sql: string, ...args: string[]) => !this.host.db.prepare(sql).get(...args);
+    const seq = (kind: string) =>
+      (
+        this.host.db.prepare('SELECT max(sequence) AS n FROM events WHERE sortie_id=? AND kind=?').get(id, kind) as {
+          n: number | null;
+        }
+      ).n ?? 0;
+    // NERV's own card is its run's only action; any other run says when its turn ended.
+    return (
+      (source === 'owner' || seq('misato.waiting') > seq('misato.resumed')) &&
+      none(
+        `SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=? AND a.decision IS NULL
+         AND coalesce(json_extract(a.card,'$.heldUntil'),'')<=?`,
+        id,
+        now.toISOString(),
+      ) &&
+      (none("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'") ||
+        none("SELECT 1 FROM eva_jobs WHERE sortie_id=? AND state IN ('running','uncertain')", id))
+    );
   }
   /** The facts explainSortie needs: the latest action's ballot, the owner's decision and what became of it. */
   why(

@@ -86,6 +86,8 @@ export interface Card {
   expires: string;
   /** F-249-T03: its end is fixed by the job that asked (a worker's lease): the night does not move it. */
   fixedEnd?: true;
+  /** F-249-T03: held in quiet hours: the owner is not asked before this. */
+  heldUntil?: string;
 }
 export interface Approval {
   notify?: false;
@@ -106,6 +108,8 @@ export interface SortieSummary {
   closed: string | null;
   actions: number;
   waiting: number;
+  /** F-249-T03: its turn is over, nothing of it runs, and every card it waits for is held for the morning. */
+  resting?: true;
   patterns: string[];
   why: string;
   question?: { text: string; expires: string };
@@ -916,8 +920,8 @@ export class Ledger {
       issue: (actionId, tool, args, sortieId, now) => this.issue(actionId, tool, args, sortieId, now),
     }));
   }
-  pendingApprovals(now = new Date(), limit = 5): Approval[] {
-    return this.approvals.pendingApprovals(now, limit);
+  pendingApprovals(now = new Date(), limit = 5, offset = 0): Approval[] {
+    return this.approvals.pendingApprovals(now, limit, offset);
   }
   waitingQuestions(now = new Date(), limit = 10): { sortieId: string; title: string; text: string; expires: string }[] {
     return this.approvals.waitingQuestions(now, limit);

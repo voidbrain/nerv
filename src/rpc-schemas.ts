@@ -491,7 +491,10 @@ export const methodSchemas = {
   },
   'approvals.pending': {
     type: 'object',
-    properties: { limit: { type: 'integer', minimum: 1, maximum: 100 } },
+    properties: {
+      limit: { type: 'integer', minimum: 1, maximum: 20 },
+      offset: { type: 'integer', minimum: 0, maximum: 10_000 },
+    },
     additionalProperties: false,
   },
   'batteries.cards': {

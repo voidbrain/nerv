@@ -482,8 +482,8 @@ export class Runtime implements StoreApi {
   async holdApprovals(ids: string[]) {
     await this.nervous.call('approvals.hold', { ids });
   }
-  async approvals(limit = 5) {
-    return (await this.nervous.call('approvals.pending', { limit })) as Approval[];
+  async approvals(limit = 5, offset = 0) {
+    return (await this.nervous.call('approvals.pending', { limit, offset })) as Approval[];
   }
   async batteryCards() {
     return (await this.nervous.call('batteries.cards', {})) as ReturnType<import('./store.ts').Store['batteryCards']>;

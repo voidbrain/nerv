@@ -456,7 +456,7 @@ export interface StoreApi {
   doctor(): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
-  approvals(limit?: number): Approval[] | Promise<Approval[]>;
+  approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
   /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
   holdApprovals?(ids: string[]): void | Promise<void>;
   expiredApprovals?(

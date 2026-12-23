@@ -13,6 +13,7 @@ import { requestLanguage } from './misato.ts';
 import { startColourText } from './print-colour.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
+import { allApprovals } from './approval-pages.ts';
 import type { AuthFailures } from './auth-failures.ts';
 import { digestLine, codingNoticeHtml, codingNoticeText, type CodingJobNotice } from './coding-job-notice.ts';
 /**
@@ -469,11 +470,12 @@ export class TelegramChannel {
       line?: string;
       digest?: true;
       silent?: boolean;
+      kept?: true;
     } = {},
   ): Promise<boolean> {
     if (!o.urgent && (this.isNight() || (o.id && this.state.night?.some((n) => n.id === o.id)))) {
-      // A card of this base is read again from the approvals after the night.
-      if (!o.buttons)
+      // A card of this base is read again after the night, and a part of the morning message is still in the state.
+      if (!o.buttons && !o.kept)
         this.hold({
           text: o.line ?? text,
           ...(o.id ? { id: o.id } : {}),
@@ -1141,37 +1143,43 @@ export class TelegramChannel {
       this.log(`Telegram delivery state: ${e instanceof Error ? e.message : 'not recorded'}.`);
     }
   }
+  private async deliverCards(): Promise<void> {
+    await this.reconcile();
+    // F-249-T03: the cards of the night come after its message.
+    const fresh = (await this.morning()) ? [] : await this.freshCards();
+    let sounded = false;
+    const sent = (ids: string[]) => {
+      this.state.cards = [...this.state.cards, ...ids].slice(-200);
+      this.save();
+    };
+    // Fact cards from one sortie go out together, once none has newly appeared for BUNDLE_WAIT_MS.
+    const facts = new Map<string, Approval[]>();
+    for (const a of fresh) {
+      if (a.card.tool === 'memory.remember') {
+        facts.set(a.card.sortieId, [...(facts.get(a.card.sortieId) ?? []), a]);
+        continue;
+      }
+      const c = card(a);
+      if (await this.sendCard(c, a, sounded)) sent([a.id]);
+      sounded = true;
+    }
+    const now = Date.now();
+    for (const [sortie, group] of facts) {
+      const key = sortie + ':' + group.length;
+      if (this.held.get(sortie)?.key !== key) this.held.set(sortie, { key, since: now });
+      if (now - this.held.get(sortie)!.since < BUNDLE_WAIT_MS) continue;
+      this.held.delete(sortie);
+      const c = group.length > 1 ? bundle(group) : card(group[0]!);
+      if (await this.sendCard(c, group[0]!, sounded)) sent(group.map((a) => a.id));
+      sounded = true;
+    }
+  }
   private async deliverOnce(): Promise<void> {
     try {
-      await this.reconcile();
-      // F-249-T03: the cards of the night come after its message.
-      const fresh = (await this.morning()) ? [] : await this.freshCards();
-      let sounded = false;
-      const sent = (ids: string[]) => {
-        this.state.cards = [...this.state.cards, ...ids].slice(-200);
-        this.save();
-      };
-      // Fact cards from one sortie go out together, once none has newly appeared for BUNDLE_WAIT_MS.
-      const facts = new Map<string, Approval[]>();
-      for (const a of fresh) {
-        if (a.card.tool === 'memory.remember') {
-          facts.set(a.card.sortieId, [...(facts.get(a.card.sortieId) ?? []), a]);
-          continue;
-        }
-        const c = card(a);
-        if (await this.sendCard(c, a, sounded)) sent([a.id]);
-        sounded = true;
-      }
-      const now = Date.now();
-      for (const [sortie, group] of facts) {
-        const key = sortie + ':' + group.length;
-        if (this.held.get(sortie)?.key !== key) this.held.set(sortie, { key, since: now });
-        if (now - this.held.get(sortie)!.since < BUNDLE_WAIT_MS) continue;
-        this.held.delete(sortie);
-        const c = group.length > 1 ? bundle(group) : card(group[0]!);
-        if (await this.sendCard(c, group[0]!, sounded)) sent(group.map((a) => a.id));
-        sounded = true;
-      }
+      // F-249-T03: cards that cannot be read or sent never hold back a reminder or an alarm.
+      await this.deliverCards().catch((e: unknown) =>
+        this.log(`Telegram cards: ${e instanceof Error ? e.message : 'failed'}.`),
+      );
       for (;;) {
         const at = this.state.inbox ?? { sequence: 0 };
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
@@ -1243,13 +1251,16 @@ export class TelegramChannel {
   }
   /** F-249-T03: cards this channel left for the morning; the store counts their time from then. */
   private readonly nightCards = new Set<string>();
+  private cardsAtNight = false;
   /**
    * The cards to send now. In quiet hours only one that comes from what the owner just wrote in this chat: they are
    * awake. The others are read again after the night, so one answered, void or replaced meanwhile is never sent.
    */
   private async freshCards(): Promise<Approval[]> {
-    const waiting = (await this.store.approvals(100)).filter((a) => !this.state.cards.includes(a.id));
+    const waiting = (await allApprovals(this.store)).filter((a) => !this.state.cards.includes(a.id));
     const night = this.isNight();
+    if (night && !this.cardsAtNight) this.nightCards.clear();
+    this.cardsAtNight = night;
     const mine = (a: Approval) =>
       a.asked?.conversation === `telegram:${this.chatId}` && this.awake(Date.parse(a.asked.at));
     const held = waiting.filter((a) => a.notify === false || (night && !mine(a)));
@@ -1306,7 +1317,7 @@ export class TelegramChannel {
       } else parts.push({ text: parts.length || n.digest ? text.trim() : `${title}\n${text}`, items: [n] });
     }
     for (const part of parts) {
-      if (!(await this.out(part.text))) return true;
+      if (!(await this.out(part.text, { kept: true }))) return true;
       drop(new Set(part.items));
       for (const n of part.items) if (n.id) await this.recordDelivery(n.id, 'sent');
     }

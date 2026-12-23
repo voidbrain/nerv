@@ -1458,8 +1458,8 @@ export class Store {
     const end = this.watchController.watchQuietEnds(now);
     if (end) this.ledger.holdApprovals(ids, end, now);
   }
-  approvals(limit = 5) {
-    return this.inboxController.approvals(limit);
+  approvals(limit = 5, offset = 0) {
+    return this.inboxController.approvals(limit, offset);
   }
   waitingQuestions(now = new Date()) {
     return this.inboxController.waitingQuestions(now);

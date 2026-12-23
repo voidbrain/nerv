@@ -352,7 +352,7 @@ process.on('message', (value: unknown) => {
       case 'approvals.hold':
         return store.holdApprovals(params.ids as string[]);
       case 'approvals.pending':
-        return store.approvals(params.limit as number | undefined);
+        return store.approvals(params.limit as number | undefined, params.offset as number | undefined);
       case 'batteries.cards':
         return store.batteryCards();
       case 'batteries.register':
