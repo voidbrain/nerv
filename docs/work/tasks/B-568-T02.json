@@ -4,12 +4,13 @@
   "parent": "B-568",
   "title": "The Windows shards get their test files by measured time",
   "goal": "No Windows shard runs near its limits while another has half the work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: shared-build shares no shard with either Gauntlet file, and the known file times of the three Windows shards differ by less than a minute.",
     "No limit is raised and no CI job is added; every file still runs exactly once, and the slowest three stay apart (B-444-T02).",
     "The next full Windows run shows the shards' file times.",
-    "2026-12-23, implemented: tools/test-shard.mjs gives each file to the shard with the least measured time. It lists the 47 files that took 15 seconds or more in run 51191254247 and counts any other as 2.1 seconds, their mean. Dealt that way, that run's own times give 1,163, 1,149 and 1,138 seconds; a first version with 8 listed files gave 1,042, 1,084 and 1,325 (found in review). The Linux shards use the same rule. Still to show: a full Windows run."
+    "2026-12-23, implemented: tools/test-shard.mjs gives each file to the shard with the least measured time. It lists the 47 files that took 15 seconds or more in run 51191254247 and counts any other as 2.1 seconds, their mean. Dealt that way, that run's own times give 1,163, 1,149 and 1,138 seconds; a first version with 8 listed files gave 1,042, 1,084 and 1,325 (found in review). The Linux shards use the same rule. Still to show: a full Windows run.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2472 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [

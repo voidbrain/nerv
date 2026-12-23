@@ -4,10 +4,11 @@
   "parent": "F-268",
   "title": "Measure what past coding jobs used, by runner and model",
   "goal": "The limit per job stops runaways and not normal work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Counts, median, 90th and 95th percentile and maximum of cost, tokens and minutes per runner and model, from a read-only read that prints no job text; the number of jobs that today's 2 dollar limit already cut is counted apart, because those jobs would have used more",
-    "The coordinator gets the numbers and a proposed limit; if 3 is too low for normal claude jobs, that is said"
+    "The coordinator gets the numbers and a proposed limit; if 3 is too low for normal claude jobs, that is said",
+    "2026-12-24, closed (derived closing, F-034-T02): #2511 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "research",
   "prs": [

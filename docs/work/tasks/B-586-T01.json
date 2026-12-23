@@ -4,9 +4,10 @@
   "parent": "B-586",
   "title": "A child process that ends early costs one piece of work, never NERV",
   "goal": "Each child process NERV writes to has an error handler on its input",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A test first, failing without the change, for each: Git ending before it read a job's object names, index-pack ending while pack-objects still writes (which must not wait for it), an MCP server and a script plan that close their input."
+    "A test first, failing without the change, for each: Git ending before it read a job's object names, index-pack ending while pack-objects still writes (which must not wait for it), an MCP server and a script plan that close their input.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2521 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [

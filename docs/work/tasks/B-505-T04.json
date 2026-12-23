@@ -4,12 +4,13 @@
   "parent": "B-505",
   "title": "A drained queue's open steps are not drawn in another queue's next batch while its job may still run",
   "goal": "The River does not plan a step in one queue while another queue's last job runs it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first. Seen 2026-12-22 with invented data: with the queue count lowered from 2 to 1, Q-02's two open steps were drawn in Q-01's next batch (0/8 instead of 0/6), also with noEnd null, so it is older than B-505-T02.",
     "Check first the case not tried: Q-02's last job still runs one of the two steps. That step is not drawn in Q-01's next batch, and the River says that it runs.",
     "The steps that no job runs may stay in Q-01's next batch, if the queue would really take them.",
-    "2026-12-23, Implemented: the case not tried was checked in the queue store: a drained or stopped queue keeps every open step of its batch, whether a job runs it or not, so no other queue takes one. Such a step is no longer drawn in another queue's next batch; the pool says \"runs in Q-02\" or \"no day: in Q-02\". test/batch-river.test.ts, committed failing first."
+    "2026-12-23, Implemented: the case not tried was checked in the queue store: a drained or stopped queue keeps every open step of its batch, whether a job runs it or not, so no other queue takes one. Such a step is no longer drawn in another queue's next batch; the pool says \"runs in Q-02\" or \"no day: in Q-02\". test/batch-river.test.ts, committed failing first.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2550 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
