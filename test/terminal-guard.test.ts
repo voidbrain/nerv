@@ -54,7 +54,12 @@ function place(t: TestContext, port = 9) {
   git(at('code/relay'), 'push', '-q', 'origin', 'main');
   git(at('code/relay'), 'worktree', 'add', '-q', '--no-track', '-b', 'fix', at('code/relay.worktrees/fix'));
   const places = { installs: [at('install')], data: at('data'), primaries: [at('code/relay')] };
-  const guard = terminalGuard(() => places, at('codex'), { folders: [at('state/opencode')], ports: [port] })!;
+  const guard = terminalGuard(
+    () => places,
+    at('codex'),
+    { folders: [at('state/opencode')], ports: [port] },
+    at('claude'),
+  )!;
   const run = (command: string[], cwd: string) =>
     spawnSync(command[0]!, command.slice(1), { cwd, env, encoding: 'utf8' });
   const sh = (line: string, cwd = at('home')) => run(guard.shell(['/bin/sh', '-c', line]), cwd);
@@ -345,10 +350,38 @@ test("a port of the owner's own in OpenCode's config is closed too, whatever els
   }
 });
 
-test("the guard of a base closes OpenCode's own folders and ports", mac, (t) => {
+test("Claude's background service gets no work from a terminal, and none starts there", mac, async (t) => {
+  const p = place(t);
+  const sockets = p.at('home/cc-daemon-501/ab12cd34');
+  mkdirSync(sockets, { recursive: true });
+  mkdirSync(p.at('claude/daemon/dispatch'), { recursive: true });
+  writeFileSync(p.at('claude/daemon/control.key'), 'invented-key');
+  writeFileSync(p.at('claude/settings.json'), 'free');
+  const listen = (name: string) =>
+    `require('net').createServer((c) => c.end('outside')).on('error', () => process.exit(1)).listen('${name}', () => console.log('ready'))`;
+  const server = spawn(process.execPath, ['-e', listen('control.sock')], {
+    cwd: sockets,
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(() => server.kill());
+  await once(server.stdout, 'data');
+  const ask = `cd ${sockets} && /usr/bin/nc -w 5 -U control.sock </dev/null`;
+  assert.equal(spawnSync('/bin/sh', ['-c', ask], { encoding: 'utf8' }).stdout, 'outside');
+  const folder = p.at('claude/daemon');
+  for (const who of [p.sh, p.codex]) {
+    assert.equal(who(ask).stdout, '');
+    assert.equal(who(`cd ${sockets} && '${process.execPath}' -e "${listen('own.sock')}"`).stdout, '');
+    assert.equal(who(`cat ${p.at('claude/settings.json')}`).stdout, 'free');
+    assert.equal(who(`cat ${folder}/control.key; mv ${folder} ${folder}-2; cat ${folder}-2/control.key`).stdout, '');
+    assert.notEqual(who(`echo x > ${folder}/dispatch/job`).status, 0);
+  }
+  assert.equal(p.sh(`echo x > ${p.at('claude/settings.json')}`).status, 0, 'its settings stay as they were');
+});
+
+test("the guard of a base closes OpenCode's and Claude's own places", mac, (t) => {
   const { places } = place(t);
   const [, , profile] = terminalGuard(() => places)!.shell(['true']);
-  for (const x of ['/.local/state/opencode"', '/.config/opencode"', '"*:49374"', '"*:49375"'])
+  for (const x of ['/.local/state/opencode"', '/.config/opencode"', '"*:49374"', '"*:49375"', '/.claude/daemon"'])
     assert.ok(profile!.includes(x), x);
 });
 
