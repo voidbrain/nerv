@@ -7,6 +7,7 @@ import {
 import { readConfig } from './config.ts';
 import type { Digest, Exchange } from './instrumentality.ts';
 import { runFailure, runMessage, type InstrumentalityRun } from './instrumentality-runs.ts';
+import type { Episode } from './memory.ts';
 import type { Step } from './misato.ts';
 import { MODEL_TIMEOUT_MS } from './model.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -95,7 +96,7 @@ export class RuntimeInstrumentality {
         return { exchanges: exchanges.length, proposed: 0, skipped: 0, error: out.error ?? 'No digest.' };
       parts.push({ exchanges: part, digest: out.digest });
     }
-    const episodes = [];
+    const episodes: Omit<Episode, 'id' | 'created'>[] = [];
     for (const { exchanges: part, digest } of parts)
       episodes.push({
         since,

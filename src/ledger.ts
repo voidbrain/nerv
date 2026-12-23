@@ -374,22 +374,29 @@ export class Ledger {
    * B-585: the sources of text from outside in this request, followed through the conversation and the pieces it builds
    * on; empty when there is none. Stricter than `trust`, which the owner's own data taints too (cloud privacy), so his
    * everyday changes need no card. Text from a server he marked as his (`nerv tools mine`) counts as his own.
-   * Anything unknown counts as outside.
+   * Anything unknown counts as outside. `action`: the one being proposed, for a request that is sent again.
    */
-  outsideText(sortieId: string): string[] {
-    return this.follow([sortieId], new Set());
+  outsideText(sortieId: string, action?: Pick<Proposal, 'tool' | 'args'>, before = Number.MAX_SAFE_INTEGER): string[] {
+    return this.follow([sortieId], new Set(), { sortieId, action, before });
   }
-  /** `inSummary`: inside a recalled summary, whose card line names the first sources, not a chain of summaries. */
-  private follow(queue: string[], seen: Set<string>, inSummary = false): string[] {
+  /** `asked`: the request in question; absent inside a recalled summary, whose card line names its first sources. */
+  private follow(
+    queue: string[],
+    seen: Set<string>,
+    asked?: { sortieId: string; action?: Pick<Proposal, 'tool' | 'args'>; before: number },
+  ): string[] {
     const found = new Set<string>();
     for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
       if (seen.has(id)) continue;
       seen.add(id);
       const events = this.db
         .prepare(
-          "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') ORDER BY sequence",
+          "SELECT kind,payload FROM events WHERE sortie_id=? AND kind IN ('sortie.opened','context.intake') AND sequence<? ORDER BY sequence",
         )
-        .all(id) as { kind: string; payload: string }[];
+        .all(id, id === asked?.sortieId ? asked.before : Number.MAX_SAFE_INTEGER) as {
+        kind: string;
+        payload: string;
+      }[];
       if (!events.length) found.add('an unknown request');
       for (const e of events) {
         const { source, trust } = JSON.parse(e.payload) as { source: string; trust: Trust };
@@ -398,14 +405,18 @@ export class Ledger {
           const summary = this.summarized(source.slice('memory:'.length));
           if (!summary || seen.has(source)) continue;
           seen.add(source);
-          const inside = this.follow(summary.requests, seen, true);
-          if (inSummary) for (const name of inside) found.add(name);
+          const inside = this.follow(summary.requests, seen);
+          if (!asked) for (const name of inside) found.add(name);
           else if (inside.length) found.add(namedSummary(summary.until, inside));
           continue;
         }
         if (trust !== 'tainted') continue;
-        if (e.kind === 'sortie.opened') found.add(`a request from ${source}`);
-        else if (OWN_DATA.test(source)) continue;
+        if (e.kind === 'sortie.opened') {
+          const first = this.sentAgain(id, id === asked?.sortieId ? asked.action : undefined);
+          const names = first ? this.outsideText(first.of, asked?.action, first.before) : [`a request from ${source}`];
+          for (const name of names) found.add(name);
+        }
+        if (e.kind === 'sortie.opened' || OWN_DATA.test(source)) continue;
         else if (source.startsWith('mcp:') && this.external.get(source.slice(4))?.mine) continue;
         else if (/^(conversation|piece):/.test(source)) queue.push(source.slice(source.indexOf(':') + 1));
         else this.sourcesOf(id, source.replace(/^(tool|mcp):/, ''), found, queue);
@@ -421,9 +432,34 @@ export class Ledger {
     const e = this.db.prepare('SELECT since,until,exchanges,requests FROM episodes WHERE id=?').get(id) as
       { since: string; until: string; exchanges: number; requests: string | null } | undefined;
     if (!e) return undefined;
-    if (e.requests) return { until: e.until, requests: JSON.parse(e.requests) as string[] };
-    const requests = this.requestsBetween(e.since, e.until).map((r) => r.sortie_id);
+    const requests = e.requests
+      ? (JSON.parse(e.requests) as string[])
+      : this.requestsBetween(e.since, e.until).map((r) => r.sortie_id);
     return { until: e.until, requests: requests.length === e.exchanges ? requests : [...requests, ''] };
+  }
+  /**
+   * The failed request this one sends again (F-257-T01). For the very same action with the same values it counts up to
+   * where that was proposed: what came later, such as the action's own error, cannot be in it. Anything else may have
+   * been written after reading that error, so then the whole request counts.
+   */
+  private sentAgain(sortieId: string, action?: Pick<Proposal, 'tool' | 'args'>) {
+    const link = this.db
+      .prepare("SELECT payload FROM events WHERE sortie_id=? AND kind='sortie.retried'")
+      .get(sortieId) as { payload: string } | undefined;
+    if (!link) return undefined;
+    const { of } = JSON.parse(link.payload) as EventPayloads['sortie.retried'];
+    const failed = this.db
+      .prepare(
+        `SELECT x.tool,x.args,(SELECT min(sequence) FROM events WHERE action_id=x.id AND kind='ballot') AS proposed
+         FROM events e JOIN actions x ON x.id=e.action_id
+         WHERE e.sortie_id=? AND e.kind IN ('action.done','action.failed') ORDER BY e.sequence DESC LIMIT 1`,
+      )
+      .get(of) as { tool: string; args: string; proposed: number } | undefined;
+    const same =
+      failed &&
+      action?.tool === failed.tool &&
+      argsHash(action.args) === argsHash(JSON.parse(failed.args) as Record<string, unknown>);
+    return { of, before: same ? failed.proposed : undefined };
   }
   /** What a tool's results in this request hold: the mails or page, the requests its documents came from, or its name. */
   private sourcesOf(sortieId: string, tool: string, found: Set<string>, queue: string[]): void {
@@ -491,7 +527,7 @@ export class Ledger {
         .get(sortieId) as { stage: Stage; max_actions: number } | undefined;
       const stages: Stage[] = ['prototype', 'test', 'production'];
       const stage = controls && stages.indexOf(controls.stage) < stages.indexOf(p.stage) ? controls.stage : p.stage;
-      const outside = this.outsideText(sortieId);
+      const outside = this.outsideText(sortieId, p);
       // A question put to a tool that can also write (fleet.chat, batteries.chat) is reading, which stays free.
       const asks = outside.length > 0 && !changesNothing(p.tool, p.args);
       // What the owner approves counts as his own afterwards: nothing may be in it that no card can show.

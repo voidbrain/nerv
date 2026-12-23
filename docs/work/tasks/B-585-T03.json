@@ -15,7 +15,8 @@
     "The owner's reminders, facts, prints and reads from a server he marked as his ask no card, alone or in the next message: test/outside-text-writes.test.ts, and test/outside-text-chat.test.ts across chat, conversation, gate and card",
     "A server is the owner's only by his mark (nerv tools mine ID, a terminal, the name typed; owner's yes 2026-12-23 for his three servers): off by default, bound to the server's address, for this rule only, kept outside config.json so that an older NERV starts with it; `--allow-tainted` alone does not make a server his: test/own-servers.test.ts, and across the processes in test/mcp.test.ts",
     "2026-12-23, built: both test files pass (9 cases), and 854 tests in the 71 files that touch trust, conversations or the gate; the security review in a fresh context is still to come",
-    "2026-12-23, after the review: each finding has a test that failed first; 1,590 of 1,591 tests in 129 affected files pass, 1 skipped; the second look of the security review is still to come"
+    "2026-12-23, after the review: each finding has a test that failed first; 1,590 of 1,591 tests in 129 affected files pass, 1 skipped; the second look of the security review is still to come",
+    "2026-12-23, a failed request sent again (F-257): its card names only the outside text the first request held before that action, not the owner's own resend; anything but the very same action counts the whole first request, its error included: test/sortie-retry.test.ts, red before; the last look of the security review is still to come"
   ],
   "dependsOn": [
     "B-585-T01",
