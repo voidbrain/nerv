@@ -125,11 +125,11 @@ function rowToPhoto(row: Record<string, unknown>): SavedPhoto {
 /** Local-only photo attachment store backed by SQLite metadata and mode-0600 files under `<home>/photos`. */
 export class PhotoStore {
   private readonly db: DatabaseSync;
-  readonly photosDir: string;
+  private photosDir: string | undefined;
 
   constructor(db: DatabaseSync, photosDir?: string) {
     this.db = db;
-    this.photosDir = photosDir ?? mkdtempSync(join(tmpdir(), 'nerv-photos-'));
+    this.photosDir = photosDir;
   }
 
   attach(input: {
@@ -157,6 +157,8 @@ export class PhotoStore {
     const sha256 = createHash('sha256').update(input.bytes).digest('hex');
     const created = new Date().toISOString();
 
+    // B-558: a store in memory has no folder of its own; it gets a temporary one with its first photo.
+    this.photosDir ??= mkdtempSync(join(tmpdir(), 'nerv-photos-'));
     mkdirSync(this.photosDir, { recursive: true, mode: 0o700 });
     const fullPath = join(this.photosDir, relPath);
     writeFileSync(fullPath, input.bytes, { mode: 0o600 });
@@ -194,7 +196,7 @@ export class PhotoStore {
   get(id: string): { photo: SavedPhoto; bytes: Buffer } | undefined {
     const row = this.db.prepare('SELECT * FROM saved_photos WHERE id = ?').get(id) as
       Record<string, unknown> | undefined;
-    if (!row) return undefined;
+    if (!row || !this.photosDir) return undefined;
     const rel = String(row.rel_path);
     const rootReal = existsSync(this.photosDir) ? realpathSync(this.photosDir) : resolve(this.photosDir);
     const candidate = resolve(rootReal, rel);
@@ -213,8 +215,7 @@ export class PhotoStore {
       { rel_path: string } | undefined;
     if (!row) return false;
     this.db.prepare('DELETE FROM saved_photos WHERE id = ?').run(id);
-    const full = join(this.photosDir, row.rel_path);
-    if (existsSync(full)) rmSync(full, { force: true });
+    if (this.photosDir) rmSync(join(this.photosDir, row.rel_path), { force: true });
     return true;
   }
 }

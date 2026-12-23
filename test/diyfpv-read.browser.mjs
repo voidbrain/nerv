@@ -49,6 +49,7 @@ test(
         '--password-store=basic',
         '--no-first-run',
         '--no-default-browser-check',
+        '--disable-features=MacAppCodeSignClone', // B-559
         ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
         '--remote-debugging-port=0',
         `--user-data-dir=${profile}`,

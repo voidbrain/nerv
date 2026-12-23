@@ -2,7 +2,7 @@
 
 NERV adopts the shared [verification policy](agents/verification.md) from harness v4.1.0. `.harness.json` owns its risk paths and test groups; `tools/verification.mjs` is copied unchanged. The NERV adapters report CI outputs and run selected Node regression files. No tool launches real-model evaluation automatically.
 
-At job start, run `npm run check:freshness` and `npm run verification:plan` with GitHub access. Inspect the reasons and changed joins. Run applicable fast backlog/roadmap/queue/integration/rule/maintenance/convention checks and selected regressions. Reconcile the plan after edits. Unknown paths and missing verified history request full work. Do not repeat a successful broad local suite at an unchanged revision before CI; after a narrow fix, rerun its affected tests and use final CI for the full result.
+At job start, run `npm run check:freshness` and `npm run verification:plan` with GitHub access. Inspect the reasons and changed joins. Run applicable fast backlog/queue/integration/rule/maintenance/convention checks and selected regressions. Reconcile the plan after edits. Unknown paths and missing verified history request full work. Do not repeat a successful broad local suite at an unchanged revision before CI; after a narrow fix, rerun its affected tests and use final CI for the full result.
 
 | Change | Default application work with current full evidence |
 |---|---|

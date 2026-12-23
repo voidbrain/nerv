@@ -26,6 +26,7 @@ import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { compactToolCatalogue } from '../src/tool-index.ts';
 import { WorkerLink, type WorkerAdapter } from '../src/worker-link.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 
 const baseModels: Models = {
   local: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'gemma4:e2b-it-q4_K_M' },
@@ -315,7 +316,7 @@ test('F-006-T07: 2-node scheduler join runs job on worker X using remote inferen
       rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Mini', publicKey: keyB.publicKey, address: addrB }),
       rec({ kind: 'main', baseId: 'NERV-01' }),
     ];
-    await Promise.all([ra.kaji.add(records), rb.kaji.add(records)]);
+    await Promise.all([enrolBases(ra, records), enrolBases(rb, records)]);
 
     linkA = new WorkerLink({
       id: 'NERV-01',
@@ -597,7 +598,7 @@ test('F-006-T07: 3-node scheduler join (coordinator NERV-01, worker X NERV-02, e
       rec({ kind: 'enrol', baseId: 'NERV-03', name: 'InferY', publicKey: keyC.publicKey, address: addrC }),
       rec({ kind: 'main', baseId: 'NERV-01' }),
     ];
-    await Promise.all([ra.kaji.add(records), rb.kaji.add(records), rc.kaji.add(records)]);
+    await Promise.all([enrolBases(ra, records), enrolBases(rb, records), enrolBases(rc, records)]);
 
     linkA = new WorkerLink({
       id: 'NERV-01',
@@ -805,7 +806,7 @@ test('F-006-T07: 3-node scheduler join (coordinator NERV-01, worker X NERV-02, e
       publicKey: genKeys().publicKey,
       address: '192.168.1.50:4444',
     });
-    await ra.kaji.add([nonTailscale]);
+    await enrolBases(ra, [nonTailscale]);
     await assert.rejects(
       ra.inferRemote('NERV-04', {
         model: 'qwen2.5:14b',
@@ -1169,7 +1170,7 @@ test('F-006-T08: unavailable Mac endpoint waits or expires within budget, retrie
       rec({ kind: 'enrol', baseId: 'NERV-PI', name: 'Pi', publicKey: keyPi.publicKey, address: addrPi }),
       rec({ kind: 'main', baseId: 'NERV-02' }),
     ];
-    await Promise.all([rMac.kaji.add(records), rMini.kaji.add(records), rPi.kaji.add(records)]);
+    await Promise.all([enrolBases(rMac, records), enrolBases(rMini, records), enrolBases(rPi, records)]);
 
     linkMini = new WorkerLink({
       id: 'NERV-02',
