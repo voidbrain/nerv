@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-259-T08",
+  "parent": "F-259",
+  "title": "Claude on the API credit: follow F-259-T03's list, Sonnet and Haiku only",
+  "goal": "The claude-sdk list follows the Models API within the owner's limit",
+  "status": "planned",
+  "acceptance": [
+    "Possible: the same Models API answer as F-259-T03 gives each model's line. Only the lines sonnet and haiku are taken (the owner's limit, F-213); opus, fable, mythos and a model with no line are never offered here, and lanes keep the same rule (docs/decisions/lane-approval.md).",
+    "Failing tests first: a new Sonnet or Haiku raises the notice and the owner choice, and is offered only once its price is in the cost cap's table (PRICES in src/api-credit-proxy.ts), because a model without a price is never forwarded. The Models API gives no price.",
+    "The default stays the Sonnet the owner has now (SDK_MODELS[0]) until the owner changes it; running lanes keep the full model ID they were approved with. With no key or no network the static SDK_MODELS is used."
+  ],
+  "dependsOn": [
+    "F-259-T03"
+  ],
+  "resources": [
+    "src/cloud-models.ts",
+    "src/claude-sdk-runner.ts",
+    "src/api-credit-proxy.ts",
+    "src/lanes.ts",
+    "src/queue-runs.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

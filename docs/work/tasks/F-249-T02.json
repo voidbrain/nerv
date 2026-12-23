@@ -4,20 +4,41 @@
   "parent": "F-249",
   "title": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
   "goal": "Send only important Telegram notices at once; the rest go to the digest and the dashboard",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Every proactive notice carries the level chosen in F-249-T01; a setting notices.telegramLevel (important | info | all, default important per the owner 2026-12-19) decides what Telegram gets at once; below the level a notice waits for the daily digest (the B-446 digest) and stays visible on the dashboard; the owner can change the level in chat (/notifiche or settings) in Italian and English; a test per level and a join test from a queue notice through delivery"
+    "Every proactive notice carries the level chosen in F-249-T01; a setting notices.telegramLevel (important | info | all, default important per the owner 2026-12-19) decides what Telegram gets at once; below the level a notice waits for the daily digest (the B-446 digest) and stays visible on the dashboard; the owner can change the level in chat (/notifiche or settings) in Italian and English; a test per level and a join test from a queue notice through delivery",
+    "2026-12-22: ready, levels decided by the owner in F-249-T01; the level of each notice is in docs/design/telegram-notice-levels.md, including 38 by who started the job (by hand important, a queue's job info)",
+    "The level applies before phone push as well as Telegram: with a subscribed phone, reminder, brief and alert items are pushed first and Telegram is the fallback, so a filter in Telegram alone would still make the phone buzz",
+    "Each sender passes its own level: most notices are stored as plain `brief` text, so the level cannot be read back from the inbox item's kind",
+    "Messages that mix two levels are split: 25 with 26 (src/stall-watch.ts) and 27 with 28 (src/queue-supervisor.ts)",
+    "No notice for a failed release exists in src/, so there is none to level; adding one is not part of this step",
+    "Owner decision 2026-12-22, in chat: \"i see web push on safari (authorized) too every telegram notif\"; the push-first rule was explained with the question whether to build it this way, and the answer was \"ok\". Important notices keep the F-004-T09 rule (2026-11-25): push first, a Telegram copy after 10 minutes if the push was not opened and the item not read. The daily digest goes to Telegram only, once, with no push and no second copy. Info and debug notices go to neither channel one by one. Coding-job notices stay on Telegram only; their level applies there and they get no push",
+    "2026-12-22: built. src/notice-levels.ts writes each notice's level in the inbox transaction and decides there for push and Telegram; the daily digest goes out at the brief's time (brief off: when quiet hours end, else 08:00); /notices and /notifiche change the level. A lane's failed job is info; changes the owner asks for on a queue's job count as started by hand. test/notice-levels.test.ts covers each level, the join to push and Telegram, the digest across a restart and a missed time, and a queue notice through delivery",
+    "2026-12-22, independent review of 345aa04e (CHANGES), fixed: an alert cleared in the inbox only is never told by the digest; a digest error is logged and the tick goes on; Italian level names and a short error for an unknown word; a long digest line says the rest is in the inbox and a closing sweep keeps its steps; the Mac app shows no banner for held notices or the digest. Recorded apart: B-543 (the Mac app stops at alerts, coding jobs and long notices) and B-534 (one message can repeat after a stop between send and checkpoint)",
+    "2026-12-22, after the merge of main: the notices of B-526 (#2380) have levels (moved to the next night and not saved are important, not saved is told once per start of NERV until it can be saved; applying is debug), F-260-T01's wait for GitHub is info after 1 hour and important once after 2, one notice for all queues, and a digest that fails for a whole day, also with a config that cannot be read, is one important notice and a line on Health, counted across restarts, and tried again when the inbox cannot take it",
+    "2026-12-23, closed (closing sweep): #2098, #2361, #2409 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "F-249-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/design/telegram-notice-levels.md",
+    "src/notice-levels.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,16 +47,28 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-22; no actual: time not measured. Remaining work estimated, not measured.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2098,
       "note": "recorded"
+    },
+    {
+      "pr": 2361,
+      "note": "made ready with the owner's levels"
+    },
+    {
+      "pr": 2409,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

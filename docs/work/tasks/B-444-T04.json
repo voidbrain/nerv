@@ -4,11 +4,12 @@
   "parent": "B-444",
   "title": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
   "goal": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from B-444-T03 (review of #1980): test/queue-jobs-join.test.ts:178 failed on the Linux tests job of #1962, #1951 and coding/b-440-t01 on 2026-12-18 with the approval refused as 'This card is not the card queue 1 waits for', while passing 7 of 7 locally. Find the race (which card the queue waits for when the approval lands), hold it open in a test that fails first, then fix the order or wait on the event; no timeout raised blindly; ten consecutive Linux test runs without it",
     "2026-12-19, implemented on the job branch (NERV job b-444-t04, queue 3 batch 18; PR #2036). Race found: the queue.allow card is visible to the owner once the Ledger writes it, but the supervisor writes its id on the proposed grant only after `act` returns (src/queue-supervisor.ts proposeAllow), so an approval in between met approval null and approveQueueAllow (src/queue-start.ts) refused it. Failing test first: test/queue-allow-race.test.ts (commit e83966673). Fix: an approval while the grant's card id is null is accepted for that queue's proposed grant when the runner, model, end and steps match, and binds the approved card; a different card id still refuses. Not run here: test/queue-jobs-join.test.ts (its git init is blocked in the job sandbox), and the ten consecutive Linux runs, which only CI shows. Open: approveQueueNight (queue.allow_night) has the same null-id gap and is not changed here: B-444-T06",
-    "2026-12-19 check on #2036: the race is shown at its cause by a temporary 1.5 s delay before the supervisor writes the card id (src/queue-supervisor.ts proposeAllow, not committed): test/queue-jobs-join.test.ts:178 then fails with 'This card is not the card Q-01 waits for' without the fix and passes with it; test/queue-allow-race.test.ts fails 1 of 3 at e83966673 and passes 3 of 3 with the fix (the fix commit only reformatted one of its asserts, Prettier, no change in meaning); 20 of 20 sequential and 14 of 14 parallel local runs of the flaky test pass with the fix; 28 loaded local runs without it did not reproduce the race (CI-only). The ten consecutive Linux runs are still CI evidence to collect"
+    "2026-12-19 check on #2036: the race is shown at its cause by a temporary 1.5 s delay before the supervisor writes the card id (src/queue-supervisor.ts proposeAllow, not committed): test/queue-jobs-join.test.ts:178 then fails with 'This card is not the card Q-01 waits for' without the fix and passes with it; test/queue-allow-race.test.ts fails 1 of 3 at e83966673 and passes 3 of 3 with the fix (the fix commit only reformatted one of its asserts, Prettier, no change in meaning); 20 of 20 sequential and 14 of 14 parallel local runs of the flaky test pass with the fix; 28 loaded local runs without it did not reproduce the race (CI-only). The ten consecutive Linux runs are still CI evidence to collect",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2036 merged on green CI (run 50482983958); the ten Linux runs: no 'This card is not the card' failure in the 36 failed CI runs since 2026-12-20 14:00Z, 108 green CI runs since (B-444-T08's gap fixed by #2210)."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2036 merged on green CI (run 50482983958). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 2036,
       "note": "fix"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

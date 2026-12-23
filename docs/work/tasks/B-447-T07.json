@@ -4,10 +4,11 @@
   "parent": "B-447",
   "title": "Standing-approval push check: test its error path and keep the base lookup off the blocking path",
   "goal": "The check that keeps guard and harness changes out of a standing approval stays fail-closed when it cannot list the files, and a PR proposal no longer waits on a blocking network fetch",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A test shows that when the changed files cannot be computed (no base branch on the remote, or the base commit missing), a queue job's push under a standing approval waits for the owner and the card names why",
-    "A PR proposal does no blocking git fetch on every call: it uses the base tip the job already fetched, or a bounded timeout that fails closed to the owner's card; a test covers the timeout or missing-tip case"
+    "A PR proposal does no blocking git fetch on every call: it uses the base tip the job already fetched, or a bounded timeout that fails closed to the owner's card; a test covers the timeout or missing-tip case",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2114 merged on green CI (run 50572823061)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +26,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2114 merged on green CI (run 50572823061). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2099,
       "note": "recorded"
+    },
+    {
+      "pr": 2114,
+      "note": "implemented: proposal reads the remote only when a grant may cover it; fail-closed tests"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

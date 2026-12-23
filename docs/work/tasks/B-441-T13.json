@@ -4,10 +4,11 @@
   "parent": "B-441",
   "title": "Re-run a known flaky check once",
   "goal": "Re-run a known flaky check once",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Failing test first: a PR check that failed on a test listed as a known flake (B-444, B-459 and the like, read from the records) is re-run once, never twice; one line in the queue log and the message",
-    "Owner 2026-12-19 in chat: \"ok\": NERV re-runs a known flaky check once by itself, with no approval card; never twice"
+    "Owner 2026-12-19 in chat: \"ok\": NERV re-runs a known flaky check once by itself, with no approval card; never twice",
+    "2026-12-23, closed (closing sweep): #2242 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -25,13 +35,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2242,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

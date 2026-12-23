@@ -222,5 +222,12 @@ export function itemKeysForTool(tool: string, args: Record<string, unknown>): st
   ) {
     return [`fact:${args.id}`];
   }
+  if (
+    (tool === 'memory.forget_episode' || tool === 'memory.restore_episode') &&
+    typeof args.id === 'string' &&
+    args.id
+  ) {
+    return [`episode:${args.id}`];
+  }
   return [];
 }

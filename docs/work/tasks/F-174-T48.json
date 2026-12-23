@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T48",
+  "parent": "F-174",
+  "title": "\"Open...\": a folder or file on this Mac, a recent one, or a saved host",
+  "goal": "\"Open...\": a folder or file on this Mac, a recent one, or a saved host",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-23 about 00:47 in chat: \"code page is not only for backlog jobs. we already can explore folders. would open .. (local, remote, url?) be useful? a drop zone for files ?\"",
+    "Picture: coding-open-1440.png. The owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). The built page is compared with the picture side by side",
+    "One button with three parts. On this Mac: a path (with ~), Browse in NERV's own folder tree, the last 8 opened; each says Git folder or read-only. A path that does not exist or is refused says why",
+    "On another machine: the hosts of the owner's SSH settings, Terminal (F-174-T24 and T25) or Files, read-only (F-174-T26); these steps are not on main yet, so no formal dependency until they are. Without them the part is not shown",
+    "The folder list and the agent buttons beside it use the opened project. Recent ones are kept on this base and can be removed. Browser test en and it, with axe"
+  ],
+  "dependsOn": [
+    "F-174-T47"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "web/src/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2495,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

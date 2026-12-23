@@ -4,9 +4,10 @@
   "parent": "F-128",
   "title": "Run a split coding job on a scratch repository and record it",
   "goal": "An agent run shows a refused small-context route and a two-step job with its handoff on a scratch repository",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "On a scratch repository (as docs/acceptance/f084-scratch-repo-check.md), a route below the threshold is refused with its reason and a two-step job completes from its handoff; commands and output recorded in docs/acceptance/"
+    "On a scratch repository (as docs/acceptance/f084-scratch-repo-check.md), a route below the threshold is refused with its reason and a two-step job completes from its handoff; commands and output recorded in docs/acceptance/",
+    "2026-12-21, closed (derived closing, F-034-T02): #2197 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-128-T02"
@@ -34,7 +35,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-11-25: the F-084-T04 procedure with two more checks, run by the agent. Not a measurement.",
     "reviewed": "2026-11-25",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -47,6 +48,16 @@
       "step": "F-090-T09",
       "kind": "distinct",
       "why": "F-090-T09 is the owner starting real opencode and claude jobs and approving them; F-128-T03 is an agent run of the route threshold refusal and a two-step handoff job. Same scratch repository, different outcomes and actors."
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2197,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ]
 }

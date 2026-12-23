@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-499-T01",
+  "parent": "B-499",
+  "title": "The queue.allow and queue.allow_night executors use the Store's queue clock; the queue test harness pins it",
+  "goal": "The queue.allow and queue.allow_night executors use the Store's queue clock; the queue test harness pins it",
+  "status": "closed",
+  "acceptance": [
+    "Store.queueAllow and Store.queueAllowNight pass the Store's queueNow() (real time by default) to their executors; test/queue-standing-grant.test.ts sets it to the supervisor's clock; the B-447-T05 test passes at any real time with its assertions and fixed date unchanged.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2231 merged on green CI (run 50698388603); landed through #2231 (merge 3181e3fb5 carried #2230); test/queue-standing-grant.test.ts:293 last failed 01:07Z, before #2231 merged at 01:09Z, never since."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/store.ts",
+    "src/queue-start.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2231 merged on green CI (run 50698388603). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2230,
+      "note": "Store.queueNow feeds the queue.allow and queue.allow_night executors; the harness pins it"
+    },
+    {
+      "pr": 2231,
+      "note": "landed it"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

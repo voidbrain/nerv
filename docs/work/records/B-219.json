@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-219",
-  "kind": "bug",
-  "title": "CI flakes: an axe contrast check on the evaluation page, and an empty Node coverage file, fail green code",
-  "priority": "P2",
-  "opened": "2026-12-04",
-  "reviewed": "2026-12-04"
-}

@@ -4,9 +4,10 @@
   "parent": "B-447",
   "title": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
   "goal": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner decision B-447-T04 (1 B): a standing queue approval proposed without an end time gets one 12 hours after approval; the card shows the end time and the owner can raise it; the step limit stays optional with no default; a test fails before the change"
+    "Owner decision B-447-T04 (1 B): a standing queue approval proposed without an end time gets one 12 hours after approval; the card shows the end time and the owner can raise it; the step limit stays optional with no default; a test fails before the change",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2180 merged on green CI (run 50655196976)."
   ],
   "dependsOn": [
     "B-447-T04"
@@ -26,16 +27,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2180 merged on green CI (run 50655196976). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1968,
       "note": "owner answer recorded"
+    },
+    {
+      "pr": 2180,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

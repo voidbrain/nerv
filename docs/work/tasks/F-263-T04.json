@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-263-T04",
+  "parent": "F-263",
+  "title": "A base says plainly that it is on its own and what it cannot do",
+  "goal": "No failed answer without a reason the owner understands",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, Italian and English: with the main base silent for 90 s, every answer of another base begins with the 'on its own' line, and a request that needs a model, NERV-01's memory, a coding job or a print names what is missing; the line goes when the main base answers again",
+    "The dashboard header and the base's own Telegram bot show the same state; one message lists what was asked meanwhile when NERV-01 is back"
+  ],
+  "dependsOn": [
+    "F-263-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-263-T03",
+  "parent": "F-263",
+  "title": "Read what NERV-02 and NERV-03 really do without NERV-01",
+  "goal": "The table of the design is measured, not read from code",
+  "status": "planned",
+  "acceptance": [
+    "During the stop of NERV-01 that F-135-T04 already plans: chat, a command, a reminder, a card and the notice are tried on both bases, and each cell of the design's table is confirmed or corrected",
+    "Read on each base, names only: which credentials exist, whether the disk is encrypted, whether it has its own Telegram bot or the printer's code, free memory",
+    "Done by reading on 2026-12-22: whether the local answer of a base that is not the main one can still cause effects (F-016-T12 says it must not). It can: B-537, whose first step is the failing test"
+  ],
+  "dependsOn": [
+    "F-263-T01"
+  ],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.75
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

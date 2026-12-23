@@ -6,6 +6,7 @@ import { chmodSync, copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { EVA_CLASS_SPECS } from './eva-classes.ts';
+import { jobDeniedPorts } from './apps.ts';
 import { EVA_DENIED_LOCAL_PORTS } from './policy.ts';
 import {
   startEgressProxy,
@@ -37,6 +38,8 @@ export interface Eva03SeatbeltOptions {
    * tools process reads its `config.json`. The database, keys and every other file there stay denied.
    */
   readonly readableStateFiles?: readonly string[];
+  /** F-265-T10: localhost ports no job reaches, next to NERV's own: those of the apps on this machine. */
+  readonly deniedLocalPorts?: readonly number[];
 }
 
 export interface Eva03JobSpec {
@@ -169,6 +172,9 @@ function validateEvaSandboxOptions(
   if (ports.some((p) => !validPort(p))) throw new Error('Egress ports must be whole numbers from 1 to 65535.');
   if (ports.some((p) => EVA_DENIED_LOCAL_PORTS.includes(p)))
     throw new Error(`No EVA class reaches NERV's own ports (${EVA_DENIED_LOCAL_PORTS.join(', ')}).`);
+  const deniedPorts = options.deniedLocalPorts ?? [];
+  const taken = ports.find((p) => deniedPorts.includes(p));
+  if (taken) throw new Error(`No EVA class reaches port ${taken}: it belongs to an app on this machine.`);
 
   const workspace = canonicalExistingPath(options.workspaceDir);
   const homeDir = canonicalExistingPath(options.hostHomeDir);
@@ -188,23 +194,34 @@ function validateEvaSandboxOptions(
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) throw new Error(`Not a plain file name: ${name}`);
     return join(stateDir, name);
   });
-  return { spec, egress, writable, workspace, homeDir, stateDir, readOnly, deniedReads, neverRead, stateFiles };
+  return {
+    spec,
+    egress,
+    deniedPorts,
+    writable,
+    workspace,
+    homeDir,
+    stateDir,
+    readOnly,
+    deniedReads,
+    neverRead,
+    stateFiles,
+  };
 }
 
 /**
  * F-049-T07: the Seatbelt profile for one job of a class (decisions/eva-runner.md). Every class: writes only in its
- * workspace, no NERV state, no $HOME, no Keychain, no inbound connections. EVA-03 and EVA-00: no network. EVA-01:
- * writes also in its granted paths, connections only to granted `localhost` ports. EVA-02: as EVA-01, plus granted
- * ports on any host. No class reaches NERV's admin ports. A class's network or writes it may not have are refused.
+ * workspace, no NERV state, no $HOME, no Keychain, no inbound connections, no signal to a process outside. EVA-03 and
+ * EVA-00: no network. EVA-01: writes also in its granted paths, connections only to granted `localhost` ports. EVA-02:
+ * as EVA-01, plus granted ports on any host. No class reaches NERV's admin ports. A class's network or writes it may
+ * not have are refused.
  */
 export function buildEvaSeatbeltProfile(
   evaClass: EvaClass,
   options: Eva03SeatbeltOptions & Pick<EvaJobSpec, 'writablePaths' | 'egress'>,
 ): string {
-  const { egress, writable, workspace, readOnly, deniedReads, neverRead, stateFiles } = validateEvaSandboxOptions(
-    evaClass,
-    options,
-  );
+  const { egress, deniedPorts, writable, workspace, readOnly, deniedReads, neverRead, stateFiles } =
+    validateEvaSandboxOptions(evaClass, options);
 
   const lines: string[] = [
     '(version 1)',
@@ -215,12 +232,15 @@ export function buildEvaSeatbeltProfile(
     ...(egress.anyHost ?? []).map((p) => `(allow network-outbound (remote ip "*:${p}"))`),
     // Name lookups go through mDNSResponder; a class with no host ports needs none.
     ...(egress.anyHost?.length ? [] : ['(deny mach-lookup (global-name "com.apple.dnssd.service"))']),
-    ...EVA_DENIED_LOCAL_PORTS.map((p) => `(deny network-outbound (remote ip "localhost:${p}"))`),
+    ...[...EVA_DENIED_LOCAL_PORTS, ...deniedPorts].map((p) => `(deny network-outbound (remote ip "localhost:${p}"))`),
     '(deny file-write*)',
     `(allow file-write* (subpath "${escapeSbString(workspace)}"))`,
     ...writable.map((w) => `(allow file-write* (subpath "${escapeSbString(w)}"))`),
     '(allow file-write* (literal "/dev/null"))',
     '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd"))',
+    // B-584: a job may end its own children, and signals nothing outside its sandbox.
+    '(deny signal)',
+    '(allow signal (target same-sandbox))',
   ];
 
   for (const p of deniedReads) {
@@ -487,6 +507,12 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
   let workspaceDiscarded = false;
   let tracker: DescendantTracker | undefined;
   let egressProxy: EgressProxyHandle | undefined;
+  // F-265-T10: read when the job starts. A caller that does not say where NERV's home is would leave the apps open.
+  let deniedLocalPorts: number[] = [];
+  const closeAppPorts = () => {
+    if (!spec.nervStateDir) throw new Error('A job with a network needs nervStateDir: its apps.json names the ports.');
+    deniedLocalPorts = jobDeniedPorts(spec.nervStateDir);
+  };
   try {
     if (spec.scrollsEgressAllow !== undefined) {
       if (cls.network.mode === 'deny') {
@@ -500,13 +526,15 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
         if (spec.egress?.anyHost?.length || spec.egress?.localhost?.length) {
           throw new Error('scrollsEgressAllow cannot be combined with raw egress port grants.');
         }
+        closeAppPorts();
         egressProxy = await startEgressProxy({
           allowedDestinations: spec.scrollsEgressAllow,
+          deniedPorts: deniedLocalPorts,
           lookup: spec.egressLookup,
           onDecision: spec.onEgressDecision,
         });
       }
-    }
+    } else if (spec.egress?.anyHost?.length || spec.egress?.localhost?.length) closeAppPorts();
     const effectiveEgress = egressProxy ? { localhost: [egressProxy.port] } : spec.egress;
     const proxyEnv = egressProxy
       ? {
@@ -536,9 +564,21 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
             readableStateFiles: spec.readableStateFiles,
             writablePaths: spec.writablePaths,
             egress: effectiveEgress,
+            deniedLocalPorts,
           });
           writeFileSync(profilePath, profile, 'utf8');
-          return ['-f', profilePath, spec.command, ...spec.args];
+          // B-418: sudo's env_reset drops what the owner's process sets, and its rule allows only sandbox-exec, so
+          // under the job user the proxy variables go in after it: `env` runs inside the sandbox, before the command.
+          return spec.jobUser && proxyEnv
+            ? [
+                '-f',
+                profilePath,
+                '/usr/bin/env',
+                ...Object.entries(proxyEnv).map(([k, v]) => `${k}=${v}`),
+                spec.command,
+                ...spec.args,
+              ]
+            : ['-f', profilePath, spec.command, ...spec.args];
         })()
       : buildEvaBwrapArgs(spec.evaClass, {
           workspaceDir,
@@ -549,6 +589,7 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
           readableStateFiles: spec.readableStateFiles,
           writablePaths: spec.writablePaths,
           egress: effectiveEgress,
+          deniedLocalPorts,
           command: spec.command,
           args: spec.args,
         });
@@ -580,6 +621,8 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
         stdio: [spec.onBridgeLine ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       });
       if (child.pid) tracker = new DescendantTracker(child.pid, spec.psPath ?? '/bin/ps');
+      // B-586: a job can end or close its input before an answer (EPIPE); how it ended says the rest.
+      child.stdin?.on('error', () => undefined);
 
       const stdoutChunks: Buffer[] = [];
       const stderrChunks: Buffer[] = [];

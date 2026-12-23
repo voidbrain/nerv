@@ -1,10 +1,22 @@
 import { Component, inject, InjectionToken, isDevMode, type ApplicationConfig } from '@angular/core';
-import { provideRouter, RouterOutlet, withInMemoryScrolling, type Routes } from '@angular/router';
-import { provideServiceWorker } from '@angular/service-worker';
+import {
+  NavigationStart,
+  provideRouter,
+  Router,
+  RouterOutlet,
+  withInMemoryScrolling,
+  type Routes,
+} from '@angular/router';
+import { SwUpdate, provideServiceWorker } from '@angular/service-worker';
+import { BaseOffer } from './base-offer.ts';
+import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Nodo } from './nodo.ts';
+import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
+import { UpdateBannerLine } from './update-banner.ts';
+import { UpdateWatch, writingIn } from './update-watch.ts';
 
 /** The `#code=…` login code main.ts took from the address before Angular started, or null. */
 export const LOGIN_CODE = new InjectionToken<string | null>('nerv.login-code');
@@ -46,12 +58,21 @@ export const routes: Routes = [
 
 @Component({
   selector: 'nerv-app',
-  imports: [RouterOutlet],
-  template: '<router-outlet />',
+  imports: [RouterOutlet, BaseOffer, ServiceWaiting, UpdateBannerLine],
+  // F-163-T01: deferred, so the base offer, the waiting line (B-436-T06), the update banner (F-267-T03) and their Bricks parts stay out of the initial bundle.
+  template:
+    '@defer (on immediate) {<nerv-update-banner /><nerv-base-offer /><nerv-service-waiting />}<router-outlet />',
 })
 export class App {
   constructor() {
-    void inject(Session).start(inject(LOGIN_CODE));
+    const session = inject(Session);
+    const router = inject(Router);
+    // B-436-T06: another page: what the one before was waiting for is no longer said.
+    const page = (url: string) => url.split(/[?#]/)[0];
+    router.events.subscribe((e) => {
+      if (e instanceof NavigationStart && page(e.url) !== page(router.url)) session.leavePage();
+    });
+    void session.start(inject(LOGIN_CODE));
   }
 }
 
@@ -80,6 +101,48 @@ export function appConfig(code: string | null): ApplicationConfig {
             tabStorage: () => browserStorage('sessionStorage'),
             installed: isInstalled(window),
             userAgent: navigator.userAgent,
+            shown: () =>
+              new Promise<void>((done) => {
+                if (!document.hidden) return done();
+                const look = () => {
+                  if (document.hidden) return;
+                  document.removeEventListener('visibilitychange', look);
+                  done();
+                };
+                document.addEventListener('visibilitychange', look);
+              }),
+          }),
+      },
+      {
+        provide: UpdateWatch,
+        useFactory: () => {
+          const worker = inject(SwUpdate);
+          const session = inject(Session);
+          const typed = writingIn(document);
+          return new UpdateWatch(session, {
+            storage: () => browserStorage('localStorage'),
+            tab: () => browserStorage('sessionStorage'),
+            now: () => Date.now(),
+            writing: () => typed() || session.sending(),
+            // At most 10 s: a worker that never answers must not hold the page.
+            prepare: async () => {
+              if (!worker.isEnabled) return;
+              const ready = worker.checkForUpdate().then((found) => found && worker.activateUpdate());
+              await Promise.race([ready, new Promise((done) => setTimeout(done, 10_000))]);
+            },
+            reload: () => window.location.reload(),
+          });
+        },
+      },
+      {
+        // F-163-T01: the base switcher: the cached base list, the up check, the owner's tap.
+        provide: BaseSwitch,
+        useFactory: () =>
+          new BaseSwitch({
+            fetch: (input, init) => fetch(input, init),
+            storage: () => browserStorage('localStorage'),
+            navigate: (url) => window.location.assign(url),
+            protocol: window.location.protocol,
           }),
       },
       {

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "id": "F-265-T02",
+  "parent": "F-265",
+  "title": "The contract an app follows so NERV can start, check and stop it",
+  "goal": "One page says what an installed app gives NERV, so each project can do its own part in its own backlog",
+  "status": "closed",
+  "acceptance": [
+    "docs/decisions names, for an app on this Mac: a built copy and its data outside the checkout; a small file in the installed copy with its id, name, version, loopback address and launchd label; a health answer with its id, version and last use (only a visible page or a change being saved counts as use); always on or on demand",
+    "Start and stop go through launchd for every app, as Hobo's service does (hobo pull request 123, open on 2026-12-22): the app then outlives a NERV update and NERV runs no command of its own making. An on-demand app is not started at login",
+    "Also covered: an app that is a public website (OpenBando), nothing to start; an app on another machine (Grover later), only its address; what an install must never do to the owner's data",
+    "Every app has its own port, listed in one table with NERV's own: Hobo 4330, Clay 4310, Blueprints 4340 (4320 today, which NERV uses on the tailnet address), FPVBuddy's page 4350, the Bricks catalogue 4360",
+    "A sample file is in the page and the invented stand-in app is built with F-265-T03, so NERV's steps wait for no other repository; the page ends with the order and files of F-265-T03 to F-265-T07; reviewed in a fresh context with security in mind",
+    "Written 2026-12-22 on branch docs/f-265-t02-app-contract; reviews at 8aba73e1, 55a7adec and 8545fc7e: CHANGES; at 341a8eb2: APPROVE, with three wording points corrected after it, all points answered in the page; the assumption on open tabs is written there",
+    "2026-12-23, closed (closing sweep): #2410, #2435 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [
+    "F-265-T01"
+  ],
+  "resources": [
+    "docs/decisions/app-contract.md",
+    "docs/decisions/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. The start of each app was read for this plan. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 0.75,
+    "estimateAgentHours": 0.75
+  },
+  "category": "docs",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2435,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ]
+}

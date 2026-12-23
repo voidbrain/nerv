@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "F-265-T04",
+  "parent": "F-265",
+  "title": "Start, wait and Stop an app through launchd",
+  "goal": "The owner's tap starts a registered app and NERV says when it answers, or why it does not",
+  "status": "implemented",
+  "acceptance": [
+    "Start and Stop take only a registered app's id from the signed-in owner's own page; the label and file come from the registration, passed as separate arguments with no shell. An unknown id, a suspended app, another base or a request from another site starts nothing",
+    "Start checks the port and the pinned file first; a port in use is refused with the program's name, and that program is never ended. NERV then waits for the app's own answer up to 60 seconds and says running or did not start, with the log's place; a second tap while it starts does not start it twice; Stop also works while it starts, asks once more when the app says busy, and says Off only when launchd no longer lists the label and nothing listens on the port",
+    "One lock per app for start, stop, idle stop and update, held for the whole operation, with the process number and its start time; a left-over lock is cleared, also when another program has the same number after a restart, a live one never",
+    "Neither is offered to Misato or any tool; each start and stop gives one line in the service log (NERV has no durable log of the owner's taps today)",
+    "Failing-first tests with a fake launchctl and the stand-in app, across server, registration and launchd; the real launchd once under a scratch label; security review in a fresh context"
+  ],
+  "dependsOn": [
+    "F-265-T03"
+  ],
+  "resources": [
+    "src/apps-launchd.ts",
+    "src/apps-lock.ts",
+    "src/apps-api.ts",
+    "src/apps-state.ts",
+    "src/app-row.ts",
+    "src/apps.ts",
+    "src/apps-cli.ts",
+    "src/cli.ts",
+    "test/apps-start.test.ts",
+    "test/apps.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Review and one real launchd rehearsal included. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "baselineAgentHours": 2,
+    "estimateAgentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "security"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2435,
+      "note": "recorded"
+    }
+  ]
+}

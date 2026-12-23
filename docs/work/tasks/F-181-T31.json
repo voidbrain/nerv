@@ -11,11 +11,14 @@
     "Italian and English; axe; one line each, the full text as the title; unit and browser tests committed failing first",
     "2026-12-14 (River line 2, #1626): implemented, tests first (test/queue-store.test.ts QueueStore.past and the served past; test/batch-river.test.ts riverPast; test/workshop-river-past.browser.mjs, en and it, axe with the train open). The store's batches before each queue's latest that ended in the last day go under the landed train that carried most of their PRs (RiverBatch train); one in no train stays in the past after the trains, with no day line: 🧱 Bricks:F-033-T28 (bricks#341). The Landing arrow was built in F-181-T33 (Bricks 0.31.0). Picture beside mock2-1440.png: line2-compare-1440-past.png (local). Not verified on the owner's live River.",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440.",
+    "2026-12-21 (live check, service v1.1686): every past queue batch showed under Not in a train: a queue job's step keeps no PR, NERV opens it later from the approved card. Bug B-511 (fix B-511-T01); the live look waits for it.",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): the fixture has evidence (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png: train #71 opens to its two PRs and Q-01·12 under it, Q-02·6 under \"Not in a train\"; the Landing arrows; test/workshop-river-past.browser.mjs en, it, axe; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence); B-511-T01 (#2294) writes a queue job's PR back to its step. Left: the owner's live River, where every past batch showed under Not in a train before B-511: owner check in F-181-T59 (an agent may do it instead with access to the live page)"
   ],
   "dependsOn": [
     "F-181-T18",
-    "bricks:F-033-T18"
+    "bricks:F-033-T18",
+    "F-181-T59"
   ],
   "resources": [
     "AGENTS.md"
@@ -34,7 +37,7 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
+    "reviewed": "2026-12-21",
     "agentHours": 2
   },
   "category": "code",
@@ -50,6 +53,14 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2294,
+      "note": "B-511-T01 fix found in the live check"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, live past by train"
     }
   ],
   "areas": [
@@ -60,6 +71,11 @@
       "step": "F-181-T18",
       "kind": "distinct",
       "why": "F-181-T18 keeps the past by train, the calendar day lines, Now and the zoom; this step keeps the Landing arrow, waiting on Bricks, and the past batches drawn from the batch reports"
+    },
+    {
+      "step": "B-511-T01",
+      "kind": "distinct",
+      "why": "B-511-T01 writes a queue job's PR back to its step, which this step's past reads to find the train"
     }
   ]
 }

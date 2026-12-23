@@ -93,6 +93,7 @@ test(
         '--password-store=basic',
         '--no-first-run',
         '--no-default-browser-check',
+        '--disable-features=MacAppCodeSignClone', // B-559
         ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
         '--remote-debugging-port=0',
         `--user-data-dir=${profile}`,
@@ -666,34 +667,28 @@ test(
       }
 
       // F-004-T04: GenUI schema-validated registered component renderer
-      // 1. Initial valid status surface rendered through nerv-surface-renderer
-      assert.ok(await evaluate(`document.querySelector('nerv-surface-renderer nerv-status-card')!==null`));
-      assert.equal(
-        await evaluate(
-          `document.querySelector('nerv-status-card').shadowRoot.querySelector('h2').textContent.length > 0`,
-        ),
-        true,
-        'registered status card rendered with validated props',
+      // 1. Initial valid status surface rendered through bricks' bx-surface, its state said with the label
+      await until(`document.querySelector('bx-surface bx-status-card')!==null`);
+      assert.match(
+        await evaluate(`document.querySelector('bx-surface bx-status-card').textContent`),
+        /(Status|Stato): /,
+        'status card rendered with validated props and the status label',
       );
 
       // 2. Extensible catalog: switch to registered notice card
       await evaluate(
         `window.__nervSetSurface({ version: 1, component: 'nerv-notice-card', props: { topic: 'Subsystem', message: 'Operational snapshot verified.', tone: 'info' } })`,
       );
-      await until(`document.querySelector('nerv-surface-renderer nerv-notice-card')!==null`);
-      assert.equal(
-        await evaluate(`document.querySelector('nerv-notice-card').shadowRoot.querySelector('h3').textContent`),
-        'Subsystem',
-      );
-      assert.equal(
-        await evaluate(`document.querySelector('nerv-notice-card').shadowRoot.querySelector('span').textContent`),
-        'INFO',
+      await until(`document.querySelector('bx-surface bx-notice-card')!==null`);
+      assert.match(
+        await evaluate(`document.querySelector('bx-surface bx-notice-card').textContent`),
+        /Subsystem[\s\S]*Operational snapshot verified\./,
       );
 
       // 3. Reject arbitrary unregistered component name
       await evaluate(`window.__nervSetSurface({ version: 1, component: 'script', props: { src: 'evil.js' } })`);
-      await until(`document.querySelector('nerv-surface-renderer .surface-rejection')!==null`);
-      assert.equal(await evaluate(`document.querySelector('nerv-surface-renderer script')`), null);
+      await until(`document.querySelector('bx-surface bx-status-card')===null`);
+      assert.equal(await evaluate(`document.querySelector('bx-surface script')`), null);
       assert.ok(
         await evaluate(`window.__nervSurfaceRejections.some(r => r.reason.includes('Unregistered component'))`),
         'unregistered component rejection logged',
@@ -703,23 +698,17 @@ test(
       await evaluate(
         `window.__nervSetSurface({ version: 1, component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' }, code: 'alert(1)' })`,
       );
-      await until(`document.querySelector('nerv-surface-renderer .surface-rejection')!==null`);
+      await until(`window.__nervSurfaceRejections.some(r => r.raw.code === 'alert(1)')`);
       assert.ok(
-        await evaluate(
-          `window.__nervSurfaceRejections.some(r => r.reason.includes('Forbidden key or action payload'))`,
-        ),
-        'code payload rejection logged',
+        await evaluate(`document.querySelector('bx-surface').textContent.includes(${JSON.stringify('REJECTED')})`),
+        'code payload rejected on screen',
       );
 
       // 5. Reject arbitrary action payload
       await evaluate(
         `window.__nervSetSurface({ version: 1, component: 'nerv-status-card', props: { title: 't', detail: 'd', status: 'ok' }, action: 'reboot' })`,
       );
-      await until(`document.querySelector('nerv-surface-renderer .surface-rejection')!==null`);
-      assert.ok(
-        await evaluate(`window.__nervSurfaceRejections.some(r => r.raw.action === 'reboot')`),
-        'action payload rejection logged',
-      );
+      await until(`window.__nervSurfaceRejections.some(r => r.raw.action === 'reboot')`);
 
       // 6. Accessible rejection alert passes AXE
       await audit('genui-rejected-surface');
@@ -728,34 +717,26 @@ test(
       await evaluate(
         `window.__nervSetSurface({ version: 1, component: 'nerv-checklist-card', props: { listId: 'lst_demo', name: 'Shopping', items: [{ id: 'li_1', text: 'Milk', done: false }, { id: 'li_2', text: 'Pasta', done: true }] } })`,
       );
-      await until(`document.querySelector('nerv-surface-renderer nerv-checklist-card')!==null`);
+      await until(`document.querySelector('bx-surface bx-checklist-card')!==null`);
       assert.equal(
-        await evaluate(`document.querySelector('nerv-checklist-card').shadowRoot.querySelector('h2').textContent`),
+        await evaluate(`document.querySelector('bx-checklist-card .bx-checklist-card-name').textContent`),
         'Shopping',
       );
-      await evaluate(`(() => {
-        const cb = document.querySelector('nerv-checklist-card').shadowRoot.querySelector('input[type="checkbox"]');
-        cb.click();
-      })()`);
-      await until(
-        `document.querySelector('nerv-checklist-card').shadowRoot.querySelector('span[role="status"]').textContent === '2/2'`,
-      );
+      await evaluate(`document.querySelector('bx-checklist-card input[type="checkbox"]').click()`);
+      await until(`document.querySelector('bx-checklist-card [role="status"]').textContent === '2/2'`);
       await audit('genui-checklist-card');
 
       // 6c. F-083-T03: Recipe card renders the saved text verbatim and passes AXE
       await evaluate(
         `window.__nervSetSurface({ version: 1, component: 'nerv-recipe-card', props: { title: 'Oat cake', category: 'recipes', body: '200 g oats\\n100 ml water', working: '100 g oats -> 50 ml water' } })`,
       );
-      await until(`document.querySelector('nerv-surface-renderer nerv-recipe-card')!==null`);
-      assert.match(
-        await evaluate(`document.querySelector('nerv-recipe-card').shadowRoot.querySelector('pre').textContent`),
-        /200 g oats/,
-      );
+      await until(`document.querySelector('bx-surface bx-recipe-card')!==null`);
+      assert.match(await evaluate(`document.querySelector('bx-recipe-card pre').textContent`), /200 g oats/);
       await audit('genui-recipe-card');
 
       // 7. Reset back to valid surface
       await evaluate(`window.__nervSetSurface(null)`);
-      await until(`document.querySelector('nerv-surface-renderer nerv-status-card')!==null`);
+      await until(`document.querySelector('bx-surface bx-status-card')!==null`);
 
       // F-004-T05: Web push subscription and delivery in the workspace
       // Mock PushManager in headless Chrome where external FCM servers are unreachable

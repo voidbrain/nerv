@@ -38,9 +38,15 @@ export interface SliceResult {
   command: string[];
 }
 
-export type SlicerExecFn = (bin: string, args: string[], timeoutMs: number) => string;
+/** B-494: `cwd` is the slice's temp folder; Bambu Studio writes result.json there, never into the service's checkout. */
+export type SlicerExecFn = (bin: string, args: string[], timeoutMs: number, cwd: string) => string;
 /** F-121-T04: the slicer runner on a slicing base that serves other bases; it must not block the event loop. */
-export type SlicerExecAsyncFn = (bin: string, args: string[], timeoutMs: number) => string | Promise<string>;
+export type SlicerExecAsyncFn = (
+  bin: string,
+  args: string[],
+  timeoutMs: number,
+  cwd: string,
+) => string | Promise<string>;
 
 const ALLOWED_INPUT_EXTENSIONS = new Set(['.stl', '.3mf', '.obj', '.step']);
 const DEFAULT_SLICER_BIN = 'bambu-studio';
@@ -89,12 +95,21 @@ export function resolveAllowedSlicerProfile(profileName: string, allowlist: read
  * F-121-T01: the base's slicer profile allowlist, `<NERV home>/slicer-profiles.json`, in the same shape
  * `nerv slice` takes. A missing file is an empty allowlist, so every profile is refused.
  */
+/**
+ * B-517: parse a UTF-8 JSON file, stripping a single leading byte-order mark (`\uFEFF`) first. Windows-authored files,
+ * including Bambu Studio's own presets, often start with a BOM that makes a bare JSON.parse throw, so NERV refused to
+ * slice a profile and a requested print never happened. A BOM-less file is unchanged; invalid JSON still throws as before.
+ */
+function readJsonFile(path: string): unknown {
+  return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
+}
+
 export function readSlicerProfiles(home: string): SlicerProfile[] {
   const path = join(home, 'slicer-profiles.json');
   if (!existsSync(path)) return [];
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(path, 'utf8'));
+    raw = readJsonFile(path);
   } catch (error) {
     throw new Error(`${path} is not readable JSON: ${(error as Error).message}`);
   }
@@ -143,12 +158,19 @@ export function parseSlicerEstimate(output: string): SliceEstimate {
  * F-121-T04: runs the slicer as a child process without blocking; at `timeoutMs` the slicer is killed (SIGKILL; on
  * Windows TerminateProcess) and the promise rejects. No shell: arguments are passed as they are.
  */
-export function execSlicerAsync(bin: string, args: string[], timeoutMs: number): Promise<string> {
+export function execSlicerAsync(bin: string, args: string[], timeoutMs: number, cwd?: string): Promise<string> {
   return new Promise((done, fail) => {
     execFile(
       bin,
       args,
-      { encoding: 'utf8', timeout: timeoutMs, killSignal: 'SIGKILL', windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+      {
+        encoding: 'utf8',
+        timeout: timeoutMs,
+        killSignal: 'SIGKILL',
+        windowsHide: true,
+        maxBuffer: 16 * 1024 * 1024,
+        cwd,
+      },
       (error, stdout) => {
         if (!error) return done(stdout);
         const timedOut = (error as { killed?: boolean }).killed || (error as { signal?: string }).signal === 'SIGKILL';
@@ -164,8 +186,9 @@ export function execSlicerAsync(bin: string, args: string[], timeoutMs: number):
   });
 }
 
-function defaultExecSlicer(bin: string, args: string[], timeoutMs: number): string {
+function defaultExecSlicer(bin: string, args: string[], timeoutMs: number, cwd: string): string {
   return execFileSync(bin, args, {
+    cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     timeout: timeoutMs,
@@ -182,7 +205,7 @@ export function sliceModelWithProfile(
 ): SliceResult {
   const plan = planSlice(request, allowlist);
   try {
-    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs, plan.workDir));
   } finally {
     rmSync(plan.workDir, { recursive: true, force: true });
   }
@@ -196,7 +219,7 @@ export async function sliceModelWithProfileAsync(
 ): Promise<SliceResult> {
   const plan = planSlice(request, allowlist);
   try {
-    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs, plan.workDir));
   } finally {
     rmSync(plan.workDir, { recursive: true, force: true });
   }
@@ -207,43 +230,73 @@ interface SlicePlan {
   bin: string;
   args: string[];
   timeoutMs: number;
-  /** F-121-T08: the flattened profile copies, removed after the slice. */
+  /** F-121-T08: the flattened profile copies, removed after the slice. B-494: also the slicer's cwd, for its result.json. */
   workDir: string;
 }
 
 /**
  * F-121-T08: Bambu Studio's CLI does not resolve a profile's `inherits` chain (a system TPU preset sliced as PLA), so a
  * profile that inherits is merged with its parents (`<inherits>.json` in the same folder, parent first) and passed as a
- * copy in `workDir`. A profile that does not inherit, or a file that does not exist here, is passed as it is.
+ * copy in `workDir`. B-489: nor its `include` templates (`<name>.json` in the same folder), where the A1 preset keeps its
+ * start and end gcode; they apply over the parents, under the profile's own keys. A profile with neither, or a file that
+ * does not exist here, is passed as it is.
  */
 function flattenProfile(path: string, workDir: string, kind: string): string {
   if (!existsSync(path)) return path;
-  const read = (file: string): Record<string, unknown> =>
-    JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
-  let profile = read(path);
-  if (typeof profile.inherits !== 'string') return path;
-  const seen = new Set([resolve(path)]);
-  while (typeof profile.inherits === 'string') {
-    if (/[/\\]|\.\./.test(profile.inherits))
+  const read = (file: string): Record<string, unknown> => readJsonFile(file) as Record<string, unknown>;
+  const first = read(path);
+  // B-494: the slicer runs in workDir, so a relative path is resolved here.
+  if (typeof first.inherits !== 'string' && first.include === undefined) return resolve(path);
+  const sibling = (name: unknown, relation: string, of: string): string => {
+    if (typeof name !== 'string' || /[/\\]|\.\./.test(name))
       throw new Error(
-        `Slicer profile ${basename(path)} inherits "${profile.inherits}", which is not a profile name in its folder. Nothing was sliced.`,
+        `Slicer profile ${of} ${relation} "${String(name)}", which is not a profile name in its folder. Nothing was sliced.`,
       );
-    const parent = join(dirname(path), `${profile.inherits}.json`);
-    if (!existsSync(parent))
+    const file = join(dirname(path), `${name}.json`);
+    if (!existsSync(file))
       throw new Error(
-        `Slicer profile ${basename(path)} inherits ${basename(parent)}, which is not in ${dirname(path)}. Nothing was sliced.`,
+        `Slicer profile ${of} ${relation} ${basename(file)}, which is not in ${dirname(path)}. Nothing was sliced.`,
       );
-    if (seen.has(resolve(parent)))
-      throw new Error(`Slicer profile ${basename(path)} inherits itself through ${basename(parent)}.`);
-    seen.add(resolve(parent));
-    const { inherits: _child, ...child } = profile;
-    profile = { ...read(parent), ...child };
-  }
-  const { inherits: _done, ...flat } = profile;
+    return file;
+  };
+  const seen = new Set<string>();
+  const resolveProfile = (file: string): Record<string, unknown> => {
+    if (seen.has(resolve(file)))
+      throw new Error(`Slicer profile ${basename(path)} inherits itself through ${basename(file)}.`);
+    seen.add(resolve(file));
+    const { inherits, include, ...own } = read(file);
+    const parent = typeof inherits === 'string' ? resolveProfile(sibling(inherits, 'inherits', basename(file))) : {};
+    const templates = (Array.isArray(include) ? include : include === undefined ? [] : [include]).map((name) => {
+      const { name: _name, instantiation: _instantiation, ...keys } = read(sibling(name, 'includes', basename(file)));
+      return keys;
+    });
+    return Object.assign({}, parent, ...templates, own);
+  };
+  const flat = resolveProfile(path);
   mkdirSync(join(workDir, kind));
   const copy = join(workDir, kind, basename(path));
   writeFileSync(copy, JSON.stringify(flat, null, 2));
   return copy;
+}
+
+/**
+ * B-489: an A1 machine profile must carry the A1's own start gcode. One that lost its include templates (a hand-flattened
+ * copy) carries fdm_machine_common's, which cancelled one print and shook the A1 hard on the next. Only the A1 is checked:
+ * NERV prints on no other model; a profile that names no printer_model is refused, so it cannot skip the check.
+ */
+function refuseForeignStartGcode(machinePath: string): void {
+  if (!existsSync(machinePath)) return;
+  const machine = readJsonFile(machinePath) as Record<string, unknown>;
+  if (typeof machine.printer_model !== 'string' || !machine.printer_model)
+    throw new Error(
+      `Slicer profile ${basename(machinePath)} names no printer_model, so it cannot be checked for the A1: point slicer-profiles.json at Bambu Studio's profile folder, not at a flattened copy. Nothing was sliced.`,
+    );
+  if (machine.printer_model !== 'Bambu Lab A1') return;
+  const start = machine.machine_start_gcode;
+  if (typeof start === 'string' && start.includes(';===== machine: A1')) return;
+  throw new Error(
+    `Slicer profile ${basename(machinePath)}: its start gcode is not the A1's own start gcode (no ";===== machine: A1"): point slicer-profiles.json at Bambu Studio's profile folder, not at a flattened copy. Nothing was sliced.`,
+  );
 }
 
 function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): SlicePlan {
@@ -263,7 +316,9 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
       `Slicer profile "${profile.name}" has no processProfile (a process preset such as "0.20mm Standard @BBL A1.json"); add it to its entry in slicer-profiles.json. Nothing was sliced.`,
     );
   }
-  const bin = resolveSlicerBin(request.slicerBin);
+  const configuredBin = resolveSlicerBin(request.slicerBin);
+  // B-494: the slicer runs in workDir, so relative paths are resolved against this process's cwd first.
+  const bin = /[/\\]/.test(configuredBin) ? resolve(configuredBin) : configuredBin;
   const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
   let flat: string[];
   try {
@@ -272,6 +327,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
       flattenProfile(profile.processProfile, workDir, 'process'),
       flattenProfile(profile.materialProfile, workDir, 'filament'),
     ];
+    refuseForeignStartGcode(flat[0]!);
   } catch (error) {
     rmSync(workDir, { recursive: true, force: true });
     throw error;
@@ -284,10 +340,10 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     '--load-filaments',
     flat[2]!,
     '--export-3mf',
-    request.outputPath,
+    resolve(request.outputPath),
     // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
     ...(plate
-      ? ['--orient', '1', '--arrange', '1', ...plate]
+      ? ['--orient', '1', '--arrange', '1', ...plate.map((model) => resolve(model))]
       : [
           ...(request.rotation && 'rotateX' in request.rotation
             ? ['--rotate-x', String(request.rotation.rotateX)]
@@ -295,7 +351,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
           ...(request.rotation && 'rotateY' in request.rotation
             ? ['--rotate-y', String(request.rotation.rotateY)]
             : []),
-          request.inputPath,
+          resolve(request.inputPath),
         ]),
   ];
   return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };

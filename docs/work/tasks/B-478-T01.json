@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-478-T01",
+  "parent": "B-478",
+  "title": "Failing test first, then the queue cards name the exact end their action carries",
+  "goal": "A seat can match the card's end with its action's until",
+  "status": "closed",
+  "acceptance": [
+    "Every queue card with an end (queue.allow_night, and queue.allow with until) names the exact until its action carries, in en and it, beside the local time; a test across the supervisor and the store reads the card's request and args, failing first.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2161 merged on green CI (run 50719506311)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/queue-start.ts",
+    "src/casper.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2161 merged on green CI (run 50719506311). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2161,
+      "note": "failing test first, then the fix"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

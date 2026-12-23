@@ -17,7 +17,8 @@
     "A queue's length, set in the form, the menu or the chat: endless (batch after batch from the Workshop order, until stopped: the default, assumed), or finite: a number of steps or batches, until a named step is done, or until a time (\"until 07:00\"); a finite queue shows where it ends in both views, then stops its agent",
     "2026-12-12 (Queue A batch 49): implemented the part F-181-T17 needs: src/queue-runs.ts (runners claude, antigravity, codex, opencode-local; a model pick list, the runner's last one else its default, a model the runner does not offer refused with the list; start now or at a time; length without end, a number of steps or until a time), kept as runs in the forecast settings; + Queue (🧱 Bricks bx-dialog, bx-select, bx-input, bx-form-field) in the river and Timeline toolbars; a queue added now joins Queues in parallel, one set for later shows as a dashed river head with its start and leaves the river once its time passed (no agent starts it until F-185-T04); the line says it is a plan. Assumed, cheap to change: NERV knows only the Claude models by name, the other runners offer their configured default alone. The queue menu, Misato in chat, the calendar lanes, after a step and until a step moved to F-185-T24",
     "2026-12-14, kept implemented (closing sweep): a new form and button: no screenshot of it is recorded for the owner",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): only the part F-181-T17 needs is built (2026-12-12); the form, menu, chat, calendar lanes and queue length are not"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): only the part F-181-T17 needs is built (2026-12-12); the form, menu, chat, calendar lanes and queue length are not",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms its assumed defaults (the runner's last model, now, without end) on the + Queue form; the rest of its acceptance is F-185-T24 and F-185-T31."
   ],
   "dependsOn": [
     "F-185-T03",
@@ -51,6 +52,10 @@
     {
       "pr": 1557,
       "note": "batch 49"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "relates": [

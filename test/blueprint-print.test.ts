@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { prepareBlueprintPrint, type GrantedRead } from '../src/blueprint-print.ts';
+import { prepareBlueprintPrint, printRequestRoute, type GrantedRead } from '../src/blueprint-print.ts';
+import { finishPrintPart } from '../src/print-job.ts';
 import { RpcFault } from '../src/rpc.ts';
 
 // F-121-T05: a part file past the tools reply bound reaches NERV as a bound error (or a reply with no readable
@@ -328,5 +329,81 @@ for (const aliases of ['pinna', 42, { it: 'pinna' }, [null, 7]] as unknown[]) {
     const out = await prepareBlueprintPrint('stampa la pinna di Smoke', smokeRead(parts));
     assert.ok('prepared' in out, JSON.stringify(out));
     assert.deepEqual(out.prepared.request.part, smokeFile('gps-buzzer-fin'));
+  });
+}
+
+test('B-483: a print request sent to the raw FPVBuddy or Blueprints reads becomes fleet.print with the owner words only', () => {
+  const ready = () => true;
+  for (const phrase of ['stampa una coppia di piedini di smoke', 'stampa la pinna di smoke'])
+    for (const tool of [
+      'fpvbuddy.get_drone',
+      'fpvbuddy.list_drones',
+      'blueprints.blueprint_lookup',
+      'blueprints.part_file',
+    ])
+      assert.deepEqual(printRequestRoute(phrase, tool, ready), { tool: 'fleet.print', args: { phrase } }, tool);
+  // Other tools, requests that are not print phrases and a setup without the read grants stay as the planner said.
+  assert.equal(printRequestRoute('stampa la pinna di smoke', 'fleet.chat', ready), undefined);
+  assert.equal(printRequestRoute('stampa la pinna di smoke', 'blueprints.bom', ready), undefined);
+  assert.equal(printRequestRoute('quali parti ha Smoke?', 'fpvbuddy.get_drone', ready), undefined);
+  assert.equal(
+    printRequestRoute('stampa la pinna di smoke', 'fpvbuddy.get_drone', () => false),
+    undefined,
+  );
+  assert.equal(printRequestRoute(`stampa la pinna di ${'x'.repeat(500)}`, 'fpvbuddy.get_drone', ready), undefined);
+});
+
+test('B-483 review: a print request in the listing sense keeps the raw reads the planner chose', () => {
+  for (const phrase of ['stampa la lista dei droni di Marco', 'print the parts list of Smoke', 'print my drones list'])
+    for (const tool of ['fpvbuddy.get_drone', 'fpvbuddy.list_drones', 'blueprints.blueprint_lookup'])
+      assert.equal(
+        printRequestRoute(phrase, tool, () => true),
+        undefined,
+        `${phrase} / ${tool}`,
+      );
+});
+
+// B-497-T01 (owner sortie S-D9F4, 2026-12-20): printer.start's arguments carried only a hashed path, so Casper and the
+// owner's card could not tell which parts or drone the file holds. The lanPrint arguments name them from the slice.
+test('B-497-T01: the printer.start arguments name the plate parts, the drone and each part file SHA-256', async () => {
+  const out = await prepareBlueprintPrint('stampa un piedino sx e uno dx per Smoke', aos5);
+  assert.ok('prepared' in out, JSON.stringify(out));
+  const reply = finishPrintPart(out.prepared, {
+    outputPath: 'prints-out/x.gcode.3mf',
+    profileName: 'Test TPU 0.4',
+    estimate: { printTimeText: '42m' },
+    lanPrinter: true,
+  });
+  assert.deepEqual(reply.lanPrint, {
+    gcode3mfPath: 'prints-out/x.gcode.3mf',
+    // B-497-T05: the material alone, as the sliced file names it; the colour is its own value.
+    material: 'TPU',
+    colour: 'black',
+    parts: 'AOS 5 foot (left) x1 and AOS 5 foot (right) x1',
+    drone: 'Smoke (aos5 1.0)',
+    sha256: `${hash(FOOT_LEFT)}, ${hash(FOOT_RIGHT)}`,
+  });
+});
+
+// B-497 (owner 2026-12-20): "retro", "culo" and "antenne" name the O4 antennas back bumper, "pinna" the GPS buzzer
+// fin; a two-part request with them is one plate with no question back. The camera bumper must not match "retro".
+const SMOKE_BACK: FixturePart[] = [
+  ...SMOKE,
+  { part: 'o4-antennas-back-bumper', name: 'O4 antennas, back bumper', side: 'none', qty: 1 },
+  { part: 'aos5-camera-bumper', name: 'AOS 5 camera bumper', side: 'none', qty: 1 },
+];
+for (const phrase of [
+  'stampa la pinna e il retro di smoke',
+  'stampa la pinna e il culo di Smoke',
+  'stampa la pinna e le antenne di Smoke',
+  'print the fin and the back of Smoke',
+]) {
+  test(`B-497: "${phrase}" puts the GPS buzzer fin and the back bumper on one plate`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    assert.deepEqual(request.part, smokeFile('gps-buzzer-fin'));
+    assert.deepEqual(request.others, [{ ...smokeFile('o4-antennas-back-bumper'), copies: 1 }]);
+    assert.equal(request.prints, 1);
   });
 }

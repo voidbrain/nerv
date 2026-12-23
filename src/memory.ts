@@ -67,6 +67,22 @@ export interface Episode {
   proposed: number;
   created: string;
   tainted?: boolean;
+  forgotten?: boolean;
+}
+type EpisodeRow = Omit<Episode, 'tainted' | 'forgotten'> & { tainted: number; forgotten: number };
+const toEpisode = (e: EpisodeRow): Episode => ({ ...e, tainted: e.tainted === 1, forgotten: e.forgotten === 1 });
+/** `nerv memory episodes`: recallable episodes, then forgotten ones, whose ids memory restore-episode takes. */
+export function formatEpisodes(recallable: Episode[], forgotten: Episode[]): string {
+  const line = (e: Episode) =>
+    `${e.id.slice(0, 8)}  ${e.until.slice(0, 16)}  ${e.tainted ? 'tainted' : 'trusted'}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`;
+  const listed = recallable.length
+    ? recallable.map(line).join('\n')
+    : forgotten.length
+      ? 'No recallable episodes.'
+      : 'No episodes yet.';
+  return forgotten.length
+    ? `${listed}\n\nForgotten (undo with memory restore-episode ID):\n${forgotten.map(line).join('\n')}`
+    : listed;
 }
 export interface Fact {
   id: string;
@@ -123,8 +139,14 @@ export class Memory {
   readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
-    if (!(db.prepare('PRAGMA table_info(episodes)').all() as { name: string }[]).some((c) => c.name === 'tainted'))
-      db.exec('ALTER TABLE episodes ADD COLUMN tainted INTEGER NOT NULL DEFAULT 1');
+    // B-444-T12: the look and the ALTERs are one write transaction (a second process cannot add a column between them).
+    this.tx(() => {
+      const episodeColumns = db.prepare('PRAGMA table_info(episodes)').all() as { name: string }[];
+      if (!episodeColumns.some((c) => c.name === 'tainted'))
+        db.exec('ALTER TABLE episodes ADD COLUMN tainted INTEGER NOT NULL DEFAULT 1');
+      if (!episodeColumns.some((c) => c.name === 'forgotten'))
+        db.exec('ALTER TABLE episodes ADD COLUMN forgotten INTEGER NOT NULL DEFAULT 0');
+    });
     // Pre-provenance model-written facts may have come from any earlier untrusted context.
     this.tx(() => {
       db.exec('CREATE TABLE IF NOT EXISTS provenance_migrations(id TEXT PRIMARY KEY)');
@@ -134,8 +156,11 @@ export class Memory {
       );
     });
     // Summaries written before their index existed are indexed once (F-022: recall finds them too).
-    const indexed = (db.prepare('SELECT count(*) AS n FROM episodes_fts').get() as { n: number }).n;
-    if (!indexed) db.exec('INSERT INTO episodes_fts(summary,episode_id) SELECT summary,id FROM episodes');
+    // B-444-T12: one write transaction; tables another process created in between gave "vtable constructor failed".
+    this.tx(() => {
+      const indexed = (db.prepare('SELECT count(*) AS n FROM episodes_fts').get() as { n: number }).n;
+      if (!indexed) db.exec('INSERT INTO episodes_fts(summary,episode_id) SELECT summary,id FROM episodes');
+    });
   }
   private history(id: string, kind: string, text: string, source: string, now: string) {
     this.db
@@ -285,18 +310,45 @@ export class Memory {
     return (
       this.db
         .prepare(
-          'SELECT e.* FROM episodes_fts JOIN episodes e ON e.id=episodes_fts.episode_id WHERE episodes_fts MATCH ? ORDER BY bm25(episodes_fts) LIMIT ?',
+          'SELECT e.* FROM episodes_fts JOIN episodes e ON e.id=episodes_fts.episode_id WHERE episodes_fts MATCH ? AND e.forgotten=0 ORDER BY bm25(episodes_fts) LIMIT ?',
         )
-        .all(q, Math.min(Math.max(1, limit), 5)) as unknown as (Omit<Episode, 'tainted'> & { tainted: number })[]
-    ).map((e) => ({ ...e, tainted: e.tainted === 1 }));
+        .all(q, Math.min(Math.max(1, limit), 5)) as unknown as EpisodeRow[]
+    ).map(toEpisode);
   }
   /** Instrumentality's summaries, newest first; the latest one's `until` is where the next consolidation starts. */
   episodes(limit = 10): Episode[] {
     return (
       this.db
         .prepare('SELECT * FROM episodes ORDER BY until DESC LIMIT ?')
-        .all(Math.min(Math.max(1, limit), 100)) as unknown as (Omit<Episode, 'tainted'> & { tainted: number })[]
-    ).map((e) => ({ ...e, tainted: e.tainted === 1 }));
+        .all(Math.min(Math.max(1, limit), 100)) as unknown as EpisodeRow[]
+    ).map(toEpisode);
+  }
+  /** The episodes recall can still bring back, newest first. */
+  recallableEpisodes(limit = 10): Episode[] {
+    return (
+      this.db
+        .prepare('SELECT * FROM episodes WHERE forgotten=0 ORDER BY until DESC LIMIT ?')
+        .all(Math.min(Math.max(1, limit), 100)) as unknown as EpisodeRow[]
+    ).map(toEpisode);
+  }
+  /** A forgotten episode is no longer recalled; it stays stored (the consolidation cursor) and in history, and can be restored. */
+  forgetEpisode(id: string, source: string, now = new Date()): boolean {
+    return this.setEpisodeForgotten(id, true, source, now);
+  }
+  restoreEpisode(id: string, source: string, now = new Date()): boolean {
+    return this.setEpisodeForgotten(id, false, source, now);
+  }
+  private setEpisodeForgotten(id: string, forgotten: boolean, source: string, now: Date): boolean {
+    const at = now.toISOString();
+    return this.tx(() => {
+      const row = this.db
+        .prepare('SELECT summary FROM episodes WHERE id=? AND forgotten=?')
+        .get(id, forgotten ? 0 : 1) as { summary: string } | undefined;
+      if (!row) return false;
+      this.db.prepare('UPDATE episodes SET forgotten=? WHERE id=?').run(forgotten ? 1 : 0, id);
+      this.history(id, forgotten ? 'episode-forgotten' : 'episode-restored', row.summary, source, at);
+      return true;
+    });
   }
   saveEpisode(e: Omit<Episode, 'id' | 'created'>, now = new Date(), afterSave?: () => void): Episode {
     const id = randomUUID();

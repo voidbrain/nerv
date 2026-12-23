@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-259-T07",
+  "parent": "F-259",
+  "title": "Antigravity: read the models from the installed CLI",
+  "goal": "The Antigravity list follows the installed CLI",
+  "status": "planned",
+  "acceptance": [
+    "Possible, partly proved: agy 1.6.2 has `agy models` (\"List available models\", help read 2026-12-22, no flags and no JSON), and F-185-T24 read the Gemini 4 tiers from it on 2026-12-12, each name with its effort level. Its help does not say whether it needs the sign-in, uses the quota or starts the shared local server, so it was not run for this plan.",
+    "First, before any code: run `agy models` once with `agy usage` before and after, and record whether the quota, the sign-in or a running server changed. If one did, this step stops here and the static list stays.",
+    "Then failing tests first, on an invented output: names read line by line, an unknown line ignored. The owner's three choices stay (Hydrogen and Neon at medium, Carbon at high, 2026-12-13); a new tier or a new generation raises one notice and an owner choice of its effort level, and is offered only after it.",
+    "A model the CLI no longer lists is not offered and a queue that names it is refused by name; with no CLI, an error or a timeout, the last good list and then the static one are used. The runner's default is never changed.",
+    "A queue cannot start Antigravity yet (runnerAgent gives none; a single coding job can, F-232-T01), so for queues this changes the pick list only."
+  ],
+  "dependsOn": [
+    "F-259-T03"
+  ],
+  "resources": [
+    "src/queue-runs.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

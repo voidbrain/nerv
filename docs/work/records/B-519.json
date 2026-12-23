@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-519",
+  "kind": "bug",
+  "title": "A browser test proves no Back tooltip by focusing by script, which shows no tooltip since Bricks 0.39.0, so it passes without testing",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

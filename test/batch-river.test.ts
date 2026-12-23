@@ -19,7 +19,9 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
-  shownSteps,
+  knownWaitEnds,
+  unknownWaitQueues,
+  repoLanding,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { forecastQueues, type QueueControlState } from '../src/queue-runs.ts';
@@ -116,6 +118,35 @@ test('B-434: with queues A and C stopped, Q-02 shows its running batch and the f
   // A paused queue stays drawn.
   const paused = riverPlan(nodes, { queues: 3, controls: [{ queue: 1, control: 'paused' }], current });
   assert.deepEqual([...new Set(paused.map((b) => b.queue))], [1, 2, 3]);
+});
+
+// F-238-T11 (review of #2494): a line and "waits on" only where work is still waited for.
+test('F-238-T11: a batch and a pool step wait on no step that is done, also one done in a running batch', () => {
+  const nodes = Array.from({ length: 24 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const on = (n: number, ...needs: number[]) =>
+    Object.assign(nodes[n]!, { state: 'locked', dependsOn: needs.map((i) => nodes[i]!.id) });
+  on(20, 2);
+  on(21, 2, 3);
+  const current = new Map([
+    [1, nodes.slice(0, 10).map((n, i) => ({ step: n.id, state: i === 2 ? 'done' : 'open' }))],
+    [2, nodes.slice(10, 20).map((n) => ({ step: n.id, state: 'open' }))],
+  ]) as ReadonlyMap<number, { step: string; state: 'done' | 'open' }[]>;
+  const holding = (n: number) =>
+    riverPlan(nodes, { queues: 2, current }).find((b) => b.steps.some((s) => s.id === nodes[n]!.id))!;
+  assert.deepEqual(
+    holding(21).needs.map((n) => [n.step, n.needs, n.batch]),
+    [['alpha:S21', 'alpha:S03', 'q1-b1']],
+  );
+  assert.deepEqual(holding(21).dependsOn, ['q1-b1']);
+  on(21, 2);
+  assert.deepEqual(holding(21).dependsOn, [], 'the one step needed is done');
+  on(21, 2, 3);
+  const first = riverPlan(nodes, { queues: 2, current }).filter((b) => b.round === 1);
+  const pool = riverPool(nodes, first, [], 0, []).groups.flatMap((g) => g.steps);
+  const step = (n: number) => pool.find((s) => s.id === nodes[n]!.id)!;
+  assert.deepEqual(step(20).dependsOn, []);
+  assert.deepEqual(step(21).dependsOn, ['q1-b1']);
+  assert.deepEqual(step(21).needs, [{ step: 'alpha:S21', needs: 'alpha:S03', batch: 'q1-b1' }]);
 });
 
 // B-334-T01: with no store batch, the first batch is planned (queued), never Running.
@@ -503,10 +534,10 @@ test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop ord
   );
 });
 
-// B-351 (owner 2026-12-13: "day-week.. menu does nothing"): the River's Zoom regroups the pool by its level: Day by day
-// (today, tomorrow, each day, next week, later), Week by week, Month by calendar month, 3 and 6 months by quarters and
-// halves from this month, All in one group; a step with no forecast start stays under later; milestones follow.
-test('B-351: the pool groups by the zoom level, from days to one group', () => {
+// B-351 (owner 2026-12-13: "day-week.. menu does nothing"): the pool regroups: Day by day
+// (today, tomorrow, each day, next week, later), Week by week, Month by calendar month, All in one group (F-238-T09,
+// owner 2026-12-22: no 3 and 6 months); a step with no forecast start stays under later; milestones follow.
+test('B-351: the pool groups by day, week, month or all, from days to one group', () => {
   const now = new Date(2026, 11, 13, 10, 0).getTime();
   const at = (days: number) => new Date(2026, 11, 13 + days, 12, 0).getTime();
   const days = [0, 1, 3, 9, 20, 40, 100, 200];
@@ -515,8 +546,8 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
     node('N1', { placement: 99 }),
   ];
   const items = days.map((d, i) => ({ id: `alpha:P${i}`, start: at(d), end: at(d) + 3_600_000 }));
-  const ids = (zoom: Parameters<typeof riverPool>[5]) =>
-    riverPool(nodes, [], items, now, [], zoom).groups.map((g) => [g.id, g.steps.length]);
+  const ids = (by: Parameters<typeof riverPool>[5]) =>
+    riverPool(nodes, [], items, now, [], by).groups.map((g) => [g.id, g.steps.length]);
   assert.deepEqual(ids('day'), [
     ['today', 1],
     ['tomorrow', 1],
@@ -541,17 +572,6 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
     ['month-2027-07', 1],
     ['later', 1],
   ]);
-  assert.deepEqual(ids('3m'), [
-    ['months-2026-12', 6],
-    ['months-2027-03', 1],
-    ['months-2027-06', 1],
-    ['later', 1],
-  ]);
-  assert.deepEqual(ids('6m'), [
-    ['months-2026-12', 7],
-    ['months-2027-06', 1],
-    ['later', 1],
-  ]);
   assert.deepEqual(ids('all'), [
     ['all', 8],
     ['later', 1],
@@ -567,15 +587,6 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
       ['later', null, null],
     ],
   );
-  assert.deepEqual(
-    riverPool(nodes, [], items, now, [], '3m').groups.map((g) => [g.day, g.until]),
-    [
-      ['2026-12-01', '2027-02-28'],
-      ['2027-03-01', '2027-05-31'],
-      ['2027-06-01', '2027-08-31'],
-      [null, null],
-    ],
-  );
   // The milestone of F-001 lands with its last step, in July: under July's group.
   assert.deepEqual(
     month.milestones.map((m) => [m.id, m.group]),
@@ -584,7 +595,7 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
 });
 
 // B-435-T03 (seen 2026-12-16 on NERV-01): a collapsed day of the unbatched list still drew its milestone rows.
-test("B-435-T03: the pool draws only an open group's milestones at Day and Week; wider zooms keep them all", () => {
+test("B-435-T03: the pool draws only an open group's milestones at Day and Week; the wider ones keep them all", () => {
   const groups = [
     { id: 'today', folded: false },
     { id: 'next-week', folded: true },
@@ -722,6 +733,102 @@ test("F-181-T43: a kept batch's steps follow from now in its order: the running 
   assert.equal(ended.starts.has(next.id), false);
 });
 
+test("B-505-T01: a batch's own end includes its PRs' landing (the repository's measured landing hours), and the queue's next batch starts then", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const nodes = [
+    node('S01', { placement: 1, remainingHours: 1 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: 2 }),
+  ];
+  const current = new Map([[1, ['S01', 'S02'].map((s) => ({ step: 'alpha:' + s, state: 'open' }))]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 2, current });
+  const next = plan.find((b) => b.queue === 1 && b.round === 2)!;
+  const landing = new Map([['alpha', 0.5]]);
+  const times = riverTimes(plan, new Map(), now, new Map(), { landing });
+  // Steps end at 2 h; the batch's own end is when its PRs land, 2.5 h; the next batch starts then, not at 2 h.
+  assert.equal(times.ends.get('q1-b1'), now + 2.5 * H);
+  assert.equal(times.starts.get(next.id), now + 2.5 * H);
+  assert.equal(times.steps.get('alpha:S03')!.start, now + 2.5 * H);
+  // Without a measured landing time the batch ends with its last step.
+  const bare = riverTimes(plan, new Map(), now);
+  assert.equal(bare.ends.get('q1-b1'), now + 2 * H);
+  assert.equal(bare.starts.get(next.id), now + 2 * H);
+});
+
+test("B-505-T01: a known wait from GET /api/queues/health (PR limit, repository lock) moves the queue's times to the first in-flight train's expected merge", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const hours = (repo: string) => repoLanding(repo, { alpha: 1, beta: null }, 2);
+  const trains = [
+    { repo: 'alpha', landed: false, startedAt: new Date(now - 0.25 * H).toISOString() },
+    { repo: 'beta', landed: false, startedAt: new Date(now).toISOString() },
+    { repo: 'alpha', landed: true, startedAt: new Date(now - 5 * H).toISOString() },
+  ];
+  const health = [
+    { queue: 1, state: 'waiting' as const, causes: ['pr-limit' as const] },
+    { queue: 2, state: 'idle' as const, causes: ['repo-held' as const] },
+    { queue: 3, state: 'waiting' as const, causes: ['owner' as const] },
+    { queue: 4, state: 'working' as const, causes: [] },
+  ];
+  const holds = knownWaitEnds(health, trains, hours, now);
+  // alpha lands 0.75 h from now (its own median), beta 2 h (the overall median): the first merge frees the queue.
+  assert.deepEqual(
+    [...holds],
+    [
+      [1, now + 0.75 * H],
+      [2, now + 0.75 * H],
+    ],
+  );
+  // No in-flight train: the end is not known, so nothing is added.
+  assert.equal(knownWaitEnds(health, [], hours, now).size, 0);
+  const nodes = [node('S01', { placement: 1, remainingHours: 1 })];
+  const current = new Map([[1, [{ step: 'alpha:S01', state: 'open' }]]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 1, current });
+  const held = riverTimes(plan, new Map(), now, new Map(), { holds });
+  assert.equal(held.steps.get('alpha:S01')!.start, now + 0.75 * H);
+  assert.equal(held.ends.get('q1-b1'), now + 1.75 * H);
+});
+
+test('B-505-T02: a drained or Stuck queue has no known end: the River times none of its batches, others keep theirs', () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const health = [
+    { queue: 1, noEnd: 'stuck' as const },
+    { queue: 2, noEnd: 'drain' as const },
+    { queue: 3, noEnd: null },
+    { queue: 4 },
+  ];
+  assert.deepEqual([...unknownWaitQueues(health)], [1, 2]);
+  const nodes = [
+    node('S01', { placement: 1, remainingHours: 1 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: 1 }),
+  ];
+  const current = new Map([
+    [1, [{ step: 'alpha:S01', state: 'open' }]],
+    [2, [{ step: 'alpha:S02', state: 'open' }]],
+    [3, [{ step: 'alpha:S03', state: 'open' }]],
+  ]);
+  const plan = riverPlan(nodes, { queues: 3, rounds: 2, current });
+  const times = riverTimes(plan, new Map(), now, new Map(), { unknown: unknownWaitQueues(health) });
+  assert.equal(times.steps.has('alpha:S01'), false);
+  assert.equal(times.steps.has('alpha:S02'), false);
+  assert.equal(times.steps.get('alpha:S03')!.start, now);
+  assert.equal(times.ends.get('q3-b1'), now + H);
+  assert.equal(
+    plan.filter((b) => b.queue <= 2).every((b) => !times.starts.has(b.id) && !times.ends.has(b.id)),
+    true,
+  );
+});
+
+test("B-505-T01: a repository's landing hours are its own median, else the overall one; none read is null", () => {
+  assert.equal(repoLanding('alpha', { alpha: 1.5 }, 2), 1.5);
+  assert.equal(repoLanding('beta', { alpha: 1.5, beta: null }, 2), 2);
+  assert.equal(repoLanding('beta', undefined, null), null);
+  assert.equal(repoLanding('beta', undefined, undefined), null);
+});
+
 test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {
   const nodes = [node('C', { placement: 0, category: 'docs' }), node('N', { placement: 1 })];
   const [b1] = riverPlan(nodes, { queues: 1 });
@@ -732,24 +839,6 @@ test("F-181-T40: a batch's step carries its kind of work, null when the index gi
       ['alpha:N', null],
     ],
   );
-});
-
-test("F-166-T37: Show done off leaves a running batch's done steps out, on keeps them in their order", () => {
-  const steps = [
-    { id: 'alpha:F-001-T01', done: true },
-    { id: 'alpha:F-001-T02', done: false },
-    { id: 'alpha:F-001-T03', done: true },
-    { id: 'alpha:F-001-T04', done: false },
-  ];
-  assert.deepEqual(
-    shownSteps(steps, false).map((s) => s.id),
-    ['alpha:F-001-T02', 'alpha:F-001-T04'],
-  );
-  assert.deepEqual(
-    shownSteps(steps, true).map((s) => s.id),
-    steps.map((s) => s.id),
-  );
-  assert.deepEqual(shownSteps([], false), []);
 });
 
 test('F-185-T19: a skipped step links to the next batch of its queue that took it, which says where it came from and why', () => {

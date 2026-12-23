@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-218-T03",
+  "parent": "F-218",
+  "title": "Failing tests first: Launch on a manifest-only repository offers to add it; B-200's gate stays",
+  "goal": "Failing tests first: Launch on a manifest-only repository offers to add it; B-200's gate stays",
+  "status": "planned",
+  "acceptance": [
+    "A commit holding only the failing tests listed in docs/design/F-218-T01.md, \"Tests\"; they are run and seen to fail, and the next commit (F-218-T04) never edits them"
+  ],
+  "dependsOn": [
+    "F-218-T02",
+    "F-218-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

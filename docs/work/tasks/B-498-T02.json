@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "B-498-T02",
+  "parent": "B-498",
+  "title": "Owner: approve and run the upgrade or reflash of Calvary",
+  "goal": "Calvary gets security fixes again",
+  "status": "planned",
+  "acceptance": [
+    "The owner approves the plan of B-498-T01 and runs it with physical access (a reboot of a live base); the outcome is recorded",
+    "2026-12-23 (owner-step check): starts with step 0 of the guide, the fan switched on by hand: if it does not turn, the upgrade does not start (moved here from B-498-T04)"
+  ],
+  "dependsOn": [
+    "B-498-T01",
+    "B-498-T04"
+  ],
+  "resources": [
+    "docs/acceptance/**",
+    "docs/work/records/B-498.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "No personal data, tokens, keys or host secrets in Git; host names only.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "A reboot, upgrade or reflash of a live base needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h owner",
+    "basis": "Estimated 2026-12-21. Physical access and one reboot or reflash. Not a measurement. Target 2026-12-23.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 1.5,
+    "ownerKind": "procedure",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "category": "owner-check",
+  "areas": [
+    "security"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ]
+}

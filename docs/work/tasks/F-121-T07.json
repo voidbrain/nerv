@@ -4,11 +4,13 @@
   "parent": "F-121",
   "title": "The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool",
   "goal": "The slicing base finds Bambu Studio without PATH, and the reply names the spool it will use",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-17: Tabgha refused 'stampa il foot sx di Smoke' with 'Slicer failed: spawn bambu-studio ENOENT': src/slicer.ts runs 'bambu-studio' from PATH (DEFAULT_SLICER_BIN; slicerBin is never configured), and Bambu Studio's folder was not on the service's PATH (fixed by hand: user PATH on Tabgha). Fix: config prints.slicerBin, or the platform's default install path (C:\\\\Program Files\\\\Bambu Studio\\\\bambu-studio.exe, /Applications/BambuStudio.app/Contents/MacOS/BambuStudio) when PATH has none, and nerv doctor reports a missing slicer. Also the reply said 'TPU, AMS' for a TPU part, which prints from the external spool: name the external spool. Failing test first.",
     "2026-12-17, found on Tabgha: with Bambu Studio on PATH the slice still exits -17 (CLI_PROCESS_NOT_COMPATIBLE) because src/slicer.ts passes --load-settings with the machine preset only; adding the process preset ('<machine>;<process>', e.g. '0.20mm Standard @BBL A1.json') slices the AOS 5 left foot to a 468 KB .gcode.3mf. Fix: slicer-profiles.json entries take processProfile (required for Bambu Studio; checked like the others) and the slicer passes machine;process; Tabgha's entries get '0.20mm Standard @BBL A1'.",
-    "2026-12-18 (closing sweep #1920): #1909 merged on green CI and is in the live install: marked implemented; left: the first LAN print on Tabgha (owner, 2026-12-18) shows the slice with the process preset and the slicer found without PATH."
+    "2026-12-18 (closing sweep #1920): #1909 merged on green CI and is in the live install: marked implemented; left: the first LAN print on Tabgha (owner, 2026-12-18) shows the slice with the process preset and the slicer found without PATH.",
+    "2026-12-20: B-489-T02 evidence (PR #2224): the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2, sliced on Tabgha with Bambu Studio's own A1 profiles (start gcode ';===== machine: A1' from the include templates), ran and the owner reported \"print job finishied fine\". This is the first LAN print on Tabgha this step's last line waits for: the slice ran with the process preset and the slicer found without PATH.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1909 merged on green CI (run 50120870773); the first LAN print on Tabgha ran on 2026-12-20 (B-489-T02 evidence, #2224): sliced with the process preset, slicer found without PATH, owner reported it fine."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1909 merged on green CI (run 50120870773). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +45,14 @@
     },
     {
       "pr": 1920,
+      "note": "closing sweep"
+    },
+    {
+      "pr": 2224,
+      "note": "2026-12-20 first good LAN print noted"
+    },
+    {
+      "pr": 2282,
       "note": "closing sweep"
     }
   ],

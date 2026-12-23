@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-523",
+  "kind": "bug",
+  "title": "Queue jobs see AGENTS.md only if they open it, skip the procedures their step triggers, and see two rules on who pushes and opens the PR",
+  "priority": "P2",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-22"
+}

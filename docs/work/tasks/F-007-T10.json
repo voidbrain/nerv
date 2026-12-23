@@ -14,7 +14,8 @@
   ],
   "privacy": "Neutral voice and skill fixtures only in git; real recordings, transcripts and memories remain private.",
   "acceptance": [
-    "Evidence of F-007-T05 recorded in the record; failures become B- records"
+    "Evidence of F-007-T05 recorded in the record; failures become B- records",
+    "2026-12-21 (owner-step triage): the agent also runs the text baseline of docs/acceptance/f007-t05-voice-corpus-procedure.md section 1 (`voice eval evals/voice-corpus-v1.json`, expected 12 of 12) and puts it beside the owner's spoken results"
   ],
   "dependsOn": [
     "F-007-T05"
@@ -47,5 +48,11 @@
   "category": "evaluation",
   "areas": [
     "voice"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

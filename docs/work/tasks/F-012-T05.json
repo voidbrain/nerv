@@ -5,9 +5,9 @@
   "title": "Edge cases and real-host acceptance",
   "goal": "Edge cases and real-host acceptance",
   "status": "planned",
-  "ownerLink": "docs/acceptance/f012-real-resume.md",
   "acceptance": [
-    "Longer limits, logout, closed tab, sleeping worker, changed task and already-resumed job handled without duplicates; one real resume observed"
+    "Longer limits, closed tab, changed task and already-resumed job handled without duplicates, and one real resume observed, by the agent following docs/acceptance/f012-real-resume.md; dated outcomes only (no account, tab, prompt or provider details) recorded in F-012 by F-012-T06; F-012-T07's copy-paste written in F-012",
+    "2026-12-21 (owner-step triage): relabelled: the agent runs the edge cases and the real resume (docs/acceptance/f012-real-resume.md) in the owner's already signed-in browser, closing the tab rather than logging out of any account; only the sleeping-worker case, which needs the Mac put to sleep and woken, is the owner's (F-012-T07)."
   ],
   "dependsOn": [
     "F-005-T32",
@@ -27,23 +27,28 @@
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens, private channel IDs or personal data in Git.",
   "validation": [
-    "Owner-observed result recorded in the parent record"
+    "Agent-run check recorded in F-012"
   ],
   "escalation": [
     "Owner action: this step needs the owner's access, choice or observation"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
-    "basis": "Split 2026-11-13 into one-actor steps (harness 8.10.0); hours unchanged in total.",
-    "reviewed": "2026-11-13",
+    "estimate": "0.5 h agent",
+    "basis": "Split 2026-11-13 into one-actor steps (harness 8.10.0); hours unchanged in total. 2026-12-21: relabelled as agent work, 0.5 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
     "baselineDays": 1,
-    "ownerHours": 0.5,
-    "agentHours": 0,
-    "ownerKind": "procedure"
+    "ownerHours": 0,
+    "agentHours": 0.5
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

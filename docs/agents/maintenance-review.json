@@ -1,56 +1,56 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-16T07:24:54.500Z",
+  "reviewed": "2026-12-23T04:30:52.583Z",
   "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
-    "AGENTS.md": "c2bc9f2c9a59fbc62ce21eae3259251e187b18f6dd0e986f4d78cb45dcfd6a73",
-    "docs/BACKLOG-RULES.md": "3dc75d2f27c791a56f56a7efd9d7dc7df59b1d4c617a2e9968b877f9e2b962b7",
-    "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
+    "AGENTS.md": "65895359ff2cbdf655c009f0e8fe0de65cc11f7a82f213bed8fb68af43ae6b68",
+    "docs/BACKLOG-RULES.md": "914d32a463319130aeaccc06b5cddcd27629eb6c9a97bb7e500d2c2ffc3d8acd",
+    "docs/agents/architecture-review.md": "85b25c304497685212f58599b92df3d85bf0d947ec231736feab00ae63610fb6",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
-    "docs/agents/audit-outputs.md": "72ce9e97cd1942c876b2f0aec23f1b5bdc613b332e48e6f5fca82a1ada0b5d4d",
-    "docs/agents/audit.md": "b9f48b2ba0da30fbcc6d20acc4d253cc93274f155e95e05a8e122d6618f6f415",
+    "docs/agents/audit-outputs.md": "2d760d4cef06075adf7dfccf05bd25316c367f839deeafa458c1d203e8ed8089",
+    "docs/agents/audit.md": "1580298b4adbb8d0a9462b8bf0a2533c8dffea75a167e6fd7677fa9c020e61f5",
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
-    "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
+    "docs/agents/change-impact.md": "c6b7748bac2022ee9f860e6282f5039fe14ff5e1a82e97383221a703d3ff712b",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
-    "docs/agents/parallel-work-landing.md": "dda2b7b76751564219811839832cf72eae0031ad54853cb247d518e96c1fae6e",
+    "docs/agents/parallel-work-landing.md": "1fb0503477f8c30f06326dee31372e66d0a07f58b5a8678c685194a93dddbbe6",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work-queues.md": "81ea54d09382d9efd68af429e021a6ba0019527100fa69bb8570c3b3826f4fed",
-    "docs/agents/parallel-work-tasks.md": "bbb6ce338d8fb12c2d36633480dff9a5d013037b886f9419d8ffba83bffe397c",
-    "docs/agents/parallel-work.md": "d45e6b845d97d63df84412e3f084bba93a7ea8b1de5ab374db6f8f900a33a629",
-    "docs/agents/procedures.md": "01b236507a63e53a9419e8bfd9cd658f56f6020755a5c8f799ca8323b7cddf54",
+    "docs/agents/parallel-work-queues.md": "c1074cf225c877cc5414d5797fd6e4747d4ff66cfcd80f85d2eeceb5e04eb3b4",
+    "docs/agents/parallel-work-tasks.md": "f440a64747c2ecec3f39540ee43b38e6945ccc70f205d1f05c7cf4dadb5853c4",
+    "docs/agents/parallel-work.md": "a12bdc9fa160905a42a8b13ca903410fae6f9e81be97f4e338a27db5adf7c892",
+    "docs/agents/procedures.md": "a2830d58cede1c684a44ee05f30d6a2d3e49e0a2198d26529761cb48ab93df33",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
     "docs/agents/skills.md": "19188993940c915ad662a6a7d2d633d5fb177799ca51cb1e802d8ac0e5d22c74",
     "docs/agents/solution-profile.md": "a817895f48345e60103937226c2702bbbd07aeac08193e45f03d8a9d1e832015",
-    "docs/agents/task-context.md": "ef77c0b5f751e848cb7046cd9a19207eec608e60b1ec5a0028251398b54fb8d5",
+    "docs/agents/task-context.md": "6cd40c6a863b051b749200914f6af60018bcbc216093cd896c7f0f64c13db5ca",
     "docs/agents/work-usage-launch.md": "3225858b8b840322d2bb073f30659c376826eea3d1f772df8582fb37eef74465",
     "docs/agents/work-usage.md": "9a4c574e6cd2b0af3ddd1cb5a70560dc84c962c991d42567b7829b9a25cae3be",
-    "docs/backlog/closure.md": "621d7de170f1cf91b1fdbcbe5024f298a1c72f8fb754af8bae3a1c282d5a3ce1",
+    "docs/backlog/closure.md": "a1028b3559d5f60444571cf64c7a41b880a2d5f3bfd2ccc39325ee993c77b5f2",
     "docs/backlog/documentation.md": "fdcf09f3fa8fe177b01a2dae3039fa8176d0a03dd997bf50576b3f76e681dde5",
     "docs/backlog/estimates.md": "464a51ccad0db3958a2afa36caa2ffd79e780c49fe66cab01d1a7d0793411912",
     "docs/backlog/evaluations.md": "7540bf69b6b5d40dc09dc9ce82138218525733c5f602945bdaa58d5c3a743f37",
-    "docs/backlog/feature-plans.md": "1de8df9ba6d0e736aa7abd0ae59c41d6a81c631215824f0d80398294a8b6e1a0",
+    "docs/backlog/feature-plans.md": "d93b9c93239d699fcad6e51d59a8ccc4b0f78b0e4ba7500a0cedb9bdc2fc05f5",
     "docs/backlog/human-action.md": "b260512f54a80f0cda65e7b3ff9a45d3b8005de8653071d62b285bd57637c68a",
-    "docs/backlog/ledger-header.md": "fd567f899c50abc9980af3351d5f475db62df57c52299e2d2021dd08b7d48996",
-    "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
+    "docs/backlog/ledger-header.md": "e876991e9f7c4d87f99338094586a506dd6162b5935e85e4606663f3ef441104",
+    "docs/backlog/ordering.md": "954b8cd116de1809bf285c12de9483f8c560d202c20ac7bf3597ec52e68a867b",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
-    "docs/backlog/records-json.md": "087495426ed6cee4bb8c3577b70014c38c53bd8ae48656f534b1a63e1cee6ca4",
-    "docs/backlog/records.md": "7b89a65d554d5d9130fb7ee892925b253c8e8152e6e58cf8a9f67bae23cccd7c",
-    "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
-    "docs/backlog/step-fields.md": "b6e31d9eab0ca16969f18e0a0b2143a3abe94a9f0a7e0db06c43ff8660d826c0",
-    "docs/backlog/steps.md": "2932359c4ec6f3c6551576d7336c1d865f703d3b7ba8be5f3ef80b91a6be3ea6",
-    "tools/task-claims.mjs": "38e261747c07a61846dc2a215ad3355f2c4556bca08317cf999a75728580953e",
+    "docs/backlog/records-json.md": "06780ff765f43a3bf986966bdfdb6e351186ec842471471546601f335d4d90f9",
+    "docs/backlog/records.md": "cd540b2bbc89a4bb53dc16e4b9fb447e3fdc5f28279ea8856c5ce1d34324e8ef",
+    "docs/backlog/review.md": "e6727f19b5872dfe3278e6e948433cc15100d5f2f3e72e7c9d335455465c8759",
+    "docs/backlog/step-fields.md": "de5ef40446e83ae012fa164fc6df57c328cbe534ed88a205956852e80871cc3b",
+    "docs/backlog/steps.md": "45b404e334b5bb761914d9376d76bcaa3dff3408af5254c34369c8ea111969d2",
+    "tools/task-claims.mjs": "4bd49d69ec65ddc31cd24190045935868f797024476253da8c984a469c44a436",
     "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
-    "tools/work-items.mjs": "82a673609cf3fafa007268b611a08277d5799f3b213daf4a05d5747b87359181",
+    "tools/work-items.mjs": "34c7e301148fd1cf11f4edef81fb124683ac742fdcc118dc694c2bd8cdb7bee5",
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
-    "samples": 27,
-    "latestAt": "2026-12-11T22:34:46.705Z",
+    "samples": 29,
+    "latestAt": "2026-12-22T17:03:31.313Z",
     "operations": {
       "adoption": {
         "samples": 0,
@@ -76,25 +76,25 @@
         }
       },
       "reconciliation": {
-        "samples": 27,
+        "samples": 29,
         "durationMs": {
-          "observed": 27,
+          "observed": 29,
           "missing": 0,
-          "median": 263408
+          "median": 286950
         },
         "conflicts": {
-          "observed": 14,
-          "missing": 13,
+          "observed": 15,
+          "missing": 14,
           "median": 0
         },
         "unnecessaryPrompts": {
           "observed": 8,
-          "missing": 19,
+          "missing": 21,
           "median": 0
         },
         "repeatedContextLoads": {
           "observed": 8,
-          "missing": 19,
+          "missing": 21,
           "median": 0.5
         }
       }
@@ -104,7 +104,24 @@
     {
       "kind": "none",
       "disposition": "no-change",
-      "evidence": "Harness 14.8.1 reconcile (2026-12-16): the inputs changed only by template copies (records.md moved its JSON-record section to records-json.md, now an input); NERV keeps the template text unchanged, no rule of its own to add."
+      "evidence": "B-566-T01 (2026-12-23): AGENTS.md changed by one word on a project line, the description of check:fast (roadmap to queue: no roadmap check exists since the roadmap was archived, and check:fast runs check:queue). No rule added, removed or changed. Measurements read from the shared friction log."
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "AGENTS.md",
+      "evidence": "F-262-T01: Harness 14.9.1 to 14.13.0; copied tools and pages byte for byte, adapted files with the template diff, every project line kept. AGENTS.md: re-read a procedure after a compaction (F-161) and the sweep may remove a finished coding job's detached worktree (B-200); the optional guard's adapter also refuses an install in a shared primary checkout (B-218); backlog pages: evidence goes into the step's JSON (F-155), with a landing history (F-155-T06). No other requirement added or removed"
+    },
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "evidence": "Harness 14.9.1 reconcile (2026-12-21): the inputs changed only by template copies (tools/task-claims.mjs, tools/work-items.mjs, docs/agents/parallel-work-tasks.md: Harness B-201-T01, a claim never holds the AGENTS.md placeholder resource npm run new writes); NERV adds no rule of its own. tools/check-conventions.mjs and docs/agents/angular.md stay forked at base 14.8.1 until F-245-T01. Measurements rebuilt from the primary checkout's friction log."
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/parallel-work.md",
+      "evidence": "B-501-T03: Harness 14.13.0 to 14.14.0; tools and pages byte for byte, docs/archive/README.md and tools/check-pr-record.mjs with the template diff, project lines kept; check-conventions.mjs stays held (F-245-T01). AGENTS.md does not change. The sweep and the lander keep a worktree whose own log alone names a commit; a landing is written into its steps"
     }
   ]
 }

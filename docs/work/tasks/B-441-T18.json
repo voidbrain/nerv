@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "The lander reads review verdicts again just before it lands a queued PR",
   "goal": "The lander reads review verdicts again just before it lands a queued PR",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Note on #2023: a CHANGES verdict posted after a PR joined the landing queue is not read again before landing; the lander re-reads the PR's latest verdict comments at landing time and leaves out a PR whose newest verdict is CHANGES, saying so; failing test first"
+    "Note on #2023: a CHANGES verdict posted after a PR joined the landing queue is not read again before landing; the lander re-reads the PR's latest verdict comments at landing time and leaves out a PR whose newest verdict is CHANGES, saying so; failing test first",
+    "2026-12-21, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2122 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,20 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2122
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

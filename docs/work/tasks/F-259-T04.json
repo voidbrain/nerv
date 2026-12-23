@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "id": "F-259-T04",
+  "parent": "F-259",
+  "title": "Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6",
+  "goal": "Move the Opus default (short name opus, models.cloud.model fallback) to claude-opus-5-6",
+  "status": "closed",
+  "acceptance": [
+    "Owner decision F-259-T02 (2026-12-22). Tests first: the short name opus (CLOUD_MODEL_SHORT in src/model-setup.ts) and every models.cloud.model fallback (src/model-setup.ts, src/model.ts, src/model-catalogue.ts) give claude-opus-5-6; claude-opus-5-5 stays selectable by its full name, and a config that names a model keeps it.",
+    "Checked against platform.claude.com/docs/en/models/opus-5-6/migration-guide: nothing in NERV's cloud request (src/engine-provider.ts) is rejected by Opus 5.6. The price lookup treats claude-opus-5-6 without a snapshot as designed: no price shown, and the cloud limit refuses the call and names the model.",
+    "docs/guides/models-and-pilots.md and the comments follow the new default. The PR also writes the copy-paste page for F-259-T05 and sets its ownerLink. The owner's config.json and model-prices.json are never edited. Claude Sonnet 5.6 is out of scope.",
+    "Implemented 2026-12-22, tests first. DEFAULT_OPUS (src/cloud-models.ts) is claude-opus-5-6 and replaces the five hand-written defaults. Read against the migration guide the same day: NERV's cloud request sends model, max_tokens, output_config.effort, fallbacks \"default\", system and one user turn, none of which Opus 5.6 rejects; a test pins that list of settings. The 400 for missing data retention depends on the account and is untested (F-259-T05). Without a price snapshot the picker shows no price and the cloud limit refuses the call naming claude-opus-5-6 (tested).",
+    "Tests that expected claude-opus-5-5 as the default now expect claude-opus-5-6: the requirement changed with F-259-T02.",
+    "2026-12-23, closed (closing sweep): #2364, #2375 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [
+    "F-259-T02"
+  ],
+  "resources": [
+    "src/model-setup.ts",
+    "src/model.ts",
+    "src/model-catalogue.ts",
+    "test/model-setup.test.ts",
+    "test/model.test.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md",
+    "src/cloud-models.ts",
+    "test/model-cli-choice.test.ts",
+    "test/cloud-budget.test.ts",
+    "docs/acceptance/f259-t05-opus-5-6.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    },
+    {
+      "pr": 2375,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

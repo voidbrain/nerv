@@ -368,15 +368,11 @@ test(
         await page('Page.navigate', { url: origin + '/' });
         await until(`document.querySelector('.connect input[name=signin]')!==null`);
         await evaluate(typeCode('.connect input[name=signin]', '.connect form', await mint()));
-        await until(
-          `document.querySelector('.connect')===null&&document.querySelector('nerv-surface-renderer')!==null`,
-        );
+        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
         assert.match((await devices())[0].name, / · workspace app$/);
         assert.notEqual(await evaluate(kept), '', 'kept in the installed workspace');
         await page('Page.reload');
-        await until(
-          `document.querySelector('.connect')===null&&document.querySelector('nerv-surface-renderer')!==null`,
-        );
+        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
         await revokeAll();
         await page('Page.reload');
         await until(

@@ -180,10 +180,13 @@ describe('B-441-T09 the race: close and next both POST /api/queues/N/next on a c
       const started = Date.now();
       const first = await api.post();
       assert.ok(Date.now() - started < 2000, 'the request was not bounded');
-      assert.equal(first.status, 400);
-      assert.match(first.body.error ?? '', /still freezing.*retry/i);
+      // B-441-T16: a freeze still running is not an error: a non-error status with the note, nothing frozen.
+      assert.equal(first.status, 200);
+      assert.equal(first.body.error, undefined);
+      assert.match(first.body.note ?? '', /still freezing.*retry/i);
       const again = await api.post();
-      assert.match(again.body.error ?? '', /still freezing/i);
+      assert.equal(again.status, 200);
+      assert.match(again.body.note ?? '', /still freezing/i);
       assert.equal(reads, 1, 'the retry started a second freeze');
     } finally {
       await api.close();
@@ -238,5 +241,15 @@ describe('B-441-T09 the CLI when the freeze drops the connection or answers noth
     assert.notEqual(r.status, 0);
     assert.doesNotMatch(r.stderr, /SyntaxError|Unexpected end of JSON/);
     assert.match(r.stderr, /empty reply/);
+  });
+
+  // B-441-T16: the route's "still freezing" answer is a note, so the CLI prints it and exits 0.
+  it('a still-freezing note exits 0 with a clear line', async () => {
+    const note = 'Queue 1 is still freezing its next batch: retry in a minute (queue 1 next).';
+    const r = await cliAgainst((res) =>
+      res.setHeader('content-type', 'application/json').end(JSON.stringify({ frozen: false, batch: null, note })),
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
   });
 });

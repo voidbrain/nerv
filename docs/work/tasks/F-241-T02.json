@@ -4,10 +4,11 @@
   "parent": "F-241",
   "title": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
   "goal": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A tool or helper in tools/ posts each review as a PR comment with a fixed marker: the verdict APPROVE or CHANGES, the findings, the reviewed head commit and the reviewer kind (quick, design, security/design); a test covers the comment it writes and rejects a missing verdict or head",
-    "The coordinator's reviewer agents and NERV's own reviews both post through it"
+    "The coordinator's reviewer agents and NERV's own reviews both post through it",
+    "2026-12-21, closed (derived closing, F-034-T02): #1958 merged 2026-12-18 and #2154 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-241-T01"
@@ -30,13 +31,21 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1958,
       "note": "records PR"
+    },
+    {
+      "pr": 2154,
+      "note": "tools/post-review.mjs"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

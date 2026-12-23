@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-494-T01",
+  "parent": "B-494",
+  "title": "Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd",
+  "goal": "Failing test first, then fix: the slicer runs in the slice's temp folder, not the service's cwd",
+  "status": "closed",
+  "acceptance": [
+    "The slicer is spawned with cwd set to the slice's per-job temp folder, which is removed after the slice with its result.json; nothing lands in the service's cwd; failing test first (test/slicer.test.ts, sync and async).",
+    "2026-12-21, closed (derived closing, F-034-T02): #2212 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 2212,
+      "note": "failing test first, then fix"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ]
+}

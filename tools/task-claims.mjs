@@ -4,7 +4,17 @@ import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { settings, taskCatalog, resource, overlaps, TASK, waitsOn, recordText, notBeforeOf } from './work-items.mjs';
+import {
+  settings,
+  taskCatalog,
+  resource,
+  overlaps,
+  TASK,
+  waitsOn,
+  recordText,
+  notBeforeOf,
+  PLACEHOLDER_RESOURCE,
+} from './work-items.mjs';
 const REF = 'refs/heads/harness/claims-v1';
 const HASH = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 function git(root, args, input) {
@@ -74,8 +84,9 @@ export function transition(input, operation, request, now = Date.now()) {
     )
       throw Error('Invalid acquisition');
     request.resources.forEach(resource);
+    const held = (list) => list.filter((r) => r !== PLACEHOLDER_RESOURCE);
     for (const c of state.claims.filter((c) => c.state === 'active'))
-      if (c.task === request.task || c.resources.some((a) => request.resources.some((b) => overlaps(a, b))))
+      if (c.task === request.task || held(c.resources).some((a) => held(request.resources).some((b) => overlaps(a, b))))
         throw Error(
           c.expires <= now
             ? 'Expired ownership needs confirmed-stopped reconciliation'
@@ -102,16 +113,16 @@ export function transition(input, operation, request, now = Date.now()) {
   }
   if (!old || old.state !== 'active' || old.fence !== request.fence) throw Error('Stale or absent claim');
   if (operation === 'recover') {
+    if (!/^[a-zA-Z0-9_.-]{1,80}$/.test(request.owner ?? '')) throw Error('Name who recovers the claim: --owner');
     if (
-      old.expires > now ||
       !request.confirmedStopped ||
       typeof request.reason !== 'string' ||
       request.reason.trim().length < 12 ||
       request.reason.length > 500
     )
-      throw Error('Recovery requires expired ownership, confirmed stopped work and evidence');
+      throw Error('Recovery requires confirmed stopped work and evidence');
     old.state = 'released';
-    old.recovery = { reason: request.reason, at: now };
+    old.recovery = { reason: request.reason, by: request.owner, at: now };
     return { state, claim: old };
   }
   if (old.owner !== request.owner || old.leaseId !== request.leaseId) throw Error('Claim ownership mismatch');
@@ -213,7 +224,7 @@ export function parseClaimArgs(args) {
     renew: ['remote', 'task', 'owner', 'fence', 'lease', 'minutes'],
     verify: ['remote', 'task', 'owner', 'fence', 'lease'],
     release: ['remote', 'task', 'owner', 'fence', 'lease', 'confirmed-stopped'],
-    recover: ['remote', 'task', 'fence', 'confirmed-stopped', 'reason'],
+    recover: ['remote', 'task', 'owner', 'fence', 'confirmed-stopped', 'reason'],
   }[operation];
   const values = {};
   for (let i = 0; i < rest.length; i++) {

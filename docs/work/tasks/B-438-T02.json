@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-438-T02",
+  "parent": "B-438",
+  "title": "NERV keeps a queue job PR it could not name, and the PR poller retries the naming",
+  "goal": "A transient push error while NERV names a job's PR in its step's record never leaves the PR failing check:pr-record behind a log line",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: a naming push that fails at approval leaves the PR open and comes back unnamed after one try with no waits; the PR poller's asynchronous try names it (requirement changed in review of #2225: no in-line retries)",
+    "The unnamed PR is stored as 'not named' and wakes the PR poller to its 60 s interval; only network failures are tried again (not 401/403, a rejected push or NERV's own time limit), up to 5 tries; one inbox notice, on give-up only (F-249); a push that reached the remote but reported a failure is up to date on the next try, same commit",
+    "Evidence 2026-12-20: #2215 (B-487-T01) not named after one 'LibreSSL SSL_connect: SSL_ERROR_SYSCALL' push error (service-error.log); 14 of the 15 job PRs since B-467-T04 was installed were named by NERV",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2225 merged on green CI (run 50705558204)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2225 merged on green CI (run 50705558204). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2225,
+      "note": "fix"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

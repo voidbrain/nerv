@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "The forecast and the allowance consumers still read stale usage windows as current",
   "goal": "The forecast and the allowance consumers still read stale usage windows as current",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "src/forecast-plan.ts and the other allowance consumers (provider-allowance and what reads its windows) ignore a window the usage view marks stale (older than its window or past its reset) and say the reading is unknown, never planning or gating on its old percentage; failing test first across usageView and each consumer."
+    "src/forecast-plan.ts and the other allowance consumers (provider-allowance and what reads its windows) ignore a window the usage view marks stale (older than its window or past its reset) and say the reading is unknown, never planning or gating on its old percentage; failing test first across usageView and each consumer.",
+    "2026-12-20, closed (derived closing, F-034-T02): #2088 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,10 @@
     {
       "pr": 2088,
       "note": "implementation"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

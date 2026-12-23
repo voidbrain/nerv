@@ -66,6 +66,8 @@ describe('F-164-T93 /api/queues/controls', () => {
     const rows: QueueControlRow[] = [{ queue: 1, control: 'paused', since: AT.toISOString() }];
     Object.assign(store, {
       queueControls: () => rows,
+      // F-213-T06: the GET also lists each queue's claude-sdk spend, for the queue card's cap line.
+      queueSpend: () => [{ queue: 1, usd: 1.5 }],
       queueControl: async (queue: number | 'all', action: string) => {
         calls.push([queue, action]);
         return rows;
@@ -84,7 +86,7 @@ describe('F-164-T93 /api/queues/controls', () => {
       return { status: r.status, json: (await r.json()) as unknown };
     };
     try {
-      assert.deepEqual((await call('GET')).json, { controls: rows });
+      assert.deepEqual((await call('GET')).json, { controls: rows, spend: [{ queue: 1, usd: 1.5 }] });
       assert.deepEqual((await call('POST', { queue: 2, action: 'stop' })).json, { controls: rows });
       assert.equal((await call('POST', { queue: 'all', action: 'pause' })).status, 200);
       for (const bad of [

@@ -9,7 +9,8 @@
     "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1): the Workshop page makes the panel fill the window and its steps view grow and scroll inside, through CSS on the panel's direct children; bx-card wraps them in an inner body, so the swap waits on 🧱 bricks:F-006-T19 (bx-card fill)",
     "Every nerv-panel becomes bx-card; [panel-meta] becomes [bx-card-meta]; the workspace tokens are mapped onto the bx-card tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts is removed with no dead code; the browser tests and axe pass; the Workshop page keeps its full-height layout",
-    "Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". The step waits for the owner's side-by-side check: the agent prepares before and after screenshots of the workspace panel at 1440 px in Simple and in Eva; the owner accepts the difference or asks for token mapping"
+    "Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". The step waits for the owner's side-by-side check: the agent prepares before and after screenshots of the workspace panel at 1440 px in Simple and in Eva; the owner accepts the difference or asks for token mapping",
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-006-T19 (bx-card fill) met: closed, shipped in Bricks v0.22.0; NERV pins ^0.38.0. The owner's side-by-side check above still stands"
   ],
   "dependsOn": [
     "bricks:F-006-T19"
@@ -62,6 +63,10 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 2283,
+      "note": "externalMet from the 2026-12-21 gap review"
     }
   ],
   "relates": [
@@ -75,5 +80,8 @@
       "kind": "distinct",
       "why": "split from F-130-T20 too: the combobox swap, a different component and Bricks wait"
     }
+  ],
+  "externalMet": [
+    "bricks:F-006-T19"
   ]
 }

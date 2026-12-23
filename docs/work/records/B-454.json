@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-454",
-  "kind": "bug",
-  "title": "Aoba spams stall notices: one message per new stall every 5 minutes, moving-again lines repeat, idle queues flap",
-  "priority": "P1",
-  "opened": "2026-12-18",
-  "reviewed": "2026-12-18"
-}

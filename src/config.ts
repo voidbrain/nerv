@@ -1,4 +1,5 @@
 import { keyIdentity } from './kaji.ts';
+import { validateNotices, type NoticeSetting } from './notice-levels.ts';
 import { validateWatch, type WatchConfig } from './watch.ts';
 import { validatePilots, type Pilot } from './pilots.ts';
 import { OFFER_NAME, validateTools, type ToolsConfig } from './mcp.ts';
@@ -16,8 +17,9 @@ import {
   writeSync,
   linkSync,
 } from 'node:fs';
+import type { ApiCreditGrant } from './usage-allowance.ts';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
@@ -55,6 +57,8 @@ export interface Config {
   models: Models;
   telegram?: { chatId: number };
   brief?: { at: string };
+  /** F-249-T02: the lowest level of notice sent to the phone and Telegram at once (default `important`). */
+  notices?: { telegramLevel: NoticeSetting };
   instrumentality?: { at: string } | { when: 'idle' };
   base: Base;
   /** B-134: the VAPID subject Web Push sends (default: the project URL). */
@@ -98,6 +102,8 @@ export interface Config {
   quickCommands?: QuickCommand[];
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
+  /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
+  queueWaitingChecksLimit?: number;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -168,6 +174,10 @@ export function ownerLanguage(home?: string): 'it' | 'en' {
 // B-177: readConfig runs several times a second (the nervous scheduler tick); each new Intl.DateTimeFormat holds ICU
 // memory outside the V8 heap, so a timezone is checked once per process.
 const checkedTimeZones = new Set<string>();
+/** B-556: a coding repository's folder is an absolute path of the base's own platform. */
+export const isRepoPath = (path: string, platform: NodeJS.Platform = process.platform): boolean =>
+  (platform === 'win32' ? win32 : posix).isAbsolute(path);
+
 export function readConfig(home: string): Config {
   const path = join(home, 'config.json');
   const value: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
@@ -177,7 +187,7 @@ export function readConfig(home: string): Config {
     port: Number(setting('PORT') ?? raw.port),
     language: raw.language,
     timeZone: raw.timeZone,
-    models: validateModels((raw as Record<string, unknown>).models),
+    models: validateModels((raw as Record<string, unknown>).models, true),
     base: 'base' in raw ? validateBase((raw as Record<string, unknown>).base) : defaultBase,
   };
   if ('nativePort' in raw) {
@@ -200,6 +210,12 @@ export function readConfig(home: string): Config {
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000)
       throw new Error('The open PR limit is a whole number from 1 to 1000.');
     config.queueOpenPrLimit = limit;
+  }
+  if ('queueWaitingChecksLimit' in raw) {
+    const limit = (raw as Record<string, unknown>).queueWaitingChecksLimit;
+    if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > 1000)
+      throw new Error('The waiting checks limit is a whole number from 0 (off) to 1000.');
+    config.queueWaitingChecksLimit = limit;
   }
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
@@ -289,7 +305,7 @@ export function readConfig(home: string): Config {
       typeof (r as Record<string, unknown>).id === 'string' &&
       /^[a-z0-9][a-z0-9-]{0,39}$/.test((r as Record<string, string>).id) &&
       typeof (r as Record<string, unknown>).localPath === 'string' &&
-      (r as Record<string, string>).localPath.startsWith('/') &&
+      isRepoPath((r as Record<string, string>).localPath) &&
       typeof (r as Record<string, unknown>).defaultBranch === 'string' &&
       /^[A-Za-z0-9._/-]{1,100}$/.test((r as Record<string, string>).defaultBranch);
     if (!Array.isArray(list) || !list.every(ok) || new Set(list.map((r) => r.id)).size !== list.length)
@@ -323,6 +339,7 @@ export function readConfig(home: string): Config {
       throw new Error('Invalid brief: {"at": "HH:MM"} in your time zone.');
     config.brief = { at: b.at };
   }
+  if ('notices' in raw) config.notices = validateNotices(raw.notices);
   if ('backup' in raw) config.backup = validateBackup((raw as Record<string, unknown>).backup, home);
   if ('prints' in raw) config.prints = validatePrintsConfig((raw as Record<string, unknown>).prints);
   if ('tools' in raw) {
@@ -544,9 +561,37 @@ export function readModelKey(home: string): string | undefined {
 export interface ApiCreditCaps {
   jobUsd: number;
   dayUsd: number;
+  grants?: ApiCreditGrant[];
+}
+
+const GRANT_KEYS = new Set(['name', 'usd', 'expires', 'usedUsd', 'asOf']);
+function validGrant(g: unknown): g is ApiCreditGrant {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return false;
+  const v = g as Record<string, unknown>;
+  const money = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= 100000;
+  return (
+    Object.keys(v).every((k) => GRANT_KEYS.has(k)) &&
+    typeof v.name === 'string' &&
+    v.name.length > 0 &&
+    v.name.length <= 80 &&
+    money(v.usd) &&
+    (v.usd as number) > 0 &&
+    typeof v.expires === 'string' &&
+    /^\d{4}-\d\d-\d\d$/.test(v.expires) &&
+    Number.isFinite(Date.parse(v.expires)) &&
+    (v.usedUsd === undefined || (money(v.usedUsd) && (v.usedUsd as number) <= (v.usd as number))) &&
+    (v.asOf === undefined || (typeof v.asOf === 'string' && Number.isFinite(Date.parse(v.asOf))))
+  );
 }
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
+
+/**
+ * B-582 (owner 2026-12-23): one limit per job for every claude job, the API-credit job cap; on a subscription it is the
+ * list price of what the job used, not money paid. 3 dollars when none is set: past jobs used up to about 2 (an
+ * API-credit job then keeps DEFAULT_API_CREDIT_CAPS).
+ */
+export const claudeJobLimitUsd = (caps: ApiCreditCaps | undefined): number => caps?.jobUsd ?? 3;
 
 /** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
 export function validateApiCredit(value: unknown): ApiCreditCaps {
@@ -556,15 +601,20 @@ export function validateApiCredit(value: unknown): ApiCreditCaps {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => k !== 'jobUsd' && k !== 'dayUsd') ||
+    Object.keys(v).some((k) => k !== 'jobUsd' && k !== 'dayUsd' && k !== 'grants') ||
     !usd(v.jobUsd) ||
     !usd(v.dayUsd) ||
-    (v.jobUsd as number) > (v.dayUsd as number)
+    (v.jobUsd as number) > (v.dayUsd as number) ||
+    (v.grants !== undefined && (!Array.isArray(v.grants) || v.grants.length > 20 || !v.grants.every(validGrant)))
   )
     throw new Error(
-      'Invalid apiCredit: {"jobUsd": dollars per job, "dayUsd": dollars per day}, each above 0 and at most 100, jobUsd not above dayUsd.',
+      'Invalid apiCredit: {"jobUsd": dollars per job, "dayUsd": dollars per day}, each above 0 and at most 100, jobUsd not above dayUsd; optional "grants": [{"name", "usd", "expires": "YYYY-MM-DD", "usedUsd", "asOf"}].',
     );
-  return { jobUsd: v.jobUsd as number, dayUsd: v.dayUsd as number };
+  return {
+    jobUsd: v.jobUsd as number,
+    dayUsd: v.dayUsd as number,
+    ...(v.grants ? { grants: v.grants as ApiCreditGrant[] } : {}),
+  };
 }
 
 /** Private per-seat API key file under `seat-keys/` (F-025-T02). */
@@ -629,6 +679,8 @@ export function readTelegramToken(home: string): string | undefined {
 const CONFIG_LOCK_WAIT_MS = 3_000;
 /** A lock older than this was left by a process that stopped mid-save, even if its process id is in use again. */
 const CONFIG_LOCK_STALE_MS = 30_000;
+/** B-557: what Windows answers to an open of the lock while its holder is deleting it. */
+const LOCK_DELETING = new Set(['EPERM', 'EACCES', 'EBUSY']);
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 function processAlive(pid: number): boolean {
   try {
@@ -639,24 +691,37 @@ function processAlive(pid: number): boolean {
   }
 }
 /**
- * B-422-T01 review: a lock whose process is gone, or older than any save, is moved aside under a name of its own
- * before it is removed, so two waiters never both break it; true when the caller should try to take the lock again.
+ * B-557-T02: Windows refuses to delete a file another process has open for a moment: try again a few times. Never an
+ * error, as the save it follows is already written or has its own error; a lock that stays is taken over once stale.
  */
-function breakStaleLock(lock: string): boolean {
+function removeLock(path: string): void {
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    try {
+      return rmSync(path, { force: true });
+    } catch {
+      pause(20);
+    }
+  }
+}
+/**
+ * B-422-T01 review: a lock whose process is gone, or older than any save, is moved aside under a name of its own
+ * before it is removed, so two waiters never both break it. The caller tries to take the lock again either way.
+ */
+function breakStaleLock(lock: string): void {
   let seen: ReturnType<typeof statSync>, pid: number;
   try {
     seen = statSync(lock);
     pid = Number(readFileSync(lock, 'utf8'));
   } catch {
-    return true; // released meanwhile
+    return; // released meanwhile
   }
   const dead = Number.isInteger(pid) && pid > 0 && !processAlive(pid);
-  if (!dead && Date.now() - seen.mtimeMs <= CONFIG_LOCK_STALE_MS) return false;
+  if (!dead && Date.now() - seen.mtimeMs <= CONFIG_LOCK_STALE_MS) return;
   const aside = `${lock}.stale-${randomBytes(6).toString('hex')}`;
   try {
     renameSync(lock, aside);
   } catch {
-    return true; // another waiter moved it first
+    return; // another waiter moved it first, or Windows refused the move
   }
   // Between the check and the move another waiter may have broken it and taken a lock of its own: put that one back.
   if (statSync(aside).ino !== seen.ino)
@@ -665,8 +730,7 @@ function breakStaleLock(lock: string): boolean {
     } catch {
       // a third process holds the lock now
     }
-  rmSync(aside, { force: true });
-  return true;
+  removeLock(aside);
 }
 /** Windows refuses a rename over a file another process has open for a moment: try again a few times. */
 function renameOver(from: string, to: string): void {
@@ -683,7 +747,8 @@ function renameOver(from: string, to: string): void {
 /**
  * B-422-T01: runs `fn` holding config.json.lock (its holder's process id inside), so no two NERV processes (the
  * service, its child processes, a CLI command, a root migration) change config.json at once. A lock left by a process
- * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}.
+ * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}. On Windows a lock being
+ * deleted is waited for the same way (B-557), then its own error is thrown.
  */
 export function withConfigLock<T>(home: string, fn: () => T): T {
   const lock = join(home, 'config.json.lock');
@@ -692,9 +757,12 @@ export function withConfigLock<T>(home: string, fn: () => T): T {
     try {
       fd = openSync(lock, 'wx', 0o600);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (breakStaleLock(lock)) continue;
-      if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
+      const { code } = e as NodeJS.ErrnoException;
+      const deleting = process.platform === 'win32' && LOCK_DELETING.has(code ?? '');
+      if (code !== 'EEXIST' && !deleting) throw e;
+      if (!deleting) breakStaleLock(lock);
+      if (Date.now() > until)
+        throw deleting ? e : new Error('config.json is being saved by another NERV process: try again.');
       pause(10);
       continue;
     }
@@ -708,7 +776,7 @@ export function withConfigLock<T>(home: string, fn: () => T): T {
   try {
     return fn();
   } finally {
-    rmSync(lock, { force: true });
+    removeLock(lock);
   }
 }
 /**
@@ -939,6 +1007,12 @@ export function setLanguage(home: string, value: unknown): { previous: LanguageC
   updateConfig(home, (current) => ({ ...current, language }));
   readConfig(home);
   return { previous, now: language };
+}
+/** F-249-T02: persists the lowest level of notice sent at once, keeping every other field. */
+export function setNoticeLevel(home: string, telegramLevel: NoticeSetting): void {
+  const notices = validateNotices({ telegramLevel });
+  updateConfig(home, (current) => ({ ...current, notices }));
+  readConfig(home);
 }
 export function initialize(home: string, base?: Base, fresh = false): void {
   if (fresh && existsSync(home) && readdirSync(home).length)

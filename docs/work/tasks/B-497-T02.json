@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-497-T02",
+  "parent": "B-497",
+  "title": "Failing test first: after a clarification fleet.print keeps a multi-part request as one plate",
+  "goal": "Failing test first: after a clarification fleet.print keeps a multi-part request as one plate",
+  "status": "planned",
+  "acceptance": [
+    "After fleet.print asks back about a multi-part request and the owner answers, the next fleet.print slices ONE plate with every part: deterministically in NERV (fleet.print takes the owner's answer with the original phrase, the coordinator proposing it the way B-483 routes print reads; a second fleet.print in the same turn after the plate sliced is refused with 'propose printer.start for its lanPrint'), prompt wording only if that cannot be done; failing test first: an Italian two-part request with a clarification yields one sliced plate with both parts."
+  ],
+  "dependsOn": [
+    "B-497-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

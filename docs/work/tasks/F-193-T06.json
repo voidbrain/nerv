@@ -7,10 +7,13 @@
   "status": "planned",
   "acceptance": [
     "owner_decision_required, review_budget_exhausted, uncertain_effect and interrupted_during_mutation each reach the owner once as a card with the piece, its last diff or output and the reviewer's notes; the owner resumes the piece, cancels it or cancels the run",
-    "Tests failing first; Italian and English"
+    "Tests failing first; Italian and English",
+    "2026-12-22: built on #2368's branch after #2367 has landed with F-193-T04 and F-193-T13, and before F-193-T05; #2368 stays a draft until then. Resume continues the run through the service's runner, and resuming a piece blocked as uncertain_effect first clears its items' uncertain mark in the runner's lock manager, so it does not block again with a second card (tests failing first).",
+    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move."
   ],
   "dependsOn": [
-    "F-193-T03"
+    "F-193-T03",
+    "F-193-T13"
   ],
   "resources": [
     "AGENTS.md"
@@ -43,6 +46,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2388,
+      "note": "recorded"
     }
   ],
   "areas": [

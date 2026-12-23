@@ -36,6 +36,28 @@ export function blueprintPrintReady(tools: ToolsConfig | undefined): boolean {
   );
 }
 
+/** B-483: the outside reads fleet.print makes itself (F-121-T05), the planner's to skip for a print request. */
+const PRINT_READS = new Set(NEEDED.map(([server, tool]) => `${server}.${tool}`).concat('fpvbuddy.list_drones'));
+/** B-483 review: "stampa la lista dei droni", "print the parts list": the display sense of the verb, not a part. */
+const LISTING = /(?:^|\s)(?:list[ae]?|lists|elenc[oh]i?|inventari[oa]|inventory|droni|drones?)(?=\s|$)/iu;
+
+/**
+ * B-483: the planner proposing one of the print path's outside reads for an owner request that reads as a print phrase
+ * gets fleet.print with the request's own words instead: the first read's result would taint the sortie and refuse the
+ * second. Every time, so the raw read never reaches the gate in a print request (a repeat is the already-ran fleet.print).
+ * Nothing here takes text from a tool result or from the planner, and fleet.print still passes the gate.
+ */
+export function printRequestRoute(
+  request: string,
+  tool: string,
+  ready: () => boolean,
+): { tool: string; args: Record<string, unknown> } | undefined {
+  if (!PRINT_READS.has(tool) || request.length > 500) return;
+  const parsed = parsePrintPartPhrase(request);
+  if (!parsed || LISTING.test(parsed.part ?? parsed.words ?? '')) return;
+  return ready() ? { tool: 'fleet.print', args: { phrase: request } } : undefined;
+}
+
 /** One granted read: the structured answer, or the parsed text; a tool error or no answer throws. */
 export type GrantedRead = (server: string, tool: string, args: Record<string, unknown>) => Promise<unknown>;
 
@@ -96,12 +118,17 @@ const SIDES: Record<string, 'left' | 'right'> = {
 };
 /**
  * F-121-T06: the owner's words for a part whose Blueprints name differs ("feet / arm / piedino / braccetto, all the
- * same": the AOS 5 foot; "pinna": the GPS buzzer fin, owner 2026-12-19). Tried only when the words and the aliases
+ * same": the AOS 5 foot; "pinna": the GPS buzzer fin, owner 2026-12-19; "retro", "culo", "antenne": the back bumper,
+ * owner 2026-12-20). Tried only when the words and the aliases
  * Blueprints lists match no printed part. B-457-T01: it goes once Blueprints serves the aliases (blueprints:F-025-T01).
  */
 const ALIASES: Record<string, string> = {
   pinna: 'fin',
   pinne: 'fin',
+  // B-497: the owner's words for the O4 antennas back bumper (owner 2026-12-20); it holds no GPS, the fin does.
+  retro: 'back',
+  culo: 'back',
+  antenne: 'back',
   feet: 'foot',
   piede: 'foot',
   piedi: 'foot',
@@ -298,7 +325,9 @@ async function preparePlate(
     }
     const first = plate[0]!.part;
     const material = first.material ?? 'material not set';
-    const colour = drone.colour ? `, ${drone.colour}` : '';
+    // B-497-T05: outside data: a colour that is no text is no colour.
+    const wanted = typeof drone.colour === 'string' ? drone.colour : '';
+    const colour = wanted ? `, ${wanted}` : '';
     // F-121-T07: only PLA goes through the AMS; TPU and the rest print from the external spool.
     const externalSpool = !/^\s*pla\b/i.test(material);
     const settings = `profile ${first.printProfile} (${material}${colour}, ${externalSpool ? 'external spool' : 'AMS'}, temperatures from the profile)`;
@@ -319,8 +348,10 @@ async function preparePlate(
             ? { others: plate.slice(1).map((p, i) => ({ ...identity(files[i + 1]!), copies: p.copies })) }
             : {}),
         },
-        material: `${material}${colour}`,
+        material,
+        ...(wanted ? { colour: wanted } : {}),
         externalSpool,
+        label: { parts: what, drone: who },
       },
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };

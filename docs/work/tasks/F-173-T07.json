@@ -8,10 +8,12 @@
   "acceptance": [
     "tools/merge-when-green.mjs asks the service (an RPC or local endpoint) to watch its PRs and waits on their thread events; with the service down it falls back to its own poll and says so",
     "Found 2026-12-15 while implementing F-173-T03 (Queue CA): the threads exist, the lander still polls",
-    "Tests committed failing first"
+    "Tests committed failing first",
+    "Owner 2026-12-21 in chat (option a): the service-event wait goes in the Harness template for every project, as an optional setting (🧰 Harness:F-160, landing.waitService); this step then turns it on for NERV through the harness reconcile and wires the service endpoint it needs, not a NERV-only fork of merge-when-green.mjs"
   ],
   "dependsOn": [
-    "F-173-T03"
+    "F-173-T03",
+    "project-harness:F-160-T01"
   ],
   "resources": [
     "tools/merge-when-green.mjs",
@@ -41,7 +43,16 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2264,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2267,
+      "note": "owner answer recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

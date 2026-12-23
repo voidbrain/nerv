@@ -4,18 +4,17 @@
   "parent": "F-163",
   "title": "PWA base fallback and base switcher",
   "goal": "The phone keeps working when its base is off",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner request 2026-12-02.",
-    "The installed PWA knows the known bases (the Kaji registry order), tries the configured base first and falls back to the first reachable base when its base is off, saying which base it is on",
-    "The base switcher lists the known bases and switches explicitly; the owner's choice is remembered per device",
-    "Pairing across bases is kept safe: the phone may only see what the target base's pairing already allows",
-    "A committed failing browser test first (two invented bases, one off); no real model runs",
-    "2026-12-06: built to docs/decisions/base-addresses.md (F-163-T05) once the owner answers F-163-T06; also say whether each base is installed as its own app, and that the fallback screen comes from the cached shell and base list"
+    "Built to docs/decisions/base-addresses.md, accepted 2026-12-21 (F-163-T06): each base announces its https dashboard origin in its signed Kaji heartbeat, validated on receipt; GET /api/bases gains the optional dashboard field; the phone caches the last list it read; an unauthenticated GET /api/alive (base id only, CORS limited to known base origins, no credentials) checks a base is up",
+    "When the phone's base is off, the installed PWA offers the switch, never switches by itself: from the cached shell and the cached base list it says which base is off and which known base is up (for example \"NERV-01 is off, NERV-02 is up\") with a button that navigates to that base's own origin and pairing (owner, 2026-12-21)",
+    "The base switcher lists the known bases and switches only on the owner's tap; the owner's choice (the base id only) is remembered per device; no token, session or pairing ticket goes to another base",
+    "Says that each base the owner wants as an app is installed from its own origin, and that another origin may open in an in-app browser",
+    "A committed failing test first, across sender, receiver and /api/bases, and a browser test with two invented bases, one off (the offer appears, nothing switches until the tap); no real model runs",
+    "2026-12-23, closed (closing sweep): #1451, #2229, #2247 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
-  "dependsOn": [
-    "F-163-T06"
-  ],
+  "dependsOn": [],
   "resources": [
     "src/**",
     "web/src/**",
@@ -30,6 +29,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -42,10 +50,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed; the Kaji registry and the dashboard shell are read for the plan. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed; the Kaji registry and the dashboard shell are read for the plan. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-21: scope set by the owner's answers (offer only, never an automatic switch); estimate kept. Target 2026-12-22.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -57,6 +65,18 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2229,
+      "note": "offer-only scope"
+    },
+    {
+      "pr": 2247,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ]
 }

@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "parent": "B-517",
+  "id": "B-517-T01",
+  "title": "Strip a leading UTF-8 BOM before parsing slicer JSON files",
+  "goal": "Strip a leading UTF-8 BOM before parsing slicer JSON files",
+  "status": "implemented",
+  "category": "code",
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/slicer.ts",
+    "test/**",
+    "docs/work/records/B-517.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Invented neutral profile JSON in the test, written with a BOM; no real profiles, paths or owner data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "local-core"
+  ],
+  "acceptance": [
+    "Owner 2026-12-21: sortie S-D7C9 (\"stampa il GPS buzzer fin e il back bumper di Smoke\") completed its actions but printed nothing. NERV-02 refused to slice because C:\\\\Users\\\\il_bire\\\\.nerv\\\\slicer-profiles.json is 'not readable as JSON (unexpected BOM character)'. The fin (gps_buzzer_fin.3mf, Generic TPU) and back bumper (o4_antennas_back_bumper.3mf) were ready but unsliced.",
+    "Cause: src/slicer.ts parses slicer JSON with JSON.parse(readFileSync(path,'utf8')) and no BOM handling, at readSlicerProfiles (~:103) and at the machine/process profile reads (~:238, ~:281). A UTF-8 BOM (\\\\uFEFF), common on Windows-authored files like Bambu Studio's own presets, makes JSON.parse throw.",
+    "Failing test first (committed before the fix, must fail without it): a slicer-profiles.json written WITH a leading BOM makes readSlicerProfiles throw today; after the fix it parses to the same profiles as the BOM-less file. Add the same coverage for a machine/process profile file written with a BOM (the Bambu Studio presets at :238/:281).",
+    "Fix: strip a single leading \\\\uFEFF before JSON.parse at every slicer JSON read site (a small shared helper, e.g. readJsonFile(path)). No behaviour change for BOM-less files; the error message for genuinely invalid JSON is unchanged.",
+    "Owner step, separate (NERV-02 is the owner's Windows print machine): once this ships and NERV-02 is updated, re-run the print of Smoke's GPS buzzer fin and back bumper. As an immediate workaround before the fix ships, re-save C:\\\\Users\\\\il_bire\\\\.nerv\\\\slicer-profiles.json without a BOM.",
+    "2026-12-21, implemented by #2322 (merged): readJsonFile strips one leading UTF-8 BOM at every slicer JSON read; failing-first tests (reverting only src/slicer.ts fails exactly the new B-517 tests). Review: design-reviewer (fresh context) on #2322, verdict CHANGES only because CI was red from the pruned Bricks pin (B-518); code judged sound and unchanged after main was merged in, then all checks passed. Open: the owner's reprint of Smoke's GPS buzzer fin and back bumper on NERV-02 once it runs the fix.",
+    "2026-12-22 (sweep #2391), kept implemented: missing: the owner's reprint of the two Smoke parts on NERV-02 once it runs #2322."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "One loader + two sibling read sites, a BOM-strip helper and fixture tests. Estimated 2026-12-21 at agent speed, not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "prs": [
+    {
+      "pr": 2320,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2322,
+      "note": "fix: strip a UTF-8 BOM before parsing slicer JSON"
+    },
+    {
+      "pr": 2342,
+      "note": "recorded"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ]
+}

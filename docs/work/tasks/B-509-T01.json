@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-509-T01",
+  "parent": "B-509",
+  "title": "Merge trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stays false and the full suite never runs on a train",
+  "goal": "Merge trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stays false and the full suite never runs on a train",
+  "status": "closed",
+  "acceptance": [
+    "A failing workflow test first (or a check over .github/workflows): a pull_request run on a train/* branch sets NERV_FULL_CHECKS true and runs the full suite; job PRs still run quick CI.",
+    "2026-12-22, implemented: #2332 merged in train #2356 (2026-12-22 01:32 UTC). The next train, CI run 50951403943 (train/2292-2358-2350-2331-2330), ran every job, full-suite included.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2282 merged 2026-12-21 and #2332 merged 2026-12-22, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2282,
+      "note": "recorded in the closing sweep"
+    },
+    {
+      "pr": 2332,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

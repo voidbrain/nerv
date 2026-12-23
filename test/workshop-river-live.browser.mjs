@@ -4,7 +4,7 @@
 // 2026-12-17): Finished only once its PRs merged, so while the lander holds its PR it says "Steps finished". Queue B's
 // agent runs outside NERV's runner and said so with `nerv queue 2 start STEP --runner claude`: its head names claude
 // (not the opencode-local + Queue set for it) and its step runs now. A lander holding PRs (merge-when-green's lock)
-// lands in the Landing zone before any train branch exists. Italian and English; axe clean. In Chrome (run
+// shows on the landing board before any train branch exists. Italian and English; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,17 +17,17 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander', started: 'started ' },
+  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'Invented step 3 now ~', lander: 'Lander' },
   it: {
     finished: 'Passi finiti',
     head: 'Q-02 claude',
-    now: 'in corso ora',
+    now: 'Invented step 3 ora ~',
     lander: 'Lander',
-    started: 'partito alle ',
   },
 };
 const id = (n) => `F-001-T0${n}`;
@@ -137,13 +137,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`${text(river)}.includes(${JSON.stringify(w.head)})`, 10000);
+          await stackAll({ evaluate, until });
           const all = await evaluate(text(river));
           // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): fold every queue to read the batches'
           // lines (its stacked card said it runs now).
           await evaluate(
             `(() => { const all = document.querySelector('[data-testid="rv-stack-all"]'); if (all?.getAttribute('aria-pressed') === 'true') all.click(); })()`,
           );
-          await until(`!document.querySelector('${river} .bx-bb-stack-toggle')`, 5000);
+          await until(`!document.querySelector('${river} .bx-bb-stack')`, 5000);
           // The Run block still shows what + Queue set; the queue heads name who ran.
           const heads = await evaluate(
             `[...document.querySelectorAll('${river} .bx-rv-head')].map((h) => h.textContent).join(' | ')`,
@@ -151,11 +152,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(heads.includes('claude') && !heads.includes('opencode-local'), heads);
           const folded = await evaluate(text(river));
           assert.ok(folded.includes(w.finished), folded);
-          assert.ok(all.includes(w.now), 'the reported step runs now');
-          const landing = await evaluate(text(`${river} [data-zone="landing"]`));
+          assert.ok(all.includes(w.now), all);
+          const landing = await evaluate(text(`${river} [data-testid="rv-board"]`));
           assert.ok(landing.includes(w.lander), landing);
-          // F-181-T42: the start follows the train's name in its head (🧱 Bricks F-033-T27), no longer inside the name.
-          assert.ok(landing.includes(w.started), landing);
           assert.ok(landing.includes('#7') && landing.includes('#8'), landing);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(

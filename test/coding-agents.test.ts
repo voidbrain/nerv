@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
+import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
+
+const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -53,10 +56,13 @@ describe('F-090-T06 coding agent adapters', () => {
       '-p',
       'do X',
       '--output-format',
-      'json',
+      // F-216-T02: the messages as they come, for the job panel (the command line asks for --verbose with it).
+      'stream-json',
+      '--verbose',
       '--permission-mode',
       'acceptEdits',
       '--setting-sources=',
+      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--append-system-prompt',
@@ -67,7 +73,8 @@ describe('F-090-T06 coding agent adapters', () => {
       'opus',
     ]);
     const codex = buildAgentCommand('codex', { prompt: 'do X', worktree: '/w' });
-    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', 'do X']);
+    const closed = ['-c', 'sandbox_workspace_write.network_access=false'];
+    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', ...closed, 'do X']);
     const opencode = buildAgentCommand('opencode', { prompt: 'do X', worktree: '/w', model: 'qwen3-coder:30b' });
     assert.deepEqual(opencode.args, ['run', '--model', 'ollama/qwen3-coder:30b', 'do X']);
     for (const c of [claude, codex, opencode])
@@ -133,6 +140,107 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  // B-561-T01 (owner 2026-12-22): only Explore, the search helper, starts in a claude job. An allow-list: every other
+  // type, a new or unknown one too, is refused, and so is Workflow, which starts helpers of its own.
+  it(
+    'B-561: the claude CLI hook lets a job start Explore and no other helper',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-helper-hook-wt-'));
+      dirs.push(wt);
+      const { args } = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(args[args.indexOf('--settings') + 1]!);
+      const decide = (tool_name: string, tool_input: unknown) => {
+        const entry = settings.hooks.PreToolUse.find((m: { matcher: string }) =>
+          m.matcher.split('|').includes(tool_name),
+        );
+        assert.ok(entry, `a hook for ${tool_name}`);
+        assert.equal(entry.hooks[0].onFailure, 'block');
+        return JSON.parse(
+          execFileSync('sh', ['-c', entry.hooks[0].command], {
+            input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: wt }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput;
+      };
+      assert.equal(decide('Agent', { subagent_type: 'Explore', prompt: 'find x' }).permissionDecision, 'allow');
+      for (const type of [
+        'general-purpose',
+        'Plan',
+        'design-reviewer',
+        'some-plugin:helper',
+        'explore',
+        'a-new-type',
+        '',
+        undefined,
+        ['Explore'],
+      ]) {
+        const said = decide('Agent', { subagent_type: type, prompt: 'find x' });
+        assert.equal(said.permissionDecision, 'deny', String(type));
+        assert.match(said.permissionDecisionReason, /only the Explore helper/);
+      }
+      // The tool's name before Claude Code 2.1.63.
+      assert.equal(decide('Task', { subagent_type: 'general-purpose' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { script: 'x' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Some built-in skills (code-review, review) run in a helper of their own, with no Agent call, and the call does not
+      // say which: every skill is refused, in words of its own.
+      const skill = decide('Skill', { skill: 'code-review' });
+      assert.equal(skill.permissionDecision, 'deny');
+      assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
+      assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Explore runs on the model it is given, and the ledger files its cost under the job's own: it may name none.
+      const priced = decide('Agent', { subagent_type: 'Explore', prompt: 'find x', model: 'opus' });
+      assert.equal(priced.permissionDecision, 'deny');
+      assert.match(priced.permissionDecisionReason, /without a model/);
+      // A prompt for later is no use to a job, and would be one more way to start something.
+      for (const tool of ['CronCreate', 'ScheduleWakeup']) {
+        const later = decide(tool, { cron: '* * * * *', delaySeconds: 60, prompt: '/code-review' });
+        assert.equal(later.permissionDecision, 'deny', tool);
+        assert.match(later.permissionDecisionReason, /schedules nothing/);
+      }
+    },
+  );
+
+  // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
+  // hook to see (claude 2.1.355, a fake API).
+  it('B-561: a claude job runs no slash command', () => {
+    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
+    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
+  });
+
+  it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
+    const out = parseAgentOutput(
+      'claude',
+      JSON.stringify({
+        result: 'ok',
+        usage: { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 },
+        modelUsage: {
+          'model-a': { inputTokens: 10, outputTokens: 3, cacheReadInputTokens: 40, cacheCreationInputTokens: 5 },
+          'model-b': { inputTokens: 100, outputTokens: 30, cacheReadInputTokens: 400, cacheCreationInputTokens: 50 },
+        },
+      }),
+    );
+    assert.equal(out.tokens, 638);
+    assert.deepEqual(out.usage, [
+      { inputTokens: 605, outputTokens: 33, cacheReadTokens: 440, cacheWriteTokens: 55, reasoningTokens: null },
+    ]);
+    // A count one model does not report stays unknown in the ledger, never a guess.
+    const part = parseAgentOutput(
+      'claude',
+      JSON.stringify({ result: 'ok', usage: {}, modelUsage: { 'model-a': { inputTokens: 10, outputTokens: 3 } } }),
+    );
+    assert.deepEqual(part.usage, [
+      { inputTokens: null, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+    ]);
+    // A model's entry with no count at all, or none: `usage` says at least what the main agent used.
+    for (const entry of [{}, null, 'x', { costUSD: 1 }]) {
+      const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 };
+      const json = JSON.stringify({ result: 'ok', usage, modelUsage: { 'model-a': entry } });
+      assert.equal(parseAgentOutput('claude', json).tokens, 58, JSON.stringify(entry));
+    }
+  });
+
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(
       'claude',
@@ -145,7 +253,17 @@ describe('F-090-T06 coding agent adapters', () => {
         usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 },
       }),
     );
-    assert.deepEqual(out, { ok: true, text: 'Done: 3 tests pass', tokens: 125, costUsd: 0.42, sessionId: 's-1' });
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'Done: 3 tests pass',
+      tokens: 125,
+      costUsd: 0.42,
+      sessionId: 's-1',
+      // F-166-T27: a count the agent did not report (the cache writes) makes the ledger's input unknown, never a guess.
+      usage: [
+        { inputTokens: null, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
     assert.equal(
       parseAgentOutput('claude', JSON.stringify({ type: 'result', is_error: true, result: 'limit' })).ok,
       false,
@@ -160,7 +278,18 @@ describe('F-090-T06 coding agent adapters', () => {
       { type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } },
     ];
     const out = parseAgentOutput('codex', lines.map((l) => JSON.stringify(l)).join('\n') + '\nnot json\n');
-    assert.deepEqual(out, { ok: true, text: 'final answer', tokens: 25, costUsd: null, sessionId: null });
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'final answer',
+      tokens: 25,
+      costUsd: null,
+      sessionId: null,
+      // F-166-T27: each turn is its own delta.
+      usage: [
+        { inputTokens: 10, outputTokens: 5, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        { inputTokens: 7, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
   });
 
   it('keeps OpenCode text as the result, local cost 0', () => {
@@ -207,13 +336,70 @@ describe('F-090-T06 coding agent adapters', () => {
         env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
       });
       const out = await run(fake.work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
+      assert.deepEqual(out, {
+        testPassed: true,
+        testSummary: 'ok',
+        tokens: 7,
+        costUsd: 0.1,
+        usage: [
+          { inputTokens: null, outputTokens: 4, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        ],
+      });
       const rec = fake.recorded();
       assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
       assert.equal(rec.argv[1], 'fix it');
       assert.equal(rec.env.NERV_SECRET, undefined);
     },
   );
+
+  it(
+    'B-582: a claude job stopped by its own limit says so, with the tokens and cost it used',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      // As claude 2.1 ends such a run (a real run, 2026-12-23): exit 1, no result text, its counts in modelUsage only.
+      const fake = fakeAgent(
+        JSON.stringify({
+          type: 'result',
+          subtype: 'error_max_budget_usd',
+          is_error: true,
+          session_id: 's',
+          total_cost_usd: 3.0142,
+          usage: {
+            input_tokens: 0,
+            output_tokens: 0,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+          },
+          modelUsage: {
+            'claude-invented': {
+              inputTokens: 2,
+              outputTokens: 74,
+              cacheReadInputTokens: 12282,
+              cacheCreationInputTokens: 8071,
+            },
+          },
+          errors: ['Reached maximum budget ($3)'],
+        }),
+        { exit: 1 },
+      );
+      const out = await createAgentRunner('claude', { bin: fake.bin, maxBudgetUsd: 3, timeoutMs: 10000 })(
+        fake.work,
+        'p',
+        new AbortController().signal,
+      );
+      assert.equal(out.reachedLimit, true);
+      assert.equal(out.testPassed, false);
+      assert.equal(out.testSummary, 'Stopped: it reached its limit of $3.00 (used $3.01).');
+      assert.equal(out.tokens, 20429);
+      assert.equal(out.costUsd, 3.0142);
+      assert.equal(out.usage?.[0]?.outputTokens, 74);
+    },
+  );
+
+  it('B-582: one limit per job for every claude job: apiCredit.jobUsd, or 3 dollars when none is set', () => {
+    assert.equal(claudeJobLimitUsd({ jobUsd: 4, dayUsd: 50 }), 4);
+    assert.equal(claudeJobLimitUsd(undefined), 3);
+  });
 
   it(
     'reports a non-zero exit as not passed with the output tail',
@@ -298,10 +484,194 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  it(
+    'B-512-T01: a codex run that ends on its usage limit fails with the limit named, not a completed exit 1',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-b512-home-'));
+      const work = mkdtempSync(join(tmpdir(), 'nerv-b512-work-'));
+      try {
+        const bin = join(home, '.local', 'bin');
+        (await import('node:fs')).mkdirSync(bin, { recursive: true });
+        // An invented codex exec JSON stream: a thread, then the error and the failed turn.
+        const events = [
+          { type: 'thread.started', thread_id: 'invented' },
+          { type: 'turn.started' },
+          { type: 'error', message: 'You have hit your usage limit. Try again later.' },
+          { type: 'turn.failed', error: { message: 'You have hit your usage limit. Try again later.' } },
+        ];
+        writeFileSync(
+          join(bin, 'codex'),
+          `#!/bin/sh\n${events.map((e) => `echo '${JSON.stringify(e)}'`).join('\n')}\nexit 1\n`,
+        );
+        chmodSync(join(bin, 'codex'), 0o755);
+        const dirs = toolDirs(home).filter((d) => d.startsWith(home));
+        await assert.rejects(
+          createAgentRunner('codex', { timeoutMs: 10000, env: { PATH: '/usr/bin:/bin', HOME: home }, toolDirs: dirs })(
+            work,
+            'p',
+            new AbortController().signal,
+          ),
+          /codex exit 1: usage limit/,
+        );
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+        rmSync(work, { recursive: true, force: true });
+      }
+    },
+  );
+
   it('refuses to run on Windows with a named setup error', async () => {
     await assert.rejects(
       createAgentRunner('claude', { timeoutMs: 1000 }, 'win32')('/w', 'p', new AbortController().signal),
       /setup: coding jobs run on macOS and Linux bases, not Windows/,
     );
   });
+  it('B-556: every agent refuses there before a worktree is made, and none refuses elsewhere', () => {
+    for (const kind of ['claude', 'codex', 'antigravity', 'opencode'] as const) {
+      const options = { timeoutMs: 1000, model: 'm' };
+      assert.equal(createAgentRunner(kind, options, 'win32').refusal?.(), NO_CODING_ON_WINDOWS, kind);
+      assert.equal(createAgentRunner(kind, options, 'darwin').refusal?.(), undefined, kind);
+    }
+  });
+});
+
+/** F-232-T01: agy's stream-json, as `agy -p … --output-format stream-json` prints it (invented text and ids). */
+const agyStream = (result: Record<string, unknown>) =>
+  [
+    { event: 'init', conversation_id: 'c-1', init: { model: 'gemini-4-neon-medium', cwd: '/w' } },
+    { event: 'step_update', step_update: { conversation_id: 'c-1', step_index: 1, state: 'ACTIVE', text_delta: 'Do' } },
+    {
+      event: 'step_update',
+      step_update: {
+        conversation_id: 'c-1',
+        step_index: 1,
+        state: 'DONE',
+        text_delta: 'ne',
+        usage: { input_tokens: 10, output_tokens: 2, thinking_tokens: 1, cache_read_tokens: 0, total_tokens: 12 },
+      },
+    },
+    {
+      event: 'result',
+      result: {
+        conversation_id: 'c-1',
+        status: 'SUCCESS',
+        response: 'Done',
+        num_turns: 1,
+        usage: { input_tokens: 100, output_tokens: 20, thinking_tokens: 5, cache_read_tokens: 300, total_tokens: 120 },
+        ...result,
+      },
+    },
+  ]
+    .map((l) => JSON.stringify(l))
+    .join('\n') + '\n';
+
+describe('F-232-T01 the agy (Antigravity) adapter', () => {
+  it('runs agy in print mode with stream-json, its sandbox, workspace-only files and the job commands; never a bypass', () => {
+    const wt = mkdtempSync(join(tmpdir(), 'nerv-agy-wt-'));
+    dirs.push(wt);
+    const agy = buildAgentCommand('antigravity', { prompt: 'do X', worktree: wt, model: 'gemini-4-neon-medium' });
+    assert.equal(agy.file, 'agy');
+    const settings = JSON.parse(agy.args[agy.args.indexOf('--settings') + 1]!);
+    assert.deepEqual(agy.args, [
+      '-p',
+      // B-523-T01 (review of #2344): agy is told to read AGENTS.md first, a deliberate change of this expectation.
+      `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
+      '--output-format',
+      'stream-json',
+      '--sandbox',
+      '--mode',
+      'accept-edits',
+      '--disable-slash-commands',
+      '--settings',
+      JSON.stringify(settings),
+      '--model',
+      'gemini-4-neon-medium',
+    ]);
+    // B-377: file tools stay in the worktree; B-375: the commands the job rules name, and no others asked for.
+    assert.equal(settings.allowNonWorkspaceAccess, false);
+    assert.ok(settings.permissions.allow.includes('command(npm test)'));
+    assert.ok(settings.permissions.allow.includes('command(git commit)'));
+    assert.ok(!settings.permissions.allow.some((a: string) => /push|curl|regex/.test(a)), settings.permissions.allow);
+    assert.ok(!agy.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
+    // "default" (no model) leaves agy's own default.
+    assert.ok(!buildAgentCommand('antigravity', { prompt: 'x', worktree: wt }).args.includes('--model'));
+  });
+
+  it('reads the result, its summed usage and conversation from the stream; subscription cost unknown', () => {
+    assert.deepEqual(parseAgentOutput('antigravity', agyStream({})), {
+      ok: true,
+      text: 'Done',
+      tokens: 420,
+      costUsd: null,
+      sessionId: 'c-1',
+    });
+  });
+
+  it('a refused action fails the run and names it: headless agy cannot ask', () => {
+    const out = parseAgentOutput(
+      'antigravity',
+      agyStream({ response: '', denied_actions: [{ action: 'command', display_name: 'Bash' }] }),
+    );
+    assert.equal(out.ok, false);
+    assert.match(out.text, /agy refused: command \(Bash\)/);
+    const failed = parseAgentOutput('antigravity', agyStream({ status: 'ERROR', response: '' }));
+    assert.equal(failed.ok, false);
+    assert.match(failed.text, /agy ended ERROR/);
+  });
+
+  it('a stream with no result is unreadable', () => {
+    assert.throws(() => parseAgentOutput('antigravity', '{"event":"init"}\nnot json\n'), /no result/);
+  });
+
+  it(
+    'runs a fake agy in the worktree with the job git objects of its own and maps its stream',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const fake = fakeAgent(agyStream({}));
+      const out = await createAgentRunner('antigravity', {
+        bin: fake.bin,
+        timeoutMs: 10000,
+        env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
+      })(fake.work, 'fix it', new AbortController().signal);
+      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 420, costUsd: 0 });
+      const rec = fake.recorded();
+      assert.equal(rec.argv[0], '-p');
+      assert.ok(rec.argv[1]!.endsWith('fix it'));
+      assert.equal(rec.env.NERV_SECRET, undefined);
+    },
+  );
+
+  it('names a missing agy as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
+    await assert.rejects(
+      createAgentRunner('antigravity', { bin: '/nonexistent/agy', timeoutMs: 1000 })(
+        '/tmp',
+        'p',
+        new AbortController().signal,
+      ),
+      /setup: antigravity is not installed or not on PATH \(\/nonexistent\/agy\)/,
+    );
+  });
+
+  it(
+    'agy that stops because headless mode cannot ask says so in the job',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agy-refused-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agy');
+      writeFileSync(
+        bin,
+        '#!/bin/sh\necho \'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.\' >&2\nexit 1\n',
+      );
+      chmodSync(bin, 0o755);
+      const out = await createAgentRunner('antigravity', { bin, timeoutMs: 10000 })(
+        dir,
+        'p',
+        new AbortController().signal,
+      );
+      assert.equal(out.testPassed, false);
+      assert.match(out.testSummary, /antigravity exit 1: .*headless mode cannot prompt/s);
+    },
+  );
 });

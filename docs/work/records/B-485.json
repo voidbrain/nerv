@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-485",
+  "kind": "bug",
+  "title": "Design-doc owner-check steps have no reviewed date and fail the backlog check",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

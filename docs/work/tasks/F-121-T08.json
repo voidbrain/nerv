@@ -4,13 +4,15 @@
   "parent": "F-121",
   "title": "A Bambu slice is right for the A1 and its material: profiles resolve their inherits, the A1 check reads printer_model, a failed remote action says why",
   "goal": "x",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "2026-12-17, first real LAN print (owner approved both cards): Tabgha refused printer.start with 'The file was not sliced for the A1', and the Mac said only 'its gate said no'.",
     "(1) Bambu Studio's CLI does not resolve a system profile's inherits chain: 'Generic TPU @BBL A1.json' sliced as filament_type PLA at 200 C. Flattened profiles (parent chain merged, inherits removed) slice TPU at 240 C, 25 min per foot. Fix: the slicer flattens the inherits chain from the profile's own folder, or refuses a profile with inherits and names the fix. Meanwhile Tabgha runs hand-flattened copies in ~/.nerv/slicer-flat (old list kept as slicer-profiles.json.bak-20261217-unflat).",
     "(2) The CLI leaves slice_info printer_model_id empty (N2S lives in the machine model file 'Bambu Lab A1.json', not the preset), so src/printer-lan.ts:140 refuses every CLI slice. Accept project_settings.config printer_model 'Bambu Lab A1' when printer_model_id is empty, nothing weaker; the filament type check stays.",
     "(3) src/runtime-api.ts:63 reports a remote action that failed after an approved card as 'its gate said no': name the action's error, distinct from a refusal.",
-    "Failing tests first. Real check: the owner's first LAN print of the AOS 5 foot."
+    "Failing tests first. Real check: the owner's first LAN print of the AOS 5 foot.",
+    "2026-12-20: B-489-T02 evidence (PR #2224): the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2, sliced on Tabgha with Bambu Studio's own A1 profiles (start gcode ';===== machine: A1' from the include templates), ran and the owner reported \"print job finishied fine\". This is the real check this step names (the owner's first LAN print of the AOS 5 foot); the flattened profiles it used came from B-489-T01's include handling on top of this step's inherits flattening.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance met; #1913 merged on green CI (run 50177380038); its status was still planned though #1913 merged 2026-12-17; the real check, the owner's first LAN print of the AOS 5 foot, ran on 2026-12-20 (B-489-T02 evidence, #2224, owner: \"print job finishied fine\")."
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1913 merged on green CI (run 50177380038). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +44,14 @@
     {
       "pr": 1913,
       "note": "implementation"
+    },
+    {
+      "pr": 2224,
+      "note": "2026-12-20 first good LAN print noted"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

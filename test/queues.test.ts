@@ -1,7 +1,15 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, awaitsVerification, freezeBatch, generateQueue, nextInQueue } from '../src/queues.ts';
+import {
+  BATCH_SIZE,
+  awaitsVerification,
+  freezeBatch,
+  generateQueue,
+  nextInQueue,
+  parkedPrerequisite,
+  shippedSteps,
+} from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -48,6 +56,17 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const ids = (xs: readonly string[]) => xs.map((x) => x.split(':')[1]);
+
+test('F-185-T18: a step names its open parked prerequisite, not a done or unparked one', () => {
+  const a = node('A');
+  const b = node('B', { state: 'done' });
+  const c = node('C');
+  const s = node('S', { dependsOn: [b.id, c.id, a.id] });
+  const byId = new Map([a, b, c, s].map((n) => [n.id, n]));
+  assert.equal(parkedPrerequisite(s, byId, new Set([a.id, b.id])), a.id);
+  assert.equal(parkedPrerequisite(s, byId, new Set([b.id])), undefined);
+  assert.equal(parkedPrerequisite(s, byId, new Set()), undefined);
+});
 
 test('F-164-T12: a batch freezes the next ten ready agent steps in the committed order', () => {
   const nodes = [
@@ -130,6 +149,7 @@ test('F-164-T12: the next step of a queue is the first of its batch that can sta
       step: null,
       waiting: [],
       done: true,
+      skipped: [],
     },
   );
 });
@@ -247,5 +267,30 @@ test('B-449-T01: a step waiting on a prerequisite implemented but not verified, 
     step: null,
     waiting: [{ step: 'alpha:T35', on: 'alpha:T34', queue: 'verification' }],
     done: false,
+    skipped: [],
   });
+});
+
+test("B-516-T01: a step named with its own repository's prefix, or a commit type's, is named; another repository's is not", () => {
+  const names = (repo: string, text: string) =>
+    shippedSteps([`${repo}:F-001-T01`], [{ repo, ref: 'PR #1', text }]).size === 1;
+  assert.ok(names('Harbor', 'Records: Harbor:F-001-T01 ready'));
+  assert.ok(names('project-harbor', 'harbor:F-001-T01 ready'));
+  assert.ok(names('alpha', 'fix:F-001-T01 invented'));
+  assert.ok(names('alpha', 'Adopt beta:F-001-T01 for F-001-T01'));
+  assert.ok(!names('alpha', 'Adopt beta:F-001-T01'));
+});
+
+test('B-516-T03: a title that shortens the later IDs ("F-001-T01, T02") names every step it lists, and no other', () => {
+  const names = (id: string, text: string) =>
+    shippedSteps([`alpha:${id}`], [{ repo: 'alpha', ref: 'PR #1', text }]).size === 1;
+  assert.ok(names('F-001-T01', 'F-001-T01, T02 records'));
+  assert.ok(names('F-001-T02', 'F-001-T01, T02 records'));
+  assert.ok(names('F-001-T03', 'F-001-T01, T02 and T03: records'));
+  assert.ok(names('F-001-T03', 'F-001-T01/T02/T03 records'));
+  assert.ok(names('F-001-T03', 'F-001-T01, T02, and T03: records'));
+  assert.ok(names('F-001-T02', 'F-001-T01 + T02: records'));
+  assert.ok(!names('F-001-T03', 'F-001-T01, T02 records'));
+  assert.ok(!names('F-001-T02', 'F-001-T01, T020 records'));
+  assert.ok(!names('F-002-T02', 'F-001-T01, T02 records'));
 });

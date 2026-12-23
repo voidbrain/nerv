@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-238-T07",
+  "parent": "F-238",
+  "title": "Landers and trains stack like the batches, and the River remembers the choice per card",
+  "goal": "Landers and trains stack like the batches, and the River remembers the choice per card",
+  "status": "implemented",
+  "acceptance": [
+    "APPROVED look, owner 2026-12-22 in chat (\"nice\"): docs/design/river-v2/compact-1440.png (source compact.html). A lander and a train have the same Stack button as a batch: a stacked lander shows its PRs as chips with their state, a stacked train its name, checks and meter, and a failed one its failed PR and check",
+    "Stack all switches the batches, landers and trains together; each card's own choice is remembered on this device the way a batch's is today, and an unknown card is ignored",
+    "Bricks first: 🧱 Bricks draws the stacked cards and their button; NERV wires them once a release or next build has them",
+    "Failing browser test first; en and it, axe, 390 and 1440 px",
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
+    "2026-12-22: built in the F-238-T04 PR (stackable, stacked, stackToggle of bx-landing-board; test/workshop-river-returns.browser.mjs); on the 🧱 Bricks next build next-054ae9a (bricks#614)",
+    "2026-12-22 (coordinator's comparison with the drawing): the River opens compact, each card opens on its own button (it was the whole queue's), Stack all is pressed only while every card is open; the opened cards are kept in nerv.river.openCards, and the folds kept before (nerv.river.folded) are dropped once, since the default changed",
+    "2026-12-22, landed with #2392 and checked on main 6308f270 by reading: each card's own Stack button, Stack all for batches, landers and trains together, the choice kept on the device and unknown cards dropped (web/src/river-view.ts, keepOpenCards; test/workshop-river-returns.browser.mjs, en and it, axe, 1440 and 390 px). The side-by-side with docs/design/river-v2/compact-1440.png and its named differences are in F-238-T04; the owner's look is F-238-T06."
+  ],
+  "dependsOn": [
+    "F-238-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "ui",
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 h left: built and landed",
+    "basis": "Built and landed in #2392. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "built, on the Bricks next build next-054ae9a"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

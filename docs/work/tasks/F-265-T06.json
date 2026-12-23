@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-265-T06",
+  "parent": "F-265",
+  "title": "An app stops after a while without use, or stays always on",
+  "goal": "Apps opened from NERV do not stay running for days",
+  "status": "implemented",
+  "acceptance": [
+    "Per app: always on, or stop after a time without use (30 minutes unless the owner changes it), kept in apps.json and changed with nerv apps idle <id> <minutes>|always; the approved drawing has no control for it on the card",
+    "An app with a visible page, use inside the time or something unsaved (busy) is never stopped; a hidden tab does not keep it running (assumption in the contract); one whose last use cannot be read is left running",
+    "Only an app that launchd runs under its registered label is stopped, never a copy the owner started in a terminal; the last use comes from the app, so a NERV restart changes nothing; after the Mac slept the first check only looks. Tests with a fake clock",
+    "The idle stop decides under the app's lock: only in the state Running, with lastUse and busy asked again there; an app that NERV cannot ask is left running"
+  ],
+  "dependsOn": [
+    "F-265-T04"
+  ],
+  "resources": [
+    "src/apps-idle.ts",
+    "src/apps-cli.ts",
+    "src/cli.ts",
+    "test/apps-idle.test.ts",
+    "src/apps-launchd.ts",
+    "src/cli-help.ts",
+    "test/fixtures/fake-mac.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. One timer over T03's state. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2465,
+      "note": "recorded"
+    }
+  ]
+}

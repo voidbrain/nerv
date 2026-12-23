@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "id": "B-516-T01",
+  "parent": "B-516",
+  "title": "Failing tests first: no second job for a step with an open job PR, and no job for a claimed step",
+  "goal": "Failing tests first: no second job for a step with an open job PR, and no job for a claimed step",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-21: queue 3 ran bricks:B-078-T01 (still planned on main) as job b-078-t01-d6bb9458, which ended 'open' and NERV opened Bricks #582; at 16:10 UTC queue 3 started b-078-t01-5857a9d5 on the same step, which committed the same fix again; the owner had it stopped ('second B-078-T01 job, if it is repeated..'). Also 16:10 UTC: queue 2 started project-harness:F-155-T02 while a Claude agent held that step's task claim (fence 27)",
+    "Failing tests committed first, across the queue supervisor and the job/PR store: a step with an open PR from an earlier job is not started again (the queue waits on that PR or its fix, and says so on the River in en and it); a step with an active task claim in its repository is not started (the queue takes the next step); a step not ready in its repository's records is not started unless the record says the queue may build it",
+    "Then the fix; the River shows the reason for each skipped step",
+    "2026-12-22, after #2324: its guard read the open PR and the claim from the live index only, and its tests put them there. The index names a step's PRs from its record on main (none of the 8 open NERV job PRs was named there on 2026-12-22) and rereads claims only when main, a PR or a CI run of the repository changes, so an open job PR or a fresh claim still let a second job start. Now the supervisor asks GitHub for the picked step's open PRs (title or branch) and claim just before it starts; when it cannot read them nothing starts and the River says why (en, it). Failing tests first: test/queue-taken-join.test.ts, over the real Runtime's reads and a fake gh. Read-only on GitHub the same day, the reader found project-harness #659 for F-156-T02, #661 for B-201-T02, and #660 with its claim for F-155-T02. Open: fresh-context review, live check after the service update.",
+    "2026-12-22, review of #2362 (CHANGES at f5159807), fixed in the PR: before a start any open PR whose title or branch names the step holds it, docs-only ones and records PRs too, whatever the branch; the freeze still passes over docs-only PRs except a coding job's, now with a test; a title naming another repository's step (\"bricks:F-033-T42\") holds nothing here; an unread GitHub is said in plain words in en and it. Left for later: B-516-T03 (a job whose PR card waits), B-516-T04 (the list stops at 50)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/executors.ts",
+    "src/queue-store.ts",
+    "src/store.ts",
+    "src/queue-supervisor.ts",
+    "src/runtime.ts",
+    "src/shipped-work.ts",
+    "src/step-taken.ts",
+    "test/queue-taken-join.test.ts",
+    "src/queues.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T31",
+      "kind": "distinct",
+      "why": "found during F-181-T31's live check: its past needs each step's PR, which this step writes back for queue jobs"
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2316,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2324,
+      "note": "fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason"
+    },
+    {
+      "pr": 2362,
+      "note": "recorded"
+    }
+  ]
+}

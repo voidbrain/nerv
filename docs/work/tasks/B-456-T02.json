@@ -4,9 +4,10 @@
   "parent": "B-456",
   "title": "Failing test first: Misato never says a job is queued or sent when the tool result says it failed",
   "goal": "Failing test first: Misato never says a job is queued or sent when the tool result says it failed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "When a kaji.result or tool result carries a failure (failed, nothing was sent, refused), Misato's reply leads with the failure in the request's language and does not claim the job was sent, queued or printing; a test with the S-CF2B result text"
+    "When a kaji.result or tool result carries a failure (failed, nothing was sent, refused), Misato's reply leads with the failure in the request's language and does not claim the job was sent, queued or printing; a test with the S-CF2B result text",
+    "2026-12-20, closed (derived closing, F-034-T02): #1979 merged 2026-12-18 and #2049 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: a failed remote result leads the reply"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

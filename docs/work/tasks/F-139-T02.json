@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-139-T02",
   "parent": "F-139",
-  "title": "Owner tries each runbook once",
+  "title": "Agent: try each test-profile runbook once",
   "goal": "The owner follows each runbook once on a test profile or base and pastes the results",
   "status": "planned",
   "acceptance": [
-    "Pasted back per runbook: the expected results seen, or where a step failed"
+    "On a test profile (a scratch NERV_HOME with invented credentials, never ~/.nerv), the agent follows docs/guides/incidents.md for: the database is corrupt (local snapshots), an update failed and NERV restored itself, and a credential was refused or is old (admin rotation); per runbook, the expected results seen or the step that failed, recorded for F-139-T03",
+    "2026-12-21 (owner-step triage): relabelled: the runbooks that run on a test profile (NERV_HOME in a scratch folder, invented credentials) are agent work; those that need the root key, the USB backup key, a second base or a provider console are the owner's (F-139-T04)."
   ],
   "dependsOn": [
     "F-139-T01"
@@ -22,25 +23,27 @@
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "validation": [
-    "npm test",
-    "npm run check:fast"
+    "Agent-run trials recorded for F-139-T03"
   ],
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h owner",
-    "basis": "Estimated 2026-11-26: five short trials on a test profile. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0,
-    "ownerHours": 1.5,
-    "ownerKind": "procedure"
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-11-26: five short trials on a test profile. Not a measurement. 2026-12-21: relabelled as agent work, 1 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1,
+    "ownerHours": 0
   },
-  "category": "owner-check",
-  "prs": [],
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
   "areas": [
     "security"
-  ],
-  "ownerLink": "docs/guides/incidents.md"
+  ]
 }

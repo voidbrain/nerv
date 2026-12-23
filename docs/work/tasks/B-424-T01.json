@@ -4,12 +4,13 @@
   "parent": "B-424",
   "title": "Failing join test, then show a slow or failed reorder's outcome on the Order tab and the sortie detail",
   "goal": "Failing join test, then show a slow or failed reorder's outcome on the Order tab and the sortie detail",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A join test with an actions.act reply slower than the bus timeout: the Order tab follows the sortie and shows its outcome (PR link, or the plain reason and next step in English and Italian); the /full sortie detail shows the plain reason for a failed action; a test fails first",
     "2026-12-15, implemented (sprint lane S2): failing tests committed first (test/reorder-follow.test.ts: Runtime + HTTP join with actions.act slower than the bus, the plain-reason why line, reorderOutcome without an action ID, the Sync Ratio 90 ballot; test/reorder-follow.browser.mjs: the Order tab says it is still deciding, then shows the plain Node.js reason after the approved push fails). Fix: runtime.act turns a bus timeout into ActionStillRunning, POST /api/actions answers 202 {outcome: running, sortieId}, the Order tab follows that sortie; the sorties list's why line names a known gh/git failure in plain words (knownActionFailure; unknown errors keep their text; the raw text stays in the sortie's events; the why line is English like every why line). Approval at Sync 90: wrong. docs/decisions/workshop-v2.md (l.11, l.61) and the tool's own description put every reorder PR behind the owner's Orange card, but solution.reorder_pr lacked card: true, so a Casper approval at confidence 1 (Sync 90 >= 80) granted it; it now has card: true. The same gap on the other solution PR tools is B-424-T02. Not done: a longer bus bound for the synchronous PR executors (the follow covers it). Local: affected unit tests, both browser tests, check:fast (check:work flags the carried B-423/B-424 IDs until #1801 lands)",
     "2026-12-15, review of #1809 addressed (failing tests first, f42d99490): only an actions.act timeout is still running (a timeout on actions.preview is an error); a veto or a sortie ended failed stops the follow with the refusal reason (reorderOutcome state stopped); the Order tab gives up after 10 minutes (FOLLOW_SORTIE_MS) and says where to look (Needs you, Sorties), in English and Italian",
-    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main (no ActionStillRunning; solution.reorder_pr still has no card: true in src/executors.ts). Redo from main; the old branch queue/s2-1215 (PR #1809, closed, branch kept on GitHub) holds a first attempt, with its review addressed (test/reorder-follow.test.ts, test/reorder-follow.browser.mjs, src/action-failure.ts, src/rpc.ts, src/server.ts, src/executors.ts)."
+    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main (no ActionStillRunning; solution.reorder_pr still has no card: true in src/executors.ts). Redo from main; the old branch queue/s2-1215 (PR #1809, closed, branch kept on GitHub) holds a first attempt, with its review addressed (test/reorder-follow.test.ts, test/reorder-follow.browser.mjs, src/action-failure.ts, src/rpc.ts, src/server.ts, src/executors.ts).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2086 merged on green CI (run 50559093389); redone from main in #2068/#2086: ActionStillRunning in src/rpc.ts, src/runtime-approvals.ts, src/server.ts."
   ],
   "dependsOn": [],
   "resources": [
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2086 merged on green CI (run 50559093389). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -52,6 +53,14 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2086,
+      "note": "implemented (queue Q-01 batch 100)"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

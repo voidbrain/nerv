@@ -6,9 +6,15 @@
   "goal": "agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test",
   "status": "planned",
   "acceptance": [
-    "An antigravity step starts a coding job in its own worktree with agy in print mode and stream-json output, the model from the queue (the Gemini tiers agy models prints), the same sandbox and file limits as claude (B-377, B-389), its output and usage in the job view; a join test across the queue supervisor, the coding job runner and a fake agy; a refused or missing agy says so in the job."
+    "An antigravity step starts a coding job in its own worktree with agy in print mode and stream-json output, the model from the queue (the Gemini tiers agy models prints), the same sandbox and file limits as claude (B-377, B-389), its output and usage in the job view; a join test across the queue supervisor, the coding job runner and a fake agy; a refused or missing agy says so in the job.",
+    "2026-12-20: built, not accepted (NERV#2195, draft). src/coding-agents.ts runs agy as `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings {allowNonWorkspaceAccess:false, the job commands} --add-dir <job-<id>.git> [--model M]`; usage (input, output, cache reads) and the conversation from the result event; a refused action or a non-SUCCESS status fails the run and names it; a missing agy is a named setup error. Review of #2195: each run commits in a Git folder of its own (src/coding-job.ts lendJobGitFolder), so the repository's hooks and refs are untouched (join test test/f232-agy-job-join.test.ts). Live run with the real agy 2026-12-20 under ~/Projects: the commit was adopted on the job branch; a write to the repository's hooks was refused. agy's sandbox denies reading its sign-in under ~/.gemini. Second review of #2195: a link or any non-plain entry in job-<id>.git fails the run before NERV reads it (test). Not met: 'the same sandbox and file limits as claude': B-493 (agy's sandbox writes ~/.cache and ~/Library/Caches) blocks this step, so runnerAgent('antigravity') stays null and antigravity is not a coding job agent; the adapter lands unused. Follow-ups: B-491 (OpenCode has the shared-.git gap), B-492 (agy quota not detected), F-253 (no queue MCP for agy), B-493 (agy's sandbox writes ~/.cache and ~/Library/Caches)",
+    "🧑 Owner question (2026-12-20, narrowed): B-493 has no fix found (see its notes: per-job HOME loses the sign-in, NERV's own sandbox-exec cannot nest with agy's). Accept agy jobs with ~/.cache and ~/Library/Caches writable, plus your saved agy allow rules merged and no queue MCP (F-253)? Yes: a step turns runnerAgent('antigravity') back on. No: this step waits for B-493",
+    "Owner answer 2026-12-20 in chat: the container route (\"container route\"; \"apple container or docker id say\"), not accepting the gap: agy jobs run in a Linux container, B-493-T02..T08; this step still waits for B-493.",
+    "2026-12-21, owner decision 2026-12-21 in chat: \"agy block-list route\", replacing the container route: agy jobs run on the host under agy's sandbox with write_file deny rules for ~/.cache, ~/Library/Caches and other home folders, checked by a canary before every job (B-493-T05..T09); this step still waits for B-493."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "B-493-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -33,6 +39,18 @@
   "prs": [
     {
       "pr": 1774,
+      "note": "recorded"
+    },
+    {
+      "pr": 2195,
+      "note": "implemented"
+    },
+    {
+      "pr": 2223,
+      "note": "records PR"
+    },
+    {
+      "pr": 2354,
       "note": "recorded"
     }
   ],

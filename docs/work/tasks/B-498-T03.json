@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-498-T03",
+  "parent": "B-498",
+  "title": "Verify Calvary after the upgrade",
+  "goal": "Calvary gets security fixes again",
+  "status": "planned",
+  "acceptance": [
+    "On Calvary: /etc/os-release reads bookworm; apt's security source is security.debian.org again (no archive.debian.org line); the NERV service runs, its heartbeat is heard and the Kaji link to NERV-01 and NERV-02 reads ok; the RE toolkit is installed: tshark, adb, binwalk and a JDK from the normal mirrors, Ghidra from its upstream release archive (bookworm has no arm64 package); the clockworkpi source is as the plan decided",
+    "The fan's link still answers after the upgrade: /usr/bin/vcgencmd belongs to raspi-utils-core, /opt/vc/bin/vcgencmd measure_temp gives a temperature, and the fan script's log has no new 'not found'",
+    "No test: an operating-system upgrade of one host; this verification is the check, its commands and output recorded"
+  ],
+  "dependsOn": [
+    "B-498-T02"
+  ],
+  "resources": [
+    "docs/acceptance/**",
+    "docs/work/records/B-498.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "privacy-review",
+    "bounded-edit"
+  ],
+  "privacy": "No personal data, tokens, keys or host secrets in Git; host names only.",
+  "validation": [
+    "npm run check:fast",
+    "CI"
+  ],
+  "escalation": [
+    "A reboot, upgrade or reflash of a live base needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-21. Reads the host over ssh. Not a measurement. Target 2026-12-24.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5,
+    "baselineAgentHours": 0.5,
+    "estimateAgentHours": 0.5
+  },
+  "category": "hardware",
+  "areas": [
+    "security"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

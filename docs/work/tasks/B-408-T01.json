@@ -4,9 +4,10 @@
   "parent": "B-408",
   "title": "Failing test, then a result after a cut reply does not settle to the short count",
   "goal": "Failing test, then a result after a cut reply does not settle to the short count",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A job with a result whose proxy marked a reply cut does not settle to the short count (it keeps the reservation unsettled with the count beside it, or settles to a stated safe upper estimate); a failing test first"
+    "A job with a result whose proxy marked a reply cut does not settle to the short count (it keeps the reservation unsettled with the count beside it, or settles to a stated safe upper estimate); a failing test first",
+    "2026-12-21, closed (derived closing, F-034-T02): #2078 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,19 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2078,
+      "note": "a result after a cut reply stays unsettled"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

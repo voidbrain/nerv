@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-263-T05",
+  "parent": "F-263",
+  "title": "A second choice per role for when the main base is off",
+  "goal": "The owner's choice made in advance is used, shown and limited",
+  "status": "planned",
+  "acceptance": [
+    "The owner said yes on 2026-12-22 (question 1): the code follows the one exception in docs/decisions/remote-inference.md section 3 (chosen in advance, per role and base, shown on every answer)",
+    "Failing tests first: the setting is validated; the default is refuse; Casper never takes a cloud choice; local-only and outside text never go to the cloud; without a limit or a price the call is refused; no print, coding job, merge or NERV-01 card starts in this mode",
+    "Misato's optional cloud fallback (F-155-T03, src/runtime-planning.ts) is reused or replaced, so one setting decides; when it answers, the answer names the cloud model",
+    "No credential is assumed: NERV-02's API key or subscription is undecided (F-263-T10). A base without one starts and works, a cloud choice there is refused with the reason, and the tests use an invented credential"
+  ],
+  "dependsOn": [
+    "F-263-T02",
+    "F-263-T04"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

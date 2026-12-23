@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-254-T01",
+  "parent": "F-254",
+  "title": "Design: what the PWA keeps and queues offline, and how a base re-checks an offline approval (docs/decisions/pwa-offline.md)",
+  "goal": "The installed PWA keeps working with no base reachable and syncs later",
+  "status": "planned",
+  "acceptance": [
+    "Owner scope 2026-12-21: everything works offline, approvals too",
+    "docs/decisions/pwa-offline.md answers: what is cached and where (IndexedDB, the service worker shell), data at rest on the phone and its protection, the outbox format, replay order and idempotency (a client id per item so a replay never doubles a message, note or approval), the approval re-check contract with the base (card version, expiry, signature; stale gives a refusal with its reason, told to the phone), which base a queued item goes to while F-163 fallback is in play (the base that owns the card or conversation), session or token expiry while offline",
+    "Reviewed in a fresh context by a design reviewer; its fixes written in. Open questions for the owner are marked 🧑 only where a real decision remains, and each then gets an owner decision step before the build step it blocks"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/decisions/**",
+    "docs/work/records/F-254.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "distributed-contracts",
+    "privacy-review",
+    "security-review"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Design note and fresh-context review. Not a measurement. Target 2026-12-22.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
+  },
+  "category": "docs",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

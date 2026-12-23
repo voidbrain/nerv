@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-419",
-  "kind": "bug",
-  "title": "Browser tests read the machine's real usage store: header rings make dashboard axe undecided on the Mac",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

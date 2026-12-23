@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-489-T02",
+  "parent": "B-489",
+  "title": "Tabgha slices from the system profiles: slicer-profiles.json points at Bambu Studio's BBL folder, and a slice starts with the A1 start gcode",
+  "goal": "Tabgha slices from the system profiles: slicer-profiles.json points at Bambu Studio's BBL folder, and a slice starts with the A1 start gcode",
+  "status": "planned",
+  "acceptance": [
+    "No printer.start on Tabgha until this step's slice check passes. After B-489-T01 installs, Tabgha's hand-flattened copies are refused before slicing, naming the fix.",
+    "After a lifecycle install with B-489-T01, Tabgha's slicer-profiles.json names the system profiles (the hand-flattened ~/.nerv/slicer-flat copies retired, kept as a backup), and a fresh TPU slice's project_settings.config machine_start_gcode starts with ';===== machine: A1'.",
+    "Owner hardware check before the approved test print, after the 2026-12-20 14:47Z shaking: belts (tension, teeth, no slip), the bed and plate seated, nozzle and hotend secure, then a homing run and a bed-level run from the printer screen finish without noise or error.",
+    "Real check: one owner-approved TPU print of the AOS 5 foot runs past homing; if it still cancels, record the md5 and ams_mapping differences named in B-489's Issue.",
+    "Evidence 2026-12-20 (owner in chat): before the print, a test slice on Tabgha showed the `; machine_start_gcode = ;===== machine: A1` marker and the A1 sequence (G29.2, G29.4), and C:\\Projects\\nerv stayed clean after the stray result.json was moved. Then the A1 print of \"stampa una coppia di piedini di smoke\", sortie S-E1C2 (the earlier attempt S-BD2F failed before planning, B-495), started and printed with Bambu Studio's own A1 profiles: the start gcode came from the A1 include templates, no shaking; the owner reported \"it is printing\", then \"print job finishied fine\": the TPU feet print completed on the A1. This meets the slice check and the real check (an owner-approved TPU print of the AOS 5 foot runs past homing, and finished). Still missing before this step closes: the owner hardware check above (belts, plate and bed, nozzle and hotend, homing and bed-level runs from the printer screen) is not recorded; the owner records it or waives it in view of the finished print. Status stays planned until then."
+  ],
+  "dependsOn": [
+    "B-489-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 2224,
+      "note": "2026-12-20 print evidence"
+    }
+  ]
+}

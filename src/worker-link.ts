@@ -23,6 +23,7 @@ export const WORKER_PROTOCOL_VERSION = 1;
 /** How long stop() waits for a connection attempt and session cleanups still in flight (B-118). */
 const WORKER_STOP_GRACE_MS = 5000;
 const PATH = '/kaji/worker';
+const PRESENCE_WRITE_MS = 10_000;
 const MAX_WORKER_BODY_BYTES = WORKER_MAX_INFER_PROMPT_BYTES + WORKER_MAX_INFER_SYSTEM_BYTES + 4096;
 // Four requests and their four responses may arrive in one WebSocket read.
 const MAX_QUEUED_FRAMES = MAX_RPC_INFLIGHT * 2;
@@ -571,6 +572,8 @@ export class WorkerLink {
     });
   }
   private async upgrade(request: IncomingMessage, socket: Duplex, head: Buffer) {
+    // B-527: Node hands over an upgrade socket with no error listener; a client reset would end the process.
+    socket.on('error', () => socket.destroy());
     const refuse = (status: number) => {
       if (socket.destroyed) return;
       socket.end(`HTTP/1.1 ${status} Refused\r\nConnection: close\r\n\r\n`, () => socket.destroy());
@@ -650,8 +653,17 @@ export class WorkerLink {
     // (a nervous-process call) took 0.6-2.6 s on loaded Windows runners, past the ping budget and near the 5 s hello
     // budget, so a slow store ended or blocked healthy sessions. The arriving frame is the liveness event; the budgets
     // still end a session whose peer stops answering. A failed write is retried by the next ping (`seen` keeps the newest).
-    void this.settings.registry.seen({ [remote]: new Date().toISOString() }).catch(() => {});
+    // B-444-T05: the write is not repeated on every ping. The store serves one call at a time, so a write per ping kept it
+    // busy and queued a worker.run's own calls behind slow writes (2 s budget lost on Windows). Presence is judged over
+    // ONLINE_MS (90 s), so one write per PRESENCE_WRITE_MS is enough.
+    const last = this.presenceWrittenAt.get(remote);
+    if (last !== undefined && Date.now() - last < PRESENCE_WRITE_MS) return;
+    this.presenceWrittenAt.set(remote, Date.now());
+    void this.settings.registry.seen({ [remote]: new Date().toISOString() }).catch(() => {
+      this.presenceWrittenAt.delete(remote);
+    });
   }
+  private presenceWrittenAt = new Map<string, number>();
   accept(peer: Peer) {
     const old = this.peers.get(peer.remote);
     this.peers.set(peer.remote, peer);

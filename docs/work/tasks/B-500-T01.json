@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-500-T01",
+  "parent": "B-500",
+  "title": "The queue-jobs-join test gives the Runtime a fixed free-space reading, so the disk guard does not hold its card",
+  "goal": "test/queue-jobs-join.test.ts passes whatever the machine's free disk and hour",
+  "status": "closed",
+  "acceptance": [
+    "The Runtime's tests-only options take freeGB (beside openPrs); the queue supervisor uses it instead of freeGB(home) when given; the service is unchanged.",
+    "test/queue-jobs-join.test.ts passes a constant above DISK_MIN_FREE_GB; its assertions are byte-for-byte unchanged; it passes on a volume with under 20 GB free, at night and with the supervisor's clock at a daytime hour.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2231 merged on green CI (run 50698388603); test/queue-standing-grant.test.ts:293 last failed before #2231 merged (01:09Z), never since."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/runtime.ts",
+    "test/queue-jobs-join.test.ts",
+    "docs/work/records/B-500.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2231 merged on green CI (run 50698388603). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 2231,
+      "note": "Runtime tests-only freeGB; queue-jobs-join passes 100 GB"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ]
+}

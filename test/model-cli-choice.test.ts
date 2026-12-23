@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { parseRoleSet, modelsReport, planModels, type Detected } from '../src/model-setup.ts';
 import { buildModelCatalogue } from '../src/model-catalogue.ts';
 import { parsePrices } from '../src/model-usage.ts';
-import { validateModels } from '../src/model.ts';
+import { effortFor, validateModels } from '../src/model.ts';
+import { runnerModels } from '../src/queue-runs.ts';
 
 /**
  * F-154-T03: `nerv models set <role> local MODEL | cloud haiku|sonnet|opus` and the picker list the same choices;
@@ -21,7 +22,7 @@ test('F-154-T03: a role takes local MODEL or cloud haiku|sonnet|opus; short name
   assert.deepEqual(parseRoleSet('misato', ['cloud', 'sonnet']), {
     misato: { route: 'cloud', model: 'claude-sonnet-5-5' },
   });
-  assert.deepEqual(parseRoleSet('misato', ['cloud', 'opus']), { misato: { route: 'cloud', model: 'claude-opus-5-5' } });
+  assert.deepEqual(parseRoleSet('misato', ['cloud', 'opus']), { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
   assert.deepEqual(parseRoleSet('misato', ['cloud', 'claude-haiku-5-5']), {
     misato: { route: 'cloud', model: 'claude-haiku-5-5' },
   });
@@ -78,7 +79,7 @@ test('F-154-T03: the report shows route and model per role, including a cloud co
   assert.match(local, /Consultant \(advice before Misato plans\): local · gemma4:12b/);
 });
 
-test('F-154-T03 join: the catalogue lists the three cloud models with their price snapshots for the picker', async () => {
+test('F-154-T03 join: the catalogue lists the cloud models with their price snapshots for the picker', async () => {
   const prices = parsePrices([
     {
       model: 'claude-haiku-5-5',
@@ -130,9 +131,58 @@ test('F-154-T03 join: the catalogue lists the three cloud models with their pric
     { fetch: fetchFn, prices, ledgerPath: '/nonexistent-ledger.json' },
   );
   const cloudModels = cat.models.filter((m) => m.route === 'cloud');
-  assert.deepEqual(cloudModels.map((m) => m.name).sort(), ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+  // F-259-T01: the requirement changed on purpose: Opus 5.6 joined the cloud models.
+  assert.deepEqual(cloudModels.map((m) => m.name).sort(), [
+    'claude-haiku-5-5',
+    'claude-opus-5-5',
+    'claude-opus-5-6',
+    'claude-sonnet-5-5',
+  ]);
   const haiku = cloudModels.find((m) => m.name === 'claude-haiku-5-5')!;
   assert.deepEqual(haiku.price, { input: 0.1, output: 0.5, currency: 'USD' });
   const localModel = cat.models.find((m) => m.route === 'local')!;
   assert.equal(localModel.price, undefined, 'a local model has no price snapshot');
+});
+
+test('F-259: claude-opus-5-6 is offered next to claude-opus-5-5 and is the default Opus (owner decision F-259-T02)', async () => {
+  const cloud = { provider: 'anthropic' as const, model: 'claude-opus-5-5', enabled: true };
+  // A role takes either Opus by its full name; the short name opus means Opus 5.6.
+  const change = parseRoleSet('misato', ['cloud', 'claude-opus-5-6']);
+  assert.deepEqual(change, { misato: { route: 'cloud', model: 'claude-opus-5-6' } });
+  assert.equal(planModels({ cloud }, change).roles?.misato?.model, 'claude-opus-5-6');
+  assert.equal(
+    planModels({ cloud }, parseRoleSet('misato', ['cloud', 'opus'])).roles?.misato?.model,
+    'claude-opus-5-6',
+  );
+  assert.equal(
+    planModels({ cloud }, parseRoleSet('misato', ['cloud', 'claude-opus-5-5'])).roles?.misato?.model,
+    'claude-opus-5-5',
+  );
+  // With no model named, every cloud default is Opus 5.6; a config that names Opus 5.5 keeps it.
+  assert.equal(validateModels({ cloud: { provider: 'anthropic', enabled: false } }).cloud?.model, 'claude-opus-5-6');
+  assert.equal(planModels({}, { cloud: { enabled: false } }).cloud?.model, 'claude-opus-5-6');
+  assert.match(modelsReport({}, false, { reachable: false, url: '', models: [] }), /Cloud route .*claude-opus-5-6/);
+  assert.equal(validateModels({ cloud }).cloud?.model, 'claude-opus-5-5');
+  assert.equal(planModels({ cloud }, { cloud: { enabled: true, monthlyLimitEur: 5 } }).cloud?.model, 'claude-opus-5-5');
+  // Its documented default effort is medium, like Opus 5.5's.
+  assert.equal(effortFor('claude-opus-5-6'), 'medium');
+  // The claude queue runner lists both Opus models.
+  assert.ok(runnerModels('claude').includes('claude-opus-5-5'));
+  assert.ok(runnerModels('claude').includes('claude-opus-5-6'));
+  // The picker lists both, with no price until the owner adds a snapshot.
+  const cat = await buildModelCatalogue({ cloud }, true, {
+    fetch: (async () => new Response('{}', { status: 404 })) as typeof fetch,
+    prices: [],
+    ledgerPath: '/nonexistent-ledger.json',
+  });
+  const names = cat.models.filter((m) => m.route === 'cloud').map((m) => m.name);
+  assert.ok(names.includes('claude-opus-5-5') && names.includes('claude-opus-5-6'), names.join(', '));
+  assert.equal(cat.models.find((m) => m.name === 'claude-opus-5-6')?.price, undefined);
+  assert.equal(cat.cloud.model, 'claude-opus-5-5');
+  const fresh = await buildModelCatalogue({}, false, {
+    fetch: (async () => new Response('{}', { status: 404 })) as typeof fetch,
+    prices: [],
+    ledgerPath: '/nonexistent-ledger.json',
+  });
+  assert.equal(fresh.cloud.model, 'claude-opus-5-6');
 });

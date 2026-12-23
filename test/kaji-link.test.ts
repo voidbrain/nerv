@@ -17,6 +17,9 @@ import {
 } from '../src/kaji.ts';
 import {
   KajiLink,
+  CHAT_PAGE_FEATURE,
+  PRINT_COLOUR_FEATURE,
+  PRINT_LABELS_FEATURE,
   Nonces,
   endpoint,
   missesToLog,
@@ -32,6 +35,7 @@ import { KAJI_REPLY_MISMATCH, KAJI_REPLY_UNBOUND } from '../src/kaji-auth.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { enrolBases } from './fixtures/enrol.ts';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => Promise<boolean> | boolean, ms = process.platform === 'win32' ? 15000 : 6000) {
   const end = Date.now() + ms;
@@ -481,8 +485,8 @@ test(
     try {
       await a.ready();
       await b.ready();
-      assert.equal(await a.kaji.add(records), 2);
-      assert.equal(await b.kaji.add(records), 2);
+      assert.equal(await enrolBases(a, records), 2);
+      assert.equal(await enrolBases(b, records), 2);
       a.setBaseKey(A.publicKey);
       b.setBaseKey(B.publicKey);
       let report: ChannelState = {
@@ -859,8 +863,9 @@ test('F-121-T09: Kaji heartbeat says which bases take an owner approval sent wit
     await linkA.start(60_000);
     await linkB.start(60_000);
     await until(() => heardOnA.has('NERV-02') && heardOnB.has('NERV-01'));
-    assert.deepEqual(heardOnA.get('NERV-02'), [PEER_APPROVAL_FEATURE]);
-    assert.deepEqual(heardOnB.get('NERV-01'), [PEER_APPROVAL_FEATURE]);
+    const said = [PEER_APPROVAL_FEATURE, PRINT_LABELS_FEATURE, PRINT_COLOUR_FEATURE, CHAT_PAGE_FEATURE];
+    assert.deepEqual(heardOnA.get('NERV-02'), said);
+    assert.deepEqual(heardOnB.get('NERV-01'), said);
   } finally {
     await linkA.stop();
     await linkB.stop();
@@ -908,7 +913,7 @@ test('F-107-T02: heartbeats report validated reachable peers across two KajiLink
   );
   const rtA = new Runtime(join(dirA, 'rt.sqlite'), undefined, dirA);
   await rtA.ready();
-  await rtA.kaji.add([r1, r2]);
+  await enrolBases(rtA, [r1, r2]);
   rtA.setBaseKey(a.publicKey);
   const linkA = new KajiLink({
     baseId: 'NERV-01',

@@ -4,12 +4,13 @@
   "parent": "F-245",
   "title": "Architecture runtime section generated from code, with a freshness check",
   "goal": "The processes, API routes, runners and trust boundaries section of docs/architecture/ is written by a tool from the code and kept fresh by a check, like the other generated views",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: the generator run on a fixture (or the real tree) lists a route added to src/server.ts, and the check fails while the committed section is stale",
     "A tool (node tools/architecture-map.mjs or a name the step picks) writes one marked generated section of docs/architecture/runtime.md from code: the processes (src/brain-process.ts, src/nervous-process.ts, src/tools-process.ts and the process list: each supervised child with the file that starts it, read from code; the A/B/C letters are named nowhere in code, so they stay in the hand-written prose above the markers, out of scope here), the API routes registered in src/server.ts and its route modules, the runners (src/eva-runner.ts, src/coding-job-runner.ts, src/step-runner.ts, src/claude-sdk-runner.ts) and the trust boundaries they cross (sandbox, tokens, runner environment); prose outside the markers stays hand-written",
     "A --check mode fails when the section differs from what the code gives; it runs in CI like check:recap and the other generated views, and the impact map (.harness.json impact) gains a row for it",
-    "Related, not duplicates: F-175-T03 (a code board drawn from imports, for reading), F-203-T03 (server.ts split into route modules: the generator reads whatever modules register routes)"
+    "Related, not duplicates: F-175-T03 (a code board drawn from imports, for reading), F-203-T03 (server.ts split into route modules: the generator reads whatever modules register routes)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2013 merged on green CI (run 50437945616)."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2013 merged on green CI (run 50437945616). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -41,6 +42,10 @@
     {
       "pr": 2013,
       "note": "queue coding job"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

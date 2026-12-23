@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "parent": "B-523",
+  "id": "B-523-T01",
+  "title": "Job rules override AGENTS.md on push, PR and landing; Claude jobs get AGENTS.md in the system prompt; a step job's prompt names the procedure files its step triggers",
+  "goal": "A coding job sees one rule on who pushes and opens the PR, does not reopen AGENTS.md, and is told the exact procedure files its step triggers",
+  "status": "closed",
+  "category": "code",
+  "capabilities": [
+    "bounded-edit",
+    "typescript",
+    "regression-design"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-commands.ts",
+    "src/coding-job.ts",
+    "src/coding-job-runner.ts",
+    "test/b523-job-procedures.test.ts",
+    "docs/work/records/B-523.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Neutral invented repository, steps and text only.",
+  "validation": [
+    "node --test test/b523-job-procedures.test.ts",
+    "npm run check:fast"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "acceptance": [
+    "Failing test first: test/b523-job-procedures.test.ts is committed before the fix and fails without it.",
+    "JOB_RULES says it replaces what AGENTS.md and the prompt say about pushing, opening or updating a pull request and landing it (NERV does those), and that the job reads the procedure files its prompt names; it never tells a job to skip AGENTS.md.",
+    "A Claude job (CLI --append-system-prompt and SDK systemPrompt.append) gets AGENTS.md as committed at the job's start commit after the job rules (jobSystemRules), never the worktree's copy. The start commit is always the merge-base of the job branch with origin/<default> (local <default> without a remote), whatever start ref the run used, so neither a rerun nor a restart from F-228's install commit or a lane's checked commit can rewrite the rules it gets (both tested). Capped at AGENTS_MD_MAX characters with a truncation marker. When git names no start commit or no regular AGENTS.md there, the job is told to read AGENTS.md (READ_AGENTS_FIRST, tested), never left without rules; outside a running job nothing is read. Setting sources stay empty. agy is always told to read AGENTS.md first (B-493-T08); codex and opencode are unchanged.",
+    "A job started for a step (CodingJobs to runCodingJobInWorktree) gets a last prompt line naming the exact procedure files the step's task resources trigger, read from the job's start commit (task file, AGENTS.md table and procedure files): docs/work/ gives docs/BACKLOG-RULES.md; a folder named in a row of AGENTS.md's procedure table gives that row's file (web/ gives docs/agents/angular.md, then docs/STYLE-GUIDE.md); test/ gives docs/agents/coverage-guide.md; only relative regular files under docs/ (no .., no absolute path, no link, no folder), at most six; each invalid kind is tested. No step, no task file or no triggered procedure leaves the prompt unchanged.",
+    "JOB_RULES tells a job: for a source file over 400 lines run npm run code:map -- <path> and Read only the line ranges it needs (offset and limit); Grep with files-only output first, then narrow. The job's command check allows npm run code:map -- <path> (tested).",
+    "JOB_RULES tells a job to run npm run format before its first npm run check:fast (both already allowed); the format script itself is unchanged (package.json is an adapted harness file).",
+    "AGENTS.md (a harness file) is not changed.",
+    "2026-12-22 (sweep #2391): closed: #2344 merged on green CI (run 50935125011), review APPROVE at its head 3b0089994; wired on main: jobSystemRules in src/coding-agents.ts and src/claude-sdk-runner.ts; the re-measurement is B-523-T02."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "One rules string, the AGENTS.md injection for the Claude runners, one prompt helper with path checks and its pass-through, tests. Estimated 2026-12-21 at agent speed, re-estimated 2026-12-22 after the review, not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 2344,
+      "note": "implemented"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ]
+}

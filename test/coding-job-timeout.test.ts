@@ -11,8 +11,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { once } from 'node:events';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { ApiCreditSpend, createClaudeSdkRunner, type SdkQuery } from '../src/claude-sdk-runner.ts';
@@ -238,8 +239,11 @@ describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', 
     const { repo, res } = await runJob(query);
     rmSync(join(repo, '.git', 'commondir'));
     assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
-    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
-    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+    // B-409 (requirement changed on purpose): the branch move writes a ref, which git's ref store would send to the
+    // folder commondir names, so NERV refuses it: the branch stays at its start commit and the work stays in the worktree.
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'a');
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '1');
+    assert.equal(readFileSync(join(res.worktreePath, 'a.txt'), 'utf8').trim(), '2');
   });
 });
 
@@ -302,15 +306,17 @@ describe('B-376 review: NERV never writes through a Git file the job can write',
     const query: SdkQuery = ({ options }) =>
       (async function* () {
         const wt = options.cwd!;
-        const admin = git(wt, 'rev-parse', '--path-format=absolute', '--git-dir');
-        const objects = join(git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'objects');
+        const common = git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+        // The registered folder, where NERV makes the commit: the job's run folder is gone by then (B-452-T03).
+        const admin = join(common, 'worktrees', basename(wt));
+        const objects = join(common, 'objects');
         // A process the job leaves behind: once NERV starts storing the work (its first new object), it points the
         // job's HEAD at main.
         const script =
           "const fs=require('node:fs');const [o,h]=process.argv.slice(1);" +
           'const n=()=>fs.readdirSync(o,{recursive:true}).length;const before=n();' +
           "setInterval(()=>{if(n()===before)return;fs.writeFileSync(h,'ref: refs/heads/main\\n');process.exit(0)},2);" +
-          "process.stdout.write('ready\\n');setTimeout(()=>process.exit(0),60000);";
+          "process.stdout.write('ready\\n');setTimeout(()=>process.exit(1),60000);";
         watcher = spawn(process.execPath, ['-e', script, objects, join(admin, 'HEAD')], {
           stdio: ['ignore', 'pipe', 'inherit'],
         });
@@ -323,6 +329,9 @@ describe('B-376 review: NERV never writes through a Git file the job can write',
       })();
     try {
       const { repo, res } = await runJob(query, { timeoutMs: 3000 });
+      // NERV's Git work blocks this process, so the exit may not have arrived yet.
+      if (watcher!.exitCode === null) await once(watcher!, 'exit');
+      assert.equal(watcher!.exitCode, 0, 'the leftover process wrote HEAD once NERV stored the work');
       assert.equal(git(repo, 'log', '-1', '--format=%s', 'main'), 'a', 'main did not move');
       assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2', res.testResult.summary);
     } finally {

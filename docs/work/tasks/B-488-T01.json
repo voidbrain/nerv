@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-488-T01",
+  "parent": "B-488",
+  "title": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
+  "goal": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
+  "status": "planned",
+  "acceptance": [
+    "B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

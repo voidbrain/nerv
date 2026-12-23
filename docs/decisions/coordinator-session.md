@@ -1,6 +1,6 @@
 # The coordinator session in NERV (F-192)
 
-Status: **decided in part** (owner 2026-12-19): one agent, Misato, is the coordinator and keeper on a model chosen per job; there is no separate coordinator window or handoff, so questions 1 and 3 below are answered; 2 (cadence) and 4 (limits) are settled in F-192-T01.
+Status: **decided** (owner 2026-12-19; recorded in F-192-T01 on 2026-12-21): one agent, Misato, is the coordinator and keeper, on a model chosen automatically per keeper job; there is no separate coordinator window or handoff. Sections 2 to 5 below are the 2026-12-14 proposal, kept as dated history; the answers and the build plan are in "Owner answers" at the end and in [docs/design/F-248.md](../design/F-248.md).
 
 ## Problem
 
@@ -70,3 +70,17 @@ own sessions keep the rest. At most one coordinator session runs at a time.
 4. **Limits:** stop taking requests at 80 % of the five-hour window (recommended), or another share?
 
 Copy-paste answer: "F-192: 1 yes, 2 yes, 3 yes, 4 yes" (or the changes).
+
+## Owner answers (recorded 2026-12-21, F-192-T01)
+
+1. **Runner and model:** answered 2026-12-19: no single coordinator model; each keeper job gets a tier automatically
+   (strong for design and security reviews, mid for quick reviews and fix-back), with the pay order credit expiring
+   first, then subscriptions within their limits, then the API, and an owner override from Misato's ⋯ menu.
+2. **Cadence:** not answered directly; inferred from answer 1 and 3, cheap to undo: there is no standing session,
+   each keeper job is its own fresh-context job, so no daily handoff note is needed.
+3. **Handoff:** answered 2026-12-19: no second agent; Misato does chat and the keeper work, which shows in the agents
+   panel (F-174-T07).
+4. **Limits:** answered 2026-12-21 (owner in chat, "is past 90%"): a keeper job does not start on a subscription past
+   90 % of its five-hour window; the owner changes the share from the ⋯ menu. The daily limit on paid API use is 5
+   dollars, approved the same day ("5$ day ok"). The daily keeper token budget is in
+   [docs/design/F-248.md](../design/F-248.md), "Token budget per day".

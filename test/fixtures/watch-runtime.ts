@@ -26,7 +26,11 @@ export const quietNow = () => {
     `${String(Math.floor(((n + 1440) % 1440) / 60)).padStart(2, '0')}:${String((n + 1440) % 60).padStart(2, '0')}`;
   return { from: format(m - 30), until: format(m + 30) };
 };
-export async function setup(script: string[], watch: WatchConfig = { triggers: [trigger] }) {
+export async function setup(
+  script: string[],
+  watch: WatchConfig = { triggers: [trigger] },
+  rpcTimeoutMs?: number,
+) {
   const own = scope('watch-runtime');
   const calls: { model: string; system: string; prompt: string }[] = [];
   let onPlan: (() => Promise<void>) | undefined;
@@ -75,7 +79,8 @@ export async function setup(script: string[], watch: WatchConfig = { triggers: [
   const save = () => writeFileSync(join(home, 'config.json'), JSON.stringify(config));
   save();
   // Registered as created: a Runtime made after the test ended is closed at once and the fixture stops.
-  const start = () => own.add(new Runtime(database, undefined, home), (r) => r.close());
+  const start = () =>
+    own.add(new Runtime(database, undefined, home, rpcTimeoutMs ? { rpcTimeoutMs } : {}), (r) => r.close());
   let runtime = start();
   own.step('waiting for the Runtime to be ready');
   await runtime.ready();

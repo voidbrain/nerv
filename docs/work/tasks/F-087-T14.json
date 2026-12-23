@@ -6,11 +6,14 @@
   "goal": "The owner confirms printer status and the camera live view on a real print",
   "status": "planned",
   "acceptance": [
-    "During a real print on the A1, paste in NERV chat: stato stampante. Expect an answer in Italian with progress %, layer, time left and nozzle and bed temperature, and the dashboard printer card shows the same with the camera live view. Then paste: printer status. Expect the same in English. Pass if the numbers match the printer's screen and the view moves; note any difference"
+    "During a real print on the A1, paste in NERV chat: stato stampante. Expect an answer in Italian with progress %, layer, time left and nozzle and bed temperature, and the dashboard printer card shows the same with the camera live view. Then paste: printer status. Expect the same in English. Pass if the numbers match the printer's screen and the view moves; note any difference",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". On the phone as well: during a real print ask in Telegram \"a che punto è la stampa?\" and \"mostrami la stampa\"; expect progress, time left and a photo.",
+    "2026-12-22: the chat half can run as soon as F-087-T11 is on both bases: the phrases and expected answers are in docs/acceptance/f087-lan-print-setup.md, 'Ask how the print is'. The card half waits for F-087-T15."
   ],
   "dependsOn": [
     "F-087-T11",
-    "F-087-T12"
+    "F-087-T12",
+    "F-087-T15"
   ],
   "resources": [
     "AGENTS.md"
@@ -37,6 +40,14 @@
     {
       "pr": 1930,
       "note": "recorded"
+    },
+    {
+      "pr": 2220,
+      "note": "2026-12-20 owner request added"
+    },
+    {
+      "pr": 2385,
+      "note": "recorded"
     }
   ],
   "areas": [
@@ -46,7 +57,7 @@
     {
       "step": "F-087-T11",
       "kind": "distinct",
-      "why": "the owner runs the check on a real print; T11 builds the card"
+      "why": "the owner runs the check on a real print; T11 builds the chat answer"
     },
     {
       "step": "F-087-T12",

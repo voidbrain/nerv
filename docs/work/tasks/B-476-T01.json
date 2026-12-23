@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-476-T01",
+  "parent": "B-476",
+  "title": "Queue jobs commit a bug fix and its failing test in one commit",
+  "goal": "Queue jobs commit a bug fix and its failing test in one commit",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: a queue job on a 'Failing test first' step that commits test and src together is refused or sent back before its PR opens (or the runner commits the test first itself); the job prompt says so.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2151 merged 2026-12-20 and #2165 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2151
+    },
+    {
+      "pr": 2165
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

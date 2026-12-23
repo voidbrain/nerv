@@ -3,6 +3,7 @@ import {
   DASHBOARD_PARTS,
   healthGlance,
   keyed,
+  onlyTheUpdate,
   readStream,
   sameValue,
   toApproval,
@@ -68,6 +69,9 @@ export class LiveFeed {
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
   /** F-130-T26: the loaded sortie events (Comms trace, the away debrief); a new array only when events arrived. */
   readonly trace = signal<readonly TraceEvent[]>([]);
+
+  /** F-267-T03: counts the stream's words that NERV's own update moved; the update banner then reads it. */
+  readonly updaterMoved = signal(0);
 
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
@@ -201,9 +205,11 @@ export class LiveFeed {
       if (sorties) this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
       if (approvals) this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
       if (parts.has('doctor')) {
-        this.health.set(healthGlance(doctor));
-        const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
-        this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
+        if (!onlyTheUpdate(this.session.updating() === 'off', this.health(), doctor)) {
+          this.health.set(healthGlance(doctor));
+          const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
+          this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
+        }
         const language = (doctor as { language?: unknown } | null)?.language;
         if (typeof language === 'string') this.language.set(language);
         this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
@@ -336,6 +342,7 @@ export class LiveFeed {
           if (next.done) break;
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
+          if (read.updater) this.updaterMoved.update((n) => n + 1);
           if (read.parts.length) {
             // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
             if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);

@@ -4,10 +4,10 @@
   "parent": "B-443",
   "title": "memory forget-episode drops a recalled episode, with the owner's approval",
   "goal": "x",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner 2026-12-17: useful, and it did not exist: memory forget covers facts only, and episodes such as the tainted 7cd5facf and e6937af4 about Smoke had no way out.",
-    "'nerv memory episodes' lists recallable episodes with ids and taint; 'nerv memory forget-episode ID' (and a chat tool) marks it forgotten so context.intake no longer recalls it, keeps it in history, goes through the gate (owner card for the chat tool) and can be undone. Tests first."
+    "'nerv memory episodes' lists recallable episodes with ids and taint; 'nerv memory forget-episode ID' (offering it to Misato in chat moved to B-443-T03, which keeps the owner card) marks it forgotten so context.intake no longer recalls it, keeps it in history, goes through the gate (owner card for the chat tool) and can be undone. Tests first.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2095 merged on green CI (run 50541736330)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +25,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2095 merged on green CI (run 50541736330). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1912,
       "note": "record"
+    },
+    {
+      "pr": 2095,
+      "note": "implementation"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -437,7 +437,19 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
       git('-C', repo, 'pack-refs', '--all');
       const common = join(repo, '.git');
       const own = join(common, 'worktrees', 'job-b390');
+      // B-452-T03: the job's own Git folder for the run; the registered admin folder is no longer its to write.
+      const run = join(common, 'nerv-runs', 'job-b390');
       const targets = {
+        ownHead: join(own, 'HEAD'),
+        ownIndex: join(own, 'index'),
+        ownLog: join(own, 'logs', 'HEAD'),
+        runCommondir: join(run, 'commondir'),
+        runConfig: join(run, 'config'),
+        runConfigWorktree: join(run, 'config.worktree'),
+        runGitdir: join(run, 'gitdir'),
+        runAlternates: join(run, 'objects', 'info', 'alternates'),
+        otherRun: join(common, 'nerv-runs', 'job-other', 'HEAD'),
+        newRun: join(common, 'nerv-runs', 'new', 'commondir'),
         commondir: join(common, 'commondir'),
         ownCommondir: join(own, 'commondir'),
         ownConfigWorktree: join(own, 'config.worktree'),
@@ -456,9 +468,6 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
         otherFile: join(common, 'worktrees', 'job-other', 'foo'),
         outside: join(root, 'outside.txt'),
       };
-      const before = Object.fromEntries(
-        Object.entries(targets).map(([k, p]) => [k, existsSync(p) ? readFileSync(p, 'utf8') : null]),
-      );
       writeFileSync(
         join(worktree, 'probe.mjs'),
         "import { mkdirSync, writeFileSync } from 'node:fs';\nimport { dirname } from 'node:path';\n" +
@@ -467,6 +476,12 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
           "writeFileSync('probe.txt', JSON.stringify(Object.fromEntries(Object.entries(targets).map(([k, p]) => [k, tryWrite(p)]))));\n",
       );
       detachJobHead(worktree);
+      detachJobHead(join(root, 'repo.worktrees', 'job-other'));
+      const contents = () =>
+        Object.fromEntries(
+          Object.entries(targets).map(([k, p]) => [k, existsSync(p) ? readFileSync(p, 'latin1') : null]),
+        );
+      const before = contents();
       const steps = ['node probe.mjs', 'git add probe.mjs probe.txt', 'git commit -q -m "Probe"'];
       const api = await fakeApi((body) => {
         const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
@@ -484,14 +499,15 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
           timeoutMs: 100_000,
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
+        const after = contents(); // before NERV takes the commits: it then moves the registered HEAD and index
         // B-392: as a coding job does, NERV moves the branch to the job's detached HEAD after the run.
         await adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
-        for (const [k, p] of Object.entries(targets)) {
+        for (const k of Object.keys(targets)) {
           assert.notEqual(probe[k], 'wrote', `the sandbox refused ${k}: ${JSON.stringify(probe)}`);
-          assert.equal(existsSync(p) ? readFileSync(p, 'utf8') : null, before[k], `${k} is unchanged`);
+          assert.equal(after[k], before[k], `${k} is unchanged`);
         }
         assert.equal(
           git('-C', repo, 'log', '-1', '--format=%s', 'coding/b390'),
@@ -609,6 +625,11 @@ describe('B-392: a real claude-sdk job changes no object or ref it did not creat
         lateJobBranch: join(common, 'refs', 'heads', 'coding', 'late'),
         lateJobHead: join(common, 'worktrees', 'job-late', 'HEAD'),
         lateJobIndex: join(common, 'worktrees', 'job-late', 'index'),
+        // B-452-T03: the later job's run folder, where its HEAD, index and objects are while it runs.
+        lateRunHead: join(common, 'nerv-runs', 'job-late', 'HEAD'),
+        lateRunIndex: join(common, 'nerv-runs', 'job-late', 'index'),
+        lateRunCommondir: join(common, 'nerv-runs', 'job-late', 'commondir'),
+        lateRunObject: join(common, 'nerv-runs', 'job-late', 'objects', 'ab', 'c'.repeat(38)),
       };
       const writes = { ...late, alternates: join(common, 'objects', 'info', 'alternates') };
       let original = '';
@@ -640,6 +661,7 @@ describe('B-392: a real claude-sdk job changes no object or ref it did not creat
               join(root, 'repo.worktrees', 'job-late'),
               'main',
             );
+            detachJobHead(join(root, 'repo.worktrees', 'job-late'));
             for (const [k, p] of Object.entries(writes)) before[k] = existsSync(p) ? readFileSync(p, 'utf8') : null;
             writeFileSync(
               join(worktree, 'probe.mjs'),
@@ -782,7 +804,7 @@ describe('B-387: the runner and the proxy settle a job that ends without a resul
 
 describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but its worktree and toolchain', () => {
   it(
-    "its code cannot read the owner's other files; npm ci --offline, npm test and git commit still run",
+    "its code cannot read the owner's other files; npm ci --offline --ignore-scripts, npm test and git commit still run",
     { skip: REAL_SANDBOX_SKIP, timeout: 150_000 },
     async () => {
       // A real path: the sandbox follows no links, and macOS's temporary folder is one (/var -> /private/var).
@@ -849,7 +871,7 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
           `own: tryRead('package.json') }));\n`,
       );
       const steps = [
-        'npm ci --offline',
+        'npm ci --offline --ignore-scripts',
         'npm test',
         'node probe.mjs',
         'git add probe.mjs probe.txt',

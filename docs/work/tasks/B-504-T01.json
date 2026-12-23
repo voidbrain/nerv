@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-504-T01",
+  "parent": "B-504",
+  "title": "Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota",
+  "goal": "Usage bar labels Qwen 'local, no quota', but the owner's Qwen runner is the cloud plan with a quota",
+  "status": "closed",
+  "acceptance": [
+    "The Qwen segment names the cloud plan and its limit kind ('unknown' until F-232-T02 reads its usage), never 'local, no quota' while the runner is the cloud plan; a failing test first.",
+    "2026-12-22 (sweep #2391): closed: #2333 merged on green CI (run 50934652047); wired on main: src/usage-allowance.ts gives Qwen plan cloud and web/src/usage-rings.ts says \"cloud plan, limit unknown\" (en, it)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2263,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2333,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-439-T04",
+      "kind": "contradicts",
+      "why": "B-439-T04 (implemented) labels the Qwen runner local with no quota; the owner runs Qwen on the cloud plan with a quota, so this step corrects that label"
+    }
+  ]
+}

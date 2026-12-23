@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "River Landing PR chips as the mock: a state icon, '· passed' / '· checks 4 of 6', plain links",
   "goal": "River Landing PR chips as the mock: a state icon, '· passed' / '· checks 4 of 6', plain links",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Seen 2026-12-15 by F-181-T42's visual check of #1775 (side by side with docs/design/river-v2/mock2-1440.png, en dark and light, 1440 px): the mock's Landing PR chips read '✓ ⚘ NERV#1473 Queue B batch 6 · passed', '○ ⚘ NERV#1476 Records · checks 4 of 6', '⏳ ⚘ NERV#1477 Queue A batch 13 · waiting' (a state icon first, the project icon, the PR as plain text, ' · ' before the state, a running PR's checks counted); built: the repo mark, an underlined accent link, then 'checks passed' / 'checks running' / 'checks waiting' with no separator and no icon",
     "Each Landing PR chip starts with its state icon (✓ passed, ○ running, ⏳ waiting, a failed mark never colour alone), then the project icon, the PR id (still a link opening in a new tab, not underlined as the mock) and title, then ' · ' and the state word; a running PR says its checks done of total when the store has its job counts, else 'running'; English and Italian; browser test failing first; axe clean; picture beside mock2-1440.png. Bricks first: bx-river draws the chip (RiverPrCell, Bricks 0.34.0), so search 🧱 Bricks F-033 and record the Bricks step before NERV changes; none found 2026-12-15 (F-033-T17 gave the cell's project, id and title, not the icon or separator)",
     "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, Bricks first: no 🧱 Bricks step yet on main or any Bricks branch (searched F-033 to F-033-T35) gives bx-river's PR cell (RiverPrCell, Bricks 0.34.1) a state icon first (✓ passed, ○ running, ⏳ waiting, a failed mark not by colour alone), the project icon, a non-underlined PR link still opening a new tab, ' · ' before the state word and a running PR's 'checks N of M' from optional job counts, with host words for English and Italian. Bricks need: a bx-river step for that cell (with a spec failing first and axe); NERV then passes the state and counts and adds its browser test",
     "2026-12-18 (Queue 2 batch 25, branch queue/q2-b25): Bricks 0.36.0 already draws the chip's state icon, ' · ' and 'checks N of M' (F-033-T36), so NERV only passes the words and counts: chip words 'passed' / 'running' / 'failed' / 'waiting' (en, it), checksOf, a running PR's checks from its train's jobs (passed of all), trainChecks 'checks {state}' for the past rows (Bricks 0.36.0 words the landing train head from the same map as the chips, so its screen-reader word is 'failed'/'falliti'; the browser test checks that and each chip's icon by state). Browser test first (test/workshop-river-landing.browser.mjs) added; browser tests run in CI only, so the picture beside mock2-1440.png is still to attach on the PR.",
-    "2026-12-19, kept implemented (verification sweep #2002): visual: the Landing chips beside mock2-1440.png are still to attach; its browser test runs in CI"
+    "2026-12-19, kept implemented (verification sweep #2002): visual: the Landing chips beside mock2-1440.png are still to attach; its browser test runs in CI",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: docs/design/river-v2/built-2026-12-21-landing-chips.png (2× crop) and docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png: each chip starts with its state icon (✓ passed, ○ running, a clock for waiting where the mock draws ⏳), the project icon, the PR id as a link (computed text-decoration none, target _blank) and title, then \" · \" and the state word; test/workshop-river-landing.browser.mjs asserts one icon per state, \" · checks 4 of 6\" / \"controlli 4 di 6\" for a running PR with job counts, en and it, axe; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -50,6 +51,10 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ],
   "areas": [

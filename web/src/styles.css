@@ -10,8 +10,8 @@ input[type=datetime-local]{min-width:0;max-width:100%;-webkit-appearance:none;ap
 /* B-187: checkboxes must not inherit text-field width:100% and UA left margin, which pushed the push-to-talk checkbox 4 px outside its card. */
 input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-color:var(--accent)}
 .tts-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
-/* On the phone the Workshop task panel (Bricks' side sheet, full width below 480 px) is full screen: the page under it is out of sight and out of reach until it closes. */
-@media (max-width:479.98px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open .wg-sheet dialog{visibility:visible}}
+/* On the phone the Workshop task panel (Bricks' side sheet, full width below 480 px) is full screen: the page under it is out of sight and out of reach until it closes, but for the chat with Misato, which can be asked about that task. */
+@media (max-width:479.98px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open :is(.wg-sheet dialog,nerv-workshop-chat){visibility:visible}html.wg-sheet-open .wg-sheet .wg-panel{padding-block-end:72px}}
 /* Owner 2026-12-16 ("room"): above 480 px the page sits beside the open sheet, never under it, as wide as the sheet is (work-graph.ts measures it). */
 @media (min-width:480px){html.wg-sheet-open nerv-dashboard{margin-inline-end:var(--wg-sheet-room,0px)}}
 /* F-166-T15: a date never breaks across lines (its screen-reader text sits beside it, src/dates.ts). */
@@ -30,3 +30,23 @@ bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-b
 bx-copy-block{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-sunken:var(--bg)}
 /* F-130-T26 review: a reply's checklist (Bricks bx-surface) keeps its own label look, not the page's form labels. */
 bx-surface label{margin:0;font-size:inherit;color:inherit}
+
+/* Text for screen readers only: the simple page's h2 above bx-surface, whose status card titles with an h3. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* bx-surface on the simple page draws on the page's panel, so its text keeps the page's contrast. */
+nerv-nodo bx-surface {
+  --bx-surface: var(--panel);
+  --bx-surface-raised: var(--panel);
+  --bx-card-bg: var(--panel);
+  --bx-card-fg: var(--text);
+  --bx-card-border: var(--line);
+  --bx-text: var(--text);
+  --bx-text-muted: var(--muted);
+}

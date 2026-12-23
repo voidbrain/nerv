@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
-import type { UsageView, UsageWindow } from '../../src/usage-allowance.ts';
-import { formatDate, timeLeft } from '../../src/dates.ts';
+import type { ApiGrantView, UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import { formatDate, nearWhen, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 
@@ -19,12 +19,18 @@ const EVERY_MS = 60_000;
   imports: [BxRingMeter],
   template: `
     @if (view(); as v) {
-      @if (v.state === 'ready' && (v.providers.length || v.noLimit.length)) {
+      @if (v.state === 'ready' && (v.providers.length || v.noLimit.length || v.apiCredit?.length)) {
         <ul class="usage" data-testid="usage-rings" [attr.aria-label]="t().usTitle">
+          @for (g of v.apiCredit ?? []; track g.name) {
+            <li data-testid="usage-api-grant" [attr.data-grant]="g.name">
+              <span class="name">Claude API</span>
+              <span class="age">{{ grantText(g) }}</span>
+            </li>
+          }
           @for (n of v.noLimit; track n.provider) {
             <li data-testid="usage-no-limit" [attr.data-provider]="n.provider">
               <span class="name">{{ providerName(n.provider) }}</span>
-              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : t().usNoLimit }}</span>
+              <span class="age">{{ n.reason === 'local' ? t().usNoQuota : n.plan === 'cloud' ? t().usCloudPlan : t().usNoLimit }}</span>
             </li>
           }
           @for (p of v.providers; track p.provider) {
@@ -35,7 +41,11 @@ const EVERY_MS = 60_000;
                   t().usSilent
                 }}</span>
               }
-              @if (p.stale) {
+              @if (p.limitHit; as l) {
+                <span class="age" data-testid="usage-limit-hit" [title]="formatDate(l.at, lang()).full">{{
+                  limitText(l.at, l.resetAt)
+                }}</span>
+              } @else if (p.stale) {
                 <span class="age" data-testid="usage-stale" [title]="formatDate(p.observedAt, lang()).full">{{
                   t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)
                 }}</span>
@@ -82,6 +92,9 @@ const EVERY_MS = 60_000;
       --bx-text: var(--text);
       --bx-border: var(--border);
       --bx-surface-raised: var(--panel2);
+      /* Bricks declares these on :root, so they keep its light colours unless declared again here. */
+      --bx-ring-meter-track: var(--bx-border);
+      --bx-meter-mark: var(--bx-text);
     }
     li {
       display: inline-flex;
@@ -117,6 +130,22 @@ export class UsageRings {
     } catch (e) {
       this.view.set({ state: 'unavailable', reason: e instanceof Error ? e.message : '' });
     }
+  }
+
+  /** "API credit (Max): $99.49 spent, $0.51 left · expires 25 Dec". */
+  protected grantText(g: ApiGrantView): string {
+    return this.t()
+      .usGrant.replace('{name}', g.name)
+      .replace('{spent}', g.spentUsd.toFixed(2))
+      .replace('{left}', g.leftUsd.toFixed(2))
+      .replace('{d}', formatDate(`${g.expires}T00:00:00.000Z`, this.language.lang()).short);
+  }
+
+  /** B-512-T01: "limit hit today 10:45, reset unknown", or "…, resets tomorrow 01:00" when the job says when. */
+  protected limitText(at: string, resetAt: string | null): string {
+    const when = (iso: string) => nearWhen(Date.parse(iso), this.now(), this.language.lang());
+    const t = this.t();
+    return `${t.usLimitHit.replace('{d}', when(at))}, ${resetAt ? t.usResets.replace('{d}', when(resetAt)) : t.usResetUnknown}`;
   }
 
   protected providerName(id: string): string {

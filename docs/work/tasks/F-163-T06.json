@@ -4,10 +4,11 @@
   "parent": "F-163",
   "title": "Owner: approve how the phone finds the other bases",
   "goal": "F-163-T01 builds what the owner chose",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-06 (F-163-T05): docs/decisions/base-addresses.md asks (1) approve option A: each base announces its dashboard address over the Kaji line? (2) when the phone's base is off, switch to the first reachable base by itself, or only offer the switch?",
-    "The owner answers in chat; the agent records the answers in the decision and marks it decided"
+    "The owner answers in chat; the agent records the answers in the decision and marks it decided",
+    "2026-12-21, closed: the owner answered in chat (owner, chat, 2026-12-21): (1) yes, option A: each base announces its dashboard origin in its signed Kaji heartbeat, GET /api/bases gains the optional dashboard field and the phone caches the list (option C as the cache); (2) when the phone's base is off, offer the switch (\"NERV-01 is off, NERV-02 is up\" and a button), never switch by itself. Recorded in docs/decisions/base-addresses.md, now accepted"
   ],
   "dependsOn": [
     "F-163-T05"
@@ -32,11 +33,11 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Two questions. Estimated 2026-12-06. Not a measurement.",
-    "reviewed": "2026-12-06",
+    "estimate": "0 remaining",
+    "basis": "Two questions, answered in chat 2026-12-21. No actual: owner time not measured.",
+    "reviewed": "2026-12-21",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision",
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
@@ -45,6 +46,11 @@
   "areas": [
     "old-dashboard-migration"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "owner answers recorded"
+    }
+  ],
   "ownerLink": "docs/decisions/base-addresses.md"
 }

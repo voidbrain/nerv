@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-255",
+  "kind": "feature",
+  "title": "One private Telegram group for all base bots, with topics per kind, instead of one bot chat each",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

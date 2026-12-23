@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2: the Run block in the right column, one setting with the Timeline's Queues in parallel; + Queue adds a run",
   "goal": "River v2: the Run block in the right column, one setting with the Timeline's Queues in parallel; + Queue adds a run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: a Run block on top of the right column, one row per run (\"Run 2 agents until tomorrow 07:00\", \"Start 1 agent at tomorrow 01:00\"), each row expandable to the agents it runs (queue, tool, batch, step now) with links to ask Misato and to the code page once it exists (owner 2026-12-11); it replaces the river's what-if queue switch; it is one setting with the Timeline's \"Queues in parallel\": changing one changes the other (owner 2026-12-11, \"shared yes\"); the forecast and the river follow at once",
     "+ Queue (F-185-T10) adds a run: Start now (default, the new queue beside the others at the now line), at a time (tomorrow 01:00) or after a step; a queue that starts later shows its head dashed with \"starts tomorrow 01:00\" and its first batch at that time (assumed, docs/design/river-v2.md); until F-185-T04 drives the running queues the block says in words that it is a plan",
@@ -14,7 +14,8 @@
     "2026-12-13 (Queue A batch 51): not started, the batch's context ran short after B-347-T02 and F-185-T24. Found for the next sitting: the side column shows either the plan column or a batch's group panel (river-view.ts), so a Run block on top of the plan column disappears while a panel is open; moving Queues in parallel (rv-queues) and the Planned sentence (rv-planned) out of the river changes workshop-toolbar (its one-row control list), workshop-river (it clicks rv-planned to close a panel; it sets rv-queues), workshop-queues-select and workshop-river-queue-form; on a phone the side column opens only with Plan. Bricks has bx-disclosure (summary and projected rows) and bx-select for it; no Bricks piece is missing. Neither an Ask Misato link (no prefilled-question entry to the Workshop chat exists) nor the code page exists yet",
     "2026-12-13 (Queue A batch 52): implemented. nerv-run-block (web/src/run-block.ts) sits on top of the plan column: Queues in parallel (the Timeline's one setting, moved out of the river toolbar), one bx-disclosure row per run from runRows (src/queue-runs.ts): \"Run N agents\" for the queues in parallel, the last ones the runs + Queue added to start now, then \"Start 1 agent at <time>\" for each later queue; a row opens to one line per queue (runner and model when + Queue added it, its length, its batch and the step an agent runs now), one line each with the full text as the title. \"Planned\" in one word with the sentence as an info button's name and tooltip; the line above the river is gone, and the idle sentence is in the block; + Queue is in the block. Tests failing first: test/queue-runs.test.ts, workshop-river-queue-form, workshop-river, workshop-toolbar and workshop-queues-select (the expectations moved with the controls on purpose). Split to F-181-T30, as batch 51 found: the Ask Misato link (no entry opens the Workshop chat with a question already filled in) and the code page link (no code page yet). + Queue's start after a step stays with F-185-T24. While a batch's group panel is open it takes the plan column's place, and the Run block goes with it (the panel closes on Escape or a click outside it). Assumption: queues numbered past those + Queue added list no runner (their runner is the one the owner starts)",
     "Owner 2026-12-13 in chat, \"2 ok\" to: while a batch panel takes the River's right column, a one-line Run summary stays at its top (runs and queues in parallel, opens the Run block). Batch 52's question is closed; the line is 𖣂 NERV:F-181-T32 (Queue A batch 53)",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence. Built docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png side-by-side with docs/design/river-v2/mock2-1440.png: the Run block on top of the column (\"the same as the Timeline's Queues in parallel\", \"Run 2 agents\" expanding to one line per queue with runner, batch and step now, Ask Misato, \"Start 1 agent at tomorrow 01:00 · Q-03\", + Add a run, What if, the plan sentence), the later queue's head dashed with \"starts 8 Dec 01:00\"; Italian docs/design/river-v2/side-by-side-2026-12-21-sweep-it-dark-1440.png. Tests on main: test/queue-runs.test.ts, workshop-river-queue-form, workshop-river, workshop-toolbar, workshop-queues-select (the one setting shown in the River and the Timeline after a reload), workshop-river-panels (axe); every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. Split parts closed elsewhere: Ask Misato and the code page F-181-T30 (closed), start after a step F-185-T24. \"until tomorrow 07:00\" shows only for a run with an end (the fixture has none). Owner taste of the whole page: F-181-T58"
   ],
   "dependsOn": [
     "F-181-T09",
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -67,6 +68,10 @@
     {
       "pr": 1563,
       "note": "batch 53"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ]
 }

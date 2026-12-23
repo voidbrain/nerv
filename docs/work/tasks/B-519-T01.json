@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "parent": "B-519",
+  "id": "B-519-T01",
+  "title": "Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks",
+  "goal": "Make the no-Back-tooltip check show tooltips the way a person does, and audit the other script-focus tooltip checks",
+  "status": "ready",
+  "category": "code",
+  "capabilities": [
+    "browser-testing",
+    "regression-design"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/plan-column-panel.browser.mjs",
+    "test/card-ids.browser.mjs",
+    "test/**",
+    "docs/work/records/B-519.md",
+    "generated:backlog-views"
+  ],
+  "privacy": "Neutral invented data only, as the browser tests already use.",
+  "validation": [
+    "npm run check:fast",
+    "npm run build",
+    "node --test test/plan-column-panel.browser.mjs"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "areas": [
+    "frontend"
+  ],
+  "acceptance": [
+    "test/plan-column-panel.browser.mjs:123 focuses the close X by script and asserts no visible tooltip reads Back. Since Bricks 0.39.0 (F-033-T39, icon-button.ts:36: (focusin) became (keyup)) a bx-icon-button tooltip never shows on script focus, so the assertion passes vacuously.",
+    "Prove the weakness first: temporarily give the close X a tooltip reading Back and show the current test still passes (say so in the PR; do not commit the sabotage).",
+    "Fix: show tooltips the way a person does before asserting: hover the button (Input.dispatchMouseEvent mouseMoved) and, for keyboard, focus plus a Shift key-up, as test/workshop-list-controls.browser.mjs does since #2325. With the sabotage the fixed test fails; without it, it passes.",
+    "Audit every other browser test that focuses by script before checking a bx-icon-button tooltip (first candidate test/card-ids.browser.mjs:195) and give any negative check the same fix; list what was checked in the PR."
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "One test trigger change plus a grep-driven audit of a handful of browser tests. Estimated 2026-12-21 at agent speed, not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1.5
+  },
+  "prs": [
+    {
+      "pr": 2334,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2418,
+      "note": "opened by NERV"
+    }
+  ]
+}

@@ -208,6 +208,7 @@ describe('F-114-T01: pack manifest, registry, CoreServices interface, and config
       operatorDirectoryState: {} as never,
       getDispatch: () => undefined,
       resolveOperator: async () => ({ kind: 'none' }) as never,
+      pausePrinter: async () => assert.fail('not a pause'),
       loop: async () => {
         loopCalled++;
         return { sortieId: 's1', reply: 'should not route', steps: [], waiting: [] };

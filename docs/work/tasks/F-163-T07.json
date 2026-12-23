@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "F-163-T07",
+  "parent": "F-163",
+  "title": "Each base has its own default dashboard colour (NERV-01 orange, NERV-02 Tabgha ochre, NERV-03 Calvary green)",
+  "goal": "The owner sees at a glance which base's dashboard is open",
+  "status": "planned",
+  "acceptance": [
+    "Owner request 2026-12-21 (chat): \"each base dashboard has a default color / style, orange for 01, ocre for tabgha, green for calvary\"",
+    "Today: the Colour selector already has orange, ochre and green accents (docs/STYLE-GUIDE.md, \"Dashboard theme system\"; palette() in web/public/dashboard/dashboard.js; src/dashboard-theme.ts for /full); the choice is kept per browser and each base is its own origin (docs/decisions/base-addresses.md §3), so a browser already keeps a separate choice per base",
+    "New: a per-base default accent in that base's config, served to both dashboards (/ and /full) and used when the browser has made no explicit choice; an explicit choice on that base still wins",
+    "The F-163 base switcher and the fallback offer show each base in its colour",
+    "A committed failing test first: two invented bases with different defaults; no choice gives the base default, an explicit choice is kept",
+    "No new colour literal: the existing accent tokens only; docs/STYLE-GUIDE.md updated in the same change",
+    "The defaults apply now to the three enrolled bases: NERV-01 (Neo Tokyo-3) orange, NERV-02 (Tabgha) ochre, NERV-03 (Calvary) green (owner, 2026-12-21)"
+  ],
+  "dependsOn": [
+    "F-163-T01"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "web/public/dashboard/**",
+    "test/**",
+    "docs/STYLE-GUIDE.md",
+    "docs/work/records/F-163.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "accessibility",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed: a config field, two dashboards and the switcher. Not a measurement. Target 2026-12-23, after F-163-T01 (the switcher uses it).",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

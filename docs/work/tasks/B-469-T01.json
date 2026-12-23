@@ -4,10 +4,11 @@
   "parent": "B-469",
   "title": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
   "goal": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests (already committed, red on main): test/browser-suite-coverage.test.ts and test/bricks-first.test.ts. After the fix both pass, and agenda-card, paste-blocks-phone, workshop-calendar-paste, plan-column-panel and workshop-river browser tests stay green after npm run build.",
-    "Relates to F-207-T01 (PR #2079), which added the browser test and the two details elements"
+    "Relates to F-207-T01 (PR #2079), which added the browser test and the two details elements",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2100 merged on green CI (run 50516912131)."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,16 +30,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2100 merged on green CI (run 50516912131). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2100,
       "note": "suite entry; two bx-disclosure swaps"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

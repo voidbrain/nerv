@@ -9,10 +9,16 @@ import type { DateLanguage } from './dates.ts';
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
   | 'pr-limit'
+  // F-260-T01: too many check jobs wait on GitHub.
+  | 'github-busy'
   | 'repo-held'
   | 'prerequisite'
   | 'verification'
   | 'pr-check'
+  // B-516-T01: the step itself has an open PR from an earlier job, another agent holds its claim, or it is no longer ready.
+  | 'in-pr'
+  | 'claimed'
+  | 'not-ready'
   | 'owner'
   | 'release'
   | 'card'
@@ -33,37 +39,50 @@ export interface QueueIdleStatus {
   held?: string | null;
   /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
   heldStuck?: boolean;
+  /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
+  drains?: boolean;
   batch: number | null;
   job: unknown;
   wait: string | null;
   causes: readonly QueueCause[];
+  /** B-545: the approval id of the card behind the cause 'card'. */
+  approval?: string | null;
 }
 
 export interface QueueHealth {
   queue: number;
   /**
    * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes, NERV
-   * holds it, or it need not work (paused, stopped, above the count, no batch); idle: should work, 10 minutes or more.
+   * holds it, or it need not work (above the count, no batch); idle: should work, 10 minutes or more; B-471-T01:
+   * paused or stopped: the owner's control.
    */
-  state: 'working' | 'waiting' | 'idle';
+  state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
   batch: number | null;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
+  /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
+  noEnd: 'stuck' | 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
   action: string | null;
+  /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
+  approval?: string;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   en: {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
+    'github-busy': 'starts again by itself once fewer checks wait',
     'repo-held': "starts once the repository's job or lander ends",
     prerequisite: 'starts once the prerequisite is done or merged',
     // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
     verification: 'starts once the prerequisite is verified',
     'pr-check': "starts once the prerequisite's PR passes its checks",
+    'in-pr': 'starts again once that PR merges or its fix lands',
+    claimed: 'starts the next step; this one is held by another agent',
+    'not-ready': "starts once the step's record is ready for the queue again",
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
@@ -76,10 +95,14 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
   it: {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
+    'github-busy': 'riparte da sola quando i controlli in attesa calano',
     'repo-held': 'avvia quando il job o il lander del repository finisce',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     verification: 'avvia quando il prerequisito è verificato',
     'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
+    'in-pr': 'riparte quando quella PR è unita o arriva la sua correzione',
+    claimed: 'avvia il passo successivo; questo è in mano a un altro agente',
+    'not-ready': 'avvia quando il record del passo è di nuovo pronto per la coda',
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
@@ -92,9 +115,17 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
 };
 
-/** Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run, no job. */
+/**
+ * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
+ * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null && (!s.held || !!s.heldStuck) && s.queue <= count && s.batch !== null && !s.job;
+  s.control === null &&
+  (!s.held || !!s.heldStuck) &&
+  s.queue <= count &&
+  s.batch !== null &&
+  !s.job &&
+  !s.causes.includes('github-busy');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
@@ -118,10 +149,33 @@ export function queueHealth(
   now: Date,
   language: DateLanguage,
 ): QueueHealth[] {
+  return healthOf(statuses, since, now, language).map((h, i) => ({
+    ...h,
+    noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+  }));
+}
+
+function healthOf(
+  statuses: readonly QueueIdleStatus[],
+  since: ReadonlyMap<number, string>,
+  now: Date,
+  language: DateLanguage,
+): Omit<QueueHealth, 'noEnd'>[] {
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)
       return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+    // B-471-T01: the owner's Pause or Stop is its own state, not a wait.
+    if (s.control === 'paused' || s.control === 'stopped')
+      return {
+        queue: s.queue,
+        state: s.control,
+        batch: s.batch,
+        wait: s.wait,
+        causes: [],
+        since: null,
+        action: null,
+      };
     if (from === undefined)
       // B-441-T08: no job is not working; NERV's hold, the owner's control or no batch waits, with its own causes.
       return {
@@ -132,6 +186,7 @@ export function queueHealth(
         causes: [...s.causes],
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        ...(s.approval ? { approval: s.approval } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -142,6 +197,7 @@ export function queueHealth(
       causes,
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
+      ...(s.approval ? { approval: s.approval } : {}),
     };
   });
 }
@@ -152,11 +208,15 @@ export interface QueueHealthWords {
   rvHealthWaiting: string;
   rvHealthWaitingSince: string;
   rvHealthIdle: string;
+  rvHealthPaused: string;
+  rvHealthStopped: string;
 }
 
 /** B-441-T06: a queue's health in a few words for its River head: "working", "waiting since 13:40", "stuck since 12:54". */
 export function queueHealthHead(h: QueueHealth, words: QueueHealthWords, when: (iso: string) => string): string {
   if (h.state === 'working') return words.rvHealthWorking;
+  if (h.state === 'paused') return words.rvHealthPaused;
+  if (h.state === 'stopped') return words.rvHealthStopped;
   if (h.since === null) return words.rvHealthWaiting;
   return (h.state === 'idle' ? words.rvHealthIdle : words.rvHealthWaitingSince).replace('{time}', when(h.since));
 }

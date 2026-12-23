@@ -39,7 +39,7 @@ can fold it into an `episodes` summary. No `facts` row is written from mail with
 | `deliveries`, `deliveries_v5`, `delivery_channels` (`store.ts`, `delivery-state.ts`) | The inbox: message text and its delivery per channel | Forever | A: 90 days after read; B: 30 days after read |
 | `watch_runs`, `watch_notices` (`watch.ts`) | A watch's request and its notices | Forever | A: 90 days after finished |
 | `kaji_outbox` (`store.ts`), `worker_jobs` (`worker-jobs.ts`) | Work sent to another base: arguments, request, result | Forever | A: 30 days after done |
-| `orchestration_runs`, `orchestration_chunks`, `orchestration_handoffs` (`orchestration-store.ts`, F-193) | A plan's piece goals and the summaries coder and reviewer hand each other | Forever (handoffs append-only) | A: 30 days after the run ends |
+| `orchestration_runs`, `orchestration_chunks`, `orchestration_handoffs`, `orchestration_piece_sorties`, `orchestration_plan_calls` (`orchestration-store.ts`, F-193) | A plan's piece goals and the summaries coder and reviewer hand each other; each piece's sortie and the plan's count of model calls | Forever (handoffs append-only, the count only grows) | A: 30 days after the run ends |
 | `session_limit_targets` (`session-limit-resume.ts`), `eva_jobs` (`eva-jobs.ts`) | A coding job's prompt and repository path; job detail | Forever | A: 30 days after finished |
 | `coordinator_replication_log` (`coordinator-replication.ts`) | Copies of changed rows for the standby | Until acknowledged | Keep: already pruned |
 | `coordinator_state` (`coordinator-snapshot.ts`) | Telegram card and message state (ids, button rows) | Current only | Keep: one row, overwritten |
@@ -80,6 +80,7 @@ F-138), `push_last_result`, `coding_model_leases`, `coordinator_epoch_acks`, `st
 | `photos/` | See `saved_photos` | Until removed | With the row |
 | `prints/`, `prints-out/`, `prints-cache/` | Print files of the owner's parts | Until removed | A: `prints-out` and `prints-cache` after 30 days |
 | `telegram-state.json`, `sessions.json`, `devices.json` | Chat and device ids | Current only | Keep |
+| `base-dashboards.json` | The other bases' dashboard addresses | Until the base is revoked | Keep |
 
 ## For the owner (F-137-T02)
 

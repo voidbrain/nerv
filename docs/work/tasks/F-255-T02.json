@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-255-T02",
+  "parent": "F-255",
+  "title": "Owner: approve the Telegram group design",
+  "goal": "The owner talks to every base in one Telegram group and mutes noisy topics",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/telegram-group.md and answers its open questions in chat; the agent records the answers and marks the decision accepted"
+  ],
+  "dependsOn": [
+    "F-255-T01"
+  ],
+  "resources": [
+    "docs/decisions/**",
+    "docs/work/records/F-255.md"
+  ],
+  "capabilities": [
+    "owner-decision"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-21 at agent speed. One read and answers. Not a measurement. Target 2026-12-23.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision",
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0
+  },
+  "category": "owner-check",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

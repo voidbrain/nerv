@@ -4,9 +4,10 @@
   "parent": "B-444",
   "title": "Failing test first: a queue.allow_night approval that lands before the supervisor writes the card id is refused",
   "goal": "Failing test first: a queue.allow_night approval that lands before the supervisor writes the card id is refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Follow-up of B-444-T04 (#2036): approveQueueNight (src/queue-start.ts) refuses a queue.allow_night approval while the claimed grants have approval null, because proposeNight (src/queue-supervisor.ts) writes the card id only after act returns. Hold the gap open in a test that fails first, then accept the approval for those claimed grants when every queue, runner, model and end match, as B-444-T04 does for queue.allow; a different card id still refuses"
+    "Follow-up of B-444-T04 (#2036): approveQueueNight (src/queue-start.ts) refuses a queue.allow_night approval while the claimed grants have approval null, because proposeNight (src/queue-supervisor.ts) writes the card id only after act returns. Hold the gap open in a test that fails first, then accept the approval for those claimed grants when every queue, runner, model and end match, as B-444-T04 does for queue.allow; a different card id still refuses",
+    "2026-12-20, closed (derived closing, F-034-T02): #2083 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,17 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2083,
       "note": "failing test first, then approveQueueNight binds a claimed grant with no card id yet"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

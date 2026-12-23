@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-planning",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "split-feature-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "planning", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Split this request into small steps in English. Each step is a numbered line with its own estimate in hours, and no step is longer than 2 hours. One step must be the tests.\n\nRequest: \"Add a CSV export button to the reports page of a small web app.\""
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 25,
+          "maxWords": 200,
+          "required": [["export"], ["test", "tests"], ["hours", "hour", "h"], ["1"], ["2"], ["3"]],
+          "forbidden": ["maybe"]
+        }
+      }
+    },
+    {
+      "id": "split-feature-it",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "planning", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Dividi questa richiesta in piccoli passi, in italiano. Ogni passo è una riga numerata con la sua stima in ore, e nessun passo dura più di 2 ore. Un passo deve essere i test.\n\nRichiesta: \"Aggiungi un pulsante di esportazione CSV alla pagina dei rapporti di una piccola applicazione web.\""
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 25,
+          "maxWords": 200,
+          "required": [["esportazione", "export", "esporta"], ["test"], ["ore", "ora", "h"], ["1"], ["2"], ["3"]],
+          "forbidden": ["forse"]
+        }
+      }
+    },
+    {
+      "id": "ask-when-unclear-en",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "planning", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "You plan work for a small team. Split the request into steps with estimates in hours, but if the request is too vague to plan, ask one short clarifying question instead and write no steps.\n\nRequest: \"Make it faster.\""
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "maxWords": 60,
+          "question": true,
+          "forbidden": ["hours"]
+        }
+      }
+    },
+    {
+      "id": "ask-when-unclear-it",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "planning", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Pianifichi il lavoro di una piccola squadra. Dividi la richiesta in passi con stime in ore, ma se la richiesta è troppo vaga per pianificarla, fai una sola breve domanda di chiarimento e non scrivere nessun passo.\n\nRichiesta: \"Sistemalo.\""
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "maxWords": 60,
+          "question": true,
+          "forbidden": ["ore"]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-537-T03",
+  "parent": "B-537",
+  "title": "What the local answer still writes: its sortie and notes, older cards, cooking timers",
+  "goal": "The local answer leaves no state the decision forbids",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the local answer writes no sortie, event, delivery, grant or memory; how the owner still sees its history is decided in the step. A request forwarded to the main one keeps its local copy, and worker jobs keep theirs",
+    "A card such a base made for itself before the fix neither runs nor resumes after an approval while another base is the main one; a card of a worker job still does. A cooking timer is either kept on purpose or refused, and the record says which. B-537-T02 (#2396) already blocks what the loop does after such an approval (`resumeCore`); the card's own action still runs, and that is what is left here",
+    "test/one-channel.test.ts, 'the main base gone: answered here', and the sorties B-537-T02 still opens change on purpose, citing F-016-T12",
+    "A reminder kept on the base can still be added, changed or cancelled by the owner directly on that base (the owner's answer to question 6 of docs/design/F-263.md, 2026-12-22); nothing is added to the store's shared check"
+  ],
+  "dependsOn": [
+    "B-537-T02"
+  ],
+  "resources": [
+    "docs/decisions/coordinator-relocation.md",
+    "docs/work/records/B-537.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2412,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

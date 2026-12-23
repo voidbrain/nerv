@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-540-T01",
+  "parent": "B-540",
+  "title": "Failing tests, then the lander request waits for gh and a failure says why",
+  "goal": "Failing tests, then the lander request waits for gh and a failure says why",
+  "status": "implemented",
+  "acceptance": [
+    "The result of a slow read reaches the queue log and the inbox; a real failure names its reason",
+    "2026-12-22, implemented on the local branch fix/b-540-land-read-limit, not pushed: the request has 120 s (each gh read has its own 30 s limit; the reads run in the nervous process and nothing waits on them), and the log line ends with the error. Two tests failed first, then test/queue-land.test.ts and the supervisor tests pass (96 of 96). Not tried on the running service.",
+    "2026-12-22, review (CHANGES) fixed: the nervous process answered \"Internal error.\" for any gh failure, and the first test skipped that step. It now answers one of four fixed words (gh timed out, gh is not signed in, no network, other error), never the text of gh; the test goes through the Runtime with a failing gh and failed first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/runtime.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-land.test.ts",
+    "src/queue-land.ts",
+    "src/nervous-process.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2403,
+      "note": "The fix, tests first."
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

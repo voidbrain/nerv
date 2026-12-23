@@ -129,7 +129,7 @@ const DEFAULT_SCHEDULER: TimerScheduler = {
   cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-import type { RecipePhoto } from '../shared/surface.ts';
+import type { RecipePhoto } from '@voidbrain/bricks/contract';
 
 interface Session {
   readonly title: string;

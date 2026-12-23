@@ -9,7 +9,8 @@
     "Found by F-181-T33 (Queue A batch 57, owner 2026-12-13 \"panels, check ticks\") comparing the River at 1440 px with docs/design/river-v2/mock2-1440.png: the built column is one Run block over one Plan frame; the mock draws four panels. Run: the head \"the same as the Timeline's Queues in parallel\" (built: a Queues in parallel select), \"Run 2 agents until tomorrow 07:00 ⋯\" (built: no ⋯), \"Ask Misato · Code page\" (built: Ask Misato only), \"Start 1 agent at tomorrow 01:00 · Queue C ⋯\" (built: \"Start 1 agent at 8 Dec 01:00\"). Calendar: Week | Month with the Nights and Me toggles on one row, seven days from today, the legend line, today picked and its slots listed (built: a \"Plan\" title, a \"Plan calendar\" label, Day off and Holiday, a Monday-first week, \"Pick a day\"). Planned: each slot a card with its steps as chips and \"Drop steps here\" on an empty one (built: one line per slot). Unplanned: as built, in its own panel",
     "Each panel matches the mock side by side at 1440 and 390 px (Plan full screen on a phone), Italian and English, axe clean; Bricks first: 🧱 Bricks:F-033-T23 for the calendar's head row, rolling week and legend; the existing plan-column and Run block tests keep passing or change only where the mock changed the requirement",
     "2026-12-14 (#1628): built and compared side by side with mock2-1440.png and mock2-390.png (Plan full screen) on the mock suite's fixture; test/workshop-river-panels.browser.mjs (en, it, axe). Differences left: the Run row's \"until tomorrow 07:00\" shows only when a run has an end (the fixture's runs have none), and the agent count and time are not accent-coloured; only the first row has ⋯ (a later run's actions are not defined); a night and a session in one day cell are stacked (🧱 Bricks:F-033-T25, not yet in NERV's Bricks 0.33.0); slot cards do not say the night's model or \"1 check done\"; chips carry no area colour or project icon; the calendar row keeps the widen ‹ (F-181-T26); at 1036 px high Unplanned is reached by scrolling the column under the calendar; card heads use interim CSS until 🧱 Bricks:F-033-T29 (bricks#343). Not verified on the owner's live River.",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, phone, side by side"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock, phone, side by side",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): differences left beside docs/design/river-v2/mock2-1440.png (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-pool.png, docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390-plan.png): (1) the Planned and picked-day slot chips carry no area colour or project icon (mock \"▪ ⚘ F-170-T23 · 1 h\", built \"Alpha:F-001-T06 · 0.5 h\"); (2) slot cards do not say the night's model or \"1 check done\"; (3) Week and Month in English on the Italian page (F-181-T13, 🧱 Bricks:F-029-T15). Now matching: night and session side by side in a day cell, today picked with its slots, quiet cards (F-181-T54). Left to build: (1) and (2) in web/src/plan-column.ts (the chips as the pool's, with the step's project and area), browser test first in test/workshop-river-panels.browser.mjs"
   ],
   "dependsOn": [
     "F-181-T33"
@@ -31,7 +32,7 @@
     "size": "medium",
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
+    "reviewed": "2026-12-21",
     "agentHours": 3
   },
   "category": "code",
@@ -39,6 +40,10 @@
     {
       "pr": 1628,
       "note": "built: Run, calendar, Planned and Unplanned as four Bricks bx-cards; ⋯ sets the agents; today picked; slot cards with chips"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, chips, slot card words, Italian view words"
     }
   ],
   "areas": [

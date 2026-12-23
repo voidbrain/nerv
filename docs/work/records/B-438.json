@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-438",
-  "kind": "bug",
-  "title": "A coding job's PR does not name its own number, so check:pr-record fails every job PR",
-  "priority": "P1",
-  "opened": "2026-12-17",
-  "reviewed": "2026-12-17"
-}

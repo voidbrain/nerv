@@ -1,3 +1,4 @@
+import { knownActionFailure } from './action-failure.ts';
 import { dateTimeFormat } from './dates.ts';
 import { formatSortieTimings, type SortieTiming } from './timing.ts';
 /**
@@ -34,7 +35,12 @@ export function explainSortie(w: WhyInput): string {
     return w.replied ? 'Answered without taking any action.' : 'Closed without taking any action.';
   }
   const more = w.actions > 1 ? ` (${w.actions} actions)` : '';
-  if (l.ran === 'failed') return stop(clip(`${l.tool} failed: ${l.error ?? 'no reason recorded'}`));
+  if (l.ran === 'failed') {
+    // B-424: a known failure in plain words; its raw text stays in the sortie's events.
+    const known = l.error ? knownActionFailure(l.error) : null;
+    if (known) return `${l.tool} failed. ${known.en.reason} ${known.en.next}`;
+    return stop(clip(`${l.tool} failed: ${l.error ?? 'no reason recorded'}`));
+  }
   if (l.ran === 'done')
     return w.status === 'open'
       ? `${l.tool} ran; Misato is deciding the next step.`
@@ -163,10 +169,13 @@ const WORDS = {
     noActions: 'No action was proposed.',
     status: 'Status',
     timings: 'Timings',
-    source: { telegram: 'Telegram', api: 'the dashboard', cli: 'the terminal', ttl: 'expiry' } as Record<
-      string,
-      string
-    >,
+    source: {
+      'telegram': 'Telegram',
+      'api': 'the dashboard',
+      'cli': 'the terminal',
+      'ttl': 'expiry',
+      'owner-words': 'your own words in chat, without a card',
+    } as Record<string, string>,
   },
   it: {
     none: (r: string) => `Nessuna sortie S-${r} nei registri di questa base.`,
@@ -192,10 +201,13 @@ const WORDS = {
     noActions: 'Nessuna azione proposta.',
     status: 'Stato',
     timings: 'Tempi',
-    source: { telegram: 'Telegram', api: 'la dashboard', cli: 'il terminale', ttl: 'scadenza' } as Record<
-      string,
-      string
-    >,
+    source: {
+      'telegram': 'Telegram',
+      'api': 'la dashboard',
+      'cli': 'il terminale',
+      'ttl': 'scadenza',
+      'owner-words': 'le tue parole in chat, senza card',
+    } as Record<string, string>,
   },
 };
 /** Seat IDs as the owner reads them: melchior → Melchior, tabgha:casper → Tabgha:Casper. */

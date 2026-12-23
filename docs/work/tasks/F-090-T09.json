@@ -2,11 +2,13 @@
   "version": 1,
   "id": "F-090-T09",
   "parent": "F-090",
-  "title": "Owner: one real coding job end to end",
+  "title": "Agent: one OpenCode coding job on a local model reaches a PR",
   "goal": "A real job runs from the approval card to a PR",
   "status": "planned",
   "acceptance": [
-    "On a scratch repository (docs/acceptance/f084-scratch-repo-check.md) the owner starts one small job with opencode on a local model and one with claude, approves, sees the result and the PR; recorded in docs/acceptance"
+    "On a scratch repository (docs/acceptance/f084-scratch-repo-check.md) the owner starts one small job with opencode on a local model and one with claude, approves, sees the result and the PR; recorded in docs/acceptance",
+    "2026-12-21 (owner-step triage): the claude half holds on real repositories, not a scratch one: queue job f-185-t21-091bcd24 (claude runner, queue 4 batch 7, standing approval granted 2026-12-21 08:07Z) ended in PR #2271, merged 2026-12-21 10:00Z; 165 merged NERV PRs come from coding/* job branches. The opencode-on-a-local-model half does not: the two opencode-local jobs (gemma4:12b, nerv:B-380-T02, 2026-12-16) opened no PR (one ended with an empty summary, one was cancelled). Kept open until one opencode job on a local model reaches a PR.",
+    "2026-12-23 (owner-step check): the claude half is proven (2026-12-21 above). The half left needs no person: on a NERV started from a checkout with its own empty data folder and port, never the live service; pictures and outputs with invented data go in docs/acceptance. One small job with OpenCode on a local model, on the scratch repository, must reach a PR; if the model cannot do it, the record says so with the output"
   ],
   "dependsOn": [
     "F-090-T08"
@@ -20,6 +22,15 @@
     "owner-release"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
   "validation": [
     "Owner-observed check recorded in docs/acceptance"
   ],
@@ -28,16 +39,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h owner",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "ownerHours": 0.5
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. 2026-12-21: evidence added (owner-step triage); open for the local-model half. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
   },
-  "category": "code",
+  "category": "evaluation",
   "prs": [
     {
       "pr": 906,
       "note": "plan"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
     }
   ],
   "areas": [

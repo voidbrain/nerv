@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-469",
-  "kind": "bug",
-  "title": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
-  "priority": "P1",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}

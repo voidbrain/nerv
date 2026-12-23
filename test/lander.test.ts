@@ -4,7 +4,7 @@
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -61,6 +61,7 @@ if (a[0] === 'pr' && a[1] === 'view') {
 else if (a[0] === 'pr' && a[1] === 'merge') { prs[a[2]].state = 'MERGED'; fs.writeFileSync(f, JSON.stringify(prs)); }
 else if (a[0] === 'repo' && a[1] === 'view') out({ nameWithOwner: 'voidbrain/alpha', defaultBranchRef: { name: 'main' } });
 else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
+else if (a[0] === 'api' && a[1].includes('/contents/.harness.json')) { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); } // B-538: no planner
 else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
 else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
 `,
@@ -126,7 +127,8 @@ describe('every lander exit reaches someone (join with the real merge-when-green
     lander.request({ repo: 'alpha', pr: 11, head: A }, 'one');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'failed');
-    assert.equal(notices.at(-1), 'Lander for alpha ended with nothing landed (exit 3: a check failed).');
+    // B-538-T02: one PR that did not land is one message, with its check and log link
+    assert.deepEqual(notices, [`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`]);
   });
 
   it('a new head since the card is named, not landed', { skip, timeout: 60_000 }, async () => {
@@ -144,6 +146,58 @@ describe('the landings table and restarts', () => {
     writeFileSync(file, `console.log(${JSON.stringify(line)}); process.exit(${code});`);
     return file;
   };
+
+  // B-470: the launchd service's PATH has no Homebrew. Each test sets process.env.PATH to a service-like PATH: an empty
+  // folder (no gh on any machine), not the fake gh's folder; the lander must find gh in the tool folders it is given.
+  const noGh = mkdtempSync(join(tmpdir(), 'nerv-no-gh-'));
+  after(() => rmSync(noGh, { recursive: true, force: true }));
+  const withServicePath = async (run: () => Promise<void>) => {
+    const saved = process.env.PATH;
+    process.env.PATH = noGh;
+    try {
+      await run();
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+  // The probe tool runs gh and leaves a mark only when it ran; the PR reads merged only then.
+  const ghRan = join(dir, 'gh-ran');
+  const probe = () => {
+    rmSync(ghRan, { force: true });
+    const file = join(dir, 'probe-gh.mjs');
+    writeFileSync(
+      file,
+      `import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+try { execFileSync('gh', ['repo', 'view'], { stdio: 'ignore' }); } catch { process.exit(1); }
+writeFileSync(${JSON.stringify(ghRan)}, 'ok');`,
+    );
+    return file;
+  };
+
+  it("finds gh in a known tool folder under the service's PATH", { skip }, () =>
+    withServicePath(async () => {
+      const { lander } = setup(['13'], probe(), {
+        toolDirs: [bin],
+        readPr: () => pr(13, D, 'feat/thirteen', { state: existsSync(ghRan) ? 'MERGED' : 'OPEN' }),
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+      await lander.settled('alpha');
+      assert.equal(lander.rows()[0]!.state, 'merged');
+    }),
+  );
+
+  it('a missing gh fails at once with one owner-facing line, never retried', () =>
+    withServicePath(async () => {
+      const { lander, notices } = setup(['13'], probe(), { toolDirs: [noGh] });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+      await lander.settled('alpha');
+      assert.equal(lander.rows()[0]!.state, 'failed');
+      assert.equal(notices.length, 1);
+      assert.match(notices[0]!, /^The GitHub CLI \(gh\) is not installed or not found on this Mac/);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(lander.rows()[0]!.state, 'failed');
+    }));
 
   it('exit 9 is failed with a notice naming the branch, never retried on its own', async () => {
     const { lander, notices } = setup(['13'], stub(9, 'train/12-13 is on the remote'));
@@ -244,6 +298,118 @@ describe('review of #1559: every run settles once, with its real cause', () => {
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'merged');
+  });
+});
+
+describe('B-441-T18: verdicts are read again just before a queued PR lands', () => {
+  const marker = join(dir, 'tool-ran');
+  const tool = () => {
+    const file = join(dir, 'stub-marker.mjs');
+    writeFileSync(file, `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran');`);
+    return file;
+  };
+
+  it('a CHANGES verdict posted after the PR joined the queue leaves it out, said, and the tool never runs for it', async () => {
+    rmSync(marker, { force: true });
+    const { lander, notices } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'CHANGES', head: D }) });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    const row = lander.rows()[0]!;
+    assert.equal(row.state, 'not-ready');
+    assert.equal(row.reason, 'changes requested');
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /^Landing alpha#13 .* did not land: changes requested\.$/);
+    assert.equal(existsSync(marker), false, 'the lander must not start for a PR sent back');
+  });
+
+  it('only the sent-back PR is left out of a train; an approved one still lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['11', '13'], tool(), {
+      readVerdict: async (_repo, n) => (n === 11 ? { verdict: 'CHANGES', head: A } : { verdict: 'APPROVE', head: D }),
+    });
+    lander.request({ repo: 'alpha', pr: 11, head: A }, 'train');
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows().find((r) => r.pr === 11)!.reason, 'changes requested');
+    assert.equal(existsSync(marker), true);
+  });
+
+  // Requirement clarified in review of #2122: an unreadable verdict fails closed (it used to let the PR land).
+  const keptOut: [string, () => Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>, string][] = [
+    [
+      'an APPROVE naming another head',
+      async () => ({ verdict: 'APPROVE', head: A }),
+      'the approval names another head',
+    ],
+    ['an APPROVE with no head', async () => ({ verdict: 'APPROVE', head: null }), 'the approval names no head'],
+    ['no verdict at all', async () => null, 'no review verdict'],
+    [
+      'a verdict that cannot be read',
+      async () => {
+        throw new Error('gh down');
+      },
+      'the review verdict could not be read',
+    ],
+  ];
+  for (const [what, readVerdict, reason] of keptOut)
+    it(`${what} keeps the PR out (fail closed), said, and the tool never runs`, async () => {
+      rmSync(marker, { force: true });
+      const { lander, notices } = setup(['13'], tool(), { readVerdict });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+      await lander.settled('alpha');
+      const row = lander.rows()[0]!;
+      assert.equal(row.state, 'not-ready');
+      assert.equal(row.reason, reason);
+      assert.equal(notices.length, 1, notices.join('\n'));
+      assert.equal(existsSync(marker), false);
+    });
+
+  // Review of #2122: a row requested while the check runs must be read too, never started unread.
+  const raceTool = (log: string) => {
+    const file = join(dir, 'stub-args.mjs');
+    writeFileSync(
+      file,
+      `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)));`,
+    );
+    return file;
+  };
+  const E = 'e'.repeat(40);
+  for (const [mode, first] of [
+    ['train', { verdict: 'APPROVE', head: D }],
+    ['one', { verdict: 'CHANGES', head: D }],
+  ] as const)
+    it(`${mode}: a row requested while the verdict check runs is read before it can land`, async () => {
+      const log = join(dir, `race-${mode}`);
+      rmSync(log, { force: true });
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const { lander } = setup(['13'], raceTool(log), {
+        readVerdict: async (_repo, n) => {
+          await gate;
+          return n === 13 ? first : null;
+        },
+      });
+      lander.request({ repo: 'alpha', pr: 13, head: D }, mode);
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      lander.request({ repo: 'alpha', pr: 14, head: E }, mode); // no verdict at all
+      release();
+      await lander.settled('alpha');
+      await lander.settled('alpha');
+      const ran = existsSync(log) ? (JSON.parse(readFileSync(log, 'utf8')) as string[]) : [];
+      assert.equal(ran.includes('14'), false, `the tool ran with ${ran.join(' ')}`);
+      assert.equal(ran.includes('13'), mode === 'train');
+      const row14 = lander.rows().find((r) => r.pr === 14)!;
+      assert.equal(row14.state, 'not-ready');
+      assert.equal(row14.reason, 'no review verdict');
+    });
+
+  it('an APPROVE naming the current head lands', async () => {
+    rmSync(marker, { force: true });
+    const { lander } = setup(['13'], tool(), { readVerdict: async () => ({ verdict: 'APPROVE', head: D }) });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    assert.equal(existsSync(marker), true);
   });
 });
 

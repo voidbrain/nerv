@@ -4,9 +4,10 @@
   "parent": "B-455",
   "title": "Failing test first: a plural part word with no side prints the left and right pair",
   "goal": "Failing test first: a plural part word with no side prints the left and right pair",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A failing test first: a plural part word with no side, for a part with left and right variants, prepares one left and one right (count 1 each, 'due copie' doubles both); a singular word with no side still asks; an Italian request gets every blueprint-print reply in Italian (the question, the plate summary, the errors)."
+    "A failing test first: a plural part word with no side, for a part with left and right variants, prepares one left and one right (count 1 each, 'due copie' doubles both); a singular word with no side still asks; an Italian request gets every blueprint-print reply in Italian (the question, the plate summary, the errors).",
+    "2026-12-20, closed (derived closing, F-034-T02): #1979 merged 2026-12-18 and #2049 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: plural part word with no side prints the pair"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

@@ -4,9 +4,11 @@
   "parent": "F-049",
   "title": "Action classes and base plan for running actions in EVA instances",
   "goal": "Action classes and base plan for running actions in EVA instances",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first"
+    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first",
+    "2026-12-20 (Queue 1, batch 154, branch coding/f-049-t15-e389a4ef): docs/decisions/eva-action-classes.md written: class rule and map of every built-in action group, receipt, events and limits per class, base plan (macOS T16, Linux T17, Windows stays refused until the owner chooses a mechanism). PR #2182.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2182 merged on green CI (run 50618275083)."
   ],
   "dependsOn": [
     "F-049-T07",
@@ -28,16 +30,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2182 merged on green CI (run 50618275083). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 2182,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

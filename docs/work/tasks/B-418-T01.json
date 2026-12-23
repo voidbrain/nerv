@@ -4,10 +4,12 @@
   "parent": "B-418",
   "title": "Reproduce on the Mac: does an EVA-01 run under _nervjob see HTTP_PROXY? If not, a failing test across runEvaJob and the job-user launcher, then pass the proxy variables explicitly (e.g. through env on sandbox-exec's command line)",
   "goal": "Reproduce on the Mac: does an EVA-01 run under _nervjob see HTTP_PROXY? If not, a failing test across runEvaJob and the job-user launcher, then pass the proxy variables explicitly (e.g. through env on sandbox-exec's command line)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test across runEvaJob and the job-user launcher shows HTTP_PROXY/HTTPS_PROXY (and the token) reach a run under the job user, without widening sudo's env_keep for anything else; a real run on the Mac confirms it",
-    "The real run needs the _nervjob user, the shared folder and the sudo rule on the Mac (B-099-T03, owner setup, planned); until then the test across both parts settles it"
+    "The real run needs the _nervjob user, the shared folder and the sudo rule on the Mac (B-099-T03, owner setup, planned); until then the test across both parts settles it",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the real run under _nervjob on the Mac (needs the owner setup of B-099-T03).",
+    "2026-12-22 (sweep #2391), kept implemented: missing: the real run under _nervjob on the Mac, after the owner's setup B-099-T03."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,6 +39,17 @@
     {
       "pr": 1758,
       "note": "recorded"
+    },
+    {
+      "pr": 2135
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

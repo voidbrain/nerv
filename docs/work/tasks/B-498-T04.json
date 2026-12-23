@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "B-498-T04",
+  "parent": "B-498",
+  "title": "Agent: Calvary's fan script no longer logs 'not found'",
+  "goal": "Calvary does not overheat during the upgrade",
+  "status": "planned",
+  "acceptance": [
+    "Done 2026-12-22, about 11:45: the owner added the link /opt/vc/bin/vcgencmd to /usr/bin/vcgencmd, and it answers temp=52.1'C. Before it the vendor's script (devterm-fan-temp-daemon-cm4 0.1) logged 'not found' every 5 seconds, read 0 and kept the fan off",
+    "Still to see, in step 0 of the guide: the script's log is quiet and the fan turns when it is switched on by hand. That it starts by itself above 80 degrees is not seen yet; it is written down if the upgrade gets that warm",
+    "2026-12-23 (owner-step check): the owner's part is done (2026-12-22, 11:45). The agent reads the script's log over SSH, read-only (step 0 of the guide). Hearing the fan turn when it is switched on by hand needs a person next to Calvary: it stays in step 0 of the same guide, which the owner runs first in B-498-T02 and which stops the upgrade if the fan does not turn"
+  ],
+  "dependsOn": [
+    "B-498-T01"
+  ],
+  "resources": [
+    "docs/acceptance/**",
+    "docs/work/records/B-498.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "No personal data, tokens, keys or host secrets in Git; host names only.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
+  "validation": [
+    "Recorded in the record"
+  ],
+  "escalation": [
+    "A reboot, upgrade or reflash of a live base needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-22. The link is made; the check by hand is left. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0.25
+  },
+  "category": "docs",
+  "areas": [
+    "security"
+  ],
+  "prs": [
+    {
+      "pr": 2394,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ]
+}

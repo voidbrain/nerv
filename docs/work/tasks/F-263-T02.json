@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-263-T02",
+  "parent": "F-263",
+  "title": "Owner: answer the six questions of the design",
+  "goal": "The owner decides what a base may do on its own",
+  "status": "closed",
+  "acceptance": [
+    "The owner's answers of 2026-12-22 to the six questions in docs/design/F-263.md are recorded there and in F-263, in the owner's words; question 2 (NERV-02: API key or subscription) is still open and moved to F-263-T10"
+  ],
+  "dependsOn": [
+    "F-263-T01"
+  ],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "owner-check"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Answered by the owner in chat on 2026-12-22; owner time not measured. Question 2 split off as F-263-T10.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

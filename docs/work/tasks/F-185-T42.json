@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-185-T42",
+  "parent": "F-185",
+  "title": "A queue whose next step's repository is at its PR cap takes the next step from another repository",
+  "goal": "A queue whose next step's repository is at its PR cap takes the next step from another repository",
+  "status": "ready",
+  "acceptance": [
+    "2026-12-21: queues 2-4 sat idle for hours with 'bricks has 22 open PRs (limit 20)' while NERV, Harness and other repositories had ready steps; the owner asked whether a Bricks-only and a NERV-only queue would help",
+    "Owner 2026-12-21 in chat: \"ok F-185-T42 ready\" (chosen over repository-pinned queues)",
+    "A failing test first: when the Workshop-order next step's repository is at its ready-PR cap (or draft cap), the queue takes the next ready step in order from a repository below its caps, and the River says which repository it skipped and why (en, it); when every repository is capped it waits as today",
+    "Solution order kept: a skipped step stays first for that repository; dependsOn is still honoured, so a NERV step waiting on a Bricks step is not taken"
+  ],
+  "dependsOn": [
+    "F-185-T41"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2309,
+      "note": "step recorded"
+    }
+  ]
+}

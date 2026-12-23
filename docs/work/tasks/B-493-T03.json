@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-493-T03",
+  "parent": "B-493",
+  "title": "agy container image and design: non-root user, worktree-only mounts, sign-in volume, limits",
+  "goal": "agy container image and design: non-root user, worktree-only mounts, sign-in volume, limits",
+  "status": "closed",
+  "acceptance": [
+    "A Dockerfile (linux/arm64; agy from Google's install script, pinned by version and checksum) builds image nerv-agy with a non-root user; agy runs headless in it (`agy --version`) with no sign-in triggered.",
+    "Runtime: Apple's container CLI, unless it lacks something the runner needs (named volumes, read-only mounts, CPU and memory limits, stopping a run, stdout streaming), then Docker Desktop; the choice and any missing feature recorded with the date.",
+    "Design recorded in docs/decisions/coding-jobs.md: only the job's worktree and its job-<id>.git mounted, at their host paths; named volume nerv-agy-auth at /agy-state for agy's sign-in (~/.gemini and the Secret Service keyring linked there, with a dbus session and an unlocked gnome-keyring started by the entrypoint, since agy keeps tokens in the OS keyring and documents no file fallback); no host HOME, a throwaway HOME so ~/.cache and ~/Library/Caches die with the container; the volume read-only during jobs if agy's token refresh allows it, else why not (job code must not plant there for the next job); outbound network only (no host network, no published ports); CPU, memory and process limits, no added capabilities, the container removed after the run; whether agy's own --sandbox still runs inside; how the runner starts it, reads stream-json from stdout and takes the commits from job-<id>.git.",
+    "If the keyring cannot persist in the volume: recorded with the 🧑 owner decision it raises (a GEMINI_API_KEY, billed per use, or ADC through gcloud instead of the subscription sign-in).",
+    "docs/acceptance/b493-t04-agy-container-signin.md updated to the image's real names and runtime. Never signs agy in.",
+    "2026-12-21, closed as superseded (owner decision 2026-12-21 in chat: \"agy block-list route\"): agy jobs run on the host under agy's own sandbox with write_file deny rules passed through --settings (B-493-T06), not in a container; no container runtime, image or container sign-in is needed. Nothing was done on this step."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. 2026-12-21: superseded by the block-list route (B-493-T06); no actual: superseded, nothing was done.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

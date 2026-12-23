@@ -4,14 +4,15 @@
   "parent": "F-178",
   "title": "NERV may pin @voidbrain/bricks to a Bricks next build; the npm release becomes the reconcile step; a check fails after 3 days on a next build",
   "goal": "A Bricks-first change reaches NERV the same hour it lands in Bricks, without weakening the owner's npm approval",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-18 in chat (\"ok both\") approved recording this",
     "The problem: every Bricks-first change waits through 4-5 hops: the Bricks PR and its train, a Bricks release PR, the owner's npm approval, a NERV adoption PR (e.g. F-181-T48), then the NERV PR that uses it",
     "package.json may pin @voidbrain/bricks to the tarball of a 🧱 Bricks next build (the next-<shortsha> GitHub prerelease of 🧱 Bricks:F-087-T01) by exact commit, and package-lock.json resolves it with its integrity; npm ci, build and CI work with that pin",
     "The npm release (still owner-approved, unchanged) becomes the reconcile step: the adoption step switches the pin back to ^x.y.z of the release that contains that commit",
     "A check (test first, in check:fast or check:conventions) fails when NERV has stayed on a next build for more than 3 days without a real release; it reads the pin date from Git history or the pin's recorded date, and passes on a ^x.y.z range",
-    "Documented in docs/agents/areas.md (Frontend) and the Bricks-first notes: the trade-off is that breaking Bricks changes arrive sooner, and the adoption step catches them; next builds never go to npm, so the npm approval gate is not weakened"
+    "Documented in docs/agents/areas.md (Frontend) and the Bricks-first notes: the trade-off is that breaking Bricks changes arrive sooner, and the adoption step catches them; next builds never go to npm, so the npm approval gate is not weakened",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2053 merged on green CI (run 50477270709)."
   ],
   "dependsOn": [
     "bricks:F-087-T01"
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2053 merged on green CI (run 50477270709). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +47,10 @@
     {
       "pr": 2053,
       "note": "implemented"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

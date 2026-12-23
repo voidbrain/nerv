@@ -6,15 +6,17 @@
   "goal": "Prove a tampered or replayed Kaji/distributed-contract message is rejected in real traffic, not only in unit tests",
   "status": "planned",
   "acceptance": [
-    "On NERV-01, an owner-approved capture of the loopback traffic between modules (the signed distributed-contract / Kaji messages) with a packet tool (e.g. tcpdump/Wireshark on lo) while a planted red-team peer replays a captured message and sends one with a broken signature",
+    "On NERV-01, a capture (allowed by the owner in F-172-T08, no sudo) of the loopback traffic between modules (the signed distributed-contract / Kaji messages) with a packet tool (e.g. tcpdump/Wireshark on lo) while a planted red-team peer replays a captured message and sends one with a broken signature",
     "The blue team's alerts (F-172-T03, src/attack-alerts.ts) fire for the replay and the bad signature, and the receiver rejects both; the capture and the alert rows are the evidence, recorded in the step (no payload bytes with secrets kept)",
-    "If the wire check finds a gap the unit tests missed, each becomes a B- record"
+    "If the wire check finds a gap the unit tests missed, each becomes a B- record",
+    "2026-12-21 (owner-step triage): relabelled from owner-check: the capture, the planted peer and the analysis are agent work once the owner has allowed capture without sudo (F-172-T08), which is the owner's approval of the capture."
   ],
   "dependsOn": [
-    "F-172-T03"
+    "F-172-T03",
+    "F-172-T08"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/work/records/F-172.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,11 +31,12 @@
   "effort": {
     "size": "medium",
     "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. 2026-12-21: relabelled as agent work, 3 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "ownerHours": 0
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "areas": [
     "security"
   ],
@@ -41,6 +44,10 @@
     {
       "pr": 1813,
       "note": "recorded"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
     }
   ]
 }

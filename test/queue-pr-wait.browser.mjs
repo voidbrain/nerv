@@ -20,14 +20,14 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      counted: 'Waiting: merging catches up · Alpha has 23 open PRs (limit 10)',
+      counted: 'Waiting: merging catches up · Alpha has 23 ready PRs (limit 10)',
       unknown: 'Waiting: the open PRs of Beta cannot be counted (gh failed: offline)',
     },
   ],
   [
     'it',
     {
-      counted: 'In attesa: le unioni recuperano · Alpha ha 23 PR aperte (limite 10)',
+      counted: 'In attesa: le unioni recuperano · Alpha ha 23 PR pronte (limite 10)',
       unknown: 'In attesa: le PR aperte di Beta non si possono contare (gh failed: offline)',
     },
   ],
@@ -102,6 +102,8 @@ for (const [language, words] of /** @type {const} */ ([
           // The River: each running batch's head says its queue's wait.
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`(${river}?.textContent ?? '').includes(${JSON.stringify(words.counted)})`, 15000);
+          // At 390 the 1440 px River is still up for a moment: read it once it has its phone form, a tab per queue.
+          if (width === 390) await until(`!${river}.querySelector('.bx-rv-head-name')`, 10000);
           // On the phone the River shows one queue at a time: Queue 2's wait is read at 1440.
           if (width === 1440) assert.ok((await evaluate(`${river}.textContent`)).includes(words.unknown));
           assert.deepEqual(

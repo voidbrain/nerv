@@ -24,6 +24,7 @@ import { activateSkillVersion, stageSkillPackage } from '../src/skills.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { cubeStl } from './fixtures/print-meshes.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 test('Misato is asked for one JSON step with the tools, the time and the latest steps; its reply is read strictly', () => {
   const ask = misatoAsk(
     {
@@ -542,7 +543,8 @@ test('the loop stops at the step limit and the sortie closes failed when nothing
       const chat = await runtime.chat('Keep listing');
       assert.equal(chat.steps.length, MAX_STEPS);
       assert.match(chat.error!, /Step limit/);
-      assert.equal(chat.reply, undefined);
+      // B-495 (requirement changed): a failed turn answers the owner with its reason in words.
+      assert.match(chat.reply!, /Step limit/);
       assert.equal((await runtime.events(chat.sortieId)).at(-1)!.kind, 'sortie.failed');
     },
   );
@@ -1392,7 +1394,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
     await agent(
       script,
       async (runtime, _m, _base, _headers, home) => {
-        await runtime.kaji.add(records);
+        await enrolBases(runtime, records);
         runtime.setBaseKey(A.publicKey);
         // Wired as serve does: the Mac's link hears Tabgha's offers and sends parts for the gate.
         const link = new KajiLink({
@@ -1722,6 +1724,182 @@ test(
     }
   },
 );
+
+test(
+  'B-483: "stampa una coppia di piedini di smoke" reaches fleet.print and the Blue hand-off card when the planner proposes fpvbuddy.get_drone; no outside read runs in the tainted sortie',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  async () => {
+    const foot = Buffer.from('solid foot\nendsolid foot\n');
+    const sha = `sha256:${createHash('sha256').update(foot).digest('hex')}`;
+    const fpv = await fakeMcp('fpvbuddy', ['get_drone', 'list_drones'], (tool, args) => {
+      if (tool === 'list_drones') return { drones: [{ name: 'Smoke', blueprint: { id: 'toy-quad', version: '5.1' } }] };
+      if (String(args.drone).toLowerCase() !== 'smoke') throw new Error(`Drone not found: ${String(args.drone)}`);
+      return { drone: { id: 'd1', name: 'Smoke', blueprint: { id: 'toy-quad', version: '5.1' } }, parts: [] };
+    });
+    const part = (id: string, side: string) => ({
+      part: id,
+      name: 'foot',
+      revision: 1,
+      qty: 2,
+      positions: side === 'left' ? ['m3', 'm4'] : ['m1', 'm2'],
+      material: 'TPU',
+      side,
+      printProfile: 'Test TPU 0.4',
+      files: [{ name: `${id}.stl`, sha256: sha, path: '/hidden' }],
+    });
+    const parts = [part('foot-left', 'left'), part('foot-right', 'right')];
+    const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], (tool, args) => {
+      if (tool === 'blueprint_lookup')
+        return {
+          blueprint: 'toy-quad',
+          version: '5.1',
+          printed: parts.map(({ side: _s, printProfile: _p, files: _f, ...p }) => p),
+          bought: [],
+        };
+      const p = parts.find((x) => x.part === args.part);
+      if (!p) throw new Error('no printed part matches');
+      return {
+        ...p,
+        files: p.files.map((f) => (f.name === args.bytesOf ? { ...f, base64: foot.toString('base64') } : f)),
+      };
+    });
+    const bin = mkdtempSync(join(tmpdir(), 'nerv-fake-slicer-'));
+    writeFileSync(
+      join(bin, 'bambu-studio'),
+      [
+        `#!${process.execPath}`,
+        "const { writeFileSync } = require('node:fs');",
+        'const args = process.argv.slice(2);',
+        "writeFileSync(args[args.indexOf('--export-3mf') + 1], 'PK-sliced');",
+        "console.log('estimated printing time: 30m');",
+        "console.log('total filament used [g] = 6.0');",
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+    const setup = (home: string) => {
+      writeFileSync(
+        join(home, 'slicer-profiles.json'),
+        JSON.stringify([
+          {
+            name: 'Test TPU 0.4',
+            machineProfile: 'test-machine.json',
+            materialProfile: 'test-tpu.json',
+            processProfile: 'test-process.json',
+          },
+        ]),
+      );
+      const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+      config.tools = {
+        mcp: [
+          { id: 'fpvbuddy', url: fpv.url },
+          { id: 'blueprints', url: bp.url },
+        ],
+        grants: [...fpv.grants, ...bp.grants],
+      };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+    };
+    const phrase = 'stampa una coppia di piedini di smoke';
+    try {
+      await agent(
+        [
+          // The 2026-12-20 shape (S-4251): the planner goes to FPVBuddy itself, not to fleet.print.
+          '{"action":{"tool":"fpvbuddy.get_drone","args":{"drone":"Smoke"}}}',
+          (prompt) => JSON.stringify({ action: { tool: 'bambu.handoff', args: handoffIn(prompt) } }),
+        ],
+        async (runtime) => {
+          const chat = await runtime.chat(phrase);
+          assert.deepEqual(
+            chat.steps.map((step) => [step.tool, step.outcome]),
+            [
+              ['fleet.print', 'grant'],
+              ['bambu.handoff', 'approval'],
+            ],
+          );
+          // The print phrase is the owner's own words, never text the planner or a tool wrote.
+          assert.deepEqual(chat.steps[0]!.args, { phrase });
+          const sliced = chat.steps[0]!.result as { reply: string; handoff: Record<string, unknown> };
+          assert.ok(sliced.reply.includes('foot (left) x1 and foot (right) x1'), sliced.reply);
+          assert.deepEqual(
+            fpv.calls.map((c) => c.tool),
+            ['get_drone'],
+            'FPVBuddy is read once, by the print path',
+          );
+          assert.deepEqual(
+            bp.calls.map((c) => c.tool).slice(0, 1),
+            ['blueprint_lookup'],
+            'Blueprints is read by the print path',
+          );
+          const cards = await runtime.approvals();
+          assert.equal(cards.length, 1);
+          assert.equal(cards[0]!.card.tool, 'bambu.handoff');
+          assert.deepEqual(cards[0]!.card.args, sliced.handoff);
+        },
+        undefined,
+        undefined,
+        setup,
+      );
+    } finally {
+      process.env.PATH = path;
+      rmSync(bin, { recursive: true, force: true });
+      await fpv.close();
+      await bp.close();
+    }
+  },
+);
+
+test('B-483 review: a routed print request leaves a misato.print-route note naming the read the planner proposed; a listing request is not routed', async () => {
+  const fpv = await fakeMcp('fpvbuddy', ['get_drone', 'list_drones'], (tool) => {
+    if (tool === 'list_drones') return { drones: [{ name: 'Smoke' }] };
+    throw new Error('Drone not found');
+  });
+  const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], () => {
+    throw new Error('not asked in this test');
+  });
+  const setup = (home: string) => {
+    const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+    config.tools = {
+      mcp: [
+        { id: 'fpvbuddy', url: fpv.url },
+        { id: 'blueprints', url: bp.url },
+      ],
+      grants: [...fpv.grants, ...bp.grants],
+    };
+    writeFileSync(join(home, 'config.json'), JSON.stringify(config));
+  };
+  try {
+    await agent(
+      [
+        '{"action":{"tool":"fpvbuddy.get_drone","args":{"drone":"Smoke"}}}',
+        '{"reply":"Quale drone?"}',
+        '{"action":{"tool":"fpvbuddy.list_drones","args":{}}}',
+        '{"reply":"Smoke."}',
+      ],
+      async (runtime) => {
+        const routed = await runtime.chat('stampa la pinna di smoke');
+        assert.equal(routed.steps[0]!.tool, 'fleet.print');
+        const notes = (await runtime.events(routed.sortieId)).filter((e) => e.kind === 'misato.print-route');
+        assert.deepEqual(
+          notes.map((e) => e.payload),
+          [{ proposed: 'fpvbuddy.get_drone' }],
+        );
+        const listing = await runtime.chat('print my drones list');
+        assert.deepEqual(
+          listing.steps.map((step) => [step.tool, step.outcome]),
+          [['fpvbuddy.list_drones', 'grant']],
+        );
+        assert.equal((await runtime.events(listing.sortieId)).filter((e) => e.kind === 'misato.print-route').length, 0);
+      },
+      undefined,
+      undefined,
+      setup,
+    );
+  } finally {
+    await fpv.close();
+    await bp.close();
+  }
+});
 
 test('B-138: after a granted fleet.chat spares step, chat answers with the spare outcome instead of a generic greeting', async () => {
   const setup = (home: string) => {
@@ -2057,4 +2235,51 @@ test('an answer to the planner question keeps the skill of the original request,
     undefined,
     reminderSkill(true),
   );
+});
+test('F-250-T01: the page goes beside the words: Misato reads both, everything stored has the words only', async () => {
+  const script = ['{"reply":"First."}', '{"reply":"Second."}', '{"ask":"Which one?"}', '{"reply":"Third."}'];
+  await agent(script, async (r, m, base, headers) => {
+    const read = (query: string, sent: Record<string, string> = headers) =>
+      fetch(`${base}/api/chat${query}`, { headers: sent });
+    const post = (body: object) => fetch(`${base}/api/chat`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const about = 'Workshop · alpha:F-001-T01';
+    const first = (await (await post({ message: 'one?', conversation: 'dashboard:a1', about })).json()) as {
+      sortieId: string;
+    };
+    await post({ message: 'two?', conversation: 'dashboard:a1', about: 'Dashboard' });
+    const asked = m.asked.map((a) => JSON.parse(a.prompt) as { request: string; earlier?: { request: string }[] });
+    assert.equal(asked[0]!.request, `About: ${about}\none?`);
+    assert.equal(asked[1]!.request, 'About: Dashboard\ntwo?');
+    assert.equal(asked[1]!.earlier![0]!.request, `About: ${about}\none?`, 'she still knows what "one" was about');
+    // GET /api/chat: what she still sees of this conversation, its words only.
+    assert.deepEqual(await (await read('?conversation=dashboard:a1')).json(), {
+      exchanges: [
+        { request: 'one?', reply: 'First.' },
+        { request: 'two?', reply: 'Second.' },
+      ],
+    });
+    assert.deepEqual(await (await read('?conversation=dashboard:none')).json(), { exchanges: [] });
+    assert.equal((await r.sorties()).find((s) => s.id === first.sortieId)?.title, 'one?');
+    // An answer to her question is stored as it was written.
+    const open = (await (await post({ message: 'three?', conversation: 'dashboard:b2', about })).json()) as {
+      sortieId: string;
+    };
+    await post({ message: 'the red one', conversation: 'dashboard:b2', about: 'Dashboard' });
+    const events = (await r.events(open.sortieId)) as { kind: string; payload: { text?: string } }[];
+    assert.equal(events.find((e) => e.kind === 'misato.answered')?.payload.text, 'the red one');
+    assert.equal(m.asked.length, 4, 'reading asks no model');
+    for (const bad of [
+      '',
+      '?conversation=',
+      '?conversation=Dashboard:A',
+      '?conversation=telegram:1',
+      '?conversation=dashboard:a1&limit=9',
+      '?conversation=dashboard:a1&conversation=dashboard:b2',
+    ])
+      assert.equal((await read(bad)).status, 400, bad);
+    assert.equal((await read('?conversation=dashboard:a1', {})).status, 401);
+    for (const about of ['', 7, 'two\nlines', 'x'.repeat(301)])
+      assert.equal((await post({ message: 'x', conversation: 'dashboard:a1', about })).status, 400, String(about));
+    assert.equal(m.asked.length, 4, 'a refused request asks no model');
+  });
 });

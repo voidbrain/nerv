@@ -5,180 +5,22 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { duplexPair, type Duplex } from 'node:stream';
 import { describe, it } from 'node:test';
 import { execute } from '../src/executors.ts';
 import { validatePrintsConfig } from '../src/print-transfer.ts';
 import {
+  readBasePrinter,
   slicedPlateMaterial,
   startLanPrint,
   tlsPrinterConnect,
   validateLanPrinterConfig,
   writePrinterAccessCode,
   type LanPrintResult,
-  type PrinterConnect,
 } from '../src/printer-lan.ts';
 import type { PrintPartReply } from '../src/print-job.ts';
 import { MISATO_SOURCE, settledOutcome, Store } from '../src/store.ts';
+import { CODE, DATA_PORT, fakePrinter, PRINTER, type FakePrinter } from './fixtures/fake-printer.ts';
 import { cubeStl, slicedPlate, storedZip } from './fixtures/print-meshes.ts';
-
-// Invented printer identity and code: documentation addresses only.
-const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
-const CODE = 'ab12cd34';
-const DATA_PORT = 4 * 256 + 1;
-
-interface FakeOptions {
-  state?: string;
-  tray?: string;
-  /** The state the printer reports after the start command; none: it never confirms. */
-  after?: string;
-  /** The broker drops the connection when the file service is asked to store. */
-  dropOnStore?: boolean;
-}
-
-interface FakePrinter {
-  connect: PrinterConnect;
-  ports: number[];
-  starts: Record<string, unknown>[];
-  files: Map<string, Buffer>;
-  logins: string[];
-}
-
-function mqttPacket(type: number, body: Buffer): Buffer {
-  const length: number[] = [];
-  let n = body.length;
-  do {
-    let byte = n % 128;
-    n = Math.floor(n / 128);
-    if (n > 0) byte |= 0x80;
-    length.push(byte);
-  } while (n > 0);
-  return Buffer.concat([Buffer.from([type, ...length]), body]);
-}
-const mqttString = (text: string) => {
-  const b = Buffer.from(text);
-  return Buffer.concat([Buffer.from([b.length >> 8, b.length & 0xff]), b]);
-};
-
-/** A fake A1: its local broker answers pushall with `state` and the external spool's `tray`; its file service stores. */
-function fakePrinter(options: FakeOptions = {}): FakePrinter {
-  const ports: number[] = [];
-  const starts: Record<string, unknown>[] = [];
-  const files = new Map<string, Buffer>();
-  const logins: string[] = [];
-  let storing: { name: string; done: (bytes: Buffer) => void } | undefined;
-  let mqttServer: Duplex | undefined;
-  const report = (server: Duplex, print: Record<string, unknown>) =>
-    server.write(
-      mqttPacket(
-        0x30,
-        Buffer.concat([mqttString(`device/${PRINTER.serial}/report`), Buffer.from(JSON.stringify({ print }))]),
-      ),
-    );
-  const broker = (server: Duplex) => {
-    mqttServer = server;
-    let buffer = Buffer.alloc(0);
-    server.on('data', (chunk: Buffer) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      while (buffer.length >= 2) {
-        let length = 0,
-          shift = 0,
-          at = 1;
-        for (; at < buffer.length; at += 1) {
-          length += (buffer[at]! & 0x7f) << shift;
-          shift += 7;
-          if ((buffer[at]! & 0x80) === 0) break;
-        }
-        if (buffer.length < at + 1 + length) return;
-        const type = buffer[0]! >> 4;
-        const body = buffer.subarray(at + 1, at + 1 + length);
-        buffer = buffer.subarray(at + 1 + length);
-        if (type === 1) {
-          // CONNECT: protocol name (6), level, flags, keep-alive (4), then client id, user and password.
-          let i = 10;
-          const field = () => {
-            const n = body.readUInt16BE(i);
-            const value = body.toString('utf8', i + 2, i + 2 + n);
-            i += 2 + n;
-            return value;
-          };
-          field();
-          const user = field();
-          const password = field();
-          logins.push(user);
-          server.write(Buffer.from([0x20, 2, 0, user === 'bblp' && password === CODE ? 0 : 5]));
-        } else if (type === 8) server.write(Buffer.from([0x90, 3, body[0]!, body[1]!, 0]));
-        else if (type === 3) {
-          const topicLength = body.readUInt16BE(0);
-          assert.equal(body.toString('utf8', 2, 2 + topicLength), `device/${PRINTER.serial}/request`);
-          const message = JSON.parse(body.subarray(2 + topicLength).toString('utf8'));
-          if (message.pushing?.command === 'pushall') {
-            // A partial update first: it has no external spool, so it decides nothing.
-            report(server, { gcode_state: 'RUNNING' });
-            report(server, { gcode_state: options.state ?? 'IDLE', vt_tray: { tray_type: options.tray ?? 'TPU' } });
-          }
-          if (message.print?.command === 'project_file') {
-            starts.push(message.print);
-            if (options.after) report(server, { gcode_state: options.after });
-          }
-        }
-      }
-    });
-  };
-  const fileService = (server: Duplex) => {
-    server.write('220-Welcome\r\n220 ready\r\n');
-    let text = '';
-    server.on('data', (chunk: Buffer) => {
-      text += chunk.toString('utf8');
-      let end: number;
-      while ((end = text.indexOf('\r\n')) >= 0) {
-        const line = text.slice(0, end);
-        text = text.slice(end + 2);
-        const [verb, ...rest] = line.split(' ');
-        const arg = rest.join(' ');
-        if (verb === 'USER') server.write('331 password\r\n');
-        else if (verb === 'PASS') server.write(arg === CODE ? '230 in\r\n' : '530 no\r\n');
-        else if (verb === 'PBSZ' || verb === 'PROT' || verb === 'TYPE') server.write('200 ok\r\n');
-        // Another address in the reply: NERV must still connect to the configured printer only.
-        else if (verb === 'PASV') server.write(`227 Entering Passive Mode (203,0,113,9,4,1)\r\n`);
-        else if (verb === 'STOR') {
-          if (options.dropOnStore) mqttServer?.destroy();
-          storing = {
-            name: arg,
-            done: (bytes) => {
-              files.set(arg, bytes);
-              server.write('226 stored\r\n');
-            },
-          };
-          server.write('150 go\r\n');
-        } else if (verb === 'QUIT') server.write('221 bye\r\n');
-      }
-    });
-  };
-  const dataService = (server: Duplex) => {
-    const chunks: Buffer[] = [];
-    server.on('data', (chunk: Buffer) => chunks.push(chunk));
-    server.on('end', () => {
-      storing?.done(Buffer.concat(chunks));
-      server.end();
-    });
-  };
-  return {
-    ports,
-    starts,
-    files,
-    logins,
-    connect: async (port) => {
-      ports.push(port);
-      const [client, server] = duplexPair();
-      if (port === 8883) broker(server);
-      else if (port === 990) fileService(server);
-      else if (port === DATA_PORT) dataService(server);
-      else throw new Error(`unexpected port ${port}`);
-      return client;
-    },
-  };
-}
 
 function withHome(work: (home: string, plate: string) => Promise<void>): Promise<void> {
   const home = mkdtempSync(join(tmpdir(), 'nerv-lan-print-'));
@@ -278,6 +120,25 @@ describe('F-087-T08: printer.start over the LAN', () => {
       writeFileSync(twoPlates, slicedPlate(['TPU'], { plates: 2 }));
       await assert.rejects(start(home, twoPlates, printer), /exactly one plate/);
       assert.deepEqual(printer.ports, []);
+    }));
+
+  it('F-087-T16: a start changes what a resume card is tied to, as a pause does', () =>
+    withHome(async (home, plate) => {
+      const printer = fakePrinter({ after: 'PREPARE' });
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ base: { id: 'NERV-02', name: 'T' }, prints: { printer: PRINTER } }),
+      );
+      writePrinterAccessCode(home, CODE);
+      const read = async () => (await readBasePrinter(home, printer.connect)).print!.id;
+      // No start time and no line number: a second run of the same file reads the same.
+      printer.set('PAUSE', { subtask_name: 'nerv-neutral.gcode.3mf', layer_num: 3, mc_percent: 5 });
+      const before = await read();
+      assert.equal(await read(), before);
+      printer.set('IDLE');
+      await start(home, plate, printer);
+      printer.set('PAUSE');
+      assert.notEqual(await read(), before);
     }));
 
   it('a connection that drops during the upload never gets the start command', () =>
@@ -399,9 +260,19 @@ describe('F-087-T08: printer.start through the gate', () => {
       store.printerConnect = printer.connect;
       writePrinterAccessCode(home, CODE);
 
-      const reply = execute(store, 'fleet.print', { phrase: 'stampa i piedini di Wisp' }) as PrintPartReply;
+      // B-497-T03: through the gate, so the log holds the slice the card's arguments are checked against.
+      const asked = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');
+      const print = { tool: 'fleet.print', stage: 'production' as const, args: { phrase: 'stampa i piedini di Wisp' } };
+      const reply = store.runAction(asked, print).result as PrintPartReply;
       assert.equal(reply.sliced, true, reply.reply);
-      assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+      // B-497-T01: the arguments (and so the owner's card) name the part, the drone and the part file.
+      assert.deepEqual(reply.lanPrint, {
+        gcode3mfPath: reply.handoff!.gcode3mfPath,
+        material: 'TPU',
+        parts: 'motor foot x1',
+        drone: 'Wisp (Kite 5.1)',
+        sha256: reply.request!.part.sha256,
+      });
       assert.match(reply.reply, /printer\.start/);
 
       const sortie = store.ledger.openSortie(MISATO_SOURCE, 'stampa i piedini di Wisp', 'trusted');
@@ -415,6 +286,24 @@ describe('F-087-T08: printer.start through the gate', () => {
       const result = decided.result as LanPrintResult;
       assert.equal(result.printStarted, true);
       assert.equal(printer.starts.length, 1);
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('B-497-T01: printer.start refuses a non-string or oversized parts, drone or sha256 and an unknown argument', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-lan-args-'));
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    try {
+      const printer = fakePrinter();
+      store.printerConnect = printer.connect;
+      const args = { gcode3mfPath: join(home, 'prints-out', 'x.gcode.3mf'), material: 'TPU' };
+      for (const key of ['parts', 'drone', 'sha256'])
+        for (const bad of [4, 'x'.repeat(1001)])
+          assert.throws(() => execute(store, 'printer.start', { ...args, [key]: bad }), /up to 1000 characters/);
+      assert.throws(() => execute(store, 'printer.start', { ...args, copies: 2 }), /Arguments allowed/);
+      assert.deepEqual(printer.ports, []);
     } finally {
       store.close();
       rmSync(home, { recursive: true, force: true });

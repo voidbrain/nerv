@@ -4,9 +4,11 @@
   "parent": "B-387",
   "title": "A lane job the cap refuses does not count as a failed job",
   "goal": "A lane job that passed the lane gate but that the runner refuses (status not_started, the day or lane cap) stops the lane for its cap, not as one of \"two failed jobs in a row\"",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "src/store.ts laneJobEnded treats a not_started result as ok=false, so two runner refusals in a row stop the lane with \"two failed jobs in a row\" instead of \"its cap is reached\"; a not_started lane job stops the lane with the cap reason (or leaves its step pending), with a test. Found by the F-223-T10 design review, 2026-12-14"
+    "src/store.ts laneJobEnded treats a not_started result as ok=false, so two runner refusals in a row stop the lane with \"two failed jobs in a row\" instead of \"its cap is reached\"; a not_started lane job stops the lane with the cap reason (or leaves its step pending), with a test. Found by the F-223-T10 design review, 2026-12-14",
+    "2026-12-20, review of #2177 fixed: a refused lane job stops the lane with the fixed reason \"its cap is reached (the runner refused the job)\", Italian \"ha raggiunto il tetto (il runner ha rifiutato il job)\" in laneNotice; the runner's summary (which cap) stays on the job's own line (test/lanes.test.ts, test written first). A day-cap refusal also stops the lane until it is restarted, as this step allows",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2177 merged on green CI (run 50641586990)."
   ],
   "dependsOn": [
     "B-387-T02",
@@ -27,16 +29,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2177 merged on green CI (run 50641586990). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1689,
       "note": "recorded from the F-223-T10 design review"
+    },
+    {
+      "pr": 2177,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

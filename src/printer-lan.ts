@@ -1,10 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, sep } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
-import { readSeatKey, writeSeatKey } from './config.ts';
+import { readConfig, readSeatKey, writeSeatKey } from './config.ts';
 import { readZipText } from './printability.ts';
+import { commandRefused, type PrinterCommand, type PrinterControl, type RefusedCode } from './printer-control.ts';
+import { printerReading, type PausedPrint, type PrinterProblemCode, type PrinterReading } from './printer-status.ts';
 import { underTestRunner } from './slicer.ts';
 
 /**
@@ -90,25 +92,25 @@ export function readPrinterAccessCode(home: string): string | undefined {
 }
 
 /**
- * B-456-T01: why a TLS connection to `port` is not the configured printer, or undefined when it is. Its certificate
+ * B-456-T01: why a TLS connection is not the configured printer, or undefined when it is. Its certificate
  * must name the serial; a resumed session may show no certificate (the FTPS data connection resumes the control
  * connection's session), and is accepted only when `controlVerified`: the session it resumes is one whose certificate
- * this module already checked. The CN the device sent is shown as short plain text.
+ * this module already checked. The reason reaches the chat and the model: it never holds the address, the serial or the
+ * name the device sent.
  */
 export function printerIdentityError(
   config: LanPrinterConfig,
-  port: number,
   peer: { cn?: string; resumed: boolean },
   controlVerified: boolean,
 ): string | undefined {
   if (peer.cn === config.serial) return undefined;
   if (!peer.cn && peer.resumed && controlVerified) return undefined;
   const seen = peer.cn
-    ? `its certificate names ${peer.cn.replace(/[^\x20-\x7e]/g, '?').slice(0, 64)}`
+    ? 'its certificate names another device'
     : peer.resumed
       ? 'no certificate on a resumed session'
       : 'no certificate';
-  return `The device at ${config.host} is not printer ${config.serial} on port ${port} (${seen}): nothing was sent.`;
+  return `The device that answers is not the configured printer (${seen}): nothing was sent.`;
 }
 
 /** The connections whose certificate named the serial: a data connection may resume only one of their sessions. */
@@ -120,20 +122,53 @@ const verified = new WeakSet<object>();
  */
 export function checkPrinterSocket(
   config: LanPrinterConfig,
-  port: number,
   socket: { getPeerCertificate(): { subject?: { CN?: string } } | undefined; isSessionReused(): boolean },
   reuse?: object,
 ): string | undefined {
   const cn = socket.getPeerCertificate()?.subject?.CN;
   const resumed = reuse !== undefined && socket.isSessionReused();
-  const problem = printerIdentityError(
-    config,
-    port,
-    { ...(cn ? { cn } : {}), resumed },
-    resumed && verified.has(reuse),
-  );
+  const problem = printerIdentityError(config, { ...(cn ? { cn } : {}), resumed }, resumed && verified.has(reuse));
   if (!problem && cn === config.serial) verified.add(socket);
   return problem;
+}
+
+/** F-087-T11: nothing answers at the printer's address: it is off or not on the network. */
+export class PrinterOffline extends Error {}
+/** F-087-T11: a fixed reason (`why`, in words in src/printer-status.ts) for a printer that could not be read. */
+class PrinterProblem extends Error {
+  readonly why: PrinterProblemCode;
+  constructor(why: PrinterProblemCode, message: string) {
+    super(message);
+    this.why = why;
+  }
+}
+const AWAY = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'EHOSTDOWN', 'ENETUNREACH', 'ETIMEDOUT']);
+
+/**
+ * Review of #2385: what a failed connection says. Node's own error holds the address, the certificate's names or a path,
+ * and this text reaches the chat, the Kaji line and the model: only the kind of failure is kept.
+ */
+export function printerConnectError(error: unknown): Error {
+  if (error instanceof PrinterOffline || error instanceof PrinterProblem) return error;
+  const code = String((error as NodeJS.ErrnoException | undefined)?.code ?? '');
+  if (AWAY.has(code))
+    return new PrinterOffline('The printer does not answer (it is off or not on the network): nothing was sent.');
+  // The authority file cannot be read, is not a certificate, or is not the one the printer's certificate chains to.
+  if (/^(?:ENOENT|EACCES|EPERM|EISDIR|ENOTDIR|ERR_OSSL_.*)$|CERT|SIGNATURE|ISSUER/.test(code))
+    return new PrinterProblem(
+      'CA_FILE',
+      "The printer's certificate cannot be verified: check the file named by prints.printer.ca on the printer's base: nothing was sent.",
+    );
+  return new PrinterProblem('CONNECTION', 'The secure connection to the printer failed: nothing was sent.');
+}
+
+/** Every connection to the printer goes through here, so no raw connection error leaves this module. */
+async function reach(connect: PrinterConnect, port: number, reuse?: Duplex): Promise<Duplex> {
+  try {
+    return await connect(port, reuse);
+  } catch (error) {
+    throw printerConnectError(error);
+  }
 }
 
 /**
@@ -154,28 +189,28 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
         rejectUnauthorized: true,
         // Node calls this on a full handshake only; a resumed one is judged on secureConnect.
         checkServerIdentity: (_host, cert) => {
-          const problem = printerIdentityError(config, port, { cn: cert.subject?.CN, resumed: false }, false);
-          return problem ? new Error(problem) : undefined;
+          const problem = printerIdentityError(config, { cn: cert.subject?.CN, resumed: false }, false);
+          return problem ? new PrinterProblem('CERTIFICATE', problem) : undefined;
         },
         ...(session ? { session } : {}),
       });
       const timer = setTimeout(() => {
         socket.destroy();
-        fail(new Error(`The printer at ${config.host} did not answer on port ${port}.`));
+        fail(new PrinterOffline('The printer did not answer in time: nothing was sent.'));
       }, 10_000);
       socket.once('secureConnect', () => {
         clearTimeout(timer);
-        const problem = checkPrinterSocket(config, port, socket, session ? reuse : undefined);
+        const problem = checkPrinterSocket(config, socket, session ? reuse : undefined);
         if (problem) {
           socket.destroy();
-          fail(new Error(problem));
+          fail(new PrinterProblem('CERTIFICATE', problem));
           return;
         }
         done(socket);
       });
       socket.once('error', (error) => {
         clearTimeout(timer);
-        fail(new Error(`The printer at ${config.host} refused the connection: ${error.message.slice(0, 200)}`));
+        fail(printerConnectError(error));
       });
     });
   };
@@ -219,6 +254,17 @@ function readPlate(home: string, path: string): { name: string; content: Buffer 
     throw new Error("A LAN print takes only a file NERV sliced (this base's prints-out folder).");
   if (statSync(real).size > MAX_PLATE_BYTES) throw new Error('The sliced file is too large to send to the printer.');
   return { name: basename(real), content: readFileSync(real) };
+}
+
+/** B-497-T03: the material of a file in this base's own `prints-out`, named by its plain path; undefined for any other. */
+export function ownPlateMaterial(home: string, path: string): string | undefined {
+  const out = join(home, 'prints-out');
+  try {
+    if (path !== join(out, basename(path)) && path !== join(realpathSync(out), basename(path))) return undefined;
+    return slicedPlateMaterial(readPlate(home, path).content);
+  } catch {
+    return undefined;
+  }
 }
 
 // --- MQTT 3.1.1, the few packets the printer's local broker needs ----------------------------------------------------
@@ -365,15 +411,14 @@ async function upload(
   content: Buffer,
   deadline: number,
 ): Promise<void> {
-  const control = await connect(990);
+  const control = await reach(connect, 990);
   let data: Duplex | undefined;
   try {
     const replies = new FtpReader(control);
     const expect = async (codes: number[], step: string) => {
       const r = await replies.reply(deadline);
-      // The reply text is the printer's; the access code is never part of what is sent back.
-      if (!codes.includes(r.code))
-        throw new Error(`The printer refused the upload at ${step}: ${r.code} ${r.text.slice(0, 120)}`);
+      // Only the number is shown: the reply's text is the printer's and may name its address.
+      if (!codes.includes(r.code)) throw new Error(`The printer refused the upload at ${step} (code ${r.code}).`);
       return r;
     };
     const send = (line: string) => control.write(`${line}\r\n`);
@@ -393,7 +438,7 @@ async function upload(
     const p = /(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)/.exec(pasv.text);
     if (!p) throw new Error('The printer gave no data port.');
     // Only the port is taken from the reply: the data connection goes to the configured printer address.
-    const channel = (data = await connect(Number(p[5]) * 256 + Number(p[6]), control));
+    const channel = (data = await reach(connect, Number(p[5]) * 256 + Number(p[6]), control));
     send(`STOR ${name}`);
     await expect([125, 150], 'store');
     await new Promise<void>((done, fail) => {
@@ -403,7 +448,7 @@ async function upload(
       );
       channel.once('error', (error) => {
         clearTimeout(timer);
-        fail(error);
+        fail(printerConnectError(error));
       });
       channel.end(content, () => {
         clearTimeout(timer);
@@ -418,6 +463,58 @@ async function upload(
   }
 }
 
+interface LanPrinter {
+  config: LanPrinterConfig;
+  accessCode: string;
+  connect: PrinterConnect;
+  /** F-087-T16: names the last command NERV sent (`PrinterLog`); a resume card is tied to it. */
+  turn?: string;
+}
+
+/** Logs in to the printer's local broker and listens to its reports; `close` ends the connection. */
+async function openPrinter({ config: { serial }, accessCode, connect }: LanPrinter) {
+  const mqtt = await reach(connect, 8883);
+  const reader = new MqttReader(mqtt);
+  const close = () => {
+    mqtt.write(Buffer.from([0xe0, 0]));
+    mqtt.destroy();
+  };
+  try {
+    const login = Buffer.concat([
+      str('MQTT'),
+      Buffer.from([4, 0xc2, 0, 60]),
+      str(`nerv-${randomUUID().slice(0, 8)}`),
+      str('bblp'),
+      str(accessCode),
+    ]);
+    mqtt.write(packet(0x10, login));
+    const ack = await reader.next(2, Date.now() + 10_000, 'login');
+    if (ack[1] !== 0)
+      throw new PrinterProblem('CODE', 'The printer refused the LAN access code: check it with nerv printer code.');
+    mqtt.write(packet(0x82, Buffer.concat([Buffer.from([0, 1]), str(`device/${serial}/report`), Buffer.from([0])])));
+    await reader.next(9, Date.now() + 10_000, 'subscribe');
+  } catch (error) {
+    close();
+    throw error;
+  }
+  const publish = (command: object) =>
+    mqtt.write(packet(0x30, Buffer.concat([str(`device/${serial}/request`), Buffer.from(JSON.stringify(command))])));
+  return { mqtt, reader, publish, close };
+}
+
+type FullReport = Record<string, unknown> & { gcode_state: string; vt_tray: Record<string, unknown> };
+
+/** Asks for the full status and waits for it: a partial update without the external spool is not enough. */
+async function fullReport(reader: MqttReader, publish: (command: object) => void): Promise<FullReport> {
+  publish({ pushing: { sequence_id: '1', command: 'pushall' } });
+  const deadline = Date.now() + 15_000;
+  for (;;) {
+    const report = await reader.report(deadline);
+    if (typeof report.gcode_state === 'string' && report.vt_tray && typeof report.vt_tray === 'object')
+      return report as FullReport;
+  }
+}
+
 /**
  * Starts one print of a sliced plate on the configured printer. Refuses, with nothing sent, unless the printer runs no
  * job (IDLE, FINISH or FAILED) and its external spool holds the material the plate was sliced for, which must also be
@@ -426,7 +523,7 @@ async function upload(
  */
 export async function startLanPrint(
   input: { home: string; gcode3mfPath: string; material: string },
-  printer: { config: LanPrinterConfig; accessCode: string; connect: PrinterConnect; confirmMs?: number },
+  printer: LanPrinter & { confirmMs?: number },
 ): Promise<LanPrintResult> {
   const t0 = Date.now();
   const plate = readPlate(input.home, input.gcode3mfPath);
@@ -434,38 +531,13 @@ export async function startLanPrint(
   const asked = input.material.trim().toUpperCase();
   if (asked !== material)
     throw new Error(`The card says ${input.material}, but the file was sliced for ${material}: nothing was sent.`);
-  const { serial } = printer.config;
   const name = `nerv-${createHash('sha256').update(plate.content).digest('hex').slice(0, 16)}.gcode.3mf`;
-  const mqtt = await printer.connect(8883);
-  const reader = new MqttReader(mqtt);
+  const { mqtt, reader, publish, close } = await openPrinter(printer);
   try {
-    const connect = Buffer.concat([
-      str('MQTT'),
-      Buffer.from([4, 0xc2, 0, 60]),
-      str(`nerv-${randomUUID().slice(0, 8)}`),
-      str('bblp'),
-      str(printer.accessCode),
-    ]);
-    mqtt.write(packet(0x10, connect));
-    const ack = await reader.next(2, Date.now() + 10_000, 'login');
-    if (ack[1] !== 0) throw new Error('The printer refused the LAN access code: check it with nerv printer code.');
-    mqtt.write(packet(0x82, Buffer.concat([Buffer.from([0, 1]), str(`device/${serial}/report`), Buffer.from([0])])));
-    await reader.next(9, Date.now() + 10_000, 'subscribe');
-    const publish = (command: object) =>
-      mqtt.write(packet(0x30, Buffer.concat([str(`device/${serial}/request`), Buffer.from(JSON.stringify(command))])));
-    publish({ pushing: { sequence_id: '1', command: 'pushall' } });
-    const deadline = Date.now() + 15_000;
-    let state: string | undefined;
-    let loaded = '';
-    // The full report answers pushall; a partial update without the external spool is not enough.
-    while (state === undefined) {
-      const report = await reader.report(deadline);
-      const tray = report.vt_tray as Record<string, unknown> | undefined;
-      if (typeof report.gcode_state === 'string' && tray && typeof tray === 'object') {
-        state = word(report.gcode_state);
-        loaded = typeof tray.tray_type === 'string' ? word(tray.tray_type.trim()) : '';
-      }
-    }
+    const report = await fullReport(reader, publish);
+    const state = word(report.gcode_state);
+    const tray = report.vt_tray.tray_type;
+    const loaded = typeof tray === 'string' ? word(tray.trim()) : '';
     if (!STARTABLE.has(state)) throw new Error(`The printer is busy (${state}): nothing was sent.`);
     if (!loaded) throw new Error('The printer reports no filament on the external spool: nothing was sent.');
     if (loaded !== material)
@@ -474,6 +546,9 @@ export async function startLanPrint(
     const ping = setInterval(() => mqtt.write(Buffer.from([0xc0, 0])), 20_000);
     try {
       await upload(printer.connect, printer.accessCode, name, plate.content, t0 + SEND_BY_MS);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : 'The upload failed.';
+      throw new Error(`${why.replace(/[:.] nothing was sent\.$|\.$/i, '')}; the print was not started.`);
     } finally {
       clearInterval(ping);
     }
@@ -481,6 +556,8 @@ export async function startLanPrint(
     if (Date.now() > t0 + SEND_BY_MS) throw new Error('The upload took too long; the print was not started.');
     if (!reader.open)
       throw new Error('The connection to the printer dropped during the upload; the print was not started.');
+    // F-087-T16: a new print, so a resume card of an earlier pause no longer holds, even for the same file.
+    writeLog(input.home, { turn: randomUUID() });
     publish({
       print: {
         sequence_id: '2',
@@ -528,7 +605,156 @@ export async function startLanPrint(
       };
     }
   } finally {
-    mqtt.write(Buffer.from([0xe0, 0]));
-    mqtt.destroy();
+    close();
   }
+}
+
+/** F-087-T11: the printer's state now, from its own full report. A read: only the status request is sent. */
+export async function readPrinter(printer: LanPrinter): Promise<PrinterReading> {
+  const { reader, publish, close } = await openPrinter(printer);
+  try {
+    const report = await fullReport(reader, publish);
+    return printerReading(word(report.gcode_state), report, printer.turn);
+  } finally {
+    close();
+  }
+}
+
+/** The printers a command is going to now: a second one at the same moment sends nothing. */
+const commanding = new Set<string>();
+/** Past this the executor may already be recorded as failed (LATE_EXECUTOR_MS): nothing is sent. */
+const COMMAND_BY_MS = 50_000;
+
+/**
+ * F-087-T16: pauses or resumes the print. Reads the state first and sends nothing unless the print runs (pause), or is
+ * paused with no error reported and is still the print of the card (resume, `print`). The command goes
+ * out once; `confirmed` only when the printer then reports the new state. `onSend` runs just before it goes out. The
+ * commands are the community's record of the local protocol (docs/decisions/bambu-print-handoff.md).
+ */
+export async function controlPrinter(
+  command: PrinterCommand,
+  printer: LanPrinter & { confirmMs?: number; print?: PausedPrint; onSend?: () => void },
+): Promise<PrinterControl> {
+  const { serial } = printer.config;
+  const refused = (why: RefusedCode, reading: PrinterReading = { state: 'REFUSED' }): PrinterControl => ({
+    ...reading,
+    refused: why,
+    sent: false,
+    confirmed: false,
+  });
+  if (commanding.has(serial)) return refused('busy');
+  commanding.add(serial);
+  const sendBy = Date.now() + COMMAND_BY_MS;
+  try {
+    const { reader, publish, close } = await openPrinter(printer);
+    try {
+      const report = await fullReport(reader, publish);
+      const reading = printerReading(word(report.gcode_state), report, printer.turn);
+      if (commandRefused(command, reading)) return { ...reading, sent: false, confirmed: false };
+      if (command === 'resume' && !reading.print) return refused('unnamed', reading);
+      if (
+        command === 'resume' &&
+        (reading.print?.id !== printer.print?.id || reading.print?.name !== printer.print?.name)
+      )
+        return refused('changed', reading);
+      if (!reader.open || Date.now() > sendBy) return refused('late');
+      try {
+        printer.onSend?.();
+      } catch {
+        return refused('log');
+      }
+      // Sent once. From here on nothing says "not sent", and watching for the new state never sends it again.
+      const wanted = command === 'pause' ? 'PAUSE' : 'RUNNING';
+      const { print: _before, ...known } = reading;
+      try {
+        publish({ print: { sequence_id: '2', command, param: '' } });
+        const until = Date.now() + (printer.confirmMs ?? 20_000);
+        for (;;) {
+          const next = await reader.report(until);
+          if (typeof next.gcode_state === 'string' && word(next.gcode_state) === wanted)
+            return { ...known, state: wanted, sent: true, confirmed: true };
+        }
+      } catch {
+        return { ...known, sent: true, confirmed: false };
+      }
+    } finally {
+      close();
+    }
+  } finally {
+    commanding.delete(serial);
+  }
+}
+
+/**
+ * F-087-T16: what NERV remembers of its commands to this base's printer, across restarts: `turn` changes with every
+ * command sent, `used` are the requests already taken (a request sent twice acts once).
+ */
+interface PrinterLog {
+  turn: string;
+  used: string[];
+}
+const LOG_FILE = 'printer-commands.json';
+const USED_KEPT = 500;
+function readLog(home: string): PrinterLog {
+  try {
+    const { turn, used } = JSON.parse(readFileSync(join(home, LOG_FILE), 'utf8')) as Partial<PrinterLog>;
+    if (typeof turn === 'string' && Array.isArray(used)) return { turn, used };
+  } catch {
+    // None yet, or not readable: the next write starts it again.
+  }
+  return { turn: '', used: [] };
+}
+function writeLog(home: string, change: Partial<PrinterLog>): void {
+  const path = join(home, LOG_FILE);
+  writeFileSync(`${path}.tmp`, JSON.stringify({ ...readLog(home), ...change }), { mode: 0o600 });
+  renameSync(`${path}.tmp`, path);
+}
+
+/** This base's printer (`prints.printer`) for `use`, or the state that says why there is none or it cannot be used. */
+async function withBasePrinter<T>(
+  home: string,
+  connect: PrinterConnect | undefined,
+  use: (printer: LanPrinter) => Promise<T>,
+): Promise<T | PrinterReading> {
+  const config = readConfig(home).prints?.printer;
+  if (!config) return { state: 'NONE' };
+  const accessCode = readPrinterAccessCode(home);
+  if (!accessCode) return { state: 'NOCODE' };
+  try {
+    return await use({ config, accessCode, connect: connect ?? tlsPrinterConnect(config), turn: readLog(home).turn });
+  } catch (error) {
+    if (error instanceof PrinterOffline) return { state: 'OFFLINE' };
+    return { state: 'UNREADABLE', why: error instanceof PrinterProblem ? error.why : 'SILENT' };
+  }
+}
+
+/** F-087-T11: the reading of this base's printer, or the state that says why there is none. */
+export const readBasePrinter = (home: string, connect?: PrinterConnect): Promise<PrinterReading> =>
+  withBasePrinter(home, connect, readPrinter);
+
+/**
+ * F-087-T16: the command to this base's printer. `request` names the owner's request: a second one with the same name
+ * only reads. `print` is the paused print a resume card names. An error here always came before the command was sent.
+ */
+export async function controlBasePrinter(
+  home: string,
+  command: PrinterCommand,
+  options: { connect?: PrinterConnect; request?: string; print?: PausedPrint } = {},
+): Promise<PrinterControl> {
+  const { connect, request, print } = options;
+  const none = { sent: false, confirmed: false };
+  if (request) {
+    const { used } = readLog(home);
+    if (used.includes(request)) return { ...(await readBasePrinter(home, connect)), refused: 'repeated', ...none };
+    try {
+      writeLog(home, { used: [...used, request].slice(-USED_KEPT) });
+    } catch {
+      return { state: 'REFUSED', refused: 'log', ...none };
+    }
+  }
+  const onSend = () => writeLog(home, { turn: randomUUID() });
+  const result = await withBasePrinter(home, connect, (printer) =>
+    controlPrinter(command, { ...printer, onSend, ...(print ? { print } : {}) }),
+  );
+  return 'sent' in result ? result : { ...result, ...none };
 }

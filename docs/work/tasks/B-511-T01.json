@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "B-511-T01",
+  "parent": "B-511",
+  "title": "A queue job's PR, opened by NERV after approval, is written back to the job's step",
+  "goal": "River past batches sit under the train that carried their job PRs",
+  "status": "closed",
+  "acceptance": [
+    "When coding.push_pr opens a PR on a queue job's branch (coding/<jobId>), queue_steps.pr of that job's step is set to the PR number when it was null; a step already naming a PR keeps it; a branch that is no queue job changes nothing",
+    "A failing test first across the executor and the queue store, then riverPast puts the batch under its train",
+    "2026-12-21: implemented, test first. Test: test/queue-job-pr.test.ts (coding.push_pr approved through Store, the job's step gets the PR, riverPast puts its batch under the train). Store.jobPrOpened, QueueStore.jobPr. Steps written before the fix keep pr null and leave the one-day past within a day. Not verified on the owner's live River.",
+    "2026-12-22 (sweep #2391): closed: #2294 merged on green CI (run 50808284160); read-only live River check of 2026-12-22 on main c71adde12: a landed train opens to the batches it carried (docs/acceptance/river-live-checks.md, step 2)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/executors.ts",
+    "src/queue-store.ts",
+    "src/store.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2294,
+      "note": "fix, test first"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T31",
+      "kind": "distinct",
+      "why": "found during F-181-T31's live check: its past needs each step's PR, which this step writes back for queue jobs"
+    }
+  ]
+}

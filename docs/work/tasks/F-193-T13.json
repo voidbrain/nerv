@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "id": "F-193-T13",
+  "parent": "F-193",
+  "title": "The coder and reviewer turns: what a piece's two models may do with no person present, under the ledger and hard limits",
+  "goal": "Give reviewedPiece (#2367) real coder and reviewer turns that call the piece's models, bounded, gated by the ledger and reviewed for security before any plan can start",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-22 in chat: \"ok\" to this step at 5 h with the limits below, the cap of 60 model calls included (per approved plan: coordinator, 2026-12-22, after the review of #2388). No other record holds these turns: F-193-T04's branch injects them and leaves them out, F-193-T12 (#2371) only stops a piece that ignores its timeout, F-241 reviews pull requests, F-193-T10 is a trial with coding jobs.",
+    "May do with no person present, only inside a plan the owner approved: the coder turn is the piece's pilot on its own model; it gets the piece's goal, its item keys, the approved pieces' results and the reviewer's last findings, calls NERV's registered tools one at a time and writes its result. It may read. It may change local data only when its pilot is at stage Production, the change is Green in the ledger and the item is one of the piece's keys; a pilot at Prototype or Test only reads and proposes. The reviewer turn is one new model call with a fresh context that gets the goal and the coder's result and answers approve, request_changes or escalate with short findings; it has no tools.",
+    "May never do: approve anything, or treat the plan's approval as approval of an action in it; run an Orange or Blue action (outside writes, irreversible, physical, owner-only tools) without the owner's own card; touch an item outside the piece's keys; start another plan, a coding job or a package install; change settings, pilots, grants, budgets or rules; review its own result; read the reviewer's or another piece's prompt. Text from outside (mail, a page, a tool) makes the piece untrusted, with the ledger's stricter rules, and that carries to the pieces that use its result.",
+    "The ledger gates each action: each piece has its own sortie, opened under the ledger's existing controls for work without a person (sortie_controls: the pilot's stage, a maximum number of actions), and every tool call goes through Ledger.propose, never around it. Grant: it runs, with mutationStarted written before a change. Approval needed: the owner gets the action's one card, nothing runs, the piece is blocked (owner_decision_required). Reject: the reason goes back to the coder, and the ledger's reject limit applies. The plan, each ballot, action, handoff and verdict can be read afterwards from the sortie.",
+    "The limits that stop it, the first reached wins and none can be raised by a model: at most 6 model calls in a coder turn (MAX_STEPS), 6 granted or carded actions per piece, 1 call per review, 3 review rounds, 5 minutes per piece in all, 2 pieces at once, the ledger's cost budget, and the monthly cloud limit checked before each cloud call. New: at most 60 model calls for one approved plan (the other limits alone would allow 224 for 8 pieces), Resume, a restart and a second run of the same plan included: the count is kept in the database with the plan and nothing sets it back. A limit reached stops or blocks the piece with its named reason and keeps what it had; cancelling the run aborts the model call in flight.",
+    "Tests committed failing first, with a fake model, Italian and English: a Prototype pilot's change is refused; an Orange action makes one card and runs nothing; an item outside the keys is refused; a result with outside text taints the next piece; the reviewer has no tools and never sees the coder's prompt; each limit stops the piece; a resumed or restarted plan goes on from the calls already counted; a cancelled run aborts the call.",
+    "Built on #2367's branch; F-193-T04 and this step land together, before F-193-T05. The service builds the runner with reviewedPiece and these turns but starts no plan, so #2367 passes check:conventions through that real use, never a comment or a dummy call. A fresh-context security review of this step's own commits is posted on the PR before it lands.",
+    "Start condition (owner, 2026-12-22): starts only after the River work (F-238-T04) and the printer work (F-087-T11, F-087-T16) have landed; stays planned until then.",
+    "2026-12-22 (review of #2371 merged with #2368): once a step times out, that attempt's move, mutationStarted and notePartial stop working (src/orchestration-runner.ts, the turn handed to execute), so a late attempt cannot approve or change a piece the owner has resumed since. A test committed failing first covers both sides: an executor that ignores the timeout, the owner's Resume, then the late attempt's move.",
+    "2026-12-22, start condition met: the River work (F-238-T04, #2392) and the printer work (F-087-T11, #2385; F-087-T16, #2387) have landed, so F-238-T04 and F-087-T11 are no longer prerequisites here: the owner asked for them to land, not to be closed.",
+    "Owner 2026-12-22 in chat, to \"must a Prototype helper still ask first when it only needs to read something for a plan you approved?\": \"b\", my OK on the plan is enough for reading. Built in F-193-T14; until then such a read waits for a card, as today",
+    "2026-12-23, closed (closing sweep): #2388, #2367 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [
+    "F-193-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2367,
+      "train": 2507,
+      "commit": "ef121540781a102b9cedef90babc96b7d497981f"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2388,
+      "note": "recorded"
+    },
+    {
+      "pr": 2367,
+      "note": "implemented, with F-193-T04"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-257",
+  "kind": "feature",
+  "title": "Retry a failed request: a button on a failed sortie re-sends it to its executor",
+  "priority": "P2",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-387",
-  "kind": "bug",
-  "title": "A job the API-credit day cap refuses shows as completed, and running jobs' reservations count as spent",
-  "priority": "P2",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

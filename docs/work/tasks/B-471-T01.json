@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-471-T01",
+  "parent": "B-471",
+  "title": "A queue you paused shows 'waiting' on its head, not 'paused'",
+  "goal": "A queue you paused shows 'waiting' on its head, not 'paused'",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: a queue with control 'paused' reports state 'paused' (and 'stopped' for Stop) in queue health and on the River's queue head, in Italian and English; a queue held by NERV or the PR limit still reports 'waiting'.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2105 merged 2026-12-19 and #2117 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2105,
+      "note": "record"
+    },
+    {
+      "pr": 2117,
+      "note": "paused and stopped queue states"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "B-441-T15",
+      "kind": "distinct",
+      "why": "B-441-T15 is a queue that is off (beyond the queue count) showing waiting with no cause; B-471 is a queue the owner paused or stopped, which needs its own paused or stopped state"
+    }
+  ]
+}

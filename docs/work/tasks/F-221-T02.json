@@ -4,7 +4,7 @@
   "parent": "F-221",
   "title": "A queue held by a quota or rate limit offers another runner with room, never switching silently",
   "goal": "A queue held by a quota or rate limit offers another runner with room, never switching silently",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "If another runner with room is allowed for that queue, the queue offers the switch (a card) instead of switching silently; unit tests with a fake runner",
     "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92",
@@ -12,7 +12,8 @@
     "Owner 2026-12-16 in chat: \"Any runner\" (option A) — the held queue may offer any runner the owner is signed in to that has room, local models included; the owner still taps to accept each switch, never automatic.",
     "2026-12-18, implemented (Queue 1, batch 49, branch queue/q1-b49; PR number set when NERV opens it): src/queue-health.ts runnersWithRoom (another provider with a reading and no full window, or a local model when one is set; the held provider's own runners are left out) and QueueSupervisor.advance: a held queue sets its grant aside and proposes one queue.start_batch card for the held steps on that runner, whose text names the limit and the reset; the owner approves it or not, nothing starts before. A declined or expired offer goes back to waiting for the reset, then asks for the queue's own runner again (one new card). Tests: test/queue-supervisor.test.ts, 'F-221-T02'. The first runner with room is offered; a choice among several is not built (owner may ask).",
     "Review of #1993 (2026-12-19): only the declined or expired switch card leads back to one card for the queue's own runner after the reset; a declined or expired own-runner card is asked again only by a save (test 'declining or letting expire the own-runner card after the reset...'). Requirement change, deliberate (owner 2026-12-16 \"Any runner\", local models included): F-221-T01's 'a usage limit waits for the provider's reset ... then resumes the step on its own' now holds only when no other runner has room, so its two tests (the reset wait and the reset kept across a restart) set no local model (`local: false`); with a local model set, a limited queue offers the switch card instead of only waiting.",
-    "Second review of #1993 (2026-12-19): the switch offer is marked on its round (queue_grants.switch_to, set when the switch card is proposed), never read from a runner that differs from the held job's; a declined own-runner card on a runner changed by a save makes no new card (test 'a declined own-runner card on a runner changed by a save...')."
+    "Second review of #1993 (2026-12-19): the switch offer is marked on its round (queue_grants.switch_to, set when the switch card is proposed), never read from a runner that differs from the held job's; a declined own-runner card on a runner changed by a save makes no new card (test 'a declined own-runner card on a runner changed by a save...').",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #1993 merged on green CI (run 50412965244)."
   ],
   "dependsOn": [
     "F-221-T01"
@@ -32,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #1993 merged on green CI (run 50412965244). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -50,6 +51,10 @@
     {
       "pr": 1993,
       "note": "queue job PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

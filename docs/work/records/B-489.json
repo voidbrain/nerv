@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-489",
+  "kind": "bug",
+  "title": "A LAN print starts and the A1 cancels it at once: the sliced plate has the generic fdm_machine_common start gcode, not the A1's",
+  "priority": "P1",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

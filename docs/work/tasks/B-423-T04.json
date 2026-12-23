@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-423-T04",
+  "parent": "B-423",
+  "title": "Agent: read the approved reorder's sortie, close its PR unmerged and record the evidence",
+  "goal": "The reorder's PR exists, is closed unmerged, and the evidence is recorded",
+  "status": "planned",
+  "acceptance": [
+    "The agent reads the approved reorder's sortie: it ends with a coordinator PR link and no 'gh auth login' message; the agent closes that PR unmerged (the order stays unchanged) and records the sortie id and PR number in B-423"
+  ],
+  "dependsOn": [
+    "B-423-T03"
+  ],
+  "resources": [
+    "docs/work/records/B-423.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "Recorded in B-423"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-21 (owner-step triage): the agent's part after the owner's approval. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

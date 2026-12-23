@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-263",
+  "kind": "feature",
+  "title": "A base on its own: what NERV-02, NERV-03 and later bases do while NERV-01 is off",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

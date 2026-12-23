@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-432-T02",
+  "parent": "B-432",
+  "title": "Failing test first, then a job's own writes to branch.<name>.remote, .pushRemote or .merge fail the job and are put back",
+  "goal": "A job cannot point its branch's push or pull at another place for a later plain git push or git pull",
+  "status": "closed",
+  "acceptance": [
+    "Review of #2136 (open): a job can set branch.<name>.remote, .pushRemote or .merge (for example to a local path), and a later plain git push or git pull would use it. Those three keys, written by the job itself, count as its change: the job fails with the shared-config reason and the keys are put back; every other branch.* key stays ignored, as #2136 (open) does, because concurrent tracking writes by other processes are why branch.* is ignored",
+    "A failing-first test in test/coding-job.test.ts: a job that sets branch.<its branch>.pushRemote to a local path fails and the key is restored; a concurrent git push -u by another process (branch.<other>.remote/merge) still neither fails the job nor is reverted; the B-389 core.fsmonitor test kept",
+    "Assumption to settle in the step and record: remote and merge count for the job's own branch (another process's git push -u writes them for its branch), pushRemote for any branch (git push -u never writes it); cheap to undo",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2251 merged on green CI (run 50744658324)."
+  ],
+  "dependsOn": [
+    "B-432-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2251 merged on green CI (run 50744658324). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2158,
+      "note": "recorded"
+    },
+    {
+      "pr": 2251,
+      "note": "implemented, branch coding/b-432-t02-806a078d"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

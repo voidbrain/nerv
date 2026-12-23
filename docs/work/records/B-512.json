@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-512",
+  "kind": "bug",
+  "title": "A Codex job that hits its usage limit is recorded as completed and retried, and the queue never learns the limit",
+  "priority": "P2",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

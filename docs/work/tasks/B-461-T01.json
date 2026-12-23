@@ -4,9 +4,10 @@
   "parent": "B-461",
   "title": "Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails",
   "goal": "Deciding a card asks approvals.pending for 50 cards, over its limit of 20, so the lookup always fails",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A failing test first: decide() finds the pending card and locks its item keys; the lookup asks at most 20 or looks the card up by id."
+    "A failing test first: decide() finds the pending card and locks its item keys; the lookup asks at most 20 or looks the card up by id.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2124 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,18 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2124
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

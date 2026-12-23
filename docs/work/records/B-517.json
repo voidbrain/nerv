@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-517",
+  "kind": "bug",
+  "title": "Slicer profiles with a UTF-8 BOM fail to parse, so NERV-02 refuses to slice and cannot print",
+  "priority": "P1",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

@@ -4,11 +4,13 @@ import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
-import type { ToolDoc } from './misato.ts';
+import { requestLanguage, type ToolDoc } from './misato.ts';
+import { printerControlResult, promptArgs, type PrinterCommand } from './printer-control.ts';
+import { printerStatusResult, type PendingPrinterStatus } from './printer-status.ts';
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener } from './coding-job.ts';
+import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
 import {
   openAreaEditPrs,
@@ -28,7 +30,14 @@ import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
-import { readPrinterAccessCode, startLanPrint, tlsPrinterConnect, type PrinterConnect } from './printer-lan.ts';
+import {
+  controlBasePrinter,
+  readBasePrinter,
+  readPrinterAccessCode,
+  startLanPrint,
+  tlsPrinterConnect,
+  type PrinterConnect,
+} from './printer-lan.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -113,6 +122,10 @@ export interface ReminderBackend {
   codingPrOpener?: CodingJobPrOpener;
   /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
   watchPr?: (url: string, reviewClass?: ReviewClass) => void;
+  /** B-438-T02: keeps a PR NERV opened but could not name in its step's record, and tells the owner. */
+  prNotNamed?: (naming: PrNaming, error: string) => void;
+  /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
+  jobPrOpened?: (branch: string, prUrl: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -198,6 +211,10 @@ export const builtinTools: Tool[] = [
   { name: 'memory.remember', effect: 'write-local', inverse: 'memory.forget', owner: true },
   { name: 'memory.edit', effect: 'write-local', owner: true },
   { name: 'memory.forget', effect: 'write-local', removes: true },
+  // B-443-T02: a recalled episode stops coming back only after the owner approves its card; restoring it is the undo.
+  // Not offered to Misato yet (UNLISTED_DESCRIPTORS): her tool docs have no room until B-420-T02 (B-443-T03).
+  { name: 'memory.forget_episode', effect: 'write-local', inverse: 'memory.restore_episode', owner: true },
+  { name: 'memory.restore_episode', effect: 'write-local', inverse: 'memory.forget_episode', owner: true },
   { name: 'docs.list', effect: 'read' },
   { name: 'docs.show', effect: 'read' },
   { name: 'docs.compute', effect: 'read' },
@@ -260,21 +277,26 @@ export const builtinTools: Tool[] = [
   // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval; F-224: every call waits
   // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
   { name: 'coding.push_pr', effect: 'write-external', card: true },
+  // F-228-T05: an unknown npm package a coding job asked for: NERV's own card, so no verdict or lane ever installs it.
+  // Not offered to Misato (UNLISTED_DESCRIPTORS): only the coding job's package request proposes it.
+  { name: 'coding.install_package', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
-  { name: 'solution.reorder_pr', effect: 'write-external' },
+  // B-424: every call waits for the owner's card (docs/decisions/workshop-v2.md), so a Casper approval never grants it.
+  { name: 'solution.reorder_pr', effect: 'write-external', card: true },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
-  { name: 'solution.positions_pr', effect: 'write-external' },
+  // B-424-T02: like every solution PR tool, each call waits for the owner's card (workshop-v2 design), whatever the Sync Ratio.
+  { name: 'solution.positions_pr', effect: 'write-external', card: true },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
-  { name: 'solution.area_edit_pr', effect: 'write-external' },
+  { name: 'solution.area_edit_pr', effect: 'write-external', card: true },
   // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
-  { name: 'solution.notes_pr', effect: 'write-external' },
+  { name: 'solution.notes_pr', effect: 'write-external', card: true },
   // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
   // Ratio (a runner hands work to an agent); never merges.
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
   // F-185-T27: the runner the Gauntlet coding pack proposes, as the Workshop's Suggest runner; it writes nothing.
   { name: 'solution.runner_suggest', effect: 'read' },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
-  { name: 'solution.new_record_pr', effect: 'write-external' },
+  { name: 'solution.new_record_pr', effect: 'write-external', card: true },
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
   // only the service's queue supervisor proposes it.
   { name: 'queue.start_batch', effect: 'write-local', owner: true },
@@ -299,6 +321,12 @@ export const builtinTools: Tool[] = [
   // F-087-T08: starting a print moves a machine: always the owner's card (Blue). The owner's chat or CLI command is not
   // the approval: Misato reads the command, and the card shows the exact file, material and printer to approve.
   { name: 'printer.start', effect: 'physical', owner: true },
+  // F-087-T16 (owner 2026-12-22, "yes, pause without card, resume with card"): both keep the class and the card of
+  // printer.start here. The one pause that runs without a card is StoreSorties.pausePrinter, on the owner's own words.
+  { name: 'printer.pause', effect: 'physical', owner: true },
+  { name: 'printer.resume', effect: 'physical', owner: true },
+  // F-087-T11: reads the printer's own report; it controls nothing.
+  { name: 'printer.status', effect: 'read' },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
   { name: 'browser.click', effect: 'write-external', card: true, outside: true },
@@ -351,6 +379,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'memory.remember': 'memory',
   'memory.edit': 'memory',
   'memory.forget': 'memory',
+  'memory.forget_episode': 'memory',
+  'memory.restore_episode': 'memory',
   'lists.add_items': 'lists',
   'lists.show': 'lists',
   'lists.set_done': 'lists',
@@ -394,6 +424,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'desktop.record': 'agency',
   'desktop.replay': 'agency',
   'coding.push_pr': 'agency',
+  'coding.install_package': 'agency',
   'solution.reorder_pr': 'agency',
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
@@ -411,6 +442,9 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
   'printer.start': 'agency',
+  'printer.pause': 'agency',
+  'printer.resume': 'agency',
+  'printer.status': 'agency',
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
@@ -827,8 +861,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'printer.start',
     effect: 'physical',
     about:
-      "Starts one print of a sliced .gcode.3mf on this base's LAN printer from the external spool, after the owner's approval card; refuses if the printer is busy or the spool's material differs. Never retried.",
-    args: '{"gcode3mfPath": string, "material": string}',
+      "Starts one print of a sliced .gcode.3mf on this base's LAN printer (external spool), after owner approval; refuses if it is busy or the material differs. Never retried.",
+    args: '{"gcode3mfPath": string, "material": string, "parts"?, "drone"?, "sha256"?: label strings}',
   },
   {
     name: 'browser.click',
@@ -893,6 +927,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'batteries.due': { kind: 'array' },
   'pantry.check': { kind: 'object', required: {} },
   'weather.forecast': { kind: 'object', required: { available: 'boolean', date: 'string', line: 'string' } },
+  'printer.status': { kind: 'object', required: { state: 'string', line: 'string' } },
   'fpv.blackbox_report': { kind: 'object', required: { sampleCount: 'number', axes: 'array' } },
   'fpv.wiring_answer': { kind: 'object', required: { known: 'boolean', connections: 'array', citations: 'array' } },
 };
@@ -948,9 +983,27 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 });
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
- * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise).
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
+ * and the printer.status, printer.pause and printer.resume tools (F-087-T11, F-087-T16), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-087-T11: NERV answers the owner's question itself (isPrinterStatusAsk); Misato's docs have no room (B-420-T02).
+  'printer.status': {
+    about: "Reads the LAN printer's state now: progress, time left, layer, temperatures and errors. Controls nothing.",
+    args: 'none, {}',
+  },
+  // F-087-T16: only the owner's own words start these (printerCommand); no planner proposes them.
+  'printer.pause': { about: "Pauses the LAN printer's running print, once.", args: 'none, {}' },
+  'printer.resume': {
+    about: "Resumes the LAN printer's paused print, once, after the owner's card.",
+    args: 'none, {}',
+  },
+  // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
+  'coding.install_package': {
+    about:
+      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval.",
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
+  },
   'lane.approve': {
     about:
       'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
@@ -964,13 +1017,18 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.allow': {
     about:
       "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time}',
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "grant"?: grant id}',
   },
   'queue.allow_night': {
     about:
       "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time}]}',
+    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time, "grant"?: grant id}]}',
   },
+  'memory.forget_episode': {
+    about: 'Stops recalling an episode; it stays in history. Owner card.',
+    args: '{"id": episode id}',
+  },
+  'memory.restore_episode': { about: 'Recalls a forgotten episode again. Owner card.', args: '{"id": episode id}' },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
     args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
@@ -1074,6 +1132,11 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.send': 60_000,
   // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
   'printer.start': 180_000,
+  // F-087-T11: 10 s each to connect, log in and subscribe, 15 s for the report.
+  'printer.status': 50_000,
+  // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
+  'printer.pause': 80_000,
+  'printer.resume': 80_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1182,7 +1245,7 @@ function executeRaw(
         shortId: 'S-' + a.card.sortieId.slice(0, 4).toUpperCase(),
         title: (backend.sortie ? backend.sortie(a.card.sortieId)?.title : undefined) ?? '',
         tool: a.card.tool,
-        args: a.card.args,
+        args: promptArgs(a.card.tool, a.card.args),
         effect: a.card.effect,
         pattern: a.card.pattern,
         reason: a.card.reason,
@@ -1418,6 +1481,15 @@ function executeRaw(
     case 'memory.forget':
       only(args, ['id']);
       return { forgotten: backend.memory.forget(text(args, 'id'), 'misato') };
+    case 'memory.forget_episode':
+    case 'memory.restore_episode': {
+      only(args, ['id']);
+      const id = text(args, 'id');
+      const forget = tool === 'memory.forget_episode';
+      const changed = forget ? backend.memory.forgetEpisode(id, 'misato') : backend.memory.restoreEpisode(id, 'misato');
+      if (!changed) throw new Error(`No ${forget ? 'recallable' : 'forgotten'} episode with id ${id}.`);
+      return { id, forgotten: forget };
+    }
     case 'batteries.list':
       only(args, []);
       if (!backend.batteries) throw new Error('Battery registry is not available here.');
@@ -1756,7 +1828,29 @@ function executeRaw(
       } catch (e) {
         console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
       }
+      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+      try {
+        backend.jobPrOpened?.(request.branch, pushed.prUrl);
+      } catch (e) {
+        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
+      try {
+        if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
+      } catch (e) {
+        console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
+      }
       return pushed;
+    }
+    case 'coding.install_package': {
+      only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
+      if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
+      if (!context.sortieId) throw new Error('coding.install_package needs a sortie.');
+      if (!context.ownerApproved) throw new Error('coding.install_package runs only from the owner’s approved card.');
+      return backend.codingJobs.approvePackage(
+        { runId: text(args, 'runId'), name: text(args, 'name'), version: text(args, 'version') },
+        context.sortieId,
+      );
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
@@ -1957,7 +2051,11 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      only(args, ['gcode3mfPath', 'material']);
+      // B-497-T01: colour, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'colour', 'parts', 'drone', 'sha256']);
+      for (const key of ['colour', 'parts', 'drone', 'sha256'])
+        if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
+          throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;
       const printer = home ? readConfig(home).prints?.printer : undefined;
       if (!home || !printer)
@@ -1968,6 +2066,34 @@ function executeRaw(
         { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
         { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
+    }
+    case 'printer.pause':
+    case 'printer.resume':
+    case 'printer.status': {
+      only(args, tool === 'printer.pause' ? ['id'] : tool === 'printer.resume' ? ['print', 'id'] : []);
+      const home = backend.home;
+      const config = home ? readConfig(home) : undefined;
+      const slicer = config?.prints?.slicer;
+      // The printer is on the slicing base: the coordinator asks it (RuntimeApprovals.completeRemote, RuntimeChat).
+      if (slicer && slicer !== config.base.id && !config.prints?.printer) {
+        if (tool === 'printer.resume')
+          throw new Error(`The printer is on ${slicer}: ask in chat to resume the print. Nothing was sent.`);
+        return { state: 'ASKING', line: `Asking ${slicer}.`, remote: slicer } satisfies PendingPrinterStatus;
+      }
+      const defaults = backend.reminderDefaults?.() ?? { timeZone: 'Europe/Rome', language: 'en' as const };
+      const title = (context.sortieId && backend.sortie?.(context.sortieId)?.title) || '';
+      const language = requestLanguage(title, [], defaults.language);
+      if (tool === 'printer.status')
+        return (home ? readBasePrinter(home, backend.printerConnect) : Promise.resolve({ state: 'NONE' })).then(
+          (reading) => printerStatusResult(reading, language, defaults.timeZone),
+        );
+      const command: PrinterCommand = tool === 'printer.pause' ? 'pause' : 'resume';
+      if (!home) throw new Error('No printer is configured on this base.');
+      const id = args.id === undefined ? undefined : text(args, 'id');
+      return controlBasePrinter(home, command, {
+        ...(backend.printerConnect ? { connect: backend.printerConnect } : {}),
+        ...(id ? (command === 'pause' ? { request: id } : { print: { name: text(args, 'print'), id } }) : {}),
+      }).then((r) => printerControlResult(command, r, language, defaults.timeZone));
     }
     case 'browser.click': {
       // F-089-T06: the CLI's adapter, allowlist and refusals unchanged; approved only by the owner's card, and only on

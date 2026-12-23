@@ -1,14 +1,28 @@
 import { spawn } from 'node:child_process';
-import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
-import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { JobOutput, redactOutput } from './coding-job-output.ts';
+import {
+  gitCommandEnv,
+  lendJobGitFolder,
+  NO_CODING_ON_WINDOWS,
+  toolDirs,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
+import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
+import type { AgentUsage } from './coding-usage.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
  * command line, runs it in the job's worktree with an allowlisted environment, a wall-clock limit and cancel, and
  * reads the result back. The agents use the owner's own command-line logins; no permission-bypass flag is ever built.
  */
-export type CodingAgentKind = 'claude' | 'codex' | 'opencode';
-/** F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. */
+export type CodingAgentKind = 'claude' | 'codex' | 'opencode' | 'antigravity';
+/**
+ * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01: the
+ * agy adapter (`antigravity`) is not one yet: agy's sandbox lets job code write ~/.cache and ~/Library/Caches, where
+ * the owner runs code from (B-493), so no job starts on it.
+ */
 export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
@@ -19,6 +33,8 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
+  /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
+  gitDir?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -35,11 +51,15 @@ export interface AgentResult {
   ok: boolean;
   text: string;
   tokens: number;
-  /** null when the agent does not report a cost (Codex). */
+  /** null when the agent does not report a cost (Codex, agy). */
   costUsd: number | null;
+  /** B-582: claude stopped at `--max-budget-usd`. */
+  reachedLimit?: true;
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
+  /** F-166-T27: what the agent reported as usage, one delta per report; absent when it reported none. */
+  usage?: AgentUsage[];
 }
 
 /** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
@@ -49,21 +69,60 @@ export function limitResetOf(text: string): number | undefined {
   return /\b(usage|session) limit\b/i.test(text) ? Date.now() + 5 * 3_600_000 : undefined;
 }
 
-const DEFAULT_BIN: Record<CodingAgentKind, string> = { claude: 'claude', codex: 'codex', opencode: 'opencode' };
+/** B-512-T01: the usage-limit message of a codex exec JSON stream (an `error` or `turn.failed` event), if it has one. */
+function codexLimitMessage(stdout: string): string | undefined {
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as { type?: unknown; message?: unknown; error?: { message?: unknown } };
+      const message = event.type === 'error' ? event.message : event.type === 'turn.failed' ? event.error?.message : '';
+      if (typeof message === 'string' && /usage limit/i.test(message)) return message;
+    } catch {
+      continue;
+    }
+  }
+  return undefined;
+}
+
+const DEFAULT_BIN: Record<CodingAgentKind, string> = {
+  claude: 'claude',
+  codex: 'codex',
+  opencode: 'opencode',
+  antigravity: 'agy',
+};
+
+/**
+ * F-232-T01: the commands an agy job runs without asking, the ones the job rules name (B-375). Headless agy cannot ask:
+ * any other command is refused, and the run says so (`denied_actions`). agy also merges the owner's own allow rules,
+ * and matches a rule by the command's start only, so its `--sandbox` is the boundary: no network, writes only in the
+ * workspace (the worktree and its Git folder) and the temp folder, no reads in the home folder.
+ */
+const AGY_ALLOW = [
+  'npm test',
+  'npm run',
+  'npm ci --offline --ignore-scripts',
+  'node',
+  ...['status', 'diff', 'add', 'commit', 'log', 'show', 'restore', 'rm', 'mv', 'ls-files', 'rev-parse'].map(
+    (c) => `git ${c}`,
+  ),
+].map((c) => `command(${c})`);
 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (kind === 'claude') {
     // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
     // settings, and the job rules (who commits, which commands run) with the system prompt.
-    const args = ['-p', input.prompt, '--output-format', 'json', '--permission-mode', 'acceptEdits'];
+    // F-216-T02: every message as it comes (stream-json needs --verbose), the end result last.
+    const stream = ['--output-format', 'stream-json', '--verbose'];
+    const args = ['-p', input.prompt, ...stream, '--permission-mode', 'acceptEdits'];
     args.push(
       // As the Agent SDK passes an empty list.
       '--setting-sources=',
+      // B-561: a prompt that starts with a slash command would start a helper with no Skill call for the hook to refuse.
+      '--disable-slash-commands',
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
-      JOB_RULES,
+      jobSystemRules(input.worktree),
     );
     // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
     if (input.queueMcp)
@@ -80,6 +139,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'codex') {
     const args = ['exec', '--json', '-C', input.worktree, '--sandbox', 'workspace-write'];
+    // F-265-T10: with a network it reaches every port on this machine; the owner's own Codex settings may turn it on.
+    args.push('-c', 'sandbox_workspace_write.network_access=false');
     // F-185-T20: the queue's server as config overrides (TOML values); the sandbox stays workspace-write.
     if (input.queueMcp)
       args.push(
@@ -92,16 +153,65 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     args.push(input.prompt);
     return { file, args };
   }
+  if (kind === 'antigravity') {
+    // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
+    // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
+    // MCP server is not passed: agy takes MCP servers only from its saved config.
+    const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
+    // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
+    const args = [
+      '-p',
+      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
+      '--output-format',
+      'stream-json',
+      '--sandbox',
+    ];
+    args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
+    if (input.gitDir) args.push('--add-dir', input.gitDir);
+    if (input.model) args.push('--model', input.model);
+    return { file, args };
+  }
   if (!input.model) throw new Error('OpenCode needs a local model, for example qwen3-coder:30b.');
   return { file, args: ['run', '--model', `ollama/${input.model}`, input.prompt] };
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** F-166-T27: a reported count as the ledger takes it: a whole number, or null when the agent did not report one. */
+const count = (v: unknown): number | null => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+/** Claude's input as the ledger counts it: the cache reads and writes are part of it; unknown when one is missing. */
+const tokensIn = (u: Record<string, unknown>): number | null => {
+  const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
+  return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
+};
+
+/**
+ * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
+ * of those entries, in `usage`'s names; a count one entry lacks is left out (unknown). Without them, or with an entry that
+ * has no count at all, `usage` itself.
+ */
+function claudeUsage(result: Record<string, unknown>): Record<string, unknown> {
+  const names = {
+    input_tokens: 'inputTokens',
+    output_tokens: 'outputTokens',
+    cache_read_input_tokens: 'cacheReadInputTokens',
+    cache_creation_input_tokens: 'cacheCreationInputTokens',
+  };
+  const models = Object.values((result.modelUsage ?? {}) as Record<string, Record<string, unknown> | null>).map(
+    (m) => m ?? {},
+  );
+  if (!models.length || models.some((m) => Object.values(names).every((name) => count(m[name]) === null)))
+    return (result.usage ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(names)
+      .filter(([, name]) => models.every((m) => count(m[name]) !== null))
+      .map(([key, name]) => [key, models.reduce((sum, m) => sum + (m[name] as number), 0)]),
+  );
+}
 
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
     const j = JSON.parse(stdout.trim()) as Record<string, unknown>;
-    const usage = (j.usage ?? {}) as Record<string, unknown>;
+    const usage = claudeUsage(j);
     const tokens =
       num(usage.input_tokens) +
       num(usage.output_tokens) +
@@ -111,7 +221,22 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       ok: j.is_error !== true,
       text: typeof j.result === 'string' ? j.result : '',
       tokens,
+      // F-166-T27: the result's usage is this one run's (the ledger's input counts the cache reads and writes too).
+      ...(j.usage && typeof j.usage === 'object' && !Array.isArray(j.usage)
+        ? {
+            usage: [
+              {
+                inputTokens: count(usage.input_tokens) === null ? null : tokensIn(usage),
+                outputTokens: count(usage.output_tokens),
+                cacheReadTokens: count(usage.cache_read_input_tokens),
+                cacheWriteTokens: count(usage.cache_creation_input_tokens),
+                reasoningTokens: null,
+              },
+            ],
+          }
+        : {}),
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
+      ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
         ? { limitResetAt: limitResetOf(j.result)! }
@@ -121,6 +246,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
   if (kind === 'codex') {
     let text = '';
     let tokens = 0;
+    const turns: AgentUsage[] = [];
     for (const line of stdout.split('\n')) {
       let event: Record<string, unknown>;
       try {
@@ -134,11 +260,58 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       if (event.type === 'turn.completed') {
         const usage = (event.usage ?? {}) as Record<string, unknown>;
         tokens += num(usage.input_tokens) + num(usage.output_tokens);
+        // F-166-T27: each turn is its own delta.
+        turns.push({
+          inputTokens: count(usage.input_tokens),
+          outputTokens: count(usage.output_tokens),
+          cacheReadTokens: count(usage.cached_input_tokens),
+          cacheWriteTokens: null,
+          reasoningTokens: count(usage.reasoning_output_tokens),
+        });
       }
     }
-    return { ok: true, text, tokens, costUsd: null, sessionId: null };
+    return { ok: true, text, tokens, costUsd: null, sessionId: null, ...(turns.length ? { usage: turns } : {}) };
   }
+  if (kind === 'antigravity') return parseAgyStream(stdout);
   return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null };
+}
+
+/**
+ * F-232-T01: agy's stream-json ends with one `result` event: its status, the final response, the run's summed usage
+ * and its conversation. Tokens count input, output and cache reads, as a Claude job's do. A run where agy refused an
+ * action (headless agy cannot ask) is not passed, and its text names what was refused.
+ */
+function parseAgyStream(stdout: string): AgentResult {
+  let result: Record<string, unknown> | undefined;
+  for (const line of stdout.split('\n')) {
+    try {
+      const event = JSON.parse(line) as Record<string, unknown>;
+      if (event.event === 'result' && event.result && typeof event.result === 'object')
+        result = event.result as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+  }
+  if (!result) throw new Error('agy printed no result event');
+  const usage = (result.usage ?? {}) as Record<string, unknown>;
+  const denied = (Array.isArray(result.denied_actions) ? result.denied_actions : []) as Record<string, unknown>[];
+  const ok = result.status === 'SUCCESS' && denied.length === 0;
+  const notes = [
+    ...(result.status === 'SUCCESS' ? [] : [`agy ended ${String(result.status)}`]),
+    ...(denied.length
+      ? [
+          `agy refused: ${denied.map((d) => `${String(d.action)} (${String(d.display_name)})`).join(', ')}; headless agy cannot ask for permission`,
+        ]
+      : []),
+  ];
+  const response = typeof result.response === 'string' ? result.response.trim() : '';
+  return {
+    ok,
+    text: [response, ...notes].filter(Boolean).join('\n'),
+    tokens: num(usage.input_tokens) + num(usage.output_tokens) + num(usage.cache_read_tokens),
+    costUsd: null,
+    sessionId: typeof result.conversation_id === 'string' ? result.conversation_id : null,
+  };
 }
 
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
@@ -161,21 +334,100 @@ export interface AgentRunnerOptions {
   queueMcp?: QueueMcpServer;
 }
 
-const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
+/**
+ * What NERV keeps of an agent's words. B-550-T03: every one of them enters NERV here, so secrets are hidden here, and
+ * before the cut, which could leave half of one.
+ */
+const kept = (s: string, n = 600) => {
+  const text = redactOutput(s);
+  return text.length > n ? '…' + text.slice(-n) : text;
+};
+
+/** A longer line of claude's stream, in characters, is passed over: no message NERV reads is near it. */
+const LINE_BOUND = 16 * 1024 * 1024;
+
+/**
+ * F-216-T02: reads `claude --output-format stream-json`, one message a line. `end` gives the last message, the run's
+ * result, what came that is no message, and a message cut in the middle.
+ */
+function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: unknown) => void) {
+  // The line so far, joined only when it ends: joining it at each chunk takes long for a long one.
+  let pending: string[] = [];
+  let length = 0;
+  let result = '';
+  let other = '';
+  let cut = '';
+  const line = (text: string) => {
+    if (!text.trim()) return;
+    let message: { type?: string; message?: { content?: unknown } } | null;
+    try {
+      message = JSON.parse(text) as typeof message;
+    } catch {
+      if (text.startsWith('{')) cut = text;
+      else other += `${text}\n`;
+      onOutput?.(`${text}\n`);
+      return;
+    }
+    if (message?.type === 'result') result = text;
+    try {
+      onMessage?.(message);
+    } catch {
+      /* One message that cannot be read costs its action, not the run. */
+    }
+    const content = message?.type === 'assistant' ? message.message?.content : undefined;
+    if (Array.isArray(content))
+      for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text) onOutput?.(`${block.text}\n`);
+  };
+  const hold = (part: string) => {
+    length += part.length;
+    if (length > LINE_BOUND) pending = [];
+    else pending.push(part);
+  };
+  const lineEnd = () => {
+    const text = pending.join('');
+    pending = [];
+    length = 0;
+    line(text);
+  };
+  return {
+    feed(chunk: string): void {
+      const [first, ...rest] = chunk.split('\n');
+      hold(first!);
+      for (const part of rest) {
+        lineEnd();
+        hold(part);
+      }
+    },
+    end(): { result: string; other: string; cut: string } {
+      lineEnd();
+      return { result, other, cut };
+    },
+  };
+}
 
 export function createAgentRunner(
   kind: CodingAgentKind,
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  return (worktree, prompt, signal, onOutput) =>
-    new Promise((resolve, reject) => {
-      // Agents are stopped as a process group, which Windows does not have; coding jobs run on macOS and Linux bases.
-      if (platform === 'win32')
-        return reject(new Error('setup: coding jobs run on macOS and Linux bases, not Windows'));
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+    if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
+    // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
+    // B-491-T01: so does an opencode job, which has no sandbox of its own.
+    // B-436-T05: made with child processes the nervous event loop does not wait for.
+    let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    try {
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+        lent = await lendJobGitFolder(worktree);
+    } catch (e) {
+      throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
+    }
+    return new Promise((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
+        ...(lent ? { gitDir: lent.gitDir } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
@@ -194,14 +446,19 @@ export function createAgentRunner(
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let stdout = '';
-      let stderr = '';
+      // Hidden as it comes, so a secret longer than what is kept of it is never cut in two.
+      const errors = new JobOutput();
       let stopped: string | null = null;
-      child.stdout.on('data', (d: Buffer) => {
-        stdout += d.toString();
-        onOutput?.(d.toString());
+      // F-216-T02: claude's messages go on one by one, its words to the live output; only the end result is kept.
+      const claude = kind === 'claude' ? claudeStream(onOutput, onMessage) : undefined;
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (d: string) => {
+        if (claude) return claude.feed(d);
+        stdout += d;
+        onOutput?.(d);
       });
       child.stderr.on('data', (d: Buffer) => {
-        stderr = tail(stderr + d.toString(), 4000);
+        errors.append(d.toString());
         onOutput?.(d.toString());
       });
       const stop = (why: string) => {
@@ -220,9 +477,18 @@ export function createAgentRunner(
       const done = () => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
+        try {
+          lent?.giveBack();
+          return undefined;
+        } catch (e) {
+          return new Error(
+            `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
+          );
+        }
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
-        done();
+        const back = done();
+        if (back) return reject(back);
         reject(
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
@@ -230,28 +496,48 @@ export function createAgentRunner(
         );
       });
       child.on('close', (code) => {
-        done();
+        errors.end();
+        const read = claude?.end();
+        if (read) stdout = read.result || read.other || read.cut;
+        const back = done();
+        if (back) return reject(back);
         if (stopped) return reject(new Error(`${kind} ${stopped}`));
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
             const r = parseAgentOutput(kind, stdout);
+            if (r.reachedLimit)
+              return resolve({
+                testPassed: false,
+                testSummary: `Stopped: it reached its limit of $${(options.maxBudgetUsd ?? 0).toFixed(2)} (used $${(r.costUsd ?? 0).toFixed(2)}).`,
+                tokens: r.tokens,
+                costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
+                reachedLimit: true,
+              });
             if (r.limitResetAt !== undefined && r.sessionId)
               return resolve({
                 testPassed: false,
-                testSummary: tail(r.text),
+                testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               });
           } catch {
             /* not JSON: reported by the exit code below */
           }
         }
+        // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
+        const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
+        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
         if (code !== 0) {
+          const said = errors.read(0).text.trim();
+          // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
+          const why = read && !read.result ? `${read.other}${said}` || read.cut : stdout || said;
           return resolve({
             testPassed: false,
-            testSummary: `${kind} exit ${code}: ${tail((stdout || stderr).trim())}`,
+            testSummary: `${kind} exit ${code}: ${kept(why.trim())}`,
             tokens: 0,
             costUsd: 0,
           });
@@ -260,21 +546,28 @@ export function createAgentRunner(
           const result = parseAgentOutput(kind, stdout);
           resolve({
             testPassed: result.ok,
-            testSummary: tail(result.text),
+            testSummary: kept(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(result.usage ? { usage: result.usage } : {}),
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
           });
         } catch (err) {
+          // A JSON error quotes the first characters of the output: too few to know a secret by.
+          const why = err instanceof SyntaxError ? `not JSON: ${kept(stdout.trim())}` : String((err as Error).message);
           resolve({
             testPassed: false,
-            testSummary: `${kind} output could not be read: ${err instanceof Error ? err.message : String(err)}`,
+            testSummary: `${kind} output could not be read: ${why}`,
             tokens: 0,
             costUsd: 0,
           });
         }
       });
     });
+  };
+  // B-556: asked before the job's worktree is made, so a refused job leaves none.
+  run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);
+  return run;
 }

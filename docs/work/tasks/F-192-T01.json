@@ -4,7 +4,7 @@
   "parent": "F-192",
   "title": "Design: Misato as the keeper (owner 2026-12-19): which keeper work is code and which a model job, the model per job, the owner cards",
   "goal": "Design: the coordinator's brief, runner, Misato handoff and limits",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "F-192-T01: a decision page: the coordinator brief (what it does on its own and what it asks first, from AGENTS.md), its runner and model, how Misato hands off (which requests, how the reply returns to chat), one standing session or one per day, and its usage limits; owner answers recorded. F-192-T02: a Coordinator window on the Coding page, started with that brief, reopened in the same folder after a restart. F-192-T03: Misato passes what she cannot do to the coordinator window and shows its reply in chat; a join test across chat, the handoff and the window.",
     "2026-12-14 (Queue N1, branch work/f-170-t15; PR freeze, the main session opens it): the decision page is written as a proposal, docs/decisions/coordinator-session.md (brief from AGENTS.md, the claude CLI with the strongest model in a NERV terminal, one session a day with a handoff note, Misato's coordinator requests in SQLite answered through nerv coordinator reply, a stop at 80 % of the five-hour window). Not implemented: the step's owner answers are not recorded yet; its four owner questions and a copy-paste answer are at the page's end. Stays planned until they are.",
@@ -13,7 +13,11 @@
     "It reuses what exists: merge-when-green trains, B-445 duplicate hold, B-467 screening, F-166 review results, F-191 release approvals",
     "Owner 2026-12-19: the keeper is Misato. Her keeper work runs on a model chosen like a queue's (local, Claude subscription runner, Claude API), changed from the same ⋯ menu, next to her existing roles.misato route (local or cloud); the note says which keeper jobs need a strong model (design and security reviews) and which a small or local one (health check, duplicates, screening)",
     "Owner 2026-12-19 asked \"auto set?\": the model is set automatically per keeper job by default (a job kind → model tier table: strong for design and security reviews, mid for ordinary reviews and fixes, small or local for health checks, duplicates and screening), steps down a tier when a credit grant runs low, and the owner can override one job kind or pin a single model from the ⋯ menu; the automatic choice and its reason show on each job",
-    "Runner choice, owner ok 2026-12-19: pay order is credit that expires first (use it or lose it), then subscriptions within their limits (Claude, Codex), then the pay-per-token API; among runners, choose by measured results per job kind (B-467-T02 merged/no-result counts and Gauntlet), and give Codex, Antigravity and local Qwen a trial batch each before they get real work (none ran a queue job by 2026-12-19; Codex waits on B-199)"
+    "Runner choice, owner ok 2026-12-19: pay order is credit that expires first (use it or lose it), then subscriptions within their limits (Claude, Codex), then the pay-per-token API; among runners, choose by measured results per job kind (B-467-T02 merged/no-result counts and Gauntlet), and give Codex, Antigravity and local Qwen a trial batch each before they get real work (none ran a queue job by 2026-12-19; Codex waits on B-199)",
+    "2026-12-21: ready; owner in chat: Q-05 (Codex) paused at its usage limit, its open steps go to a Claude agent (\"take them, close queue or assign to a claude agent\"). Records PR #2304.",
+    "2026-12-21 (Claude agent, from Q-05; PR #2310): written. docs/design/F-248.md maps the nine keeper parts (seven code checks, two model jobs: review and fix-back), the tier per job kind and per runner, the runner choice with step-down, override, a daily paid-API money limit, the daily token budget (estimate, F-192-T07 measures it) and the owner cards; fresh-context design review GO WITH CHANGES, six changes applied. docs/decisions/coordinator-session.md records the owner answers (1 and 3 answered; 2 inferred; 4 an assumption, 80 %). F-192-T06 now depends on F-241-T05 and F-241-T06 (review: unreviewed PRs would join NERV-started trains).",
+    "Owner 2026-12-21 in chat (records update on PR #2310): question 4 answered, \"is past 90%\": a keeper job does not start on a subscription past 90 % of its five-hour window; the 5 dollar daily paid-API limit approved (\"5$ day ok\"). Cadence (question 2) stays an inferred assumption: each keeper job is a fresh job started by an event (a PR ready for review, a failing check to fix back, the daily sweep); the owner asked how often they run and has not confirmed.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms question 2 (each keeper job a fresh job started by an event, no standing session); the rest is written and answered."
   ],
   "dependsOn": [],
   "resources": [
@@ -51,6 +55,14 @@
     {
       "pr": 2066,
       "note": "keeper folded in from F-248 (owner 2026-12-19)"
+    },
+    {
+      "pr": 2310,
+      "note": "keeper design F-248.md and owner answers"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

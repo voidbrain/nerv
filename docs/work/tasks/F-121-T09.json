@@ -4,10 +4,11 @@
   "parent": "F-121",
   "title": "One approval starts a LAN print from chat: the approved card on the main base also covers printer.start on the slicing base",
   "goal": "One approval starts a LAN print from chat: the approved card on the main base also covers printer.start on the slicing base",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-17: 'i want to start from chat' and 'possibly just one approve'. Today a print takes two Blue cards: kaji.run on NERV-01, then printer.start on NERV-02. Wanted: the owner approves once; NERV-02 accepts that approval for exactly that action and arguments (signed by NERV-01 over the Kaji line, one use, short expiry, only from a base in prints.accept), and any other printer.start still asks on NERV-02. Safety review before merge (design-reviewer). Real check: a chat 'stampa il foot sx di Smoke' gives one card, and approving it starts the print.",
-    "Trust note 2026-12-18 (#1917): the approval is a one-use nonce (random token, hash of base/tool/args, 5 min expiry) over the authenticated Kaji line, not a signature. Any base in NERV-02's prints.accept (today only NERV-01) can therefore start a print there without NERV-02's own card. It is sent only to a base whose heartbeat declares peer-approval-v1; an older base gets the plain request and raises its own card."
+    "Trust note 2026-12-18 (#1917): the approval is a one-use nonce (random token, hash of base/tool/args, 5 min expiry) over the authenticated Kaji line, not a signature. Any base in NERV-02's prints.accept (today only NERV-01) can therefore start a print there without NERV-02's own card. It is sent only to a base whose heartbeat declares peer-approval-v1; an older base gets the plain request and raises its own card.",
+    "2026-12-21 (closing sweep #2282): its status was still planned though #1917 merged on green CI 2026-12-18: marked implemented; left: one owner approval in chat starting a real LAN print across both bases."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1917,
       "note": "implementation; fresh security review before merge"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

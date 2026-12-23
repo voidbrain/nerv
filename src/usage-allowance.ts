@@ -5,12 +5,22 @@
  * would have used by now, and a tone. Plain TypeScript, no framework.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { underTestRunner } from './slicer.ts';
 
-/** The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it. */
+/**
+ * The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it.
+ * B-583: under the test runner, unless a test names a store, it is a path that does not exist, never this machine's own.
+ */
 export const workUsageStore = (): string =>
-  process.env.NERV_WORK_USAGE_STORE ?? join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
+  process.env.NERV_WORK_USAGE_STORE ??
+  (underTestRunner()
+    ? join(tmpdir(), 'nerv-test-no-usage-store')
+    : join(homedir(), '.local', 'state', 'project-harness', 'work-usage'));
+
+/** B-583: whether coding jobs write their usage: always, but in a test only to a store the test names. */
+export const recordsWorkUsage = (): boolean => Boolean(process.env.NERV_WORK_USAGE_STORE) || !underTestRunner();
 
 export interface AllowanceBucket {
   bucket: string;
@@ -44,6 +54,8 @@ export interface UsageProvider {
   ageMinutes: number;
   /** Every window is stale: the header says "no reading since …" instead of rings. */
   stale: boolean;
+  /** B-512-T01: instead of windows: a Codex job hit the usage limit (which window, and the share used, are not known). */
+  limitHit?: CodexLimitHit;
   /** B-439-T06: the reading is over a day old while the provider ran jobs: the command that should write it. */
   silent?: string;
   windows: UsageWindow[];
@@ -89,15 +101,85 @@ export function silentSources(
 export interface NoLimit {
   provider: string;
   reason: 'local' | 'unknown';
+  /** B-504-T01: 'cloud' = a cloud plan that has a quota whose kind is not read yet. */
+  plan?: 'cloud';
+}
+/**
+ * B-439-T05: one Console credit grant (config.json apiCredit.grants). `usedUsd` is what the Console showed spent at
+ * `asOf` (UTC ISO); recorded claude-sdk spend after that counts on top. Here, not in config.ts, so the web bundle that
+ * reads this module never pulls in config.ts and what it imports.
+ */
+export interface ApiCreditGrant {
+  name: string;
+  usd: number;
+  /** The last day the grant is good, YYYY-MM-DD (UTC). */
+  expires: string;
+  usedUsd?: number;
+  asOf?: string;
+}
+/** B-439-T05: one Console credit grant of the Claude API runner, with what is spent and left of it. */
+export interface ApiGrantView {
+  name: string;
+  usd: number;
+  expires: string;
+  spentUsd: number;
+  leftUsd: number;
+  expired: boolean;
 }
 export type UsageView =
-  { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[] } | { state: 'unavailable'; reason: string };
+  | { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[]; apiCredit: ApiGrantView[] }
+  | { state: 'unavailable'; reason: string };
+
+const cents = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * B-439-T05: spent and left per grant, earliest expiry first. A grant starts from the Console figure the owner gave
+ * (`usedUsd` at `asOf`); `spentSince(asOf)` is the recorded claude-sdk spend after that time (all of it for undefined).
+ * A grant without `asOf` starts at the newest reading of any grant: what was spent before it is already inside that
+ * figure; with no reading at all it counts all recorded spend.
+ * Recorded spend fills the earliest-expiring grant first, then the next. An expired grant is left out and takes none.
+ */
+export function apiGrantView(
+  grants: readonly ApiCreditGrant[],
+  spentSince: (asOf?: string) => number,
+  now: number,
+): ApiGrantView[] {
+  const live = grants
+    .filter((g) => Date.parse(g.expires) + DAY_MINUTES * 60000 > now)
+    .sort((a, b) => a.expires.localeCompare(b.expires));
+  const newest = grants.reduce<string | undefined>(
+    (n, g) => (g.asOf && (!n || Date.parse(g.asOf) > Date.parse(n)) ? g.asOf : n),
+    undefined,
+  );
+  let allocated = 0;
+  return live.map((g) => {
+    const base = g.usedUsd ?? 0;
+    const pool = Math.max(0, spentSince(g.asOf ?? newest) - allocated);
+    const take = Math.min(pool, g.usd - base);
+    allocated += take;
+    const spentUsd = cents(base + take);
+    return { name: g.name, usd: g.usd, expires: g.expires, spentUsd, leftUsd: cents(g.usd - spentUsd), expired: false };
+  });
+}
 
 /** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
 const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
   { provider: 'antigravity', reason: 'unknown' },
-  { provider: 'qwen', reason: 'local' },
+  { provider: 'qwen', reason: 'unknown', plan: 'cloud' }, // B-504-T01: the owner's Qwen is the cloud plan (F-232-T02)
 ];
+
+/** B-512-T01: a Codex job that failed on the usage limit, with no later one through (src/queue-grants.ts codexLimitHit). */
+export interface CodexLimitHit {
+  at: string;
+  /** null: not known. */
+  resetAt: string | null;
+}
+/** Codex's shortest window: a limit hit with no known reset may be over after it. */
+const CODEX_SHORTEST_MS = 300 * 60_000;
+
+/** B-512-T01: whether the limit may still hold: until its reset, or with none known for the shortest window it could be. */
+export const limitHolds = (hit: CodexLimitHit | null, now: number): hit is CodexLimitHit =>
+  !!hit && (hit.resetAt ? Date.parse(hit.resetAt) : Date.parse(hit.at) + CODEX_SHORTEST_MS) > now;
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
@@ -173,12 +255,25 @@ export function usageView(
   snapshots: AllowanceSnapshot[],
   now: number,
   lastJobStart: ReadonlyMap<string, string> = new Map(),
+  grants: readonly ApiCreditGrant[] = [],
+  spentSince: (asOf?: string) => number = () => 0,
+  codexLimit: CodexLimitHit | null = null,
 ): UsageView {
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
+  // B-512-T01: the newer of the Codex reading and a limit its job hit is what the header says.
+  const reading = snapshots.find((s) => s.provider === 'codex');
+  const hit =
+    limitHolds(codexLimit, now) && !(reading && Date.parse(reading.observedAt) >= Date.parse(codexLimit.at))
+      ? codexLimit
+      : null;
+  const shown = hit
+    ? [...snapshots.filter((s) => s !== reading), { provider: 'codex', observedAt: hit.at, buckets: [] }]
+    : snapshots;
   return {
     state: 'ready',
+    apiCredit: apiGrantView(grants, spentSince, now),
     noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
-    providers: snapshots.map((s) => {
+    providers: shown.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       // B-439-T03: a Codex reading lists its limits under default:* and codex:*; one window length shows once, default first.
       const seen = new Set<number>();
@@ -211,7 +306,8 @@ export function usageView(
         provider: s.provider,
         observedAt: s.observedAt,
         ageMinutes,
-        stale: windows.every((w) => w.stale),
+        stale: windows.length > 0 && windows.every((w) => w.stale),
+        ...(hit && s.provider === 'codex' ? { limitHit: hit } : {}),
         ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
       };

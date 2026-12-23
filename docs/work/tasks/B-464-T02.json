@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-464-T02",
+  "parent": "B-464",
+  "title": "The owner-check step a job added names the job's PR once NERV opens it",
+  "goal": "The owner-check step a job added names the job's PR once NERV opens it",
+  "status": "closed",
+  "acceptance": [
+    "After NERV opens the PR for a job that left an owner-check step (B-464-T01), that step's prs lists the PR, by the same commit that names it in the job's own step (B-467-T04, namePrInSteps); failing test first across the push and the task files",
+    "2026-12-22 (sweep #2391): closed: #2341 merged on green CI (run 50914464199); wired on main: preparePrNaming (src/coding-job.ts); its test in test/coding-job.test.ts, which the job sandbox could not run, ran in that CI."
+  ],
+  "dependsOn": [
+    "B-464-T01",
+    "B-467-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2341,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

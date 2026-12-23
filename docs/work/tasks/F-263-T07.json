@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-263-T07",
+  "parent": "F-263",
+  "title": "A lost base: the checklist to cut it off, tried once",
+  "goal": "A stolen base can be cut off in minutes",
+  "status": "planned",
+  "acceptance": [
+    "docs/guides/incidents.md has the case 'A base is lost or stolen': revoke it on the line (also with NERV-01 off, from the backup stick), remove it from Tailscale, delete its own key and bot, its SSH and Git logins, the printer's code, each with the expected result",
+    "Tried with an invented base in a test: after the revoke its messages are refused by every other base",
+    "NERV-01 lists for each base which credentials exist and how old they are, never a value (failing test first)"
+  ],
+  "dependsOn": [
+    "F-263-T03"
+  ],
+  "resources": [
+    "src/**",
+    "test/**",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

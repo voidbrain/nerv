@@ -1,5 +1,5 @@
-import { jobGitDirs, toolDirs } from './coding-job.ts';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { jobGitDirs, jobStartAgentsMd, toolDirs } from './coding-job.ts';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -10,16 +10,44 @@ export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 
 /** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
 export const JOB_RULES =
-  'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
+  'NERV job rules: work only in this worktree, the working directory. These rules replace what AGENTS.md and the ' +
+  'prompt say about pushing, opening or updating a pull request and landing it: NERV does those. Read the ' +
+  'procedure files the prompt names for your step, not a general list. For a source file over 400 lines run npm run code:map -- <path> and Read only the line ' +
+  'ranges you need (offset and limit); Grep with files-only output first, then narrow. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
-  'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
-  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
+  'branch and opens the PR after the owner approves. The worktree starts without node_modules: run npm ci --offline ' +
+  '--ignore-scripts before the first npm test or npm run. Run npm run format before your first npm run ' +
+  'check:fast. Bash runs one simple command at a time, no &&, ;, |, ' +
+  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline --ignore-scripts, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
   "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
   'package the repository does not have, do not edit package.json or the lockfile: stop and end your final reply ' +
   'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
   '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
+
+/** B-523-T01: what a job is told when NERV cannot put AGENTS.md in its prompt (agy always, B-493-T08). */
+export const READ_AGENTS_FIRST =
+  'Read AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.';
+
+/** B-523-T01: the most of AGENTS.md a job's system prompt carries. */
+export const AGENTS_MD_MAX = 32_000;
+
+/**
+ * B-523-T01: the job rules, then AGENTS.md as committed at the start of the job running in `worktree`. A Claude job
+ * loads no setting sources (B-385), so neither CLAUDE.md nor AGENTS.md reaches it otherwise; it is never read from the
+ * worktree the job edits. When git names no start commit or no regular AGENTS.md there, the job is told to read it
+ * (READ_AGENTS_FIRST); no job running there adds nothing; a long one is cut with a marker.
+ */
+export function jobSystemRules(worktree: string): string {
+  let text = jobStartAgentsMd(worktree);
+  if (text === undefined) return JOB_RULES;
+  // Re-review of #2344: no start commit or no AGENTS.md there: the job reads it itself, never goes without rules.
+  if (!text) return `${JOB_RULES}\n\n${READ_AGENTS_FIRST}`;
+  if (text.length > AGENTS_MD_MAX)
+    text = `${text.slice(0, AGENTS_MD_MAX)}\n\n[AGENTS.md truncated at ${AGENTS_MD_MAX} characters: read the rest in the file]`;
+  return `${JOB_RULES}\n\nThe repository's AGENTS.md as the job started (its rules hold except where the job rules above replace them):\n\n${text}`;
+}
 
 const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
 
@@ -107,9 +135,9 @@ function listed(words: string[]): string | undefined {
   if (cmd === 'npm') {
     if ((sub === 'test' || (sub === 'run' && rest.length > 0 && !rest[0]!.startsWith('-'))) && !npmFlags(rest))
       return undefined;
-    const ci = rest.join(' ');
-    if (sub === 'ci' && (ci === '--offline' || ci === '--offline --ignore-scripts')) return undefined;
-    return 'npm runs only test, run <script> (no npm options) and ci --offline [--ignore-scripts] in a job';
+    // B-473: an approved package's install scripts (F-228) never run in the job sandbox.
+    if (sub === 'ci' && rest.join(' ') === '--offline --ignore-scripts') return undefined;
+    return 'npm runs only test, run <script> (no npm options) and ci --offline --ignore-scripts in a job';
   }
   if (cmd === 'node') {
     // Node options run code without a file (--import=data:…, -r, --inspect): only --test and plain files pass.
@@ -127,6 +155,20 @@ function listed(words: string[]): string | undefined {
   if (cmd === 'npx')
     return "npx is not allowed in a job: run the check through the repository's npm scripts, npm run <script> (see package.json)";
   return `${cmd ?? 'that'} is not on a job's command list`;
+}
+
+/**
+ * B-524: NERV makes a job's worktree with `git worktree add` and installs nothing, so a check run before the job's own
+ * `npm ci` fails on the first package it imports, with that package's name. A lockfile listing no package needs no install.
+ */
+function needsInstall(worktree: string): boolean {
+  if (existsSync(join(worktree, 'node_modules'))) return false;
+  try {
+    const lock = JSON.parse(readFileSync(join(worktree, 'package-lock.json'), 'utf8')) as { packages?: object };
+    return Object.keys(lock.packages ?? {}).some((k) => k !== '');
+  } catch {
+    return false;
+  }
 }
 
 export function jobCommandVerdict(command: string, worktree: string): JobCommandVerdict {
@@ -147,7 +189,13 @@ export function jobCommandVerdict(command: string, worktree: string): JobCommand
       return { ok: false, why: `${value} is outside the job's worktree.` };
   }
   const why = listed(words);
-  return why ? { ok: false, why: `${why}.` } : { ok: true };
+  if (why) return { ok: false, why: `${why}.` };
+  if (words[0] === 'npm' && words[1] !== 'ci' && needsInstall(worktree))
+    return {
+      ok: false,
+      why: 'This worktree has no node_modules yet: run npm ci --offline --ignore-scripts first, then run this again.',
+    };
+  return { ok: true };
 }
 
 /** A path as the sandbox matches it: links resolved where it exists (the sandbox follows none). */
@@ -245,46 +293,37 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
 
 /**
  * B-390-T02: what git reads in the repository's common Git folder for a job's `status`, `diff`, `log` and `commit`: the
- * shared objects (alternates), refs, packed-refs, config and `info` (exclude rules), plus the job's own admin folder.
+ * shared objects (alternates), refs, packed-refs, config and `info` (exclude rules), plus the job's own run folder.
  * Never the rest: another job's admin folder (its index and unadopted objects), hooks or the owner's index. A path that
  * is, holds or lies inside a protected path (NERV's data home, credentials) is dropped.
  */
-function jobGitReads(git: { common: string; admin: string }, env: NodeJS.ProcessEnv): string[] {
+function jobGitReads(git: { common: string; run: string }, env: NodeJS.ProcessEnv): string[] {
   const guarded = protectedPaths(env);
-  return [git.admin, ...['objects', 'refs', 'packed-refs', 'config', 'info'].map((f) => join(git.common, f))].filter(
+  return [git.run, ...['objects', 'refs', 'packed-refs', 'config', 'info'].map((f) => join(git.common, f))].filter(
     (p) => !guarded.some((g) => within(p, g) || within(g, p)),
   );
 }
 
 /**
- * B-390, B-392: what `git add` and `git commit` in the job's own worktree write, all in its admin folder: its index, its
- * HEAD (detached: NERV moves the job's branch after the run, `adoptJobCommits`) with its log or, in a reftable
- * repository, its own ref tables, and its objects in a folder of its own (`jobGitEnv`). Nothing in the shared Git
+ * B-390, B-392: what `git add` and `git commit` in the job's own worktree write, all in its run folder (B-452-T03,
+ * `openJobRun`): its index, its HEAD (detached: NERV moves the job's branch after the run, `adoptJobCommits`) with its
+ * log, and its objects (`jobGitEnv`). Nothing in its registered admin folder or the rest of the shared Git
  * folder: no object or ref there, made before the run or during it, is the job's to change. Found from the coding-job
  * layout, never by running git in a worktree the job may have written. A folder that is no Git worktree gets no Git
  * writes; a linked worktree outside the layout is refused, since Claude Code would let it write all of `.git` (see
  * `jobGitDenied`).
  */
-function jobGitWrites(root: string): { common: string; admin: string; allow: string[] } | undefined {
+function jobGitWrites(root: string): { common: string; run: string; allow: string[] } | undefined {
   if (!existsSync(join(root, '.git'))) return undefined;
-  const { common, admin } = jobGitDirs(root);
+  const { common, run } = jobGitDirs(root);
   // Claude Code allows a linked worktree's Git folder from its `.git` file, which the job can rewrite between runs.
   const named = /^gitdir: (.+)$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1];
-  if (!named || !existsSync(resolve(root, named)) || realpathSync.native(resolve(root, named)) !== admin)
-    throw new Error(`${root}/.git file does not name its own admin folder ${admin}: the job may have rewritten it.`);
-  mkdirSync(join(admin, 'objects'), { recursive: true });
-  const allow = [
-    'index',
-    'index.lock',
-    'HEAD',
-    'HEAD.lock',
-    'ORIG_HEAD',
-    'COMMIT_EDITMSG',
-    'logs',
-    'objects',
-    'reftable',
-  ].map((f) => join(admin, f));
-  return { common, admin, allow };
+  if (!named || !existsSync(resolve(root, named)) || realpathSync.native(resolve(root, named)) !== run)
+    throw new Error(`${root}/.git file does not name its own run folder ${run}: the job may have rewritten it.`);
+  const allow = ['index', 'index.lock', 'HEAD', 'HEAD.lock', 'ORIG_HEAD', 'COMMIT_EDITMSG', 'logs', 'objects'].map(
+    (f) => join(run, f),
+  );
+  return { common, run, allow };
 }
 
 /**
@@ -296,9 +335,9 @@ function jobGitWrites(root: string): { common: string; admin: string; allow: str
 export function jobGitEnv(worktree: string): Record<string, string> {
   const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
   if (!existsSync(join(root, '.git'))) return {};
-  const { common, admin } = jobGitDirs(root);
+  const { common, run } = jobGitDirs(root);
   return {
-    GIT_OBJECT_DIRECTORY: join(admin, 'objects'),
+    GIT_OBJECT_DIRECTORY: join(run, 'objects'),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
     GIT_CONFIG_COUNT: '2',
     GIT_CONFIG_KEY_0: 'maintenance.auto',
@@ -310,7 +349,7 @@ export function jobGitEnv(worktree: string): Record<string, string> {
 
 /**
  * Names git reads for config, code, another Git folder, more objects or a command in progress: refused in the common
- * Git folder and the job's admin folder even before they exist (a new name elsewhere is only data).
+ * Git folder and the job's run folder even before they exist (a new name elsewhere is only data).
  */
 const GIT_POINTERS = {
   common: [
@@ -337,7 +376,7 @@ const GIT_POINTERS = {
     .concat(['sequencer', 'remotes', 'branches'])
     // B-392 design review: recorded resolutions git replays into the owner's merges, and Git LFS content.
     .concat(['rr-cache', 'lfs']),
-  admin: ['commondir', 'config', 'config.worktree', 'gitdir', join('objects', 'info')],
+  run: ['commondir', 'config', 'config.worktree', 'gitdir', 'reftable', join('objects', 'info')],
 };
 
 /**
@@ -346,13 +385,13 @@ const GIT_POINTERS = {
  * that way is refused (the shared `objects` and `refs` among them), and so are the pointer files above when they do not
  * exist yet. Denials win over allowances.
  */
-function jobGitDenied(git: { common: string; admin: string; allow: string[] }): string[] {
-  const { common, admin, allow } = git;
+function jobGitDenied(git: { common: string; run: string; allow: string[] }): string[] {
+  const { common, run, allow } = git;
   const onTheWay = (p: string) => allow.some((a) => a === p || a.startsWith(p + sep));
   const folders = new Set(allow.flatMap((a) => ancestorsWithin(common, a)));
   const deny = new Set([
     ...GIT_POINTERS.common.map((f) => join(common, f)),
-    ...GIT_POINTERS.admin.map((f) => join(admin, f)),
+    ...GIT_POINTERS.run.map((f) => join(run, f)),
   ]);
   for (const folder of folders)
     for (const entry of existsSync(folder) ? readdirSync(folder) : []) {
@@ -410,6 +449,42 @@ export function jobReadHookOutput(tool: unknown, input: unknown, worktree: strin
   };
 }
 
+/**
+ * B-561: the tools of the `claude` CLI that start a helper agent, or a prompt later; `Task` is Agent's name before Claude
+ * Code 2.1.63.
+ */
+export const HELPER_TOOLS = ['Agent', 'Task', 'Workflow', 'Skill', 'CronCreate', 'ScheduleWakeup'] as const;
+
+/**
+ * B-561 (owner 2026-12-22): the `PreToolUse` decision for a helper: only Explore, the search helper, starts. An
+ * allow-list, so a new built-in, project or plugin type stays refused. Workflow starts helpers of its own, and so do some
+ * built-in skills (code-review, review), with no Agent call; a Skill call does not say which, so every skill is refused.
+ * Explore may name no model: the ledger files its cost under the job's own.
+ */
+export function jobHelperHookOutput(tool: unknown, input: unknown) {
+  const call = (tool === 'Agent' || tool === 'Task' ? input : null) as {
+    subagent_type?: unknown;
+    model?: unknown;
+  } | null;
+  const explore = call?.subagent_type === 'Explore';
+  const ok = explore && call.model === undefined;
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: ok
+        ? 'Explore, the search helper.'
+        : tool === 'Skill'
+          ? 'Skills cannot run in a NERV job, since some start a helper of their own: do this work yourself.'
+          : tool === 'CronCreate' || tool === 'ScheduleWakeup'
+            ? 'A NERV job schedules nothing for later: do this work now.'
+            : explore
+              ? 'In a NERV job Explore runs without a model of its own: start it again without a model.'
+              : 'A NERV job starts only the Explore helper (Agent with subagent_type Explore): do this work yourself.',
+    },
+  };
+}
+
 /** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
 export function jobHookOutput(command: unknown, worktree: string) {
   const v =
@@ -437,6 +512,11 @@ export function jobCliSettings(worktree: string): string {
         // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
         {
           matcher: READ_TOOLS.join('|'),
+          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
+        },
+        // B-561: and starts no helper but Explore, now or later.
+        {
+          matcher: HELPER_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
       ],

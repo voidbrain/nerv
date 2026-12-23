@@ -21,7 +21,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { spawn } from 'node:child_process';
 import { databasePath, readConfig, readToken } from './config.ts';
 import { canonical, keyIdentity } from './kaji.ts';
-import { renderService } from './service.ts';
+import { lastingNode, renderService } from './service.ts';
 import { NODE_FLAGS } from './process-client.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
 import { READER_ENTRY, type RehearsalReport } from './upgrade-rehearsal.ts';
@@ -57,6 +57,12 @@ export interface DoctorUnanswered {
   attempts: number;
   timeoutMs: number;
 }
+export interface DoctorIdentity {
+  base: string | null;
+  commit: string | null;
+  /** The pid of the service's nervous process: a service started again has another one, on every platform. */
+  nervousPid?: number;
+}
 export interface ServiceObservation {
   revision: string;
   schema: number;
@@ -66,6 +72,8 @@ export interface ServiceObservation {
   runtime: 'stopped' | 'owned' | 'unknown';
   /** B-135: set when processes run but the doctor did not answer OK; the runtime then stays `unknown`. */
   doctor?: DoctorUnanswered;
+  /** B-589: who answered the doctor, when it answered OK. */
+  answer?: DoctorIdentity;
   pids: number[];
   /** B-270-T01: the pid the service manager reports for the service; the process group it leads is the service's own. */
   servicePid?: number;
@@ -88,30 +96,61 @@ export interface NodeMismatch {
   definition: string;
   cli: string;
   command: string;
+  /** B-539: the definition's Node no longer exists; `command` reinstalls the service with the present one. */
+  gone?: true;
 }
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 /** B-367-T01: the CLI run with the definition's Node, its flags and the install's cli.ts, then `args`. */
 export function withDefinitionNode(node: string, source: string, args: readonly string[]): string {
   return [shellQuote(node), ...NODE_FLAGS, shellQuote(join(source, 'src/cli.ts')), ...args].join(' ');
 }
+/** B-539: removes the definition and writes a new one, both with a Node that exists. */
+const reinstall = (node: string, source: string): string =>
+  ['uninstall', 'install'].map((action) => withDefinitionNode(node, source, ['service', action])).join(' && ');
 /**
- * B-367-T01: the Node a macOS definition runs (its first ProgramArguments item) when it is not this command's Node;
- * undefined when it is the same or cannot be read.
+ * B-539 (`nerv doctor`): the installed definition runs a Node that is gone, or a version folder Homebrew removes on an
+ * upgrade, so the next start fails; undefined when there is nothing to do, on Windows, and for a service of another data home.
+ */
+export function serviceNodeWarning(
+  platform: string,
+  c: Pick<ServiceContext, 'userHome' | 'home' | 'source'>,
+): { warning: string; fix: string } | undefined {
+  const path = definition(c, platform === 'linux' ? 'linux-service' : 'mac-service');
+  if (platform === 'win32' || !existsSync(path)) return;
+  const text = readFileSync(path, 'utf8');
+  if (!text.includes(c.home)) return;
+  const unit = text.match(/^ExecStart="((?:[^"\\]|\\.)*)"/m)?.[1];
+  const node = unit === undefined ? plistNode(text) : unit.replace(/\\(.)|%(%)|\$(\$)/g, '$1$2$3');
+  if (!node) return;
+  const gone = !existsSync(node);
+  if (!gone && lastingNode(node) === node) return;
+  return {
+    warning: `The service runs Node ${node}, which ${gone ? 'is gone' : 'Homebrew removes on an upgrade'}: its next start ${gone ? 'fails' : 'after that fails'}. The fix stops and reinstalls the service; data is kept.`,
+    fix: reinstall(lastingNode(process.execPath), c.source),
+  };
+}
+/** The Node a macOS definition runs: its first ProgramArguments item. */
+function plistNode(plist: string): string | undefined {
+  return plist
+    .match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/)?.[1]
+    ?.replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+/**
+ * B-367-T01: the Node a macOS definition runs when it is not this command's Node; undefined when it is the same or
+ * cannot be read.
  */
 export function definitionNodeMismatch(
   plist: string,
   c: ServiceContext,
   args: readonly string[],
 ): NodeMismatch | undefined {
-  const raw = plist.match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/)?.[1];
-  if (!raw) return;
-  const node = raw
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
-  if (node === c.node) return;
+  const node = plistNode(plist);
+  if (!node || node === c.node) return;
+  if (!existsSync(node)) return { definition: node, cli: c.node, command: reinstall(c.node, c.source), gone: true };
   return { definition: node, cli: c.node, command: withDefinitionNode(node, c.source, args) };
 }
 export interface ServicePlan {
@@ -136,6 +175,8 @@ export interface ServiceHealthCheck {
   nervous: boolean;
   brain: boolean;
   failures: string[];
+  /** B-589: the nervous process that answered; the final look must find the same one (older receipts lack it). */
+  nervousPid?: number;
   /** How long the check waited for a healthy answer (B-364; receipts written before it lack it). */
   waitedMs: number;
 }
@@ -156,6 +197,8 @@ export interface ServiceReceipt {
   planned?: { pid: number; identity?: string }[];
   /** F-117-T03: what went wrong without stopping the operation (a failed rebuild before a start). */
   warnings?: string[];
+  /** B-555-T02: why an update ended `refused` before the installed code changed (a failed backup, fetch, trial or checkout). */
+  refusal?: string;
 }
 /** Trusted adapter injection is for tests; no manifest or CLI input can select an adapter or command text. */
 export interface ServiceHost {
@@ -171,6 +214,8 @@ export interface ServiceHost {
   backup(path: string): Promise<void>;
   rehearse(plan: ServicePlan, backup: string): Promise<RehearsalReport>;
   health?(plan: ServicePlan): Promise<ServiceHealthCheck>;
+  /** B-589: the bound of the final look, for tests. */
+  finalCheck?: { deadlineMs: number; intervalMs: number };
   authorizedStart?(plan: ServicePlan): Promise<boolean>;
   /** The identity of a process, asked through the adapter's own runner (B-073); without it the handler asks directly. */
   identity?(pid: number): Promise<string | undefined>;
@@ -189,7 +234,11 @@ export const object = (v: unknown): v is Record<string, unknown> => !!v && typeo
 export const hostKind = (host: ServiceHost): ServiceKind => host.kind ?? 'mac-service';
 export const platformOf = (kind: ServiceKind): 'darwin' | 'linux' | 'win32' =>
   kind === 'windows-service' ? 'win32' : kind === 'linux-service' ? 'linux' : 'darwin';
-export const definition = (c: ServiceContext, kind: ServiceKind = 'mac-service', overridePath?: string) =>
+export const definition = (
+  c: Pick<ServiceContext, 'userHome' | 'home'>,
+  kind: ServiceKind = 'mac-service',
+  overridePath?: string,
+) =>
   overridePath ??
   (kind === 'windows-service'
     ? join(c.home, 'nerv-task.xml')
@@ -313,8 +362,10 @@ export function liveDatabase(path: string, readOnly = true): DatabaseSync {
 /** How the refusal below begins: the updater recognises it and drains instead (F-226). */
 export const AGENT_JOBS_RUNNING = 'Coding-agent (EVA) jobs are running';
 /** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
-export const agentJobsRunning = (ids: string[]): string =>
-  `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
+export const agentJobsRunning = (ids: string[], language: 'en' | 'it' = 'en'): string =>
+  language === 'it'
+    ? `Ci sono job di coding (EVA) in corso: ${ids.join(', ')}. Un aggiornamento non ferma mai il lavoro di un agente: aspetta che finiscano (\`nerv eva jobs\` li elenca e segna come interrotto quello il cui processo si è fermato), poi ripeti \`nerv update\`.`
+    : `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 /**
  * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
  * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.
@@ -398,7 +449,23 @@ export interface StartupHealthOptions {
 }
 /** B-364: one 5 s try read a service still warming up its local model as uncertain; it answered within minutes. */
 export const STARTUP_HEALTH: StartupHealthOptions = { deadlineMs: 90000, timeoutMs: 5000, intervalMs: 1000 };
-export type DoctorAnswer = { base?: { id: string }; build?: { commit: string } };
+/** B-589: how long the final look is repeated while a busy NERV misses only its doctor; no look starts after it. */
+export const FINAL_CHECK = { deadlineMs: 90000, intervalMs: 1000 };
+export type DoctorAnswer = {
+  base?: { id: string };
+  build?: { commit: string };
+  processes?: { nervous?: number };
+};
+/** Whatever answers the port may end up in a message for the terminal, so only well-formed values are kept. */
+export const doctorIdentity = (body: DoctorAnswer): DoctorIdentity => {
+  const pid = body.processes?.nervous,
+    wellFormed = (v: unknown, form: RegExp) => (typeof v === 'string' && form.test(v) ? v : null);
+  return {
+    base: wellFormed(body.base?.id, /^[\w .-]{1,64}$/),
+    commit: wellFormed(body.build?.commit, /^[a-f0-9]{40}$/),
+    ...(Number.isSafeInteger(pid) && pid! > 0 ? { nervousPid: pid } : {}),
+  };
+};
 /**
  * Ask the running NERV for its doctor at most `attempts` times. Returns the answer, or what happened instead: a
  * timeout, an HTTP status or a connection error, with the time measured over all attempts.
@@ -429,6 +496,9 @@ export async function probeDoctor(
   };
 }
 export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+/** How a refusal for an unanswered health check ends (F-267: `nerv update` says it first, in plain words). */
+export const DOCTOR_UNANSWERED =
+  'so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
 /**
  * B-135: NERV's processes are there but its doctor did not answer. That is not an ownership finding: the owner is told
  * what happened, the time it took, and that nothing was stopped.
@@ -439,7 +509,7 @@ export const doctorUnanswered = (d: DoctorUnanswered): string =>
     : d.outcome === 'timeout'
       ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
       : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
-  ', so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
+  `, ${DOCTOR_UNANSWERED}`;
 export function blockers(action: Action, o: ServiceObservation, next?: string): string[] {
   const out: string[] = [];
   if (o.schema < UPGRADE_CONTRACT.minimumServiceSchema || o.schema > SERVICE_READER_SCHEMA)
@@ -456,7 +526,9 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
   if (o.nodeMismatch)
     out.push(
-      `The service definition runs Node ${o.nodeMismatch.definition}, but this command runs Node ${o.nodeMismatch.cli}. Run it with the definition's Node: ${o.nodeMismatch.command}`,
+      o.nodeMismatch.gone
+        ? `The service definition runs Node ${o.nodeMismatch.definition}, which is gone. Reinstall the service with the present Node: ${o.nodeMismatch.command}`
+        : `The service definition runs Node ${o.nodeMismatch.definition}, but this command runs Node ${o.nodeMismatch.cli}. Run it with the definition's Node: ${o.nodeMismatch.command}`,
     );
   if ((o.definition === 'foreign' && !o.nodeMismatch) || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
   else if (o.runtime === 'unknown')
@@ -696,6 +768,8 @@ export interface Result {
   err: string;
 }
 const OUTPUT_BOUND = 1048576;
+/** B-555-T02: the command was given up on, so it may still be running and changing files. */
+export class CommandUnfinished extends Error {}
 /**
  * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
  * arrives, and only what it keeps counts against the bound (B-362).
@@ -720,7 +794,7 @@ export async function command(
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
-      fail(Error('Lifecycle command timed out; effects remain uncertain.'));
+      fail(new CommandUnfinished('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
     /** False once the output passed its bound: the command is stopped and named (B-362). */
     const within = (more: number) => {
@@ -728,7 +802,7 @@ export async function command(
       if (bytes + Buffer.byteLength(partial) <= OUTPUT_BOUND) return true;
       child.kill();
       clearTimeout(timer);
-      fail(Error(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
+      fail(new CommandUnfinished(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
       return false;
     };
     if (line) child.stdout.setEncoding('utf8');
@@ -861,6 +935,20 @@ export function serviceProfileIdentity(c: ServiceContext): string {
   );
 }
 /**
+ * B-539: the binary to check for a Node path. Homebrew's opt/<formula> is a link on purpose: it must belong to this user
+ * or root and lead into the same Homebrew's Cellar. Every other path is checked as it is, so a link is refused.
+ */
+function nodeBinary(node: string, uid: number): string {
+  const [, prefix, formula] = /^(.+)\/opt\/([^/]+)\/bin\/node$/.exec(node) ?? [];
+  if (!prefix || !formula) return node;
+  const link = lstatSync(join(prefix, 'opt', formula));
+  if (!link.isSymbolicLink()) return node;
+  const actual = realpathSync(node);
+  if ((link.uid !== uid && link.uid !== 0) || !actual.startsWith(join(prefix, 'Cellar') + '/'))
+    throw Error('The Homebrew link to Node requires review.');
+  return actual;
+}
+/**
  * Checks Node version, Node/CLI executable readiness, and non-interactive service environment
  * before install, start, or update.
  */
@@ -887,8 +975,9 @@ export async function checkServicePrerequisites(
   let executableOk = true;
   let nodeVersion: string | null = null;
   try {
-    safe(c.node, c.uid);
-    const stat = lstatSync(c.node);
+    const binary = nodeBinary(c.node, c.uid);
+    safe(binary, c.uid);
+    const stat = lstatSync(binary);
     if (!stat.isFile() || (process.platform !== 'win32' && (stat.mode & 0o111) === 0)) {
       executableOk = false;
       issues.push('Configured Node binary is not a regular executable file.');

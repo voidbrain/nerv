@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-262",
+  "kind": "feature",
+  "title": "The verification planner names its level, and records-only PRs keep skipping the heavy jobs",
+  "priority": "P3",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

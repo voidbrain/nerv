@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watchQuiet, watchQuietEnd } from '../src/watch.ts';
+import { watchQuiet, watchQuietEnd, watchQuietStart } from '../src/watch.ts';
 import { quietNow, setup, trigger } from './fixtures/watch-runtime.ts';
 test('F-026: explicit watch uses local planning once through A/B/C, shares concurrent polls and publishes one separate Hyuga brief', async () => {
   const t = await setup(['{"reply":"Fixture status is ready."}']);
@@ -219,6 +219,23 @@ test('F-185-T35: quiet hours end at local wall time across both DST changes', ()
   assert.equal(end('2026-12-19T12:00:00Z'), null);
 });
 
+// B-463-T01: tonight's quiet hours begin at their local `from`, the day before after midnight.
+test('B-463-T01: quiet hours start at local wall time, the evening before after midnight', () => {
+  const quiet = { from: '19:00', until: '09:00' };
+  const start = (at: string) => watchQuietStart(new Date(at), 'Europe/Rome', quiet)?.toISOString() ?? null;
+  // 19:30 CET: began at 19:00 CET today.
+  assert.equal(start('2026-12-19T18:30:00Z'), '2026-12-19T18:00:00.000Z');
+  // 06:00 CET: began at 19:00 CET yesterday.
+  assert.equal(start('2026-12-20T05:00:00Z'), '2026-12-19T18:00:00.000Z');
+  // Spring 2027-03-28: 01:30 CET, began 19:00 CET on the 27th.
+  assert.equal(start('2027-03-28T00:30:00Z'), '2027-03-27T18:00:00.000Z');
+  assert.equal(start('2026-12-19T12:00:00Z'), null);
+  assert.equal(
+    watchQuietStart(new Date('2030-01-01T12:00:00Z'), 'UTC', { from: '09:00', until: '17:00' })?.toISOString(),
+    '2030-01-01T09:00:00.000Z',
+  );
+});
+
 test('F-026: absent opt-in creates no work, while a subscribed owner completion produces one non-recursive event watch', async () => {
   const t = await setup(['{"reply":"Event fixture status."}'], { triggers: [] });
   try {
@@ -244,35 +261,41 @@ test('F-026: absent opt-in creates no work, while a subscribed owner completion 
   }
 });
 
-test('F-026: production still uses its reserved-action budget through the real gate and cannot convert repeated budget denials to cards', async () => {
-  const due = new Date(Date.now() + 86400_000).toISOString();
-  const script = Array.from({ length: 6 }, (_, n) =>
-    JSON.stringify({ action: { tool: 'reminders.add', args: { title: 'Budget fixture ' + n, due } } }),
-  );
-  const t = await setup(script, { triggers: [{ ...trigger, pilot: 'fixture-pilot', maxSteps: 6 }] });
-  try {
-    t.config.pilots = [
-      {
-        id: 'fixture-pilot',
-        name: 'Fixture',
-        domain: 'Fixture',
-        keywords: ['fixture'],
-        model: 'fixture-specialist',
-        stage: 'production',
-      },
-    ];
-    t.save();
-    const run = await t.runtime.checkWatch();
-    assert.equal(run?.steps[0]?.outcome, 'grant');
-    assert.ok(run?.steps.slice(1).every((s) => s.outcome === 'reject'));
-    assert.equal(run?.waiting.length, 0);
-    assert.equal((await t.runtime.list()).length, 1);
-    assert.equal(t.calls.length, 6);
-    assert.equal((await t.runtime.approvals()).length, 0);
-  } finally {
-    await t.close();
-  }
-});
+// B-542-T02: 40 s of RPC allowance here, not the production 5000 ms: a stalled Windows runner (26 s in #2400) read the
+// stall at actions.preview as a refusal. The production timeout stays as it is.
+test(
+  'F-026: production still uses its reserved-action budget through the real gate and cannot convert repeated budget denials to cards',
+  { timeout: 120000 },
+  async () => {
+    const due = new Date(Date.now() + 86400_000).toISOString();
+    const script = Array.from({ length: 6 }, (_, n) =>
+      JSON.stringify({ action: { tool: 'reminders.add', args: { title: 'Budget fixture ' + n, due } } }),
+    );
+    const t = await setup(script, { triggers: [{ ...trigger, pilot: 'fixture-pilot', maxSteps: 6 }] }, 40000);
+    try {
+      t.config.pilots = [
+        {
+          id: 'fixture-pilot',
+          name: 'Fixture',
+          domain: 'Fixture',
+          keywords: ['fixture'],
+          model: 'fixture-specialist',
+          stage: 'production',
+        },
+      ];
+      t.save();
+      const run = await t.runtime.checkWatch();
+      assert.equal(run?.steps[0]?.outcome, 'grant');
+      assert.ok(run?.steps.slice(1).every((s) => s.outcome === 'reject'));
+      assert.equal(run?.waiting.length, 0);
+      assert.equal((await t.runtime.list()).length, 1);
+      assert.equal(t.calls.length, 6);
+      assert.equal((await t.runtime.approvals()).length, 0);
+    } finally {
+      await t.close();
+    }
+  },
+);
 
 test('F-026: nonproduction writes remain denied through the planner/gate join even when the model ignores its read-only catalogue', async () => {
   const t = await setup(
@@ -331,32 +354,37 @@ test(
   },
 );
 
-test('F-026: stopping a watch while it waits for approval clears running capacity and never publishes its deferred card', async () => {
-  const t = await setup(['{"action":{"tool":"reminders.list","args":{}}}'], {
-    triggers: [trigger],
-    quietHours: quietNow(),
-  });
-  try {
-    // B-118: each step is named, so a run that cancels this test (Windows run 45314998906, 30 s) says where it waited.
-    t.step('first checkWatch()');
-    const run = await t.runtime.checkWatch();
-    assert.equal(run?.waiting.length, 1);
-    t.step('spear()');
-    await t.runtime.spear(run!.sortieId, 'Owner stopped watch fixture');
-    t.step('second checkWatch()');
-    assert.equal(await t.runtime.checkWatch(), null);
-    assert.equal(t.read<{ state: string }[]>('SELECT state FROM watch_runs')[0]?.state, 'cancelled');
-    delete t.config.watch!.quietHours;
-    t.save();
-    t.step('watch.poll after quiet hours');
-    await t.runtime.nervous.call('watch.poll');
-    t.step('approvals() and inboxPage()');
-    assert.equal((await t.runtime.approvals()).length, 0);
-    assert.equal((await t.runtime.inboxPage()).items.length, 0);
-  } finally {
-    await t.close();
-  }
-});
+test(
+  'F-026: stopping a watch while it waits for approval clears running capacity and never publishes its deferred card',
+  { timeout: 45000 },
+  async () => {
+    const t = await setup(['{"action":{"tool":"reminders.list","args":{}}}'], {
+      triggers: [trigger],
+      quietHours: quietNow(),
+    });
+    try {
+      // B-118: each step is named, so a run that cancels this test (Windows run 45314998906, 30 s) says where it waited.
+      t.step('first checkWatch()');
+      const run = await t.runtime.checkWatch();
+      assert.equal(run?.waiting.length, 1);
+      t.step('spear()');
+      await t.runtime.spear(run!.sortieId, 'Owner stopped watch fixture');
+      t.step('second checkWatch()');
+      assert.equal(await t.runtime.checkWatch(), null);
+      assert.equal(t.read<{ state: string }[]>('SELECT state FROM watch_runs')[0]?.state, 'cancelled');
+      delete t.config.watch!.quietHours;
+      t.save();
+      t.step('watch.poll after quiet hours');
+      // B-503: bound the poll by this test's 40 s allowance, not the 5000 ms RPC default (slow Windows shard).
+      await t.runtime.nervous.call('watch.poll', {}, 40000);
+      t.step('approvals() and inboxPage()');
+      assert.equal((await t.runtime.approvals()).length, 0);
+      assert.equal((await t.runtime.inboxPage()).items.length, 0);
+    } finally {
+      await t.close();
+    }
+  },
+);
 
 test('F-026: a long clarification closes the watch with bounded actionable copy instead of holding the owner chat', async () => {
   const t = await setup([JSON.stringify({ ask: 'Which fixture? ' + 'x'.repeat(4000) })]);

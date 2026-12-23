@@ -112,6 +112,43 @@ describe('B-099-T02: EVA jobs as a dedicated job user', () => {
   );
 
   it(
+    'B-418: the Scrolls proxy variables reach a run under the job user although sudo resets the environment',
+    { skip: !isDarwinWithSandbox },
+    async () => {
+      const shared = scratch('shared'),
+        bin = scratch('bin');
+      const fake = standIns(bin);
+      // sudo's env_reset: the real sudo hands the command only what env_keep lists, so the stand-in starts it empty.
+      const sudo = fake.sudo;
+      writeFileSync(sudo, readFileSync(sudo, 'utf8').replace('exec "$@"', 'exec /usr/bin/env -i "$@"'));
+      try {
+        const r = await runEvaJob({
+          jobId: 'proxy-env',
+          evaClass: 'eva-01',
+          command: process.execPath,
+          args: [
+            '-e',
+            'const e=process.env;console.log(JSON.stringify([e.HTTP_PROXY,e.HTTPS_PROXY,e.https_proxy,e.SECRET]))',
+          ],
+          jobUser: { name: '_testjob', sharedRoot: shared, sudoPath: sudo, psPath: fake.ps },
+          nervStateDir: bin, // F-265-T10: a job with a network names NERV's home
+          scrollsEgressAllow: ['example.com:443'],
+        });
+        assert.equal(r.exitCode, 0, r.stderr);
+        const [http, https, lower, secret] = JSON.parse(r.stdout.trim()) as (string | null)[];
+        assert.match(http ?? '', /^http:\/\/.+:\d+/);
+        assert.equal(https, http);
+        assert.equal(lower, http);
+        assert.equal(secret, null, 'nothing else is passed');
+        assert.doesNotMatch(readFileSync(join(bin, 'sudo.log'), 'utf8').split('\n')[0]!, /^-n -u _testjob -- \S*env /);
+      } finally {
+        rmSync(shared, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
     'a process of the job user still there after kill -1 makes the end uncertain, never clean',
     { skip: !isDarwinWithSandbox },
     async () => {

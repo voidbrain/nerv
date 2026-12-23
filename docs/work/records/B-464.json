@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-464",
-  "kind": "bug",
-  "title": "A design-doc queue job ends with no owner-check step for the document it wrote",
-  "priority": "P3",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}

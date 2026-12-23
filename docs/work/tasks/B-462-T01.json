@@ -4,9 +4,10 @@
   "parent": "B-462",
   "title": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
   "goal": "Failing test first, then a peer's decision is recorded with a peer channel, not 'telegram'",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A decision relayed by a peer is recorded with its own channel (the peer base); failing test first across the peer handler and the approval store."
+    "A decision relayed by a peer is recorded with its own channel (the peer base); failing test first across the peer handler and the approval store.",
+    "2026-12-20, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2058 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2058,
       "note": "recorded"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

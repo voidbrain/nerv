@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-444-T08",
+  "parent": "B-444",
+  "title": "Failing test first: a supervisor pass between the Ledger's approval and the queue.allow executor refuses the owner's queue card",
+  "goal": "Failing test first: a supervisor pass between the Ledger's approval and the queue.allow executor refuses the owner's queue card",
+  "status": "closed",
+  "acceptance": [
+    "Found on CI of #2176 (2026-12-20, test/queue-jobs-join.test.ts:178, 'This card is not the card Q-01 waits for'), a gap B-444-T04 did not cover, so its ten-runs claim does not include it: the nervous process writes the owner's approval to the Ledger, then runs the queue.allow executor; a supervisor pass in between (QueueSupervisor.allowDecided) read decision 'approve' on a still-proposed grant as a re-check refusal and refused the grant, so the executor refused the owner's tap. It can hit a real owner approval, not only CI. Shown at its cause with a temporary 700 ms pause after ledger.decide: the join test then fails every run on main. A deterministic failing test first (the Ledger approval, a supervisor pass, then the executor), then the fix: the queue.allow and queue.allow_night executors refuse their own grant, with the reason, when the re-check fails (above the count, paused or stopped, end passed); allowDecided waits while an approved card has not expired and refuses only an approved card past its expiry with the grant still proposed; other terms than the grant's still leave it as it is",
+    "2026-12-20, implemented: failing tests first in their own commit (0b6f55ae8): test/queue-standing-grant.test.ts 'B-444-T08: a pass between the Ledger approval and the queue.allow executor…' (the Ledger approval, a supervisor tick, then Store.queueAllow: refused with 'This card is not the card Q-01 waits for') and '…a re-check refusal is the executor's…', and test/queue-allow-race.test.ts 'B-444-T08: refuses the grant of this card that the re-check leaves out' (night card). Fix (b042e3e54): approveQueueAllow and approveQueueNight refuse their grant with the reason when the re-check fails; QueueSupervisor.allowDecided waits on an approved, unexpired card. The existing re-check test ('the queue card approves only the grant proposed with it…') passes unchanged. Local: the queue suites 193/193; test/queue-jobs-join.test.ts could not run here (this machine has 18 GB free, under B-440's 20 GB floor, so the supervisor starts no job, with or without the fix): CI shows it",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2210 merged on green CI (run 50712500165); no 'This card is not the card' failure in the 36 failed CI runs since 2026-12-20 14:00Z; 58 green CI runs since #2210 merged."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2210 merged on green CI (run 50712500165). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2210,
+      "note": "failing test first, then the executors refuse their own grant; the supervisor waits on an approved card"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

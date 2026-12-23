@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -9,6 +18,7 @@ import {
   readSlicerProfiles,
   resolveSlicerBin,
   sliceModelWithProfile,
+  sliceModelWithProfileAsync,
   type BambuHandoffResult,
   type SlicerProfile,
 } from '../src/slicer.ts';
@@ -119,7 +129,11 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       'fdm_filament_common.json': { filament_type: ['PLA'], nozzle_temperature: ['200'], filament_density: ['1.24'] },
       'fdm_filament_tpu.json': { inherits: 'fdm_filament_common', filament_type: ['TPU'], nozzle_temperature: ['240'] },
       'Generic TPU @BBL A1.json': { inherits: 'fdm_filament_tpu', name: 'Generic TPU @BBL A1' },
-      'machine.json': { name: 'Bambu Lab A1 0.4 nozzle', printer_model: 'Bambu Lab A1' },
+      'machine.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        printer_model: 'Bambu Lab A1',
+        machine_start_gcode: ';===== machine: A1 =====',
+      },
       'process.json': { name: '0.20mm Standard @BBL A1' },
     });
     const inputPath = join(dir, 'foot.stl');
@@ -226,6 +240,207 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       /fdm_filament_tpu\.json/,
     );
     assert.equal(called, false);
+  });
+
+  // B-489: the A1 machine preset takes its start and end gcode from `include` templates, not from its parents; a
+  // flattened copy without them slices the generic fdm_machine_common start gcode, and the A1 cancels the print.
+  const machineSlice = (dir: string): Record<string, unknown> => {
+    const inputPath = join(dir, 'foot.stl');
+    const outputPath = join(dir, 'foot.gcode.3mf');
+    writeFileSync(inputPath, 'solid foot\nendsolid foot\n', 'utf8');
+    profiles(dir, { 'material.json': {}, 'process.json': {} });
+    let machine: Record<string, unknown> = {};
+    sliceModelWithProfile(
+      { inputPath, outputPath, profileName: 'TPU' },
+      [
+        {
+          name: 'TPU',
+          machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+          processProfile: join(dir, 'process.json'),
+          materialProfile: join(dir, 'material.json'),
+        },
+      ],
+      (_bin, args) => {
+        const settings = args[args.indexOf('--load-settings') + 1]!;
+        machine = JSON.parse(readFileSync(settings.split(';')[0]!, 'utf8')) as Record<string, unknown>;
+        writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+        return '';
+      },
+    );
+    return machine;
+  };
+
+  it('B-489: the start and end gcode come from the include templates, over the parents, and include is dropped', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'fdm_machine_common.json': {
+        machine_start_gcode: 'G0 Z20 F9000\nG28',
+        machine_end_gcode: 'M400',
+        gcode_flavor: 'marlin',
+      },
+      'fdm_bbl_3dp_001_common.json': { inherits: 'fdm_machine_common', machine_end_gcode: 'G1 X65 Y245' },
+      'Bambu Lab A1 0.4 nozzle template machine_start_gcode.json': {
+        name: 'Bambu Lab A1 0.4 nozzle template machine_start_gcode',
+        instantiation: 'false',
+        machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      },
+      'Bambu Lab A1 0.4 nozzle template machine_end_gcode.json': {
+        name: 'Bambu Lab A1 0.4 nozzle template machine_end_gcode',
+        instantiation: 'false',
+        machine_end_gcode: ';===== A1 end =====',
+      },
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        instantiation: 'true',
+        inherits: 'fdm_bbl_3dp_001_common',
+        include: [
+          'Bambu Lab A1 0.4 nozzle template machine_start_gcode',
+          'Bambu Lab A1 0.4 nozzle template machine_end_gcode',
+        ],
+        printer_model: 'Bambu Lab A1',
+      },
+    });
+    assert.deepEqual(machineSlice(dir), {
+      machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      machine_end_gcode: ';===== A1 end =====',
+      gcode_flavor: 'marlin',
+      name: 'Bambu Lab A1 0.4 nozzle',
+      instantiation: 'true',
+      printer_model: 'Bambu Lab A1',
+    });
+  });
+
+  it('B-489: a missing include template is an error naming it, and nothing is sliced', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        include: ['Bambu Lab A1 0.4 nozzle template machine_start_gcode'],
+        machine_start_gcode: 'G0 Z20 F9000\nG28',
+      },
+    });
+    assert.throws(() => machineSlice(dir), /Bambu Lab A1 0\.4 nozzle template machine_start_gcode\.json/);
+  });
+
+  it('B-489: an include name that leaves the profile folder is refused, and nothing is sliced', () => {
+    const outer = makeDir();
+    const dir = join(outer, 'profiles');
+    mkdirSync(dir);
+    writeFileSync(join(outer, 'evil.json'), JSON.stringify({ nozzle_temperature: ['300'] }));
+    for (const include of ['../evil', 'sub/evil', 'sub\\evil', '..', ['../evil']])
+      refusedBeforeSlicing(dir, { include }, /includes .* is not a profile name/);
+  });
+
+  it("B-489: the profile's own key wins over an include template's", () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'A1 start.json': { name: 'A1 start', machine_start_gcode: ';===== machine: A1 =====\nG392 S0' },
+      'A1 end.json': { name: 'A1 end', machine_end_gcode: ';===== template end =====' },
+      'Bambu Lab A1 0.4 nozzle.json': {
+        name: 'Bambu Lab A1 0.4 nozzle',
+        include: ['A1 start', 'A1 end'],
+        machine_end_gcode: ';===== own end =====',
+        printer_model: 'Bambu Lab A1',
+      },
+    });
+    const machine = machineSlice(dir);
+    assert.equal(machine.machine_end_gcode, ';===== own end =====');
+    assert.equal(machine.machine_start_gcode, ';===== machine: A1 =====\nG392 S0');
+  });
+
+  it("B-489: an A1 machine profile without the A1's own start gcode is refused, naming the fix, and nothing is sliced", () => {
+    // Tabgha's hand-flattened copies (2026-12-17) have neither inherits nor include, and carry fdm_machine_common's.
+    for (const start of [{ machine_start_gcode: 'G0 Z20 F9000\nG92 E0; G1 E-10 F1200\nG28' }, {}]) {
+      const dir = makeDir();
+      profiles(dir, {
+        'Bambu Lab A1 0.4 nozzle.json': { name: 'Bambu Lab A1 0.4 nozzle', printer_model: 'Bambu Lab A1', ...start },
+      });
+      assert.throws(
+        () => machineSlice(dir),
+        /not the A1's own start gcode.*point slicer-profiles\.json at Bambu Studio's profile folder/s,
+      );
+    }
+    // Only the A1 is checked: NERV prints on no other model, and other start gcodes carry other markers.
+    const other = makeDir();
+    profiles(other, {
+      'Bambu Lab A1 0.4 nozzle.json': { printer_model: 'Bambu Lab X1 Carbon', machine_start_gcode: 'G28' },
+    });
+    assert.equal(machineSlice(other).machine_start_gcode, 'G28');
+  });
+
+  it('B-489: a machine profile with no printer_model is refused, so it cannot skip the A1 check, and nothing is sliced', () => {
+    // NERV sends prints only to the A1: a copy that lost printer_model is not trusted to be for another printer.
+    const dir = makeDir();
+    profiles(dir, {
+      'Bambu Lab A1 0.4 nozzle.json': { name: 'Bambu Lab A1 0.4 nozzle', machine_start_gcode: 'G0 Z20 F9000\nG28' },
+    });
+    assert.throws(
+      () => machineSlice(dir),
+      /names no printer_model.*point slicer-profiles\.json at Bambu Studio's profile folder/s,
+    );
+  });
+
+  // B-517: Bambu Studio's own presets are Windows-authored and can carry a UTF-8 BOM; it must not make a preset unreadable.
+  it('B-517: a machine preset written with a UTF-8 BOM flattens to the same merged preset as the BOM-less file', () => {
+    const dir = makeDir();
+    // Both the preset and its parent carry a leading BOM, as a Windows-authored Bambu Studio preset does.
+    writeFileSync(join(dir, 'fdm_machine_common.json'), '\uFEFF' + JSON.stringify({ gcode_flavor: 'marlin' }), 'utf8');
+    writeFileSync(
+      join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+      '\uFEFF' +
+        JSON.stringify({
+          name: 'Bambu Lab A1 0.4 nozzle',
+          inherits: 'fdm_machine_common',
+          printer_model: 'Bambu Lab A1',
+          machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+          machine_end_gcode: ';===== A1 end =====',
+        }),
+      'utf8',
+    );
+    assert.deepEqual(machineSlice(dir), {
+      gcode_flavor: 'marlin',
+      name: 'Bambu Lab A1 0.4 nozzle',
+      printer_model: 'Bambu Lab A1',
+      machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+      machine_end_gcode: ';===== A1 end =====',
+    });
+  });
+
+  it('B-517: the A1 start-gcode check reads a BOM-prefixed preset without refusing it as unreadable', () => {
+    // A valid A1 preset with no inherits/include is passed as it is, so refuseForeignStartGcode reads the BOM file itself.
+    const dir = makeDir();
+    profiles(dir, { 'material.json': {}, 'process.json': {} });
+    const inputPath = join(dir, 'foot.stl');
+    const outputPath = join(dir, 'foot.gcode.3mf');
+    writeFileSync(inputPath, 'solid foot\nendsolid foot\n', 'utf8');
+    writeFileSync(
+      join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+      '\uFEFF' +
+        JSON.stringify({
+          name: 'Bambu Lab A1 0.4 nozzle',
+          printer_model: 'Bambu Lab A1',
+          machine_start_gcode: ';===== machine: A1 =====\nG392 S0',
+          machine_end_gcode: ';===== A1 end =====',
+        }),
+      'utf8',
+    );
+    assert.doesNotThrow(() =>
+      sliceModelWithProfile(
+        { inputPath, outputPath, profileName: 'TPU' },
+        [
+          {
+            name: 'TPU',
+            machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
+            processProfile: join(dir, 'process.json'),
+            materialProfile: join(dir, 'material.json'),
+          },
+        ],
+        () => {
+          writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+          return '';
+        },
+      ),
+    );
   });
 });
 
@@ -356,6 +571,13 @@ describe('F-121-T07: Bambu Studio slices with a process preset and is found with
     }
   });
 
+  it('B-517: a slicer-profiles.json written with a UTF-8 BOM parses to the same profiles as the BOM-less file', () => {
+    const dir = makeDir();
+    // A Windows-authored profiles file can start with a UTF-8 BOM; it must load like the BOM-less file.
+    writeFileSync(join(dir, 'slicer-profiles.json'), '\uFEFF' + JSON.stringify(ALLOWLIST), 'utf8');
+    assert.deepEqual(readSlicerProfiles(dir), ALLOWLIST);
+  });
+
   it('the slicer is prints.slicerBin, else bambu-studio on PATH, else the platform default install', () => {
     const none = () => false;
     assert.equal(resolveSlicerBin('D:/Apps/bambu-studio.exe', 'win32', '', none), 'D:/Apps/bambu-studio.exe');
@@ -400,4 +622,72 @@ describe('F-121-T06 several models on one plate', () => {
     assert.deepEqual(args.slice(-4), [a, a, b, b]);
     assert.equal(args.includes('--rotate-x'), false);
   });
+});
+
+describe('B-494: the slicer runs in the job folder, never in the service checkout', () => {
+  // Bambu Studio's CLI writes result.json into its working directory; run in the service's checkout it left an
+  // untracked file there and the next lifecycle update refused ("The source checkout must be clean").
+  const fakeSlicer = (dir: string): string => {
+    const bin = join(dir, 'fake-slicer.sh');
+    writeFileSync(
+      bin,
+      '#!/bin/sh\necho \'{"return_code":0}\' > result.json\nwhile [ "$1" != "--export-3mf" ]; do shift; done\npwd > "$2"\n',
+    );
+    chmodSync(bin, 0o755);
+    return bin;
+  };
+
+  for (const mode of ['sync', 'async'] as const) {
+    it(
+      `${mode}: result.json lands in a per-job folder that is removed afterwards`,
+      { skip: process.platform === 'win32' },
+      async () => {
+        const dir = makeDir();
+        const serviceCwd = makeDir();
+        const inputPath = join(dir, 'bracket.stl');
+        const outputPath = join(dir, 'bracket.gcode.3mf');
+        writeFileSync(inputPath, 'solid bracket\nendsolid bracket\n', 'utf8');
+        const request = { inputPath, outputPath, profileName: 'PLA-Basic', slicerBin: fakeSlicer(dir) };
+        const before = process.cwd();
+        process.chdir(serviceCwd);
+        try {
+          if (mode === 'sync') sliceModelWithProfile(request, ALLOWLIST);
+          else await sliceModelWithProfileAsync(request, ALLOWLIST);
+        } finally {
+          process.chdir(before);
+        }
+        assert.equal(existsSync(join(serviceCwd, 'result.json')), false, 'nothing written into the service cwd');
+        const jobCwd = readFileSync(outputPath, 'utf8').trim();
+        assert.ok(![serviceCwd, realpathSync.native(serviceCwd)].includes(jobCwd), `slicer ran in ${jobCwd}`);
+        assert.equal(existsSync(jobCwd), false, 'the job folder and its result.json are removed');
+      },
+    );
+  }
+
+  it(
+    "relative model, output and slicer paths still mean the caller's cwd",
+    { skip: process.platform === 'win32' },
+    () => {
+      const dir = makeDir();
+      fakeSlicer(dir);
+      writeFileSync(join(dir, 'bracket.stl'), 'solid bracket\nendsolid bracket\n', 'utf8');
+      const before = process.cwd();
+      process.chdir(dir);
+      try {
+        const result = sliceModelWithProfile(
+          {
+            inputPath: 'bracket.stl',
+            outputPath: 'bracket.gcode.3mf',
+            profileName: 'PLA-Basic',
+            slicerBin: './fake-slicer.sh',
+          },
+          ALLOWLIST,
+        );
+        assert.equal(result.command.at(-1), join(process.cwd(), 'bracket.stl'));
+      } finally {
+        process.chdir(before);
+      }
+      assert.equal(existsSync(join(dir, 'bracket.gcode.3mf')), true);
+    },
+  );
 });

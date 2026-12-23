@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-fixes",
+  "version": "1.0.0",
+  "cases": [
+    {
+      "id": "average-empty-en",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "small-coding-fix", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Make the failing test pass. Return only the corrected function in one code block, no explanation.\n\n```js\nexport function average(xs) {\n  return xs.reduce((a, b) => a + b, 0) / xs.length;\n}\n```\n\nFailing test: average([]) must equal 0 (today it returns NaN). average([2, 4]) must still equal 3."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 80,
+          "required": [["length"], ["return"], ["0"]],
+          "forbidden": ["throw", "NaN"]
+        }
+      }
+    },
+    {
+      "id": "average-empty-it",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "small-coding-fix", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Fai passare il test che fallisce. Restituisci solo la funzione corretta in un blocco di codice, senza spiegazioni.\n\n```js\nexport function media(valori) {\n  return valori.reduce((a, b) => a + b, 0) / valori.length;\n}\n```\n\nTest che fallisce: media([]) deve essere uguale a 0 (oggi restituisce NaN). media([2, 4]) deve restare uguale a 3."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 8,
+          "maxWords": 80,
+          "required": [["length"], ["return"], ["0"]],
+          "forbidden": ["throw", "NaN"]
+        }
+      }
+    },
+    {
+      "id": "sort-numbers-en",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": ["real-work", "small-coding-fix", "english"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Make the failing test pass. Return only the corrected function in one code block, no explanation.\n\n```js\nexport function sortedAscending(nums) {\n  return [...nums].sort();\n}\n```\n\nFailing test: sortedAscending([10, 9, 1]) must equal [1, 9, 10] (today it returns [1, 10, 9])."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 6,
+          "maxWords": 80,
+          "required": [["sort"], ["a"], ["b"]],
+          "forbidden": ["toString", "localeCompare"]
+        }
+      }
+    },
+    {
+      "id": "slug-trailing-dash-it",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": ["real-work", "small-coding-fix", "italian"],
+      "critical": false,
+      "expensive": false,
+      "area": "x:nerv:real-work",
+      "requirements": ["local-model-runtime"],
+      "messages": [
+        {
+          "role": "user",
+          "content": "Fai passare il test che fallisce. Restituisci solo la funzione corretta in un blocco di codice, senza spiegazioni.\n\n```js\nexport function slug(testo) {\n  return testo.toLowerCase().replace(/[^a-z0-9]+/g, '-');\n}\n```\n\nTest che fallisce: slug('Ciao Mondo!') deve essere uguale a 'ciao-mondo' (oggi restituisce 'ciao-mondo-')."
+        }
+      ],
+      "expected": {
+        "kind": "rubric",
+        "value": {
+          "minWords": 6,
+          "maxWords": 80,
+          "required": [["replace"], ["toLowerCase"]],
+          "forbidden": ["throw"]
+        }
+      }
+    }
+  ]
+}

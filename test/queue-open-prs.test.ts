@@ -36,6 +36,7 @@ test('F-185-T11: above the limit the queue waits and takes nothing; at the limit
     waiting: [],
     done: false,
     prWait: { repo: 'alpha', open: 11, limit: 10 },
+    skipped: [],
   });
   const caught = nextInQueue(1, nodes, { batches, running: new Map(), openPrs: new Map([['alpha', { open: 10 }]]) });
   assert.equal(caught.step, 'alpha:A1');
@@ -71,7 +72,7 @@ test('F-185-T11: nerv queue names the wait and the count, and resumes', () => {
   assert.deepEqual(asked, ['alpha'], 'the repository of the first open step');
   assert.match(
     queueBatchText(b, 1, wait),
-    /Waiting: merging catches up\. alpha has 12 open PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
+    /Waiting: merging catches up\. alpha has 12 ready PRs \(limit 10\): the queue takes no new step and resumes at 10 or fewer\./,
   );
   assert.equal(
     batchPrWait(b, () => ({ open: 10 }), 10),
@@ -217,5 +218,21 @@ test('B-441-T11: branchPrs asks gh for the PRs of one head branch in any state, 
   assert.deepEqual(asked, [
     ['pr', 'list', '--repo', 'voidbrain/alpha', '--head', 'coding/job-1', '--state', 'all', '--json', 'number'],
   ]);
-  assert.deepEqual(await branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))), []);
+  await assert.rejects(
+    branchPrs('alpha', 'coding/job-1', () => Promise.reject(new Error('offline'))),
+    /offline/,
+  );
+});
+
+test('B-441-T17: branchPrs reads bad JSON from gh as no PRs and logs it once', async () => {
+  const logged: unknown[][] = [];
+  const original = console.error;
+  console.error = (...a: unknown[]) => void logged.push(a);
+  try {
+    assert.deepEqual(await branchPrs('alpha', 'coding/job-1', async () => 'not json'), []);
+    assert.deepEqual(await branchPrs('alpha', 'coding/job-2', async () => '{"number":1}'), []);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(logged.length, 1);
 });

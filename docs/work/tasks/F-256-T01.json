@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "parent": "F-256",
+  "privacy": "Neutral invented schedules, jobs and times only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 2313,
+      "note": "step planned"
+    },
+    {
+      "pr": 2412,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "id": "F-256-T01",
+  "title": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
+  "goal": "Design note: what a schedule is, which jobs it runs, its limits and missed runs",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-21 in chat: \"one general schedule yes\" (asked: a general schedule for every Misato job, or for code jobs only)",
+    "docs/design/F-256.md: a schedule names a Misato job (chat task, keeper check, code job, reminder that does work) and when it runs (once, daily, weekly, at a time, Europe/Rome); every run is a normal job inside the keeper limits the owner set on 2026-12-21 (no start past 90 % of a subscription's five-hour window, paid API stops at 5 dollars a day) and the owner hours and night window",
+    "It says what happens to a missed run (service down, limits reached: run once when possible or skip, never catch up a backlog), who may create one (the owner in chat or the ⋯ menu; never content Misato reads), how the owner sees, pauses and deletes them, and how the existing fixed timers (reminders, morning brief, chronicle, auto-update, coordinator refresh) relate: kept as they are or moved onto it",
+    "Ends with the owner's open questions in plain words, each with a recommended answer",
+    "2026-12-22, written: docs/design/F-256.md. It finds that a watch (F-026) already runs a Misato request at a daily time from config.json, so a schedule grows out of it instead of adding a second scheduler. Two assumptions: NERV has no \"owner hours\" setting, so the hours are its quiet hours; the 90 % rule is not in the code yet and is one function shared with F-192-T04.",
+    "2026-12-22, after a design review (CHANGES): a scheduled code job is proposed by NERV's own code through Runtime.act, like a queue's batch, so its card shows and the proactive read-only rule stays unchanged; pause and delete are refused after outside content; an expired card, the main base for watches too, and a run missed near midnight are settled; one owner question is left; the ⋯ menu is F-256-T09. Approved by the second review at 86300f9a.",
+    "2026-12-22, after that review: three text changes (a run refused by the gate, what changes for watches on other bases, the open question), then the owner's answer, one card for several runs: new section \"One card for several runs\", new steps F-256-T10 and F-256-T11. Security review of 91a9e5ee: CHANGES (three blockers, four smaller points), all taken into the text and into F-256-T10 and F-256-T11; approved at 5958c45e, with one change after it: a used-up approval does not block the next card.",
+    "2026-12-23, closed (closing sweep): #2313, #2412 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/F-256.md",
+    "docs/work/records/F-256.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "design-writing"
+  ],
+  "category": "docs",
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  }
+}

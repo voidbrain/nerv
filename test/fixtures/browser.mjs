@@ -13,12 +13,12 @@ process.once('exit',()=>rmSync(usageStore,{recursive:true,force:true}));
 export async function browser(work){
  const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
  if(!chrome)throw Error('Chrome/Chromium required');
- const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
- let ws,serial=0;const pending=new Map(),errors=[],network=[];
+ const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ let ws,serial=0;const pending=new Map(),errors=[],network=[],handlers=[];
  try{
   const endpoint=await new Promise((done,fail)=>{let log='';const timer=setTimeout(()=>fail(Error('Chrome startup timeout: '+log)),45000);child.once('error',e=>{clearTimeout(timer);fail(e);});child.once('exit',code=>{clearTimeout(timer);fail(Error('Chrome exited: '+code));});child.stderr.on('data',part=>{log=(log+part).slice(-2000);const match=/DevTools listening on (ws:\/\/\S+)/.exec(log);if(match){clearTimeout(timer);done(match[1]);}});});
   ws=new WebSocket(endpoint);await new Promise((done,fail)=>{ws.once('open',done);ws.once('error',fail);});
-  ws.on('message',raw=>{const message=JSON.parse(String(raw));if(message.id){const call=pending.get(message.id);if(call){pending.delete(message.id);clearTimeout(call.timer);message.error?call.fail(Error(JSON.stringify(message.error))):call.done(message.result);}}if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails);if(message.method==='Network.responseReceived')network.push(message.params.response);});
+  ws.on('message',raw=>{const message=JSON.parse(String(raw));if(message.id){const call=pending.get(message.id);if(call){pending.delete(message.id);clearTimeout(call.timer);message.error?call.fail(Error(JSON.stringify(message.error))):call.done(message.result);}}if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails);for(const h of handlers)if(h.method===message.method)h.hear(message.params);if(message.method==='Network.responseReceived')network.push(message.params.response);});
   const call=(method,params={},sessionId)=>new Promise((done,fail)=>{const id=++serial,timer=setTimeout(()=>{pending.delete(id);fail(Error('Browser call timed out: '+method));},20000);pending.set(id,{done,fail,timer});ws.send(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})}));});
   const {targetId}=await call('Target.createTarget',{url:'about:blank'}),{sessionId}=await call('Target.attachToTarget',{targetId,flatten:true});
   const page=(method,params={})=>call(method,params,sessionId);
@@ -27,7 +27,9 @@ export async function browser(work){
   await page('Page.enable');await page('Runtime.enable');await page('Page.bringToFront');await page('Emulation.setDeviceMetricsOverride',{width:1440,height:1000,deviceScaleFactor:1,mobile:false});
   // F-178-T05: the workspace's Mode Auto follows the device; a test starts on a dark device, the look it was written for.
   await page('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
-  await work({page,evaluate,until,errors,network});
+  // F-163-T01: `on` hears one kind of page event, such as Fetch.requestPaused to answer for an invented https host.
+  const on=(method,hear)=>void handlers.push({method,hear});
+  await work({page,evaluate,until,errors,network,on});
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();
   if(child.exitCode===null)await new Promise(done=>{const timer=setTimeout(()=>child.kill('SIGKILL'),2000);child.once('exit',()=>{clearTimeout(timer);done(undefined);});child.kill();});

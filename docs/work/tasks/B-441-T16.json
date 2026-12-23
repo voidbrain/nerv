@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
   "goal": "Failing test first: 'still freezing' is not an error, so queue N close exits 0",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Follow-up to #2009: while a freeze is still running the close route answers HTTP 400 'still freezing' and nerv queue N close exits non-zero; the route answers a non-error status (or the CLI waits and retries) and the CLI exits 0 with a clear line; failing test first across the route and the CLI"
+    "Follow-up to #2009: while a freeze is still running the close route answers HTTP 400 'still freezing' and nerv queue N close exits non-zero; the route answers a non-error status (or the CLI waits and retries) and the CLI exits 0 with a clear line; failing test first across the route and the CLI",
+    "2026-12-21, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2115 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,21 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2115,
+      "note": "still freezing is not an error"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

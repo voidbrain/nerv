@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-263-T06",
+  "parent": "F-263",
+  "title": "Owner: set up on NERV-02 what F-263-T10 chose",
+  "goal": "NERV-02 can answer with its own credential and a low limit",
+  "status": "planned",
+  "acceptance": [
+    "If F-263-T10 chose the API key: a copy-paste page with the expected result of each line: a console workspace named NERV-02 with its monthly limit first, a key in it, nerv models key and the monthly limit on NERV-02, one question with NERV-01 off; no value is pasted anywhere else. The page also corrects docs/guides/models-and-pilots.md, which says that Max plans include no API access",
+    "If it chose the subscription, this step is written again for it first; if neither, it is closed as not wanted"
+  ],
+  "dependsOn": [
+    "F-263-T10",
+    "F-263-T05",
+    "B-537-T02",
+    "B-537-T03",
+    "B-537-T04"
+  ],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "owner-check"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

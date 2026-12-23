@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "On NERV-01 after the update reaches F-129-T02, the newest sortie with a misato.consult round, read through the same data the sortie view renders (read-only, no chat sent), lists the consultant and Misato rows with their model and seconds, adding up to about the sortie's duration; the agent pastes the rows and the sortie id (no message text) into F-129",
-    "2026-12-06 (queue batch): the check reads NERV-01's live sorties, which only the owner's service and token reach (agents never use them), so it is the owner's again. Copy-paste: open http://127.0.0.1:4317/dashboard/ on NERV-01 (or run `curl -s -H \"authorization: Bearer $(cat ~/.nerv/token)\" 'http://127.0.0.1:4317/api/sorties?limit=20'`), open the newest sortie whose plan shows a \"Consultant thinking\" row. Expected: rows \"Consultant thinking · <model> · N s\" and \"Misato thinking · <model> · N s\" among the EVA rows, their seconds adding up to about the sortie's duration. Paste in chat the sortie id and the rows (no message text)"
+    "2026-12-06 (queue batch): the check reads NERV-01's live sorties, which only the owner's service and token reach (agents never use them), so it was the owner's again (relabelled 2026-12-21, below). Copy-paste: open http://127.0.0.1:4317/dashboard/ on NERV-01 (or run `curl -s -H \"authorization: Bearer $(cat ~/.nerv/token)\" 'http://127.0.0.1:4317/api/sorties?limit=20'`), open the newest sortie whose plan shows a \"Consultant thinking\" row. Expected: rows \"Consultant thinking · <model> · N s\" and \"Misato thinking · <model> · N s\" among the EVA rows, their seconds adding up to about the sortie's duration. Paste in chat the sortie id and the rows (no message text)",
+    "2026-12-21 (owner-step triage): relabelled as agent work (the 2026-12-06 reason no longer holds: the coordinator reads NERV-01's ledger read-only). Read on NERV-01, read-only (the ledger and GET /api/sorties/<id>, the data the sortie view renders): the Misato half holds: sortie 3b7c19a4 (2026-12-20, 205 s) lists four Misato rounds, each with its model (inkling-2-mini:26b-a5b-nvfp4) and seconds (43.8, 56.0, 59.7, 45.0 = 204.5 s). The consultant half is still unseen: no sortie has had a misato.consult round since 2026-12-05 (sortie 9a70733a, before F-129-T02 merged on 2026-12-06). Stays planned: the next sortie with a consultant round closes it."
   ],
   "dependsOn": [
     "F-129-T02"
@@ -16,7 +17,7 @@
     "docs/work/records/F-129.md"
   ],
   "capabilities": [
-    "owner-release"
+    "evidence-review"
   ],
   "privacy": "Neutral invented sorties and model names only.",
   "validation": [
@@ -28,17 +29,21 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-11-25: one chat request and a look at its sortie. Not a measurement. 2026-11-26: converted from an owner check to an agent read-only check (owner-step triage): the rows and seconds are data, any sortie after the update shows them. 2026-12-06: back to an owner check: it needs the owner's live service and token.",
-    "reviewed": "2026-12-06",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "basis": "Estimated 2026-11-25: one chat request and a look at its sortie. Not a measurement. 2026-11-26: converted from an owner check to an agent read-only check (owner-step triage): the rows and seconds are data, any sortie after the update shows them. 2026-12-06: back to an owner check: it needs the owner's live service and token. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25,
+    "ownerHours": 0
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "areas": [
     "old-dashboard-migration"
   ],
-  "ownerLink": "docs/acceptance/f129-t03-thinking-rows.md"
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ]
 }

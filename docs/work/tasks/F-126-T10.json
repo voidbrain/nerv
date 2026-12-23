@@ -4,12 +4,15 @@
   "parent": "F-126",
   "title": "Real-work packs for local models: docs and records, review, small coding fixes, planning, tool use",
   "goal": "Fixed cases with a pass bar per kind of work, so a local model is trusted only for the kinds it passes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03: four kinds tested in one night (\"4 × 0.75 h can be done in 1 nite\"), then real work",
     "One pack per kind with regression and holdout cases from neutral invented fixtures: docs and records (write or update a record and a doc page), review (find seeded defects in a diff), small coding fixes (a failing test to make pass in a sandbox), planning (split a request into steps with estimates); each with a written pass bar",
     "Agent-style tool use: each kind runs through native tool calls (read, edit, run tests) in a sandbox, after gauntlet-protocol:B-009 makes the tool-use pack passable; until then the night records tool use as not measured",
-    "Tests for the pack wiring; nothing touches a real repository"
+    "Tests for the pack wiring; nothing touches a real repository",
+    "Owner 2026-12-21 in chat: \"put it at top of nights queue (when other requirements are ok)\": F-126-T10 goes first in the day queues (nerv:F-126 moved to the top of the solution order) so the packs exist before the F-126-T11 night.",
+    "2026-12-21, implemented (Queue Q-02, batch 143, branch queue/q2-b143, PR named when NERV opens it): the four packs nerv-docs, nerv-review, nerv-fixes and nerv-planning (evals/gauntlet/nerv-<kind>-v1.json, 4 cases each: 2 regression and 2 holdout, Italian and English, rubric-graded), listed in consumption.json and the test index; pass bars in docs/evaluations/real-work-packs.md; test/gauntlet-real-work.test.mjs. Two parts are not in this step and are F-126-T14: the coding cases run in a sandbox with the real failing test, and tool use through native tool calls (not measured until gauntlet-protocol:B-009; the F-126-T11 night records it as not measured).",
+    "2026-12-22, closed (closing sweep #2390): #2286 merged 2026-12-22 on green CI; the four packs are in evals/gauntlet/ and consumption.json, 4 cases each (2 regression, 2 holdout, it and en), pass bars in docs/evaluations/real-work-packs.md, test/gauntlet-real-work.test.mjs. The sandbox runs and tool use are F-126-T14, the model run F-126-T11."
   ],
   "dependsOn": [
     "F-126-T04"
@@ -34,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Planned 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Planned 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
@@ -49,6 +52,18 @@
     {
       "pr": 984,
       "note": "Owner decision and plan"
+    },
+    {
+      "pr": 2268,
+      "note": "owner night order recorded"
+    },
+    {
+      "pr": 2286,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ]
 }

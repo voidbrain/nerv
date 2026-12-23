@@ -4,9 +4,11 @@
   "parent": "F-239",
   "title": "Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train",
   "goal": "Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Find how .github/workflows/ci.yml and tools/plan-verification.mjs tell a job PR (coding/* branch) from a train (merge_group) today: the plan job already selects affected checks on a pull request and runs the full suite on merge_group, so record what remains. ci.yml is not in .harness.json, so it is a project file; if a harness file must change, record it for the template instead of editing it here. A test or run shows a job PR runs the quick set and the train the full suite."
+    "Find how .github/workflows/ci.yml and tools/plan-verification.mjs tell a job PR (coding/* branch) from a train (merge_group) today: the plan job already selects affected checks on a pull request and runs the full suite on merge_group, so record what remains. ci.yml is not in .harness.json, so it is a project file; if a harness file must change, record it for the template instead of editing it here. A test or run shows a job PR runs the quick set and the train the full suite.",
+    "Found 2026-12-20: the planner (tools/verification.mjs, harness-owned, untouched) selects by changed files and full-run baseline age, never by event, so a merge_group run was scoped too, not full. A coding/* job PR is a plain pull_request and needs no branch test. Fix in the project file ci.yml only: NERV_FULL_CHECKS is true on merge_group (and on a manual run with full), which plan-verification.mjs turns into --full. test/ci-pins.test.mjs checks the mapping. No harness file changed, nothing to record for the template. A live train run confirms it in CI.",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: trains here run as pull_request on train/* branches, not merge_group, so the plan job ran with NERV_FULL_CHECKS false on train run 50773830081 (2026-12-21): the train full suite is not shown."
   ],
   "dependsOn": [
     "F-239-T05"
@@ -36,6 +38,14 @@
     {
       "pr": 1929,
       "note": "recorded"
+    },
+    {
+      "pr": 2167,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-484-T01",
+  "parent": "B-484",
+  "title": "Poll the saved settings at line 200 like lines 150-151",
+  "goal": "Poll the saved settings at line 200 like lines 150-151",
+  "status": "closed",
+  "acceptance": [
+    "Line 200 polls the saved settings like lines 150-151 until two runs are there; the test passes repeatedly in CI.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2206 merged on green CI (run 50733219759); flake history: no failure of its test in the 36 failed CI runs since 2026-12-20 14:00Z, 108 green CI runs since."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2206 merged on green CI (run 50733219759). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2183,
+      "note": "recorded"
+    },
+    {
+      "pr": 2206,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

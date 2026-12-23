@@ -5,11 +5,12 @@ import { messages } from './i18n';
 import { RouterLink } from '@angular/router';
 import { UpdatePrompt } from './update-prompt';
 import { DoctorView } from './doctor-view';
-import { SurfaceRenderer } from './surface-renderer';
+import { BxSurface, type SurfaceLabels } from '@voidbrain/bricks/surfaces';
 import { BatteryCards, type BatteryCardItem } from './battery-cards';
 import { RemindersPanel } from './reminders-panel';
 import { InboxPanel } from './inbox-panel';
 import { Modules } from './modules-panel';
+import { BaseSwitcher } from './base-switcher.ts';
 import { Language } from './language.ts';
 import { LanguageControl } from './language-control.ts';
 import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
@@ -25,19 +26,20 @@ import { Session, SW_BYPASS, type SignInFailure } from './session.ts';
     RouterLink,
     UpdatePrompt,
     DoctorView,
-    SurfaceRenderer,
+    BxSurface,
     BatteryCards,
     RemindersPanel,
     InboxPanel,
     LanguageControl,
+    BaseSwitcher,
   ],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
 <div class="shell"><aside><a class="brand" href="/"><img ngSrc="brand.svg" priority width="48" height="36" alt="NERV Agency">NERV<span>{{t().agent}}</span></a><nav [attr.aria-label]="t().workspace"><button (click)="view.set('home')" [class.active]="view()==='home'">◈ &nbsp; {{t().overview}}</button><button (click)="view.set('reminders')" [class.active]="view()==='reminders'">◷ &nbsp; {{t().reminders}}</button><button (click)="view.set('doctor')" [class.active]="view()==='doctor'">+ &nbsp; {{t().doctor}}</button></nav><div class="sidebar-foot"><i></i> Nodo · v0.1<br><small>{{t().foot}}</small></div></aside>
-<main><nerv-update-prompt [t]="t()" /><header><nerv-language-control /><span>{{t().workspace}}</span><button class="quiet refresh-btn" (click)="refresh()">{{t().refresh}}</button>@if(connected()&&pushSupported()){<button class="quiet push-toggle" [class.active]="pushSubscribed()" [attr.aria-pressed]="pushSubscribed()" [disabled]="pushPending()" (click)="togglePush()">{{pushSubscribed()?t().pushActive:t().pushInactive}}</button>}<a class="full-link" routerLink="/full">{{t().fullDashboard}} →</a></header><section class="intro"><p class="eyebrow">{{t().tagline}}</p><h1>{{t().world}}<br><em>{{t().together}}</em></h1><p>{{t().intro}}</p></section>
+<main><nerv-update-prompt [t]="t()" /><header><nerv-language-control />@defer (on immediate) {<nerv-base-switcher />}<span>{{t().workspace}}</span><button class="quiet refresh-btn" (click)="refresh()">{{t().refresh}}</button>@if(connected()&&pushSupported()){<button class="quiet push-toggle" [class.active]="pushSubscribed()" [attr.aria-pressed]="pushSubscribed()" [disabled]="pushPending()" (click)="togglePush()">{{pushSubscribed()?t().pushActive:t().pushInactive}}</button>}<a class="full-link" routerLink="/full">{{t().fullDashboard}} →</a></header><section class="intro"><p class="eyebrow">{{t().tagline}}</p><h1>{{t().world}}<br><em>{{t().together}}</em></h1><p>{{t().intro}}</p></section>
 @if(!connected()){<section class="connect panel"><h2>{{t().connectTitle}}</h2><p>{{t().connectHint}}</p><form (submit)="$event.preventDefault();signIn(token.value);token.value=''"><label>{{t().token}}<input #token name="signin" type="password" autocomplete="off" placeholder="XXXX-XXXX"></label><button type="submit">{{t().connect}}</button></form></section>}
 @if(error()){<p role="alert" class="error">{{error()}}</p>}
-@if(connected()){<nerv-surface-renderer [surface]="statusSurface()" [t]="t()" (checklistToggle)="onChecklistToggle($event)"></nerv-surface-renderer>
+@if(connected()){<h2 class="sr-only">{{t().surfaceStatus}}</h2>@defer (on immediate) {<bx-surface [surface]="statusSurface()" [labels]="surfaceLabels()" [rejectedText]="t().surfaceRejected" (rejected)="onSurfaceRejected($event)" (checklistToggle)="onChecklistToggle($event)"></bx-surface>}
 @if(view()!=='doctor'){<nerv-reminders [t]="t()" [language]="language()" [heading]="view()==='home'?t().horizon:t().reminders" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" /><nerv-inbox [t]="t()" [language]="language()" [reload]="reload()" [busy]="paging()" (failed)="error.set($event)" />}
 @if(view()==='doctor'){<nerv-doctor-view [t]="t()" [raw]="doctorRaw()"></nerv-doctor-view>}
 @if(modules.shown('fpvbuddy')){<nerv-battery-cards [cards]="batteries()" [t]="t()" [language]="language()" (addBattery)="onAddBattery($event)" />}
@@ -58,6 +60,13 @@ export class Nodo {
         props: { title: this.t().doctor, detail: this.t().doctorHint, status: this.runtimeState() },
       },
   );
+  /** The status card reads "Stato: ok" / "Status: ok" (owner 2026-11-27: a bare "ok" said nothing). */
+  surfaceLabels = computed<SurfaceLabels>(() => ({ status: { status: this.t().surfaceStatus } }));
+  /** Kept for the browser test: a rejected payload and the reason, newest last. */
+  onSurfaceRejected(reason: string) {
+    const w = window as unknown as { __nervSurfaceRejections?: { reason: string; raw: unknown }[] };
+    (w.__nervSurfaceRejections ??= []).push({ reason, raw: this.customSurface() });
+  }
   runtimeState = signal<'ok' | 'waiting' | 'error'>('waiting');
   private readonly lang = inject(Language);
   language = this.lang.lang;
@@ -146,16 +155,24 @@ export class Nodo {
       };
     };
     if (!res?.draft) return;
+    this.pttRequest = crypto.randomUUID();
     this.pttDraft.set(res.draft);
     // F-083-T08: a spoken cooking-session command runs hands-free, with no confirmation tap.
     if (heard && res.draft.confirmationRequired === false && !res.draft.refused) await this.confirmPttDraft(false);
   }
+  /** Names the draft's request: a second tap on Confirm is the same request, so it acts once. */
+  private pttRequest = '';
   async confirmPttDraft(tapped = true) {
     const d = this.pttDraft();
     if (!d || d.refused) return;
     const res = (await this.request('voice/confirm', {
       method: 'POST',
-      body: JSON.stringify({ transcript: d.transcript, confirmed: tapped, language: d.language }),
+      body: JSON.stringify({
+        transcript: d.transcript,
+        confirmed: tapped,
+        language: d.language,
+        requestId: this.pttRequest,
+      }),
     })) as { result?: { reply?: string; text?: string } };
     this.pttDraft.set(null);
     this.pttTranscript.set('');
@@ -226,13 +243,18 @@ export class Nodo {
     }[failure];
   }
   private listChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('nerv-lists') : null;
-  private applyChecklistToggle(listId: string, itemId: string, done: boolean) {
+  /** The shown surface when it is the checklist card of `listId`. */
+  private shownList(listId: string) {
     const cur = this.customSurface() as {
       version?: number;
       component?: string;
       props?: { listId?: string; name?: string; items?: { id: string; text: string; done: boolean }[] };
     } | null;
-    if (cur?.component === 'nerv-checklist-card' && cur.props?.listId === listId && Array.isArray(cur.props.items)) {
+    return cur?.component === 'nerv-checklist-card' && cur.props?.listId === listId ? cur : null;
+  }
+  private applyChecklistToggle(listId: string, itemId: string, done: boolean) {
+    const cur = this.shownList(listId);
+    if (cur?.props && Array.isArray(cur.props.items)) {
       this.customSurface.set({
         ...cur,
         props: {
@@ -271,7 +293,8 @@ export class Nodo {
       });
       if (r.ok) {
         const data = (await r.json()) as { surface?: unknown };
-        if (data.surface) this.customSurface.set(data.surface);
+        // B-477: a surface shown while the answer travelled stays; the answer only refreshes the list it ticked.
+        if (data.surface && this.shownList(ev.listId)) this.customSurface.set(data.surface);
       }
     } catch {
       // keep optimistic UI state when offline

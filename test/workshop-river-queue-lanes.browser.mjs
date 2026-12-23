@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${String(n).padStart(2, '0')}`;
@@ -20,7 +20,7 @@ const WORDS = {
     waiting: 'waiting',
     noJob: 'no job runs',
     count: '1 done, 3 skipped of 5',
-    carried: 'skipped in Q-01·1',
+    carried: 'carried from Q-01·1',
     card: 'skipped in Q-01·1: waits on a design',
     next: 'next',
     queues: '2 queues in parallel',
@@ -29,7 +29,7 @@ const WORDS = {
     waiting: 'in attesa',
     noJob: 'nessun job in corso',
     count: '1 fatti, 3 saltati di 5',
-    carried: 'saltato in Q-01·1',
+    carried: 'portato da Q-01·1',
     card: 'saltato in Q-01·1: waits on a design',
     next: 'il prossimo',
     queues: '2 code in parallelo',
@@ -75,8 +75,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until } = b;
         await fixture.open(b);
+        // F-238-T04: the older past shows once the reader scrolls up to it.
+        await fixture.openPast(b);
         const a = band('q1-b1');
         // The store's batches arrive after the first draw: wait for queue A's kept batch (T22 skipped, T05 carried).
+        await until(`/Q-01·2/.test(${a}?.textContent.replace(/\\s/g, ' ') ?? '')`, 10000);
+        await stackAll({ evaluate, until });
         await until(`/T22.*T05/.test(${a}?.textContent ?? '')`, 10000);
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ').trim()`);
         // The queue's own batch number, Waiting with its reason while no job runs.
@@ -92,7 +96,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await text(`${band('q2-b1')}.querySelector('.bx-bb-label')`), 'Q-02·2');
         assert.doesNotMatch(await text(`${band('q2-b1')}.querySelector('bx-badge')`), /Running|In corso/);
         // Folded, each tick draws its state; a skipped one is drawn skipped and the carried one says why.
-        await evaluate(`${river}.querySelector('[data-batch-id^="q1-"] .bx-bb-stack-toggle').click()`);
+        await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack-toggle').click()`);
         await until(`${a}.querySelectorAll('li[data-state="skipped"]').length === 3`, 10000);
         // A stacked band draws no note since 🧱 Bricks 0.37.0 (F-033-T30): folded, the note says why it waits.
         const note = await text(`${a}.querySelector('.bx-bb-note')`);
@@ -102,7 +106,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(note, /T05/);
         assert.match(await text(`${a}.querySelector('.bx-bb-meta')`), new RegExp(w.count));
         const carried = `[...${a}.querySelectorAll('.bx-bb-tick')].find((t) => t.getAttribute('aria-label').includes(', ${w.carried}'))`;
-        assert.ok(await evaluate(`!!${carried}`), 'a tick names where its step was skipped');
+        assert.ok(await evaluate(`!!${carried}`), 'a tick names the batch its step was carried from');
         // A tick's hover names its own step, or nothing: never another step's or a train's words.
         const hovers = await evaluate(
           `[...${a}.querySelectorAll('li')].map((li) => [li.querySelector('.bx-bb-tick')?.getAttribute('aria-label') ?? '', li.closest('[title]')?.getAttribute('title') ?? null])`,
@@ -152,6 +156,8 @@ test('an agent not ended keeps its batch Running between steps', { timeout: 1800
     await browser(async (b) => {
       const { evaluate, until } = b;
       await fixture.open(b);
+      await until(`/Q-01·2/.test(${a}?.textContent ?? '')`, 10000);
+      await stackAll({ evaluate, until });
       await until(`/T22.*T05/.test(${a}?.textContent ?? '')`, 10000);
       assert.equal(await evaluate(`${a}.querySelector('bx-badge').textContent.trim()`), 'Running');
       assert.doesNotMatch(await evaluate(`${a}.querySelector('.bx-bb-note')?.textContent ?? ''`), /no job runs/);

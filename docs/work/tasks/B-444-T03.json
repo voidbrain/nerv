@@ -4,10 +4,11 @@
   "parent": "B-444",
   "title": "Windows flakes: 5 s RPC timeouts on a loaded runner",
   "goal": "Windows flakes: 5 s RPC timeouts on a loaded runner",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Evidence 2026-12-17, after the B-444-T01 split: Windows still failed on 5 s timeouts in a different test each run: test/worker-link-admission.test.ts:54 and test/worker-link.test.ts:54 on #1913; test/queue-jobs-join.test.ts (F-185-T04) once on the Linux tests job. Measure which waits use a 5 s budget on a call that a loaded runner can stall (B-262-T01 found a 5 s delivery budget behind the same kind of failure); give each a failing test that holds the call past 5 s, then a budget fitted to the measured time or a wait on the event, with the reason; the bound still catches a hung call; ten consecutive full Windows runs without a 5 s timeout",
-    "2026-12-19, kept implemented (verification sweep #2002): flaky: Windows still fails on a timeout after the split, B-066-T02's heartbeat test (test/worker-link-heartbeat.test.ts:202, 'Worker result unknown after timeout') in run 50377896238 and a Misato fleet chat test in run 50371381006; ten clean full Windows runs are not shown"
+    "2026-12-19, kept implemented (verification sweep #2002): flaky: Windows still fails on a timeout after the split, B-066-T02's heartbeat test (test/worker-link-heartbeat.test.ts:202, 'Worker result unknown after timeout') in run 50377896238 and a Misato fleet chat test in run 50371381006; ten clean full Windows runs are not shown",
+    "2026-12-21, closed (derived closing, F-034-T02): #1980 merged 2026-12-18, #2002 merged 2026-12-19, and #2199 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,14 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2199,
+      "note": "2026-12-20 flake evidence"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

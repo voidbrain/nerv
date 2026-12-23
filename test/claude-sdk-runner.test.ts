@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it, mock } from 'node:test';
 import {
@@ -9,7 +12,7 @@ import {
   type SdkQuery,
 } from '../src/claude-sdk-runner.ts';
 import { validateApiCredit } from '../src/config.ts';
-import { JOB_RULES } from '../src/job-commands.ts';
+import { JOB_RULES, jobSystemRules } from '../src/job-commands.ts';
 
 /** An invented key: never a real one, never sent anywhere (the SDK below is a fake). */
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
@@ -162,6 +165,22 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('mcp__nerv-queue__queue_progress'))?.behavior, 'allow');
     assert.equal((await ask('mcp__nerv-queue__queue_report'))?.behavior, 'allow');
     assert.equal((await ask('mcp__other__anything'))?.behavior, 'deny');
+  });
+
+  it("B-523-T01: the SDK's system prompt appends jobSystemRules for the worktree (no setting source loads AGENTS.md)", async () => {
+    const wt = mkdtempSync(join(tmpdir(), 'nerv-b523-sdk-'));
+    try {
+      writeFileSync(join(wt, 'AGENTS.md'), 'planted\n');
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup();
+      await createClaudeSdkRunner({ ...deps, query: sdk.query })(wt, 'p', new AbortController().signal);
+      const { options } = sdk.calls[0]!;
+      assert.deepEqual(options.settingSources, []);
+      assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: jobSystemRules(wt) });
+      assert.doesNotMatch(jobSystemRules(wt), /planted/, 'outside a running job no folder AGENTS.md is read');
+    } finally {
+      rmSync(wt, { recursive: true, force: true });
+    }
   });
 
   it('B-437-T01: a job outside a queue gets no MCP server', async () => {
@@ -356,6 +375,33 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
   });
 
+  it('B-408: a job that ends with a result after a reply was cut keeps the reservation, the short count beside it', async () => {
+    const { deps, spend } = setup({ cost: 0.3 });
+    const credit = deps.credit;
+    const grant = credit.grant;
+    // The proxy marked a reply cut mid-stream (a dropped connection the SDK retried): its count holds the input only.
+    credit.grant = async (budgetUsd: number) => ({
+      ...(await grant(budgetUsd)),
+      usage: () => ({ tokens: 1160, costUsd: 0.3, cut: true }),
+    });
+    const db = (spend as unknown as { db: DatabaseSync }).db;
+    const out = await createClaudeSdkRunner({ ...deps, query: fakeSdk(() => success(0.3)).query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testPassed, true);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
+    assert.deepEqual(
+      { ...db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').get() },
+      {
+        usd: 1,
+        counted_usd: 0.3,
+        settled: 0,
+      },
+    );
+  });
+
   it('B-387: a timed-out job settles its reservation to its real usage, zero when none is known', async () => {
     const { deps, spend } = setup({ cost: 0 });
     const query: SdkQuery = ({ options }) =>
@@ -547,7 +593,29 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(out.testPassed, false);
     assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$1\.00 \(spent \$1\.02\)/);
     assert.equal(out.costUsd, 1.02);
+    // B-582: the queue reads the limit from this, never from the words.
+    assert.equal(out.reachedLimit, true);
     assert.equal(spend.spentOn('2026-12-13'), 1.02);
+  });
+
+  // Review of #2511: the rest of the day's credit says nothing about the job, so its step is not left out for it.
+  it('a job stopped by what was left of the day did not reach its own limit', async () => {
+    const sdk = fakeSdk(() => ({
+      subtype: 'error_max_budget_usd',
+      is_error: true,
+      errors: [],
+      total_cost_usd: 0.05,
+      session_id: 's1',
+      modelUsage: {},
+    }));
+    const { deps } = setup({ spent: 4.95, cost: 0.05 });
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$0\.05/);
+    assert.equal(out.reachedLimit, undefined);
   });
 
   it('with no key set it starts nothing and names the command that sets it', async () => {
@@ -861,5 +929,44 @@ describe('F-213-T02: a coding job on claude-sdk, end to end with a fake SDK', ()
       db.close();
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('F-213-T06: a total dollar cap per queue', () => {
+  it("refuses a new step once the queue's runs together reach its cap, naming the cap and the spend", async () => {
+    const sdk = fakeSdk(() => success(0.6));
+    const { deps, spend } = setup({ caps: { jobUsd: 1, dayUsd: 50 }, cost: 0.6 });
+    const run = createClaudeSdkRunner({ ...deps, queue: { id: 1, capUsd: 1.2 }, query: sdk.query });
+    const first = await run('/tmp/wt', 'one', new AbortController().signal);
+    assert.equal(first.costUsd, 0.6);
+    assert.equal(spend.queueUsed(1), 0.6);
+    // Another queue's spend does not count against this one.
+    spend.settle(spend.reserve('2026-12-13', 5, undefined, 2), 5);
+    assert.equal(spend.queueUsed(1), 0.6);
+    // The second step starts with only what is left of the cap, not the whole job cap.
+    await run('/tmp/wt', 'two', new AbortController().signal);
+    assert.equal(sdk.calls[1]!.options.maxBudgetUsd, 0.6);
+    assert.equal(spend.queueUsed(1), 1.2);
+    const third = await run('/tmp/wt', 'three', new AbortController().signal);
+    assert.equal(third.notStarted, true);
+    assert.match(third.testSummary, /Q-01 reached its cap of \$1\.20 \(\$1\.20 used\)/);
+    assert.equal(sdk.calls.length, 2, 'no third SDK call');
+  });
+});
+
+describe('F-213-T06 review: the cap counts only the current run of a queue', () => {
+  it('a second run on the same queue number starts at $0, not at the earlier run’s spend', async () => {
+    const sdk = fakeSdk(() => success(0.6));
+    const { deps, spend } = setup({ caps: { jobUsd: 1, dayUsd: 50 }, cost: 0.6 });
+    // The earlier Q-01 run spent its whole cap.
+    spend.settle(spend.reserve('2026-12-13', 1.2, undefined, 1), 1.2);
+    await new Promise((done) => setTimeout(done, 5));
+    const since = new Date().toISOString();
+    assert.equal(spend.queueUsed(1, since), 0);
+    const run = createClaudeSdkRunner({ ...deps, queue: { id: 1, capUsd: 1.2, since }, query: sdk.query });
+    const first = await run('/tmp/wt', 'one', new AbortController().signal);
+    assert.equal(first.notStarted, undefined, first.testSummary);
+    assert.equal(sdk.calls[0]!.options.maxBudgetUsd, 1, 'the whole job cap: the new run has spent nothing');
+    assert.equal(spend.queueUsed(1, since), 0.6);
   });
 });

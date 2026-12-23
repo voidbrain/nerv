@@ -6,7 +6,15 @@ import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KajiLink, MAX_PART_TRANSFER_BODY, type RegistryPort } from '../src/kaji-link.ts';
+import {
+  featureHeard,
+  KAJI_FEATURES,
+  KajiLink,
+  MAX_PART_TRANSFER_BODY,
+  ONLINE_MS,
+  PRINT_LABELS_FEATURE,
+  type RegistryPort,
+} from '../src/kaji-link.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { execute } from '../src/executors.ts';
 import { MAX_PART_FILE_BYTES, type PrintPartReply } from '../src/print-job.ts';
@@ -85,6 +93,8 @@ async function bases(
     profiles?: typeof PROFILES;
     exec?: SlicerExecAsyncFn;
     lanPrinter?: boolean;
+    /** B-497-T01: NERV-02 said print-labels-v1 in its heartbeat (true unless a test says otherwise). */
+    peerLabels?: boolean;
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-print-transfer-')),
@@ -183,7 +193,7 @@ async function bases(
       const pending = execute(store, 'fleet.print', { phrase }) as PrintPartReply;
       assert.equal(pending.sliced, false, 'the Mac does not slice');
       assert.ok(pending.remote, `a remote slice is pending: ${pending.reply}`);
-      return completeRemotePrint(mac, pending.remote, send);
+      return completeRemotePrint(mac, pending.remote, send, undefined, options.peerLabels ?? true);
     },
     done: async () => {
       await la.stop();
@@ -249,7 +259,14 @@ test('F-087-T08: a slicing base with a LAN printer says so, and the reply propos
       assert.equal(reply.sliced, true, reply.reply);
       assert.equal(reply.handoffBase, 'NERV-02');
       if (lanPrinter) {
-        assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+        // B-497-T01: the part on the file and the drone, for Casper and the owner's card.
+        assert.deepEqual(reply.lanPrint, {
+          gcode3mfPath: reply.handoff!.gcode3mfPath,
+          material: 'TPU',
+          parts: 'motor foot x1',
+          drone: 'Wisp (Kite 5.1)',
+          sha256: reply.request!.part.sha256,
+        });
         assert.match(reply.reply, /kaji\.run on NERV-02 with tool printer\.start/);
       } else {
         assert.equal(reply.lanPrint, undefined);
@@ -704,7 +721,8 @@ test('F-121-T06: a plate of two parts, two copies each, goes to the slicing base
         profileName: 'Test TPU 0.4',
         prints: 1,
       },
-      material: 'TPU, black',
+      material: 'TPU',
+      colour: 'black',
       externalSpool: true,
     };
     const reply = await completeRemotePrint(home, { base: 'NERV-02', prepared }, send, [L, R]);
@@ -799,4 +817,36 @@ test('F-121-T06: a plate message with a mismatched or malformed second part is r
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+// B-497-T01 review: a slicing base that has not said print-labels-v1 runs an older printer.start, which refuses any
+// argument but gcode3mfPath and material; its lanPrint carries only those two.
+test('B-497-T01: the printer.start labels go only to a slicing base that says print-labels-v1', async () => {
+  for (const peerLabels of [true, false]) {
+    const b = await bases({ lanPrinter: true, peerLabels });
+    try {
+      await b.la.start(60_000);
+      await b.lb.start(60_000);
+      const reply = await b.print('stampa i piedini di Wisp');
+      assert.equal(reply.sliced, true, reply.reply);
+      assert.deepEqual(
+        Object.keys(reply.lanPrint!).sort(),
+        peerLabels ? ['drone', 'gcode3mfPath', 'material', 'parts', 'sha256'] : ['gcode3mfPath', 'material'],
+      );
+    } finally {
+      await b.done();
+    }
+  }
+});
+
+test('B-497-T01: this base says print-labels-v1; a peer has it only from a heartbeat within the online window', () => {
+  assert.ok(KAJI_FEATURES.includes(PRINT_LABELS_FEATURE));
+  const now = Date.now();
+  assert.equal(featureHeard(undefined, PRINT_LABELS_FEATURE, now), false);
+  assert.equal(featureHeard({ features: ['peer-approval-v1'], at: now }, PRINT_LABELS_FEATURE, now), false);
+  assert.equal(featureHeard({ features: [PRINT_LABELS_FEATURE], at: now - 1000 }, PRINT_LABELS_FEATURE, now), true);
+  assert.equal(
+    featureHeard({ features: [PRINT_LABELS_FEATURE], at: now - ONLINE_MS }, PRINT_LABELS_FEATURE, now),
+    false,
+  );
 });

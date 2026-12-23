@@ -4,13 +4,14 @@
   "parent": "F-181",
   "title": "Workshop on a phone: the side sections fold while the river is open",
   "goal": "Workshop on a phone: the side sections fold while the river is open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found by F-181-T12 in the 390 px screenshot (docs/design/river-v2.md): the Workshop's side sections (Now, Done, Areas, Arrange, Agent runway) come before the river, about one screen of scrolling; on a phone they fold while the river is open, and the fold button opens them",
     "No horizontal scroll at 390 px; Italian and English; axe; a browser test committed failing first",
     "2026-12-11: kept unchanged by the second design pass F-181-T20",
     "2026-12-12 (Queue A batch 38), implemented: web/src/live-index-card.ts folds the side column by itself while the river shows on a phone (640 px or less, the Workshop's phone breakpoint, followed live), as the Timeline does (F-170-T09); the toggle opens it for that visit, the saved choice untouched. test/workshop-river-phone-side.browser.mjs (committed failing first) at 390 px, Italian and English: folded on the river, the river on the first screen, no horizontal scroll, axe on the whole card, the toggle opens it. Its axe pass found two unnamed search landmarks (the Workshop search and the river's Find form): the river's form is now named \"Find a step\" / \"Trova un passo\". Not checked here: the owner's look on a real phone.",
-    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-21, closed (closing sweep 2026-12-21 #2343): every line has evidence: test/workshop-river-phone-side.browser.mjs (390 px, en and it: side column folded on the River, the River on the first screen, no horizontal scroll, axe on the whole card, the toggle opens it) passed in every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence. At 390 × 667 (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-390.png beside docs/design/river-v2/mock2-390.png) no side section shows before the River. What the 390 px first screen still lacks (the app and Workshop heads take it) is F-181-T56; a look on a real phone is part of F-181-T59"
   ],
   "dependsOn": [
     "F-181-T20"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep 2026-12-21 #2343): evidence in its last acceptance line.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +49,10 @@
     {
       "pr": 1539,
       "note": "Queue A batch 38"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: closed"
     }
   ]
 }

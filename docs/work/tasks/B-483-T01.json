@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-483-T01",
+  "parent": "B-483",
+  "title": "A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words",
+  "goal": "A print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print with the owner's words",
+  "status": "closed",
+  "acceptance": [
+    "A chat print request that parses as a print phrase reaches fleet.print and the Blue hand-off card even when the planner proposes the raw FPVBuddy or Blueprints reads; no outside read takes arguments from a tool result in a tainted sortie; failing test first with the 2026-12-20 shape.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance met; #2171 merged on green CI (run 50622454083); its status was still ready though #2171 merged 2026-12-20; Test: test/misato.test.ts B-483 (failing first) and test/blueprint-print.test.ts printRequestRoute."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2171 merged on green CI (run 50622454083). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2171,
+      "note": "failing test first, then fix: print request routed to fleet.print (draft)"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

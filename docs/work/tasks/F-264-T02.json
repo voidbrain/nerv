@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-264-T02",
+  "parent": "F-264",
+  "title": "On a push, main runs what the merged change touches",
+  "goal": "A PR that landed on a partial run is tested on main too",
+  "status": "planned",
+  "acceptance": [
+    "Today a push to main selects nothing while the last full run is recent: the planner compares HEAD with the same origin/main and finds no changed file. The last seven finished main runs on 2026-12-22 skipped tests, browser and full-suite. A PR landed on its own partial run therefore gets no tests on main; trains run in full",
+    "On a push the planner compares with the push's previous commit and selects the groups the merged change touches; a records-only merge starts no suite, and a tree that already passed in full still selects nothing. Failing test first, in test/main-reuse.test.mjs. The change to tools/verification.mjs is the Harness's; NERV takes it with its release",
+    "Note: a reused tree still starts one Windows runner that only prints its scope; leave it out if the required check stays required"
+  ],
+  "dependsOn": [
+    "F-264-T01",
+    "project-harness:B-221-T01"
+  ],
+  "resources": [
+    "tools/verification.mjs",
+    "test/main-reuse.test.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2452,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

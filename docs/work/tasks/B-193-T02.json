@@ -2,11 +2,12 @@
   "version": 1,
   "id": "B-193-T02",
   "parent": "B-193",
-  "title": "Owner: a failed approved action says why on its card",
+  "title": "Agent: a failed approved action says why on its card",
   "goal": "The reason is on the card, not only in the sortie events",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after `nerv update` installs #934: the next time an approved action fails (a reorder or a coding job), look at its card. Expected: it says it failed, why in plain words, and what to do next; no backlog IDs. Reply ok with the card text, or what it shows instead"
+    "On NERV-01, read-only: the agent reads the newest approved action that failed after `nerv update` installed #934 (a reorder or a coding job) through the API the dashboard renders its card from; expected: the card says it failed, why in plain words and what to do next, with no backlog IDs; the card text (no message content) and its sortie id go in B-193 Verification",
+    "2026-12-21 (owner-step triage): relabelled: reading a failed approved action's card is agent work; no owner action is needed."
   ],
   "dependsOn": [
     "B-193-T01"
@@ -19,25 +20,29 @@
   ],
   "privacy": "Neutral invented data only; no tokens or personal data in Git.",
   "validation": [
-    "Owner check, recorded in B-193 Verification"
+    "Recorded in B-193 Verification"
   ],
   "escalation": [
-    "The owner decides; the agent records the result"
+    "A card that reads wrong goes back to B-193-T01"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25,
+    "ownerHours": 0
   },
-  "category": "owner-check",
-  "ownerLink": "docs/work/records/B-193.md",
+  "category": "evaluation",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

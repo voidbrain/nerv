@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "F-159-T08",
+  "parent": "F-159",
+  "title": "Owner: allow Blueprints' bom_check on NERV-01 and ask what the AOS 5 v5.1 still lacks",
+  "goal": "Misato answers what a build still lacks",
+  "status": "ready",
+  "acceptance": [
+    "`nerv tools grant blueprints/bom_check` on NERV-01 says it is granted as a read (Pattern Green), EVA-00. Checked in the code (src/cli-commands.ts), not run.",
+    "In a new conversation \"Cosa manca ancora per completare l'AOS 5 v5.1?\" is answered with no card: each missing part with needed and owned counts, or nothing missing; what is missing also reaches the inbox once (F-159-T07).",
+    "Assumed, not checked: the server is registered on NERV-01 as `blueprints` with FPVBuddy's address. The page says what to send back when it is not.",
+    "2026-12-23 (owner-step check): F-159-T10 is done in the same sitting, right after this one"
+  ],
+  "dependsOn": [
+    "F-159-T06",
+    "F-159-T07"
+  ],
+  "resources": [
+    "docs/acceptance/f159-t08-blueprints-bom-check.md",
+    "docs/work/records/F-159.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
+  "validation": [
+    "Owner observation, recorded in the record"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-22: about 0.1 h, one command and one question; hours are kept in quarters. Not a measurement. 2026-12-23: covers the joined checks. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "ownerLink": "docs/acceptance/owner-sessions-2026-12-23.md#read-tools"
+}

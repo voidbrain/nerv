@@ -87,6 +87,12 @@
     {
       "id": "maintenance",
       "title": "Maintenance: harness reconciles and periodic upkeep"
+    },
+    {
+      "id": "later-checks",
+      "title": "Later checks: measures dated after their work",
+      "scope": "Steps whose acceptance is a measure taken after the work (BACKLOG-RULES, step fields: notBefore); they never hold a work area open",
+      "acceptance": "The measure is recorded; a failed one opens a B- record that reopens the work"
     }
   ]
 }

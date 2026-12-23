@@ -15,6 +15,7 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const CLOCK = pinClock();
@@ -57,10 +58,16 @@ for (const [language, words] of /** @type {const} */ ([
         nodes: [
           ...Array.from({ length: 6 }, (_, i) => alpha(i + 1)),
           ...Array.from({ length: 6 }, (_, i) => beta(i + 1)),
-          // An alpha step waits on a beta step: a dependency line across the two projects.
-          alpha(7, { state: 'locked', dependsOn: ['beta:F-010-T01'] }),
+          // Alpha steps wait on a beta step: a dependency line across the two projects.
+          // More than one batch holds, so the other queue has some: the order of a queue says its own (🧱 Bricks
+          // B-106-T01), and only a batch of another queue has the line.
+          ...Array.from({ length: 24 }, (_, i) => alpha(i + 7, { state: 'locked', dependsOn: ['beta:F-010-T01'] })),
         ],
-        edges: [{ from: 'beta:F-010-T01', to: 'alpha:F-001-T07', kind: 'dependency' }],
+        edges: Array.from({ length: 24 }, (_, i) => ({
+          from: 'beta:F-010-T01',
+          to: `alpha:F-001-T${String(i + 7).padStart(2, '0')}`,
+          kind: 'dependency',
+        })),
         repos: [
           { id: 'alpha', emoji: '🪴', label: 'Alpha' },
           { id: 'beta', emoji: '🔔', label: 'Beta' },
@@ -85,7 +92,7 @@ for (const [language, words] of /** @type {const} */ ([
       );
       assert.equal(r.status, 0, r.stderr);
       const store = new Store(databasePath(home), undefined, { home });
-      store.forecastSettings().save({ queues: 1, hoursPerDay: 4 });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
       Object.assign(store, {
         liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         // No open PR wait: the real one asks gh about the invented repos, which only slows the kept batch's answer.
@@ -121,14 +128,16 @@ for (const [language, words] of /** @type {const} */ ([
           // Every band's steps and every line, with the River's whole text and names.
           const state = `({ bands: [...${river}.querySelectorAll('bx-batch-band')].map((b) => b.textContent.replace(/\\s+/g, ' ')).join(' | '), needs: [...${river}.querySelectorAll('.bx-wg-line')].filter((g) => g.dataset.edgeKind === 'needs').length })`;
           const shown = async () => ({ ...(await evaluate(state)), beta: await evaluate(said('beta')) });
-          // bx-river draws its lines once it has measured itself.
+          // F-238-T08: every line with the switch on; bx-river draws them once it has measured itself.
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(`${state}.needs > 0`, 10000);
           // The kept batch comes from its own request: the River draws the order's batch until it answers.
           await until(`${state}.bands.includes('0/4')`, 10000);
+          await stackAll({ evaluate, until });
           const on = await shown();
-          assert.match(on.bands, /Beta:F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
-          assert.match(on.bands, /Beta:F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
-          assert.ok(on.needs > 0, 'Garden step 7 waits on Beta: a dependency line');
+          assert.match(on.bands, /🔔 F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
+          assert.match(on.bands, /🔔 F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
+          assert.ok(on.needs > 0, 'Garden steps wait on Beta: a dependency line');
           // Beta off in the chip: none of its steps, in a kept or a planned batch, nor its line.
           await evaluate(`${chipButton}.click()`);
           await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);
@@ -139,7 +148,7 @@ for (const [language, words] of /** @type {const} */ ([
           const off = await shown();
           assert.deepEqual(off.beta, [], 'nothing of Beta on the River');
           assert.equal(off.needs, 0, 'no dependency line to a Beta step');
-          assert.match(off.bands, /Alpha:F-001-T01 Garden step 1/, 'Alpha stays');
+          assert.match(off.bands, /🪴 F-001-T01 Garden step 1/, 'Alpha stays');
           assert.match(off.bands, /0\/2/, "the kept batch counts Alpha's two steps");
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with Beta off');

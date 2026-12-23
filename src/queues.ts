@@ -2,7 +2,7 @@
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
 import { queueName } from './queue-runs.ts';
-import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
@@ -28,28 +28,60 @@ export interface QueueWait {
 /** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
 export const OPEN_PR_LIMIT = 10;
 
-/** A repository's open PR count, or why it cannot be read. */
-export type OpenPrCount = { open: number } | { open: null; why: string };
+/** F-185-T41: a queue takes no new step in a repository with this many open drafts or more. */
+export const DRAFT_PR_CAP = 10;
 
-/** F-185-T11: the queue waits for merging to catch up (`open` above `limit`), or for a count it cannot read. */
+/** A repository's open PR count: `open` counts the ready PRs, `drafts` the drafts (none when absent); or why it cannot be read. */
+export type OpenPrCount = { open: number; drafts?: number } | { open: null; why: string };
+
+/**
+ * F-185-T11: the queue waits for merging to catch up (`open` ready PRs above `limit`), for a count it cannot read, or
+ * (F-185-T41) for the draft cap (`drafts` at `draftCap` or more).
+ */
 export interface PrWait {
   repo: string;
   open: number | null;
   limit: number;
   why?: string;
+  drafts?: number;
+  draftCap?: number;
 }
 
 /** The wait the count asks for, or null when the queue may take the step. */
 export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT): PrWait | null {
   if (count.open === null) return { repo, open: null, limit, why: count.why };
-  return count.open > limit ? { repo, open: count.open, limit } : null;
+  if (count.open > limit) return { repo, open: count.open, limit };
+  const drafts = count.drafts ?? 0;
+  return drafts >= DRAFT_PR_CAP ? { repo, open: count.open, limit, drafts, draftCap: DRAFT_PR_CAP } : null;
 }
 
 /** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
-export function prWaitText(w: PrWait, name: string, words: { rvPrWait: string; rvPrWaitUnknown: string }): string {
-  return w.open === null
-    ? words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '')
-    : words.rvPrWait.replace('{repo}', name).replace('{n}', String(w.open)).replace('{limit}', String(w.limit));
+export function prWaitText(
+  w: PrWait,
+  name: string,
+  words: { rvPrWait: string; rvPrWaitUnknown: string; rvPrWaitDrafts: string },
+): string {
+  if (w.open === null) return words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '');
+  const [text, n, limit] =
+    w.draftCap !== undefined ? [words.rvPrWaitDrafts, w.drafts ?? 0, w.draftCap] : [words.rvPrWait, w.open, w.limit];
+  return text.replace('{repo}', name).replace('{n}', String(n)).replace('{limit}', String(limit));
+}
+
+/**
+ * B-516-T01: why the queue will not start an open batch step although it is its turn: it already has an open PR from an
+ * earlier job (the queue waits on that PR or its fix), another agent holds its task claim, or its record is no longer
+ * ready for the queue. The step stays open in the batch; the queue takes the next startable step, or waits with this
+ * reason on the River when none can run.
+ */
+export interface QueueSkip {
+  step: string;
+  kind: 'pr' | 'claim' | 'not-ready' | 'card';
+  /** The open PR's number (kind 'pr'). */
+  pr?: number;
+  /** The claim's owner (kind 'claim'), when known. */
+  by?: string;
+  /** B-516-T03: the finished job's Open PR card (kind 'card'). */
+  card?: { approval: string; job: string };
 }
 
 export interface NextInQueue {
@@ -60,6 +92,8 @@ export interface NextInQueue {
   done: boolean;
   /** F-185-T11: the step's repository has too many open PRs, or their count cannot be read: the queue takes nothing. */
   prWait?: PrWait;
+  /** B-516-T01: the batch steps it did not start although it was their turn, each with why. */
+  skipped: QueueSkip[];
 }
 
 /** B-294: a merged (Implemented) step, or one with 0 h left, waits for verification: it is never work to run. */
@@ -82,6 +116,15 @@ export function openPrerequisites(n: WorkGraphNode, byId: ReadonlyMap<string, Wo
 /** B-435: the first prerequisite the step still waits on (openPrerequisites), or undefined when none. */
 export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string | undefined {
   return openPrerequisites(n, byId)[0];
+}
+
+/** F-185-T18: the first open prerequisite of the step that is parked, or undefined: the views say "waits on X, parked". */
+export function parkedPrerequisite(
+  n: WorkGraphNode,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  parked: ReadonlySet<string>,
+): string | undefined {
+  return openPrerequisites(n, byId).find((d) => parked.has(d));
 }
 
 /**
@@ -112,19 +155,47 @@ export interface ShippedWork {
   repo: string;
   ref: string;
   text: string;
+  /** B-516-T06: an open PR whose file list GitHub cut: the last path in it. */
+  readTo?: string;
 }
+
+const COMMIT_TYPES = new Set('build chore ci docs feat fix perf records refactor revert style test'.split(' '));
 
 /**
  * B-445-T02: for each step of `steps` (repo:ID), the first of `sources` (newest first) of its repository whose text
  * names its ID, alone or inside a broader change ("B-441-T03, B-441-T04 and ..."). The ID is a whole token: B-001-T05
- * is not named by B-001-T050.
+ * is not named by B-001-T050. B-516-T01: nor is it by another repository's step ("beta:B-001-T05"); a commit type
+ * ("fix:B-001-T05") is no repository, and "harness:" is project-harness.
  */
 export function shippedSteps(steps: readonly string[], sources: readonly ShippedWork[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const step of steps) {
     const [repo, id] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
-    const named = new RegExp(`(?<![A-Za-z0-9-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`);
-    const source = sources.find((s) => s.repo === repo && named.test(s.text));
+    const named = new RegExp(
+      `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`,
+      'g',
+    );
+    const here = (prefix = repo) => {
+      const p = prefix.toLowerCase();
+      const own = repo.toLowerCase();
+      return p === own || own.endsWith(`-${p}`) || COMMIT_TYPES.has(p);
+    };
+    // B-516-T03: a title may shorten the later IDs of one record ("B-516-T01, T02 and T03"): each names its step.
+    const parts = /^(.+-T)(\d+)$/.exec(id);
+    const shortened = parts
+      ? new RegExp(
+          `(?<![A-Za-z0-9-])(?:([A-Za-z0-9-]+):)?${parts[1]!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\d+((?:\\s*(?:,\\s*(?:and|&)?|/|&|\\+|and)\\s*T\\d+)+)(?![A-Za-z0-9])`,
+          'g',
+        )
+      : null;
+    const namesShortened = (text: string) =>
+      !!shortened &&
+      [...text.matchAll(shortened)].some(
+        (m) => here(m[1]) && [...m[2]!.matchAll(/T(\d+)/g)].some((t) => t[1] === parts![2]),
+      );
+    const source = sources.find(
+      (s) => s.repo === repo && ([...s.text.matchAll(named)].some((m) => here(m[1])) || namesShortened(s.text)),
+    );
     if (source) found.set(step, source.ref);
   }
   return found;
@@ -154,7 +225,7 @@ export function skipMarkHolds(
   return skipMark(n, look) === mark;
 }
 
-const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
+export const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
 /**
@@ -219,19 +290,28 @@ export function freezeBatch(
 /**
  * F-185-T26: the steps the owner named for a queue, in their order, resolved against the work graph: a bare ID names
  * the one step of that ID in any repository. One an agent cannot start now is skipped with its reason in words, never
- * run out of order; one already frozen in an earlier batch of this queue (`earlier`) is left out without a word.
+ * run out of order; one already frozen in an earlier batch of this queue (`earlier`) is left out without a word,
+ * unless this queue already did it (`doneHere`, each with its words): B-445-T09: that is refused with them.
  */
 export function namedSteps(
   named: readonly string[],
   nodes: readonly WorkGraphNode[],
-  { taken, earlier }: { taken: ReadonlySet<string>; earlier: ReadonlySet<string> },
+  {
+    taken,
+    earlier,
+    doneHere = new Map(),
+  }: {
+    taken: ReadonlySet<string>;
+    earlier: ReadonlySet<string>;
+    doneHere?: ReadonlyMap<string, string>;
+  },
 ): { steps: string[]; skipped: string[] } {
   const steps: string[] = [];
   const skipped: string[] = [];
   for (const name of named) {
     const found = nodes.filter((n) => n.kind === 'step' && (n.id === name || n.id.endsWith(`:${name}`)));
     const n = found.length === 1 ? found[0]! : null;
-    if (n && (earlier.has(n.id) || steps.includes(n.id))) continue;
+    if (n && ((earlier.has(n.id) && !doneHere.has(n.id)) || steps.includes(n.id))) continue;
     const why =
       found.length > 1
         ? 'more than one repository has it, name it repo:ID'
@@ -241,11 +321,13 @@ export function namedSteps(
             ? 'done'
             : awaitsVerification(n)
               ? 'implemented, awaiting verification'
-              : taken.has(n.id)
-                ? 'taken by another queue or a night draft'
-                : !agentCanStart(n)
-                  ? 'not ready (a dependency is open, it is parked or it needs the owner)'
-                  : null;
+              : doneHere.has(n.id)
+                ? doneHere.get(n.id)!
+                : taken.has(n.id)
+                  ? 'taken by another queue or a night draft'
+                  : !agentCanStart(n)
+                    ? 'not ready (a dependency is open, it is parked or it needs the owner)'
+                    : null;
     if (why) skipped.push(`${n?.id ?? name} skipped: ${why}`);
     else steps.push(n!.id);
   }
@@ -313,6 +395,9 @@ export function nextInQueue(
     parked = new Set(),
     openPrs,
     prLimit = OPEN_PR_LIMIT,
+    verify = new Set(),
+    now = new Date(),
+    cards = new Map(),
   }: {
     batches: ReadonlyMap<number, readonly string[]>;
     running: ReadonlyMap<string, RunningJob>;
@@ -320,6 +405,12 @@ export function nextInQueue(
     /** F-185-T11: each repository's open PR count; a repository missing here has a count that cannot be read. */
     openPrs?: ReadonlyMap<string, OpenPrCount>;
     prLimit?: number;
+    /** F-252-T01: the batch's verify-and-close steps: one awaiting verification starts, past prerequisites that await it too. */
+    verify?: ReadonlySet<string>;
+    /** B-516-T01: for the claim's lease (live-index liveClaim). */
+    now?: Date;
+    /** B-516-T03: the steps whose finished job waits on its Open PR card (step-taken waitingJobCards). */
+    cards?: ReadonlyMap<string, { approval: string; job: string }>;
   },
 ): NextInQueue {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -327,11 +418,14 @@ export function nextInQueue(
   const queueOf = (id: string) => [...batches].find(([, steps]) => steps.includes(id))?.[0];
   const batch = batches.get(queue) ?? [];
   const waiting: QueueWait[] = [];
+  const skipped: QueueSkip[] = [];
   const open = batch.filter((id) => !isDone(id) && !parked.has(id));
   for (const id of open) {
     const n = byId.get(id);
-    if (!n || awaitsVerification(n)) continue;
-    const blocker = n.dependsOn.find((d) => !isDone(d));
+    if (!n) continue;
+    const checks = verify.has(id) && awaitsVerification(n);
+    if (awaitsVerification(n) && !checks) continue;
+    const blocker = n.dependsOn.find((d) => !isDone(d) && !(checks && byId.has(d) && awaitsVerification(byId.get(d)!)));
     if (blocker) {
       const b = byId.get(blocker);
       const other = parked.has(blocker)
@@ -342,11 +436,36 @@ export function nextInQueue(
     }
     const busy = running.get(n.repo);
     if (busy && busy.step !== id && !(busy.docsOnly && n.category === 'docs')) continue;
+    const card = cards.get(id);
+    if (card) {
+      skipped.push({ step: id, kind: 'card', card });
+      continue;
+    }
+    // B-516-T01: a step frozen into the batch may since have gained an open PR (an earlier job ended open and NERV
+    // opened its PR), a task claim from another agent, or lost its readiness. Starting a job on it would repeat work
+    // (Q3 ran bricks:B-078-T01 twice) or step on a claim (queue 2 ran project-harness:F-155-T02 under a Claude claim),
+    // so the queue does not start it; it takes the next startable step, and waits with the reason when none can. A
+    // verify-and-close start (checks) is exempt: it runs an implemented step on its merged PR by design.
+    if (!checks) {
+      if (!agentCanStart(n)) {
+        skipped.push({ step: id, kind: 'not-ready' });
+        continue;
+      }
+      const openPr = (n.prs ?? []).find((p) => p.state === 'open');
+      if (openPr) {
+        skipped.push({ step: id, kind: 'pr', pr: openPr.number });
+        continue;
+      }
+      if (liveClaim(n.claim, now)) {
+        skipped.push({ step: id, kind: 'claim', ...(n.claim?.owner ? { by: n.claim.owner } : {}) });
+        continue;
+      }
+    }
     const wait = openPrs && prWait(n.repo, openPrs.get(n.repo) ?? { open: null, why: 'not counted' }, prLimit);
-    if (wait) return { step: null, waiting, done: false, prWait: wait };
-    return { step: id, waiting, done: false };
+    if (wait) return { step: null, waiting, done: false, prWait: wait, skipped };
+    return { step: id, waiting, done: false, skipped };
   }
-  return { step: null, waiting, done: open.length === 0 };
+  return { step: null, waiting, done: open.length === 0, skipped };
 }
 
 /** F-164-T63: why Generate queue N took a step, or skipped one in its way. */

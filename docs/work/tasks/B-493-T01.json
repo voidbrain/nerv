@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-493-T01",
+  "parent": "B-493",
+  "title": "Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job",
+  "goal": "Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job",
+  "status": "planned",
+  "acceptance": [
+    "Either agy jobs run with those folders denied (a sandbox setting agy offers, or a HOME of the job's own, probed with the owner's sign-in intact), or the owner accepts the gap in F-232-T01's question; a probe recorded with the date.",
+    "2026-12-20: probes found no agy setting that denies those folders and no working per-job HOME (B-493's notes); the owner chose the container route in chat (Apple's container CLI preferred, Docker Desktop the fallback). Met when B-493-T08 shows an agy job in the container leaving the host's ~/.cache untouched.",
+    "2026-12-21 re-check (agy 1.6.1): write_file deny rules in agy's settings make its terminal sandbox deny ~/.cache and ~/Library/Caches; probes without them wrote both, with them both were refused and sign-in stayed (B-493's notes). The owner chooses: this deny-rule route (T02-T04 drop, T06 shrinks) or the container route.",
+    "2026-12-21, owner decision 2026-12-21 in chat: \"agy block-list route\", replacing the container route: the deny rules found in the re-check (NERV#2340) are the fix. Met when B-493-T08 shows a host agy job, under those rules, leaving ~/.cache and ~/Library/Caches untouched."
+  ],
+  "dependsOn": [
+    "B-493-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. 2026-12-21: probes done (12-20 and 12-21 re-check); what remains is closing on B-493-T08's evidence. No actual: the probe sessions were not timed.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25,
+    "estimateAgentHours": 2.25
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    },
+    {
+      "pr": 2340,
+      "note": "re-check 2026-12-21, records PR"
+    },
+    {
+      "pr": 2354,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-452-T04",
+  "parent": "B-452",
+  "title": "A job the service stopped mid-run is cleaned up even if it never runs again",
+  "goal": "A coding job interrupted by a stopped service and never run again leaves its worktree's .git naming nerv-runs/job-<id>/ and that folder on disk; git worktree remove, --force included, then refuses the worktree. NERV cleans it up itself.",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first, in a throwaway repository: a job worktree with a run folder and no running job; after the cleanup .git names the registered admin folder, the run folder is gone, the files stay as uncommitted work and git worktree remove works on it once clean. A job that is still running, in this or another NERV process, is never touched.",
+    "Where it runs is decided at planning: at service start beside the reconciliation of interrupted jobs, or in the worktree sweep. #2255 (B-501-T01) and Harness #633 (B-200-T01) change the sweep: check both first, so the two agree on what a finished job's worktree is.",
+    "Fresh-context security review before merge: the code deletes a folder a job wrote."
+  ],
+  "dependsOn": [
+    "B-452-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2365,
+      "note": "superseded: carried by #2383"
+    },
+    {
+      "pr": 2383,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

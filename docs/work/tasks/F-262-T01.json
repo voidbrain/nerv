@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-262-T01",
+  "parent": "F-262",
+  "title": "The verification planner names its level, and records-only PRs keep skipping the heavy jobs",
+  "goal": "The verification planner names its level, and records-only PRs keep skipping the heavy jobs",
+  "status": "implemented",
+  "acceptance": [
+    "Reconciled with the Harness release that carries project-harness:F-164-T01; verification.level is groups; check:freshness names nothing about the planner",
+    "No change in what a train, a code PR and a records-only PR run, shown by one CI run of each",
+    "2026-12-22, implemented: Harness 14.9.1 -> 14.13.0. verification.level is groups; copied files byte for byte with v14.13.0, adapted files carry the template diff with every project line kept. tools/check-conventions.mjs and docs/agents/angular.md stay held (F-245-T01). worktreeSweep.jobsDatabase set. Must land after B-538-T02 (one message per waiting PR). Open: one train, one code and one records-only CI run"
+  ],
+  "dependsOn": [
+    "project-harness:F-164-T01",
+    "B-538-T02"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "contract:agents-md",
+    ".harness.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2389,
+      "note": "recorded"
+    },
+    {
+      "pr": 2452,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

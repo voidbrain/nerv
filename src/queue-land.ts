@@ -1,6 +1,6 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
- * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --one), and the failing ones are
+ * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --no-join), and the failing ones are
  * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
@@ -13,6 +13,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
+import { redactOutput } from './coding-job-output.ts';
+import { exitWords, sentBackOnHead } from './lander.ts';
 import { queueName } from './queue-runs.ts';
 import { PR_VIEW_FIELDS, parsePrState } from './pr-state.ts';
 
@@ -24,6 +26,8 @@ export interface LandGreenResult {
   /** Review of #2023: a merge-when-green outside NERV holds the repository's lock: nothing was requested. */
   outside?: { pid: number; prs: number[] };
   failing: { pr: number; why: string }[];
+  /** B-441-T13: PRs whose known-flaky failed check NERV re-ran, once (with the record that lists the flake). */
+  reran?: { pr: number; record: string }[];
 }
 
 const REVIEWERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
@@ -36,18 +40,19 @@ interface PrComment {
 
 /**
  * The latest "Review verdict:" comment by a reviewer (`viewer`, the gh user NERV runs as, or an OWNER, MEMBER or
- * COLLABORATOR): APPROVE or CHANGES, and the head it names; null when there is none.
+ * COLLABORATOR): APPROVE or CHANGES, the head it names and its text; null when there is none.
  */
 function latestVerdict(
   comments: unknown,
   viewer: string | null,
-): { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null {
-  let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null = null;
+  reviewers: ReadonlySet<string> = REVIEWERS,
+): { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null {
+  let found: { verdict: 'APPROVE' | 'CHANGES'; head: string | null; body: string } | null = null;
   for (const c of Array.isArray(comments) ? (comments as PrComment[]) : []) {
     const login = c?.author?.login;
     const trusted =
       (viewer !== null && typeof login === 'string' && login === viewer) ||
-      (typeof c?.authorAssociation === 'string' && REVIEWERS.has(c.authorAssociation));
+      (typeof c?.authorAssociation === 'string' && reviewers.has(c.authorAssociation));
     if (!trusted) continue;
     const body = typeof c?.body === 'string' ? c.body : '';
     // review of #2023: the verdict is the comment's first line and its head a line of its own, so a quoted older
@@ -56,10 +61,83 @@ function latestVerdict(
     if (v)
       found = {
         verdict: v[1] as 'APPROVE' | 'CHANGES',
-        head: /^\s*head\s+([0-9a-f]{40})\s*$/m.exec(body)?.[1] ?? null,
+        head: /^[ \t]*head[ \t]+([0-9a-f]{40})[ \t\r]*$/m.exec(body)?.[1] ?? null,
+        body,
       };
   }
   return found;
+}
+
+const OWNER_ONLY = new Set(['OWNER']);
+/** The longest reason the River shows. */
+const REASON = 200;
+/** How much of a verdict is read for its first finding: a comment may have 65,536 characters, on the service's thread. */
+const READ = 4000;
+
+/**
+ * F-241-T08: a PR row of gh's list (PR_VIEW_FIELDS and `comments`) that was sent back: the newest verdict by the
+ * repository's own account says CHANGES on its current head, or GitHub's review decision asks for changes with no such
+ * approval of that head; `reason` is the verdict's first finding, null when only GitHub says so. Null when it was not.
+ * gh lists a PR's first 100 comments: with that many the newest may be missing, so they are not read. GitHub's decision
+ * names no commit here, so only an approval or GitHub itself ends it.
+ */
+export function prSentBack(row: Record<string, unknown>): { reason: string | null } | null {
+  if (String(row.state).toUpperCase() !== 'OPEN') return null;
+  const all = Array.isArray(row.comments) ? row.comments : [];
+  const review = all.length < LIST_COMMENTS ? latestVerdict(all, null, OWNER_ONLY) : null;
+  const verdict = review && review.head === row.headRefOid ? review : null;
+  if (verdict?.verdict === 'CHANGES') return { reason: firstFinding(verdict.body) };
+  return row.reviewDecision === 'CHANGES_REQUESTED' && !verdict ? { reason: null } : null;
+}
+
+/**
+ * F-241-T08: the first finding of a verdict comment (tools/post-review.mjs) as one plain sentence, for a page: the first
+ * item of its list, else the first sentence after the verdict in words ("Changes needed, two blockers."); null when
+ * there is none. No Markdown, HTML, line break or hidden character. Only the comment's start is read, up to a space so
+ * that no piece of a secret is left; its secrets are hidden before anything else is cut.
+ */
+export function firstFinding(body: string): string | null {
+  // Cut first: hiding secrets alone takes seconds on 60,000 characters made for it.
+  let start = body;
+  if (body.length > READ) {
+    start = body.slice(0, body.slice(0, READ).search(/\s\S*$/) + 1);
+    // A quoted secret may have spaces: with a quote still open, up to that quote.
+    if (start.split('"').length % 2 === 0) start = start.slice(0, start.lastIndexOf('"'));
+  }
+  // No "<" is left from here on, so nothing taken out below can leave a piece of HTML behind.
+  const text = redactOutput(start)
+    .replace(/\p{Cf}/gu, '')
+    .replace(/</g, '‹')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n(?: ?\n)+/g, '\n\n')
+    .replace(/‹!--[\s\S]*?-->/g, '')
+    .replace(/^\s*(?:Review verdict:.*|head\s+[0-9a-f]{40}|Reviewer:.*|Findings:?)\s*$/gm, '')
+    .replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '');
+  const item = /^\s*(?:\d+[.)]|[-*+])\s+(\S[^\n]*(?:\n(?!\s*(?:\d+[.)]|[-*+])\s|\s*\n)[^\n]+)*)/m.exec(text)?.[1];
+  const plain = redactOutput(
+    (item ?? text)
+      .split(/(`[^`]*`)/)
+      .map((part, i) =>
+        i % 2
+          ? part.slice(1, -1)
+          : part
+              .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+              .replace(/‹\/?[a-z][\w-]*(?:\s[^‹>]*)?>/gi, '')
+              .replace(/\*+|~~|^\s*[#>]+\s*/gm, ''),
+      )
+      .join('')
+      .replace(/(‹[^‹>]*)>/g, '$1›')
+      .replace(/[\p{Cc}\s]+/gu, ' ')
+      .trim(),
+  );
+  const sentences = plain
+    .replace(/^changes (?:needed|requested)\s*[:;]\s*/i, '')
+    .split(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|cf|vs)\.)\s+(?=[^\p{Ll}\s])/u);
+  const said = item
+    ? sentences[0]!
+    : (sentences.find((s) => !/^(?:changes (?:needed|requested)\b|none\.?$)/i.test(s)) ?? '');
+  if (said.length <= REASON) return said || null;
+  return `${said.slice(0, REASON - 1).replace(/\s+\S*$|[\uD800-\uDBFF]$/, '')}…`;
 }
 
 /** The open PRs the lander may take, and the ones named as failing; drafts, forks and PRs still checking stay quiet. */
@@ -89,6 +167,29 @@ export function partitionPrs(
       green.push({ pr: number, head: state.head });
   }
   return { green, failing };
+}
+
+/**
+ * B-441-T13: the PRs whose failed checks may be a known flake: at least one is a check the records list a flaky test
+ * for, and each other one only reports other jobs' results (review of #2242). The failing test decides (src/flaky-rerun.ts).
+ */
+function maybeFlaky(
+  repo: string,
+  list: unknown,
+  failing: readonly { pr: number }[],
+  flakes: readonly { record: string; check: string }[],
+  aggregates: readonly string[],
+): { pr: number; head: string; record: string }[] {
+  const flaky: { pr: number; head: string; record: string }[] = [];
+  for (const raw of Array.isArray(list) ? (list as { number: number }[]) : []) {
+    if (!failing.some((f) => f.pr === raw?.number)) continue;
+    const { status, failed, head } = parsePrState(repo, raw.number, raw);
+    const checks = failed.filter((name) => !aggregates.includes(name));
+    const known = checks.map((name) => flakes.find((f) => f.check === name));
+    if (status === 'failed' && known.length && known.every(Boolean))
+      flaky.push({ pr: raw.number, head, record: known[0]!.record });
+  }
+  return flaky;
 }
 
 /**
@@ -137,15 +238,36 @@ export function outsideLander(
 
 /** What the landing needs of NERV's lander: its rows (the lock) and a request. */
 export interface LanderLike {
-  rows(): { repo: string; pr: number; state: string }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
+  rows(): {
+    repo: string;
+    pr: number;
+    state: string;
+    head?: string;
+    exit_code?: number | null;
+    reason?: string | null;
+  }[];
+  request(target: { repo: string; pr: number; head: string }, mode: 'one', by: 'queue'): unknown;
+  /** B-538-T02: the repository's open PRs, so one merged or closed outside NERV is no longer said to wait. */
+  openPrs?(repo: string, open: readonly number[]): void;
+}
+
+/**
+ * B-538: why a green PR is not asked for again: its last landing, on this same head, sent it back while its own checks
+ * were green (its train failed or conflicts, or it needs a full run no train could give). Asking again would only
+ * repeat that run every few minutes. Null when it may be asked for (a leftover train branch, exit 9, says nothing about
+ * the head); the owner can always ask.
+ */
+function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: number; head: string }): string | null {
+  const last = rows.filter((r) => r.repo === repo && r.pr === pr.pr).at(-1);
+  if (last?.head !== pr.head || !sentBackOnHead(last.exit_code, last.reason)) return null;
+  return `did not land: ${exitWords(last.exit_code ?? null)}; NERV does not try it again until its head changes`;
 }
 
 /**
  * Starts the repository's lander for its green PRs, each requested alone. Review of #2023 (security): a train of one
  * joins every other green, non-draft PR of its base, with no verdict or fork check (tools/merge-when-green.mjs,
- * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --one, which lands only the PR named and
- * joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
+ * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which lands only the PR named
+ * and joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
  * rows gets nothing: the PRs it holds are its own, and a second request would be a second lander.
  */
 export async function landGreenPrs(
@@ -157,23 +279,61 @@ export async function landGreenPrs(
     outside?(repo: string): { pid: number; prs: number[] } | null;
     /** Review of #2023: the gh user NERV runs as, whose verdicts count (absent or null: by association only). */
     viewer?(): Promise<string | null>;
+    /** B-441-T13: the known flakes by check, the checks that only report others, and the one re-run: the record of the
+     * flake it re-ran (or true), null or false when it did not. */
+    flakes?: readonly { record: string; check: string }[];
+    aggregates?: readonly string[];
+    rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
-  const { green, failing } = partitionPrs(repo, await deps.list(repo), (await deps.viewer?.()) ?? null);
-  if (held) return { started: [], running: true, failing };
+  const list = await deps.list(repo);
+  if (Array.isArray(list))
+    deps.lander.openPrs?.(
+      repo,
+      (list as { number: number }[]).map((p) => p?.number),
+    );
+  const { green, failing: allFailing } = partitionPrs(repo, list, (await deps.viewer?.()) ?? null);
+  // B-441-T13 (owner 2026-12-19): a known flake is re-run once, by NERV, with no card; one it does not re-run stays failing.
+  const reran: { pr: number; record: string }[] = [];
+  for (const f of maybeFlaky(repo, list, allFailing, deps.flakes ?? [], deps.aggregates ?? [])) {
+    try {
+      const did = await deps.rerun?.({ repo, pr: f.pr, head: f.head });
+      if (did) reran.push({ pr: f.pr, record: did === true ? f.record : did });
+    } catch {
+      // gh failed: the PR stays failing; what was not decided yet is read again on the next pass
+    }
+  }
+  const failing = allFailing.filter((f) => !reran.some((r) => r.pr === f.pr));
+  if (held) return { started: [], running: true, failing, ...(reran.length ? { reran } : {}) };
   const outside = deps.outside?.(repo);
-  if (outside) return { started: [], running: true, outside, failing };
+  if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
+    const why = sentBack(deps.lander.rows(), repo, g);
+    if (why) {
+      failing.push({ pr: g.pr, why });
+      continue;
+    }
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one', 'queue');
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
     }
   }
-  return { started, running: false, failing };
+  return { started, running: false, failing, ...(reran.length ? { reran } : {}) };
+}
+
+/** B-540: why the reads failed, in fixed words: gh's own text can hold the command and paths, so it is never passed on. */
+export function landFailure(error: unknown): string {
+  const e = error as { killed?: unknown; stderr?: unknown } | null;
+  const said = typeof e?.stderr === 'string' ? e.stderr : '';
+  if (e?.killed === true || /timed out|timeout/i.test(said)) return 'gh timed out';
+  if (/HTTP 401|Bad credentials|gh auth login/i.test(said)) return 'gh is not signed in';
+  if (/error connecting|no such host|could not resolve|network is unreachable|connection refused/i.test(said))
+    return 'no network';
+  return 'other error';
 }
 
 const run = promisify(execFile);
@@ -248,6 +408,34 @@ export async function readOpenPrList(repo: string): Promise<unknown> {
   return list;
 }
 
+/** B-441-T18: one PR's newest review verdict and its head (the last 100 comments), read just before the lander takes it. */
+export async function readPrVerdict(
+  repo: string,
+  pr: number,
+): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null> {
+  const { stdout } = await run(
+    'gh',
+    [
+      'api',
+      'graphql',
+      '-f',
+      `query=${LAST_COMMENTS}`,
+      '-F',
+      'owner=voidbrain',
+      '-F',
+      `name=${repo}`,
+      '-F',
+      `number=${pr}`,
+    ],
+    ghOptions(),
+  );
+  const nodes = (JSON.parse(stdout) as { data?: { repository?: { pullRequest?: { comments?: { nodes?: unknown } } } } })
+    .data?.repository?.pullRequest?.comments?.nodes;
+  if (!Array.isArray(nodes)) throw new Error(`gh returned no comments for ${repo}#${pr}`);
+  const found = latestVerdict(nodes, await ghViewer());
+  return found && { verdict: found.verdict, head: found.head };
+}
+
 const list = (n: number[]) => n.map((x) => `#${x}`).join(', ');
 
 /** The one line for the inbox and the queue log. */
@@ -259,7 +447,10 @@ export function landGreenText(queue: number, repo: string, open: number, limit: 
       ? `another lander (PID ${r.outside.pid}${r.outside.prs.length ? `, landing ${list(r.outside.prs)}` : ''}) holds ${repo}'s landing lock; NERV starts none.`
       : r.running
         ? 'a lander already holds the repository; NERV starts no second one.'
-        : 'no PR is green and approved on its head yet, so no lander started.';
+        : 'no PR is ready to land, so no lander started.';
   const fail = r.failing.length ? ` Failing: ${r.failing.map((f) => `#${f.pr} (${f.why})`).join(', ')}.` : '';
-  return head + did + fail;
+  const again = r.reran?.length
+    ? ` NERV re-ran ${r.reran.map((x) => `${list([x.pr])} once (known flake ${x.record})`).join(', ')}.`
+    : '';
+  return head + did + again + fail;
 }

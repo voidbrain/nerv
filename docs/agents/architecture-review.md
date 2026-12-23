@@ -14,10 +14,13 @@ For each material choice record:
 | Which alternatives are viable, including previously rejected ones? | Current primary sources, compatibility and a representative experiment when needed |
 | Why retain or change? | Reliability/security/operability/cost benefit versus migration, failure and maintenance cost |
 | What would cause reconsideration? | Observable trigger, owner and expected evidence |
+| Does the change move a duty to another actor (a session to a job per step, an agent to a service, a person to a tool)? | The closed steps and decision or design notes whose acceptance names the old actor; each is re-verified against the new actor or gets a step, so no closed duty silently stops happening |
 
 Use an existing decision record or add one for a new decision ([docs/decisions/README.md](../decisions/README.md): context, decision, rejected options, supersedes, date; a project that already keeps its decision pages elsewhere names that place in a project line and keeps it). Keep rejected alternatives and original rationale as history; supersede rather than silently rewrite a decision as if it had always been different. No rewrite follows merely because an alternative is newer or an agent prefers it. Separate confirmed defects, unimplemented agreed outcomes and optional proposals. Track actionable unresolved work under its owning records; respect repository ownership and dependency direction. A reusable master's decision/acceptance never depends on downstream adoption.
 
 Write a dated report under the project's existing audit/report conventions, with baseline, scope, inspected paths, evidence, exclusions, decisions, findings and next actions. If claiming scoped audit coverage, use the audit procedure and its matching scope manifest; a prose architecture discussion alone is not a completed audit. Link affected decision records, architecture, roadmap and backlog in the same change. Run affected consistency/regression checks and preserve existing permission/review gates. The result can be retain, change, experiment or defer with a named blocker; it is never an automatic architecture migration or claim of no remaining contradictions.
+
+A section the project declares as generated (`architecture[].generated` in `.harness.json`, [change impact](change-impact.md)) is left to its generator and its freshness check: the review confirms the check passes and reviews the prose around it, never the generated lines.
 
 ## Outside-landscape comparison
 

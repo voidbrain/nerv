@@ -3,12 +3,15 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.8.1",
+  "version": "14.14.0",
   "stacks": [
     "core",
     "angular"
   ],
   "copied": {
+    "tools/passed-tree.mjs": "core/tools/passed-tree.mjs",
+    "docs/agents/verification-groups.md": "core/docs/agents/verification-groups.md",
+    "docs/agents/verification-main.md": "core/docs/agents/verification-main.md",
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
     "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
@@ -35,7 +38,6 @@
     ".github/workflows/maintenance.yml": "core/.github/workflows/maintenance.yml",
     "tools/check-audits.mjs": "core/tools/check-audits.mjs",
     "docs/agents/audit.md": "core/docs/agents/audit.md",
-    "tools/check-conventions.mjs": "angular/tools/check-conventions.mjs",
     "tools/archive-recap.mjs": "core/tools/archive-recap.mjs",
     "tools/guard.mjs": "core/tools/guard.mjs",
     "tools/check-rules.mjs": "core/tools/check-rules.mjs",
@@ -102,6 +104,16 @@
       "from": "core/tools/test-timing-reporter.mjs",
       "base": "14.0.0",
       "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests. B-411-T01: its CLI's main-module guard compares real paths in a try (the form Harness 14.5.2 tools use; the template copy is a plain script with no guard), so it runs through a symlinked path."
+    },
+    "tools/check-conventions.mjs": {
+      "from": "angular/tools/check-conventions.mjs",
+      "base": "14.8.1",
+      "why": "Held at the v14.8.1 copy in the 14.9.0 reconcile (#2208): the 14.9.0 copy (Harness F-157-T01, registry completeness; it also carries 14.8.2's B-198-T01 uiTokenMap list) names 284 shared imports missing from docs/entities.json and fails CI's check:conventions. F-245-T01 completes the registry, merges the template change (check-harness --merge) and moves the file back to copied."
+    },
+    "docs/agents/angular.md": {
+      "from": "angular/docs/agents/angular.md",
+      "base": "14.8.1",
+      "why": "Held at its 14.8.1 content in the 14.9.0 reconcile (#2208), with tools/check-conventions.mjs: the 14.9.0 text (F-157-T01 registry allow list, B-198-T01 token sources) describes the check NERV has not adopted yet. F-245-T01 carries it and moves the file back to adapted."
     }
   },
   "freshness": {
@@ -748,11 +760,12 @@
     "docs/backlog/outcomes.md": "core/docs/backlog/outcomes.md",
     "docs/backlog/ledger-header.md": "core/docs/backlog/ledger-header.md",
     "docs/agents/pull-requests.md": "core/docs/agents/pull-requests.md",
-    "docs/agents/angular.md": "angular/docs/agents/angular.md",
     "docs/backlog/step-fields.md": "core/docs/backlog/step-fields.md"
   },
   "lander": {
-    "gateJobs": ["validate"]
+    "gateJobs": [
+      "validate"
+    ]
   },
   "ciStatus": {
     "workflow": "CI",
@@ -855,6 +868,10 @@
       "release": "v7.2.0",
       "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
     },
+    "actions/download-artifact": {
+      "release": "v8.0.2",
+      "sha": "9000827ccba6bdab643e8b6fd33ac0654aef8333"
+    },
     "actions/upload-artifact": {
       "release": "v7.0.2",
       "sha": "cf430e030ddbb5b0abf93d22962f4752f3646cd9"
@@ -866,6 +883,7 @@
   },
   "verification": {
     "enabled": true,
+    "level": "groups",
     "workflow": "ci.yml",
     "fullJob": "full-suite",
     "days": 7,
@@ -1069,6 +1087,19 @@
         ]
       },
       {
+        "id": "startup",
+        "paths": [
+          "src/nervous-process.ts",
+          "src/store.ts",
+          "src/model-usage.ts",
+          "test/startup-tables.test.ts"
+        ],
+        "tests": [
+          "test/startup-tables.test.ts",
+          "test/user-text-ids.test.ts"
+        ]
+      },
+      {
         "id": "tests",
         "paths": [
           "test/*.test.ts",
@@ -1095,6 +1126,9 @@
     },
     "repository": "voidbrain/nerv",
     "categoryRequired": true
+  },
+  "worktreeSweep": {
+    "jobsDatabase": "~/.nerv/nerv.sqlite"
   },
   "workUsage": {
     "enabled": true,

@@ -28,6 +28,16 @@ const status = (causes: QueueCause[], wait: string, over: Partial<QueueIdleStatu
   ...over,
 });
 
+describe('B-505-T02 queue health: a wait with no known end', () => {
+  it('names a Stuck hold and a drain as endless, and no other wait', () => {
+    const run = (over: Partial<QueueIdleStatus>, causes: QueueCause[] = []) =>
+      queueHealth([status(causes, 'w', over)], new Map([[1, T0.toISOString()]]), at(30), 'en')[0]!.noEnd;
+    assert.equal(run({ held: 'paused by NERV: waits on x', heldStuck: true }, ['owner']), 'stuck');
+    assert.equal(run({ drains: true }), 'drain');
+    assert.equal(run({}, ['pr-limit']), null);
+  });
+});
+
 describe('B-441-T01 queue health', () => {
   // Each 2026-12-17 cause, as the supervisor words it.
   const CASES: [QueueCause, string, RegExp][] = [
@@ -58,10 +68,10 @@ describe('B-441-T01 queue health', () => {
     });
 
   // B-441-T08 (requirement changed, acceptance "Health reports 'working' only when the queue has a running job"): a
-  // queue paused, above the count or without a batch is no longer 'working'; it waits, with no since and no idle stall.
-  it('only a queue with a job is working; paused, above the count or without a batch waits; working again resets since', () => {
+  // queue above the count or without a batch is no longer 'working'; it waits, with no since and no idle stall.
+  // B-471-T01 (requirement changed): a paused queue is 'paused', no longer 'waiting' (tested above).
+  it('only a queue with a job is working; above the count or without a batch waits; working again resets since', () => {
     for (const [over, count] of [
-      [{ control: 'paused' }, 1],
       [{ queue: 2 }, 1],
       [{ batch: null }, 1],
     ] as const) {
@@ -87,6 +97,25 @@ describe('B-441-T01 queue health', () => {
     assert.deepEqual(queueHealth(s, since, at(40), 'it')[0]!.causes, ['other']);
   });
 
+  // B-471-T01: a queue you paused or stopped says so; NERV's hold and the PR limit still wait.
+  it('a queue with control paused is paused, stopped is stopped; a NERV hold or the PR limit stays waiting', () => {
+    for (const [control, state] of [
+      ['paused', 'paused'],
+      ['stopped', 'stopped'],
+    ] as const) {
+      const s = [status([], control, { control })];
+      const since = trackIdle(new Map([[1, T0.toISOString()]]), s, 1, at(30));
+      const [h] = queueHealth(s, since, at(30), 'en');
+      assert.equal(h!.state, state);
+      assert.equal(h!.since, null);
+      assert.equal(h!.wait, control);
+    }
+    const held = [status([], 'paused by NERV', { held: 'paused by NERV' })];
+    assert.equal(queueHealth(held, new Map(), at(30), 'it')[0]!.state, 'waiting');
+    const limit = [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')];
+    assert.equal(queueHealth(limit, new Map(), at(30), 'it')[0]!.state, 'waiting');
+  });
+
   it('the idle stall names each idle queue with its cause instead of the bare list of ready steps', () => {
     const [h] = queueHealth(
       [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')],
@@ -109,6 +138,7 @@ describe('B-441-T01 queue health', () => {
     });
     const idle = scan.stalls.find((s) => s.key === 'idle:queue:1');
     assert.ok(idle);
+    assert.deepEqual(idle.causes, ['pr-limit'], 'the notice is said once per cause (B-441-T02)');
     const line = stallLine({ ...idle, since: idle.since! }, 'en', { now: at(130), timeZone: 'Europe/Rome' });
     assert.match(line, /^Q-01 starts nothing since .*: Bricks has 21 open PRs \(limit 20\)\. NERV starts the next/);
     assert.equal(
@@ -151,6 +181,8 @@ describe('B-441-T06 queue health words for the River', () => {
     rvHealthWaiting: 'waiting',
     rvHealthWaitingSince: 'waiting since {time}',
     rvHealthIdle: 'stuck since {time}',
+    rvHealthPaused: 'paused',
+    rvHealthStopped: 'stopped',
   };
   const when = (iso: string) => iso.slice(11, 16);
   const health = (over: Partial<QueueHealth>): QueueHealth => ({
@@ -159,6 +191,7 @@ describe('B-441-T06 queue health words for the River', () => {
     batch: 1,
     wait: null,
     causes: [],
+    noEnd: null,
     since: null,
     action: null,
     ...over,
@@ -169,6 +202,10 @@ describe('B-441-T06 queue health words for the River', () => {
     const since = '2026-12-19T12:40:00.000Z';
     assert.equal(queueHealthHead(health({ state: 'waiting', since }), words, when), 'waiting since 12:40');
     assert.equal(queueHealthHead(health({ state: 'idle', since }), words, when), 'stuck since 12:40');
+  });
+  it('B-471-T01: says paused and stopped on the head', () => {
+    assert.equal(queueHealthHead(health({ state: 'paused' }), words, when), 'paused');
+    assert.equal(queueHealthHead(health({ state: 'stopped' }), words, when), 'stopped');
   });
   it('joins the wait and the action; none while it works or without a wait', () => {
     const wait = 'Alpha has 23 open PRs (limit 10)';

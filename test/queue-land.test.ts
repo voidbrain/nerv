@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
+  landFailure,
   landGreenPrs,
   landGreenText,
   outsideLander,
@@ -205,8 +206,8 @@ describe('B-441-T12 the lander starts once', () => {
     assert.equal(second.running, true);
     assert.deepEqual(l.requests, [1, 2], 'no second lander, no second request');
     // Review of #2023 (security): a train of one joins every other green PR (tools/merge-when-green.mjs, F-141-T02),
-    // with no verdict or fork check; --one lands only the PRs named.
-    assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --one');
+    // with no verdict or fork check; --no-join lands only the PRs named (B-538).
+    assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --no-join');
   });
 
   it('a lander outside NERV holding the repository lock is said, and NERV requests nothing', async () => {
@@ -423,6 +424,134 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
   );
 });
 
+// B-540: with some 37 open PRs gh needs almost 5 s for the list, the nervous client's usual limit, before the user is read.
+describe('B-540 a slow PR list', { skip: process.platform === 'win32' }, () => {
+  it('is waited for: what the lander did comes back to the queue log', { timeout: 60_000 }, async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { databasePath } = await import('../src/config.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-land-slow-'));
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/usr/bin/env node
+const a = process.argv.slice(2);
+if (a[0] === 'pr' && a[1] === 'list') setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify([pr(8)]))}), 5500);
+else process.stdout.write('voidbrain\\n');
+`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    const saved = { PATH: process.env.PATH, HOME: process.env.HOME, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
+    process.env.PATH = bin + delimiter + process.env.PATH;
+    process.env.HOME = home;
+    process.env.XDG_CACHE_HOME = join(home, 'xdg');
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
+    );
+    const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+    try {
+      await runtime.ready();
+      const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
+        .landGreen!;
+      assert.deepEqual(await land('alpha'), { started: [], running: false, failing: [] });
+    } finally {
+      await runtime.close();
+      process.env.PATH = saved.PATH;
+      process.env.HOME = saved.HOME;
+      if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
+      else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+// B-540 review: the nervous process hides an ordinary error as "Internal error.", so its reason is a fixed word; gh's own
+// text, which can hold the command and paths, never reaches the log.
+describe('B-540 a gh that fails, through the Runtime', { skip: process.platform === 'win32' }, () => {
+  const cases: [string, string, string][] = [
+    ['not signed in', 'HTTP 401: Bad credentials (https://api.github.com/graphql)', 'gh is not signed in'],
+    ['offline', 'error connecting to api.github.com', 'no network'],
+    ['anything else', 'invented failure in /invented/path', 'other error'],
+  ];
+  it('logs a fixed reason, never the text of gh', { timeout: 60_000 }, async (t) => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { databasePath } = await import('../src/config.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-land-fail-'));
+    const bin = join(home, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'gh'),
+      `#!/usr/bin/env node
+process.stderr.write(require('node:fs').readFileSync(${JSON.stringify(join(home, 'said'))}, 'utf8'));
+process.exitCode = 1;
+`,
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: home, defaultBranch: 'main' }] }),
+    );
+    const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+    process.env.PATH = bin + delimiter + process.env.PATH;
+    process.env.HOME = home;
+    const runtime = new Runtime(databasePath(home), undefined, home, { openPrs: () => ({ open: 0 }) });
+    const errors: string[] = [];
+    try {
+      await runtime.ready();
+      t.mock.method(console, 'error', (line: string) => errors.push(String(line)));
+      const supervisor = (runtime as unknown as { queueSupervisor(): object }).queueSupervisor() as {
+        landOverLimit(q: number, wait: object, now: Date): void;
+      };
+      let clock = Date.parse('2030-01-08T09:00:00.000Z');
+      for (const [what, said, reason] of cases) {
+        writeFileSync(join(home, 'said'), said);
+        errors.length = 0;
+        clock += 3_600_000;
+        supervisor.landOverLimit(1, { repo: 'alpha', open: 12, limit: 10 }, new Date(clock));
+        const mine = () => errors.filter((line) => line.startsWith('Lander start'));
+        for (let i = 0; i < 400 && !mine().length; i++) await new Promise((r) => setTimeout(r, 25));
+        assert.deepEqual(mine(), [`Lander start for alpha failed: ${reason}`], what);
+      }
+    } finally {
+      await runtime.close();
+      process.env.PATH = saved.PATH;
+      process.env.HOME = saved.HOME;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('B-540 why the lander did not start', () => {
+  it('a gh stopped at its time limit reads as a time-out', () => {
+    const stopped = Object.assign(new Error('Command failed: gh pr list'), { killed: true, signal: 'SIGTERM' });
+    assert.equal(landFailure(stopped), 'gh timed out');
+    assert.equal(landFailure(new Error('Unexpected end of JSON input')), 'other error');
+  });
+});
+
+describe('B-540 a failed lander start', () => {
+  it('says why in the service log', async (t) => {
+    const db = new DatabaseSync(':memory:');
+    const errors: string[] = [];
+    t.mock.method(console, 'error', (line: string) => errors.push(line));
+    const supervisor = new QueueSupervisor({
+      db,
+      landGreen: async () => {
+        throw new Error('gh: invented failure');
+      },
+    } as unknown as QueueSupervisorDeps);
+    (supervisor as unknown as { landOverLimit(q: number, wait: object, now: Date): void }).landOverLimit(
+      1,
+      { repo: 'alpha', open: 12, limit: 10 },
+      new Date('2030-01-08T09:00:00.000Z'),
+    );
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(errors, ['Lander start for alpha failed: gh: invented failure']);
+    db.close();
+  });
+});
+
 // Review of #2023: `gh pr list --json comments` returns a PR's first 100 comments only, so a longer thread's latest
 // verdict is read again from its last 100.
 describe('B-441-T12 a long review thread', { skip: process.platform === 'win32' }, () => {
@@ -505,6 +634,7 @@ if (a[0] === 'pr' && a[1] === 'view') {
 else if (a[0] === 'pr' && a[1] === 'merge') { prs[a[2]].state = 'MERGED'; fs.writeFileSync(f, JSON.stringify(prs)); }
 else if (a[0] === 'repo' && a[1] === 'view') out({ nameWithOwner: 'voidbrain/alpha', defaultBranchRef: { name: 'main' } });
 else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
+else if (a[0] === 'api' && a[1].includes('/contents/.harness.json')) { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); } // B-538: no planner
 else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
 else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
 `,

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-493-T08",
+  "parent": "B-493",
+  "title": "Agent check: one small agy job end to end on the host under the deny list",
+  "goal": "Agent check: one small agy job end to end on the host under the deny list",
+  "status": "planned",
+  "acceptance": [
+    "One small Antigravity queue step on the live service: the job log shows the self-check passed and agy's version; its commit is adopted on the job branch; its usage shows in the job view; a write to ~/.cache and to ~/Library/Caches by the job failed and left no file there. Job ID, date and outputs recorded here. (2026-12-21, rewritten for the block-list route, owner decision 2026-12-21 in chat: \"agy block-list route\"; was the same check in the container.)",
+    "2026-12-21: the agy job proves it loaded the repository's rules: a canary test (a word placed only in AGENTS.md, reached through GEMINI.md and/or AGENTS.md as agy reads them) is quoted back by the job; if agy loads neither, the job rules must point it at AGENTS.md before agy jobs switch on (B-493-T07)."
+  ],
+  "dependsOn": [
+    "B-493-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. 2026-12-21: unchanged by the route change.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    },
+    {
+      "pr": 2340,
+      "note": "canary acceptance, records PR"
+    },
+    {
+      "pr": 2354,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

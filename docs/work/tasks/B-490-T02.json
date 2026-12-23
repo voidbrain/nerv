@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-490-T02",
+  "parent": "B-490",
+  "title": "Failing test first: a batch refused by a coverBatch timeout before B-490-T01 stays refused until a save",
+  "goal": "Failing test first: a batch refused by a coverBatch timeout before B-490-T01 stays refused until a save",
+  "status": "closed",
+  "acceptance": [
+    "2026-12-20 live: queue 5's batch 1 grant was refused at 13:13:33Z with 'no card: nervous queue.coverBatch timed out after 5000 ms; outcome may be unknown.' (the code before B-490-T01). Queue 4 recovered on the count change because its queue grant stayed approved, so the save's pass re-proposed its batch; for queue 5 the change from 5 to 4 ended its queue grant ('the queue is above the queue count'), and the save back to 5 was spent proposing a new queue.allow card (17:22:44Z), so when that card is approved the refused batch grant is no longer under a save and stays refused. Failing test first, then the fix: a batch grant refused before this supervisor started, with the coverBatch timeout or full process queue text, is covered again with no save; once re-proposed it no longer carries that refusal and current code never writes one, so it is tried again once; a refusal written since the start still waits for a save",
+    "2026-12-20, implemented: failing tests first in their own commit: test/queue-standing-grant.test.ts 'B-490-T02: a batch refused by a coverBatch timeout before this service started is covered again' and '…tried again once…'. Fix: QueueSupervisor keeps its start time; a refused batch grant decided before it, whose reason is the old coverBatch timeout or full process queue text ('no card: …', English or Italian), is proposed again with no save. Live queue 5 (read-only, ~/.nerv/nerv.sqlite): after this lands and the service updates, its refused batch 1 is covered again once its queue card is approved (the card of 17:22:44Z expires 18:23:08Z; if it expires, a count save asks again)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2210 merged on green CI (run 50712500165)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2210 merged on green CI (run 50712500165). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2210,
+      "note": "failing test first, then an old coverBatch timeout refusal is covered again once"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-258-T02",
+  "parent": "F-258",
+  "title": "Per-repository section and --repo filter in npm run job:tokens; the report says what it covers",
+  "goal": "Per-repository section and --repo filter in npm run job:tokens; the report says what it covers",
+  "status": "ready",
+  "acceptance": [
+    "Owner 2026-12-22 asked whether job:tokens covers all projects: it reads every NERV queue job's Claude transcript whatever the repository, but per-repository numbers showed only in the top-10% counts and the largest-job lines",
+    "A per-repository section (jobs, median and p90 tokens, share of all tokens, share of jobs that opened AGENTS.md, share of check:fast runs that failed) and a --repo FOLDER filter; the header states what the report covers (NERV queue jobs with a Claude Code transcript, every repository) and what it does not (agy, codex and opencode jobs, sub-agents of jobs and sessions, interactive sessions). Tests on invented transcripts first",
+    "2026-12-22: implemented: tests first in test/job-tokens.test.mjs (2 new, failing before the change), then the section, --repo and the coverage header. Real data, 14 days, 515 transcripts: NERV 344 jobs, median 714,977, p90 3,021,742, 68% of tokens, AGENTS.md opened in 71%, 45% of check:fast runs failed; bricks 62 jobs, 12% of tokens; every other repository at most 4%."
+  ],
+  "dependsOn": [
+    "F-258-T01"
+  ],
+  "resources": [
+    "tools/job-tokens.mjs",
+    "test/job-tokens.test.mjs",
+    "docs/work/records/F-258.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "structured-tools",
+    "regression-design"
+  ],
+  "privacy": "Invented transcripts only in tests; the report prints aggregates and repository folder names, never transcript text, prompts, command arguments or paths.",
+  "validation": [
+    "npm run check:fast",
+    "node --test test/job-tokens.test.mjs",
+    "npm run job:tokens"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2358,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

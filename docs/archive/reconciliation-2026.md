@@ -1249,3 +1249,281 @@ Merge train #2108: #2075, #2083, merged together from main and tested by one CI 
 ## 2026-12-19 — merge train #2111
 
 Merge train #2111: #2097, #2099, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2113
+
+Merge train #2113: #2103, #2105, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2119
+
+Merge train #2119: #2091, #2109, #2112, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2120
+
+Merge train #2120: #2078, #2089, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2126
+
+Merge train #2126: #2095, #2123, #2121, #2116, #2115, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2134
+
+Merge train #2134: #2131, #2132, #2133, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2138
+
+Merge train #2138: #2129, #2128, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2142
+
+Merge train #2142: #2086, #2102, #2104, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2153
+
+Merge train #2153: #2139, #2151, #2147, #2141, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2157
+
+Merge train #2157: #2093, #2114, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2159
+
+Merge train #2159: #2140, #2150, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2168
+
+Merge train #2168: #2122, #2124, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2173
+
+Merge train #2173: #2067, #2135, #2136, #2149, #2154, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2194
+
+Merge train #2194: #2158, #2165, #2182, #2183, #2187, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2201
+
+Merge train #2201: #2177, #2178, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — 🦺 Harness 14.9.0 reconcile (#2208)
+
+14.8.1 → 14.9.0 (14.8.2 F-151-T01, F-152-T01, and B-198-T01 held: it lives in the held files, adopted by F-245-T01; 14.9.0 F-159-T01 records-only PRs land in their own trains before code trains, B-199-T01 fork PRs never join a train and `--no-join`, B-197-T01, F-154-T01 closing-rule wording, F-153-T01, F-158-T01; NERV defers adopting F-157-T01 to F-245-T01). Copied from the tag byte for byte: merge-when-green, work-items, rule-load, docs/agents/parallel-work.md, parallel-work-landing.md, parallel-work-queues.md, parallel-work-tasks.md, architecture-review.md, audit.md, audit-findings.md, audit-outputs.md, session-start.md. Adapted by hand: AGENTS.md (the sweep exception to "deleting what it did not create"), BACKLOG-RULES.md (closure wording, both summary lines), archive/README.md and docs/backlog/closure.md, ledger-header.md, ordering.md, records.md, records-json.md, review.md, steps.md, step-fields.md; every `<!-- project -->` line kept. docs/BACKLOG.md is a built view, not committed: nothing to carry. Held: tools/check-conventions.mjs stays at v14.8.1 and docs/agents/angular.md keeps its 14.8.1 text, both moved to `forked` (base 14.8.1, why naming F-245-T01), because the 14.9.0 copy names 284 shared imports missing from docs/entities.json and fails CI's check:conventions; F-245-T01 adopts both with the registry. NERV's CI docs-only paths already match the lander's `RECORDS_ONLY`. Maintenance review recorded (inputs changed by template copies only).
+## 2026-12-20 — merge train #2205
+
+Merge train #2205: #2192, #2199, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2211
+
+Merge train #2211: #2195, #2043, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-20 — merge train #2213
+
+Merge train #2213: #2170, #2180, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2236
+
+Merge train #2236: #2232, #2225, #2208, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2240
+
+Merge train #2240: #2210, #2215, #2207, #2202, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2245
+
+Merge train #2245: #2176, #2241, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2249
+
+Merge train #2249: #2218, #2206, #2167, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2256
+
+Merge train #2256: #2169, #2125, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2257
+
+Merge train #2257: #2227, #2243, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2259
+
+Merge train #2259: #2251, #2252, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2266
+
+Merge train #2266: #2253, #2238, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2270
+
+Merge train #2270: #2258, #2264, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2274
+
+Merge train #2274: #2272, #2271, #2269, #2267, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — main `da46e29`
+
+117 PRs #1913–#2275 merged on green CI (statusCheckRollup read for each); trains and records-only PRs are named by their entries. 26 records and 63 steps closed; the records are listed in the sweep note below.
+
+Closing sweep 2026-12-21 (branch records/closing-sweep-2026-12-21b, records-only PR #2282). Closed records: B-352, B-368, B-387, B-409, B-424, B-432, B-438, B-453, B-454, B-469, B-470, B-478, B-480, B-482, B-483, B-484, B-487, B-490, B-495, B-496, B-499, B-500, B-502, F-228, F-229, F-252. Each closed step's acceptance is automated and names its implementing PR and that PR's green CI run. Flake history read from the 36 failed CI runs since 2026-12-20 14:00Z (108 green since): the queue-jobs-join race ('This card is not the card') did not recur after #2036 and #2210 (B-444-T04, B-444-T08); test/workshop-calendar-paste.browser.mjs last failed before #2221 (B-496-T01); test/queue-standing-grant.test.ts:293 last failed before #2231 (B-499-T01, B-500-T01). Found with merged code and a stale status: F-121-T08, B-467-T01 and B-483-T01 (closed), F-121-T06 and F-121-T09 (marked implemented, kept). Kept implemented with what is left in the step: B-418-T01 (real run on the Mac), B-441-T06 and F-181-T51 (River mock check), F-174-T14, F-174-T17, F-174-T20 (owner design approval), F-185-T37 (live service), F-193-T03 (no caller yet), F-239-T03 (trains run as pull_request on train/* branches, so NERV_FULL_CHECKS stayed false on train run 50773830081), and 120 steps whose earlier sweep notes still hold (F-121-T07 closed: its LAN print ran on 2026-12-20).
+## 2026-12-21 — merge train #2279
+
+Merge train #2279: #2273, #2260, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — 🦺 Harness 14.9.1 reconcile (#2290)
+
+14.9.0 → 14.9.1 (Harness B-201-T01: a claim never holds the AGENTS.md placeholder resource `npm run new` writes, so two steps whose only resource is the placeholder can both be claimed; a real shared resource still conflicts). Copied from the tag byte for byte: tools/task-claims.mjs, tools/work-items.mjs, docs/agents/parallel-work-tasks.md (each was byte-equal to its v14.9.0 source before). No adapted file changed in the release; tools/check-conventions.mjs and docs/agents/angular.md stay forked at base 14.8.1 until F-245-T01, which also takes 14.9.1's F-157-T02 check-conventions fix (Harness #638, landed in the release's merge train; check-harness reports both merges clean). Maintenance review recorded (inputs changed by template copies only).
+## 2026-12-21 — merge train #2295
+
+Merge train #2295: #2282, #2283, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2299
+
+Merge train #2299: #2289, #2293, #2296, #2297, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2305
+
+Merge train #2305: #2304, #2302, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2306
+
+Merge train #2306: #2276, #2294, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2308
+
+Merge train #2308: #2303, #2307, #2263, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2314
+
+Merge train #2314: #2309, #2310, #2311, #2313, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2317
+
+Merge train #2317: #2315, #2312, #2287, #2280, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2319
+
+Merge train #2319: #2301, #2288, #2285, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2321
+
+Merge train #2321: #2320, #2318, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2345
+
+Merge train #2345: #2324, #2337, #2328, #2326, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-21 — merge train #2351
+
+Merge train #2351: #2261, #2346, #2341, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2352
+
+Merge train #2352: #2347, #2340, #2339, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2353
+
+Merge train #2353: #2335, #2338, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2355
+
+Merge train #2355: #2354, #2343, #2284, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2356
+
+Merge train #2356: #2332, #2333, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2357
+
+Merge train #2357: #2344, #2349, #2348, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2359
+
+Merge train #2359: #2292, #2358, #2350, #2331, #2330, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2378
+
+Merge train #2378: #2329, #2327, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2401
+
+Merge train #2401: #2361, #2248, #2369, #2389, #2391, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2404
+
+Merge train #2404: #2375, #2387, #2381, #2374, #2371, #2366, #2376, #2380, #2242, #2370, #2384, #2397, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2405
+
+Merge train #2405: #2388, #2402, #2393, #2394, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2411
+
+Merge train #2411: #2396, #2383, #2399, #2400, #2403, #2247, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2413
+
+Merge train #2413: #2406, #2412, #2410, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2417
+
+Merge train #2417: #2395, #2398, #2407, #2408, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2434
+
+Merge train #2434: #2414, #2418, #2427, #2429, #2430, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2438
+
+Merge train #2438: #2409, #2436, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2442
+
+Merge train #2442: #2431, #2437, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2454
+
+Merge train #2454: #2390, #2422, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — 13 archive entries whole again (#2458)
+
+Records only: merges of entries added at the same place had kept their shared lines once, so B-049, B-058, B-071, B-082, B-137, B-151, B-168, B-372, F-021, F-075, F-123, F-125 and F-132 had lost lines to a neighbour (project-harness B-219). Each is back as it was before its merge, F-015 between B-058 and F-075 too, with every line main had kept; the PR names the source commit of each.
+## 2026-12-22 — merge train #2457
+
+Merge train #2457: #2435, #2439, #2262, #2443, #2445, #2450, #2453, #2451, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-22 — merge train #2464
+
+Merge train #2464: #2447, #2452, #2455, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2482
+
+Merge train #2482: #2421, #2468, #2462, #2459, #2474, #2478, #2476, #2479, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2493
+
+Merge train #2493: #2472, #2471, #2483, #2467, #2473, #2466, #2487, #2488, #2489, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2496
+
+Merge train #2496: #2441, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — merge train #2501
+
+Merge train #2501: #2477, #2465, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-23 — main `c63a1b8`
+
+Closing sweep #2515, records only: PRs #2279–#2512 reconciled. 78 steps and 20 records closed; the CI of each closed step's PRs was read (#2420 landed in green train #2493).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed, read one by one (first batch, #2532), records only: 30 records closed. Kept open: B-108 (live Update now, B-122-T02) and B-307 (live search check, new B-307-T02).
+
+## 2026-12-23 — main `c63a1b8`
+
+Records whose steps were all closed (second batch, #2533), records only: 21 closed. Kept open: B-456 (real print on Tabgha, B-456-T03) and B-494 (slice on Tabgha, B-494-T02).
+
+## 2026-12-23 — merge train #2539
+
+Merge train #2539: #2532, #2533, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-493-T02",
+  "parent": "B-493",
+  "title": "🧑 Owner: install Apple's container CLI and start its service",
+  "goal": "Apple's container runtime is installed on the Mac for agy jobs",
+  "status": "closed",
+  "acceptance": [
+    "Owner chose 2026-12-20 in chat (\"container route\", then \"apple container or docker id say\"): a Linux container, Apple's container CLI preferred (this Mac qualifies: Apple silicon, macOS 27.2.1; not installed on 2026-12-20), Docker Desktop the fallback.",
+    "The owner runs docs/acceptance/b493-t02-install-container.md on the Mac (the signed .pkg from Apple's GitHub releases, `container system start`, `container --version`) and replies ok or the output. If the owner prefers Docker Desktop only, this step closes with that answer.",
+    "2026-12-21, closed as superseded (owner decision 2026-12-21 in chat: \"agy block-list route\"): agy jobs run on the host under agy's own sandbox with write_file deny rules passed through --settings (B-493-T06), not in a container; no container runtime, image or container sign-in is needed. Nothing was done on this step."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-20. Not a measurement. 2026-12-21: superseded by the block-list route (B-493-T06); no actual: superseded, nothing was done.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/acceptance/b493-t02-install-container.md",
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

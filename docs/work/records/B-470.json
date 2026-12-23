@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-470",
-  "kind": "bug",
-  "title": "NERV's own lander never lands: the service cannot find gh",
-  "priority": "P1",
-  "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
-}

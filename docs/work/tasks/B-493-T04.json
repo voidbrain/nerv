@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-493-T04",
+  "parent": "B-493",
+  "title": "🧑 Owner: sign agy in once inside the container (paste-code flow)",
+  "goal": "agy's sign-in lives in the nerv-agy-auth volume",
+  "status": "closed",
+  "acceptance": [
+    "The owner runs docs/acceptance/b493-t04-agy-container-signin.md on the Mac and replies ok: `agy login --status` exits 0 in a fresh container on the volume.",
+    "An agent then repeats the status command in another fresh container (never `agy login`) and records the date and exit code here.",
+    "2026-12-21, closed as superseded (owner decision 2026-12-21 in chat: \"agy block-list route\"): agy jobs run on the host under agy's own sandbox with write_file deny rules passed through --settings (B-493-T06), not in a container; no container runtime, image or container sign-in is needed. Nothing was done on this step."
+  ],
+  "dependsOn": [
+    "B-493-T02",
+    "B-493-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-20. Not a measurement. 2026-12-21: superseded by the block-list route (B-493-T06); no actual: superseded, nothing was done.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "procedure"
+  },
+  "ownerLink": "docs/acceptance/b493-t04-agy-container-signin.md",
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-527-T01",
+  "parent": "B-527",
+  "title": "Handle errors on upgrade sockets from the moment they arrive",
+  "goal": "Handle errors on upgrade sockets from the moment they arrive",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: a client that resets its connection while the worker link is still checking it, or while it is being refused, leaves the server running; the same for the RPC socket's refusals.",
+    "Cause: suspected. The missing listener is confirmed; that this socket was the one that stopped the service is not: the stack names no NERV file. If the test shows another path, record it here.",
+    "2026-12-23, closed (derived closing, F-034-T02): #2364 merged 2026-12-22 and #2376 merged 2026-12-22, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/worker-link.ts",
+    "src/socket.ts",
+    "test/worker-link.test.ts",
+    "docs/work/records/B-527.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    },
+    {
+      "pr": 2376,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

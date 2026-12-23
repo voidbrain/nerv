@@ -4,9 +4,10 @@
   "parent": "F-228",
   "title": "Design note: package requests, the gate and the threat model",
   "goal": "Design note: package requests, the gate and the threat model",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A job that needs a package stops with a structured request (name, exact version, why); NERV, outside the job sandbox, installs it with --ignore-scripts from the public registry, commits the lockfile change on the job branch and restarts the job; the gate pre-approves a package already used at that same version in another of the owner's repositories (for example @voidbrain/bricks, Angular) or on an allowlist, and any other package needs the owner's tap (a Telegram card); a lane (F-223) never covers a new, unknown package; tests for a pre-approved, an allowlisted, an unknown and a changed-version request, and that no install script runs"
+    "A job that needs a package stops with a structured request (name, exact version, why); NERV, outside the job sandbox, installs it with --ignore-scripts from the public registry, commits the lockfile change on the job branch and restarts the job; the gate pre-approves a package already used at that same version in another of the owner's repositories (for example @voidbrain/bricks, Angular) or on an allowlist, and any other package needs the owner's tap (a Telegram card); a lane (F-223) never covers a new, unknown package; tests for a pre-approved, an allowlisted, an unknown and a changed-version request, and that no install script runs",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2129 merged on green CI (run 50564446200)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,13 +25,21 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2129 merged on green CI (run 50564446200). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2129
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
   "areas": [
     "security"
   ]

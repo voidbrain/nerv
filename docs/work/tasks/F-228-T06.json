@@ -4,9 +4,10 @@
   "parent": "F-228",
   "title": "Fold the package install commit onto the job git of B-390 and B-392",
   "goal": "Fold the package install commit onto the job git of B-390 and B-392",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Once #1661 and #1680 land, the install commit in src/package-install.ts uses jobWorktreeGitEnv (worktreeConfig and submodule guards) and the B-392 job HEAD model (detached HEAD, adoptJobCommits) instead of its own GIT_DIR env and the symbolic-ref check; the F-228 join test still passes"
+    "Once #1661 and #1680 land, the install commit in src/package-install.ts uses jobWorktreeGitEnv (worktreeConfig and submodule guards) and the B-392 job HEAD model (detached HEAD, adoptJobCommits) instead of its own GIT_DIR env and the symbolic-ref check; the F-228 join test still passes",
+    "2026-12-21, closed (derived closing, F-034-T02): #2110 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-228-T04"
@@ -29,10 +30,19 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2110,
+      "note": "draft: no code change; the install commit already runs on the job git (f5abb520c)"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
   "areas": [
     "security"
   ]

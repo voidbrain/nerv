@@ -3,10 +3,16 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
-import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import {
+  CodingAgentError,
+  gitCommandEnv,
+  NO_CODING_ON_WINDOWS,
+  toolDirs,
+  type CodingJobAgentRunner,
+} from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import {
-  JOB_RULES,
+  jobSystemRules,
   jobCommandVerdict,
   jobGitEnv,
   jobHookOutput,
@@ -17,6 +23,7 @@ import {
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
 import { SDK_MODELS } from './cloud-models.ts';
+import { queueName } from './queue-runs.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
@@ -77,6 +84,8 @@ export class ApiCreditSpend {
       ['holder', 'INTEGER'],
       ['lane_id', 'TEXT'],
       ['at', 'TEXT'],
+      // F-213-T06: a queue job's row names its queue, so the queue's total cap counts it.
+      ['queue_id', 'INTEGER'],
     ])
       if (!columns.includes(name))
         try {
@@ -87,12 +96,21 @@ export class ApiCreditSpend {
         }
   }
   /** B-387: a running job's reservation, held by this process until it settles; a lane job's names its lane. */
-  reserve(day: string, usd: number, laneId?: string): number {
+  reserve(day: string, usd: number, laneId?: string, queue?: number): number {
     return Number(
       this.db
-        .prepare('INSERT INTO api_credit_spend(day, usd, settled, holder, lane_id, at) VALUES(?, ?, 0, ?, ?, ?)')
-        .run(day, usd, process.pid, laneId ?? null, new Date().toISOString()).lastInsertRowid,
+        .prepare(
+          'INSERT INTO api_credit_spend(day, usd, settled, holder, lane_id, at, queue_id) VALUES(?, ?, 0, ?, ?, ?, ?)',
+        )
+        .run(day, usd, process.pid, laneId ?? null, new Date().toISOString(), queue ?? null).lastInsertRowid,
     );
+  }
+  /** F-213-T06: a queue's spend over all days, counted as a lane's is; with `since` (ISO), only its current run's. */
+  queueUsed(queue: number, since = ''): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE queue_id = ? AND at >= ?')
+      .get(queue, since) as { usd: number };
+    return round(Number(row.usd));
   }
   /** The job's cost is known: the row becomes it. */
   settle(id: number, usd: number): void {
@@ -130,6 +148,15 @@ export class ApiCreditSpend {
       if (r.holder !== null && this.alive(Number(r.holder))) held += Number(r.usd);
       else settled += Number(r.usd);
     return { settled: round(settled), held: round(held) };
+  }
+  /** B-439-T05: recorded spend written after `asOf` (UTC ISO); every row without one (rows before `at` count then too). */
+  spentSince(asOf?: string): number {
+    const row = (
+      asOf
+        ? this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE at > ?').get(asOf)
+        : this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend').get()
+    ) as { usd: number };
+    return round(Number(row.usd));
   }
   /** What counts against the day cap: every row of the day. */
   spentOn(day: string): number {
@@ -171,6 +198,8 @@ export interface ClaudeSdkRunnerOptions {
   timeoutMs: number;
   /** F-223-T03: a lane job: its reservation names the lane and its budget stays inside the lane's cap. */
   lane?: { id: string; capUsd: number };
+  /** F-213-T06: a queue job whose queue has a total dollar cap: its runs together stay inside it. */
+  queue?: { id: number; capUsd: number; since?: string };
   env?: NodeJS.ProcessEnv;
   /** B-437-T01: a queue job's MCP server (`nerv mcp-queue --queue N`), as the claude runner gets it: only it, only its tools. */
   queueMcp?: QueueMcpServer;
@@ -228,10 +257,15 @@ function insideWorktree(worktree: string, input: Record<string, unknown>): boole
 }
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
 
-export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJobAgentRunner {
+export function createClaudeSdkRunner(
+  options: ClaudeSdkRunnerOptions,
+  platform: NodeJS.Platform = process.platform,
+): CodingJobAgentRunner {
   const model = options.model ?? SDK_MODELS[0];
   if (!(SDK_MODELS as readonly string[]).includes(model))
     throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
+  // B-556: as the other agents (src/coding-agents.ts), whose commands have no sandbox there; a test's stand-in runs none.
+  const windows = platform === 'win32' && !options.query ? NO_CODING_ON_WINDOWS : undefined;
   const query = options.query ?? (sdkQuery as SdkQuery);
   /** The day cap and the lane cap: a refusal in words, or what is left of each. */
   const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {
@@ -252,9 +286,18 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       return {
         refused: `Not started: lane ${lane.id} reached its cap of ${usd(lane.capUsd)} (${usd(laneUsed)} used).`,
       };
-    return { day, left, laneLeft };
+    // F-213-T06: the same floor for a queue with a total cap; a running step keeps the budget it was given.
+    const q = options.queue;
+    const queueUsed = q ? options.spend.queueUsed(q.id, q.since) : 0;
+    const queueLeft = q ? round(q.capUsd - queueUsed) : Infinity;
+    if (q && queueLeft < laneFloor(options.caps.jobUsd))
+      return {
+        refused: `Not started: ${queueName(q.id)} reached its cap of ${usd(q.capUsd)} (${usd(queueUsed)} used).`,
+      };
+    return { day, left, laneLeft: Math.min(laneLeft, queueLeft) };
   };
-  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+    if (windows) throw new Error(windows);
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
@@ -264,7 +307,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const lane = options.lane;
     const budget = Math.min(options.caps.jobUsd, left, laneLeft);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
-    const reservation = options.spend.reserve(day, budget, lane?.id);
+    const reservation = options.spend.reserve(day, budget, lane?.id, options.queue?.id);
     let grant: CreditGrant;
     try {
       grant = await options.credit.grant(budget);
@@ -382,11 +425,12 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
           // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
           settingSources: [],
-          systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: jobSystemRules(worktree) },
           maxBudgetUsd: budget,
           abortController,
         },
       })) {
+        onMessage?.(message);
         if (message.type === 'assistant')
           for (const block of message.message.content) if (block.type === 'text') onOutput?.(hide(block.text) + '\n');
         if (message.type === 'result') result = message;
@@ -397,14 +441,19 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         return { testPassed: false, testSummary: `claude-sdk ended without a result${note}.`, ...spend };
       }
       // The proxy's count of what the API reported, not the SDK's estimate.
-      const { tokens, costUsd } = grant.usage();
-      options.spend.settle(reservation, costUsd);
+      const { tokens, costUsd, cut } = grant.usage();
+      // B-408: a reply cut earlier in the job (and retried by the SDK) counted its input, not the output it streamed:
+      // the reservation stays (or the count, if more), the count beside it, as without a result.
+      if (cut) options.spend.leaveUnsettled(reservation, costUsd);
+      else options.spend.settle(reservation, costUsd);
       if (result.subtype === 'error_max_budget_usd')
         return {
           testPassed: false,
           testSummary: `Stopped: the job reached its API-credit cap of ${usd(budget)} (spent ${usd(costUsd)}).`,
           tokens,
           costUsd,
+          // B-582: only the job's own limit; a budget cut by the day, a lane or a queue says nothing about the job.
+          ...(budget === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
@@ -425,6 +474,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
   };
   // B-387-T02: asked before the job's worktree is made, so a refused job leaves none.
   run.refusal = () => {
+    if (windows) return windows;
     const r = room();
     return 'refused' in r ? r.refused : undefined;
   };

@@ -4,10 +4,15 @@
   "parent": "B-451",
   "title": "Pass bx-river's Next words so the forecast batches sit under a Next band (adopt 🧱 Bricks:F-033-T41)",
   "goal": "Pass bx-river's Next words so the forecast batches sit under a Next band (adopt 🧱 Bricks:F-033-T41)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Under the now line only each queue's current batch (running, waiting or stuck); every forecast batch below, under a Next heading, with the same cards, rail times and day lines; nothing else changes; browser test en and it at 1440 and 390 px with axe; a screenshot beside docs/design/river-v2/mock2-1440.png",
-    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main once NERV adopts 🧱 Bricks 0.37.0, which ships F-033-T41 (bricks#533, release PR open on 2026-12-19); the old branch fix/b-451-t01-river-now-next (PR #1957, closed, branch kept on GitHub) holds a first attempt (test/workshop-river-now-next.browser.mjs, web/src/river-view.ts, web/src/i18n.ts rvNextBand)."
+    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main once NERV adopts 🧱 Bricks 0.37.0, which ships F-033-T41 (bricks#533, release PR open on 2026-12-19); the old branch fix/b-451-t01-river-now-next (PR #1957, closed, branch kept on GitHub) holds a first attempt (test/workshop-river-now-next.browser.mjs, web/src/river-view.ts, web/src/i18n.ts rvNextBand).",
+    "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
+    "2026-12-21: external prerequisite bricks:F-033-T41 met: shipped in Bricks 0.38.0 (bricks#507), which NERV uses",
+    "2026-12-21: implemented on Bricks 0.38.0 (F-033-T41's next input): bx-river gets the words Next / Prossimi (i18n rvNextBand), so under the now line only each queue's current batch and every forecast batch under a Next band. Test first: test/workshop-river-now-next.browser.mjs, committed failing first in 108a8e22b on the first attempt's branch fix/b-451-t01-river-now-next (PR #1957); here only its phone tab is renamed to Q-01 (the queue names changed since), and it failed on main before the fix and passes after it, en and it at 1440 and 390 px with axe; test/workshop-river.browser.mjs reads the queued bands under the Next band (deliberate change, owner 2026-12-18). Screenshot: river-adopt-1440.png (local, mock fixture) beside docs/design/river-v2/mock2-1440.png. Not verified on the owner's live River",
+    "Test: node --test test/workshop-river-now-next.browser.mjs test/workshop-river.browser.mjs (after npm run build)",
+    "2026-12-22 (sweep #2391), kept implemented: #2292 merged on green CI; missing: a kept picture of the Next band beside mock2-1440.png (the one made was local only)."
   ],
   "dependsOn": [
     "bricks:F-033-T41"
@@ -41,9 +46,28 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
+    },
+    {
+      "pr": 2292,
+      "note": "Next band adopted; implemented"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "bricks:F-033-T41"
   ]
 }

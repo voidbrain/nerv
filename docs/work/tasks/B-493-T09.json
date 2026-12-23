@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-493-T09",
+  "parent": "B-493",
+  "title": "Fresh-context security review of the agy block-list route before agy jobs switch on",
+  "goal": "Fresh-context security review of the agy block-list route before agy jobs switch on",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-21 (owner decision 2026-12-21 in chat: \"agy block-list route\"): a reviewer in a fresh context that did not write B-493-T05 or B-493-T06 (the strongest model, design-reviewer) reads their diffs, the deny list and the self-check, and posts its verdict with node tools/post-review.mjs (--kind security).",
+    "It covers explicitly what stays writable to job code: /private/tmp and the user temp folder (whether anything NERV, the owner's tools or a later job runs or loads from there, and whether a job can leave something there for the next job or the host), and the conversation's own folder under ~/.gemini/antigravity-cli; plus whether the deny list misses a home folder a host tool later runs code from, whether the self-check can pass while the sandbox is open, and the TOCTOU fix.",
+    "Each finding is fixed or recorded as its own step or record before B-493-T07; the verdict and its PR comment cited here."
+  ],
+  "dependsOn": [
+    "B-493-T05",
+    "B-493-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed: one review run and its posted verdict; fixes it finds are estimated as their own steps. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1,
+    "baselineAgentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2354,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

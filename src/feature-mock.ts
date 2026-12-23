@@ -64,6 +64,19 @@ function sideBySide(entry: string, pictures: string[], folder: string): string |
   return paths.find((p) => p.startsWith(folder) && !pictures.includes(p)) ?? null;
 }
 
+/**
+ * B-521: the feature's final acceptance step is an owner-check with `effort.ownerKind` "procedure" that names one of
+ * the mock's pictures (by file name); a closed decision owner-check never compared the build with the mock.
+ */
+function isFinalAcceptance(task: Record<string, unknown>, pictures: readonly MockImage[]): boolean {
+  const effort = task.effort as { ownerKind?: unknown } | undefined;
+  if (effort?.ownerKind !== 'procedure') return false;
+  const text = [task.title, task.goal, ...(Array.isArray(task.acceptance) ? task.acceptance : [])]
+    .filter((v): v is string => typeof v === 'string')
+    .join('\n');
+  return pictures.some((p) => text.includes(p.path.slice(p.path.lastIndexOf('/') + 1)));
+}
+
 export function readFeatureMock(
   repos: readonly { id: string; localPath: string }[],
   repo: unknown,
@@ -100,7 +113,7 @@ export function readFeatureMock(
     const t = readJson(checkout, `docs/work/tasks/${f}`);
     if (!t || !DONE.includes(t.status)) continue;
     const step = f.slice(0, -5);
-    if (t.category === 'owner-check' && t.status !== 'implemented') accepted = { step };
+    if (t.category === 'owner-check' && t.status !== 'implemented' && isFinalAcceptance(t, shown)) accepted = { step };
     const entries = [
       ...(Array.isArray(t.acceptance) ? t.acceptance : []),
       ...(Array.isArray(t.prs) ? t.prs.map((p: { note?: unknown }) => p?.note) : []),

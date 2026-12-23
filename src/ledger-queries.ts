@@ -1,3 +1,4 @@
+import { promptArgs } from './printer-control.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Ballot, Verdict } from './policy.ts';
 import { explainSortie, type WhyRecord } from './why.ts';
@@ -10,6 +11,38 @@ export interface LedgerQueryHost {
   readonly db: DatabaseSync;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[];
   remoteResults(sortieId: string): string[];
+}
+
+const UNSETTLED_MS = 60 * 60_000;
+
+/**
+ * F-249-T05: the actions that may still run, in all runs, and until when they can hold an update back: `running` were
+ * let through and have no outcome yet; `unknown` ended without a known one. After an hour an action counts no more.
+ */
+export function unfinishedActions(
+  db: DatabaseSync,
+  now: Date,
+): { running: string[]; unknown: string[]; until: string } {
+  // As for the coding jobs: a database without a ledger has run no action.
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='grants'").get())
+    return { running: [], unknown: [], until: now.toISOString() };
+  const since = new Date(now.getTime() - UNSETTLED_MS).toISOString();
+  const read = (sql: string, ...args: string[]) => db.prepare(sql).all(...args) as { tool: string; at: string }[];
+  const running = read(
+    `SELECT x.tool,coalesce(g.used,x.created) AS at FROM grants g JOIN actions x ON x.id=g.action_id
+     WHERE (g.used>? OR (g.used IS NULL AND g.revoked IS NULL AND g.expires>?))
+     AND NOT EXISTS (SELECT 1 FROM events e WHERE e.sortie_id=x.sortie_id AND e.action_id=x.id AND e.kind IN ('action.done','action.failed'))`,
+    since,
+    now.toISOString(),
+  );
+  const unknown = read(
+    `SELECT json_extract(payload,'$.tool') AS tool,created AS at FROM events
+     WHERE kind='action.failed' AND created>? AND json_extract(payload,'$.unknown')=1`,
+    since,
+  );
+  const last = Math.max(now.getTime() - UNSETTLED_MS, ...[...running, ...unknown].map((a) => Date.parse(a.at)));
+  const names = (of: { tool: string }[]) => [...new Set(of.map((a) => a.tool))];
+  return { running: names(running), unknown: names(unknown), until: new Date(last + UNSETTLED_MS).toISOString() };
 }
 
 export class LedgerQueries {
@@ -49,11 +82,67 @@ export class LedgerQueries {
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
       actions: actions.length,
       waiting,
+      ...(r.status === 'open' && waiting && this.resting(r.id, r.source) ? { resting: true as const } : {}),
+      ...(this.unsettled(r.id) ? { unsettled: true as const } : {}),
       patterns: ballots.map((b) => b.pattern),
       why: question
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
+  }
+  /**
+   * F-249-T04: an action whose time was up, or whose result was lost, may still run. An hour is far more than the
+   * longest limit (3 minutes, `lateExecutorMs`) and keeps such an action from holding the update for ever.
+   */
+  private unsettled(id: string, now = new Date()): boolean {
+    return !!this.host.db
+      .prepare(
+        `SELECT 1 FROM events WHERE sortie_id=? AND kind='action.failed' AND created>?
+         AND json_extract(payload,'$.unknown')=1`,
+      )
+      .get(id, new Date(now.getTime() - UNSETTLED_MS).toISOString());
+  }
+  /**
+   * F-249-T04: a run with a waiting card that the automatic update may pass. Its turn is over (an owner's run is one
+   * action; Misato's says when it waits), every card it waits for is held for the morning, no job of it runs or ended
+   * uncertain, and every action the owner or the gate let through has its outcome.
+   */
+  private resting(id: string, source: string, now = new Date()): boolean {
+    const none = (sql: string, ...args: string[]) => !this.host.db.prepare(sql).get(id, ...args);
+    const unfinished =
+      "NOT EXISTS (SELECT 1 FROM events e WHERE e.action_id=x.id AND e.kind IN ('action.done','action.failed'))";
+    const turnOver =
+      source === 'owner' ||
+      ((source === 'misato' || source === 'hyuga') &&
+        !none("SELECT 1 FROM events WHERE sortie_id=? AND kind='misato.waiting'") &&
+        none(
+          `SELECT 1 FROM events e WHERE e.sortie_id=? AND e.kind LIKE 'misato.%' AND e.sequence>
+           (SELECT max(sequence) FROM events w WHERE w.sortie_id=e.sortie_id AND w.kind='misato.waiting')`,
+        ));
+    return (
+      turnOver &&
+      none(
+        `SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.sortie_id=? AND a.decision IS NULL
+         AND coalesce(json_extract(a.card,'$.heldUntil'),'')<=?`,
+        now.toISOString(),
+      ) &&
+      none(
+        `SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.sortie_id=? AND a.decision='approve' AND ${unfinished}`,
+      ) &&
+      none(
+        `SELECT 1 FROM actions x JOIN grants g ON g.action_id=x.id WHERE x.sortie_id=? AND ${unfinished}
+         AND (g.used IS NOT NULL OR (g.revoked IS NULL AND g.expires>?))`,
+        now.toISOString(),
+      ) &&
+      (this.missing('eva_jobs') ||
+        none("SELECT 1 FROM eva_jobs WHERE sortie_id=? AND state IN ('running','uncertain')")) &&
+      (this.missing('orchestration_runs') ||
+        none("SELECT 1 FROM orchestration_runs WHERE sortie_id=? AND status IN ('planned','running')"))
+    );
+  }
+  /** A ledger opened without the Store has only its own tables. */
+  private missing(table: string): boolean {
+    return !this.host.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table);
   }
   /** The facts explainSortie needs: the latest action's ballot, the owner's decision and what became of it. */
   why(
@@ -173,7 +262,7 @@ export class LedgerQueries {
       return {
         id: x.id,
         tool: x.tool,
-        args: JSON.parse(x.args) as Record<string, unknown>,
+        args: promptArgs(x.tool, JSON.parse(x.args) as Record<string, unknown>),
         ballot,
         created: x.created,
         status,

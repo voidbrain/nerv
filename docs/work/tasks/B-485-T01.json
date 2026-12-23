@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "B-485-T01",
+  "parent": "B-485",
+  "title": "Failing test first, then the design-doc generator writes a reviewed date in the owner-check step's effort",
+  "goal": "Failing test first, then the design-doc generator writes a reviewed date in the owner-check step's effort",
+  "status": "planned",
+  "acceptance": [
+    "A test fails first: the owner-check step built by src/design-doc-check.ts has an effort without a reviewed date and fails validateEffort (tools/work-items.mjs). Then the generator writes reviewed (the job's end date) and the test passes; the test is not edited to pass."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2183,
+      "note": "recorded"
+    },
+    {
+      "pr": 2241,
+      "note": "opened by NERV"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-464-T01",
+      "kind": "distinct",
+      "why": "B-464-T01 made a design-doc job add an owner-check step; B-485-T01 fixes that step's effort, which lacks the reviewed date the backlog check requires."
+    }
+  ]
+}

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-409",
-  "kind": "bug",
-  "title": "Git's ref store follows a commondir file inside GIT_DIR even when GIT_COMMON_DIR is set, so repositoryGitEnv's ref writes could land in a planted folder",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

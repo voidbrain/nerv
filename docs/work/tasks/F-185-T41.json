@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "F-185-T41",
+  "parent": "F-185",
+  "title": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
+  "goal": "Failing tests, then the open-PR limit counts only ready PRs; drafts get their own cap of 10",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-21 in chat: \"only ready PRs count, drafts get their own cap of 10 ok\". A repository's open-PR limit (prLimit, 20; F-185-T11, src/open-prs.ts countOpenPrs) counts only ready (non-draft) PRs; open drafts count separately, and a queue takes no new step in a repository with 10 or more open drafts",
+    "The wait says which cap holds (e.g. 'nerv has 21 ready PRs (limit 20)' or 'nerv has 10 draft PRs (cap 10): fix or close some'), on the River, the queue health and the stuck card",
+    "Tests failing first: 19 ready + 15 drafts starts a step; 20 ready waits on the PR limit; 5 ready + 10 drafts waits on the draft cap; a gh failure still waits as today",
+    "2026-12-21 (queue 1, batch 209): implemented in test/queue-draft-cap.test.ts (failing first, own commit) and src/queues.ts (DRAFT_PR_CAP, prWait), src/open-prs.ts (gh isDraft), queue text, supervisor stuck card and river/Timeline words. Assumptions, cheap to undo: the third test line's '19 ready + 15 drafts starts' contradicts the cap of 10 drafts, so the test uses 9 drafts; '20 ready waits' contradicts the T11 rule (waits above the limit, as the 21-ready example says), so 21 ready waits and 20 still starts. Draft wait does not trigger the lander. Owner may correct either reading",
+    "2026-12-21: ready. Every NERV queue sat idle from 12:05-13:15 on the PR cap while drafts were counted (NERV 22 open: 16 ready, 6 drafts; Bricks 24: 18 ready, 6 drafts); #2280 builds it. Records PR #2304.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: built (#2280); the owner confirms the two readings the job took: 20 ready PRs still start a step and 21 wait, and 10 drafts always wait (so 19 ready + 15 drafts waits)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2269,
+      "note": "step recorded"
+    },
+    {
+      "pr": 2280,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2304,
+      "note": "set ready"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

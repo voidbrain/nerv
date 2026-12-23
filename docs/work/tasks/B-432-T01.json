@@ -4,9 +4,10 @@
   "parent": "B-432",
   "title": "Failing test, then the guard ignores concurrent branch tracking writes and still catches the job's own config changes",
   "goal": "Failing test, then the guard ignores concurrent branch tracking writes and still catches the job's own config changes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A job fails only for a config change its own processes made (for example: only keys the job could write, or a change NERV can attribute to the job's sandbox), a concurrent tracking-branch write by another process neither fails the job nor is reverted, and a planted core.fsmonitor by the job still fails it (B-389 test kept)"
+    "A job fails only for a config change its own processes made (for example: only keys the job could write, or a change NERV can attribute to the job's sandbox), a concurrent tracking-branch write by another process neither fails the job nor is reverted, and a planted core.fsmonitor by the job still fails it (B-389 test kept)",
+    "2026-12-21, closed (derived closing, F-034-T02): #1851 merged 2026-12-16 and #2136 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,20 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
     "reviewed": "2026-12-16",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1851,
       "note": "recorded"
+    },
+    {
+      "pr": 2136
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

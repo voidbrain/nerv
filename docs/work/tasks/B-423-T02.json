@@ -2,38 +2,44 @@
   "version": 1,
   "id": "B-423-T02",
   "parent": "B-423",
-  "title": "Live check: an approved reorder from the live service opens its coordinator PR",
-  "goal": "Live check: an approved reorder from the live service opens its coordinator PR",
+  "title": "Agent: start a reorder on the live service so its Orange card waits for the owner",
+  "goal": "An approved reorder from the live service can be checked end to end",
   "status": "planned",
   "acceptance": [
-    "On the owner's chat OK, after a lifecycle update that carries B-431-T01: Workshop, Order tab, move one item, Commit order, approve the Orange card; the sortie ends with a coordinator PR link (no 'gh auth login' message); the PR is closed unmerged and the order left unchanged; evidence (sortie id, PR number) in the B-423 record; the same run passes B-192-T02 and B-196-T02"
+    "After a lifecycle update that carries B-431-T01: the agent opens the Workshop Order tab on the live service, moves one item and chooses Commit order, so an Orange card waits for approval; it writes B-423-T03's copy-paste (which card, what to tap, what it should then show) in the B-423 record and names the card in chat",
+    "2026-12-21 (owner-step triage): relabelled: the agent starts the reorder and checks the result; only the Orange card's approval is the owner's (B-423-T03). The agent closes the PR in B-423-T04."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "docs/work/records/B-423.md"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+    "Recorded in B-423"
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 0.5
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25,
+    "ownerHours": 0
   },
-  "category": "owner-check",
+  "category": "evaluation",
   "prs": [
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
     }
   ],
   "areas": [

@@ -84,11 +84,15 @@ test('the limit, the rate and turning the cloud on: limit unset is refused at en
   const on = planModels({}, { cloud: { enabled: true, monthlyLimitEur: 5, eurPerUsd: 0.9 } });
   assert.deepEqual(on.cloud, {
     provider: 'anthropic',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6', // F-259-T02 (owner, 2026-12-22): the default Opus is 5.6
     enabled: true,
     monthlyLimitEur: 5,
     eurPerUsd: 0.9,
   });
+  // F-259-T04: without the owner's price snapshot for the new default, a call is refused by name, never guessed.
+  assert.match(cloudBudgetRefusal(on.cloud!, {}, []) ?? '', /no price snapshot in euros for claude-opus-5-6/);
+  const priced = { ...prices[0]!, route: 'cloud' as const, model: 'claude-opus-5-6', currency: 'USD' };
+  assert.equal(cloudBudgetRefusal(on.cloud!, {}, [priced]), undefined);
   const changed = planModels(on, { cloud: { enabled: true, monthlyLimitEur: 8 } });
   assert.equal(changed.cloud?.eurPerUsd, 0.9, 'a change keeps the other cloud settings');
   assert.equal(changed.cloud?.monthlyLimitEur, 8);

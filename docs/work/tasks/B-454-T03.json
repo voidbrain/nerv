@@ -4,9 +4,10 @@
   "parent": "B-454",
   "title": "Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram",
   "goal": "Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Overdue scheduled workflows, audits and backlog freshness of repositories other than the one a queue works on are listed in Your turn and the inbox but never pushed to Telegram or the phone; CI overdue while a train of that repository runs is not a stall; tests"
+    "Overdue scheduled workflows, audits and backlog freshness of repositories other than the one a queue works on are listed in Your turn and the inbox but never pushed to Telegram or the phone; CI overdue while a train of that repository runs is not a stall; tests",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2131 merged on green CI (run 50562811432)."
   ],
   "dependsOn": [
     "B-454-T01"
@@ -26,16 +27,23 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2131 merged on green CI (run 50562811432). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1977,
       "note": "recorded"
+    },
+    {
+      "pr": 2131
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

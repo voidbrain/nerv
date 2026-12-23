@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "B-559-T01",
+  "parent": "B-559",
+  "title": "Chrome is told not to copy itself",
+  "goal": "Chrome is told not to copy itself",
+  "status": "closed",
+  "acceptance": [
+    "`test/test-chrome-keychain.test.ts`: every file in test/ and tools/ that starts the installed Chrome passes `--disable-features=MacAppCodeSignClone`. On a Mac, the browser helper run three times adds no copy.",
+    "2026-12-22 (clay-agent), cause shown on the owner's Mac with Chrome started in a scratch profile: closed through the browser it left no copy, ended by SIGTERM or SIGKILL it left one each; Playwright's own Chromium makes none; with `--disable-features=MacAppCodeSignClone` the installed Chrome makes none",
+    "2026-12-22 (clay-agent), implemented, test failing first (added to B-366's test over every Chrome start). The browser helper run three times: no new copy with the option, one or two each time without it, some of them from other browser runs at the same moment",
+    "Cost, measured on a separate APFS disk image: 0.71 MB of disk for each copy of the same Chrome, 0.7 GB for 1,000. Copies of older Chrome versions also keep that version's own data",
+    "The copies already on the Mac are not touched by this change, and a branch without it still leaves copies",
+    "2026-12-23, closed (closing sweep): #2466 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/test-chrome-keychain.test.ts",
+    "test/fixtures/browser.mjs",
+    "test/angular.browser.mjs",
+    "test/browser-click.browser.mjs",
+    "test/diyfpv-read.browser.mjs",
+    "tools/render-icons.mjs",
+    "docs/work/records/B-559.json",
+    "docs/work/records/B-559.md",
+    "docs/work/tasks/B-559-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2466,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

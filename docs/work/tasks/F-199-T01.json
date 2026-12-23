@@ -11,7 +11,8 @@
     "Every chart carries the solution's events as vertical markers (coordinator:F-043-T02), each named in words in the chart's marker list and its readout, filterable by kind (rule, format, process, release, tool); a project filter and a 4, 12 or 26 week range",
     "A week with no data is a gap, never zero; each chart says its source and its last refresh",
     "Owner 2026-12-09 (\"will work with historical data too?\"): the range is 4, 12, 26 weeks or All (the whole history coordinator:F-043-T01 serves); each chart says where its data starts",
-    "2026-12-15 (Queue W2, branch queue/w2-1215), skipped, not started: Bricks need. The acceptance asks that a week with no data be a gap, never zero; 🧱 Bricks bx-line-chart (0.33.0, the version NERV uses) joins a series' points across a missing x, so an absent week would be drawn as a line between its neighbours, and no Bricks step offers a break (searched the Bricks backlog: F-014-T03, F-016-T01, F-028-T02 closed; F-057-T01 and F-069-T01 are other parts). Bricks need: bx-line-chart breaks a series where a point is missing (for example a point with y null, or a gap input), shown as a gap in the line and named in the data table; NERV adopts the release that carries it. The rest is buildable now (coordinator trend_stats with weeks all and its events; the Summary section, filters and range)"
+    "2026-12-15 (Queue W2, branch queue/w2-1215), skipped, not started: Bricks need. The acceptance asks that a week with no data be a gap, never zero; 🧱 Bricks bx-line-chart (0.33.0, the version NERV uses) joins a series' points across a missing x, so an absent week would be drawn as a line between its neighbours, and no Bricks step offers a break (searched the Bricks backlog: F-014-T03, F-016-T01, F-028-T02 closed; F-057-T01 and F-069-T01 are other parts). Bricks need: bx-line-chart breaks a series where a point is missing (for example a point with y null, or a gap input), shown as a gap in the line and named in the data table; NERV adopts the release that carries it. The rest is buildable now (coordinator trend_stats with weeks all and its events; the Summary section, filters and range)",
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisites met: 🚦 Coordinator:F-043-T01 (trend_stats, closed 2026-12-13) and Coordinator:F-043-T02 (solution events, closed 2026-12-14), both live in the Coordinator service. The bx-line-chart gap need above is not a dependsOn and still stands"
   ],
   "dependsOn": [
     "coordinator:F-043-T01",
@@ -52,9 +53,17 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2283,
+      "note": "externalMet from the 2026-12-21 gap review"
     }
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "externalMet": [
+    "coordinator:F-043-T01",
+    "coordinator:F-043-T02"
   ]
 }

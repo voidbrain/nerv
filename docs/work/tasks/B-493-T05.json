@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "id": "B-493-T05",
+  "parent": "B-493",
+  "title": "Close giveBack's check-then-read race (TOCTOU) in lendJobGitFolder",
+  "goal": "Close giveBack's check-then-read race (TOCTOU) in lendJobGitFolder",
+  "status": "closed",
+  "acceptance": [
+    "A test committed first, failing without the fix: an entry of job-<id>.git swapped for a link between the check and the read is never followed.",
+    "Fix in src/coding-job.ts lendJobGitFolder: kill the job's process group before giveBack, or read entries with O_NOFOLLOW (review of #2195, 2026-12-20, in B-493's notes).",
+    "2026-12-21 (owner decision 2026-12-21 in chat: \"agy block-list route\"): still applies; agy jobs run on the host with the job's Git folder lent, so the race stays. No prerequisites: ready.",
+    "2026-12-23, closed (closing sweep): #2223, #2354, #2383 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. 2026-12-21: unchanged by the route change.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    },
+    {
+      "pr": 2354,
+      "note": "recorded"
+    },
+    {
+      "pr": 2383,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

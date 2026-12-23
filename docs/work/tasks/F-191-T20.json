@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-191-T20",
+  "parent": "F-191",
+  "title": "Trains and landings on the Timeline Gantt, and the batches a train carried in the calendar's train panel",
+  "goal": "The rest of F-191-T04: the Timeline's Gantt shows each merge train or single landing PR at its expected merge time, and the calendar's train panel names the batches the train carried, as the river's does",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T04 (2026-12-21, owner priority: close the River and its landing views; the calendar half shipped first): bx-gantt shows each train or single landing PR of the Landing zone at its expected merge time (src/calendar-landings.ts: its start plus F-170-T24's measured landing time; a landed one at its merge time), named with its PRs and checks in words; when bx-gantt has no item for it, a 🧱 Bricks step first (search Bricks records before opening one)",
+    "The calendar's bx-train-panel gets the batches the train carried (its `batches` input), from the same source as the river's (RiverBatch.train)",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed from F-191-T04's calendar half. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

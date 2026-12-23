@@ -64,6 +64,8 @@ export interface RiverPlanBatch {
   since: number | null;
   /** The batches that hold a prerequisite of one of its steps. */
   dependsOn: string[];
+  /** F-238-T11: its open steps with an open prerequisite in another batch, in its order. */
+  needs: { step: string; needs: string; batch: string }[];
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -203,14 +205,6 @@ export function heldSkipSteps(
       })
       .map((m) => m.step),
   );
-}
-
-/**
- * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
- * done steps out (the band's count still counts them), on keeps every step in its order.
- */
-export function shownSteps<T extends { done: boolean }>(steps: readonly T[], showDone: boolean): T[] {
-  return showDone ? [...steps] : steps.filter((s) => !s.done);
 }
 
 /**
@@ -414,17 +408,20 @@ export function riverPlan(
         start: known.length ? Math.min(...known) : null,
         since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
         dependsOn: [],
+        needs: [],
       });
     }
   }
   for (const b of plan) {
-    const needs = new Set<string>();
     for (const s of b.steps)
       for (const d of byId.get(s.id)!.dependsOn) {
         const h = holder.get(d);
-        if (h && h !== b.id) needs.add(h);
+        if (!h || h === b.id) continue;
+        const on = byId.get(d);
+        if (!s.done && !s.skipped && on && !isDone(on)) b.needs.push({ step: s.id, needs: d, batch: h });
       }
-    b.dependsOn = [...needs];
+    // Only what is still waited for: a done step in a running batch holds nothing up.
+    b.dependsOn = [...new Set(b.needs.map((n) => n.batch))];
   }
   return plan;
 }
@@ -441,19 +438,34 @@ export interface RiverStepTime {
  * then the batch's other open steps in its order, each after the one before, then the queue's later batches the same
  * way, each starting where the one before ends. Within the queue's run: a step that would start at or after the run's
  * end (`ends`, by queue) gets no time, nor anything after it. A queue with no running batch is left to the forecast.
+ * B-505-T01: `landing` (hours per repository, F-170-T24's measured median, as the forecast uses it) puts each batch's PR
+ * landing after its steps, the longest of its repositories, before the queue's next batch; `ends` (by batch id) is the
+ * batch's own end, its landing included. `holds` (by queue, knownWaitEnds) is when a wait the queue knows ends.
+ * B-505-T02: `unknown` (unknownWaitQueues) are the queues whose wait has no known end (a drain, Stuck): they get no
+ * times, as a queue with no running batch gets none.
  */
 export function riverTimes(
   plan: readonly RiverPlanBatch[],
   active: ReadonlyMap<string, string>,
   now: number,
   ends: ReadonlyMap<number, number> = new Map(),
-): { steps: Map<string, RiverStepTime>; starts: Map<string, number> } {
+  {
+    landing = new Map(),
+    holds = new Map(),
+    unknown = new Set(),
+  }: {
+    landing?: ReadonlyMap<string, number>;
+    holds?: ReadonlyMap<number, number>;
+    unknown?: ReadonlySet<number>;
+  } = {},
+): { steps: Map<string, RiverStepTime>; starts: Map<string, number>; ends: Map<string, number> } {
   const steps = new Map<string, RiverStepTime>();
   const starts = new Map<string, number>();
-  const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
+  const batchEnds = new Map<string, number>();
+  const timed = new Set(plan.filter((b) => b.zone === 'running' && !unknown.has(b.queue)).map((b) => b.queue));
   for (const queue of timed) {
     const end = ends.get(queue) ?? Infinity;
-    let at = now;
+    let at = Math.max(now, holds.get(queue) ?? now);
     for (const b of plan.filter((x) => x.queue === queue).sort((x, y) => x.round - y.round)) {
       const open = b.steps.filter((s) => !s.done && !s.skipped);
       const first = open.find((s) => s.id === active.get(b.id));
@@ -465,9 +477,60 @@ export function riverTimes(
         steps.set(s.id, { start: at, end: until });
         at = until;
       }
+      // A batch cut by the run's end has no end of its own.
+      if (!open.length || open.some((s) => !steps.has(s.id))) continue;
+      const repos = open.flatMap((s) => (s.id.includes(':') ? [s.id.slice(0, s.id.indexOf(':'))] : []));
+      at += Math.max(0, ...repos.map((r) => landing.get(r) ?? 0)) * 3_600_000;
+      batchEnds.set(b.id, at);
     }
   }
-  return { steps, starts };
+  return { steps, starts, ends: batchEnds };
+}
+
+/**
+ * B-505-T01, F-170-T31: a repository's measured landing hours: its own median (`repos`), else the overall one
+ * (`overall`, F-170-T24); null while neither is read. The Landing zone's expected merge and the River's times share it.
+ */
+export function repoLanding(
+  repo: string,
+  repos: Readonly<Record<string, number | null>> | undefined,
+  overall: number | null | undefined,
+): number | null {
+  const h = repos?.[repo] ?? overall;
+  return typeof h === 'number' ? h : null;
+}
+
+/**
+ * B-505-T01: when each queue's known wait ends (ms, by queue), from GET /api/queues/health: a queue that waits or is
+ * idle on the PR limit or a repository lock starts again once a train in flight lands, the first expected merge (its
+ * start plus its repository's measured landing hours, as the Landing zone says it), never before now. A queue with
+ * neither cause, or no train in flight with a known time, is left out: its wait's end is not known.
+ */
+export function knownWaitEnds(
+  health: readonly { queue: number; state: string; causes: readonly string[] }[],
+  trains: readonly { repo: string; landed: boolean; startedAt: string | null }[],
+  hours: (repo: string) => number | null,
+  now: number,
+): Map<number, number> {
+  const merges = trains.flatMap((x) => {
+    const h = hours(x.repo);
+    return !x.landed && x.startedAt && h !== null ? [Date.parse(x.startedAt) + h * 3_600_000] : [];
+  });
+  const first = merges.length ? Math.max(now, Math.min(...merges)) : null;
+  const ends = new Map<number, number>();
+  if (first === null) return ends;
+  for (const q of health)
+    if ((q.state === 'waiting' || q.state === 'idle') && q.causes.some((c) => c === 'pr-limit' || c === 'repo-held'))
+      ends.set(q.queue, first);
+  return ends;
+}
+
+/**
+ * B-505-T02: the queues whose wait has no known end (GET /api/queues/health, `noEnd`: a drain or NERV's hold past its
+ * limit). No end is invented for them: the River times none of their batches.
+ */
+export function unknownWaitQueues(health: readonly { queue: number; noEnd?: string | null }[]): Set<number> {
+  return new Set(health.filter((q) => q.noEnd).map((q) => q.queue));
 }
 
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
@@ -617,9 +680,9 @@ export function riverFind(plan: readonly RiverPlanBatch[], query: string): River
 }
 
 /** F-181-T14: a pool group's estimate label, from the step's forecast start: today, tomorrow, a day this week, then less precise. */
-export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'months' | 'all' | 'later';
-/** B-351: the River's Zoom levels (bx-river's), each a span the pool groups by. */
-export type PoolZoom = 'day' | 'week' | 'month' | '3m' | '6m' | 'all';
+export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'week' | 'month' | 'all' | 'later';
+/** B-351, F-238-T09: what the pool is grouped by, picked on its own head (bx-river's groupBy). */
+export type PoolGroupBy = 'day' | 'week' | 'month' | 'all';
 
 export interface RiverPoolPlanStep {
   id: string;
@@ -631,20 +694,22 @@ export interface RiverPoolPlanStep {
   ownerKind: string | null;
   /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
   dependsOn: string[];
+  /** F-238-T11: which open step it needs in each of them, as RiverPlanBatch.needs: why each line is there. */
+  needs: { step: string; needs: string; batch: string }[];
 }
 
 export interface RiverPoolPlanGroup {
   /**
    * "today", "tomorrow", "day-2026-12-15", "next-week" or "later" at Day; "week-2026-12-13" (from its first day),
-   * "month-2026-12", "months-2026-12" (3 or 6 months from that month) or "all" at the wider zooms (B-351).
+   * "month-2026-12" or "all" at the wider groupings (B-351).
    */
   id: string;
   bucket: PoolBucket;
   /** The earliest forecast start of its steps (ms), or null when none has one. */
   at: number | null;
-  /** Its local day (YYYY-MM-DD) for today, tomorrow and a day, its first day for a week or months; null otherwise. */
+  /** Its local day (YYYY-MM-DD) for today, tomorrow and a day, its first day for a week or month; null otherwise. */
   day: string | null;
-  /** B-351: the last day (YYYY-MM-DD) of a week or months group; null otherwise. */
+  /** B-351: the last day (YYYY-MM-DD) of a week or month group; null otherwise. */
   until: string | null;
   /** Next week and later fold to their count: further down, less detail. */
   folded: boolean;
@@ -686,21 +751,21 @@ interface Bucket {
   until: string | null;
 }
 const LATER: Bucket = { id: 'later', bucket: 'later', rank: Number.MAX_SAFE_INTEGER, day: null, until: null };
-/** A month (YYYY-MM) and its first and last days, `by` months after `month`'s. */
-function monthSpan(month: string, by: number, length: number): { key: string; day: string; until: string } {
+/** The month (YYYY-MM) `by` months after `month`, and its first and last days. */
+function monthSpan(month: string, by: number): { key: string; day: string; until: string } {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(Date.UTC(y!, m! - 1 + by, 1));
-  const last = new Date(Date.UTC(y!, m! - 1 + by + length, 0));
+  const last = new Date(Date.UTC(y!, m! + by, 0));
   const day = first.toISOString().slice(0, 10);
   return { key: day.slice(0, 7), day, until: last.toISOString().slice(0, 10) };
 }
-/** B-351: the group of a forecast start `t` at `zoom`: Day keeps F-181-T14's buckets, wider zooms span weeks or months. */
-function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
-  if (zoom === 'day') return { ...bucketOf(now, t), until: null };
+/** B-351: the group of a forecast start `t` by `by`: Day keeps F-181-T14's buckets, the wider ones span weeks or months. */
+function groupBucket(now: number, t: number | null, by: PoolGroupBy): Bucket {
+  if (by === 'day') return { ...bucketOf(now, t), until: null };
   if (t === null) return LATER;
   const days = Math.max(0, daysFrom(now, t));
-  if (zoom === 'all') return { id: 'all', bucket: 'all', rank: 0, day: null, until: null };
-  if (zoom === 'week') {
+  if (by === 'all') return { id: 'all', bucket: 'all', rank: 0, day: null, until: null };
+  if (by === 'week') {
     const k = Math.floor(days / 7);
     const shift = (n: number) => isoDay(Date.parse(isoDay(now) + 'T12:00:00') + n * DAY_MS);
     const day = shift(7 * k);
@@ -710,26 +775,22 @@ function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
   const there = isoDay(Math.max(now, t)).slice(0, 7);
   const months =
     (Number(there.slice(0, 4)) - Number(here.slice(0, 4))) * 12 + Number(there.slice(5)) - Number(here.slice(5));
-  const length = zoom === 'month' ? 1 : zoom === '3m' ? 3 : 6;
-  const k = Math.floor(months / length);
-  const span = monthSpan(here, k * length, length);
-  return zoom === 'month'
-    ? { id: `month-${span.key}`, bucket: 'month', rank: k, day: span.day, until: span.until }
-    : { id: `months-${span.key}`, bucket: 'months', rank: k, day: span.day, until: span.until };
+  const span = monthSpan(here, months);
+  return { id: `month-${span.key}`, bucket: 'month', rank: months, day: span.day, until: span.until };
 }
 
 /**
  * B-435-T03 (owner 2026-12-17, "why minimized days still show tasks?"): the milestones the pool draws: those under an
- * open group (`open`, else every group not folded) at Day and Week; the wider zooms fold every group to its count and
+ * open group (`open`, else every group not folded) at Day and Week; the wider ones fold every group to its count and
  * keep their milestones.
  */
 export function openMilestones<M extends { group: string }>(
   milestones: readonly M[],
   groups: readonly { id: string; folded: boolean }[],
   open: readonly string[] | null,
-  zoom: PoolZoom,
+  groupBy: PoolGroupBy,
 ): M[] {
-  if (zoom !== 'day' && zoom !== 'week') return [...milestones];
+  if (groupBy !== 'day' && groupBy !== 'week') return [...milestones];
   const ids = new Set(open ?? groups.filter((g) => !g.folded).map((g) => g.id));
   return milestones.filter((m) => ids.has(m.group));
 }
@@ -748,14 +809,15 @@ export const MILESTONE_FEATURE_STEPS = 5;
  */
 export function riverPool(
   nodes: readonly WorkGraphNode[],
-  plan: readonly { id: string; steps: readonly { id: string }[] }[],
+  plan: readonly { id: string; steps: readonly { id: string; done?: boolean }[] }[],
   items: readonly { id: string; start: number; end: number }[],
   now: number,
   parked: readonly string[],
-  zoom: PoolZoom = 'day',
+  groupBy: PoolGroupBy = 'day',
 ): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
+  const done = new Set(plan.flatMap((b) => b.steps.flatMap((s) => (s.done ? [s.id] : []))));
   const item = new Map(items.map((i) => [i.id, i]));
   const parkedSet = new Set(parked);
   const open = nodes
@@ -773,7 +835,7 @@ export function riverPool(
   const groups = new Map<string, RiverPoolPlanGroup & { rank: number }>();
   for (const n of open) {
     const start = item.get(n.id)?.start ?? null;
-    const b = zoomBucket(now, start, zoom);
+    const b = groupBucket(now, start, groupBy);
     const g = groups.get(b.id) ?? {
       id: b.id,
       bucket: b.bucket,
@@ -781,11 +843,15 @@ export function riverPool(
       at: null,
       day: b.day,
       until: b.until,
-      // Further down, less detail: at Day next week and later, at a wider zoom every group after the first.
-      folded: b.bucket === 'next-week' || b.bucket === 'later' || (zoom !== 'day' && b.rank > 0),
+      // Further down, less detail: at Day next week and later, at a wider one every group after the first.
+      folded: b.bucket === 'next-week' || b.bucket === 'later' || (groupBy !== 'day' && b.rank > 0),
       steps: [],
     };
     if (start !== null) g.at = g.at === null ? start : Math.min(g.at, start);
+    const needs = n.dependsOn.flatMap((d) => {
+      const from = done.has(d) ? undefined : (holder.get(d) ?? (inPool.has(d) ? d : undefined));
+      return from ? [{ step: n.id, needs: d, batch: from }] : [];
+    });
     g.steps.push({
       id: n.id,
       title: n.title,
@@ -793,9 +859,8 @@ export function riverPool(
       hours: hoursOf(n),
       owner: isOwnersStep(n),
       ownerKind: n.ownerKind ?? null,
-      dependsOn: [
-        ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
-      ],
+      dependsOn: [...new Set(needs.map((x) => x.batch))],
+      needs,
     });
     groups.set(b.id, g);
   }
@@ -831,7 +896,7 @@ export function riverPool(
   }
   const milestones = [...ends]
     .flatMap(([id, m]) => {
-      const rank = zoomBucket(now, m.at, zoom).rank;
+      const rank = groupBucket(now, m.at, groupBy).rank;
       const group = ordered.find((g) => g.rank >= rank) ?? ordered.at(-1);
       return group ? [{ id, ...m, group: group.id }] : [];
     })

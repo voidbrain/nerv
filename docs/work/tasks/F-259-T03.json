@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "id": "F-259-T03",
+  "parent": "F-259",
+  "title": "Discover Claude models from the Models API instead of a hand-kept list",
+  "goal": "Discover Claude models from the Models API instead of a hand-kept list",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-22, after F-259-T01 added Opus 5.6 by hand: \"do we need to add manually every time?\". Today CLOUD_MODELS (src/cloud-models.ts) and DEFAULT_EFFORT (src/model.ts) are edited for every new Claude model.",
+    "Failing tests first: NERV reads GET /v1/models (platform.claude.com/docs/en/api/models/list, checked 2026-12-22) with the key it already holds, paging through has_more, and caches the result (about daily). Per model it keeps id, display_name, line (opus, sonnet, haiku, fable, mythos or null; never inferred from the id), lifecycle (active, deprecated, retired) with retires_at, the supported capabilities.effort levels, max_input_tokens and max_tokens.",
+    "Role routes, the models picker and the claude queue runner offer the active models of each line, show a deprecated one with its retirement date, and never offer a retired one; a model with line null is not offered. A role effort the model does not support is refused by name. The API gives no default effort: the documented defaults in DEFAULT_EFFORT stay, and an unlisted model uses medium (effortFor).",
+    "The opus and sonnet short names and models.cloud.model stay owner-set: a new model in a line raises a notice and an owner decision step, never a silent switch. Prices are not in the API: model-prices.json stays the source, a discovered model without a snapshot shows no price yet, and the cloud limit refuses it as today. With no key or no network NERV falls back to the static list (today's CLOUD_MODELS).",
+    "Owner 2026-12-22: \"F-259-T03 only antrhopic?\". Yes: this step covers Claude models only. It builds what the other runners reuse (F-259-T06 to F-259-T08): a cached list per runner, the notice, the owner's choice, the static fallback, and a list the web forms read from the service instead of the one built into the page (runnerModels in web/src/queue-form.ts, queue-menu.ts and timeline-view.ts).",
+    "Ready 2026-12-22: nothing blocks it. It changes the same files as #2375 (F-259-T04), so it starts from a main that has #2375.",
+    "2026-12-22, implemented (tests first, through a fake Models API; the real one was never asked). src/model-discovery.ts reads the list with paging, once a day, into model-lists.json in the data home; src/runner-models.ts holds the rules and serves every process and the web forms (GET /api/models/lists). Choices made here: the request needs only the key, not the cloud route on, because the claude queues use the list too; a role, or a queue run, already saved with a model that is no longer listed still reads (a lost list never stops NERV), while a new choice is checked; an effort set by hand in config.json is refused when the call is made, naming the model and the effort; the claude-sdk runner keeps its two models (SDK_MODELS).",
+    "2026-12-22, changed from the acceptance above (coordinator, in the review; the owner is told): no backlog decision step is opened for a new model. NERV cannot write one from the running service, and the decision is one command. In its place: the inbox notice with that command, and `nerv models` lists each new model as \"Not decided yet\" until the owner picks it or keeps the present one (models short NAME MODEL). Not tried: the real Models API and the running service.",
+    "2026-12-22, review of 71095c23 (CHANGES) fixed, failing tests first: a display name becomes one short line and the notice stays under the inbox limit; an id that is not a Claude name is dropped; each new model is told once, also when it leaves the list and returns or the list cannot be saved; the brain asks the API (models.discover), so the key stays there; a mistyped cloud model is refused as \"not in the Claude list\" and a retired one as retired; a new queue run must name a model on offer, while one already saved stays."
+  ],
+  "dependsOn": [
+    "F-259-T01"
+  ],
+  "resources": [
+    "src/cloud-models.ts",
+    "src/model.ts",
+    "src/model-catalogue.ts",
+    "src/model-setup.ts",
+    "src/queue-runs.ts",
+    "web/src/queue-form.ts",
+    "web/src/queue-menu.ts",
+    "web/src/timeline-view.ts",
+    "docs/guides/models-and-pilots.md",
+    "docs/work/records/F-259.md",
+    "src/runner-models.ts",
+    "src/model-discovery.ts",
+    "src/runtime.ts",
+    "src/server.ts",
+    "web/src/forecast-store.ts",
+    "web/src/model-label.ts",
+    "web/src/models-panel.ts",
+    "src/brain-process.ts",
+    "src/cloud-budget.ts",
+    "src/forecast-settings-store.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2402,
+      "note": "recorded"
+    },
+    {
+      "pr": 2432,
+      "note": "recorded"
+    },
+    {
+      "pr": 2421,
+      "note": "contained: joined with F-257-T01 after #2432"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

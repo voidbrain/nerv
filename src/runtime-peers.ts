@@ -12,6 +12,8 @@ import {
   type ExternalTools,
   type OwnerAction,
 } from './runtime-api.ts';
+import { RpcFault } from './rpc.ts';
+import { ActionOutcomeUnknown } from './runtime-approvals.ts';
 import { WORKER_RESULT_BYTES, type WorkerClaim, type WorkerContext, type WorkerLease } from './worker-jobs.ts';
 
 export interface RuntimePeersHost {
@@ -30,6 +32,8 @@ export interface RuntimePeersHost {
   /** F-021-T04: the MCP tools granted on this base now (a changed or vanished tool is suspended, not listed). */
   externalTools(): Promise<ExternalTools>;
   toolsProcess(): ProcessClient;
+  /** The owner's language, for what another base's printer answered. */
+  language?(): 'it' | 'en';
 }
 
 /**
@@ -138,7 +142,7 @@ export class RuntimePeers {
                       'Cancellation requested; remote work may have started. Inspect its receipt before releasing or repeating it.',
                   };
           }
-          const text = remoteOutcomeText(q.base, q.tool, result);
+          const text = remoteOutcomeText(q.base, q.tool, result, {}, this.host.language?.());
           const changed = await this.host.nervous.call('kaji.outboxDone', {
             id: q.id,
             result,
@@ -219,7 +223,7 @@ export class RuntimePeers {
               error: 'Remote result exceeded its bound; inspect the destination trace.',
             };
           const name = (await this.host.bases().catch(() => [])).find((b) => b.baseId === q.base)?.name ?? q.base;
-          const reply = remoteOutcomeText(name, q.tool, result, q.args);
+          const reply = remoteOutcomeText(name, q.tool, result, q.args, this.host.language?.());
           const changed = await this.host.nervous.call(
             result.outcome === 'approval' ? 'kaji.outboxProgress' : 'kaji.outboxDone',
             { id: q.id, result, said: { base: name, text: reply } },
@@ -347,11 +351,16 @@ export class RuntimePeers {
                 },
                 lease,
               )
-              .catch(() => ({
-                outcome: 'invalid',
+              .catch((e: unknown) => ({
+                // B-552: an answer that was lost says nothing about the action: it may have run.
+                outcome:
+                  e instanceof ActionOutcomeUnknown || (e instanceof RpcFault && e.code === -32001)
+                    ? 'uncertain'
+                    : 'invalid',
                 error: 'Worker action failed or its lease/authority changed; inspect the local trace.',
               }))
-              .then((r) => (granted ? this.callGranted(r, item, granted) : r) as Promise<Record<string, unknown>>);
+              .then((r) => (granted ? this.callGranted(r, item, granted) : r) as Promise<Record<string, unknown>>)
+              .then((r) => (r.unknown ? { ...r, outcome: 'uncertain' } : r));
     // Rejecting the approval card already settled this job's receipt: report the refusal, record nothing twice.
     if ('settled' in result) return { refused: result.refused };
     if ('approvalId' in result && result.approvalId) return result;

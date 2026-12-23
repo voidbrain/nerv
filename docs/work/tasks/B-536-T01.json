@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-536-T01",
+  "parent": "B-536",
+  "title": "Failing test first: a Reject withdraws an approval that never ran",
+  "goal": "Failing test first: a Reject withdraws an approval that never ran",
+  "status": "closed",
+  "acceptance": [
+    "Failing test first through the real Store: after the restart the Reject runs nothing, the card reads reject and a later Approve runs nothing either; an action that already ran keeps its approval; a repeated Approve within the 60 seconds still runs once, never twice.",
+    "2026-12-22, implemented: test/reject-after-stop.test.ts, committed failing first. A Reject (or an edit) of an approval that never ran revokes its unused grant and records the new answer (Ledger.withdraw); decideCore runs an action only when the answer itself is an Approve. The ledger keeps both answers. A refused package card ends its request in this case too.",
+    "2026-12-22, review of #2397 (CHANGES): outside (MCP) tools too. A Reject of an approval whose call was not authorised yet withdraws it; once the call is authorised the first answer stays. Failing test first. test/ledger.test.ts expected the old answer for an approval that never ran and changes for that reason.",
+    "2026-12-22, closed: #2397 landed with train #2404 on green CI (run 51064359297); security review APPROVE at 66a374c2318d26116184b9739ddeecb0607dcc7e. decideCore and Ledger.withdraw are on main."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/store-sorties.ts",
+    "src/ledger-approvals.ts",
+    "src/ledger.ts",
+    "src/store.ts",
+    "test/reject-after-stop.test.ts",
+    "docs/work/records/B-536.md",
+    "docs/work/records/B-536.json",
+    "docs/work/tasks/B-536-T01.json",
+    "docs/work/tasks/B-536-T02.json",
+    "docs/agents/areas/local-core.md",
+    "test/ledger.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 hours",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2397,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-516-T08",
+  "parent": "B-516",
+  "title": "The stored hold: a finished job's step waits until its PR is seen or the owner lets it go",
+  "goal": "A finished job's step never starts again while its work is on the way to a PR, or after a push that failed",
+  "status": "planned",
+  "acceptance": [
+    "Design first: docs/design/B-516-T08.md. The table and its migration get a data review before the code lands",
+    "Failing tests first, one for each way out in the design's table: no commit to open, card rejected, card expired, push succeeded and PR seen, push refused for another PR, PR closed without merge, branch gone, and nerv queue release. A read that fails ends nothing",
+    "Failing tests first for the holes: an approved card whose push still runs; a push that failed; a process that dies between a job's end and its card (two real processes); an old database without the table, with a card that waits; a base that takes over",
+    "The hold is written in the transaction that frees the repository's lock, and the pass and queue.startStep read it where they read the lock",
+    "Safe without the button: a test shows that a new card for a job whose push failed can be made from the job view, and that rejecting it lets the step go",
+    "waitingJobCards as a gate (B-516-T03) and the look at the cards in startQueueStep (B-516-T07) go; their tests stay and pass unchanged",
+    "The queue's existing line says in plain words why the step is held, in English and Italian"
+  ],
+  "dependsOn": [
+    "B-516-T07"
+  ],
+  "resources": [
+    "docs/design/B-516-T08.md",
+    "src/eva-jobs.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "src/step-taken.ts",
+    "src/coordinator-snapshot.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

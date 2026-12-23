@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "parent": "F-257",
+  "privacy": "Neutral invented sorties, executors and messages only; no owner data, tokens or real conversation text in Git, tests or logs.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner",
+    "A visible change in how a section looks or behaves goes to the owner"
+  ],
+  "areas": [
+    "frontend"
+  ],
+  "prs": [
+    {
+      "pr": 2318,
+      "note": "step recorded"
+    }
+  ],
+  "id": "F-257-T02",
+  "title": "A 'retry request' button on a failed sortie, en and it",
+  "goal": "A 'retry request' button on a failed sortie, en and it",
+  "status": "planned",
+  "acceptance": [
+    "A bx-button (🧱 Bricks; no new part) shown only on a sortie in a failed end state; it calls F-257-T01 and shows the new attempt, with a disabled/pending state while it runs and the error if the retry fails",
+    "A browser test: the button appears only on a failed sortie, re-sends on click, and is absent on a running or succeeded one; en and it, axe clean"
+  ],
+  "dependsOn": [
+    "F-257-T01"
+  ],
+  "resources": [
+    "web/src/sortie-detail.ts",
+    "web/src/i18n.ts",
+    "web/src/**",
+    "test/**",
+    "docs/work/records/F-257.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "angular",
+    "typescript"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1.5
+  }
+}

@@ -206,6 +206,18 @@ test('B-240: a scoped run for any web/src or src group runs the no-backlog-ID gu
   assert.ok(selectedTests(config, web.groups, web.files).includes('test/user-text-ids.test.ts'));
 });
 
+// B-580: no group named test/startup-tables.test.ts, so a scoped change to a module whose tables the Store opens skipped it.
+test('B-580: a change to what the nervous process opens at start selects the start-up tables test', () => {
+  for (const file of ['src/nervous-process.ts', 'src/store.ts', 'src/model-usage.ts']) {
+    const chosen = plan(config.verification, { ...fresh, files: [file] });
+    assert.ok(chosen.groups.includes('startup'), `${file} names the startup group`);
+    assert.ok(selectedTests(config, chosen.groups, chosen.files).includes('test/startup-tables.test.ts'), file);
+  }
+  // In no group on purpose: an unmapped source asks for the full suite, a mapped one only for its group's tests.
+  for (const file of ['src/lanes.ts', 'src/store-sorties.ts'])
+    assert.equal(plan(config.verification, { ...fresh, files: [file] }).full, true, file);
+});
+
 // B-416: validate ran the whole suite with coverage and every other check in one job, and a slow runner pushed it past
 // its 20-minute limit. The suite now has its own job; the required check validate waits on both halves.
 test('B-416: the suite with coverage runs in its own job and the required validate check passes only when both halves did', () => {
@@ -218,9 +230,15 @@ test('B-416: the suite with coverage runs in its own job and the required valida
   const tests = job('tests'),
     checks = job('checks'),
     validate = job('validate');
-  assert.match(tests, /run: npm run test:coverage/);
+  // B-486-T01, requirement changed on purpose: the suite runs in the tests-shard jobs; tests merges their coverage.
+  // B-486-T01: four shards, test/gauntlet-ledger.test.mjs alone on the first (B-165's child Gauntlet run starved next
+  // to process-spawning files and passed its 280 s bound in CI run 50635926019).
+  assert.match(
+    job('tests-shard'),
+    /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4 test:coverage --alone=test\/gauntlet-ledger\.test\.mjs\n/,
+  );
+  assert.match(job('tests-shard'), /timeout-minutes: 20/);
   assert.match(tests, /coverage-table\.mjs --check/);
-  assert.match(tests, /timeout-minutes: 20/);
   assert.doesNotMatch(checks, /test:coverage|selected-tests|coverage-table/);
   assert.match(checks, /run: npm run test:browser/);
   assert.match(validate, /needs: \[plan, checks, tests\]/);
@@ -247,6 +265,49 @@ test('B-416: the suite with coverage runs in its own job and the required valida
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
+});
+
+// B-486-T01: test:coverage on one Linux runner reached the 20-minute limit (every test passed, wall 1160 s). It runs as
+// three shards; the tests job, which validate waits on, passes only when every shard did, and merges their coverage.
+test('B-486-T01: the Linux suite runs in parallel shards and the tests job merges their coverage and passes only when every shard did', () => {
+  const job = (name) => {
+    const start = workflow.indexOf('\n  ' + name + ':\n');
+    assert.ok(start >= 0, name + ' job');
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
+    return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
+  };
+  const shard = job('tests-shard'),
+    tests = job('tests');
+  assert.match(shard, /needs: plan\n/);
+  assert.match(shard, /name: tests-\$\{\{ matrix\.shard \}\}/);
+  assert.match(
+    shard,
+    /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3, 4\]' \|\| '\[1\]'\) \}\}/,
+  );
+  assert.match(shard, /name: coverage-lcov-\$\{\{ matrix\.shard \}\}\n {10}path: coverage\/lcov\.info/);
+  assert.match(shard, /run: node tools\/selected-tests\.mjs/);
+  assert.doesNotMatch(shard, /coverage-table/);
+  assert.match(tests, /needs: \[plan, tests-shard\]/);
+  assert.match(
+    tests,
+    /if: always\(\) && \(needs\.plan\.outputs\.full == 'true' \|\| needs\.plan\.outputs\.unit == 'true'\)/,
+  );
+  assert.match(tests, /pattern: coverage-lcov-\*/);
+  assert.match(tests, /node tools\/lcov-merge\.mjs coverage\/lcov\.info .* && node tools\/lcov-summary\.mjs/);
+  assert.doesNotMatch(tests, /npm |test-shard/, 'the merging job runs no tests');
+  const script = /run: (test "\$SHARDS" = success)\n/.exec(tests);
+  assert.ok(script, 'tests checks the shards first');
+  /** @param {string} result */
+  const passes = (result) => {
+    try {
+      execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, SHARDS: result }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.equal(passes('success'), true);
+  for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
 test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the required browser-extended check passes only when both did', () => {

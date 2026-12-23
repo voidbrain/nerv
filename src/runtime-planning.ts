@@ -1,9 +1,12 @@
+import type { ResumeAsked } from './store-sorties.ts';
 import { ownerLanguage, readConfig, readScrolls } from './config.ts';
 import { toolDocs } from './executors.ts';
 import { TOOL_INDEX_READ, freeReadTurns } from './tool-index.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { argsHash } from './ledger.ts';
 import {
+  aloneLine,
+  aloneRefusal,
   MAX_REPLY_CHARS,
   MAX_STEPS,
   doneReply,
@@ -15,6 +18,7 @@ import {
   parseAdvice,
   readResultReply,
   requestLanguage,
+  unknownReply,
   waitingReply,
   validateFleetChatReply,
   validateReminderTitle,
@@ -38,10 +42,20 @@ import { callGrantedMcp } from './runtime-tools.ts';
 import type { OperatorResolution } from './operator-directory.ts';
 import { canRunRemotePilot, chooseAdvisers, rankPilots, type Chosen, type Pilot, type PilotOffer } from './pilots.ts';
 import { TAINTED_ISOLATION, defaultPolicy, isolationRefusalReply } from './policy.ts';
+import {
+  commandRefused,
+  printerCommand,
+  printerControlText,
+  printerControlWords,
+  printerName,
+} from './printer-control.ts';
+import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
+import { withContext } from './comms-view.ts';
+import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { chooseActiveSkill, type AppliedSkill } from './skills.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   guardActionDuplicates,
   type ActReply,
@@ -50,7 +64,7 @@ import {
   type OwnerAction,
   withRemoteResults,
 } from './runtime-api.ts';
-import type { RemoteConsultant } from './runtime-approvals.ts';
+import { ActionOutcomeUnknown, type RemoteConsultant } from './runtime-approvals.ts';
 import type { ChatNoteKind } from './runtime-chat.ts';
 import type { Reminder } from './store.ts';
 import type { WatchWork } from './watch.ts';
@@ -91,10 +105,28 @@ export interface RuntimePlanningHost {
   chatOnce(message: string, conversation?: string): Promise<ChatReply>;
   gate(sortieId: string, action: OwnerAction, askCasper?: boolean, worker?: WorkerLease): Promise<ActReply>;
   toolsProcess(): ProcessClient;
+  /** F-087-T16: the owner's card for his own "riprendi la stampa", or why there is none. */
+  resumePrinter(sortieId: string): Promise<ResumeAsked & { notOffered?: string }>;
 }
 
 /** F-021: the reason recorded when the gate refuses an action's shape outright; the schema-rejected site below matches it. */
 const GATE_MALFORMED = 'The gate refused this action as malformed (unknown shape or too large).';
+/** B-542: the reason recorded when an action was sent and its answer never came; the repeat check below matches it. */
+const GATE_UNKNOWN =
+  'No answer came back: this action may have run. Do not propose it again; tell the owner it may be done and to check.';
+const READ_LOST = 'No answer came back from this read. You may ask it once more, or tell the owner it did not answer.';
+const GATE_NOT_STARTED =
+  'The gate did not answer: this action was not started and nothing ran. You may propose it again.';
+/** Why a gate call failed, for the planner: refused, sent with its outcome unknown, never started, or malformed. */
+function gateFailure(e: unknown, isRead: boolean): string {
+  // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
+  if (e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE) return e.message;
+  if (e instanceof ActionStillRunning || e instanceof ActionOutcomeUnknown) return isRead ? READ_LOST : GATE_UNKNOWN;
+  // Before the action was sent: timed out, queue full, not ready, or the process is gone. Any other error is the gate
+  // refusing the action's shape, which may ask the cloud (F-155-T03).
+  if (e instanceof RpcFault && [-32001, -32004, -32006, PROCESS_GONE].includes(e.code)) return GATE_NOT_STARTED;
+  return GATE_MALFORMED;
+}
 /** The recorded error of an answer that was not one JSON action, question or reply: its repeat is invalid-after-repair. */
 const PLAN_UNPARSEABLE = 'Reply was not one JSON action, question or reply.';
 
@@ -123,10 +155,15 @@ export class RuntimePlanning {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** F-250-T01: the page the owner writes from: for the models that plan, advise and judge, beside his words. */
+      about?: string;
+      /** B-537: the main base's name, when this base answers without it: reads only. */
+      alone?: string;
     },
   ): Promise<ChatReply> {
     const waiting: ChatReply['waiting'] = [];
     const proactive = followup?.watch;
+    const alone = followup?.alone;
     // B-143: relative times ("in 2 minutes") count from when the owner asked: the sortie opens with the request
     // (an answer to Misato's question arrives now), never from the model step that writes the call minutes later.
     const requestedAt = followup?.answering
@@ -136,6 +173,7 @@ export class RuntimePlanning {
           .then((s) => (s as { created?: unknown } | null)?.created)
           .then((c) => (typeof c === 'string' && Number.isFinite(Date.parse(c)) ? c : new Date().toISOString()))
           .catch(() => new Date().toISOString());
+    const fromPage = withContext(message, followup?.about ?? '');
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -193,6 +231,23 @@ export class RuntimePlanning {
           (await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => [])) as string[],
           lang(),
         ).slice(0, 4000);
+      // B-495: a failed turn always answers the owner with its reason in words; the reason also goes on sortie.failed.
+      // A blank error gets the fixed reason, so the reply never ends in ": ".
+      const said = status === 'failed' && !reply && !proactive;
+      const why = error?.trim();
+      if (said)
+        reply = (
+          lang() === 'it'
+            ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
+            : `I could not complete this request: ${why || 'reason unknown.'}`
+        ).slice(0, MAX_REPLY_CHARS);
+      // B-542: a model can say "Done" about an action nobody heard back from: the owner reads NERV's own line first.
+      if (reply)
+        for (const s of steps.filter((x) => x.reason === GATE_UNKNOWN)) {
+          const line = unknownReply(lang(), s.tool!, s.args ?? {});
+          if (!reply.includes(line)) reply = `${line}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
+        }
+      if (alone && reply) reply = `${aloneLine(lang(), alone)}\n\n${reply}`.slice(0, MAX_REPLY_CHARS);
       if (waiting.length && reply) {
         // Not finished: the reply is recorded, the sortie waits for the owner's decisions and then resumes.
         await this.host.nervous.call('sorties.finish', { sortieId, reply });
@@ -213,7 +268,9 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(durationMs !== undefined
+          ...(status === 'failed' && why ? { reason: why.slice(0, 500) } : {}),
+          // A reply the service wrote is no model round.
+          ...(durationMs !== undefined && !said
             ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
             : {}),
         });
@@ -251,6 +308,53 @@ export class RuntimePlanning {
       steps
         .filter((s) => s.outcome === 'grant' && !s.error && s.tool && s.tool !== TOOL_INDEX_READ)
         .map((s) => ({ tool: s.tool!, args: s.args ?? {} }));
+    // F-087-T11: a message that only asks how the printer is gets the printer's own answer: no model writes it.
+    if (!proactive && !steps.length && isPrinterStatusAsk(message)) {
+      const r: Partial<ActReply> = await this.host
+        .gate(sortieId, { request: message, tool: 'printer.status', args: {} })
+        .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The printer could not be read.' }));
+      const line = (r.result as { line?: string } | undefined)?.line;
+      const { outcome = 'invalid', reason, error, result } = r;
+      await record(sortieId, steps, { tool: 'printer.status', args: {}, outcome, reason, error, result }, r.actionId);
+      if (line) return finish('done', line);
+    }
+    // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
+    // own answer: no model proposes the action or writes the reply.
+    if (!proactive && printerCommand(message) === 'resume') {
+      const words = printerControlWords(lang());
+      const config = this.host.home ? readConfig(this.host.home) : undefined;
+      const at = { now: new Date(), timeZone: config?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone };
+      const name = printerName(config);
+      const decided = steps.findLast(
+        (s) => s.outcome !== 'approval' && (s.tool === 'printer.resume' || s.args?.tool === 'printer.resume'),
+      );
+      if (decided) {
+        const how = ownerDeclined(decided);
+        if (how) return finish('done', declinedReply(lang() === 'it', 'printer.resume', how));
+        const said = decided.result as { line?: string; to?: string } | undefined;
+        const reply = said?.line ?? (said?.to ? words.approved(said.to) : undefined);
+        // Approved, and it failed: the command may have gone out.
+        return finish('done', `${name}${reply && !decided.error ? reply : words.unknown.resume}`);
+      }
+      const asked = await this.host.resumePrinter(sortieId).catch(() => undefined);
+      if (!asked) return finish('failed', undefined, 'The printer could not be asked.');
+      const { reading, card, notOffered } = asked;
+      if (notOffered) return finish('done', `${name}${words.notOffered(notOffered)}`);
+      if (!card || !reading?.print) {
+        const read = reading ?? { state: 'REFUSED' };
+        const why = asked.refused ?? (commandRefused('resume', read) ? undefined : 'unnamed');
+        const control = { ...read, ...(why ? { refused: why } : {}), sent: false, confirmed: false };
+        return finish('done', `${name}${printerControlText('resume', control, lang(), at)}`);
+      }
+      const { outcome, reason = '', approvalId, actionId } = card;
+      const tool = config?.prints?.printer ? 'printer.resume' : 'kaji.run';
+      const print = { print: reading.print.name };
+      const args = tool === 'kaji.run' ? { base: config?.prints?.slicer, tool: 'printer.resume', args: print } : print;
+      await record(sortieId, steps, { tool, args, outcome, reason }, actionId);
+      if (outcome !== 'approval' || !approvalId) return finish('failed', undefined, reason);
+      waiting.push({ approvalId, tool, reason });
+      return finish('done', `${name}${printerStatusText(reading, lang(), at)} ${words.card(reading.print.name)}`);
+    }
     // F-025: a consultant's advice, once per request before the first step (not again on a resume); no vote, no action.
     // F-042: the consultant is not asked for questions about the agency itself; pilots, consultant, and Misato get enrolled base names as data (B-012).
     // F-045: the specialist pilot whose keywords fit the request advises; none fits, the generic pilot (roles.consultant).
@@ -283,7 +387,7 @@ export class RuntimePlanning {
         }));
     const localFiltered = filterConsultantInput(
       {
-        request: message.slice(0, 4000),
+        request: fromPage,
         previousAdvice: followup?.advice,
         context: context.slice(-3),
         tools: rawOffered,
@@ -361,7 +465,7 @@ export class RuntimePlanning {
     if (consult && !advice && remoteConsultant) {
       const remoteIn = filterConsultantInput(
         {
-          request: message.slice(0, 4000),
+          request: fromPage,
           tainted: sortieTainted,
           context: context.slice(-3),
           tools: rawOffered,
@@ -392,7 +496,7 @@ export class RuntimePlanning {
       }
     }
     // F-045: enough requests in one domain without a specialist → a pilot is proposed (a card), in the background.
-    if (unmatched)
+    if (unmatched && !alone)
       void this.host.proposePilot(unmatched).catch(() => {
         /* best effort */
       });
@@ -495,7 +599,7 @@ export class RuntimePlanning {
               ? { watch: { readOnly: proactive.readOnly, ...(proactive.model ? { model: proactive.model } : {}) } }
               : {}),
             ...(followup?.answering && turn === 0 ? { clarification: true } : {}),
-            request: message,
+            request: fromPage,
             requestedAt,
             history: steps.slice(-12),
             ...(named.length ? { bases: named } : {}),
@@ -582,7 +686,8 @@ export class RuntimePlanning {
           durationMs: stepDurationMs,
           ...roundTokens,
         })) as { text: string; expires: string };
-        return { sortieId, reply: question.text, question, steps, waiting };
+        const reply = alone ? `${aloneLine(lang(), alone)}\n\n${question.text}` : question.text;
+        return { sortieId, reply, question, steps, waiting };
       }
       if ('reply' in out.plan) {
         const ungroundedFleet = !proactive ? validateFleetChatReply(out.plan.reply, steps) : undefined;
@@ -618,6 +723,7 @@ export class RuntimePlanning {
             return [...builtinPackRegistry.filterToolDocs(toolDocs, packs), ...ext.docs]
               .filter((t) => ext.byName.get(t.name)?.eva !== '03')
               .filter((t) => !skill || skill.tools.includes(t.name))
+              .filter((t) => !alone || t.effect === 'read')
               .map((t) => ({
                 name: t.name,
                 effect: t.effect,
@@ -631,7 +737,7 @@ export class RuntimePlanning {
             gate: async (t, a) => {
               const g = await this.host
                 .gate(sortieId, {
-                  request: message,
+                  request: fromPage,
                   tool: t,
                   args: a,
                   ...(context.length ? { earlier: context.slice(-3) } : {}),
@@ -713,17 +819,26 @@ export class RuntimePlanning {
         }
         continue;
       }
-      const { tool } = out.plan.action;
+      // B-483: a print request the planner sends to the raw FPVBuddy or Blueprints reads goes to fleet.print.
+      const home = this.host.home;
+      const routed = printRequestRoute(
+        message,
+        out.plan.action.tool,
+        () => home !== undefined && blueprintPrintReady(readConfig(home).tools),
+      );
+      if (routed) await this.host.note(sortieId, 'misato.print-route', { proposed: out.plan.action.tool });
+      const action = routed ?? out.plan.action;
+      const { tool } = action;
       const shouldReconcile =
-        tool === 'reminders.add' || (tool === 'reminders.update' && typeof out.plan.action.args.due === 'string');
+        tool === 'reminders.add' || (tool === 'reminders.update' && typeof action.args.due === 'string');
       const cfg = shouldReconcile && this.host.home ? readConfig(this.host.home) : undefined;
       let args = shouldReconcile
-        ? reconcileReminderArgs(message, out.plan.action.args, {
+        ? reconcileReminderArgs(message, action.args, {
             now: new Date(requestedAt),
             timeZone: cfg?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
             briefAt: cfg?.brief?.at ?? '08:00',
           })
-        : out.plan.action.args;
+        : action.args;
       // F-146-T03: a tool outside the applied skill's list goes back to Misato, before the gate sees it.
       if (skill && !skill.tools.includes(tool)) {
         await record(
@@ -814,6 +929,13 @@ export class RuntimePlanning {
         });
         continue;
       }
+      const isRead = [...toolDocs, ...ext.docs].find((t) => t.name === tool)?.effect === 'read';
+      // B-537: without the main base nothing is changed, proposed or sent; the owner is told at once, with no retry.
+      if (alone && !isRead) {
+        const error = aloneRefusal(lang(), alone, tool);
+        await record(sortieId, steps, { tool, args, outcome: 'invalid', error }, undefined, stepDurationMs);
+        return finish('done', error);
+      }
       // B-049: reject missing, generic, or invented reminder titles back to Misato so she asks the owner instead.
       if (tool === 'reminders.add' && !proactive) {
         const titleError = validateReminderTitle(args.title, { request: message, context, memory, steps });
@@ -850,7 +972,6 @@ export class RuntimePlanning {
         (s) => s.tool === tool && s.outcome === 'grant' && !s.error && argsHash(s.args ?? {}) === argsHash(args),
       );
       // B-176: a repeated read gets one last turn to answer from its result, then the owner gets the result itself.
-      const isRead = [...toolDocs, ...ext.docs].find((t) => t.name === tool)?.effect === 'read';
       if (ran && isRead && ran.result !== undefined) {
         const answerNow = `You already ran ${tool} with these arguments: its result is in your steps. Reply to the owner from it now; do not run it again.`;
         const lastTurn = turn + 1 >= MAX_STEPS + freeReadTurns(steps);
@@ -872,6 +993,9 @@ export class RuntimePlanning {
       // The sortie closes with a reply instead of a new card after every expiry (a card every hour, all night).
       const declined = steps.find((s) => s.tool === tool && ownerDeclined(s));
       if (declined) return finish('done', declinedReply(lang() === 'it', tool, ownerDeclined(declined)!));
+      // B-542: an action that may have run is never proposed again in this request, in other words either.
+      const unsure = steps.find((s) => s.tool === tool && s.reason === GATE_UNKNOWN);
+      if (unsure) return finish('done', unknownReply(lang(), tool, unsure.args ?? {}));
       const dupGuard = guardActionDuplicates(tool, args, memory, steps, pendingReminders);
       if ('error' in dupGuard) {
         await record(sortieId, steps, {
@@ -886,15 +1010,14 @@ export class RuntimePlanning {
       // An action the ledger refuses outright (malformed, oversized) never reached a ballot: Misato sees it as invalid.
       let r: ActReply | { outcome: 'invalid'; reason: string } = await this.host
         .gate(sortieId, {
-          request: message,
+          request: fromPage,
           tool,
           args,
           ...(context.length ? { earlier: context.slice(-3) } : {}),
         })
         .catch((e: unknown) => ({
           outcome: 'invalid' as const,
-          // F-089-T06: a browser click the nervous process could not bind says why (wrong page, no allowlist).
-          reason: e instanceof RpcFault && e.code === REFUSED_BEFORE_GATE ? e.message : GATE_MALFORMED,
+          reason: gateFailure(e, isRead),
         }));
       // F-021: granted and gated: the tools process makes the call; the result is recorded on the action like any other.
       const granted = ext.byName.get(tool);
@@ -975,6 +1098,8 @@ export class RuntimePlanning {
     }
     // At the step limit, what did run is reported as done rather than "could not finish".
     if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
+    const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);
+    if (unsure) return finish('done', unknownReply(lang(), unsure.tool!, unsure.args ?? {}));
     return finish('failed', undefined, `Step limit (${MAX_STEPS}) reached.`);
   }
 }

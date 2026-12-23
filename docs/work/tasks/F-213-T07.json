@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-213-T07",
+  "parent": "F-213",
+  "title": "Browser check of a capped queue's cap and spend line, Italian and English, axe in every theme",
+  "goal": "The queue card's cap and spend line from F-213-T06 is checked in the built app, not only by unit tests",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-213-T06 on 2026-12-20 (review of #2176): a browser test (test/*.browser.mjs, built app in Chrome) adds a claude-sdk queue with a total dollar cap through + Queue, and the Run block's queue line shows the cap and the spend against it in Italian and English; axe clean in every theme"
+  ],
+  "dependsOn": [
+    "F-213-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

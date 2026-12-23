@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-087-T15",
+  "parent": "F-087",
+  "title": "Printer card on the dashboard: the A1's live state",
+  "goal": "A printer card shows the reading of F-087-T11 on the dashboard",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-087-T11 on 2026-12-22 (owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\"). A dashboard card shows printer.status's reading (state, percent, layer, time left, nozzle and bed temperature, errors), Italian and English, from the component library first (🧱 Bricks). Read only. It must not ask the printer for a full report at every refresh (the A1's report is asked for at most every few minutes; F-087-T07's watch gives the live updates). Tests against the fake printer, an error report and an offline printer included"
+  ],
+  "dependsOn": [
+    "F-087-T11",
+    "F-087-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2387,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

@@ -83,9 +83,11 @@ export const HELP_GROUPS: HelpGroup[] = [
     commands: [
       {
         name: 'memory',
-        args: 'list|add|edit|forget|history|episodes',
-        about: 'Confirmed facts (Lilith)',
-        usage: ['memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes'],
+        args: 'list|add|edit|forget|history|episodes|forget-episode|restore-episode',
+        about: 'Confirmed facts and recalled episodes (Lilith)',
+        usage: [
+          'memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes | forget-episode ID | restore-episode ID',
+        ],
       },
       { name: 'instrumentality', about: 'Run fact consolidation; proposals wait for you' },
       {
@@ -148,6 +150,14 @@ export const HELP_GROUPS: HelpGroup[] = [
         usage: ['modules | modules on NAME | modules off NAME'],
       },
       {
+        name: 'apps',
+        args: '[add|add-site|idle|remove ID]',
+        about: 'The apps on the Apps page and their state; only you register one, in a terminal',
+        usage: [
+          'apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID',
+        ],
+      },
+      {
         name: 'queue',
         args: 'N [freeze STEP… | done STEP | skip STEP | open STEP] [--json]',
         about: "A queue's closed batch: agents read it and write their progress back",
@@ -156,6 +166,15 @@ export const HELP_GROUPS: HelpGroup[] = [
           'queue N done STEP [--pr N] [--note TEXT] | queue N skip STEP --note TEXT | queue N open STEP',
           'queue N start STEP --runner claude|claude-sdk|antigravity|codex|opencode-local | queue N end',
           'queue N sweep [--json] | queue N sweep done|skip|open --note TEXT | queue N report --file PATH|- | queue N next',
+        ],
+      },
+      {
+        name: 'agent',
+        args: 'start|beat|end --step REPO:ID',
+        about: 'An agent outside NERV registers itself: it shows read-only in the coding jobs list until it ends',
+        usage: [
+          'agent start --step REPO:ID --what WORDS [--pr N] | agent beat --step REPO:ID | agent end --step REPO:ID',
+          'A claim with no start or beat for 30 minutes ends on its own.',
         ],
       },
       {

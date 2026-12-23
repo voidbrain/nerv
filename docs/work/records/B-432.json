@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-432",
-  "kind": "bug",
-  "title": "The shared Git config guard fails a job for a change another process made",
-  "priority": "P1",
-  "opened": "2026-12-16",
-  "reviewed": "2026-12-16"
-}

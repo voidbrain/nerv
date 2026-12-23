@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-092-T06",
+  "parent": "F-092",
+  "title": "Agent: record a short mouse sequence, replay it, and try a mismatch and an interruption",
+  "goal": "A short recording replays correctly, and a mismatch and an interruption stop it",
+  "status": "planned",
+  "acceptance": [
+    "With Accessibility granted (F-092-T04), the agent follows docs/acceptance/f092-desktop-replay.md steps 2 onward with screen control: records a short mouse-only sequence on Calculator, asks for its replay, then tries a mismatch (window moved) and an interruption; the owner only approves the Blue cards as they come. Outcomes (no recording or window titles) recorded in F-092"
+  ],
+  "dependsOn": [
+    "F-092-T04"
+  ],
+  "resources": [
+    "docs/work/records/F-092.md",
+    "docs/acceptance/f092-desktop-replay.md"
+  ],
+  "capabilities": [
+    "privacy-review"
+  ],
+  "privacy": "No recording, window title or screen content committed.",
+  "validation": [
+    "Agent-run check recorded in F-092"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Split 2026-12-21 (owner-step triage): the agent's part of the desktop replay check. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.5
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

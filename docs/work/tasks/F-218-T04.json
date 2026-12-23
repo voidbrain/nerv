@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-218-T04",
+  "parent": "F-218",
+  "title": "The change: the refusal carries an add-this-repository offer, the owner's approval writes codingRepos",
+  "goal": "The change: the refusal carries an add-this-repository offer, the owner's approval writes codingRepos",
+  "status": "planned",
+  "acceptance": [
+    "The F-218-T03 tests pass unedited; Launch on a repository in the manifest offers to add it (Italian text included), approving adds it to codingRepos and a second Launch starts; a repository never approved is still refused everywhere (B-200)"
+  ],
+  "dependsOn": [
+    "F-218-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

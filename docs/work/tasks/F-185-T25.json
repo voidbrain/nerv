@@ -14,7 +14,8 @@
     "Owner, Sun 13 Dec (in chat, via the main session), replaces the Flash and Pro mapping above: \"antigravity: yes, they are the right names. Gemini 4 Neon (middle / high-efficiency frontier) $3 / 1M input tokens and $15 / 1M output tokens. Gemini 4 Carbon (heavy / deep-reasoning model) $4 / 1M input tokens and $20 / 1M output tokens. Gemini 4 Hydrogen (fast / everyday workhorse) $1.50 / 1M input tokens and $7.50 / 1M output tokens. don't know if prices useful, should be right\". Antigravity's tier map: small → Gemini 4 Hydrogen, middle → Gemini 4 Neon, strong → Gemini 4 Carbon (ids gemini-4-hydrogen-medium, gemini-4-neon-medium, gemini-4-carbon-medium in src/queue-runs.ts at the time; Carbon at High since the next line). For the cost line, prices per 1M tokens, input / output: Hydrogen $1.50 / $7.50, Neon $3 / $15, Carbon $4 / $20 (owner 2026-12-13, not checked against a price page). NERV keeps no price table in Git (model prices are the owner's model-prices.json snapshots, F-156), so none was added",
     "Backfill: open steps get a tier from their category and acceptance in the same PR, listed for review; Italian and English; axe; unit and browser tests committed failing first",
     "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. Antigravity's tier map is now small → gemini-4-hydrogen-medium, middle → gemini-4-neon-medium, strong → gemini-4-carbon-high (src/queue-runs.ts, Queue A batch 53)",
-    "Owner 2026-12-19 (\"ok\", folded from F-248-T06): the tier maps to a runner and model in the owner's pay order (credit that expires first, then subscriptions within their limits, then the pay-per-token API), steps down a tier when a credit grant runs low, and shows the choice and its reason on the job; a queue set to a fixed runner and model keeps it as an override"
+    "Owner 2026-12-19 (\"ok\", folded from F-248-T06): the tier maps to a runner and model in the owner's pay order (credit that expires first, then subscriptions within their limits, then the pay-per-token API), steps down a tier when a credit grant runs low, and shows the choice and its reason on the job; a queue set to a fixed runner and model keeps it as an override",
+    "Open owner question, 2026-12-22 (\"do we also auto effort for each or can change it?\"): should a step's tier also choose the effort level, or only the model? Until the owner answers, no effort is chosen automatically by difficulty; the owner sets it by hand (F-259-T09 to F-259-T14)."
   ],
   "dependsOn": [
     "F-185-T24"
@@ -56,6 +57,10 @@
     {
       "pr": 2066,
       "note": "pay order folded in (owner 2026-12-19)"
+    },
+    {
+      "pr": 2402,
+      "note": "recorded"
     }
   ],
   "areas": [

@@ -4,9 +4,10 @@
   "parent": "F-185",
   "title": "The batch report caps its Next batch text",
   "goal": "The batch report caps its Next batch text",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Note on #2027: the report's Next batch text has no length cap; it is capped like the other report sections (a fixed number of steps, then '+N more'); test with a long next batch"
+    "Note on #2027: the report's Next batch text has no length cap; it is capped like the other report sections (a fixed number of steps, then '+N more'); test with a long next batch",
+    "2026-12-21, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2175 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,21 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2175,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

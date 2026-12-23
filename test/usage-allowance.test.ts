@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { timeLeft } from '../src/dates.ts';
-import { readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
+import { apiGrantView, readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
+import { validateApiCredit } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -144,7 +145,8 @@ describe('F-170-T06 allowance snapshots', () => {
     if (view.state !== 'ready') return;
     assert.deepEqual(view.noLimit, [
       { provider: 'antigravity', reason: 'unknown' },
-      { provider: 'qwen', reason: 'local' },
+      // B-504-T01: the owner's Qwen runner is the cloud plan, which has a quota; its limit kind is unknown, never 'local'.
+      { provider: 'qwen', reason: 'unknown', plan: 'cloud' },
     ]);
     const withQwen = usageView([{ provider: 'qwen', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session] }], NOW);
     assert.deepEqual(withQwen.state === 'ready' && withQwen.noLimit.map((n) => n.provider), ['antigravity']);
@@ -265,5 +267,50 @@ describe('F-170-T06 allowance snapshots', () => {
     assert.equal(timeLeft(at(12), NOW), '12m');
     assert.equal(timeLeft(at(0), NOW), '0m');
     assert.equal(timeLeft(at(-30), NOW), '0m', 'a reset in the past is never negative');
+  });
+});
+
+describe('B-439-T05: the Claude API credit, spent and left per grant', () => {
+  const grants = [
+    { name: 'API credit (Ultra)', usd: 167.65, expires: '2027-01-13' },
+    { name: 'API credit (Max)', usd: 100, expires: '2026-12-25', usedUsd: 98.49, asOf: '2026-12-19T12:45:00.000Z' },
+  ];
+  it('lists each grant by expiry with dollars spent and left; recorded spend since the reading drains the earliest first', () => {
+    const view = apiGrantView(grants, (asOf) => (asOf ? 1 : 3), NOW);
+    assert.deepEqual(view, [
+      { name: 'API credit (Max)', usd: 100, expires: '2026-12-25', spentUsd: 99.49, leftUsd: 0.51, expired: false },
+      { name: 'API credit (Ultra)', usd: 167.65, expires: '2027-01-13', spentUsd: 0, leftUsd: 167.65, expired: false },
+    ]);
+  });
+  it('a grant without its own reading starts at the newest reading: spend before it is already in that figure', () => {
+    // $3 recorded in all, $1 of it after the Max reading: the $2 before is inside Max's 98.49, never charged to Ultra.
+    const spent = (asOf?: string) => (asOf === undefined ? 3 : asOf < '2026-12-19T12:45:00.000Z' ? 2 : 1);
+    const [max, ultra] = apiGrantView(grants, spent, NOW);
+    assert.deepEqual([max!.spentUsd, ultra!.spentUsd, ultra!.leftUsd], [99.49, 0, 167.65]);
+    // Once Max is used up, the rest after the reading goes to Ultra: $3 after the reading, $1.51 to Max, $1.49 to Ultra.
+    const [, later] = apiGrantView(grants, (asOf) => (asOf === undefined ? 5 : 3), NOW);
+    assert.equal(later!.spentUsd, 1.49);
+  });
+  it('an expired grant is left out and takes no spend', () => {
+    const view = apiGrantView(grants, () => 5, Date.parse('2026-12-26T00:00:00.000Z'));
+    assert.deepEqual(
+      view.map((g) => [g.name, g.spentUsd, g.leftUsd]),
+      [['API credit (Ultra)', 5, 162.65]],
+    );
+  });
+  it('validates config grants', () => {
+    const ok = validateApiCredit({ jobUsd: 1, dayUsd: 5, grants });
+    assert.equal(ok.grants?.length, 2);
+    for (const bad of [
+      { name: '', usd: 1, expires: '2027-01-13' },
+      { name: 'x', usd: -1, expires: '2027-01-13' },
+      { name: 'x', usd: 1, expires: 'soon' },
+      { name: 'x', usd: 1, expires: '2027-01-13', extra: 1 },
+    ])
+      assert.throws(() => validateApiCredit({ jobUsd: 1, dayUsd: 5, grants: [bad] }), /Invalid apiCredit/);
+  });
+  it('the served usage view carries the grants', () => {
+    const view = usageView([], NOW, new Map(), grants, () => 0);
+    assert.equal(view.state === 'ready' && view.apiCredit.length, 2);
   });
 });

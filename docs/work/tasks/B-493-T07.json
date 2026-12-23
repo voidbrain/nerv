@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-493-T07",
+  "parent": "B-493",
+  "title": "Switch agy jobs on behind the deny list and the sandbox self-check only",
+  "goal": "Switch agy jobs on behind the deny list and the sandbox self-check only",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was: \"runnerAgent('antigravity') and antigravity as a coding job agent are on only through the container runner; with no runtime, image or signed-in volume an antigravity step fails with a named setup error and never runs agy on the host (tests). docs/decisions/coding-jobs.md's Antigravity row updated.\"",
+    "runnerAgent('antigravity') and antigravity as a coding job agent are on only with the deny list in the job's --settings and a passing per-job self-check (B-493-T06); without them an antigravity step fails with a named setup error and agy never runs (tests). docs/decisions/coding-jobs.md's Antigravity row updated. Only after B-493-T09's security review has no open finding."
+  ],
+  "dependsOn": [
+    "B-493-T05",
+    "B-493-T06",
+    "B-493-T09",
+    "B-493-T10",
+    "B-493-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. 2026-12-21: unchanged by the route change (the gate moves from the container to the self-check).",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2223,
+      "note": "records PR"
+    },
+    {
+      "pr": 2354,
+      "note": "recorded"
+    },
+    {
+      "pr": 2383,
+      "note": "now waits on B-493-T10 and B-493-T11"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

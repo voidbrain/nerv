@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-522-T01",
+  "parent": "B-522",
+  "title": "Pass an Italian plural fold word once Bricks separates it from the card state word",
+  "goal": "Pass an Italian plural fold word once Bricks separates it from the card state word",
+  "status": "planned",
+  "acceptance": [
+    "The Italian fold reads '✓ 3 fatti' (plural; '✓ 1 fatto' for one) and the card state stays 'fatto'; a 🧱 Bricks step gives bx-batch-band a fold word (or count-aware words) and NERV passes it after adopting that release; test/workshop-river-mock.browser.mjs zone 12 expects the plural, failing first.",
+    "2026-12-21: planned, Bricks first: waits on a 🧱 Bricks step giving bx-batch-band a fold word apart from the card state word (none recorded yet; the Bricks backlog takes it); then NERV adopts that release and passes the plural"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/workshop-river-mock.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the F-181 closing sweep 2026-12-21"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

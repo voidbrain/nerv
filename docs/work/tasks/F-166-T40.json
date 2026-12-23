@@ -4,11 +4,13 @@
   "parent": "F-166",
   "title": "Summary areas table: the Open button's accessible name names its area",
   "goal": "A screen reader hears which area each Open button opens",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "From F-166-T30 (Queue C batch 5): each areas row ends with Open, whose name is only Open because bx-data-table's actions have no name apart from their label; once Bricks F-044-T04 (bricks#310) is released, NERV moves to that Bricks version and names each button Open <area> / Apri <area>",
     "The Summary areas browser test asserts the name, en and it; axe in every theme",
-    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, Bricks need: 🧱 Bricks:F-044-T04 (bricks#310, a name for bx-data-table actions apart from their label) is still planned and not in Bricks 0.35.0's CHANGELOG, so the Open buttons cannot be named per area without a local workaround"
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, Bricks need: 🧱 Bricks:F-044-T04 (bricks#310, a name for bx-data-table actions apart from their label) is still planned and not in Bricks 0.35.0's CHANGELOG, so the Open buttons cannot be named per area without a local workaround",
+    "2026-12-21 (Coordinator gap review 2026-12-21, records PR #2283): external prerequisite 🧱 Bricks:F-044-T04 met: closed (bricks#310, #416), shipped in Bricks v0.37.0 (CHANGELOG: TableActionItem.name); NERV pins ^0.38.0. F-166-T30 is closed",
+    "2026-12-22, closed (closing sweep #2390): #2312 merged 2026-12-21 on green CI; each Open button is named by its area (web/src/summary-panel.ts smAreaOpenNamed); test/workshop-summary-areas.browser.mjs asserts the name, en and it, and axe in every theme, in CI run 50951403943 (train #2359, all browser groups a to k and the full suite green; no src, web, test or evals change on main since)."
   ],
   "dependsOn": [
     "F-166-T30",
@@ -29,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,9 +45,24 @@
     {
       "pr": 1845,
       "note": "recorded"
+    },
+    {
+      "pr": 2283,
+      "note": "externalMet from the 2026-12-21 gap review"
+    },
+    {
+      "pr": 2312,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "externalMet": [
+    "bricks:F-044-T04"
   ]
 }

@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "B-539-T01",
+  "parent": "B-539",
+  "title": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
+  "goal": "Failing test with a fake Homebrew folder, then new definitions name the lasting link and existing ones stay recognised",
+  "status": "closed",
+  "acceptance": [
+    "A new definition and launcher name Homebrew's opt link when it exists; an existing definition that names the Cellar path is still recognised as NERV's own; fnm, nvm and other Node paths stay as they were (failing test first)",
+    "2026-12-23, closed (derived closing, F-034-T02): #2400 merged 2026-12-22, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/service.ts",
+    "src/node-lifecycle-execution.ts",
+    "src/node-lifecycle-mac.ts",
+    "src/node-lifecycle-linux.ts",
+    "src/cli.ts",
+    "test/service-homebrew-node.test.ts",
+    "docs/INSTALL.md",
+    "docs/work/records/B-539.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2400,
+      "note": "recorded"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

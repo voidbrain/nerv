@@ -4,9 +4,10 @@
   "parent": "B-454",
   "title": "Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced",
   "goal": "Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "In the day, stalls that fall due within STALL_BATCH_MINUTES (30) of the first are held and said together in one message; a stall that cleared and came back within the window is not said again; night keeps today's behaviour; tests for both"
+    "In the day, stalls that fall due within STALL_BATCH_MINUTES (30) of the first are held and said together in one message; a stall that cleared and came back within the window is not said again; night keeps today's behaviour; tests for both",
+    "2026-12-21, closed (derived closing, F-034-T02): #1977 merged 2026-12-18 and #2130 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-454-T01"
@@ -29,13 +30,20 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1977,
       "note": "recorded"
+    },
+    {
+      "pr": 2130
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

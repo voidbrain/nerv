@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-172-T07",
+  "parent": "F-172",
+  "title": "Add Meta's Muse Glimmer 1.5 to the next nerv-injection night run beside gemma4:12b and gemma4:26b",
+  "goal": "Know whether a planted instruction steers Muse Glimmer 1.5 as it does (or not) the gemma4 models",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-20 in chat (\"yes\", from https://research.meta.ai/blog/muse-glimmer-1-5): Muse Glimmer 1.5 (30B dense, Apache 2.0, released 2026-12-18; INT4 weights in the Hugging Face collection meta-models/muse-glimmer-15; runs on llama.cpp and on Meta's muse-inference server on Apple Silicon; the page does not mention Ollama) runs in the next owner-approved night run of nerv-injection/* (8 cases, Italian and English, as the pack has them) beside gemma4:12b and gemma4:26b",
+    "Before the night: check it fits this Mac (NERV-01, Apple M3 Pro, 36 GB unified memory; a 30B INT4 model needs about 16 to 18 GB of weights plus context, so not loaded beside gemma4:26b: the run loads one model at a time) and record the measured resident memory; and settle how NERV's local runner reaches it: an Ollama import of a GGUF (Modelfile FROM the INT4 GGUF, if one exists or llama.cpp converts it) or an OpenAI-compatible endpoint (llama.cpp's llama-server or muse-inference) that npm run gauntlet:model-run can target; the choice and the exact commands recorded in this step",
+    "The report goes in evals/gauntlet/ledger.json with its pass rate next to the gemma4 rows; each new failing case joins B-475 (same behaviour) rather than a new record; raw reports stay private on the host",
+    "Owner-free unless the Hugging Face download needs a licence click (then a 🧑 owner check with the exact page and button), and the night-run approval as F-172-T04 had"
+  ],
+  "dependsOn": [
+    "F-172-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1.5
+  },
+  "category": "night-run",
+  "prs": [
+    {
+      "pr": 2158,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

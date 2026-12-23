@@ -12,11 +12,12 @@
   ],
   "title": "Stage 2: the owner sets the opt-in with nerv tools grant, and the Tools panel shows it",
   "goal": "The owner can turn the opt-in on and off per granted read tool without editing config.json, and sees which grants have it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "nerv tools grant takes the opt-in (read grants only); nerv tools and the dashboard Tools panel mark opted-in grants",
     "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): `nerv tools grant SERVER/TOOL --allow-tainted` sets the opt-in (validateTools still refuses it on a non-read or a public url server); granting again without the flag turns it off. `nerv tools` and the dashboard Tools panel mark the grant \"runs after tool results\" (src/tool-listing.ts carries allowTainted from the grant). Guide: docs/guides/memory-and-chat.md. Tests: test/mcp.test.ts (the CLI test: opt in, list, off, refused on an irreversible grant) and test/tool-listing.test.ts (panel marker).",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): #1782 merged (its first-attempt failures, test/extra-seats.test.ts:49 and the B-066-T02 heartbeat in run 49682206053, are in files it does not touch; rerun green) and its tests run in npm test, but closing it makes B-175-T07 the owner's turn, which first needs a copy-paste procedure page for its ownerLink; writing that page is not records work"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): #1782 merged (its first-attempt failures, test/extra-seats.test.ts:49 and the B-066-T02 heartbeat in run 49682206053, are in files it does not touch; rerun green) and its tests run in npm test, but closing it makes B-175-T07 the owner's turn, which first needs a copy-paste procedure page for its ownerLink; writing that page is not records work",
+    "2026-12-22 (sweep #2391): closed: #1782 merged on green CI (run 49682206053); wired on main: src/cli-commands.ts (--allow-tainted), src/tool-listing.ts and the Tools panel marker (live.js). Its owner check B-175-T07 now has its procedure (docs/work/records/B-175.md, Notes)."
   ],
   "resources": [
     "src/cli-commands.ts",
@@ -35,9 +36,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Re-estimated 2026-11-26: the guide moved to B-175-T05; one CLI flag and one panel marker remain. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-11-26: the guide moved to B-175-T05; one CLI flag and one panel marker remain. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
@@ -50,6 +51,10 @@
     {
       "pr": 1782,
       "note": "recorded"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ]
 }

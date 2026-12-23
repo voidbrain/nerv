@@ -4,14 +4,15 @@
   "parent": "F-153",
   "title": "Night: run the evaluation on gemma4:26b and record the report",
   "goal": "A report says whether the skill beats the baseline on the held-out cases, in Italian and English",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-11-27 in chat: \"ok\" to starting the first real skills, a Grover check for \"controlla se è richiesta un'altra dose\"; read-only.",
     "A real-model run needs the owner's yes and a night model plan on a quiet Mac, from a development worktree at origin/main with node_modules installed, never ~/.nerv-app; OUT is a new private directory; the evaluation uses a throwaway NERV home, never ~/.nerv",
     "Commands: node evals/skill-evaluation-run.mjs --package=skills/grover-dose.json --suite=evals/skill-evaluation-grover-dose-v1.json --fixtures=evals/skill-fixtures-grover-dose-v1.json --model=gemma4:26b --allow-models --execute --out=$OUT/grover-dose-26b.json; then NERV_HOME=$OUT/nerv-home node src/cli.ts skills stage skills/grover-dose.json and NERV_HOME=$OUT/nerv-home node src/cli.ts skills evaluate grover-dose 1.1.0 $OUT/grover-dose-26b.json gemma4:26b > $OUT/grover-dose-26b-report.json. 22 model calls of at most 120 s each (about 44 min at most; expected a few minutes). The same with --model=gemma4:12b if the night has room. The version evaluated is the one in skills/grover-dose.json on origin/main at night: 1.1.0 (F-153-T04, with the trigger phrases; 1.0.0 is its parent), which the night script reads from the package",
     "The report (with-skill against baseline, holdout, escalation) is recorded in F-153 with the model; if the skill does not beat the baseline on the holdout cases in both languages, the instructions are revised in a new version before the owner is asked. No skill is promoted by the agent",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: night model; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: night model; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-22, closed (closing sweep #2390): the 2026-11-29 night ran the evaluation on both models; the report (with skill against baseline, holdout, escalation) is in F-153's notes, merged in #893 on green CI. Neither model passed for promotion, so the instructions are revised in F-153-T06, as this step asks."
   ],
   "dependsOn": [
     "F-153-T02"
@@ -34,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-27: one overnight run and a short record. Not a measurement.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27: one overnight run and a short record. Not a measurement. Closed 2026-12-22 (closing sweep #2390); evidence in its last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
@@ -46,6 +47,10 @@
     {
       "pr": 893,
       "note": "night 2026-11-29"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: closed"
     }
   ],
   "areas": [

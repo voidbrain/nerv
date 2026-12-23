@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "B-526-T01",
+  "parent": "B-526",
+  "title": "Keep the announced update across a restart, and include PRs merged after the evening check",
+  "goal": "Keep the announced update across a restart, and include PRs merged after the evening check",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: an update announced before a restart is applied at its announced time by the new scheduler, or the owner is told why not; a revision the base already contains is dropped; a postponement (wait) and the once-a-day check survive the restart.",
+    "Owner 2026-12-22, in chat: \"include late PRs\", and \"yes\" to \"When NERV updates at 04:00, should it also include PRs merged after the 21:00 check?\". At the apply hour an announced update moves to the newest main whose CI is green, not to the announced commit. Tests first: a late PR goes in; a main whose CI is pending, failed or unreadable is never installed; \"wait\" stops the update with its late PRs, before and after a restart.",
+    "Cause: confirmed in the code and by replaying the scheduler (record, Reproduce). The night of 2026-12-22 is a neighbouring case this step does not change: the announced f7e15ed was already contained in 7c07e6dac, installed by hand at 22:50, so nothing announced was lost; main moved again from 22:53 and the next check was due at 21:00.",
+    "Implemented 2026-12-22, tests first (test/update-scheduler.test.ts, test/update-green.test.ts). The announced update and the last check day are saved in NERV_HOME/update-schedule.json. At the apply hour the scheduler reads main again and asks GitHub's public API, without a token, for the newest revision with a successful CI run (ci.yml, push to main) that is newer than the installed one. None, or an unreadable answer, refuses with the reason and a next try. A wait said during those reads stops the update. Two waits are no longer shortened by the next evening's check. A changed expectation: the server test counts 3 checks, not 2, because the apply hour now reads main again.",
+    "Assumptions, cheap to undo: green means the CI workflow, the one that holds the required checks; CodeQL and Native are not read. With nothing announced at the check (base up to date), PRs merged later wait for the next check, because the owner had no notice to answer with wait.",
+    "Review of 2026-12-22 (design, head 2f2314c7: CHANGES, no blocker), fixed tests first. More than 10 minutes late, or in the no-apply window, the update moves to the next apply hour and the owner is told, also after a restart. A saved time more than two days ahead, plus one day per \"wait\", is stale and moves the same way; a plain two-day cap would have undone two waits in a row. A schedule that cannot be saved at the apply hour is told once, installs nothing and does not read GitHub again until it can be saved. The macOS CI note is B-526-T02.",
+    "2026-12-23, closed (closing sweep): #2364 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/update-scheduler.ts",
+    "src/update-green.ts",
+    "src/cli.ts",
+    "test/update-scheduler.test.ts",
+    "test/update-green.test.ts",
+    "docs/guides/updates.md",
+    "docs/work/records/B-526.md",
+    "test/failure-classes.test.ts",
+    "docs/INSTALL.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2364,
+      "note": "recorded"
+    },
+    {
+      "pr": 2372,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

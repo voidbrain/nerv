@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-263-T01",
+  "parent": "F-263",
+  "title": "Design: a base on its own, options and owner questions",
+  "goal": "Design: a base on its own, options and owner questions",
+  "status": "closed",
+  "acceptance": [
+    "docs/design/F-263.md: what each base can do alone today, an 'on its own' mode that is always shown, a choice per role, keys set by the owner on each base and never copied, what a stolen base exposes, a checklist for a new base, options with a recommendation and the owner's questions in plain words",
+    "Small steps for the build in F-263"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/design/F-263.md",
+    "docs/work/records/F-263.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2393,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

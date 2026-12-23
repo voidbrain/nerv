@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "B-516-T04",
+  "parent": "B-516",
+  "title": "The open PR list read before a start and by the freeze says when it is cut at 50",
+  "goal": "The open PR list read before a start and by the freeze says when it is cut at 50",
+  "status": "closed",
+  "acceptance": [
+    "Failing test first: with more than 50 open PRs in a repository, a step named only by the 51st is not started and the freeze leaves it out, or the queue says that the list was cut and starts nothing there",
+    "From the review of #2362 (2026-12-22): ShippedReader asks gh for 50 PRs and says nothing when there are more. The queue already takes no step above 10 ready PRs or at 10 drafts (F-185-T11, F-185-T41), so today this needs those limits raised",
+    "Review of #2420 (2026-12-22): the PRs that were read count and the cut is reported; the queue says that the list was cut, in English and Italian. NERV now reads up to 200 open PRs (gh is asked for one more, so exactly 200 is not a cut). Above that the freeze keeps the steps of the PRs it read out and its note says the rest was not checked; the queue starts nothing in that repository",
+    "2026-12-23, closed (closing sweep): #2420 landed in train #2493, whose CI passed; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/shipped-work.ts",
+    "src/step-taken.ts",
+    "src/runtime-tools.ts",
+    "test/shipped-work.test.ts",
+    "test/queue-freeze-taken-join.test.ts",
+    "test/queue-taken-join.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T04.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2420,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

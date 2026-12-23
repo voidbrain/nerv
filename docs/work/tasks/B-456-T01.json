@@ -4,9 +4,10 @@
   "parent": "B-456",
   "title": "Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen",
   "goal": "Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "printer.start names the connection (port) that failed and what CN it saw (or 'no certificate on a resumed session'); a resumed session is accepted when it resumes a session whose certificate was already checked; a test with a fake printer that resumes the data session without a certificate; Misato never says a job is queued or sent when the tool result says it failed."
+    "printer.start names the connection (port) that failed and what CN it saw (or 'no certificate on a resumed session'); a resumed session is accepted when it resumes a session whose certificate was already checked; a test with a fake printer that resumes the data session without a certificate; Misato never says a job is queued or sent when the tool result says it failed.",
+    "2026-12-20, closed (derived closing, F-034-T02): #1979 merged 2026-12-18 and #2049 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2049,
       "note": "code: resumed FTPS data session accepted behind a checked control certificate"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

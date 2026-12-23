@@ -4,10 +4,11 @@
   "parent": "B-445",
   "title": "The queue's freeze callers read merged PRs and main commits and pass them to QueueStore.next as shipped work",
   "goal": "The queue's freeze callers read merged PRs and main commits and pass them to QueueStore.next as shipped work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Every caller of QueueStore.next (the supervisor's freeze and the CLI's `nerv queue N next`) builds ShippedWork sources for each repository of the steps it may freeze (recent merged PR titles and bodies by gh, and main commit subjects and bodies by git log, newest first), runs shippedSteps over the candidate steps and passes the result as next's shipped argument (B-445-T02), so a step a merged PR or main commit names is frozen as a verify-and-close check. A source that cannot be read freezes the step as a normal job and says so in the freeze note. Failing test first: a freeze through the real caller with a fake reader of merged PRs and commits.",
-    "2026-12-19 (review of #2011): only recent merged PRs are read (gh), not main commits by git log: protected main lands every commit through a PR, so a merged PR covers it."
+    "2026-12-19 (review of #2011): only recent merged PRs are read (gh), not main commits by git log: protected main lands every commit through a PR, so a merged PR covers it.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2011 merged on green CI (run 50443696168)."
   ],
   "dependsOn": [
     "B-445-T02"
@@ -28,8 +29,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Implemented 2026-12-19 in #2011 with B-445-T02: readQueueNext (the one caller of QueueStore.next: the supervisor's freeze and the CLI's queue N next both POST /api/queues/N/next) reads merged PRs through ShippedReader (src/shipped-work.ts); failing test first in test/queue-verify-close-join.test.ts.",
-    "reviewed": "2026-12-19",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Implemented 2026-12-19 in #2011 with B-445-T02: readQueueNext (the one caller of QueueStore.next: the supervisor's freeze and the CLI's queue N next both POST /api/queues/N/next) reads merged PRs through ShippedReader (src/shipped-work.ts); failing test first in test/queue-verify-close-join.test.ts. Closed 2026-12-21 (closing sweep #2282): #2011 merged on green CI (run 50443696168). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
     "agentHours": 0
   },
   "category": "code",
@@ -37,6 +38,10 @@
     {
       "pr": 2011,
       "note": "folded into B-445-T02 PR after review: readQueueNext reads merged PRs (ShippedReader)"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

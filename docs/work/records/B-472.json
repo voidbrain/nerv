@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-472",
+  "kind": "bug",
+  "title": "A coding job could approve its own PR: agents post as the same GitHub user the lander trusts for verdicts",
+  "priority": "P1",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}

@@ -17,6 +17,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { formatDate } from '../src/dates.ts';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
+import { stackAll } from './fixtures/river-mock.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 // B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
@@ -39,9 +40,8 @@ const WORDS = {
     back: 'Back',
     plan: 'Plan',
     planner: 'Day cells',
-    zoom: 'Zoom',
-    day: 'Day',
-    zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
+    groupBy: 'Group by',
+    groups: ['Day', 'Week', 'Month', 'All'],
     toNow: /Now$/,
     stack: 'Stack',
     lineFrom: 'Line from',
@@ -50,12 +50,13 @@ const WORDS = {
     widen: 'Widen the plan',
     stackAll: 'Stack all',
     plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
-    kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
-    plannedBand: /0\/10 done/,
+    kept: /1\/10 · 9 h left/,
+    plannedBand: /0\/10 · /,
     runningBand: 'Running',
     since: 'since',
     claimed: /claimed · \d\d:\d\d/,
     running: 'running now',
+    cardNow: ' now ~',
     doneStep: /Invented step 1\b[\s\S]*done/,
     found: /^Alpha:F-001-T21: about 9 h of work before it, 1 batch, about \S+/,
     missing: 'F-001-T99: not in the planned batches',
@@ -80,19 +81,19 @@ const WORDS = {
     pickDay: /^Scegli un giorno per vederne sessioni e notti\.$/m,
     widen: 'Allarga il piano',
     planner: 'Celle dei giorni',
-    zoom: 'Zoom',
-    day: 'Giorno',
-    zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
+    groupBy: 'Raggruppa per',
+    groups: ['Giorno', 'Settimana', 'Mese', 'Tutto'],
     toNow: /Adesso$/,
     stack: 'Impila',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
-    kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
-    plannedBand: /0\/10 fatti/,
+    kept: /1\/10 · 9 h rim\./,
+    plannedBand: /0\/10 · /,
     runningBand: 'In corso',
     since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
     running: 'in corso ora',
+    cardNow: ' ora ~',
     doneStep: /Invented step 1\b[\s\S]*fatto/,
     found: /^Alpha:F-001-T21: circa 9 h di lavoro prima, 1 lotto, verso \S+/,
     missing: 'F-001-T99: non è nei lotti previsti',
@@ -225,7 +226,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
           assert.match(
             await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
-            language === 'it' ? /fatti/ : /done/,
+            language === 'it' ? / h rim\./ : / h left/,
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
@@ -251,9 +252,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             words.plannedInfo,
           );
-          // Bricks 0.32.0 (F-033-T20): with a time rail the queued bands sit on it beside the running ones, dashed.
+          // Bricks 0.32.0 (F-033-T20): with a time rail the queued bands sit on it, dashed. B-451 (deliberate change,
+          // owner 2026-12-18, "now should be now"): under the now line only the running bands, the queued ones under
+          // the Next band (🧱 Bricks:F-033-T41).
           const zone = (z) =>
-            `[...${river}.querySelectorAll('[data-zone="running"] bx-batch-band${z === 'queued' ? '[data-queued]' : ':not([data-queued])'}')].map((b) => b.dataset.batchId)`;
+            `[...${river}.querySelectorAll('${z === 'queued' ? '[data-zone="queued"] bx-batch-band[data-queued]' : '[data-zone="running"] bx-batch-band:not([data-queued])'}')].map((b) => b.dataset.batchId)`;
           // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
           // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
           await until(`${zone('running')}.join() === 'q1-b1'`, 5000);
@@ -268,27 +271,36 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
           const today = formatDate(new Date().toISOString(), language).short;
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
-          // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the band's head says the time it runs since, its day on the rail's
-          // day line; the panel says since when in words (below).
-          assert.match(kept, /^ ?Q-01·1\b.*\d\d:\d\d · 1\/10/);
+          // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the time it runs since is on the rail, its day on the rail's
+          // day line, not in the band's head (F-238-T04, matrix-1440.png); the panel says since when in words (below).
+          assert.match(kept, /^ ?Q-01·1 \w+( \w+)? 1\/10 · 9 h/);
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
-          // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
+          // arrows"): with no batch selected and the switch on the river draws every dependency line, in bx-work-graph's line style
           // (🧱 Bricks 0.25.0, B-040): an arrowhead, and a name in the page's words.
-          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on.
+          // F-238-T08 (owner 2026-12-22): every dependency line only with the switch on; the River opens with none.
+          // Changed with F-238-T11: the line from a batch to the next of its queue always shows (🧱 Bricks B-105-T01).
+          assert.equal(
+            await evaluate(`${river}.querySelectorAll('bx-river .bx-wg-line:not([data-edge-kind="queue"])').length`),
+            0,
+          );
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
           await until(
-            `[...${river}.querySelectorAll('bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
+            `document.querySelector('[data-testid="wg-lines-deps"] button').getAttribute('aria-checked') === 'true'`,
             5000,
           );
           const lines = await evaluate(
             `[...${river}.querySelectorAll('bx-river .bx-wg-line')].map((g) => [g.dataset.line, g.getAttribute('aria-label'), !!g.querySelector('.bx-wg-edge')?.getAttribute('marker-end')])`,
           );
-          assert.ok(
-            lines.some(([l]) => l.startsWith('q1-b1->')),
-            `step 30 waits on step 1: ${JSON.stringify(lines)}`,
+          // Step 30 waits on step 1, in the batch before its own: that queue's line says it, with no second one (🧱
+          // Bricks B-106-T01). Lines between queues: workshop-river-lines, -default-lines and -line-reasons.
+          assert.deepEqual(
+            lines.map(([l]) => l),
+            ['q1-b1->q1-b2'],
           );
           for (const [, name, arrow] of lines) {
-            assert.match(name, new RegExp(`^${words.lineFrom} \\S+ ${words.lineTo} \\S+$`), name);
+            // F-238-T11: its reason follows its name.
+            assert.match(name, new RegExp(`^${words.lineFrom} \\S+ ${words.lineTo} [^\\s:]+: \\S.+$`), name);
             assert.equal(arrow, true, `an arrowhead on ${name}`);
           }
           // Each batch says when it starts.
@@ -297,20 +309,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             /^ ?Q-01·2\b.*\d\d:\d\d/,
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
-          // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
+          // move to the calendar beside it, F-181-T13).
           // B-352-T02: bx-river's own Zoom and Now row is left out (its `tools` input); the River's toolbar holds them.
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-day, .bx-rv-night, .bx-rv-mark').length`), 0);
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-tools, .bx-rv-nowbtn').length`), 0);
-          const zoom = `document.querySelector('[data-testid="rv-zoom"] select')`;
           const nowButton = `document.querySelector('[data-testid="rv-now"]')`;
+          // F-238-T09 (owner 2026-12-22): the choice sits on the list it regroups, Day first; the top bar has no Zoom.
+          const groups = `${river}.querySelector('bx-river .bx-rv-group')`;
+          assert.equal(await evaluate(`${groups}.getAttribute('aria-label')`), words.groupBy);
           assert.deepEqual(
-            await evaluate(
-              `(() => { const s = ${zoom}; return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
-            ),
-            [words.zoom, words.day],
+            await evaluate(`[...${groups}.querySelectorAll('button')].map((b) => b.textContent.trim())`),
+            words.groups,
           );
-          // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
-          assert.deepEqual(await evaluate(`[...${zoom}.options].map((o) => o.textContent.trim())`), words.zooms);
+          assert.equal(
+            await evaluate(`${groups}.querySelector('[aria-pressed="true"]').textContent.trim()`),
+            words.groups[0],
+          );
+          assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-tools"] select').length`), 0);
+          // F-238-T07: the River opens compact, one box per step under the bar; Stack all opens every card.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-stack').length`), 0, 'compact at first');
+          assert.equal(
+            await evaluate(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length`),
+            10,
+          );
+          assert.ok(await evaluate(`!!${river}.querySelector('[data-batch-id="q1-b1"] bx-meter')`), 'the bar stays');
+          await stackAll({ evaluate, until });
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
           // B-352-T03: the now line is first scrolled out of view and asserted so, then Now brings it back; with a Now
@@ -331,8 +354,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // cards and folds the rest into "+ N more"; every step card stays in the band, folded or open.
           const cards = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
+          // F-181-T41: the done steps fold first, then four open cards.
+          const open = (b) =>
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack bx-step-card').length === 9`,
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 4`,
             5000,
           );
           assert.equal(
@@ -342,41 +368,41 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(
             await evaluate(
-              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure').textContent.replace(/\\s+/g, ' ')`,
+              `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure')].at(-1).textContent.replace(/\\s+/g, ' ')`,
             ),
             /\+ 5 /,
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
-          const q1 = await evaluate(cards('q1-b1'));
+          const q1 = await evaluate(open('q1-b1'));
           assert.match(q1[0], /Alpha:F-001-T02/);
           assert.match(q1[0], /Invented step 2\b/);
           assert.ok(
-            q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.running)),
+            q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.cardNow)),
             `the claimed step says it runs: ${JSON.stringify(q1)}`,
           );
           assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');
-          // F-181-T51: a band's Stack toggle (🧱 Bricks 0.37.0) folds its whole queue, as the queue head's did.
+          // F-238-T07 (compact-1440.png, owner "add button each card"): a band's Stack toggle folds that batch alone.
           const toggle = (b) => `${river}.querySelector('[data-batch-id="${b}"] .bx-bb-stack-toggle')`;
-          assert.equal(
-            await evaluate(`${toggle('q1-b1')}.getAttribute('aria-pressed')`),
-            'true',
-            'steps shown by default',
-          );
+          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          const keptOpen = () =>
+            evaluate(`JSON.parse(localStorage.getItem('nerv.river.openCards')).includes('Q-01·1')`);
+          assert.equal(await evaluate(`${toggle('q1-b1')}.getAttribute('aria-pressed')`), 'true');
+          assert.equal(await keptOpen(), true, 'kept on this device');
           await evaluate(`${toggle('q1-b1')}.click()`);
           await until(`${cards('q1-b1')}.length === 0`, 5000);
-          assert.equal((await evaluate(cards('q1-b2'))).length, 0, 'the whole queue folds');
+          assert.ok((await evaluate(cards('q1-b2'))).length > 0, 'the next batch of the queue stays open');
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
           assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
-          // All steps, a switch in the river's toolbar, shows every queue's steps, and folds every queue again.
-          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
+          assert.equal(await keptOpen(), false, 'kept on this device');
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').textContent.trim()`),
-            words.stackAll,
+            await evaluate(`${all}.getAttribute('aria-pressed')`),
+            'false',
+            'Stack all: not every card is open',
           );
+          assert.equal(await evaluate(`${all}.textContent.trim()`), words.stackAll);
           await evaluate(`${all}.click()`);
           await until(`${toggle('q1-b1')}?.getAttribute('aria-pressed') === 'true'`, 5000);
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[]');
+          assert.equal(await keptOpen(), true);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue with its steps');
           await evaluate(`${all}.click()`);

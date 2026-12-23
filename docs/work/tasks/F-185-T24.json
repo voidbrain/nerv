@@ -18,7 +18,8 @@
     "2026-12-15 (queue R1, branch queue/r1-1215): implemented the queue menu. Each River queue head's ⋯ (🧱 Bricks bx-menu; the same on right click) offers, for a queue + Queue added, Change model… (a 🧱 Bricks bx-dialog with its runner's models), for a queue running now Pause or Resume, for the last queue running now (while another runs) Stop, and for a queue set for later Change model… and Remove (a stopped later queue leaves the river). src/queue-runs.ts queueControls, changeQueueModel, pauseQueue, stopQueue; the paused queues are kept in the forecast settings (paused); the queue supervisor treats a paused queue like one above the count: its running job finishes, nothing new starts, its state is Paused and its wait says so. Assumptions, cheap to change: only the last queue running now stops (stopping another would renumber the queues' batches; pause the others); a queue with no run of its own (its runner is config queueRunner) offers no Change model; a what-if preview queue keeps Stack and Ask Misato only. Tests committed failing first: test/queue-runs.test.ts, test/queue-supervisor.test.ts, test/workshop-river-queue-menu.browser.mjs (its menu expectations changed on purpose: the menu grew). Split to 𖣂 NERV:F-185-T31: Misato in chat, start after a step and until a step, the calendar lanes",
     "Owner 2026-12-16 07:30 in chat: \"1800 lowers\" — Stop on a queue lowers the queue count the forecast uses; Pause keeps it counted. #1800 is reworked to main's single per-queue control (F-164-T93) with this rule.",
     "2026-12-16 (lane DA, #1800 reworked onto main): the menu's Pause, Resume and Stop set the queue's one stored control (F-164-T93, POST /api/queues/controls), read back with GET; the paused list in the forecast settings, pauseQueue and stopQueue are gone. Owner 2026-12-16 \"1800 lowers\": a stopped queue lowers the queue count the forecast uses (src/queue-runs.ts forecastQueues, applied in src/forecast-plan.ts), a paused one stays counted; the River keeps a stopped queue's head, offering Resume. Assumption, cheap to change: Stop is offered on the last queue still running, while another runs, so stopped queues stay the last lanes. Tests committed failing first: test/queue-runs.test.ts, test/forecast-plan.test.ts; browser test/workshop-river-queue-menu.browser.mjs (en, it; expectations changed on purpose for the rule).",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1827 merged on green CI; left: the owner question on the Antigravity model names (no Pro or Flash in agy models)."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1827 merged on green CI; left: the owner question on the Antigravity model names (no Pro or Flash in agy models).",
+    "2026-12-22, kept implemented (closing sweep #2390): left: the Antigravity names question is answered (owner, 2026-12-13); left: B-430-T01, its browser test workshop-river-queue-menu still races the pause request."
   ],
   "dependsOn": [
     "F-185-T10"
@@ -72,6 +73,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ],
   "areas": [

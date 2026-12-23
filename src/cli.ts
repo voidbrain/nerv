@@ -1,5 +1,8 @@
 #!/usr/bin/env -S node --use-system-ca
+import { readModelLists } from './model-discovery.ts';
+import { provideModelLists } from './runner-models.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { databaseInUse } from './database-in-use.ts';
 import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
@@ -7,12 +10,13 @@ import { offersOn } from './modules.ts';
 import { readHostUsage } from './host-usage.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
 import { servedHostNames } from './host-check.ts';
-import { tailnetBase } from './pairing-qr.ts';
+import { tailnetBase, tailnetNames } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
 
 import { createPeerHandlers } from './peer-handlers.ts';
+import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
@@ -25,7 +29,8 @@ import {
   type AllowedCodingRepo,
 } from './coding-job.ts';
 import { defaultAutoUpdatePolicy } from './update-policy.ts';
-import { startAutoUpdateScheduler } from './update-scheduler.ts';
+import { startAutoUpdateScheduler, UPDATE_SCHEDULE_FILE, updateScheduleFile } from './update-scheduler.ts';
+import { newestGreenRevision } from './update-green.ts';
 import { buildInfo, checkRevisionSkew, type BuildInfo } from './build.ts';
 import type { UpdateControl } from './server-update.ts';
 import { clickNamedControl } from './browser-control.ts';
@@ -40,11 +45,15 @@ import { SeatPool } from './seat-pool.ts';
 
 import { assertRootMigrationReady, rootMigrationCommand } from './root-migration.ts';
 import { formatCommandHelp, formatHelp } from './cli-help.ts';
+import { formatEpisodes } from './memory.ts';
 import { nodesCommand } from './nodes-cli.ts';
 import { placementEvidence, placementReport } from './placement-report.ts';
 import { backupCommand } from './backup-cli.ts';
 import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
+import { readBasePrinter } from './printer-lan.ts';
+import { answerPrinterPause, askRemotePause } from './printer-control.ts';
+import { answerPrinterAsk, askRemotePrinter } from './printer-status.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
 import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
@@ -53,6 +62,10 @@ import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
+import { appsApi } from './apps-api.ts';
+import { IdleWatch } from './apps-idle.ts';
+import { AppRunner } from './apps-launchd.ts';
+import { appsPlace } from './apps.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -62,6 +75,7 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
+  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -90,9 +104,9 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
-import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
+import { MAIN_SILENCE_MS } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { KajiLink } from './kaji-link.ts';
+import { KajiLink, PRINT_COLOUR_FEATURE, PRINT_LABELS_FEATURE } from './kaji-link.ts';
 import {
   coordinatorChannelAuthority,
   coordinatorLeaseService,
@@ -104,6 +118,7 @@ import {
   linuxServiceHost,
   macServiceHost,
   windowsServiceHost,
+  serviceNodeWarning,
   type ServiceHost,
   command as runCommand,
 } from './node-lifecycle-execution.ts';
@@ -220,6 +235,7 @@ let store: Store | undefined;
 let running = false;
 try {
   const home = dataHome();
+  provideModelLists(() => readModelLists(home)); // F-259-T03
   // F-016-T17 fourth review: while a promotion is unfinished no command opens the store (it would create or write
   // an empty nerv.sqlite mid-swap); only kaji promote resumes it, and help and service still answer.
   if (!(command === 'kaji' && args[0] === 'promote') && !['help', 'service', undefined].includes(command))
@@ -351,17 +367,25 @@ try {
               : 'No facts yet.',
           );
         } else if (sub === 'episodes') {
-          const list = m.episodes();
           console.log(
-            list.length
-              ? list
-                  .map(
-                    (e) =>
-                      `${e.until.slice(0, 16)}  ${e.exchanges} exchange(s), ${e.proposed} proposed  ${e.summary || '(nothing to consolidate)'}`,
-                  )
-                  .join('\n')
-              : 'No episodes yet.',
+            formatEpisodes(
+              m.recallableEpisodes(),
+              m.episodes(100).filter((e) => e.forgotten),
+            ),
           );
+        } else if (sub === 'forget-episode' || sub === 'restore-episode') {
+          const forget = sub === 'forget-episode';
+          const match = m.episodes(100).filter((e) => e.id.startsWith(id ?? '-') && !!e.forgotten !== forget);
+          if (match.length !== 1)
+            throw new Error(
+              match.length
+                ? 'Several episodes start with that id; give more of it.'
+                : `No ${forget ? 'recallable' : 'forgotten'} episode with that id (see memory episodes).`,
+            );
+          const e = match[0]!;
+          if (forget) m.forgetEpisode(e.id, 'owner');
+          else m.restoreEpisode(e.id, 'owner');
+          console.log(`${forget ? 'Forgot' : 'Restored'} episode ${e.id.slice(0, 8)}.`);
         } else if (sub === 'add') {
           const f = m.add([id, ...rest].join(' '), 'owner');
           console.log(`Remembered ${f.id.slice(0, 8)}: ${f.text}`);
@@ -387,7 +411,10 @@ try {
                 .map((h) => `${h.created}  ${h.kind}  ${h.source}  ${h.text}`)
                 .join('\n'),
             );
-          else throw new Error('Usage: memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes');
+          else
+            throw new Error(
+              'Usage: memory list | add "fact" | edit ID "fact" | forget ID | history ID | episodes | forget-episode ID | restore-episode ID',
+            );
         }
         break;
       }
@@ -650,6 +677,12 @@ try {
                 node: process.execPath,
                 pathEnv: process.env.PATH ?? '',
               }),
+              // B-539: only when the installed service runs a Node that is gone or that a Homebrew upgrade removes.
+              serviceNode: serviceNodeWarning(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
+              }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,
@@ -723,6 +756,7 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         runtime.startAlerts();
+        runtime.startModelDiscovery();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(
@@ -760,9 +794,9 @@ try {
               : Promise.reject(Object.assign(new Error('Kaji line not started'), { code: 'EUNREACHABLE' })),
           undefined,
           // B-161-T02: a snapshot or off-host copy failing two nights in a row reaches the owner's inbox once.
-          (message) =>
+          (message, level) =>
             void runtime
-              .notice(message)
+              .notice(message, { level })
               .catch((error) =>
                 console.error(`Backup notice: ${error instanceof Error ? error.message : String(error)}`),
               ),
@@ -786,12 +820,16 @@ try {
           tailnet: () => tailnetBase(config.port),
         });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
-        const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
+        const attackAlert = attackAlerts(
+          (message) => void runtime.notice(message, { level: 'urgent' }).catch(() => {}),
+        );
         const onAttack = (detail: string) => attackAlert('local-request', detail);
+        const apps = new AppRunner(appsPlace(home));
         try {
           server = makeServer(runtime, () => readToken(home), {
             hostNames,
             onAttack,
+            apps: appsApi(apps),
             webRoot,
             ...config,
             onStop: () => close(),
@@ -845,6 +883,29 @@ try {
         const servers = native ? [server, native] : [server];
         let stopped = false;
         let aoba: TelegramChannel | undefined;
+        // F-163-T01: the dashboard origin this base announces to the others (the Kaji heartbeat reads it synchronously, so
+        // the resolver, cached for a minute, is asked in the background and its last answer is used).
+        const dashboardResolver = phoneBaseFor(home, config.port);
+        let dashboardOrigin: string | undefined;
+        const refreshDashboard = () =>
+          void dashboardResolver()
+            .then((v) => {
+              dashboardOrigin = v;
+            })
+            .catch(() => {});
+        refreshDashboard();
+        // Whose a tailnet name is, asked of Tailscale at most once a minute.
+        let names: { at: number; value: ReturnType<typeof tailnetNames> } | undefined;
+        runtime.setDashboardOrigin(
+          () => {
+            refreshDashboard();
+            return dashboardOrigin;
+          },
+          () => {
+            if (!names || Date.now() - names.at >= 60_000) names = { at: Date.now(), value: tailnetNames() };
+            return names.value;
+          },
+        );
         runtime.setChannelState(() =>
           aoba ? aoba.channelState() : { mode: 'unavailable', checkedAt: new Date().toISOString() },
         );
@@ -856,12 +917,14 @@ try {
               readPolicy: () => control.readPolicy(),
               check: (channel) => control.check(channel),
               evaluate: (input) => control.evaluate(input),
+              newestGreen: (installed) => newestGreenRevision(installed),
+              saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
               failures: failureTracker(
                 join(home, FAILURES_FILE),
-                (message) =>
+                (message, level) =>
                   void runtime
-                    .notice(message)
+                    .notice(message, { level })
                     .catch((error) =>
                       console.error(`Update check notice: ${error instanceof Error ? error.message : String(error)}`),
                     ),
@@ -881,7 +944,7 @@ try {
           const live = readConfig(home);
           void reportUpdaterResult(
             home,
-            (message) => runtime.notice(message),
+            (message, level) => runtime.notice(message, { level }),
             live.language === 'it' ? 'it' : 'en',
             live.timeZone,
           ).catch((error) =>
@@ -889,11 +952,14 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
+        const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
           if (stopped) return;
           stopped = true;
           updates?.stop();
           clearInterval(updaterReport);
+          stopIdleWatch?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
@@ -949,7 +1015,10 @@ try {
             api: new TelegramApi(
               () => readTelegramToken(home) ?? '',
               telegramBase(),
-              authFailures(join(home, AUTH_FAILURES_FILE), (message) => void runtime.notice(message).catch(() => {})),
+              authFailures(
+                join(home, AUTH_FAILURES_FILE),
+                (message) => void runtime.notice(message, { level: 'important' }).catch(() => {}),
+              ),
             ),
             store: runtime,
             chatId: config.telegram.chatId,
@@ -972,7 +1041,8 @@ try {
                 const m = await runtime.mainBase();
                 return !!m && !m.self && m.online;
               },
-              relay: (text, cards) => (kaji ? kaji.relay({ text, cards }) : Promise.resolve(false)),
+              relay: (text, cards, urgent) =>
+                kaji ? kaji.relay({ text, cards, ...(urgent ? { urgent } : {}) }) : Promise.resolve(false),
             },
             remote: {
               pendingApprovalIds: (baseId, ids) => {
@@ -1043,6 +1113,8 @@ try {
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
             channel: () => runtime.channelState(),
             onChannel: (id, c) => runtime.notePeerChannel(id, c),
+            dashboard: () => runtime.dashboardOrigin(),
+            onDashboard: (id, origin) => runtime.notePeerDashboard(id, origin),
             onBackup: async (from, date, copy) => {
               try {
                 return storeReceived(home, live().backup, from, date, copy);
@@ -1058,12 +1130,18 @@ try {
               receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
                 lanPrinter: Boolean(live().prints?.printer),
               }),
+            // F-087-T11: how this base's printer is, for the bases it slices and prints for.
+            onPrinterAsk: (from) => answerPrinterAsk(live().prints?.accept ?? [], from, () => readBasePrinter(home)),
+            // F-087-T16: the owner's words from the main base; Runtime and the store check the sender and the words.
+            onPrinterPause: (from, body) =>
+              answerPrinterPause(body, (words, id) => runtime.pausePrinterFor(from, words, id)),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,
               bases: () => runtime.bases(),
               decide: (approvalId, decision, source) => runtime.decide(approvalId, decision, source),
-              chat: (message, conversation) => runtime.chat(message, conversation),
+              chat: (message, conversation, about) =>
+                runtime.chat(message, conversation, about ? { about } : undefined),
               sortie: (sortieId) => runtime.sortie(sortieId),
               events: (sortieId, after, limit) => runtime.events(sortieId, after, limit),
             }),
@@ -1088,10 +1166,9 @@ try {
             // F-135-T02: on another base, the main base silent past the limit, and back, reach the owner's inbox once.
             watchMain: {
               limitMs: MAIN_SILENCE_MS,
-              notify: (message) => runtime.notice(message),
+              notify: (message, level) => runtime.notice(message, { level }),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
-              quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);
@@ -1110,7 +1187,18 @@ try {
             const link = kaji;
             // F-121-T04: a print request sends the part to the slicing base (`prints.slicer`) over this line.
             runtime.useRemotePrint((pending, content) =>
-              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message), content),
+              completeRemotePrint(
+                home,
+                pending,
+                (base, message) => link.sendPartTransfer(base, message),
+                content,
+                runtime.peerHasFeature(pending.base, PRINT_LABELS_FEATURE),
+                runtime.peerHasFeature(pending.base, PRINT_COLOUR_FEATURE),
+              ),
+            );
+            runtime.useRemotePrinter(
+              (base) => askRemotePrinter(base, () => link.askPrinter(base)),
+              (base, words, id) => askRemotePause(base, () => link.pausePrinter(base, words, id)),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>
@@ -1135,7 +1223,7 @@ try {
             );
           }
           // Dispatch, on the other bases: while the main base is online, requests go to its Misato (one planner, one memory).
-          runtime.setDispatch(async (message, conversation, forwarding) => {
+          runtime.setDispatch(async (message, conversation, forwarding, about) => {
             const main = await runtime.mainBase();
             if (!main || main.self || !main.online || !kaji) return undefined;
             await forwarding({
@@ -1144,8 +1232,9 @@ try {
             });
             return (await kaji.chat(
               message,
-              conversation && /^[a-z]{1,20}$/.test(conversation) ? conversation : undefined,
+              validChatConversation(conversation) ? conversation : undefined,
               MODEL_TIMEOUT_MS * MAX_STEPS * 2,
+              about,
             )) as ChatReply | undefined;
           });
           void kaji.start();
@@ -1240,7 +1329,7 @@ try {
           agent
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
-                maxBudgetUsd: 2,
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
             : async () => ({
@@ -1373,7 +1462,8 @@ try {
     }
   }
 } catch (e) {
-  console.error(e instanceof Error ? e.message : 'Command failed.');
+  const said = databaseInUse(e, dataHome());
+  console.error(said instanceof Error ? said.message : 'Command failed.');
   process.exitCode = 1;
 } finally {
   if (!running) store?.close();

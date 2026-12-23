@@ -120,6 +120,7 @@ import {
   type McpTool,
 } from './mcp.ts';
 import { listModules, setModuleOn, type ServerListing } from './modules.ts';
+import { appsTerminal, runApps } from './apps-cli.ts';
 import { formatRegrantLines, parseServerTool, regrantChangedTools } from './tools-regrant.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { effects, patternOf, defaultPolicy, type Effect } from './policy.ts';
@@ -357,7 +358,7 @@ export async function tryRunCliCommand(
       if (sub === 'sweep' && !steps.length && pr === null && note === null && file === null) {
         const b = q.current(queue);
         if (!b) throw new Error(`${queueName(queue)} has no batch.`);
-        const items = sweepProposal(b, readSweepEvidence(b));
+        const items = sweepProposal(b, await readSweepEvidence(b));
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
         return true;
       }
@@ -406,6 +407,34 @@ export async function tryRunCliCommand(
           ? JSON.stringify(b && { ...b, prWait: wait, closing, agent: q.agent(queue, b.batch) }, null, 2)
           : queueBatchText(b, queue, wait, closing, b && q.agent(queue, b.batch)),
       );
+    } finally {
+      store.close();
+    }
+  } else if (command === 'agent') {
+    // B-368-T04: any agent outside NERV registers itself, so the coding jobs list shows it read-only until it ends.
+    const usage =
+      'Usage: agent start --step REPO:ID --what WORDS [--pr N] | agent beat --step REPO:ID | agent end --step REPO:ID';
+    const [sub, ...rest] = args;
+    const flag = (name: string) => {
+      const i = rest.indexOf('--' + name);
+      if (i < 0) return null;
+      const v = rest[i + 1];
+      if (v === undefined) throw new Error(usage);
+      rest.splice(i, 2);
+      return v;
+    };
+    const step = flag('step');
+    const what = flag('what');
+    const pr = flag('pr');
+    if (!step || rest.length || (sub !== 'start' && (what !== null || pr !== null))) throw new Error(usage);
+    if (sub === 'start' ? what === null : sub !== 'beat' && sub !== 'end') throw new Error(usage);
+    const store = new Store(databasePath(home));
+    try {
+      const agents = store.outsideAgents();
+      if (sub === 'start') agents.start(step, what!, pr === null ? null : Number(pr));
+      else if (sub === 'beat') agents.beat(step);
+      else agents.end(step);
+      console.log(`${step}: ${sub === 'end' ? 'ended' : 'running'}.`);
     } finally {
       store.close();
     }
@@ -1231,6 +1260,9 @@ export async function tryRunCliCommand(
           : `${m.name} is on: its tools are offered again as granted, no new grant needed.`,
       );
     } else throw new Error(usage);
+  } else if (command === 'apps') {
+    // F-265-T03: the apps the owner registered (docs/decisions/app-contract.md).
+    await runApps(args, appsTerminal(home));
   } else if (command === 'pilots') {
     // F-045: the owner's permanent agents. Slice 1: they advise Misato before it plans, by domain keywords.
     const [sub, id, ...rest] = args;
@@ -1401,23 +1433,25 @@ export async function tryRunCliCommand(
     } else {
       const change: ModelChange =
         sub === 'set' && (a1 === 'misato' || a1 === 'casper' || a1 === 'consultant')
-          ? parseRoleSet(a1, args.slice(2))
-          : sub === 'cloud' && (a1 === 'on' || a1 === 'off')
-            ? { cloud: { enabled: a1 === 'on', ...(a2 ? { model: a2 } : {}) } }
-            : sub === 'cloud' && (a1 === 'allow' || a1 === 'deny') && a2 && !args[3]
-              ? { cloud: { enabled: !!config.models.cloud?.enabled, categories: { [a2]: a1 } } }
-              : sub === 'cloud' && (a1 === 'limit' || a1 === 'rate') && a2 && !args[3]
-                ? {
-                    cloud: {
-                      enabled: !!config.models.cloud?.enabled,
-                      [a1 === 'limit' ? 'monthlyLimitEur' : 'eurPerUsd']: Number(a2),
-                    },
-                  }
-                : (() => {
-                    throw new Error(
-                      'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
-                    );
-                  })();
+          ? parseRoleSet(a1, args.slice(2), config.models.short)
+          : sub === 'short' && a1 && a2 && !args[3]
+            ? { short: { name: a1, model: a2 } }
+            : sub === 'cloud' && (a1 === 'on' || a1 === 'off')
+              ? { cloud: { enabled: a1 === 'on', ...(a2 ? { model: a2 } : {}) } }
+              : sub === 'cloud' && (a1 === 'allow' || a1 === 'deny') && a2 && !args[3]
+                ? { cloud: { enabled: !!config.models.cloud?.enabled, categories: { [a2]: a1 } } }
+                : sub === 'cloud' && (a1 === 'limit' || a1 === 'rate') && a2 && !args[3]
+                  ? {
+                      cloud: {
+                        enabled: !!config.models.cloud?.enabled,
+                        [a1 === 'limit' ? 'monthlyLimitEur' : 'eurPerUsd']: Number(a2),
+                      },
+                    }
+                  : (() => {
+                      throw new Error(
+                        'Usage: models | models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models short haiku|sonnet|opus MODEL | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models pilot-choice [map=PILOT:PACK,...] [threshold=0.9] [max-age-days=30] [previous=FILE] | models key',
+                      );
+                    })();
       const found = await detectOllama(setting('OLLAMA') ?? ollamaUrlOf(config.models));
       writeModels(
         home,
@@ -1526,11 +1560,22 @@ export async function tryRunCliCommand(
       const until = value('--until');
       const runner = value('--agent');
       const jobs = value('--jobs');
+      // F-223-T08: the next N steps of a category in Workshop order, resolved by the service and frozen.
+      const next = value('--next');
+      const category = value('--category');
+      const nextRepo = value('--repo');
       const config = readConfig(home);
       // F-223-T07: a local (opencode) lane gives a job count instead of a dollar cap; the service checks which.
-      if (!refs.length || !model || (cap === undefined) === (jobs === undefined))
+      if (
+        (next === undefined
+          ? !refs.length || category !== undefined || nextRepo !== undefined
+          : refs.length > 0 || category === undefined) ||
+        !model ||
+        (cap === undefined) === (jobs === undefined)
+      )
         throw new Error(
           'Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
+            '   or: lane propose --next N --category code [--repo R] --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
             '   or: lane propose <repo:STEP-ID>... --agent opencode --model LOCAL-MODEL --jobs N [--until HH:MM]',
         );
       let untilIso: string | undefined;
@@ -1546,7 +1591,9 @@ export async function tryRunCliCommand(
         method: 'POST',
         headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          refs,
+          ...(next !== undefined
+            ? { next: { count: Number(next), category, ...(nextRepo !== undefined ? { repo: nextRepo } : {}) } }
+            : { refs }),
           ...(runner ? { runner } : {}),
           model,
           ...(cap !== undefined ? { capUsd: Number(cap) } : {}),
@@ -1561,8 +1608,10 @@ export async function tryRunCliCommand(
         approvalId?: string;
         outcome?: string;
         reason?: string;
+        steps?: string[];
       };
       if (!response.ok) throw new Error(reply.error ?? 'The lane could not be proposed.');
+      if (next !== undefined && reply.steps) console.log(`Steps frozen in Workshop order:\n${reply.steps.join('\n')}`);
       console.log(
         reply.approvalId
           ? 'Lane proposed. It turns on only when you approve its card in Telegram (the dashboard can only reject it).'

@@ -4,9 +4,10 @@
   "parent": "B-352",
   "title": "Test gap: the River test proves the now line was off-screen before Now is pressed",
   "goal": "Test gap: the River test proves the now line was off-screen before Now is pressed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "After #1986 the River test no longer shows the now line out of view before Now; the test scrolls it off-screen first, asserts it is not visible, presses Now and asserts it is visible; the test fails if Now does nothing"
+    "After #1986 the River test no longer shows the now line out of view before Now; the test scrolls it off-screen first, asserts it is not visible, presses Now and asserts it is visible; the test fails if Now does nothing",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2060 merged on green CI (run 50479455822)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2060 merged on green CI (run 50479455822). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +39,10 @@
     {
       "pr": 2060,
       "note": "recorded"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

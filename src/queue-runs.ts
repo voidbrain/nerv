@@ -3,7 +3,8 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS, SDK_MODELS } from './cloud-models.ts';
+import { SDK_MODELS } from './cloud-models.ts';
+import { claudeModels, claudeShaped } from './runner-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
 /** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
@@ -13,10 +14,9 @@ export type Runner = (typeof RUNNERS)[number];
 /**
  * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
  * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity lists its Gemini 4
- * tiers (owner 2026-12-13, F-185-T24). opencode-local lists its default alone until the owner names its models.
+ * tiers (owner 2026-12-13, F-185-T24). Claude's come from the Models API (F-259-T03). opencode-local lists its default alone until the owner names its models.
  */
-const MODELS: Record<Runner, readonly string[]> = {
-  claude: ['default', ...CLOUD_MODELS],
+const MODELS: Record<Exclude<Runner, 'claude'>, readonly string[]> = {
   // F-213-T04: "default" is Sonnet (the job's own default); Haiku for mechanical work.
   'claude-sdk': ['default', ...SDK_MODELS],
   // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
@@ -27,7 +27,7 @@ const MODELS: Record<Runner, readonly string[]> = {
 };
 
 export function runnerModels(runner: Runner): readonly string[] {
-  return MODELS[runner];
+  return runner === 'claude' ? ['default', ...claudeModels()] : MODELS[runner];
 }
 
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
@@ -59,7 +59,10 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
     throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+  // F-259-T03: config.json is read at every start: a name the list no longer has still reads, so NERV starts without it.
+  const accepted =
+    runnerModels(runner).includes(v.model as string) || (runner === 'claude' && claudeShaped(String(v.model)));
+  if (typeof v.model !== 'string' || !accepted)
     throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
   return { runner, model: v.model };
 }
@@ -77,7 +80,7 @@ export function stepRunner(step: string | null, run: QueueRun | null, fallback: 
 }
 
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
-export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps';
+export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps' | 'cap';
 
 /** A refused queue run: its message in English for the API, its problem and values for the form's words. */
 export class QueueRunError extends Error {
@@ -91,6 +94,7 @@ export class QueueRunError extends Error {
     runs: 'qfErrRuns',
     parallel: 'qfErrParallel',
     steps: 'qfErrSteps',
+    cap: 'qfErrCap',
   } as const;
   readonly problem: QueueRunProblem;
   readonly values: Readonly<Record<string, string>>;
@@ -112,6 +116,15 @@ export interface QueueRun {
   until?: RunUntil;
   /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
   steps?: string[];
+  /** F-213-T06: a claude-sdk queue's total dollar cap: once its runs together reach it, no new step starts. */
+  capUsd?: number;
+  /** F-213-T06: when the cap was set (epoch ms): only the spend since then counts, so a reused queue number starts at $0. */
+  capSince?: number;
+  /**
+   * F-252-T01: a verify queue: it freezes only implemented steps whose PR or main commit merged, in Workshop order,
+   * each to verify and close. It names no steps.
+   */
+  verify?: true;
 }
 
 /** F-185-T26: at most this many named steps on one queue. */
@@ -151,12 +164,12 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps', 'capUsd', 'capSince', 'verify']);
 
-function parseRun(value: unknown): QueueRun {
+function parseRun(value: unknown, kept: readonly string[]): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until and steps.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until, steps and verify.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -165,7 +178,7 @@ function parseRun(value: unknown): QueueRun {
       runner,
       list: runnerModels(runner).join(', '),
     });
-  modelChoice(runner, [], v.model);
+  if (!(runner === 'claude' && kept.includes(v.model))) modelChoice(runner, [], v.model);
   if (v.start !== 'now' && !isTime(v.start))
     throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };
@@ -198,13 +211,36 @@ function parseRun(value: unknown): QueueRun {
       });
     run.steps = steps as string[];
   }
+  if (v.capUsd !== undefined || v.capSince !== undefined) {
+    if (
+      runner !== 'claude-sdk' ||
+      typeof v.capUsd !== 'number' ||
+      !(v.capUsd >= 1) ||
+      v.capUsd > 1000 ||
+      !isTime(v.capSince)
+    )
+      throw new QueueRunError(
+        'cap',
+        'capUsd is a dollar amount from 1 to 1000 for a claude-sdk queue, with capSince (when it was set, epoch ms).',
+      );
+    run.capUsd = Math.round(v.capUsd * 100) / 100;
+    run.capSince = v.capSince;
+  }
+  if (v.verify !== undefined) {
+    if (v.verify !== true || run.steps)
+      throw new QueueRunError('shape', 'verify is true or left out, and a verify queue names no steps.');
+    run.verify = true;
+  }
   return run;
 }
-/** The saved runs, checked: at most {@link MAX_QUEUES}. */
-export function parseQueueRuns(value: unknown): QueueRun[] {
+/**
+ * The queue runs, checked: at most {@link MAX_QUEUES}. `kept` (F-259-T03): the Claude models the saved runs already
+ * name, which stay valid when the list no longer has them; any other must be on offer.
+ */
+export function parseQueueRuns(value: unknown, kept: readonly string[] = []): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
     throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
-  return value.map(parseRun);
+  return value.map((run) => parseRun(run, kept));
 }
 
 export interface RunSettings {
@@ -333,7 +369,13 @@ export function changeQueueAgent<S extends RunSettings>(
   if (!RUNNERS.includes(runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   modelChoice(runner, [], model);
-  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, runner, model } : r)) };
+  // F-213-T06: a dollar cap belongs to a claude-sdk run; another runner drops it.
+  const changed = (r: QueueRun): QueueRun => {
+    if (runner === 'claude-sdk') return { ...r, runner, model };
+    const { capUsd: _cap, capSince: _since, ...rest } = r;
+    return { ...rest, runner, model };
+  };
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed(r) : r)) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
@@ -366,6 +408,20 @@ export function runRows(settings: RunSettings, now: number): RunRow[] {
       agents: [{ queue: queues + i + 1, run }],
     })),
   ];
+}
+
+/** F-213-T06: the total dollar cap of the run a queue number shows in any Run row, and when it was set; none if uncapped. */
+export function queueCap(
+  settings: RunSettings,
+  now: number,
+  queue: number,
+): { capUsd: number; since: number } | undefined {
+  const run = runRows(settings, now)
+    .flatMap((row) => row.agents)
+    .find((a) => a.queue === queue)?.run;
+  return run?.capUsd !== undefined && run.capSince !== undefined
+    ? { capUsd: run.capUsd, since: run.capSince }
+    : undefined;
 }
 
 /**

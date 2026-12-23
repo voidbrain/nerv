@@ -17,7 +17,7 @@ import { homedir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath, readConfig, readToken } from './config.ts';
 import { canonical, ROOT_KEY_FILE } from './kaji.ts';
-import { renderService } from './service.ts';
+import { lifecycleNode, renderService } from './service.ts';
 import { NODE_FLAGS } from './process-client.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
@@ -36,6 +36,7 @@ import {
   compatibleServiceRevision,
   definition,
   DOCTOR_PROBE,
+  type DoctorAnswer,
   type DoctorProbeOptions,
   exclusive,
   serviceProcesses,
@@ -43,6 +44,7 @@ import {
   hash,
   object,
   present,
+  doctorIdentity,
   probeDoctor,
   requireServiceHome,
   safe,
@@ -87,9 +89,10 @@ export function macServiceHost(home: string, source?: string): ServiceHost {
     userHome: homedir(),
     home: resolve(home),
     source: realpathSync(source ?? serviceSource({ userHome: homedir() })),
-    node: realpathSync(process.execPath),
+    node: process.execPath,
     uid: process.getuid(),
   };
+  context.node = lifecycleNode(definition(context));
   if (context.home !== join(context.userHome, '.nerv'))
     throw Error('An additional or legacy profile cannot manage this OS service.');
   requireServiceHome(context.home);
@@ -208,6 +211,7 @@ export function macServiceAdapter(
         registration: registered,
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
+        ...(answer.ok ? { answer: doctorIdentity(answer.body) } : {}),
         pids,
         ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),
@@ -231,6 +235,7 @@ export function macServiceAdapter(
         let commit: string | null = null;
         let baseId: string | null = null;
         let database: string | null = null;
+        let nervousPid: number | undefined;
         let nervous = false;
         let brain = false;
         let final = false;
@@ -251,6 +256,7 @@ export function macServiceAdapter(
             const processes = object(body.processes) ? body.processes : undefined;
             commit = typeof build?.commit === 'string' ? build.commit : null;
             baseId = typeof base?.id === 'string' ? base.id : null;
+            nervousPid = doctorIdentity(body as DoctorAnswer).nervousPid;
             database = typeof dbInfo?.quick_check === 'string' ? dbInfo.quick_check : null;
             nervous =
               typeof processes?.nervous === 'number' &&
@@ -284,6 +290,7 @@ export function macServiceAdapter(
           nervous,
           brain,
           failures,
+          ...(nervousPid ? { nervousPid } : {}),
           final,
         };
       };

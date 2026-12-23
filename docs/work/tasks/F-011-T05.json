@@ -9,7 +9,8 @@
     "Evidence of F-011-T02 recorded in the record; failures become B- records"
   ],
   "dependsOn": [
-    "F-011-T02"
+    "F-011-T02",
+    "F-011-T07"
   ],
   "resources": [
     "docs/**",
@@ -40,5 +41,11 @@
   "category": "code",
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
   ]
 }

@@ -7,10 +7,17 @@
   "status": "planned",
   "acceptance": [
     "For a request with several parts Misato drafts a plan (pieces, dependencies, the pilot of each) and shows it as one approval card in chat and the app; nothing runs before the owner approves; a small request keeps today's path (one pilot advises, Misato acts)",
-    "Italian and English; tests failing first, including a request that must stay single-step"
+    "Italian and English; tests failing first, including a request that must stay single-step",
+    "The service calls OrchestrationStore.recover() at its start and starts the runner for approved plans (owner 2026-12-21 in chat: T05 wires recover() at service start; F-193-T08's restart test proves it)",
+    "2026-12-23: before plans start, a piece's action that started and whose result was lost is told as unknown, never as refused. Today act() in src/orchestration-turns.ts (#2367) labels it refused, so NERV's note to the owner can leave it out; the ledger has it right. Failing test first",
+    "2026-12-22: its own PR, after #2367 has landed with F-193-T04 and F-193-T13, which build the runner in the service without starting it, and after F-193-T06; this step starts it. Owner 2026-12-22 in chat: \"ok\" to 4 h.",
+    "Start condition (owner, 2026-12-22): starts only after the River work (F-238-T04) and the printer work (F-087-T11, F-087-T16) have landed; stays planned until then.",
+    "2026-12-22 (security review of F-193-T13): a Cancel button rejects the cards of the run at once, not only when the steps in flight have stopped; a card of another piece could be approved in that gap"
   ],
   "dependsOn": [
-    "F-193-T04"
+    "F-193-T04",
+    "F-193-T06",
+    "F-193-T13"
   ],
   "resources": [
     "AGENTS.md"
@@ -27,12 +34,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "4 h agent",
+    "basis": "Re-estimated 2026-12-22 from 2 h to 4 h at agent speed, with the turns moved to F-193-T13: the 2 h counted the plan card only; drafting and refusing plans in Italian and English, the single-step rule, recover() at start, starting the runner and the security review's fixes were not counted. Not a measurement. Baseline 3 h (2026-12-09).",
+    "reviewed": "2026-12-22",
+    "agentHours": 4,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 4
   },
   "category": "code",
   "prs": [
@@ -43,6 +50,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2388,
+      "note": "recorded"
     }
   ],
   "areas": [

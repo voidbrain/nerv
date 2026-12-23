@@ -4,11 +4,15 @@
   "parent": "F-213",
   "title": "A total dollar cap per queue for claude-sdk runs",
   "goal": "A queue of claude-sdk runs stops starting steps once its runs together reach the dollar cap set for it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Gap, recorded 2026-12-16 (Queue N1, from the owner's request that day for a claude-sdk queue that stops at $20 in total): NERV caps $3 per job (src/api-credit-proxy.ts) and $50 per day (src/claude-sdk-runner.ts room()); a lane carries capUsd (F-223), but queue jobs carry none, so a queue has no total cap",
     "A failing test first: a queue's claude-sdk runs share a total USD cap set in the queue's settings; once their spend reaches it, no new step of the queue starts (the refusal names the cap and the spend), while a running step finishes",
-    "The queue card shows the cap and the spend against it, Italian and English; axe in every theme"
+    "The queue card shows the cap and the spend against it, Italian and English; axe in every theme",
+    "2026-12-20 (Queue Q-01, batch 146, branch queue/q1-b146): implemented. The cap is the queue run's capUsd (a claude-sdk run only; + Queue form field, saved with the forecast settings). Spend rows of api_credit_spend carry queue_id; the runner refuses a new step once less than the lane floor is left, naming the cap and the spend (test/claude-sdk-runner.test.ts, written first), and a step starts with at most what is left; a running step finishes. The Run block's queue line shows cap and spent (GET /api/queues/controls now also lists spend). Not yet checked: the line in the browser, axe in every theme (CI only); the spend counts every day, and Q-01's earlier runs count against a new run set on the same queue number: raise the cap or clear it when a queue's run is replaced",
+    "2026-12-20, review of #2176 fixed (replaces the note above on earlier runs): the cap counts only the current run: a capped run carries capSince (epoch ms, set by the + Queue form), and only the spend rows since then count, so a second run on the same queue number starts at $0 (test/claude-sdk-runner.test.ts, test written first). The cap is at least $1, as the form says (invalid-input test in test/queue-runs.test.ts). The Store looks the cap up in every Run row (queueCap), the same rows the Run block shows; a later run has no running jobs until its time, and once it passes it leaves the rows, so the cap shown is the cap enforced. Join test test/queue-cap-join.test.ts: the settings' cap reaches the claude-sdk runner through the Store; the step is refused naming the cap and this run's spend, and the next step is refused too, with no worktree and no SDK call. Not done, too large for this fix round: a browser test (Chrome, built app, axe in every theme) of the queue card's cap and spend line; it stays the open part of the third acceptance line, now its own step F-213-T07",
+    "2026-12-20, re-review of #2176 fixed: a capped queue changed to another runner from its ⋯ menu drops capUsd and capSince (changeQueueAgent), so the settings still save; another claude-sdk model keeps the cap (test/queue-runs.test.ts, test written first). The browser and axe check of the cap line is F-213-T07",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2176 merged on green CI (run 50726040775); the browser and axe check of the cap line is F-213-T07."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,16 +30,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2176 merged on green CI (run 50726040775). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1845,
       "note": "recorded"
+    },
+    {
+      "pr": 2176,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

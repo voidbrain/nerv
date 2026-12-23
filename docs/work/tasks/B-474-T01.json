@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-474-T01",
+  "parent": "B-474",
+  "title": "Other git calls that reach the remote leave their transport processes running when they time out",
+  "goal": "Other git calls that reach the remote leave their transport processes running when they time out",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first per call family: after a timeout no remote-side process is left; all remote git calls share the #2114 tree runner; taskkill failure is handled."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

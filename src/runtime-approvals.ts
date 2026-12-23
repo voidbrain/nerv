@@ -1,3 +1,4 @@
+import { sortieRef } from './brief.ts';
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
@@ -10,7 +11,7 @@ import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, MAY_HAVE_RUN, PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -37,7 +38,11 @@ import {
   prepareBlueprintPrint,
   type PendingBlueprintPrint,
 } from './blueprint-print.ts';
+import { randomBytes } from 'node:crypto';
+import { commandRefused, promptArgs, unknownControl, type PrinterControl } from './printer-control.ts';
+import { isPendingPrinterStatus, printerStatusResult, type PrinterReading } from './printer-status.ts';
 import type { ActResult } from './store.ts';
+import type { PausedPrinter, ResumeAsked } from './store-sorties.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 
@@ -88,8 +93,17 @@ export interface RuntimeApprovalsHost {
     request: string,
     steps: Step[],
     context: Turn[],
-    opts?: { consult: boolean; advice?: string; conversation?: string; watch?: WatchWork; skillRequest?: string },
+    opts?: {
+      consult: boolean;
+      advice?: string;
+      conversation?: string;
+      watch?: WatchWork;
+      skillRequest?: string;
+      alone?: string;
+    },
   ): Promise<ChatReply>;
+  /** B-537: the main base's name when it is another one: a resumed sortie, too, then only reads. */
+  alone(): Promise<{ alone?: string }>;
   /** F-123: granted MCP tools and the process that calls them, for an MCP action the owner approved. */
   externalTools?(force?: boolean): Promise<ExternalTools>;
   toolsProcess?(): ProcessClient;
@@ -98,6 +112,14 @@ export interface RuntimeApprovalsHost {
   /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
   githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
+
+/**
+ * B-542: an action was sent to its gate, or already granted, and no answer came back: it may have run, so nothing may
+ * run it again. ActionStillRunning (B-424) is the same for a timeout.
+ */
+export class ActionOutcomeUnknown extends RpcFault {}
+const outcomeUnknown = (e: unknown) =>
+  new ActionOutcomeUnknown(e instanceof RpcFault ? e.code : -32603, e instanceof Error ? e.message : 'No answer.');
 
 /**
  * Approval gating, extra/peer/pool seats, remote consultant, and sortie resume loop
@@ -114,6 +136,9 @@ export class RuntimeApprovals {
   private poll?: Promise<string[]>;
   private nextPoll?: Promise<string[]>;
   private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
+
+  private remotePrinter?: (base: string) => Promise<PrinterReading>;
+  private remotePause?: (base: string, words: string, id: string) => Promise<PrinterControl>;
 
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
@@ -146,20 +171,117 @@ export class RuntimeApprovals {
     this.remotePrint = send;
   }
 
+  /** F-087-T11: reads the printer of another base over the Kaji line (serve wires it once the line is up); F-087-T16: pauses it. */
+  useRemotePrinter(
+    read: (base: string) => Promise<PrinterReading>,
+    pause?: (base: string, words: string, id: string) => Promise<PrinterControl>,
+  ): void {
+    this.remotePrinter = read;
+    this.remotePause = pause;
+  }
+
+  /**
+   * F-087-T16: the owner's own words pause the print (StoreSorties.pausePrinter decides whether they may). A printer on
+   * another base is asked there, once. An executor that ran and gave no answer may have sent the command.
+   */
+  async pausePrinter(
+    words: string,
+    from: { conversation?: string } | { from: string },
+    id?: string,
+  ): Promise<PausedPrinter & { control: PrinterControl }> {
+    let acted: PausedPrinter;
+    try {
+      acted = (await this.host.nervous.call(
+        'printer.pause',
+        { words, ...from, ...(id ? { id } : {}) },
+        gateCallTimeoutMs('printer.pause'),
+      )) as PausedPrinter;
+    } catch (e) {
+      // A refusal is an answer with its reason; a call that failed, even afterwards in the ledger, may have sent it.
+      const reason = e instanceof Error ? e.message : 'no answer';
+      return { sortieId: '', actionId: '', outcome: 'reject', reason, control: unknownControl() };
+    }
+    const { refused } = acted;
+    if (refused) return { ...acted, control: { state: 'REFUSED', refused, sent: false, confirmed: false } };
+    if (acted.outcome !== 'grant' || acted.error || !acted.result) return { ...acted, control: unknownControl() };
+    if (!isPendingPrinterStatus(acted.result)) return { ...acted, control: acted.result as PrinterControl };
+    const { remote } = acted.result;
+    const t0 = performance.now();
+    const control: PrinterControl = this.remotePause
+      ? await this.remotePause(remote, words, id ?? randomBytes(16).toString('hex'))
+      : { state: 'BASE_OFFLINE', base: remote, sent: false, confirmed: false };
+    await this.host.nervous
+      .call('actions.finished', {
+        sortieId: acted.sortieId,
+        actionId: acted.actionId,
+        tool: 'printer.pause',
+        text: JSON.stringify(control),
+        durationMs: Math.max(0, Math.round(performance.now() - t0)),
+      })
+      .catch(() => undefined);
+    return { ...acted, result: control, control };
+  }
+
+  /**
+   * F-087-T16: the owner's own "riprendi la stampa" (StoreSorties.resumePrinter checks it is his, and makes the card).
+   * A printer on another base is read there first; no card while that base does not offer the resume.
+   */
+  async resumePrinter(
+    sortieId: string,
+    offers: (base: string) => Promise<boolean>,
+  ): Promise<ResumeAsked & { notOffered?: string }> {
+    const ask = (remote?: object) =>
+      this.host.nervous.call(
+        'printer.resume',
+        { sortieId, ...(remote ? { remote } : {}) },
+        gateCallTimeoutMs('printer.status'),
+      ) as Promise<ResumeAsked>;
+    const asked = await ask();
+    if (!asked.askBase) return asked;
+    const base = asked.askBase;
+    const reading: PrinterReading = this.remotePrinter
+      ? await this.remotePrinter(base)
+      : { state: 'BASE_OFFLINE', base };
+    if (commandRefused('resume', reading) || !reading.print) return { reading };
+    if (!(await offers(base))) return { reading, notOffered: base };
+    return { ...(await ask({ base, print: reading.print })), reading };
+  }
+
   /**
    * F-121-T04: a fleet.print left for the coordinator is sent to its slicing base, then finished in the ledger.
    * F-121-T05: one that names a blueprint is first read from FPVBuddy and Blueprints, then sliced here or sent.
+   * F-087-T11: a printer.status whose printer is on another base is asked there.
    */
-  private async completeRemotePrint(sortieId: string, tool: string, result: ActResult): Promise<ActResult> {
+  private async completeRemote(sortieId: string, action: OwnerAction, result: ActResult): Promise<ActResult> {
+    const { tool } = action;
+    if (isPendingPrinterStatus(result.result)) {
+      const { remote } = result.result;
+      const timeZone = this.host.home ? readConfig(this.host.home).timeZone : undefined;
+      return this.finishRemote(sortieId, tool, result, async () =>
+        printerStatusResult(
+          this.remotePrinter ? await this.remotePrinter(remote) : { state: 'BASE_OFFLINE', base: remote },
+          requestLanguage(action.request, [], ownerLanguage(this.host.home)),
+          timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ),
+      );
+    }
     if (tool !== 'fleet.print') return result;
     const pending = isPendingRemotePrint(result.result)
       ? { remote: result.result.remote }
       : isPendingBlueprintPrint(result.result)
         ? { blueprint: result.result.blueprint }
         : undefined;
-    if (!pending) return result;
+    return pending ? this.finishRemote(sortieId, tool, result, () => this.finishPrint(pending)) : result;
+  }
+
+  private async finishRemote(
+    sortieId: string,
+    tool: string,
+    result: ActResult,
+    work: () => Promise<unknown>,
+  ): Promise<ActResult> {
     const t0 = performance.now();
-    const final = await this.finishPrint(pending);
+    const final = await work();
     await this.host.nervous
       .call('actions.finished', {
         sortieId,
@@ -342,6 +464,7 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
+      const shown = promptArgs(action.tool, action.args);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host
@@ -351,7 +474,7 @@ export class RuntimeApprovals {
                 sortieId,
                 request: action.request,
                 tool: action.tool,
-                args: action.args,
+                args: shown,
                 effect,
                 ...(bases.length ? { bases } : {}),
                 ...(action.earlier?.length
@@ -370,7 +493,7 @@ export class RuntimeApprovals {
             error?: string;
           }>)
         : Promise.resolve({ verdict: null } as { verdict: Verdict | null; error?: string });
-      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: action.args, effect };
+      const verdictAsk: VerdictAsk = { request: action.request, tool: action.tool, args: shown, effect };
       const seatT0 = performance.now();
       const peerList =
         askIntent && this.peerSeats ? await this.peerSeats(verdictAsk).catch(() => [] as PeerSeat[]) : [];
@@ -430,26 +553,38 @@ export class RuntimeApprovals {
     const acted = (await this.host.itemLocks.withLock(
       itemKeys,
       () =>
-        this.host.nervous.call(
-          'actions.act',
-          {
-            ...(worker ? { worker } : {}),
-            ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
-            sortieId,
-            tool: action.tool,
-            args: action.args,
-            stage: action.stage ?? 'production',
-            ...(casper ? { casper } : {}),
-            ...(extras.length ? { extras } : {}),
-            ...(agency ? { agency } : {}),
-            ...(agenda ? { agenda } : {}),
-            ...(action.lane && !worker ? { lane: action.lane } : {}),
-          },
-          gateCallTimeoutMs(action.tool),
-        ),
+        this.host.nervous
+          .call(
+            'actions.act',
+            {
+              ...(worker ? { worker } : {}),
+              ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
+              sortieId,
+              tool: action.tool,
+              args: action.args,
+              stage: action.stage ?? 'production',
+              ...(casper ? { casper } : {}),
+              ...(extras.length ? { extras } : {}),
+              ...(agency ? { agency } : {}),
+              ...(agenda ? { agenda } : {}),
+              ...(action.lane && !worker ? { lane: action.lane } : {}),
+            },
+            gateCallTimeoutMs(action.tool),
+          )
+          .catch((e: unknown) => {
+            // B-424: the bus gave up on actions.act; the action goes on in its sortie, whose events say how it ends.
+            if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
+            // B-542: an answer too large for the bus, a process that ended first, or a failure once the action had
+            // started: it may have run too.
+            if (!(e instanceof RpcFault) || [-32005, MAY_HAVE_RUN, PROCESS_GONE].includes(e.code))
+              throw outcomeUnknown(e);
+            throw e;
+          }),
       { owner: sortieId },
     )) as ActResult;
-    const result = await this.completeRemotePrint(sortieId, action.tool, acted);
+    const result = await this.completeRemote(sortieId, action, acted).catch((e: unknown) => {
+      throw outcomeUnknown(e);
+    });
     // A late shadow vote (F-052) is kept with the action when it arrives; it never changes the outcome.
     const lateT0 = performance.now();
     for (const s of late)
@@ -567,7 +702,7 @@ export class RuntimeApprovals {
 
   /**
    * F-123: an MCP tool's call the owner approved on a card runs now, once, under the grant the approval issued, and only
-   * while the tool is still granted with the description the owner saw. Otherwise it did not run, and Misato is told why.
+   * while the tool is still granted with the description the owner saw. Otherwise it is not called, and Misato is told why.
    */
   private async runApprovedMcp(
     sortieId: string,
@@ -577,10 +712,13 @@ export class RuntimeApprovals {
     const granted = ext?.byName.get(d.tool);
     if (!granted || !this.host.toolsProcess) {
       const why = ext?.suspended.find((x) => x.name === d.tool)?.why ?? 'it is not granted on this base now';
-      return { error: `Approved, but it did not run: ${why}.`, notRun: true };
+      return { error: `Approved, but NERV did not call it now: ${why}.`, notRun: true };
     }
     if (granted.eva === '03')
-      return { error: 'Approved, but it did not run: EVA-03 needs a sandbox NERV does not have yet.', notRun: true };
+      return {
+        error: 'Approved, but NERV did not call it now: EVA-03 needs a sandbox NERV does not have yet.',
+        notRun: true,
+      };
     let args: Record<string, unknown>;
     try {
       ({ args } = (await this.host.nervous.call('actions.authorizeApproved', { sortieId, actionId: d.actionId })) as {
@@ -588,7 +726,7 @@ export class RuntimeApprovals {
       });
     } catch (e) {
       return {
-        error: `Approved, but it did not run: ${e instanceof Error ? e.message : 'the grant was refused'}`,
+        error: `Approved, but NERV did not call it now: ${e instanceof Error ? e.message : 'the grant was refused'}`,
         notRun: true,
       };
     }
@@ -616,14 +754,15 @@ export class RuntimeApprovals {
         decision: string;
         result?: unknown;
         error?: string;
+        notRun?: true;
       }[];
     } | null;
     if (!claim) return null;
     const steps = claim.steps.map((s) => s.step);
     for (const claimed of claim.decisions) {
-      const d: (typeof claim.decisions)[number] & { notRun?: true } =
+      const d: (typeof claim.decisions)[number] =
         claimed.decision === 'approve' && claimed.result === undefined && !claimed.error && !hasExecutor(claimed.tool)
-          ? { ...claimed, ...(await this.runApprovedMcp(sortieId, claimed)) }
+          ? { ...claimed, notRun: undefined, ...(await this.runApprovedMcp(sortieId, claimed)) }
           : claimed;
       const step: Step =
         d.decision === 'approve'
@@ -632,7 +771,7 @@ export class RuntimeApprovals {
               args: d.args,
               outcome: 'grant',
               reason: d.notRun
-                ? 'The owner approved it, but it did not run.'
+                ? `The owner approved it, but NERV did not run it now and has no record that it ran. Before you propose it again, read its request ${sortieRef(sortieId)}and newer ones for the same work with sorties.explain, check whether it is already done, and tell the owner what you find.`
                 : d.error
                   ? 'The owner approved it; it ran and failed.'
                   : 'The owner approved it; it ran.',
@@ -656,6 +795,7 @@ export class RuntimeApprovals {
       conversation: history.conversation ?? 'cli',
       skillRequest: history.original || claim.request,
       ...(proactive ? { watch: proactive } : {}),
+      ...(await this.host.alone()),
     });
   }
 }

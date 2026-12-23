@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-491-T01",
+  "parent": "B-491",
+  "title": "An opencode job's git writes go to a Git folder of its own, with a test",
+  "goal": "An opencode job's git writes go to a Git folder of its own, with a test",
+  "status": "closed",
+  "acceptance": [
+    "An opencode job's git commands write a Git folder of its own (lendJobGitFolder, as agy), never the repository's shared .git, with a test (owner 2026-12-21 in chat narrowed this step to what it does; containing opencode's own file writes is B-491-T02)",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2238 merged on green CI (run 50759141324)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2238 merged on green CI (run 50759141324). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2238,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

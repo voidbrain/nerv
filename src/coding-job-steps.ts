@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { AgentUsage } from './coding-usage.ts';
 import {
   CODING_INSTRUCTION_FILES,
   runCodingJobInWorktree,
@@ -136,7 +137,13 @@ export async function runCodingJobSteps(
   jobId: string,
   allowlist: readonly AllowedCodingRepo[],
   runner: CodingJobAgentRunner,
-  options: { signal?: AbortSignal; startRef?: string; onOutput?: (chunk: string) => void; route?: CodingRoute } = {},
+  options: {
+    signal?: AbortSignal;
+    startRef?: string;
+    onOutput?: (chunk: string) => void;
+    onMessage?: (message: unknown) => void;
+    route?: CodingRoute;
+  } = {},
 ): Promise<CodingJobResult> {
   const plan = store.find(jobId);
   if (!plan) throw new Error(`Coding job ${jobId} has no step plan.`);
@@ -148,6 +155,7 @@ export async function runCodingJobSteps(
     );
   }
   const spend = { tokens: 0, costUsd: 0 };
+  const usage: AgentUsage[] = [];
   let last: CodingJobResult | undefined;
   for (;;) {
     const steps = store.steps(jobId);
@@ -172,7 +180,9 @@ export async function runCodingJobSteps(
     }
     spend.tokens += res.spend.tokens;
     spend.costUsd += res.spend.costUsd;
-    last = { ...res, spend: { ...res.spend, ...spend } };
+    // F-166-T27: every step's usage deltas, in order, so the job's ledger holds each report once.
+    usage.push(...(res.spend.usage ?? []));
+    last = { ...res, spend: { ...res.spend, ...spend, ...(usage.length ? { usage: [...usage] } : {}) } };
     if (res.status !== 'completed' || res.limit) {
       store.end(jobId, next.idx, 'failed', handoffOf(res));
       return last;

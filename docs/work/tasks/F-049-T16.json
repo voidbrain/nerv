@@ -9,7 +9,8 @@
     "The actions of the admitted read-only and local classes run in an EVA instance with their receipt, events and limits on the macOS base; a join test across scheduler, runner and ledger per class"
   ],
   "dependsOn": [
-    "F-049-T15"
+    "F-049-T15",
+    "F-049-T19"
   ],
   "resources": [
     "AGENTS.md"

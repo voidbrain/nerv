@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-524-T01",
+  "parent": "B-524",
+  "title": "Job command guard and rules: install before the first npm check",
+  "goal": "Job command guard and rules: install before the first npm check",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: in a worktree whose lockfile lists packages and that has no node_modules, the job command guard refuses npm test and npm run with one line that says to run npm ci --offline --ignore-scripts first, and allows them once node_modules exists; the job rules say the worktree starts without node_modules.",
+    "2026-12-21, implemented: test/job-commands.test.ts (B-524) failed first; the guard refuses npm test and npm run before the install with the install command, allows them after it and in a repository with no packages; JOB_RULES says the worktree starts without node_modules.",
+    "2026-12-22 (sweep #2391): closed: #2346 merged on green CI (run 50919519978); wired on main: the guard and JOB_RULES in src/job-commands.ts; test/job-commands.test.ts."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. Closed 2026-12-22 (sweep #2391). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-22",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2346,
+      "note": "recorded"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

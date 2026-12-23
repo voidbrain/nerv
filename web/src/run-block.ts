@@ -2,9 +2,9 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
-import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { QueueForm } from './queue-form.ts';
 
 /**
@@ -19,7 +19,7 @@ import { QueueForm } from './queue-form.ts';
   imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, QueueForm],
   template: `
     <!-- The approved mock: the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
-    <bx-card data-testid="rv-run" [heading]="t().rvRun">
+    <bx-card data-testid="rv-run" [quiet]="true" [heading]="t().rvRun">
       <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
       @for (row of rows(); track row.key) {
         <div class="rb-row">
@@ -152,7 +152,7 @@ export class RunBlock {
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
 
-  protected readonly chat = inject(ChatOpen);
+  protected readonly chat = inject(MisatoChat);
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
   protected readonly choices = computed<MenuItem[]>(() =>
     Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
@@ -180,6 +180,14 @@ export class RunBlock {
       t.rvQueue.replace('{n}', queueName(a.queue)),
       ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
       ...(until ? [until] : []),
+      // F-213-T06: the queue's total dollar cap and what its runs have spent against it.
+      ...(r?.capUsd === undefined
+        ? []
+        : [
+            t.rvRunCap
+              .replace('{spent}', (this.store.spend().find((s) => s.queue === a.queue)?.usd ?? 0).toFixed(2))
+              .replace('{cap}', r.capUsd.toFixed(2)),
+          ]),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
       // F-185-T26: the steps the owner named for it, run first.
       ...(r?.steps ? [t.rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
@@ -203,8 +211,7 @@ export class RunBlock {
 
   /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */
   protected ask(about: string): void {
-    this.chat.about.set(about);
-    this.chat.open.set(true);
+    this.chat.ask(about);
   }
 
   /** F-181-T09: the queue count is the Timeline's setting: changing it here re-plans both. */

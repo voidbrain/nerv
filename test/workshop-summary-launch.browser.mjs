@@ -36,6 +36,7 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Summary',
       overdue: 'overdue',
       kind: 'Keep the rules working', // F-166-T09 (deliberate): reviews named by what they do
+      auditName: 'Health check', // F-166-T09: the audit review's name
       result: 'Open result',
       close: 'Close',
       launch: 'Launch',
@@ -50,6 +51,7 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Riepilogo',
       overdue: 'in ritardo',
       kind: 'Regole in ordine',
+      auditName: 'Controllo generale',
       result: 'Apri risultato',
       close: 'Chiudi',
       launch: 'Avvia',
@@ -180,6 +182,15 @@ for (const [language, words] of /** @type {const} */ ([
         const launch = `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-procedures"] button.bx-data-table-action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.launch)})`;
         assert.equal(await evaluate(`${launch}.length`), 2, 'each review with a known procedure has Launch');
         assert.equal(await evaluate(`${launch}[0].textContent.trim()`), words.launch);
+        // F-166-T42: each Launch and Open result names its procedure and project (Bricks TableActionItem.name).
+        const named = (label) =>
+          `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-procedures"] button.bx-data-table-action')].filter((b) => b.textContent.trim() === ${JSON.stringify(label)}).map((b) => b.getAttribute('aria-label'))`;
+        const launchNames = await evaluate(named(words.launch));
+        assert.equal(launchNames.length, 2);
+        for (const n of launchNames)
+          assert.match(n, new RegExp(`^${words.launch} · .+ · Alpha$`), `Launch named: ${n}`);
+        assert.equal(new Set(launchNames).size, 2, 'each Launch has its own name');
+        assert.deepEqual(await evaluate(named(words.result)), [`${words.result} · ${words.auditName} · Alpha`]);
         await evaluate(`${launch}[0].click()`);
         const said = `${card('alpha')}.querySelector('[data-testid="li-summary-launched"]')?.textContent.trim()`;
         await until(`${said} === ${JSON.stringify(words.proposing)}`, 10000);

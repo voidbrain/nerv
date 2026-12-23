@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-254-T03",
+  "parent": "F-254",
+  "title": "Outbox for chat messages and notes, replayed on reconnect",
+  "goal": "The installed PWA keeps working with no base reachable and syncs later",
+  "status": "planned",
+  "acceptance": [
+    "Built to docs/decisions/pwa-offline.md: a chat message or note written offline is queued with a client id and shown as pending; on reconnect it is sent in order to the base that owns the conversation, and the base accepts a client id once, so a replay never doubles it",
+    "A committed failing test first across the phone outbox and the base (the same item sent twice is stored once)"
+  ],
+  "dependsOn": [
+    "F-254-T02"
+  ],
+  "resources": [
+    "src/**",
+    "web/src/**",
+    "web/public/**",
+    "test/**",
+    "docs/work/records/F-254.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "CI"
+  ],
+  "escalation": [
+    "Any run of a real model or a cloud call needs the owner's yes first",
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Outbox store, replay and base-side idempotency. Not a measurement. Target 2026-12-24.",
+    "reviewed": "2026-12-21",
+    "agentHours": 3,
+    "baselineAgentHours": 3,
+    "estimateAgentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 2229,
+      "note": "recorded"
+    }
+  ]
+}

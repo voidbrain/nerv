@@ -1,7 +1,18 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output } from '@angular/core';
-import { BxCopyBlock, BxDisclosure, BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
+import {
+  BxCopyBlock,
+  BxDisclosure,
+  BxGroupPanel,
+  type GroupPanelItemAction,
+  type MenuItem,
+  type StepCardItem,
+} from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
+import type { WorkGraphNode } from '../../src/live-index.ts';
+import { parkedPrerequisite } from '../../src/queues.ts';
+import { positionsAfterPark, positionsAfterQueue } from '../../src/workshop-positions.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import type { StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
 import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
@@ -26,8 +37,10 @@ import { workingShort } from './working-words.ts';
       [meta]="meta()"
       [steps]="steps()"
       [actions]="actions()"
-      [labels]="{ close: t().gpClose }"
+      [labels]="{ close: t().gpClose, itemActions: t().gpItemActions }"
+      [itemActions]="itemActions()"
       (stepOpen)="open($event)"
+      (itemAction)="onItemAction($event)"
       (action)="closed.emit()"
       (closed)="closed.emit()"
     />
@@ -86,12 +99,54 @@ export class GroupPanel {
   readonly active = input<string | null>(null);
   /** B-325: a Back button's word when the panel returns to something (F-181-T13: Back to the plan); the X closes. */
   readonly backLabel = input<string | null>(null);
+  /** F-185-T18: the work graph, so a step that waits on a parked step says so. */
+  readonly nodes = input<readonly WorkGraphNode[]>([]);
   /** F-207-T01: each owner step's text to paste, by step ID; a step with some shows it in its own "To paste" section. */
   readonly paste = input<ReadonlyMap<string, readonly string[]>>(new Map());
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
+  private readonly positionsDraft = inject(PositionsDraft);
   private readonly lang = inject(Language);
+
+  constructor() {
+    // Parked and the queues live in the order file: read the positions once, as a card's menu does.
+    void this.positionsDraft.ready();
+  }
+
+  /**
+   * F-185-T18: each open step of a batch has Move to queue N and Park, the card menu's choices
+   * (src/workshop-positions.ts), by the step's shown ID.
+   */
+  protected readonly itemActions = computed<Record<string, MenuItem[]>>(() => {
+    const g = this.group();
+    if (g.kind !== 'batch') return {};
+    const t = this.t();
+    const { queues = [] } = this.positionsDraft.positions();
+    const out: Record<string, MenuItem[]> = {};
+    for (const s of g.steps) {
+      if (s.done) continue;
+      out[refName(this.repos(), s.id)] = [
+        ...queues.flatMap((q, i) =>
+          q.includes(s.id) ? [] : [{ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', queueName(i + 1)) }],
+        ),
+        { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
+        { value: 'park', label: t.wgMenuPark },
+      ];
+    }
+    return out;
+  });
+
+  protected async onItemAction(e: GroupPanelItemAction): Promise<void> {
+    const s = this.group().steps.find((x) => refName(this.repos(), x.id) === e.stepId);
+    if (!s || !(await this.positionsDraft.ready())) return;
+    const positions = this.positionsDraft.positions();
+    await this.positionsDraft.save({
+      positions: e.action.startsWith('queue:')
+        ? positionsAfterQueue(positions, s.id, Number(e.action.slice(6)))
+        : positionsAfterPark(positions, s.id, true),
+    });
+  }
   protected readonly t = this.lang.t;
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   private when(ms: number): string {
@@ -135,6 +190,8 @@ export class GroupPanel {
   protected readonly steps = computed<StepCardItem[]>(() => {
     const t = this.t();
     const lang = this.lang.lang();
+    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const parked = new Set(this.positionsDraft.positions().parked ?? []);
     return this.group().steps.map((s) => {
       const repoId = s.id.slice(0, s.id.indexOf(':'));
       // Only a project's own icon is drawn as its mark: its name already leads the ID, and a name drawn as the mark
@@ -145,7 +202,10 @@ export class GroupPanel {
       const meta = [s.done ? t.rvStepDone : s.hours === null ? '—' : s.hours + ' h'];
       if (s.next && !active) meta.push(t.rvNext);
       if (s.verify) meta.push(t.rvVerify);
-      if (s.waiting) meta.push(t.rvWaiting);
+      const node = byId.get(s.id);
+      const onParked = s.done || !node ? undefined : parkedPrerequisite(node, byId, parked);
+      if (onParked) meta.push(t.wgWaitsOnParked.replace('{on}', refName(this.repos(), onParked)));
+      else if (s.waiting) meta.push(t.rvWaiting);
       if (active) meta.push('▶ ' + t.rvActive);
       if (w) meta.push(workingShort(w, t, lang));
       return {

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-251",
+  "kind": "feature",
+  "title": "Stop hands a queue's unstarted batch steps back to the Workshop order",
+  "priority": "P2",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

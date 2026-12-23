@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-506-T01",
+  "parent": "B-506",
+  "title": "Find whether Misato's local prompt is cut or its num_ctx is not applied",
+  "goal": "Find whether Misato's local prompt is cut or its num_ctx is not applied",
+  "status": "planned",
+  "acceptance": [
+    "Evidence of the context length the engine applied to a Misato turn on the local route and whether the server truncated the prompt (`ollama ps`, server log), with the prompt size from `measureMisatoPrompt`",
+    "Outcome recorded: a confirmed defect gets a fix step with a failing test first (the role's window, or a prompt that fits it: see the tool-deferral proposal in docs/reviews/token/2026-12-21.md), or the record closes with the reason",
+    "F-250-T02 notes the answer before it sizes history from the window"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/engine-provider.ts",
+    "src/model-setup.ts",
+    "src/prompt-samples.ts"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed: read-only checks on the base plus one test run. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 1
+  },
+  "category": "research",
+  "prs": [
+    {
+      "pr": 2281,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-443-T03",
+  "parent": "B-443",
+  "title": "Misato offers the episode forget and restore tools in chat",
+  "goal": "The owner can ask Misato in chat to forget or restore a recalled episode; today only the memory command does it, because her tool docs have no room",
+  "status": "planned",
+  "acceptance": [
+    "memory.forget_episode and memory.restore_episode are in Misato's tool docs and a chat request to forget an episode produces an owner card; the B-420 system-message budget tests still pass unchanged. Tests first."
+  ],
+  "dependsOn": [
+    "B-420-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

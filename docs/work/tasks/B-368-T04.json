@@ -4,12 +4,14 @@
   "parent": "B-368",
   "title": "Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents.",
   "goal": "The owner asked on 2026-12-18 whether the coordinator's Claude Code subagents show in the River. They don't: B-368-T03 shows only agents that ran nerv queue N start. The owner works dashboard-first, so every working agent must show there.",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "One CLI command (e.g. nerv agent start --step <repo:ID> --what \"<words>\" [--pr N], then nerv agent end) registers an outside agent: a coordinator subagent, or a session on another machine.",
     "It shows read-only in the coding jobs list and the header strip, with its step, what it is doing and its PR, until it ends. Like B-368-T03: no output, no stop.",
     "A claim with no heartbeat for 30 min ends on its own (see B-449-T03).",
-    "A test across the command, the store and the job view."
+    "A test across the command, the store and the job view.",
+    "2026-12-20, implemented on the job branch (failing test 4ffe6c74c first): nerv agent start|beat|end --step REPO:ID (src/cli-commands.ts) keeps claims in the outside_agents table (src/outside-agents.ts); GET /api/coding/jobs appends each claim with a heartbeat in the last 30 min as a running job with external: true, its what and PR, shown in the list and the header strip (agentLabel in src/running-agents.ts: \"Beta F-002-T01: reviewing the plan (#7)\", in the strip and the Dashboard lines); read at list time, so a silent claim drops out on its own. test/outside-agents.test.ts passes; test/outside-agents-live.test.ts covers the live path, Runtime.outsideAgentJobs on its own connection, and the strip label; no browser test run (CI only). Not wired: the claim does not read a process (B-449-T03's ps check), only the heartbeat; the PR number goes in the records once the PR exists.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2178 merged on green CI (run 50641593073)."
   ],
   "dependsOn": [
     "B-368-T03"
@@ -29,16 +31,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2178 merged on green CI (run 50641593073). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1954,
       "note": "recorded"
+    },
+    {
+      "pr": 2178,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

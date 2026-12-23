@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { ftsQuery } from './memory.ts';
-import type { RecipePhoto, RecipeSurface } from '../shared/surface.ts';
+import type { RecipePhoto, RecipeSurface } from '@voidbrain/bricks/contract';
 import { transaction } from './sqlite-transaction.ts';
 
 /**

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-490-T01",
+  "parent": "B-490",
+  "title": "Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass",
+  "goal": "Failing test, then fix: a coverBatch timeout leaves the batch to be covered again on the next pass",
+  "status": "closed",
+  "acceptance": [
+    "A coverBatch that times out or is refused by a full process queue leaves the batch to be covered again on the next pass with no save; when the timed-out call did run, the batch starts once; other coverBatch refusals still refuse",
+    "2026-12-21, closed (derived closing, F-034-T02): #2196 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2196,
+      "note": "recorded"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-253-T01",
+  "parent": "F-253",
+  "title": "Pass the queue's MCP server to an agy job for its run only",
+  "goal": "Pass the queue's MCP server to an agy job for its run only",
+  "status": "planned",
+  "acceptance": [
+    "An agy job gets the queue's MCP server for its run only (a per-session setting if agy gains one, or a config NERV adds and removes around the run without touching the owner's own servers), with a test."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

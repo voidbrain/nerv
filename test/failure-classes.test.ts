@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -14,6 +14,8 @@ import { until } from './fixtures/delivery-fakes.ts';
 
 test('B-161-T03: push delivery failing twice in a row tells the owner once; working again, once', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-push-failures-'));
+  // F-249-T02: a failing push is info; this test counts each push, so it sends every level.
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ notices: { telegramLevel: 'all' } }));
   const store = new Store(':memory:', undefined, { home });
   const device = createECDH('prime256v1');
   device.generateKeys();
@@ -71,6 +73,9 @@ test('B-161-T03: the update check failing two days in a row tells the owner once
       };
     },
     evaluate: async () => {
+      throw new Error('not reached');
+    },
+    newestGreen: async () => {
       throw new Error('not reached');
     },
     notify: (message) => void notices.push(message),

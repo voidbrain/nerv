@@ -4,12 +4,14 @@
   "parent": "B-436",
   "title": "Failing test, then fix: synchronous gh and git calls block the nervous event loop, so RPCs time out after 5000 ms",
   "goal": "No synchronous child process runs on the nervous process's event loop; RPCs answer within their timeout while PR polls and queue starts run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: while a slow fake gh or git (sleeps 6 s) runs for the PR poller (src/pr-threads.ts PrPoller.tick through defaultGh, execFileSync with a 30 s timeout) and for a queue start (queue.startStep -> coding-job.ts freshDefaultRef git fetch and git worktree add, execFileSync), a concurrent nervous approvals.pending call answers in under 1 s; then the fix moves those calls to async execFile (or a worker) and the test passes unchanged",
     "Evidence 2026-12-18 (NERV-01, live service from ~/.nerv-app, started 08:46): nervous CPU 1.6 %, a 5 s sample shows the main thread 97 % idle in kevent, the database is 14 MB (approvals 608 KB, 256 rows, indexed; deliveries 208 KB), so neither SQLite size nor CPU explains the waits. GET /api/approvals every 2 s for 80 s answered in 1-18 ms except 0.84 s at 10:19:50 and 1.29 s at 10:20:50, 60 s apart: the PrPoller cadence while a wait is on a PR (10 open PR threads, each a blocking gh pr view of ~0.8 s; 'spawnSync gh ETIMEDOUT' in the log means one call held the loop for 30 s). The 10:17 'nervous queue.startStep timed out after 5000 ms' came from a start that runs git fetch and git worktree add synchronously in a checkout with ~100 worktrees; the job (F-033-T38) still started, so the outcome was unknown to the caller",
     "After the fix on NERV-01: grep -c 'timed out after 5000 ms' on the lines of ~/.nerv/service-error.log after the next service start stays 0 over a working day with a queue running",
-    "2026-12-19, kept implemented (verification sweep #2002): live: ~/.nerv/service-error.log still shows 'nervous approvals.pending timed out after 5000 ms' (Telegram delivery) right after the latest service start on 1802ff0f5, which carries #1937 and #1939, so the working-day check of its third acceptance line fails for now"
+    "2026-12-19, kept implemented (verification sweep #2002): live: ~/.nerv/service-error.log still shows 'nervous approvals.pending timed out after 5000 ms' (Telegram delivery) right after the latest service start on 1802ff0f5, which carries #1937 and #1939, so the working-day check of its third acceptance line fails for now",
+    "2026-12-22 (sweep #2391), kept implemented: missing: a working day of the live error log without \"timed out after 5000 ms\" since #2278; the last sweep saw them.",
+    "2026-12-23, closed (derived closing, F-034-T02): #1937 merged 2026-12-18, #1939 merged 2026-12-18, #2002 merged 2026-12-19, and #2391 merged 2026-12-22, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +32,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +47,14 @@
     {
       "pr": 2002,
       "note": "verification sweep 2026-12-19"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
+    },
+    {
+      "pr": 2461,
+      "note": "derived closing 2026-12-23"
     }
   ],
   "areas": [

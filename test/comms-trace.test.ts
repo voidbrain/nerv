@@ -6,7 +6,7 @@ import { TRACE_KEEP, type TraceEvent } from '../src/trace-event.ts';
 import { awayDebrief, lastReplies, seenIds } from '../src/away-view.ts';
 import type { SortieRow } from '../src/dashboard-view.ts';
 import { toChecklistSurface } from '../src/lists.ts';
-import { validateSurfaceResult } from '../shared/surface.ts';
+import { validateSurfaceResult } from '@voidbrain/bricks/contract';
 
 const A = 'aaaa1111-0000-0000-0000-000000000000';
 const B = 'bbbb2222-0000-0000-0000-000000000000';

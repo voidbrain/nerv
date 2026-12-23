@@ -13,6 +13,7 @@ import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { feedLabel } from '../../../src/feed-label.ts';
+import { UpdateWatch } from '../update-watch.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
@@ -21,6 +22,8 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
+import { MisatoChat } from '../misato-chat.ts';
+import { WorkshopChat } from '../workshop-chat.ts';
 import { AwayPanel } from '../away-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
@@ -30,6 +33,7 @@ import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
+import { shortId } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
@@ -38,6 +42,7 @@ import { PilotsPanel } from '../pilots-panel.ts';
 import { ToolsPanel } from '../tools-panel.ts';
 import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
+import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
@@ -84,6 +89,7 @@ const ACCENT_KEY = {
     CodingJobsCard,
     LanguageControl,
     CommsPanel,
+    WorkshopChat,
     AwayPanel,
     HealthPanel,
     NeedsPanel,
@@ -102,6 +108,7 @@ const ACCENT_KEY = {
     ModulesPanel,
     LilithPanel,
     BasesPanel,
+    BaseSwitcher,
     UpdatePrompt,
     UsageRings,
     RunningAgents,
@@ -150,6 +157,10 @@ const ACCENT_KEY = {
       @if (session.token()) {
         <nerv-usage-rings />
         <nerv-running-agents />
+      }
+      @if (!workshop) {
+        <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
+        <nerv-base-switcher />
       }
       <nav [attr.aria-label]="t().dashViews">
         @if (workshop || coding || gauntlet) {
@@ -312,6 +323,10 @@ const ACCENT_KEY = {
         </nerv-panel>
       }
     </main>
+    <!-- After the page: a side panel shares the chat's layer, and the later one is on top. -->
+    @if (session.token()) {
+      <nerv-workshop-chat />
+    }
   `,
   styles: `
     :host {
@@ -604,7 +619,10 @@ export class DashboardShell {
       { key: 'budget', ...budget, tone: this.usage.failed() ? 'attn' : 'calm', target: 'usage' },
     ];
   });
+  private readonly updates = inject(UpdateWatch);
   protected readonly feedLabel = computed(() => {
+    // F-267-T03: off for its own update, not a lost connection.
+    if (this.updates.off()) return this.t().feedUpdating;
     return feedLabel(this.t(), {
       signedIn: !!this.session.token(),
       mode: this.feed.mode(),
@@ -623,6 +641,17 @@ export class DashboardShell {
   });
 
   constructor() {
+    // F-250-T01: the chat's About line says the page and what is selected on it: here a sortie; the Workshop's step and
+    // the Coding page's job set it themselves.
+    const chat = inject(MisatoChat);
+    chat.item.set('');
+    effect(() => {
+      const t = this.t();
+      chat.page.set(this.workshop ? t.wsBrand : this.coding ? t.codingBrand : this.gauntlet ? t.gaTitle : t.dashBrand);
+      const sortie = this.picked();
+      if (sortie) chat.item.set(shortId(sortie));
+      else if (!this.workshop && !this.coding) chat.item.set('');
+    });
     effect(() => {
       const signedIn = !!this.session.token();
       untracked(() => (signedIn ? this.feed.start() : this.feed.stop()));

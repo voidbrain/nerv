@@ -24,13 +24,15 @@ permissions:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    # F-264-T01: a skipped selection (a push whose tree already passed) selects nothing; a selection without an answer
+    # stays empty, which the gates below refuse.
     outputs:
-      full: ${{ steps.select.outputs.full }}
+      full: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.full }}
       groups: ${{ steps.select.outputs.groups }}
       paths: ${{ steps.select.outputs.paths }}
-      unit: ${{ steps.select.outputs.unit }}
-      frontend: ${{ steps.select.outputs.frontend }}
-      service: ${{ steps.select.outputs.service }}
+      unit: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.unit }}
+      frontend: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.frontend }}
+      service: ${{ steps.select.outcome == 'skipped' && 'false' || steps.select.outputs.service }}
       docs_only: ${{ steps.changes.outputs.docs_only }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,12 +41,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # F-264-T01 (project-harness:F-165-T01): main selects nothing when its exact tree already passed the full suite in
+      # its pull request or train run, so the test, browser and Windows jobs do not repeat; the checks job still runs its
+      # record checks. full-suite is then skipped, so this run never counts as a new full run (the 7-day limit). An error,
+      # no answer or any doubt leaves the choice to the planner below, as before: everything when its full-run evidence is
+      # old or missing, else a push selects nothing, also after a partial pull request run (F-264-T02).
+      - name: Did this tree already pass?
+        id: tree
+        if: github.event_name == 'push'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # the copy main had before this merge, so a change to the tool never decides to skip its own tests
+        run: git show HEAD^1:tools/passed-tree.mjs > "$RUNNER_TEMP/passed-tree.mjs" && node "$RUNNER_TEMP/passed-tree.mjs"
       - id: select
         name: Select affected checks and verify full-run freshness
+        if: steps.tree.outputs.tree_passed != 'true'
         run: node tools/plan-verification.mjs --github-output
         env:
           GH_TOKEN: ${{ github.token }}
-          NERV_FULL_CHECKS: ${{ github.event_name == 'workflow_dispatch' && inputs.full }}
+          # F-239-T03: a pull request (a job PR included) gets the quick, affected-only selection; the lander's train
+          # (merge_group) always runs the full suite, because the planner alone selects by changed files, not by event.
+          # B-509-T01: the lander's trains also run as pull requests from train/* branches, so that head ref is full too.
+          NERV_FULL_CHECKS: ${{ github.event_name == 'merge_group' || startsWith(github.head_ref, 'train/') || (github.event_name == 'workflow_dispatch' && inputs.full) }}
       # B-139: a pull request that changes only these paths starts no Windows runner. Docs-only means every changed file
       # is under docs/ (records, tasks, generated backlog views, guides, archives), a Markdown file at the repository
       # root, or LICENSE. Any other path, and every push, merge-queue, manual and scheduled run, is not.
@@ -83,9 +102,18 @@ jobs:
           test "$PLAN" = success
           test "$CHECKS" = success
           test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
-  tests:
+  # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
+  # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: gauntlet-ledger alone, the
+  # other files dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
+  # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
+  tests-shard:
     needs: plan
     if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
+    name: tests-${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3, 4]' || '[1]') }}
     runs-on: ubuntu-latest
     # A hang fails in minutes instead of holding the PR for hours (the Windows test hang of 2026-11-05).
     timeout-minutes: 20
@@ -102,18 +130,55 @@ jobs:
       # subprocess scrub requires on Linux (F-213-T02, test/api-credit-proxy.test.ts).
       - name: Install Linux sandboxes (bubblewrap, socat)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
-      # The suite once, with coverage; the table is printed and a drop of more than coverage.drop points fails (B-159).
-      - if: needs.plan.outputs.full == 'true'
-        run: npm run test:coverage
+      # Part of the suite, with coverage (the test:coverage script's node --test command). test/gauntlet-ledger.test.mjs
+      # runs alone on shard 1: next to process-spawning files, B-165's child Gauntlet run passed its 280 s bound (CI run
+      # 50635926019, shard file time 1390 s against 776 and 969 s); the other files are dealt over shards 2 to 4.
+      - name: npm run test:coverage, shard ${{ matrix.shard }} of 4
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 4 test:coverage --alone=test/gauntlet-ledger.test.mjs
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
         run: node tools/test-timing-reporter.mjs
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lcov-${{ matrix.shard }}
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
       - name: Affected Node regressions
         if: needs.plan.outputs.full != 'true' && needs.plan.outputs.unit == 'true'
         run: node tools/selected-tests.mjs
         env:
           NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
+  tests:
+    needs: [plan, tests-shard]
+    if: always() && (needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every test shard passed
+        env:
+          SHARDS: ${{ needs.tests-shard.result }}
+        run: test "$SHARDS" = success
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the coverage table reads main's baseline
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-lcov-*
+          path: ${{ runner.temp }}/coverage-shards
+      - name: One LCOV and coverage summary from the shards
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/lcov-merge.mjs coverage/lcov.info "$RUNNER_TEMP"/coverage-shards/*/lcov.info && node tools/lcov-summary.mjs
+      # The table is printed and a drop of more than coverage.drop points fails (B-159).
       - name: Code coverage table (fails a drop against main's baseline, B-159)
         if: needs.plan.outputs.full == 'true'
         run: node tools/coverage-table.mjs --check --github
@@ -228,7 +293,7 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  # B-403-T03: the browser groups run on two runners in parallel (A-D and I, E-H and J-K since B-369-T02); the browser-extended job only
+  # B-403-T03: the browser groups run on two runners in parallel (A-D, I, L and M, E-H, J, K, N and O); the browser-extended job only
   # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
   browser-extended-1:
     needs: plan
@@ -263,6 +328,14 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-i
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-i
+      - name: Extended Workshop browser acceptance (group L)
+        run: node tools/evaluate.mjs --only=browser-workshop-l
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-l
+      - name: Extended Workshop browser acceptance (group M)
+        run: node tools/evaluate.mjs --only=browser-workshop-m
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-m
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -309,6 +382,14 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-k
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-k
+      - name: Extended Workshop browser acceptance (group N)
+        run: node tools/evaluate.mjs --only=browser-workshop-n
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-n
+      - name: Extended Workshop browser acceptance (group O)
+        run: node tools/evaluate.mjs --only=browser-workshop-o
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -338,7 +419,7 @@ jobs:
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  # B-444-T01: the full suite runs as three parallel shards (node --test-shard; one shard when the plan is not full);
+  # B-444-T01: the full suite runs as three parallel shards (tools/test-shard.mjs; one shard when the plan is not full);
   # the windows job below only checks their result, so full-suite still sees one Windows result.
   windows-shard:
     needs: plan
@@ -372,9 +453,9 @@ jobs:
       # test that hung is the one after the last line of the report.
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
-      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with a stable third of its files; the slowest
-      # files are dealt one per shard (with node --test-shard both Gauntlet files shared shard 3 and B-165's child run
-      # overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
+      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with its files dealt by measured time
+      # (B-568-T02), the slowest three on different shards (with node --test-shard both Gauntlet files shared shard 3
+      # and B-165's child run overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
       # Limit: about 1.5x the slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'

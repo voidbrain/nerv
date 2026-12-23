@@ -5,7 +5,11 @@
     "evals/gauntlet/nerv-planner-v1.json",
     "evals/gauntlet/nerv-chronicle-v1.json",
     "evals/gauntlet/nerv-injection-v1.json",
-    "evals/gauntlet/nerv-printer-v1.json"
+    "evals/gauntlet/nerv-printer-v1.json",
+    "evals/gauntlet/nerv-docs-v1.json",
+    "evals/gauntlet/nerv-review-v1.json",
+    "evals/gauntlet/nerv-fixes-v1.json",
+    "evals/gauntlet/nerv-planning-v1.json"
   ],
   "projectPacks": [
     {

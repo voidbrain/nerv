@@ -11,7 +11,8 @@
     "2026-12-13 fresh-context review of #1555: the guard's index draws 8 batches, 6 lines and no pool chips, so it barely exercises line routing; margin is thin (River 1.5-2x Timeline against 2x + 50 ms) and could trip on a busy CI runner; owner decision pending on accepting the guard (asked in chat)",
     "2026-12-13 (Queue A batch 54, #1564): the guard fails on 🧱 Bricks 0.30.0 (River about 28 s per route with dependency lines on, 1.36 s with them off, against a 220 ms budget); cause in bx-river's routing with milestone labels as obstacles, recorded as 🧱 Bricks:B-053 (bricks#300); no NERV fix; the guard stays unchanged (numbers in docs/work/records/B-346.md)",
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)",
+    "2026-12-22 (sweep #2391), kept implemented: missing: the time the River takes to open on the live index, and the owner's call on the budget (note of 2026-12-15)."
   ],
   "dependsOn": [
     "bricks:B-049-T01"
@@ -57,6 +58,10 @@
     {
       "pr": 1581,
       "note": "Queue A batch 57: budget fails on Bricks 0.32.0, Bricks:B-056"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

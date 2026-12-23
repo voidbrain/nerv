@@ -4,9 +4,10 @@
   "parent": "B-447",
   "title": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
   "goal": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Failing test first: the standing queue.allow card text, en and it, names every repository in codingRepos the approval covers; a card for a queue limited to fewer repositories names only those."
+    "Failing test first: the standing queue.allow card text, en and it, names every repository in codingRepos the approval covers; a card for a queue limited to fewer repositories names only those.",
+    "2026-12-20, closed (derived closing, F-034-T02): #1927 merged 2026-12-18 and #2103 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,21 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1927,
       "note": "record"
+    },
+    {
+      "pr": 2103,
+      "note": "push gate: owner card names the repositories"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

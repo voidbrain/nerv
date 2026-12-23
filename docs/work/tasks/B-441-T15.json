@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "An off queue that shows 'waiting' names its cause",
   "goal": "An off queue that shows 'waiting' names its cause",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Follow-up to #2000: a queue that is off shows 'waiting' with no cause; it reads 'off' with who or what turned it off (or the waiting cause), in the CLI, health and Workshop; failing test first"
+    "Follow-up to #2000: a queue that is off shows 'waiting' with no cause; it reads 'off' with who or what turned it off (or the waiting cause), in the CLI, health and Workshop; failing test first",
+    "2026-12-20, closed (derived closing, F-034-T02): #2033 merged 2026-12-19 and #2112 merged 2026-12-19, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,21 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2033,
       "note": "recorded"
+    },
+    {
+      "pr": 2112,
+      "note": "off queue names its cause"
+    },
+    {
+      "pr": 2123,
+      "note": "derived closing 2026-12-20"
     }
   ],
   "areas": [

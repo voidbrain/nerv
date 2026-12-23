@@ -4,7 +4,8 @@ import { renderMarkdown } from './coding-job-view.ts';
 import { readConfig } from './config.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 import { buildAgenda, mergedOn, type Agenda } from './agenda.ts';
-import { agentCanStart, pasteTexts } from './live-index.ts';
+import { agentCanStart, pasteTexts, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, shippedSteps, type QueueWait } from './queues.ts';
 import { readTaskTexts, undoableSteps, type TaskText } from './queue-undoable.ts';
@@ -51,7 +52,7 @@ import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
 import { ReleaseReader } from './released-prerequisites.ts';
-import { ShippedReader } from './shipped-work.ts';
+import { filesUnread, ShippedReader } from './shipped-work.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -233,6 +234,7 @@ export async function callGrantedMcp(options: {
 }): Promise<{ text?: string; error?: string; structured?: unknown }> {
   const t0 = performance.now();
   const { granted } = options;
+  let timedOut = false;
   let out = (await options
     .toolsProcess()
     .call(
@@ -240,11 +242,16 @@ export async function callGrantedMcp(options: {
       { server: granted.server, tool: granted.tool, args: options.args, fingerprint: granted.fingerprint },
       options.timeoutMs ?? 120_000,
     )
-    .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    .catch((e) => {
+      timedOut = e instanceof RpcFault && e.code === -32001;
+      return { error: e instanceof Error ? e.message : 'The tools process did not answer.' };
+    })) as {
     text?: string;
     error?: string;
     structured?: unknown;
   };
+  // F-249-T04: a call whose time was up, here or at the server, may still run.
+  const unknown = timedOut || /did not answer .*in time/.test(out.error ?? '');
   // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
   const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
   if (inbox)
@@ -259,7 +266,9 @@ export async function callGrantedMcp(options: {
     actionId: options.actionId,
     tool: options.tool,
     durationMs: Math.max(0, Math.round(performance.now() - t0)),
-    ...(out.error ? { error: out.error.slice(0, 1000) } : { text: (out.text ?? '').slice(0, 8000) }),
+    ...(out.error
+      ? { error: out.error.slice(0, 1000), ...(unknown ? { unknown } : {}) }
+      : { text: (out.text ?? '').slice(0, 8000) }),
   });
   await (options.finishBestEffort ? finished.catch(() => undefined) : finished);
   return out;
@@ -545,6 +554,7 @@ export async function readQueueNext(
   queues: QueueStore,
   queue: number,
   named: readonly string[] = [],
+  verify = false,
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -560,7 +570,10 @@ export async function readQueueNext(
           `The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`,
         );
       const nodes = view.graph.nodes;
-      const ready = nodes.filter((n) => n.kind === 'step' && agentCanStart(n)).map((n) => n.id);
+      // F-252-T01: a verify queue reads the merged work of the implemented steps instead of the startable ones.
+      const ready = nodes
+        .filter((n) => n.kind === 'step' && (verify ? toVerify(n) : agentCanStart(n)))
+        .map((n) => n.id);
       const repos = [...new Set(ready.map((id) => id.slice(0, id.indexOf(':'))))].sort();
       const reader = options.shipped ?? shippedWork;
       // B-445-T05: the open PRs as well, read at once with the merged ones: a step one names is taken.
@@ -585,16 +598,26 @@ export async function readQueueNext(
         new Date(),
         await releases.unreleased(nodes),
         named,
-        shippedSteps(ready, sources),
+        verify ? verifiedWork(nodes, ready, sources) : shippedSteps(ready, sources),
         openPrs,
         undoableSteps(ready, texts),
+        verify,
+      );
+      const cutFiles = new Set(
+        ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
       );
       const said = [
+        ...[...cutFiles].map(
+          (pr) =>
+            ` ${pr.ref} of ${pr.repo} changes more files than GitHub lists: some steps were not checked against it.`,
+        ),
         ...unread.map(
           (u) => ` The merged work of ${u.repo} could not be read (${u.why}): its steps go in as normal jobs.`,
         ),
-        ...open.unread.map(
-          (u) => ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
+        ...open.unread.map((u) =>
+          u.cut
+            ? ` The open PR list of ${u.repo} was cut at ${u.cut}: its steps were not checked against the PRs after them.`
+            : ` The open PRs of ${u.repo} could not be read (${u.why}): its steps were not checked against them.`,
         ),
       ];
       return said.length ? { ...r, note: r.note + said.join('') } : r;
@@ -602,10 +625,15 @@ export async function readQueueNext(
     running.set(queue, freeze);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, fail) => {
+  // B-441-T16: a freeze still running is not an error: a note, nothing frozen yet, so the route answers 200.
+  const late = new Promise<QueueNext>((done) => {
     timer = setTimeout(
       () =>
-        fail(new Error(`Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`)),
+        done({
+          frozen: false,
+          batch: null,
+          note: `Queue ${queue} is still freezing its next batch: retry in a minute (queue ${queue} next).`,
+        }),
       options.deadlineMs ?? QUEUE_NEXT_DEADLINE_MS,
     );
   });
@@ -614,6 +642,23 @@ export async function readQueueNext(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * F-252-T01: the merged work of implemented steps: a merged PR its record lists, else a recently merged PR or main
+ * commit that names it.
+ */
+function verifiedWork(
+  nodes: readonly WorkGraphNode[],
+  steps: readonly string[],
+  sources: Parameters<typeof shippedSteps>[1],
+): Map<string, string> {
+  const found = shippedSteps(steps, sources);
+  for (const n of nodes) {
+    const pr = steps.includes(n.id) ? n.prs.find((p) => p.state?.toLowerCase() === 'merged') : undefined;
+    if (pr) found.set(n.id, `PR #${pr.number}`);
+  }
+  return found;
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

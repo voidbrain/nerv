@@ -8,7 +8,8 @@
   "acceptance": [
     "Every headless Chrome NERV starts passes --use-mock-keychain and --password-store=basic; a unit test reads every file that starts Chrome with --headless and fails when one lacks either flag; no keychain dialog on a browser run with a temporary HOME",
     "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): the work itself landed in #1579 (merged 2026-12-13): test/test-chrome-keychain.test.ts committed failing first (9755f7096), then every headless Chrome launch (test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs, test/diyfpv-read.browser.mjs, tools/render-icons.mjs) passes --use-mock-keychain and --password-store=basic (a8a6ae314); src/ starts no headless Chrome (src/browser-cdp-driver.ts attaches to an existing profile). This branch only records it. Left: the on-screen check that no keychain dialog appears on a browser run with a temporary HOME.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-22 (sweep #2391), kept implemented: missing: someone watching the screen during a browser run with a temporary HOME, to see that no keychain dialog appears."
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     {
       "pr": 1729,
       "note": "recorded"
+    },
+    {
+      "pr": 2391,
+      "note": "sweep 2026-12-22"
     }
   ],
   "areas": [

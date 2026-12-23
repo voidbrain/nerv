@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { databasePath, readConfig, readToken } from './config.ts';
-import { renderService } from './service.ts';
+import { lifecycleNode, renderService } from './service.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 
 import {
@@ -11,6 +11,7 @@ import {
   definition,
   DOCTOR_PROBE,
   type DoctorProbeOptions,
+  doctorIdentity,
   probeDoctor,
   serviceProcesses,
   hash,
@@ -60,9 +61,10 @@ export function linuxServiceHost(home: string, source?: string): ServiceHost {
     userHome: homedir(),
     home: resolve(home),
     source: realpathSync(source ?? serviceSource({ userHome: homedir() })),
-    node: realpathSync(process.execPath),
+    node: process.execPath,
     uid: process.getuid(),
   };
+  context.node = lifecycleNode(definition(context, 'linux-service'));
   if (context.home !== join(context.userHome, '.nerv'))
     throw Error('An additional or legacy profile cannot manage this OS service.');
   requireServiceHome(context.home);
@@ -184,6 +186,7 @@ export function linuxServiceAdapter(
         registration: registered,
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
+        ...(answer.ok ? { answer: doctorIdentity(answer.body) } : {}),
         pids,
         ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),

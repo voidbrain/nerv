@@ -4,10 +4,11 @@
   "parent": "F-240",
   "title": "After each landed train the supervisor starts a verify job for that train's steps",
   "goal": "A failing test first, then the trigger.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test that fails without the trigger: a landed train starts one verify job for its steps.",
-    "The job follows the T01 design note."
+    "The job follows the T01 design note.",
+    "2026-12-21, implemented (job on queue 2, batch 125): test/queue-verify-trigger.test.ts (committed first, failing); the supervisor's verifyLanded (src/queue-supervisor.ts) starts one startVerify per repository for the done queue steps of the merged lander rows, each row once (queue_verified_landings). Not yet wired in the running service: the lander lives in the nervous process and the verify job's body (T01 design: evidence, owner step, dated reason) does not exist; both are F-240-T05. The PR number is added once it is opened."
   ],
   "dependsOn": [
     "F-240-T01"
@@ -37,6 +38,10 @@
     {
       "pr": 1947,
       "note": "opens the record F-240"
+    },
+    {
+      "pr": 2260,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

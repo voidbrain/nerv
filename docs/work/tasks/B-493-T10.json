@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-493-T10",
+  "parent": "B-493",
+  "title": "A process an agy job left running, and a hard link, can still change what NERV takes from the lent Git folder",
+  "goal": "Close what B-493-T05 leaves open in the lent Git folder before agy jobs switch on",
+  "status": "planned",
+  "acceptance": [
+    "A process the job left running (its own session, so the group kill misses it) can still write job-<id>.git while giveBack reads it: such a process is ended, or found and the run refused, before giveBack reads anything (failing test first).",
+    "A hard link in the lent folder is a regular file to openNoLinks: a file with more than one link is refused, or a test shows the job's sandbox cannot make a hard link to a file outside its folders (failing test first if refused).",
+    "The size limit is per object (1 GiB): the copy of all objects together gets a limit too, so many objects cannot fill the disk (failing test first)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2383,
+      "note": "step recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

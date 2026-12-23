@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-473-T01",
+  "parent": "B-473",
+  "title": "An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on",
+  "goal": "An approved package's install scripts can run inside the job sandbox: the job's own npm ci --offline keeps scripts on",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: the job command list accepts npm ci only with --offline and --ignore-scripts (or NERV adds --ignore-scripts itself); a job's npm ci never runs a package's install scripts; the F-228 design note says so.",
+    "2026-12-21, closed (derived closing, F-034-T02): #2133 merged 2026-12-20 and #2140 merged 2026-12-20, on green CI; validation automated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-20",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2133
+    },
+    {
+      "pr": 2140
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

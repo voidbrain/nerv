@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-526",
+  "kind": "bug",
+  "title": "An announced automatic update is lost when the service restarts before its apply hour",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

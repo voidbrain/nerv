@@ -5,7 +5,7 @@
  * EVA actions, the Kaji line of a forwarded request, pilot advice, skills and the debrief. A reply carries the
  * checklist surface its plan produced. Plain TypeScript, no framework: the component only draws these lines.
  */
-import type { ChecklistSurface } from '../shared/surface.ts';
+import type { ChecklistSurface } from '@voidbrain/bricks/contract';
 import type { CommsLanguage, CommsTone } from './comms-view.ts';
 import { shortId } from './dashboard-view.ts';
 import { TRACE_KEEP, type TraceEvent } from './trace-event.ts';

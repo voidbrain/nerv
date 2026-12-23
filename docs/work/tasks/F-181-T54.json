@@ -4,11 +4,17 @@
   "parent": "F-181",
   "title": "The River's plan cards use Bricks' quiet card and fitted slot card; the interim CSS goes",
   "goal": "The River's plan cards use Bricks' quiet card and fitted slot card; the interim CSS goes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "After NERV adopts Bricks 0.37.0 (F-181-T51, #2075): the River's Run, Planned and Unplanned cards use bx-card quiet and their slot cards bx-step-card fit (🧱 Bricks:F-033-T29, shipped in 0.37.0); the rules .rv-plan ::ng-deep bx-card head and title and [data-testid='rv-slot'] .bx-sc[data-size='full'] in web/src/river-view.ts, and their row in docs/design/ui-families.md section 7, are removed; test/workshop-river-panels.browser.mjs passes (en, it, axe) and a screenshot matches mock2-1440.png side by side"
+    "After NERV adopts Bricks 0.37.0 (F-181-T51, #2075): the River's Run, Planned and Unplanned cards use bx-card quiet and their slot cards bx-step-card fit (🧱 Bricks:F-033-T29, shipped in 0.37.0); the rules .rv-plan ::ng-deep bx-card head and title and [data-testid='rv-slot'] .bx-sc[data-size='full'] in web/src/river-view.ts, and their row in docs/design/ui-families.md section 7, are removed; test/workshop-river-panels.browser.mjs passes (en, it, axe) and a screenshot matches mock2-1440.png side by side",
+    "2026-12-21: ready (owner: close the River first; River agents claim it)",
+    "2026-12-21: implemented by #2109 (merged 2026-12-19: quiet and fitted slot cards, interim CSS removed); the record had stayed planned; left: the side-by-side with the mock (F-181-T45)",
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): quiet and fitted cards are in (web/src/plan-column.ts, web/src/run-block.ts; docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440.png beside docs/design/river-v2/mock2-1440.png; test/workshop-river-panels.browser.mjs passes in every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence), but one interim rule stays: .rv-plan ::ng-deep bx-card.bx-card-quiet .bx-card-title (web/src/river-view.ts:515) with its row in docs/design/ui-families.md section 7, because the quiet card draws 12 px titles and the mock 14 px. Left: after a Bricks release with 🧱 Bricks:F-033-T46 (planned: a title size the page can set), set it and remove the rule and its row"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-181-T51",
+    "bricks:F-033-T46"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -26,7 +32,7 @@
     "size": "small",
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
+    "reviewed": "2026-12-21",
     "agentHours": 1
   },
   "category": "code",
@@ -34,6 +40,22 @@
     {
       "pr": 2090,
       "note": "recorded"
+    },
+    {
+      "pr": 2109,
+      "note": "draft: quiet and fit cards, interim CSS removed; title size kept with a scoped rule"
+    },
+    {
+      "pr": 2272,
+      "note": "status set"
+    },
+    {
+      "pr": 2275,
+      "note": "externalMet or status"
+    },
+    {
+      "pr": 2343,
+      "note": "closing sweep 2026-12-21: kept, interim title rule until Bricks F-033-T46"
     }
   ],
   "areas": [

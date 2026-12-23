@@ -4,11 +4,12 @@
   "parent": "B-424",
   "title": "Hold the other solution PR tools to the Orange card the Workshop design names",
   "goal": "solution.positions_pr, solution.area_edit_pr, solution.notes_pr and solution.new_record_pr (also proposed from src/finding-send.ts:99) wait for the owner's card at any Sync Ratio, like solution.reorder_pr since B-424-T01: today none has card: true, so each is granted on its own at Sync Ratio >= 80",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a Casper approval at Sync Ratio 90 on each tool the design puts behind the Orange card gives approval; each tool's design line is cited",
     "2026-12-15, reviewer's list (review of #1809): solution.positions_pr, solution.area_edit_pr, solution.notes_pr, solution.new_record_pr (also via src/finding-send.ts:99) lack card: true and auto-grant at Sync >= 80",
-    "2026-12-19 (closing sweep of stale PRs): brought onto main from branch queue/s2-1215 (PR #1809, closed, branch kept); not started. Main still has no card: true on these tools."
+    "2026-12-19 (closing sweep of stale PRs): brought onto main from branch queue/s2-1215 (PR #1809, closed, branch kept); not started. Main still has no card: true on these tools.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2093 merged on green CI (run 50584070789); redone in #2093: card: true on the solution PR tools in src/executors.ts."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2093 merged on green CI (run 50584070789). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,14 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2093,
+      "note": "implementation"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

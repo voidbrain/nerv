@@ -4,9 +4,10 @@
   "parent": "B-447",
   "title": "Tests for coverBatch refusing a paused queue and a batch that is not waiting",
   "goal": "Tests for coverBatch refusing a paused queue and a batch that is not waiting",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Tests in test/queue-standing-grant.test.ts: coverBatch refuses a batch of a paused queue, and a batch that is not in the waiting state; each asks with the card."
+    "Tests in test/queue-standing-grant.test.ts: coverBatch refuses a batch of a paused queue, and a batch that is not in the waiting state; each asks with the card.",
+    "2026-12-21, closed (derived closing, F-034-T02): #1927 merged 2026-12-18 and #2102 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,21 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1927,
       "note": "record"
+    },
+    {
+      "pr": 2102,
+      "note": "coverBatch refusal tests; the store names a Pause before the ended grant"
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

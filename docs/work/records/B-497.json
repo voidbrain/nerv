@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-497",
+  "kind": "bug",
+  "title": "After a fleet.print clarification a two-part print becomes two slices, and printer.start names only a hashed path, so Casper refuses it and nothing prints",
+  "priority": "P1",
+  "opened": "2026-12-20",
+  "reviewed": "2026-12-20"
+}

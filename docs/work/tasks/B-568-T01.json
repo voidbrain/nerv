@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "id": "B-568-T01",
+  "parent": "B-568",
+  "title": "Tests enrol bases through one helper that waits for a slow machine",
+  "goal": "A slow machine no longer fails a test in the setup of its bases",
+  "status": "closed",
+  "acceptance": [
+    "A failing test first: on a machine that needs 8 seconds, the helper enrols the bases where the plain call times out.",
+    "Every test that enrols bases through a Runtime uses the helper, and a check names a test that does not.",
+    "The service's limit of 5 seconds and what each test proves stay as they are.",
+    "2026-12-23, implemented: enrolBases (test/fixtures/enrol.ts), used by the 16 test files and the fixture that enrolled with the plain call. It gives only kaji.add 60 seconds.",
+    "2026-12-23, closed (closing sweep): #2472 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/enrol.ts",
+    "test/enrol-fixture.test.ts",
+    "test/misato.test.ts",
+    "test/orchestration-selection.test.ts",
+    "test/local-answer.test.ts",
+    "test/periodic-overlap.test.ts",
+    "test/kaji-dashboard.test.ts",
+    "test/worker-link-admission.test.ts",
+    "test/kaji-run.test.ts",
+    "test/printer-control.test.ts",
+    "test/printer-status.test.ts",
+    "test/kaji-seats.test.ts",
+    "test/consultant.test.ts",
+    "test/one-channel.test.ts",
+    "test/pilots.test.ts",
+    "test/kaji-link.test.ts",
+    "test/worker-link.test.ts",
+    "test/milestones.test.ts",
+    "test/fixtures/worker-link.ts",
+    "docs/work/records/B-568.md",
+    "docs/work/tasks/B-568-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2472,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

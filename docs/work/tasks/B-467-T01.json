@@ -4,11 +4,12 @@
   "parent": "B-467",
   "title": "Freeze leaves out steps a job cannot finish: owner decision, browser/live/device check, new package",
   "goal": "Queue jobs that cannot finish still run and spend credit",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a freeze leaves out a step whose notes or acceptance carry an unanswered owner question (🧑, an owner decision or approval), a browser, visual, live, device or printer check, or a new package, and the queue reason names which in plain words",
     "A step left out this way is not frozen again until its task file changes",
-    "The 2026-12-18/19 cases (B-199-T02, B-111-T02, B-270-T02, B-356-T01, F-174-T12, B-459-T01) are each left out by the new rule in a test"
+    "The 2026-12-18/19 cases (B-199-T02, B-111-T02, B-270-T02, B-356-T01, F-174-T12, B-459-T01) are each left out by the new rule in a test",
+    "2026-12-21 (closing sweep #2282): closed: acceptance met; #2059 merged on green CI (run 50511516409); its status was still planned though #2059 merged 2026-12-19; test/queue-undoable.test.ts leaves out the six named cases."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2059 merged on green CI (run 50511516409). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +41,10 @@
     {
       "pr": 2059,
       "note": "built by the queue; fix PR"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

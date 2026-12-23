@@ -4,9 +4,10 @@
   "parent": "B-449",
   "title": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
   "goal": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test"
+    "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test",
+    "2026-12-21, closed (derived closing, F-034-T02): #1992 merged 2026-12-18 and #2147 merged 2026-12-20, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,13 +28,20 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1992,
       "note": "recorded"
+    },
+    {
+      "pr": 2147
+    },
+    {
+      "pr": 2228,
+      "note": "derived closing 2026-12-21"
     }
   ],
   "areas": [

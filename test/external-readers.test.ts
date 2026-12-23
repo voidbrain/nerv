@@ -87,6 +87,7 @@ const NOT_OUTSIDE: Record<string, string> = {
   'fpv.import_build': 'the new build id, the name it was given and counts; sourceRef is stored as given, never fetched',
   'fpv.add_doc': 'the new doc id and the model and sourceRef it was given; sourceRef is never fetched',
   'coding.push_pr': 'the branch and remote it was given and the PR URL gh made; the PR title is its own argument',
+  'coding.install_package': 'the job id, the package name@version it was given and the restart run id NERV made',
   'coding.start_job': 'the new job id, repository, agent and state; the agent output goes to the inbox and job view',
   'coding.followup_job': 'the job id, the new run id and state; the agent output goes to the inbox and job view',
   'coding.stop_job': 'the job id and the run ids NERV is stopping',
@@ -168,6 +169,7 @@ const pinned: [
   Same<ReturnType<CodingJobs['followUp']>, { jobId: string; runId: string; state: 'running' }>,
   Same<ReturnType<CodingJobs['stop']>, { jobId: string; stopping: string[] }>,
   Same<ReturnType<CodingJobs['approvePr']>, { jobId: string; approved: string }>,
+  Same<Awaited<ReturnType<CodingJobs['approvePackage']>>, { jobId: string; package: string; restartId: string }>,
   Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string; head: string }>,
   Same<ReturnType<typeof updateBranch>, { repo: string; pr: number; head: string }>,
   Same<ReturnType<typeof rerunFailed>, { repo: string; pr: number; reran: number[] }>,
@@ -177,7 +179,7 @@ const pinned: [
     { repo: string; pr: number; head: string; state: LandingState }
   >,
   Same<LandingState, 'waiting' | 'running' | 'merged' | 'conflict' | 'failed' | 'new-head' | 'closed' | 'not-ready'>,
-] = [true, true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true];
 test('the coding.* and github.* results keep their pinned receipt shapes', () => {
   assert.ok(pinned.every(Boolean));
 });

@@ -12,6 +12,7 @@ import {
   definition,
   DOCTOR_PROBE,
   type DoctorProbeOptions,
+  doctorIdentity,
   probeDoctor,
   expectedDefinition,
   hash,
@@ -89,7 +90,7 @@ export function windowsServiceAdapter(
     const ps = await run('powershell', [
       '-NoProfile',
       '-Command',
-      "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -or $_.Name -eq 'wscript.exe' } | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.Name)|$($_.CommandLine)\" }",
+      "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -or $_.Name -eq 'cmd.exe' -or $_.Name -eq 'wscript.exe' } | ForEach-Object { \"$($_.ProcessId)|$($_.ParentProcessId)|$($_.Name)|$($_.CommandLine)\" }",
     ]);
     if (ps.status !== 0) throw Error('Windows process ownership could not be inspected.');
     const rows = ps.out.split(/\r?\n/).flatMap((line) => {
@@ -103,7 +104,9 @@ export function windowsServiceAdapter(
     const launcher = windowsLauncherPath(context).toLowerCase();
     const roots = rows.filter(
       (r) =>
-        (r.name === 'node.exe' && /src[\\/]cli\.ts\s+(serve|launch)(\s|$)/i.test(r.args)) ||
+        // B-487: the launcher quotes the path ('...\src\cli.ts" serve') and runs node under cmd.exe.
+        ((r.name === 'node.exe' || r.name === 'cmd.exe') &&
+          /src[\\/]cli\.ts"?\s+(serve|launch)(\s|"|$)/i.test(r.args)) ||
         (r.name === 'wscript.exe' && r.args.toLowerCase().includes(launcher)),
     );
     const ids = new Set(roots.map((r) => r.pid));
@@ -216,6 +219,7 @@ export function windowsServiceAdapter(
         registration: registered,
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
+        ...(answer.ok ? { answer: doctorIdentity(answer.body) } : {}),
         pids,
         session: true,
         clean: (await git(['status', '--porcelain'])) === '',

@@ -4,13 +4,15 @@
   "parent": "F-185",
   "title": "Parked steps in the views: dependents show 'waits on X, parked', and Park and Move to queue N in the river's batch panel",
   "goal": "The rest of F-185-T02 (split 2026-12-11, Queue B batch 9): the views say why a dependent cannot move, and the river's batch panel parks or moves a step",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A step that waits on a parked step shows 'waits on X, parked' (Italian and English) in the Workshop views and the river",
     "Owner 2026-12-09 in chat (\"can pause/stop/remove from a queue?\"): Park (remove from the queue) and Move to queue N on each step in the river's batch panel, through the same positions draft as the card menu (src/workshop-positions.ts positionsAfterPark, positionsAfterQueue)",
     "Browser test in both languages; axe clean",
     "2026-12-15 (Queue NWK, branch queue/nwk-workshop): not started, Bricks first. Its two NERV waits are met (F-185-T02 and F-181-T10 closed), but the river's batch panel is 🧱 Bricks bx-group-panel (0.33.0, web/src/group-panel.ts), which takes only group-level actions: each step row is a bx-step-card drawn inside it with no menu and no per-step event (outputs stepOpen, action, closed). Park and Move to queue N on each step need a per-step menu in bx-group-panel (for example bx-step-card's menu input with a stepMenu output carrying the step id); no Bricks record or open Bricks PR has it yet (searched 2026-12-15: bricks F-045 and its one step, open PRs). Needed: a 🧱 Bricks step under F-045 (the coordinator opens it; Bricks is over its PR count too), then this step moves to the release that has it. The 'waits on X, parked' half alone was not split off (no slices invented along the way)",
-    "2026-12-15 (Queue NP, branch queue/np-1215): skipped, the Bricks part is not released yet. 🧱 Bricks:F-072-T01 (bx-group-panel itemActions input and itemAction output, for this step) is in the open bricks#414 (Queue BL); NERV is on Bricks 0.34.0, which lacks it. This step moves to the Bricks release that carries F-072-T01"
+    "2026-12-15 (Queue NP, branch queue/np-1215): skipped, the Bricks part is not released yet. 🧱 Bricks:F-072-T01 (bx-group-panel itemActions input and itemAction output, for this step) is in the open bricks#414 (Queue BL); NERV is on Bricks 0.34.0, which lacks it. This step moves to the Bricks release that carries F-072-T01",
+    "2026-12-19 (Queue 1 batch 86, branch queue/q1-b86): implemented; NERV is on Bricks 0.36.0, which carries F-072-T01. web/src/group-panel.ts gives each open step of a batch a ⋯ menu (Move to queue N, Add to new queue, Park) saved through the positions draft (positionsAfterQueue, positionsAfterPark), and says 'waits on X, parked' (src/queues.ts parkedPrerequisite; unit test in test/queues.test.ts) on the batch panel's rows and in the Workshop step panel (web/src/work-graph.ts), Italian and English. Browser test test/workshop-river-batch-menu.browser.mjs (menu in both languages, axe) is written but not run here (CI runs it); the 'waits on X, parked' words have no browser test (the river fixture has no positions). No screenshot yet: the owner's visual check stays open. PR number: the batch's PR, named when NERV opens it",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2067 merged on green CI (run 50592380977)."
   ],
   "dependsOn": [
     "F-185-T02",
@@ -31,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2067 merged on green CI (run 50592380977). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +47,13 @@
     {
       "pr": 1775,
       "note": "Queue NP, skipped"
+    },
+    {
+      "pr": 2067
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

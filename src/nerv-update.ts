@@ -1,9 +1,24 @@
-import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
+import {
+  executeManualUpdate,
+  STOPPED_THEN_STARTED,
+  type ManualUpdateDeps,
+  type ManualUpdateResult,
+} from './manual-update.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { applyService, command, journal, planService, type ServiceHost } from './node-lifecycle-execution.ts';
+import { shortOfSpace } from './disk-guard.ts';
+import {
+  applyService,
+  command,
+  DOCTOR_UNANSWERED,
+  journal,
+  planService,
+  type ServiceHost,
+} from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
-import { drainLive, type DrainWait } from './update-drain.ts';
+import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
+import type { UpdateProgress } from './update-progress.ts';
+import { markUpdaterStep, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -30,12 +45,16 @@ export interface NervUpdateDeps {
   /** Leaves the result for the restarted service to report in the inbox (B-108-T02). */
   writeResult?: (result: ManualUpdateResult) => void;
   channel?: string;
-  /** F-179-T01: the language of what entered; English by default. */
+  /** The language of the steps, the outcome and what entered; English by default. */
   language?: 'en' | 'it';
   /** F-226: the update begins (shown on the Health page). */
   onStart?: (run: { channel: string; revision: string }) => void;
   /** F-226: on each poll while the update drains running coding jobs. */
   onDrainWait?: (wait: DrainWait) => void;
+  /** F-267: hears each step as it begins and ends. */
+  progress?: UpdateProgress;
+  /** B-555-T02: the free space where the update works; the real one by default. */
+  freeGB?: () => number;
 }
 
 export interface NervUpdateReport {
@@ -63,20 +82,33 @@ export const lifecycleGit: UpdateGitRunner = retryFetchOnce(async (args, cwd) =>
 
 /** The dependencies of the updater outside the service, shared by `nodes self-update` and `nerv update`. */
 export function outsideUpdaterDeps(
-  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart'>,
+  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart' | 'progress'>,
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
     // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
-    drain: () => drainLive(deps.host.context.home, 'update', deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+    drain: (stopped) =>
+      drainLive(deps.host.context.home, 'update', {
+        stopped,
+        ...(deps.language ? { language: deps.language } : {}),
+        ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+      }),
+    ...(deps.language ? { language: deps.language } : {}),
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,
     stopFirst: true,
+    shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
     // The lifecycle admits only a commit the install folder can read.
     fetchRevision: async (revision) => {
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);
       if (r.status !== 0) throw Error((r.err || r.out).trim() || 'git fetch failed');
+    },
+    releaseOf: async (revision) => {
+      const shallow = await deps.git(['rev-parse', '--is-shallow-repository'], source);
+      if (shallow.status !== 0 || shallow.out.trim() !== 'false') return null;
+      const count = await deps.git(['rev-list', '--first-parent', '--count', revision], source);
+      return count.status === 0 && /^[1-9]\d*$/.test(count.out.trim()) ? `1.${count.out.trim()}` : null;
     },
     ...(deps.plan ? { plan: deps.plan } : {}),
     ...(deps.applyPlan ? { applyPlan: deps.applyPlan } : {}),
@@ -122,17 +154,45 @@ function statusLines(source: string, s: UpdateStatus): string[] {
   return lines;
 }
 
-function outcomeLines(source: string, r: ManualUpdateResult): string[] {
+const WORDS = {
+  en: {
+    updated: (from: string, to: string) => `NERV is updated: ${from} → ${to}.`,
+    completed: (rev: string, source: string) =>
+      `Outcome: completed. NERV was stopped, updated, started and verified at ${rev} from ${source}.`,
+    outcome: 'Outcome',
+    outcomes: { refused: 'refused', uncertain: 'uncertain', started: 'started' },
+    why: 'Why:',
+    next: 'Next:',
+    slow: "Nothing changed: NERV's health check gave no good answer in time. Try again in a minute with nerv update.",
+  },
+  it: {
+    updated: (from: string, to: string) => `NERV è aggiornato: ${from} → ${to}.`,
+    completed: (rev: string, source: string) =>
+      `Esito: completato. NERV è stato fermato, aggiornato, riavviato e verificato alla versione ${rev} in ${source}.`,
+    outcome: 'Esito',
+    outcomes: { refused: 'rifiutato', uncertain: 'incerto', started: 'avviato' },
+    why: 'Perché:',
+    next: 'Cosa fare:',
+    slow: 'Non è cambiato niente: il controllo di salute di NERV non ha risposto bene in tempo. Riprova tra un minuto con nerv update.',
+  },
+} as const;
+
+function outcomeLines(source: string, from: string | null, r: ManualUpdateResult, language: 'en' | 'it'): string[] {
+  const w = WORDS[language];
   if (r.outcome === 'completed')
-    return [
-      `Outcome: completed. NERV was stopped, updated, started and verified at ${short(r.revision)} from ${source}.`,
-    ];
+    return [w.completed(short(r.revision), source), w.updated(short(from), short(r.revision))];
   return [
-    `Outcome: ${r.outcome}.`,
-    ...(r.reasons.length ? ['Why:', ...r.reasons.map((x) => `  - ${x}`)] : []),
-    ...(r.recovery.length ? ['Next:', ...r.recovery.map((x) => `  - ${x}`)] : []),
+    `${w.outcome}: ${w.outcomes[r.outcome]}.`,
+    ...(r.reasons.length ? [w.why, ...r.reasons.map((x) => `  - ${x}`)] : []),
+    ...(r.recovery.length ? [w.next, ...r.recovery.map((x) => `  - ${x}`)] : []),
   ];
 }
+
+/** Refused because the health check was slow, with the service never stopped: said first, in plain words. */
+const slowHealth = (r: ManualUpdateResult) =>
+  r.outcome === 'refused' &&
+  r.reasons.some((x) => x.endsWith(DOCTOR_UNANSWERED)) &&
+  !r.recovery.includes(STOPPED_THEN_STARTED);
 
 /**
  * B-270: a failed stop fences every later update. `nerv update` names it; once nothing it planned is alive it offers
@@ -203,6 +263,7 @@ async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; line
       ok: false,
       lines: ['The service is defined but not loaded, and it cannot start:', ...plan.blockers.map((b) => `  - ${b}`)],
     };
+  deps.progress?.step(UPDATE_STEPS[deps.language ?? 'en'].start);
   const receipt = await (deps.applyPlan ?? applyService)(deps.host, plan, plan.digest);
   if (receipt.state !== 'completed')
     return {
@@ -231,6 +292,8 @@ export async function nervUpdate(
   options: { check: boolean; releaseStop?: number },
 ): Promise<NervUpdateReport> {
   const source = deps.host.context.source;
+  const language = deps.language ?? 'en';
+  deps.progress?.step(UPDATE_STEPS[language].check);
   const held = options.check ? { released: [] } : await releaseStopLines(deps.host, options.releaseStop);
   if ('stop' in held) return { ok: false, lines: held.stop };
   const status = await updateStatus(deps);
@@ -245,11 +308,18 @@ export async function nervUpdate(
   if (options.check || !behind)
     return { ok: status.availability.status === 'up-to-date' || (behind ? status.behind !== null : true), lines };
   const target = status.availability.availableRevision!;
-  lines.push(
-    `Updating to ${short(target)}: fetch, preview, stop, lifecycle update (backup, rehearsal, build, start, verify).`,
-  );
   deps.onStart?.({ channel: status.availability.channel, revision: target });
-  const result = await executeManualUpdate(outsideUpdaterDeps(deps), {
+  const home = deps.host.context.home;
+  const updater = outsideUpdaterDeps({
+    ...deps,
+    onDrainWait: (wait) => {
+      markUpdaterStep(home, drainingLine(wait, 'update', language));
+      const { text, hint } = drainingStep(wait, language);
+      deps.progress?.step(text, hint);
+      deps.onDrainWait?.(wait);
+    },
+  });
+  const result = await executeManualUpdate(withUpdaterSteps(home, updater, language, deps.progress), {
     revision: target,
     channel: status.availability.channel,
   });
@@ -260,9 +330,10 @@ export async function nervUpdate(
   return {
     ok: result.outcome === 'completed',
     lines: [
+      ...(slowHealth(result) && !held.released.length ? [WORDS[language].slow] : []),
       ...lines,
-      ...outcomeLines(source, result),
-      ...(result.entered ? enteredLines(result.entered, deps.language ?? 'en') : []),
+      ...(result.entered ? enteredLines(result.entered, language) : []),
+      ...outcomeLines(source, status.availability.installedRevision, result, language),
     ],
     result,
   };

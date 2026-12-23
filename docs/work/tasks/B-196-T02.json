@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-196-T02",
   "parent": "B-196",
-  "title": "Owner: a reorder from the Order tab finds gh",
+  "title": "Agent: the approved live reorder (B-423-T03) finds gh",
   "goal": "gh is found from the service",
   "status": "planned",
   "acceptance": [
-    "On NERV-01 after `nerv update` installs #928 and #939: open the dashboard Order tab, move one item, choose Commit order and approve the Orange card. Expected: the card ends with a link to a new pull request in voidbrain/coordinator; the sortie events show no `node: not found` and no `spawnSync gh ENOENT`. Reply ok, or paste the card text (one reorder checks B-192 and B-196 together)"
+    "The agent reads the sortie of the reorder B-423-T03 approved: the card ends with a link to a new pull request in voidbrain/coordinator and the sortie events show no `spawnSync gh ENOENT`; the sortie id and PR number go in B-196 Verification",
+    "2026-12-21 (owner-step triage): relabelled: the one owner action (approving the reorder's card) is B-423-T03; this step reads the result."
   ],
   "dependsOn": [
-    "B-196-T01"
+    "B-196-T01",
+    "B-423-T03"
   ],
   "resources": [
     "docs/work/records/B-196.md"
@@ -19,24 +21,22 @@
   ],
   "privacy": "Neutral invented data only; no tokens or personal data in Git.",
   "validation": [
-    "Owner check, recorded in B-196 Verification"
+    "Recorded in B-196 Verification"
   ],
   "escalation": [
-    "The owner decides; the agent records the result"
+    "A failure goes back to B-196-T01"
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
-    "ownerKind": "procedure"
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-03: one action on the deployed dashboard. Not a measurement. 2026-12-21: relabelled as agent work, 0.25 h agent (owner-step triage). Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25,
+    "ownerHours": 0
   },
-  "category": "owner-check",
-  "ownerLink": "docs/work/records/B-196.md",
+  "category": "evaluation",
   "areas": [
     "backlog-integration"
   ],
@@ -45,6 +45,12 @@
       "step": "B-192-T02",
       "kind": "overlaps",
       "why": "One Order-tab reorder with one approved Orange card proves both; B-192-T02 keeps the check that the card ends with a coordinator PR link and no node: not found, B-196-T02 keeps the check that gh is found (no spawnSync gh ENOENT). The owner does the action once and replies for both."
+    }
+  ],
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
     }
   ]
 }

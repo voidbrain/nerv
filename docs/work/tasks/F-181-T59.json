@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "id": "F-181-T59",
+  "parent": "F-181",
+  "title": "Record from the phone session: long press on a step chip",
+  "goal": "Owner: long press a step chip on the live River on the phone",
+  "status": "planned",
+  "acceptance": [
+    "Recorded 2026-12-21 (closing sweep 2026-12-21 #2343) for what only the live service shows; an agent may do it instead if it is allowed to open the live page. Needs the service at main 1b3c46a02 or later (the 04:00 update, or nerv update), so B-511-T01's PR write-back is live",
+    "Step 1, on the Mac: open http://127.0.0.1:4317/workshop and press Batch river. Expected: the River shows; the header version is the one after 2026-12-21",
+    "Step 2 (F-181-T31): scroll up to \"Past: scroll up for earlier trains\" and click a landed train row (for example \"Train #… · landed …\"). Expected: it opens to its PRs and the queue batches that train carried (Q-01·N under it); only a batch whose PR is in no train sits under \"Not in a train\". Fail: every past batch under \"Not in a train\", as before B-511",
+    "Step 3 (F-181-T53): look at the running and waiting bands under the now line (every band is stacked by default). Expected: under each band head a note line (\"<step> now · <next step> ~HH:MM\", or \"waiting for review · …\"); a screenshot of this goes in the answer",
+    "Step 4 (F-181-T50): look at the Landing zone while a train runs. Expected: the train head shows a segmented meter of its CI jobs and \"N/M done · running: <job>\" (or \"· failed: <job>\")",
+    "Step 5 (F-181-T15, F-181-T19), on the phone: open the same Workshop page, Batch river. Expected: the side sections are folded and the River starts on the first screen with no sideways scroll; a long press on a step chip in \"Not in a batch yet\" opens \"Assign to…\" (on iPhone Safari it may not: then say so)",
+    "Answer in chat: \"River live ok\", or the step number that failed with a screenshot",
+    "Checked by an agent 2026-12-22 07:40-07:42 CET, approved by the owner in chat (\"F-181-T59 yes  you already do screenshots and checks\"): read-only on the live service at main c71adde12 (page v1.1717), headless Chrome at 1440x1000 and an emulated 390x844 phone. Step 1 pass: the River draws, no page errors. Step 2 pass once the landing data has loaded: train rows by day, Train NERV#2345 opened to its 4 PRs with Q-01·244 under it (before that, B-528). Step 3 pass: each running or waiting band has its note line, cut to one line with an ellipsis (one note says its wait twice, B-529). Step 4 partly seen: the Landing zone drew \"Lander Coordinator · started 07:41\" with PR #481 and its check; no train was in flight, so the CI jobs meter moved to F-181-T60. Step 5 partly seen: at 390 px no sideways scroll, and the River starts at 551 px of 844. The screenshots show the owner's workspace and are not committed.",
+    "Left for the owner: the long press on a real phone (step 5, second part). Answer in chat: \"River long press ok\", or what happened instead.",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the phone session (F-004-T10). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
+  ],
+  "dependsOn": [
+    "F-004-T10"
+  ],
+  "resources": [
+    "docs/work/records/F-181.md",
+    "docs/design/river-v2.md",
+    "docs/design/river-v2/mock2-1440.png",
+    "docs/design/river-v2/mock2-390.png"
+  ],
+  "capabilities": [
+    "owner-release"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
+  "validation": [
+    "The owner answers in chat; the answer and its date go in this step and in F-181 notes"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-21 at agent speed. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25,
+    "baselineAgentHours": 0,
+    "estimateAgentHours": 0.25
+  },
+  "category": "docs",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2343,
+      "note": "recorded in the closing sweep 2026-12-21"
+    },
+    {
+      "pr": 2364,
+      "note": "recorded"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ]
+}

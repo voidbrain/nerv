@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-482-T01",
+  "parent": "B-482",
+  "title": "Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check",
+  "goal": "Failing test first, then the supervisor sweeps closed batches' done steps again once their PRs merge, and tells the owner the steps only they can check",
+  "status": "closed",
+  "acceptance": [
+    "A late merge after the batch closed is swept on a later pass: closeable steps are recorded per repository for the records-only sweep PR; a step needing a look, the phone or a device goes to the owner once; test/queue-late-sweep.test.ts.",
+    "2026-12-20 implemented (queue 5 setup, owner 'ok' 2026-12-20): QueueSupervisor.lateSweep runs each pass and sweeps again, at most every 30 min and 3 steps a pass, each done step with a PR of a closed batch of the last 14 days whose verdict has not settled (QueueStore.lateSweepDue, table queue_late_sweeps). The same sweepProposal decides: close once its PR merged and every main CI run passed on the first attempt; owner when its category or acceptance names a check only the owner can do (look, phone, device, purchase, night run): never closed; wait otherwise, asked again later. A step closed in the work graph is not read. The owner hears each close and owner verdict once in the inbox, closeable steps grouped by repository, held in quiet hours. Opening the records-only PR for the closeable steps stays F-185-T39 (planned: NERV pushing a branch goes through the gate); a verify queue (F-252-T01) closes them meanwhile. Test: test/queue-late-sweep.test.ts (committed failing first), test/queue-late-sweep-store.test.ts. Not verified on the live service.",
+    "2026-12-20 review of #2169 (design-reviewer, CHANGES) fixed on the PR: readSweepEvidence reads gh asynchronously (promisified execFile; the closing sweep, the late sweep and `nerv queue N sweep` await it), so the late sweep no longer blocks the service; a step missing from the work graph stays wait ('not in the work graph'), only one present and done is settled; the owner gets one digest at most every 4 h (LATE_DIGEST_EVERY_MS, per service run), held in quiet hours; an owner-only step settles as owner only once its PR merged. Test: test/queue-late-sweep-review.test.ts (committed failing first, cbac97c82; slow fake gh). Not verified on the live service.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2169 merged on green CI (run 50741872422)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2169 merged on green CI (run 50741872422). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2169,
+      "note": "recorded"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

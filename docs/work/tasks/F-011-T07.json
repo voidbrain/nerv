@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-011-T07",
+  "parent": "F-011",
+  "title": "Record from the Mac app session: the companion starts at log-in",
+  "goal": "Launch at login works",
+  "status": "planned",
+  "acceptance": [
+    "Owner: log out of the Mac and back in (or restart it) when convenient. Expected: the NERV menu-bar icon appears by itself without opening the app; reply ok, or what you see",
+    "2026-12-23 (owner-step check): the check itself stays a person's and is now part of the Mac app session (B-543-T02). This step records its result from the owner's answer; a failure opens a B- record. The acceptance above is unchanged"
+  ],
+  "dependsOn": [
+    "B-543-T02"
+  ],
+  "resources": [
+    "docs/work/records/F-011.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2516,
+      "train": 2529,
+      "commit": "da5b1ea9ce9473b6eda7f3e408f497ae4ac10f3d"
+    }
+  ],
+  "validation": [
+    "Owner reply recorded in F-011"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Split 2026-12-21 (owner-step triage): the part of F-011-T02 that needs a log-in. Not a measurement. 2026-12-23: owner step turned into agent work, estimated. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    },
+    {
+      "pr": 2516,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

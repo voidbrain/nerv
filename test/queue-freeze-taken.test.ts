@@ -127,6 +127,27 @@ describe('B-445-T05 a freeze leaves out a step taken elsewhere', () => {
   });
 });
 
+describe('B-445-T08 a queue job PR written back to its done row frees the step once closed unmerged', () => {
+  it('held while the PR is open, free at the next freeze once it closed', () => {
+    // A next() that freezes starts a batch, so each state gets its own store.
+    const frozenWith = (state: string) => {
+      const q = new QueueStore(new DatabaseSync(':memory:'));
+      q.freeze(2, [T1], at);
+      const claim = q.grants.claimJob({ queue: 2, batch: 1, step: T1, runner: 'r', model: 'm', round: 1 });
+      q.grants.setJobId(claim, 'f-001-t01-0123abcd');
+      q.progress(2, T1, { state: 'done', note: 'NERV opens the PR' }, at);
+      settle(q, 2);
+      q.jobPr('f-001-t01-0123abcd', 7);
+      const nodes = graph().map((n) =>
+        n.id === T1 ? { ...n, prs: [{ number: 7, state, ci: null }] } : n,
+      ) as WorkGraphNode[];
+      return steps(q.next(1, nodes, at));
+    };
+    assert.deepEqual(frozenWith('open'), [T2, T3]);
+    assert.deepEqual(frozenWith('closed'), [T1, T2, T3]);
+  });
+});
+
 describe('B-445-T06 a skip holds in every queue while its reason holds', () => {
   /** Q-01 freezes T1 from the graph; its job skips it through the CLI (no graph at hand) before the supervisor looks. */
   function skippedByJob() {

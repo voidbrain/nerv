@@ -4,9 +4,10 @@
   "parent": "B-470",
   "title": "NERV's own lander never lands: the service cannot find gh",
   "goal": "NERV's own lander never lands: the service cannot find gh",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A test runs the lander with the service's environment (no shell PATH) and gh is found (absolute path from config or a PATH that includes Homebrew); a missing gh fails at once with one owner-facing line instead of retrying while it holds the lock"
+    "A test runs the lander with the service's environment (no shell PATH) and gh is found (absolute path from config or a PATH that includes Homebrew); a missing gh fails at once with one owner-facing line instead of retrying while it holds the lock",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2125 merged on green CI (run 50740174183)."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,16 +25,23 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-19",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2125 merged on green CI (run 50740174183). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2098,
       "note": "recorded"
+    },
+    {
+      "pr": 2125
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

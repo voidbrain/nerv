@@ -1,3 +1,5 @@
+import type { ModelLists } from './runner-models.ts';
+import { printerControlWords } from './printer-control.ts';
 import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
@@ -26,6 +28,7 @@ import type { QueueSnapshot } from './request-queue.ts';
 import type { ListItem, ListView, OwnerList } from './lists.ts';
 import type { BatteryDashboardCard } from './battery-health.ts';
 import type { ActResult, InboxEntry, InboxPage, PushSubscriptionRecord, Reminder, ReminderInput } from './store.ts';
+import type { RetriedSortie } from './store-sorties.ts';
 import type { RoleTimingStats } from './timing.ts';
 
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
@@ -38,7 +41,7 @@ export interface ExternalTools {
 /** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
 const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
 /** B-456-T02 review: "could not confirm whether it finished": it may have run, so it is never called failed. */
-const REMOTE_UNCERTAIN = /\bcould not confirm\b/i;
+const REMOTE_UNCERTAIN = /\bcould not confirm\b|\bnon può confermare\b/i;
 /** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
 const CLAIMS_SENT =
   /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
@@ -75,13 +78,28 @@ export function withRemoteResults(reply: string, results: string[], lang: 'it' |
   if (unsure) return `${words.unsure}\n${results.join('\n')}\n\n${reply}`;
   return `${reply}\n\n${results.join('\n')}`;
 }
+/**
+ * F-087-T16: a resume on the base with the printer. That base says in words what the printer confirmed; a refusal keeps
+ * its reason; anything else may have reached the printer.
+ */
+function resumeOutcomeText(base: string, result: Record<string, unknown>, language: 'it' | 'en'): string {
+  const words = printerControlWords(language);
+  const line = (result.result as { line?: unknown } | undefined)?.line;
+  const refused = result.refused ?? (result.outcome === 'reject' && !result.error ? result.reason : undefined);
+  if (typeof refused === 'string') return `A1 (${base}): ${words.not.resume} ${refused.slice(0, 300)}`;
+  if (result.outcome === 'grant' && typeof line === 'string') return `A1 (${base}): ${line.slice(0, 600)}`;
+  return `A1 (${base}): ${words.unknown.resume}`;
+}
+
 /** What the owner reads when another base answered a kaji.run (F-036 slice 3b). */
 export function remoteOutcomeText(
   base: string,
   tool: string,
   result: Record<string, unknown>,
   args: Record<string, unknown> = {},
+  language: 'it' | 'en' = 'en',
 ): string {
+  if (tool === 'printer.resume' && result.outcome !== 'approval') return resumeOutcomeText(base, result, language);
   if (typeof result.refused === 'string') return `${base} did not run ${tool}: ${result.refused}.`;
   const o = result.outcome;
   // In plain words (B-011): the item's title or text, from the result or the action's arguments, never raw JSON.
@@ -95,7 +113,9 @@ export function remoteOutcomeText(
       : `${base} ran ${tool}${about ? ` (“${about.slice(0, 120)}”)` : ''}.`;
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
-    return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+    return language === 'it'
+      ? `${base} non può confermare se ${tool} è finito: controlla la sua traccia prima di riprovare. Se ${base} resta occupata e sai che l’azione è ferma, esegui lì: nerv workers pending (mostra l’ID), poi nerv workers release ID --confirmed-stopped --reason "come si è fermata".`
+      : `${base} could not confirm whether ${tool} finished; inspect its trace before retrying. If ${base} stays busy and you know the action has stopped, run there: nerv workers pending (shows the ID), then nerv workers release ID --confirmed-stopped --reason "how it stopped".`;
   // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
   if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
     return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
@@ -209,7 +229,7 @@ export interface OwnerAction {
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
-  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  /** F-249-T03: NERV's quiet hours (the watch's `quietHours`) now: only what is urgent leaves for the owner. */
   quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
@@ -282,6 +302,8 @@ export interface StoreApi {
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
+  queueSpend?(): { queue: number; usd: number }[];
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
@@ -291,10 +313,16 @@ export interface StoreApi {
   queuesRan?(): number;
   /** B-439-T06: each runner's newest queue job start, so /api/usage can say a usage source stopped. */
   runnerLastStarts?(): Map<string, string>;
+  /** B-512-T01: the newest Codex job's usage-limit failure, for /api/usage when no other Codex reading holds. */
+  codexLimitHit?(): import('./usage-allowance.ts').CodexLimitHit | null;
+  /** B-439-T05: the Claude API credit grants from config.json and the recorded claude-sdk spend, for /api/usage. */
+  apiCreditGrants?(): { grants: import('./usage-allowance.ts').ApiCreditGrant[]; spentSince(asOf?: string): number };
   /** F-191-T03: the merge trains for the river's Landing zone. */
-  landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
+  landingZone?(named?: readonly { repo: string; pr: number }[]): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
+  outsideAgentJobs?(): import('./coding-job-output.ts').CodingJobSummary[];
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast?(): import('./queue-store.ts').PastQueueBatch[];
   /** F-185-T12: the open PR wait before a batch's next step, from the last count; null while nothing waits. */
@@ -414,6 +442,8 @@ export interface StoreApi {
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;
+  /** F-249-T03: which of these inbox items the owner has not read or opened yet. */
+  unreadDeliveries?(ids: string[]): string[] | Promise<string[]>;
   savePushSubscription?(sub: {
     endpoint: string;
     p256dh: string;
@@ -430,7 +460,9 @@ export interface StoreApi {
   doctor(): object | Promise<object>;
   health(): object | Promise<object>;
   pendingApprovalIds(ids: string[]): string[] | Promise<string[]>;
-  approvals(limit?: number): Approval[] | Promise<Approval[]>;
+  approvals(limit?: number, offset?: number): Approval[] | Promise<Approval[]>;
+  /** F-249-T03: cards held in quiet hours: their time counts from when these end. */
+  holdApprovals?(ids: string[]): void | Promise<void>;
   expiredApprovals?(
     since: string,
   ):
@@ -447,7 +479,8 @@ export interface StoreApi {
   act?(action: OwnerAction): Promise<ActReply>;
   /** F-223-T05: a pending lane and its approval card. */
   proposeLane?(input: {
-    refs: string[];
+    refs?: string[];
+    next?: import('./lane-next.ts').LaneNext;
     runner?: string;
     model: string;
     capUsd?: number;
@@ -462,8 +495,14 @@ export interface StoreApi {
       signal?: AbortSignal;
       onQueued?: (ahead: number, id: string) => void;
       onPositionChange?: (ahead: number) => void;
+      /** F-087-T16: someone else wrote the text (a forwarded message): it never pauses the print. */
+      quoted?: boolean;
+      /** F-250-T01: the page the owner writes from and what is selected there: never part of his words. */
+      about?: string;
     },
   ): Promise<ChatReply>;
+  /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
+  chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
   /** B-441-T01: each queue's health (GET /api/queues/health). */
   queueHealth?(): QueueHealth[];
@@ -479,6 +518,8 @@ export interface StoreApi {
   onResumed?(listener: (reply: ChatReply) => void): void;
   reloadModels?(): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   modelSetup?(): Promise<ModelSetup>;
+  /** F-259-T03: the models each runner's provider lists, for the web forms. */
+  modelLists?(): ModelLists;
   /** F-161-T01: local and cloud models with category, parameter size, capabilities and gauntlet strength. */
   modelCatalogue?(): Promise<ModelCatalogue>;
   /** F-021-T05: the MCP tools granted on this base now, and the suspended ones, for the dashboard's tool list. */
@@ -501,6 +542,14 @@ export interface StoreApi {
     | import('./coding-job-output.ts').OutputRead
     | undefined
     | Promise<import('./coding-job-output.ts').OutputRead | undefined>;
+  /** F-216-T02: a job's redacted actions that are new or changed after a cursor; undefined for an unknown job. */
+  codingJobActions?(
+    jobId: string,
+    after: number,
+  ):
+    | import('./job-events.ts').JobActionsRead
+    | undefined
+    | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
   /** F-049-T09: live EVA instances per class, per machine, for the dashboard. */
   evaInstances?(): EvaInstancesSnapshot | Promise<EvaInstancesSnapshot>;
@@ -526,6 +575,8 @@ export interface StoreApi {
   changeModels?(change: ModelChange): Promise<{ error?: string; kept?: boolean; models: unknown }>;
   /** Kaji bases with their live status (F-036): online when heard from within the last 90 s. */
   bases?(): Promise<(BaseEntry & { lastSeen: string | null; online: boolean; self: boolean })[]>;
+  /** F-163-T01: this base's id and the other enrolled bases' dashboard origins, the last known, at once. */
+  dashboards?(): { self?: string; origins: string[] };
   /** F-070: authenticated public operator directory (no private channel IDs). */
   operators?(): Promise<PublicOperatorInfo[]>;
   resolveOperator?(query: string): Promise<OperatorResolution>;
@@ -551,6 +602,8 @@ export interface StoreApi {
         stoodDown: number;
         happened: { actionId: string; tool: string; inverse: string | null }[];
       } | null>;
+  /** F-257-T01: sends a failed sortie's action again on a new card, linked to it; null for an unknown ID. */
+  retrySortie?(id: string): Promise<RetriedSortie | null>;
   events(sortieId: string, after?: number, limit?: number): SortieEvent[] | Promise<SortieEvent[]>;
   sorties(limit?: number, before?: string, q?: string): SortieSummary[] | Promise<SortieSummary[]>;
   closedSince?(

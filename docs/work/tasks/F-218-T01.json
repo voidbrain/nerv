@@ -2,12 +2,14 @@
   "version": 1,
   "id": "F-218-T01",
   "parent": "F-218",
-  "title": "Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal)",
-  "goal": "Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal)",
-  "status": "planned",
+  "title": "Design note: coding jobs read coding repositories from the solution manifest, or offer to add this repository at B-228's Launch refusal",
+  "goal": "Design note: coding jobs read coding repositories from the solution manifest, or offer to add this repository at B-228's Launch refusal",
+  "status": "closed",
   "acceptance": [
-    "A design note with a design review picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; then failing tests first and the change; Launch on a repository in the manifest starts or offers to add it",
-    "Starts after B-374-T01 and B-375-T01 (NERV#1620) land; a design note and a design review come before any code (owner ordering, 2026-12-14)"
+    "A design note picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; the design review (F-218-T02), the owner's review (F-218-T05), failing tests (F-218-T03) and the change (F-218-T04) are their own steps (split 2026-12-21; together they keep the record's Check)",
+    "Starts after B-374-T01 and B-375-T01 (NERV#1620) land; a design note and a design review come before any code (owner ordering, 2026-12-14)",
+    "2026-12-21, implemented in #2258 (branch coding/f-218-t01-7fd020f3): docs/design/F-218-T01.md picks the add-this-repository offer at the refusal (B-200's gate unchanged); the manifest only fills in path and branch. Not yet reviewed by the owner (F-218-T05) nor by a design review (F-218-T02).",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2258 merged on green CI (run 50759631458); its design review and owner review are F-218-T02 and F-218-T05."
   ],
   "dependsOn": [
     "B-374-T01",
@@ -28,16 +30,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2258 merged on green CI (run 50759631458). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
-  "category": "code",
+  "category": "docs",
   "prs": [
     {
       "pr": 1627,
       "note": "recorded"
+    },
+    {
+      "pr": 2258,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

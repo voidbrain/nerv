@@ -2,17 +2,27 @@
   "version": 1,
   "id": "F-087-T11",
   "parent": "F-087",
-  "title": "Printer status in NERV: live state on a dashboard card and in chat",
-  "goal": "NERV shows the A1's live state on a printer card and answers 'stato stampante' / 'printer status'",
-  "status": "planned",
+  "title": "Printer status in chat: 'stato stampante' and 'printer status' answered from the A1's own report",
+  "goal": "NERV answers 'stato stampante' / 'a che punto è la stampa?' / 'printer status' with the A1's live state, read only",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer"
+    "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer",
+    "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". This step is the answer to \"%\" and \"est finish\": a read-only printer.status tool asks the A1 over LAN MQTT for push_status (pushall) and reads mc_percent, mc_remaining_time, layer_num/total_layer_num, gcode_state and the nozzle and bed temperatures, and answers in words in Italian and English. Misato answers \"a che punto è la stampa?\" without an approval card, because it is a read. A failing test comes first, with a recorded push_status fixture (neutral values). The access code stays in the existing printer config and is never printed or logged.",
+    "2026-12-22, split and dependency: this step is the chat answer; the dashboard card of the same reading is F-087-T15. The dependency on F-087-T07 was wrong for the chat answer: it reads one full report when asked, over F-087-T08's connection, and needs no watch. F-087-T07 can use the same reader (readPrinter in src/printer-lan.ts, printerReading in src/printer-status.ts); its watch is not built here. Still read only: nothing here controls, pauses or stops the printer.",
+    "2026-12-22, implemented: printer.status (effect read, Green, no card) sends only pushall and answers state, percent, time left and finish time, layer, nozzle and bed temperature and error codes; idle, finished, failed, offline, no printer, no access code and an unreachable or older slicing base each have their own sentence. The main base asks NERV-02 over POST /kaji/printer (senders in prints.accept only). A message that only asks how the printer is (isPrinterStatusAsk) is answered by the service with no model call; the tool stays out of Misato's docs because B-420's margin has 2 bytes left (1,252 of 1,250), so a freer wording is not understood until B-420-T02. No Gauntlet pack changes: no tool doc changed. Tests: test/printer-status.test.ts (fake A1, Italian and English, the join over two Kaji links). Owner check: docs/acceptance/f087-lan-print-setup.md, 'Ask how the print is', not run yet.",
+    "2026-12-22, claim: the first version (#2385) was built without a claim, because on main this step was planned and waited on F-087-T07 (not needed) and F-087-T08 (implemented, not closed); a claim takes only a ready step whose prerequisites are verified or closed. Put right in #2385: F-087-T08 is closed on its real print, the F-087-T07 dependency is gone and the resources name the files. The review fixes were made under a claim.",
+    "2026-12-22, security review of #2385 (CHANGES at 1e4a0507c): when the certificate or the connection failed, the printer's address and serial number reached the chat reply and the next model prompt. Fixed: every connection goes through one function that keeps only the kind of failure; the reading carries a fixed word (CERTIFICATE, CONNECTION, CODE, SILENT, BASE_REFUSED, BASE_ANSWER) that the answering base puts in words in Italian or English, and printer.start's errors no longer name the address, the serial, the other certificate or a path either. Tests failing first: test/printer-status.test.ts and test/printer-identity.test.ts."
   ],
   "dependsOn": [
-    "F-087-T07"
+    "F-087-T08"
   ],
   "resources": [
-    "AGENTS.md"
+    "docs/work/tasks/F-087-T11.json",
+    "src/printer-lan.ts",
+    "src/printer-status.ts",
+    "test/printer-identity.test.ts",
+    "test/printer-lan.test.ts",
+    "test/printer-status.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -36,6 +46,14 @@
     {
       "pr": 1930,
       "note": "recorded"
+    },
+    {
+      "pr": 2220,
+      "note": "2026-12-20 owner request added"
+    },
+    {
+      "pr": 2385,
+      "note": "recorded"
     }
   ],
   "areas": [
@@ -43,9 +61,9 @@
   ],
   "relates": [
     {
-      "step": "F-087-T09",
+      "step": "F-087-T07",
       "kind": "distinct",
-      "why": "T09 is one still on the inbox item; T11 is live state on a card"
+      "why": "T07 watches a print and reports its end; T11 reads once when asked"
     }
   ]
 }

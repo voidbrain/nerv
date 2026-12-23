@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-528",
+  "kind": "bug",
+  "title": "The River lists every past batch under Not in a train while the trains are not read",
+  "priority": "P2",
+  "opened": "2026-12-22",
+  "reviewed": "2026-12-22"
+}

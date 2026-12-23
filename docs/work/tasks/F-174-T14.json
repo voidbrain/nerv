@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
-    "Saved hosts (for example NERV-02) using the owner's own ~/.ssh keys and config, never stored by NERV; a terminal window over ssh and the folder tree over SFTP; plain FTP refused (sends passwords in clear); the owner approves the design before code"
+    "Saved hosts (for example NERV-02) using the owner's own ~/.ssh keys and config, never stored by NERV; a terminal window over ssh and the folder tree over SFTP; plain FTP refused (sends passwords in clear); the owner approves the design before code",
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 2001,
       "note": "design proposed (Queue 2 batch 29)"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

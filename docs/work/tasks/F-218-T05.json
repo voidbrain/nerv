@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-218-T05",
+  "parent": "F-218",
+  "title": "Owner: review docs/design/F-218-T01.md",
+  "goal": "Owner: review docs/design/F-218-T01.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/design/F-218-T01.md, written by F-218-T01 on branch coding/f-218-t01-7fd020f3, and answers ok, changes or no in chat; the answer and its date go in F-218's Notes."
+  ],
+  "dependsOn": [
+    "F-218-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/design/F-218-T01.md"
+}

@@ -15,6 +15,8 @@ interface MergedPr {
   body: string;
   headRefName: string;
   files: { path: string }[];
+  /** How many files it changes; `files` holds at most the first 100, by path. */
+  changedFiles?: number;
 }
 
 const STALE_MS = 10 * 60_000;
@@ -23,7 +25,41 @@ const FAILED_MS = 2 * 60_000;
 /** One deadline for all repositories, read at once: well under B-441-T09's 10 s answer deadline. */
 const DEADLINE_MS = 4_000;
 
-type Read = { ok: true; list: ShippedWork[] } | { ok: false; why: string };
+/** The merged list always has more: the newest are read. B-516-T04: every open PR counts, so far more are read. */
+const LIST_LIMIT = { merged: 50, open: 200 };
+
+/** `cut`: B-516-T04, the list had more PRs than this; those read are in the sources. */
+export interface UnreadWork {
+  repo: string;
+  why: string;
+  cut?: number;
+}
+
+const STEP_FILE = /^docs\/work\/tasks\/([^/]+)\.json$/;
+
+/**
+ * B-516-T06: what an open PR's files say of the steps: `ids`, the steps whose own file it changes beside something
+ * outside docs/ (a PR that only records a step does not do it), and `readTo`, when GitHub cut the list, the last path in
+ * it. The list comes by path, so only what sorts after that is unknown; one in another order leaves everything unknown.
+ */
+function stepFiles({ files, changedFiles = 0 }: MergedPr): { ids: string[]; readTo?: string } {
+  const paths = files.map((f) => f.path);
+  const cut = changedFiles > paths.length;
+  const readTo = paths.every((p, i) => i === 0 || paths[i - 1]! < p) ? (paths.at(-1) ?? '') : '';
+  const code = cut || paths.some((p) => !p.startsWith('docs/'));
+  return {
+    ids: code ? paths.flatMap((p) => STEP_FILE.exec(p)?.[1] ?? []) : [],
+    ...(cut ? { readTo } : {}),
+  };
+}
+
+/** B-516-T06: the first open PR whose cut file list may leave out the own file of `step` (repo:ID). */
+export function filesUnread(step: string, sources: readonly ShippedWork[]): ShippedWork | undefined {
+  const [repo, id] = [step.slice(0, step.indexOf(':')), step.slice(step.indexOf(':') + 1)];
+  return sources.find((s) => s.repo === repo && s.readTo !== undefined && s.readTo < `docs/work/tasks/${id}.json`);
+}
+
+type Read = { ok: true; list: ShippedWork[]; cut?: number } | { ok: false; why: string };
 type State = 'merged' | 'open';
 
 /** Reads each repository's recently merged PRs; one per service, so its reads are kept across freezes. */
@@ -31,35 +67,40 @@ export class ShippedReader {
   private readonly gh: GhRun;
   private readonly now: () => number;
   private readonly deadlineMs: number;
+  private readonly docsToo: boolean;
   private readonly kept = new Map<string, Read & { at: number }>();
   private readonly pending = new Map<string, Promise<Read>>();
 
-  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS } = {}) {
+  /** `docsToo`: B-516-T01, a PR that changes only docs/ counts whoever opened it (the check before a start). */
+  constructor(gh: GhRun = ghLater, { now = Date.now, deadlineMs = DEADLINE_MS, docsToo = false } = {}) {
     this.gh = gh;
     this.now = now;
     this.deadlineMs = deadlineMs;
+    this.docsToo = docsToo;
   }
 
   /**
    * The merged work of `repos`, and the repositories it could not read, each with the reason. All are read at once;
    * one that has not answered by the deadline is unread this time, and its answer, when it comes, is kept.
    */
-  read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  read(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     return this.readAll('merged', repos);
   }
 
   /**
    * B-445-T05: the open PRs of `repos` as `read` gives merged ones, by title and head branch (a branch is lower case:
-   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing.
+   * its words are read upper case, so b-001-t02 names B-001-T02); a PR that changes only docs/ (records) names nothing,
+   * unless a coding job opened it (B-516-T01: a docs step's work is its docs). B-516-T06: a PR also names the steps
+   * whose own file it changes beside code, whatever its title.
    */
-  readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  readOpen(repos: readonly string[]): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     return this.readAll('open', repos);
   }
 
   private async readAll(
     state: State,
     repos: readonly string[],
-  ): Promise<{ sources: ShippedWork[]; unread: { repo: string; why: string }[] }> {
+  ): Promise<{ sources: ShippedWork[]; unread: UnreadWork[] }> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<Read>((done) => {
       timer = setTimeout(
@@ -70,8 +111,13 @@ export class ShippedReader {
     try {
       const reads = await Promise.all(repos.map((repo) => Promise.race([this.readOne(state, repo), late])));
       const sources: ShippedWork[] = [];
-      const unread: { repo: string; why: string }[] = [];
-      reads.forEach((r, i) => (r.ok ? sources.push(...r.list) : unread.push({ repo: repos[i]!, why: r.why })));
+      const unread: UnreadWork[] = [];
+      reads.forEach((r, i) => {
+        const repo = repos[i]!;
+        if (!r.ok) return void unread.push({ repo, why: r.why });
+        sources.push(...r.list);
+        if (r.cut) unread.push({ repo, why: `the list was cut at ${r.cut}`, cut: r.cut });
+      });
       return { sources, unread };
     } finally {
       clearTimeout(timer);
@@ -84,6 +130,7 @@ export class ShippedReader {
     if (kept && this.now() - kept.at < (kept.ok ? STALE_MS : FAILED_MS)) return Promise.resolve(kept);
     const running = this.pending.get(key);
     if (running) return running;
+    const limit = LIST_LIMIT[state];
     const read = (async (): Promise<Read> => {
       try {
         const prs = JSON.parse(
@@ -95,22 +142,28 @@ export class ShippedReader {
             '--state',
             state,
             '--json',
-            'number,title,body,headRefName,files',
+            'number,title,body,headRefName,files,changedFiles',
             '--limit',
-            '50',
+            // One more than is kept, so a list of exactly the limit is not called cut.
+            String(state === 'open' ? limit + 1 : limit),
           ]),
         ) as MergedPr[];
         const list = prs
-          .filter((pr) => pr.files.some((f) => !f.path.startsWith('docs/')))
-          .map((pr) => ({
-            repo,
-            ref: `PR #${pr.number}`,
-            text:
-              state === 'open'
-                ? `${pr.title}\n${pr.headRefName.toUpperCase()}`
-                : `${pr.title}\n${pr.headRefName}\n${pr.body}`,
-          }));
-        return { ok: true, list };
+          .slice(0, limit)
+          .filter(
+            (pr) =>
+              this.docsToo ||
+              pr.files.some((f) => !f.path.startsWith('docs/')) ||
+              (state === 'open' && (pr.headRefName.startsWith('coding/') || (pr.changedFiles ?? 0) > pr.files.length)),
+          )
+          .map((pr) => {
+            const ref = `PR #${pr.number}`;
+            if (state === 'merged') return { repo, ref, text: `${pr.title}\n${pr.headRefName}\n${pr.body}` };
+            const { ids, readTo } = stepFiles(pr);
+            const text = [pr.title, pr.headRefName.toUpperCase(), ...ids].join('\n');
+            return { repo, ref, text, ...(readTo === undefined ? {} : { readTo }) };
+          });
+        return { ok: true, list, ...(prs.length > limit ? { cut: limit } : {}) };
       } catch (e) {
         const why = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
         return { ok: false, why: why.slice(0, 120) };

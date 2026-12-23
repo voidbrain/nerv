@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-501",
+  "kind": "bug",
+  "title": "Job worktrees stay on disk after their PR merges",
+  "priority": "P2",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

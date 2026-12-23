@@ -158,6 +158,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(labels.at(-1), w.aDay, `the last item picks a day: ${JSON.stringify(labels)}`);
           await evaluate(`${menuItems}[0].click()`);
           await until(`${unplanned}.length === 0`, 10000);
+          // B-347: the same wait for the second card's save.
+          for (let i = 0; i < 50 && !(await saved())['alpha:F-001-T03']; i++)
+            await new Promise((done) => setTimeout(done, 100));
           assert.ok((await saved())['alpha:F-001-T03'], 'the second owner step is kept too');
           assert.ok(
             await evaluate(

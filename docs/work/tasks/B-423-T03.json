@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-423-T03",
+  "parent": "B-423",
+  "title": "Owner: approve the reorder's Orange card",
+  "goal": "The owner approves the reorder's card",
+  "status": "planned",
+  "acceptance": [
+    "Owner: approve the Orange card B-423-T02 names (one tap in the dashboard or Telegram). Expected: the card ends with a link to a new pull request in voidbrain/coordinator; reply ok, or paste the card text"
+  ],
+  "dependsOn": [
+    "B-423-T02"
+  ],
+  "resources": [
+    "docs/work/records/B-423.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "Owner reply recorded in B-423"
+  ],
+  "escalation": [
+    "The owner decides; the agent records the result"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Split 2026-12-21 (owner-step triage): the only owner part of the live reorder check. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "procedure"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 2284,
+      "note": "owner-step triage"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

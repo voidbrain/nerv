@@ -31,8 +31,8 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
  * Nights and Me toggles (both on), so a night run and an owner session sit side by side in a day; a picked day lists
  * its slots under the calendar, and Planned lists every slot, each kept or planned in words. A slot opens the F-181-T10
  * group panel in the column, and Back returns. F-181-T38 (the approved mock): three 🧱 Bricks bx-cards, the calendar
- * with today picked, Planned (slot cards with their steps as chips) and Unplanned. The cards' quiet head and the slot
- * card's height are interim CSS in river-view.ts until 🧱 Bricks:F-033-T29 (bricks#343). F-181-T26: framed like the
+ * with today picked, Planned (slot cards with their steps as chips) and Unplanned. The cards use Bricks' quiet head and the
+ * fitted slot card (F-181-T54, 🧱 Bricks:F-033-T29). F-181-T26: framed like the
  * batch panel, the calendar fixed at the top and only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
  * Unplanned lists the owner's steps with no kept session, one line each; a card drags to a day or a session on the
  * calendar, and its right-click, context-menu key or Shift+F10 (a long press on a phone) asks for Assign to….
@@ -57,6 +57,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       <bx-step-card
         data-testid="rv-slot"
         size="full"
+        [fit]="true"
         [item]="v.item"
         [bodyTemplate]="slotBody"
         [bodyContext]="v"
@@ -143,7 +144,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         role="region"
         aria-labelledby="rp-planned rp-unplanned"
       >
-        <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
+        <bx-card data-testid="rv-plan-planned" [quiet]="true" headingId="rp-planned" [heading]="t().rpPlanned">
           <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
           @for (v of plannedSlots(); track v.id) {
             <ng-container [ngTemplateOutlet]="slotCard" [ngTemplateOutletContext]="{ $implicit: v }" />
@@ -151,7 +152,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
             <p class="rp-none">{{ t().rpNone }}</p>
           }
         </bx-card>
-        <bx-card data-testid="rv-plan-unplanned" headingId="rp-unplanned" [heading]="t().rpUnplanned">
+        <bx-card data-testid="rv-plan-unplanned" [quiet]="true" headingId="rp-unplanned" [heading]="t().rpUnplanned">
           <span bx-card-meta class="rp-meta">{{ t().rpToPlace.replace('{n}', '' + unplanned().length) }}</span>
           @for (s of unplanned(); track s.id) {
             <bx-step-card
@@ -182,6 +183,12 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
     }
     bx-card {
       flex: none;
+    }
+    /* 🧱 Bricks' square day takes its width from its height: in this column a day with a night and a session ran into the
+       next one. It keeps to its column. */
+    .rp-cal ::ng-deep .bx-cal-day {
+      box-sizing: border-box;
+      inline-size: 100%;
     }
     .rp-toggles {
       display: flex;

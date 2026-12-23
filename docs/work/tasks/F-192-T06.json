@@ -9,7 +9,9 @@
     "NERV starts merge-when-green for every approved green non-draft PR per repository (one lander per repo, the lock kept), a failed or conflicting PR goes back to a fix job, one rerun for a known flaky check; tested with a fake gh"
   ],
   "dependsOn": [
-    "F-192-T04"
+    "F-192-T04",
+    "F-241-T05",
+    "F-241-T06"
   ],
   "resources": [
     "AGENTS.md"

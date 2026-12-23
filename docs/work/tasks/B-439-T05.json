@@ -4,10 +4,11 @@
   "parent": "B-439",
   "title": "Claude API credit: spent and left per credit grant",
   "goal": "Claude API credit: spent and left per credit grant",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The bar's Claude API entry shows dollars spent and left for each credit grant with its expiry (the $100 grant expiring 25 Dec and the later one), from recorded claude-sdk spend or the Console; owner gives the second grant's amount and expiry if NERV cannot read it. Relates to F-213-T05.",
-    "Owner 2026-12-19: the second grant is \"API credit (Ultra)\", $167.65, expiring 2027-01-13, in the same Console organization as the claude-sdk key, so the key draws from it with no change when the Max grant ($100, $1.51 left at 13:45 CET) runs out"
+    "Owner 2026-12-19: the second grant is \"API credit (Ultra)\", $167.65, expiring 2027-01-13, in the same Console organization as the claude-sdk key, so the key draws from it with no change when the Max grant ($100, $1.51 left at 13:45 CET) runs out",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2089 merged on green CI (run 50526379731)."
   ],
   "dependsOn": [],
   "resources": [
@@ -25,16 +26,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2089 merged on green CI (run 50526379731). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2072,
       "note": "owner gives the second grant"
+    },
+    {
+      "pr": 2089,
+      "note": "implementation"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [

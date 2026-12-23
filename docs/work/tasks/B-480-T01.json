@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-480-T01",
+  "parent": "B-480",
+  "title": "Failing test first, then NERV's job-end commits carry their own git identity",
+  "goal": "Failing test first, then NERV's job-end commits carry their own git identity",
+  "status": "closed",
+  "acceptance": [
+    "NERV's own commits always have an identity: GIT_AUTHOR_NAME/EMAIL and GIT_COMMITTER_NAME/EMAIL set in the commit's env (a NERV identity, or the repository's configured one when present), or the job fails early with a clear message naming what to set; a test with user.useConfigOnly=true and no identity, failing first.",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2207 merged on green CI (run 50674118038)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md",
+    "src/coding-job.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-20 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2207 merged on green CI (run 50674118038). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2158,
+      "note": "recorded"
+    },
+    {
+      "pr": 2207,
+      "note": "opened by NERV"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

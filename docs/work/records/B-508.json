@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-508",
+  "kind": "bug",
+  "title": "Decision index and target schema omit the coding-job subsystem: 25 of 57 decision pages unindexed",
+  "priority": "P3",
+  "opened": "2026-12-21",
+  "reviewed": "2026-12-21"
+}

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-238-T08",
+  "parent": "F-238",
+  "title": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
+  "goal": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
+  "status": "planned",
+  "acceptance": [
+    "APPROVED with its arrows, owner 2026-12-22 in chat (\"yep\"): every line 2 px, red dashed, amber dotted with close dots, a dot only where lines join (the dots at the drawing's corners mean nothing). docs/design/river-v2/return-lines-1440.png (source return-lines.html). A red dashed line with an arrow runs from a PR sent back, or a failed train, down to the batch whose step fixes it, which says \"fixing\" and the PR; an amber dotted line from a batch to the one that took its carried step. Bricks first: 🧱 Bricks draws the lines, NERV gives the links",
+    "Sent back, only when known: the newest \"Review verdict:\" comment by a trusted reviewer (src/queue-land.ts reads it for landing) or GitHub's review says CHANGES on the PR's current head; or the PR is a draft and its newest verdict is CHANGES. A draft with no such verdict, or a verdict on an older head of a PR that is not a draft, draws no line. The verdicts reach the River with F-241-T03",
+    "A failed train is known from its checks. The PR that broke it is known only when the train carries one PR, or when exactly one of its PRs fails a check of the same name on its own; else the line starts at the train and names no PR",
+    "The fixing batch is a running or waiting one with an open step or a running job on that PR: the job's branch is the PR's, or the job or step names its number. The step that first opened the PR, already done, is not a fix",
+    "\"being fixed outside the queues\" when a live outside agent (src/outside-agents.ts) names the PR, or a live claim holds one of its steps and no queue does. \"nobody on it\" only when the queues, the running jobs, the outside agents and the claims were all read, the PR's steps are known, and none is on it. If a read failed or the PR's steps are unknown, the River says nothing",
+    "Failing tests first: each rule above in src/ as plain TypeScript, with its unknown case, and one test across the reader and the River; en and it, axe, 390 and 1440 px; the lines are also said in words for a screen reader",
+    "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
+    "2026-12-22: first part built in the F-238-T04 PR (src/river-returns.ts, test/river-returns.test.ts, test/workshop-river-returns.browser.mjs): the failed train whose broken PR and fixing batch are known, and the carried step. The dependency-lines switch now draws every line and is off by default (the drawing has no grey lines). Still to do, with F-241-T03: the PR sent back, \"being fixed outside the queues\" and \"nobody on it\"; until then the River draws and says nothing for them",
+    "2026-12-22 (F-241-T08): the PR sent back draws its line, with who fixes it or \"nobody on it\". As asked that day, a newer head ends it, a draft's too, and only the repository's own account is heard. Still to do here: \"being fixed outside the queues\" in words; until then the River draws no line for such a PR"
+  ],
+  "dependsOn": [
+    "F-238-T04",
+    "F-241-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "ui",
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2382,
+      "note": "recorded"
+    },
+    {
+      "pr": 2392,
+      "note": "first part built"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

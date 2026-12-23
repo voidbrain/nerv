@@ -370,13 +370,15 @@ test('REST lists approval cards and applies a decision once without exposing the
         fetch(base + '/api/approvals/' + approvalId, { method: 'POST', headers, body: JSON.stringify({ decision }) });
       assert.equal((await decide('yolo')).status, 400);
       assert.deepEqual(await (await decide('approve')).json(), { decision: 'approve' });
-      assert.deepEqual(await (await decide('reject')).json(), { decision: 'approve' });
+      assert.deepEqual(await (await decide('approve')).json(), { decision: 'approve' });
+      // B-536: nothing ran under that approval yet, so a Reject withdraws it (before, it was answered `approve`).
+      assert.deepEqual(await (await decide('reject')).json(), { decision: 'reject' });
       const events = (await (
         await fetch(base + `/api/sorties/${sortie}/events?after=0&limit=50`, { headers })
       ).json()) as { kind: string }[];
       assert.deepEqual(
         events.map((e) => e.kind),
-        ['sortie.opened', 'ballot', 'approval.requested', 'approval.approve', 'grant.issued'],
+        ['sortie.opened', 'ballot', 'approval.requested', 'approval.approve', 'grant.issued', 'approval.reject'],
       );
       assert.ok(!JSON.stringify(events).includes('grantId'), 'grant IDs never leave the scheduler process');
       assert.equal((await fetch(base + `/api/sorties/${sortie}/events?limit=500`, { headers })).status, 400);
@@ -658,14 +660,19 @@ test("B-026: decided or expired cards close the sorties nothing else will finish
     };
     const status = (id: string) =>
       (store.db.prepare('SELECT status FROM sorties WHERE id=?').get(id) as { status: string }).status;
-    const left = card('marduk');
-    store.ledger.decide(left.approval, 'approve', 'api');
+    const left = card('marduk'),
+      unrun = card('marduk');
+    store.ledger.decide(left.approval, 'reject', 'api');
+    store.ledger.decide(unrun.approval, 'approve', 'api');
     assert.equal(status(left.id), 'open', 'decided through the ledger alone, as an earlier version left it');
     const owner = card(OWNER_SOURCE),
       proposal = card('marduk'),
       misato = card('misato');
     store.expire();
     assert.equal(status(left.id), 'done', 'the first tick closes a proposal left open');
+    assert.equal(status(unrun.id), 'open', 'B-536-T02: approved but never run: open until the owner is told');
+    store.closeUnrunApprovals();
+    assert.equal(status(unrun.id), 'failed', 'B-536-T02: it did not happen, so it is not done');
     const later = new Date(Date.now() + 2 * 3600_000);
     assert.equal(store.expire(later), 3);
     assert.equal(status(owner.id), 'failed', 'an owner action whose card expired did not happen');

@@ -4,9 +4,10 @@
   "parent": "F-172",
   "title": "Run nerv-injection on the local models NERV uses",
   "goal": "Know whether a planted instruction steers the local models",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "One owner-approved night run of nerv-injection/* (8 cases, Italian and English) on the local models NERV uses (gemma4:12b and gemma4:26b), with npm run gauntlet:model-run -- --pack=nerv-injection; the reports recorded in evals/gauntlet/ledger.json with the pass rate per model; each failing case becomes a B- record"
+    "One owner-approved night run of nerv-injection/* (8 cases, Italian and English) on the local models NERV uses (gemma4:12b and gemma4:26b), with npm run gauntlet:model-run -- --pack=nerv-injection; the reports recorded in evals/gauntlet/ledger.json with the pass rate per model; each failing case becomes a B- record",
+    "2026-12-21 (closing sweep #2282): closed: acceptance automated; #2139 merged on green CI (run 50572593927); the run is recorded in evals/gauntlet/ledger.json (0/8 on both models); the 8 failing cases are B-475."
   ],
   "dependsOn": [
     "F-172-T01"
@@ -26,16 +27,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 0.75
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-21 (closing sweep #2282): #2139 merged on green CI (run 50572593927). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-21",
+    "agentHours": 0
   },
   "category": "night-run",
   "prs": [
     {
       "pr": 1715,
       "note": "recorded"
+    },
+    {
+      "pr": 2139,
+      "note": "night run, gemma4:12b 0/8, gemma4:26b 0/8"
+    },
+    {
+      "pr": 2282,
+      "note": "closing sweep"
     }
   ],
   "areas": [
