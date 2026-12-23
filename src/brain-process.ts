@@ -20,6 +20,7 @@ import { dispatchRpc, MAX_FRAME_BYTES, READY, RpcFault } from './rpc.ts';
 import { readConfig, readModelKey, readScrolls } from './config.ts';
 import { defaultPersonas, type PersonaConfig } from './persona.ts';
 import { resolvePilotInference, type Stage } from './pilots.ts';
+import type { PieceModelAsk, PieceModelReply } from './orchestration-turns.ts';
 import { defaultPolicy } from './policy.ts';
 import {
   complete,
@@ -130,7 +131,7 @@ function reportCloudKey(ok: boolean): void {
   if (process.connected) process.send?.({ nerv: 'auth', credential: 'cloud', ok });
 }
 /** complete() with the outcome recorded against the route it used; a configuration error (no route) is not an outage. */
-async function run(ask: Ask, m: Models): Promise<Reply> {
+async function run(ask: Ask, m: Models, signal?: AbortSignal): Promise<Reply> {
   let route;
   try {
     route = selectRoute(ask, m, !!key);
@@ -152,7 +153,7 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
   const held = route === 'local' && modelName ? (accounting.getStore()?.codingLeases?.[modelName] ?? 0) : 0;
   let lease;
   try {
-    lease = modelName ? await modelBudget.acquire(modelName, undefined, held) : undefined;
+    lease = modelName ? await modelBudget.acquire(modelName, signal, held) : undefined;
   } catch (e) {
     if (e instanceof ModelBusyError) throw new ModelError(e.message);
     throw e;
@@ -172,6 +173,7 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
       ...(warm !== undefined && modelName
         ? { onFirstToken: () => firstTokens.record(modelName, warm, performance.now() - started) }
         : {}),
+      ...(signal ? { signal } : {}),
       timeoutMs: MODEL_TIMEOUT_MS - 5000,
       observe: (o) => {
         const active = accounting.getStore();
@@ -183,7 +185,8 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     if (route === 'cloud') reportCloudKey(true);
     return reply;
   } catch (e) {
-    if (e instanceof ModelError) note(watch.record(route, false, e.message));
+    // A call its caller gave up says nothing about the route.
+    if (e instanceof ModelError && !signal?.aborted) note(watch.record(route, false, e.message));
     if (route === 'cloud' && e instanceof ModelError && e.credentialRefused) reportCloudKey(false);
     throw e;
   } finally {
@@ -192,6 +195,43 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
       mark.end();
       announceThinking();
     }
+  }
+}
+/** F-193-T13: the piece calls in flight, and those given up before they arrived here. */
+const pieceCalls = new Map<string, AbortController>();
+const gaveUp = new Set<string>();
+/**
+ * One call of a plan piece's coder or reviewer, on the piece's pilot. A pilot on the cloud route passes the same checks
+ * as Misato's own calls: its stage, no text from outside, the owner's categories and rules for each tool whose result is
+ * in the prompt, and the monthly limit. A refusal is an answer, never another route.
+ */
+async function pieceTurn(ask: Omit<PieceModelAsk, 'sortieId'>, signal: AbortSignal): Promise<PieceModelReply> {
+  if (configError) return { error: configError };
+  try {
+    signal.throwIfAborted();
+    const policy = home ? readScrolls(home).policy : defaultPolicy;
+    const pilot = { ...ask.pilot, model: ask.pilot.model || models.local?.model || '' };
+    const trust = ask.tainted ? 'tainted' : 'trusted';
+    const route = (used: { tool?: string }) =>
+      resolvePilotInference(pilot, models, policy, { trust, privacy: 'any', hasCloudKey: Boolean(key), ...used });
+    const resolved = route({});
+    if (!resolved.allowed || !resolved.models) return { error: resolved.reason ?? 'Pilot route disallowed.' };
+    if (resolved.route === 'cloud') {
+      for (const { tool } of ask.used) {
+        const kept = route({ tool });
+        if (!kept.allowed) return { error: kept.reason ?? 'Pilot route disallowed.' };
+      }
+      cloudStepInput({ history: ask.used.map((u) => ({ ...u, args: {} })) }, resolved.models.cloud);
+      const refusal = cloudBudgetRefusal(resolved.models.cloud!, accounting.getStore()?.cloudSpend, prices);
+      if (refusal) return { error: refusal, cloudLimit: true };
+    }
+    const { system, prompt } = ask;
+    const privacy: Privacy = resolved.route === 'cloud' ? 'any' : 'local-only';
+    const reply = await run({ system, prompt, route: resolved.route, privacy }, resolved.models, signal);
+    return { text: reply.text };
+  } catch (e) {
+    if (signal.aborted) return { error: 'The model call was aborted.' };
+    return { error: e instanceof ModelError ? e.message : 'Model route failed.' };
   }
 }
 /** A cheap reachability check of the local route: a TCP connection opened and closed, no request and no model call.
@@ -231,6 +271,7 @@ process.on('message', (value: unknown) => {
       'casper.verdict',
       'consultant.advise',
       'instrumentality.digest',
+      'orchestration.turn',
     ].includes(method);
     const context: {
       observation: UsageObservation | null;
@@ -500,6 +541,26 @@ process.on('message', (value: unknown) => {
           return { error: e instanceof ModelError ? e.message : 'Model route failed.' };
         }
       }
+      if (method === 'orchestration.abort') {
+        const callId = params.callId as string;
+        const live = pieceCalls.get(callId);
+        if (live) live.abort();
+        else gaveUp.add(callId);
+        // Only a call still on its way here can be missing: a few names are enough.
+        if (gaveUp.size > 50) gaveUp.delete(gaveUp.values().next().value!);
+        return {};
+      }
+      if (method === 'orchestration.turn') {
+        const { callId, ...ask } = params as unknown as PieceModelAsk & { callId: string };
+        const stop = new AbortController();
+        if (gaveUp.delete(callId)) stop.abort();
+        pieceCalls.set(callId, stop);
+        try {
+          return await pieceTurn(ask, stop.signal);
+        } finally {
+          pieceCalls.delete(callId);
+        }
+      }
       if (method === 'casper.verdict') {
         // No verdict is a valid answer: the gate then asks the owner. The reason says why, for the approval card.
         if (configError) return { verdict: null, error: configError };
@@ -519,7 +580,7 @@ process.on('message', (value: unknown) => {
     const who: Omit<ThinkingStart, 'model'> | undefined =
       method === 'misato.step'
         ? { pilot: personas.names.misato, role: 'planner', ...sortieId }
-        : method === 'consultant.advise'
+        : method === 'consultant.advise' || method === 'orchestration.turn'
           ? { pilot: typeof pilot?.name === 'string' ? pilot.name : 'Generic pilot', role: 'consultant', ...sortieId }
           : method === 'casper.verdict'
             ? { pilot: 'Casper', role: 'casper', ...sortieId }
