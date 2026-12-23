@@ -589,10 +589,12 @@ function copyIndex(from: string, to: string): void {
 }
 
 /**
- * The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory, and
- * copies of one object, so it does not fill the disk.
+ * The most NERV reads of a job's HEAD (a commit ID), packed-refs (some 15,000 refs in a single-job folder that starts
+ * with none) and index (some 500,000 files), so none fills its memory, and copies of one object, so it does not fill
+ * the disk.
  */
 const MAX_HEAD_BYTES = 1024;
+const MAX_PACKED_REFS_BYTES = 1024 * 1024;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 const MAX_OBJECT_BYTES = 1024 * 1024 * 1024;
 
@@ -669,6 +671,22 @@ function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mt
   } finally {
     closeSync(fd);
   }
+}
+
+/** B-493-T11: the commit ID `packed-refs` records for `ref`, or `''` when the file or the ref is not there. */
+function packedRef(gitDir: string, ref: string): string {
+  const file = join(gitDir, 'packed-refs');
+  if (!lstatSync(file, { throwIfNoEntry: false })) return '';
+  let found = '';
+  for (const line of readJobFile(file, MAX_PACKED_REFS_BYTES).data.toString('utf8').split('\n')) {
+    if (!line || line.startsWith('#') || line.startsWith('^')) continue;
+    const space = line.indexOf(' ');
+    if (space > 0 && line.slice(space + 1) === ref) {
+      if (found) return 'invalid';
+      found = line.slice(0, space);
+    }
+  }
+  return found;
 }
 
 /**
@@ -758,6 +776,13 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   await own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
   await own('update-ref', '--no-deref', 'HEAD', start);
   await own('read-tree', start);
+  const packDir = join(gitDir, 'objects', 'pack');
+  const startPacks = new Map(
+    (existsSync(packDir) ? readdirSync(packDir) : []).map((name) => {
+      const { ino, size } = lstatSync(join(packDir, name));
+      return [name, { ino, size }];
+    }),
+  );
   pointGitFile(worktree, gitDir);
   let given = false;
   const giveBack = () => {
@@ -781,9 +806,34 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       };
       plain(gitDir);
       let head = id(join(gitDir, 'HEAD'));
-      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
-      if (ref && !ref.split('/').includes('..')) head = id(join(gitDir, ref));
+      const match = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
+      const ref = match && !match.split('/').some((s) => !s || s === '.' || s === '..') ? match : undefined;
+      if (ref) {
+        const loose = join(gitDir, ref);
+        head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
+      }
+      if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+        throw new Error(
+          ref && !head
+            ? `The job's HEAD names ${ref}, which is in neither refs/heads nor packed-refs; its commits were not taken.`
+            : `The job's ${ref ?? 'HEAD'} does not hold a commit ID; its commits were not taken.`,
+        );
       const objects = join(gitDir, 'objects');
+      const packs = lstatSync(packDir, { throwIfNoEntry: false });
+      if (packs && !packs.isDirectory())
+        throw new Error(`${packDir} is not a folder; NERV takes nothing from the job's Git folder.`);
+      // Not mtime: git updates an existing pack's time whenever a job writes an object the pack already holds.
+      const newPacks = (packs ? readdirSync(packDir) : []).filter((name) => {
+        const was = startPacks.get(name);
+        const now = lstatSync(join(packDir, name));
+        return !was || !now.isFile() || now.ino !== was.ino || now.size !== was.size;
+      });
+      if (newPacks.length) {
+        const shown = newPacks.find((n) => n.endsWith('.pack')) ?? newPacks[0]!;
+        throw new Error(
+          `The job's commits were not taken because they are in a pack (${join(packDir, shown)}); the files stay in the worktree.`,
+        );
+      }
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
         mkdirSync(join(run, 'objects', dir), { recursive: true });
@@ -797,7 +847,7 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
             copyJobFile(join(objects, dir, name), to);
         }
       }
-      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
+      if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
       if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run);
     } catch (e) {
       failed = e;

@@ -638,25 +638,26 @@
     {
       "id": "browser-workshop-r",
       "files": [
-        "test/job-changes.browser.mjs"
+        "test/job-changes.browser.mjs",
+        "test/double-press-full.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-s",
       "files": [
         "test/job-changes-explain.browser.mjs",
-        "test/compare-window.browser.mjs"
+        "test/double-press-old.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 4
+      "minimumTests": 3
     },
     {
       "id": "browser-workshop-t",
@@ -674,13 +675,14 @@
     {
       "id": "browser-workshop-u",
       "files": [
-        "test/jobs-list.browser.mjs"
+        "test/jobs-list.browser.mjs",
+        "test/compare-window.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 4
     },
     {
       "id": "script-plans",

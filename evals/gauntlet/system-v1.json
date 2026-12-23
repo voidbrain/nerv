@@ -886,6 +886,8 @@
         "shared/",
         "web/",
         "test/job-changes.browser.mjs",
+        "test/double-press-full.browser.mjs",
+        "test/fixtures/double-press.mjs",
         "test/fixtures/job-changes.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -913,7 +915,8 @@
         "shared/",
         "web/",
         "test/job-changes-explain.browser.mjs",
-        "test/compare-window.browser.mjs",
+        "test/double-press-old.browser.mjs",
+        "test/fixtures/double-press.mjs",
         "test/fixtures/job-changes.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -968,6 +971,7 @@
         "shared/",
         "web/",
         "test/jobs-list.browser.mjs",
+        "test/compare-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
