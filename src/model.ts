@@ -143,6 +143,8 @@ export interface Ask {
    * the model decodes only JSON of that shape; other routes ignore it, and the reply is still parsed strictly.
    */
   schema?: { name: string; schema: Record<string, unknown> };
+  /** F-216-T13: false asks a local model to answer without thinking first, which takes it several times as long. */
+  think?: false;
 }
 export interface Reply {
   text: string;
@@ -159,6 +161,8 @@ export const WORKER_MAX_INFER_SYSTEM_BYTES = 24576;
 export const WORKER_MAX_INFER_REPLY_BYTES = MAX_REPLY_BYTES;
 /** Coordinator wait for a brain model call; the route itself gives up 5 s earlier so the brain can answer. */
 export const MODEL_TIMEOUT_MS = 120000;
+/** F-216-T13: the same for a caller that can stop: its question may wait for its turn behind others. */
+export const MODEL_TURN_MS = 15 * 60_000;
 const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const BASE_ID = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 const ENDPOINT_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/i;
@@ -1077,6 +1081,7 @@ export function selectRoute(ask: Ask, models: Models, hasKey: boolean): RouteNam
 }
 export interface RouteOptions {
   timeoutMs: number;
+  /** The caller gives the call up. */
   signal?: AbortSignal;
   fetch?: typeof fetch;
   cloudBaseUrl?: string;
@@ -1114,7 +1119,11 @@ export async function complete(
       // F-154-T05: a parameterized local role calls Ollama's own /api/chat (think and options); without parameters
       // the OpenAI-compatible endpoint keeps the engine defaults.
       if (Object.keys(localParamsOf(local)).length)
-        return await completeOllamaNative(ask, local, { ...observed, route: 'local', routeLabel: 'Local route (S²)' });
+        return await completeOllamaNative(ask, ask.think === false ? { ...local, think: false } : local, {
+          ...observed,
+          route: 'local',
+          routeLabel: 'Local route (S²)',
+        });
       return await completeOpenAICompatible(ask, local, {
         ...observed,
         route: 'local',

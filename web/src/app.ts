@@ -53,6 +53,13 @@ export const routes: Routes = [
     data: { coding: true },
     title: 'NERV · Coding',
   },
+  {
+    // F-216-T10: one coding job on a page of its own, in the same shell.
+    path: 'coding/jobs/:job',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { coding: true },
+    title: 'NERV · Coding',
+  },
   { path: '**', redirectTo: '' },
 ];
 
