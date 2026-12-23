@@ -127,6 +127,15 @@ export function trainJobs(
 
 /** The longest test name kept: with its check's name it fits the two lines of the River's tip. */
 const TEST_NAME = 60;
+/** How much of a log line is read: the patterns below take seconds on a line made of 100,000 spaces. */
+const LOG_LINE = 1000;
+
+/** A long line's start, up to a space, and to a quote still open (a quoted secret may have spaces): no piece of a secret. */
+function lineStart(line: string): string {
+  if (line.length <= LOG_LINE) return line;
+  const start = line.slice(0, line.slice(0, LOG_LINE).search(/\s\S*$/) + 1);
+  return start.split('"').length % 2 ? start : start.slice(0, start.lastIndexOf('"'));
+}
 
 /**
  * F-238-T12: the first failed test a job's log names (`gh run view --job N --log-failed`: job, step, time, line), as one
@@ -134,7 +143,10 @@ const TEST_NAME = 60;
  * TAP report's "not ok 3 - name". Null when it names none.
  */
 export function failedTest(log: string): string | null {
-  const lines = log.split('\n').map((l) => l.replace(/^[^\t]*\t[^\t]*\t\S+ /, '').replace(/\u001b\[[\d;]*m/g, ''));
+  const lines = log
+    .split('\n')
+    .map((l) => l.replace(/^[^\t]*\t[^\t]*\t\S+ /, '').replace(/\u001b\[[\d;]*m/g, ''))
+    .map(lineStart);
   const from = lines.findIndex((l) => /^✖ failing tests:/.test(l)) + 1;
   for (const line of lines.slice(from)) {
     const name = from
@@ -142,12 +154,15 @@ export function failedTest(log: string): string | null {
       : (/^\s*✖ (.+) \([^()]+:\d+\)\s*$/.exec(line)?.[1] ??
         /^\s*not ok \d+ - (?!.* # (?:TODO|SKIP)\b)(.+?)\s*$/i.exec(line)?.[1]);
     if (!name) continue;
-    const said = redactOutput(name.slice(0, 4000))
-      .replace(/\p{Cf}/gu, '')
-      .replace(/</g, '‹')
-      .replace(/>/g, '›')
-      .replace(/[\p{Cc}\s]+/gu, ' ')
-      .trim();
+    // Twice: a hidden character inside a secret keeps the first from seeing it.
+    const said = redactOutput(
+      redactOutput(name)
+        .replace(/\p{Cf}/gu, '')
+        .replace(/</g, '‹')
+        .replace(/>/g, '›')
+        .replace(/[\p{Cc}\s]+/gu, ' ')
+        .trim(),
+    );
     return said.length > TEST_NAME ? `${said.slice(0, TEST_NAME - 1).trimEnd()}…` : said || null;
   }
   return null;
