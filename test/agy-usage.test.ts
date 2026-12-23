@@ -135,8 +135,26 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
     );
   const says = (text: string) => fake(`process.stdout.write(${JSON.stringify(text)});`);
   const calls = () => readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n');
+  // The fake agy is a script, so its node may run too. Where there is no sandbox-exec (CI's Linux) a stand-in drops the
+  // profile; what the profile refuses is proven on macOS below.
+  const confined = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec');
+  const place = (sandbox = confined) => {
+    if (sandbox) return { mayRun: [process.execPath] };
+    const sandboxExec = join(dir, 'sandbox-exec');
+    writeFileSync(sandboxExec, '#!/bin/sh\nshift 2\nexec "$@"\n', { mode: 0o755 });
+    return { mayRun: [process.execPath], sandboxExec };
+  };
   // Found in a tool folder and not on PATH, as under the service manager's bare PATH.
-  const ask = (timeoutMs = 20_000) => askAgy({ env: { PATH: '/usr/bin:/bin' }, toolDirs: [bin], timeoutMs });
+  const ask = (timeoutMs = 20_000, signal?: AbortSignal) =>
+    askAgy({ env: { PATH: '/usr/bin:/bin' }, toolDirs: [bin], timeoutMs, ...place(), ...(signal ? { signal } : {}) });
+  const gone = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  };
 
   it('runs only `agy usage --json`, found in the tool folders the coding agents are found in, with stdin closed', async () => {
     fake(`fs.readFileSync(0); process.stdout.write(${JSON.stringify(reply(GEMINI))});`);
@@ -146,9 +164,11 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
     assert.deepEqual(calls(), ['usage --json']);
   });
 
-  it('gives agy no secret of NERV', async () => {
-    fake(`process.stdout.write(process.env.NERV_INVENTED ? 'leak' : ${JSON.stringify(reply(GEMINI))});`);
-    const usage = await askAgy({ env: { PATH: '/usr/bin:/bin', NERV_INVENTED: 'x' }, toolDirs: [bin] });
+  it('gives agy no secret of NERV, and keeps its updater off', async () => {
+    fake(
+      `const e = process.env; process.stdout.write(e.NERV_INVENTED || e.AGY_CLI_DISABLE_AUTO_UPDATE !== 'true' ? 'no' : ${JSON.stringify(reply(GEMINI))});`,
+    );
+    const usage = await askAgy({ env: { PATH: '/usr/bin:/bin', NERV_INVENTED: 'x' }, toolDirs: [bin], ...place() });
     assert.equal(usage.state, 'ok');
   });
 
@@ -170,6 +190,77 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
     assert.equal((await ask()).state, 'signed-out');
   });
 
+  // The owner, 2026-12-23: another run of a signed-out agy opened the browser and asked for a code.
+  for (const [where, words] of [
+    ['stdout', 'Authentication required. Invented words.'],
+    ['stderr', 'Open https://accounts.example.com/o/oauth2/auth?invented=1 and paste the authorization code'],
+  ] as const)
+    it(`a sign-in asked for on ${where} ends agy and what it started at once, as signed-out`, async () => {
+      fake(
+        `const { spawn } = require('node:child_process');
+const helper = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+fs.writeFileSync(${JSON.stringify(join(dir, 'pids'))}, process.pid + ' ' + helper.pid);
+process.${where}.write(${JSON.stringify(words)});
+setInterval(() => {}, 1000);`,
+      );
+      const from = Date.now();
+      assert.deepEqual(await ask(), { state: 'signed-out', snapshots: [] });
+      assert.ok(Date.now() - from < 10_000, 'not at the time limit');
+      const pids = readFileSync(join(dir, 'pids'), 'utf8').split(' ').map(Number);
+      await until(() => pids.every(gone));
+    });
+
+  it('the stop of the service ends an agy still running', async () => {
+    fake(`fs.writeFileSync(${JSON.stringify(join(dir, 'pid'))}, String(process.pid)); setInterval(() => {}, 1000);`);
+    const stop = startAgyUsage(dir, { ask: (signal) => ask(20_000, signal) });
+    await until(() => existsSync(join(dir, 'pid')) && readFileSync(join(dir, 'pid'), 'utf8') !== '');
+    stop();
+    await until(() => gone(Number(readFileSync(join(dir, 'pid'), 'utf8'))));
+    assert.equal(readAgyUsage(dir), null);
+  });
+
+  it('without the sandbox agy is never started', async () => {
+    says(reply(GEMINI));
+    const usage = await askAgy({ env: { PATH: '/usr/bin:/bin' }, toolDirs: [bin], sandboxExec: join(dir, 'none') });
+    assert.deepEqual(usage, { state: 'failed', snapshots: [] });
+    assert.ok(!existsSync(join(dir, 'calls')));
+  });
+
+  // The targets are invented: with no profile, macOS would only say that no application opens them.
+  const TARGET = 'nerv-invented-scheme://nothing';
+  const opens = (command: string, args: string[]) =>
+    fake(
+      `const r = require('node:child_process').spawnSync(${JSON.stringify(command)}, ${JSON.stringify(args)}, { encoding: 'utf8' });
+fs.writeFileSync(${JSON.stringify(join(dir, 'opened'))}, JSON.stringify({ code: r.error?.code ?? null, status: r.status, err: r.stderr ?? '' }));
+process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
+    );
+  const opened = () =>
+    JSON.parse(readFileSync(join(dir, 'opened'), 'utf8')) as { code: string | null; status: number | null; err: string };
+
+  it('agy cannot start open, a shell or AppleScript, so no browser opens', { skip: !confined }, async () => {
+    for (const [command, args] of [
+      ['/usr/bin/open', [TARGET]],
+      ['/bin/sh', ['-c', `open ${TARGET}`]],
+      ['/usr/bin/osascript', ['-e', `open location "${TARGET}"`]],
+    ] as [string, string[]][]) {
+      opens(command, args);
+      assert.equal((await ask()).state, 'ok');
+      assert.equal(opened().code, 'EPERM', command);
+    }
+  });
+
+  it('LaunchServices refuses too, were open to start all the same', { skip: !confined }, async () => {
+    opens('/usr/bin/open', [TARGET]);
+    const env = { PATH: '/usr/bin:/bin' };
+    await askAgy({ env, toolDirs: [bin], ...place(false) });
+    const free = opened();
+    await askAgy({ env, toolDirs: [bin], mayRun: [process.execPath, '/usr/bin/open'] });
+    const held = opened();
+    assert.equal(held.code, null, 'open started');
+    assert.notEqual(held.status, 0);
+    assert.notEqual(held.err, free.err, 'refused by the profile, not for want of an application');
+  });
+
   const until = async (ok: () => boolean) => {
     for (let i = 0; i < 400 && !ok(); i++) await sleep(25);
     assert.ok(ok());
@@ -177,7 +268,7 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
 
   it('keeps the reading for the pages and the queues, without any other word agy said', async () => {
     says(reply(GEMINI));
-    const stop = startAgyUsage(dir, { ask: () => ask() });
+    const stop = startAgyUsage(dir, { ask: (signal) => ask(20_000, signal) });
     await until(() => readAgyUsage(dir) !== null);
     stop();
     assert.equal(readAgyUsage(dir)!.snapshots[0]!.buckets[0]!.usedPercent, 10);
@@ -198,6 +289,7 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
     let n = 0;
     const stop = startAgyUsage(dir, {
       everyMs: 5,
+      signedOutMs: 5,
       ask: async () => {
         if (n) seen.push(readAgyUsage(dir));
         most = Math.max(most, ++now);
@@ -215,6 +307,25 @@ describe('askAgy and startAgyUsage', { skip: process.platform === 'win32' }, () 
       { state: 'signed-out', snapshots: [] },
       { state: 'failed', snapshots: [] },
     ]);
+  });
+
+  it('signed out, it asks again only after a long pause, also when the service starts again', async () => {
+    let asked = 0;
+    const options = {
+      everyMs: 5,
+      signedOutMs: 60_000,
+      ask: async (): Promise<AgyUsage> => {
+        asked++;
+        return { state: 'signed-out', snapshots: [] };
+      },
+    };
+    for (let i = 0; i < 2; i++) {
+      const stop = startAgyUsage(dir, options);
+      await until(() => readAgyUsage(dir) !== null);
+      await sleep(100);
+      stop();
+    }
+    assert.equal(asked, 1);
   });
 
   it('a file that is no reading is none', () => {
