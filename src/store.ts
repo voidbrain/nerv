@@ -2077,22 +2077,26 @@ export class Store {
         throw new RpcFault(SETTING_CHANGED, 'The queues changed since this page read them: nothing was saved.');
       const settings = store.save({ ...before, queues, runs });
       const config = this.home ? readConfig(this.home) : undefined;
+      const credit = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
       const grants = this.queues().grants;
       const set: QueueSetAction[] = [];
-      for (const queue of [...new Set([...changedQueues(before, settings, now), ...save])].sort((a, b) => a - b)) {
-        if (queue < 1 || queue > queues) continue;
-        const t = queueTerms(
-          settings,
-          queue,
-          now,
-          config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
-          config?.models?.local?.model,
-        );
-        // B-447-T06: an unsandboxed queue asks with its own cards.
-        if (t.runner === 'opencode-local' || (t.until !== null && t.until <= now.toISOString())) continue;
+      const touched = new Set([...changedQueues(before, settings, now), ...save]);
+      const terms = (of: Partial<ForecastSettings>, queue: number) =>
+        queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
+      for (let queue = 1; queue <= 8; queue++) {
+        if (queue <= queues && !touched.has(queue)) continue;
+        const t = terms(settings, queue);
+        // An earlier Save's permission never outlives this one: off, past its end, or (B-447-T06) on an unsandboxed
+        // agent, which asks with its own cards.
+        if (queue > queues || t.runner === 'opencode-local' || (t.until !== null && t.until <= now.toISOString())) {
+          grants.endStanding(queue, 'the owner saved the queue again', now);
+          continue;
+        }
+        const cap = terms(before, queue).capUsd;
         const live = grants.standing(queue);
         if (
           grants.standingLive(live, now) &&
+          t.capUsd === cap &&
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
@@ -2103,8 +2107,10 @@ export class Store {
           ...(t.until ? { until: t.until } : {}),
           ...(t.steps ? { steps: t.steps } : {}),
           base: this.baseId(),
-          jobUsd: claudeJobLimitUsd(config?.apiCredit),
-          dayUsd: (config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS).dayUsd,
+          ...(t.runner === 'claude-sdk'
+            ? { jobUsd: credit.jobUsd, dayUsd: credit.dayUsd }
+            : { jobUsd: t.runner === 'claude' ? claudeJobLimitUsd(config?.apiCredit) : null, dayUsd: null }),
+          ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
         };
         this.approveQueue(action, by);
         set.push(action);

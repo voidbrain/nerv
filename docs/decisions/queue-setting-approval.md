@@ -41,6 +41,12 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 
 - The admin token (the CLI, `/api/…` with the token) does not approve a queue; only a page or phone session does. A
   program that has the token can still open such a session, so this is a hurdle, not a wall.
+- The permission outlives Pause and Stop, so Resume, and every change of a night queue, also take a page or phone
+  session; the admin token still pauses, stops and freezes the next batch, which gives nothing a permission does not.
+- A Save ends the queue's earlier permission in the same transaction when it turns the queue off, sets an end that has
+  passed or an agent with cards of its own.
+- The Ledger keeps the dollar limits that apply to that agent, and a cap of the queue's own that is set or taken away. The
+  message and the Run panel show the API credit's limits in force, so a missing setting is seen.
 - Each new or changed permission sends one plain message that names the queue, agent and model, so a change the owner
   did not make is seen.
 - Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an

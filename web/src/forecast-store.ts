@@ -92,6 +92,8 @@ export class ForecastStore {
   readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
+  /** F-268-T03: the API credit's limits the service holds jobs to; null until read. */
+  readonly credit = signal<{ jobUsd: number; dayUsd: number } | null>(null);
 
   /** F-259-T03: the models each runner's provider lists, as the service answered; none: the names in the code. */
   private readonly modelLists = signal<ModelLists>({});
@@ -282,10 +284,12 @@ export class ForecastStore {
       })) as {
         controls: QueueControlState[];
         spend?: { queue: number; usd: number }[];
+        credit?: { jobUsd: number; dayUsd: number } | null;
       };
       if (before !== this.controlChanges) return;
       this.controls.set(v.controls);
       this.spend.set(v.spend ?? []);
+      this.credit.set(v.credit ?? null);
       this.controlsRead.set(true);
       // A change said to have failed that the service holds after all.
       const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;

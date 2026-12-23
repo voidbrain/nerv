@@ -38,6 +38,7 @@ import {
 } from './queue-start.ts';
 import { nearWhen } from './dates.ts';
 import { queueTerms } from './queue-setting.ts';
+import { transaction } from './sqlite-transaction.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   QueueStore,
@@ -597,6 +598,9 @@ export class QueueSupervisor {
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
     for (const queue of [...queues].sort((a, b) => a - b)) {
+      // Read again for each queue: the owner may have saved it since the pass began.
+      const settings = this.deps.settings();
+      const count = settings.queues ?? 0;
       const st: QueueStatus = {
         queue,
         state: 'idle',
@@ -633,7 +637,7 @@ export class QueueSupervisor {
       // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
       if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count, graph);
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
-      if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
+      if (this.deps.coverBatch && !st.control) this.holdStanding(queue, now);
       const g = this.store.grants.get(queue, b.batch);
       st.grant = g?.state ?? null;
       if (st.control) {
@@ -642,8 +646,6 @@ export class QueueSupervisor {
         continue;
       }
       if (queue > count) {
-        // Review of #1888: a queue above the count runs on no grant; the PR of the job it started still opens.
-        if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : this.words.above;
         st.drains = true;
@@ -1295,18 +1297,33 @@ export class QueueSupervisor {
     return queueTerms(settings, queue, now, this.deps.queueRunner(), this.deps.localModel());
   }
 
-  /** F-185-T34: an approved queue grant ends once its end passes or the queue's runner or model changes. */
-  private holdStanding(queue: number, settings: { runs?: readonly QueueRun[]; queues?: number }, now: Date): void {
-    const s = this.store.grants.standing(queue);
-    if (s?.state !== 'approved') return;
-    if (s.until !== null && s.until <= now.toISOString())
-      return this.store.grants.endStanding(queue, this.words.grantEnd, now);
-    // Its steps started and the last one ended: it ends (that job's push was covered when it ended).
-    if (s.steps !== null && this.stepsDone(s) && !this.store.grants.running(queue))
-      return this.store.grants.endStanding(queue, this.words.stepsDone, now);
-    const c = this.queueTerms(queue, settings, now);
-    if (c.runner !== s.runner || c.model !== s.model)
-      this.store.grants.endStanding(queue, this.words.grantChanged, now);
+  /**
+   * F-185-T34: an approved queue grant ends once its end or the queue's passes, or the queue's runner or model changes.
+   * Review of #1888: a queue above the count runs on no grant; the PR of the job it started still opens. Judged on the
+   * settings read under the write lock: a Save in the nervous process never comes between them and the end.
+   */
+  private holdStanding(queue: number, now: Date): void {
+    const grants = this.store.grants;
+    if (grants.standing(queue)?.state !== 'approved') return;
+    transaction(this.deps.db, () => {
+      const s = grants.standing(queue);
+      if (s?.state !== 'approved') return;
+      const settings = this.deps.settings();
+      const past = (until: string | null) => until !== null && until <= now.toISOString();
+      const c = this.queueTerms(queue, settings, now);
+      const over =
+        queue > (settings.queues ?? 0)
+          ? this.words.aboveCount
+          : past(s.until) || past(c.until)
+            ? this.words.grantEnd
+            : // Its steps started and the last one ended (that job's push was covered when it ended).
+              s.steps !== null && this.stepsDone(s) && !grants.running(queue)
+              ? this.words.stepsDone
+              : c.runner !== s.runner || c.model !== s.model
+                ? this.words.grantChanged
+                : null;
+      if (over) grants.endStanding(queue, over, now);
+    });
   }
 
   /**
