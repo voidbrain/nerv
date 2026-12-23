@@ -138,7 +138,7 @@ function sanitize(data: unknown): Record<string, unknown> {
       min-width: 0;
     }
     .doctor-check.check-warn {
-      border-color: var(--accent);
+      border-color: var(--warn);
     }
     .doctor-check.check-error {
       border-color: var(--danger);
@@ -167,16 +167,16 @@ function sanitize(data: unknown): Record<string, unknown> {
       flex-shrink: 0;
     }
     .badge-ok {
-      background: var(--accent);
-      color: var(--brand-fg);
+      background: var(--ok);
+      color: var(--on-danger);
     }
     .badge-warn {
-      background: var(--border);
-      color: var(--text);
+      background: var(--warn);
+      color: var(--on-danger);
     }
     .badge-error {
       background: var(--danger);
-      color: var(--brand-fg);
+      color: var(--on-danger);
     }
     .severity-label {
       font-size: 11px;

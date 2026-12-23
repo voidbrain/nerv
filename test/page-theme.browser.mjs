@@ -90,10 +90,13 @@ test(
         // This base does not answer the up check, the other one does; some reads meet a full queue (server.ts answers so).
         let busy = true,
           scripts = true;
+        // A request whose page has gone takes no answer.
+        const reply = (/** @type {string} */ method, /** @type {object} */ params) =>
+          page(method, params).catch(() => undefined);
         on('Fetch.requestPaused', (/** @type {any} */ { requestId, request }) => {
           const url = new URL(request.url);
           const answer = (/** @type {number} */ code, /** @type {unknown} */ body) =>
-            page('Fetch.fulfillRequest', {
+            reply('Fetch.fulfillRequest', {
               requestId,
               responseCode: code,
               responseHeaders: [
@@ -107,8 +110,8 @@ test(
           if (/^\/api\/(doctor|modules|coding\/jobs)$/.test(url.pathname) && busy)
             return void answer(503, { error: 'The service is busy.', waiting: true });
           if (/^\/main.*\.js$/.test(url.pathname) && !scripts)
-            return void page('Fetch.failRequest', { requestId, errorReason: 'Failed' });
-          void page('Fetch.continueRequest', { requestId });
+            return void reply('Fetch.failRequest', { requestId, errorReason: 'Failed' });
+          void reply('Fetch.continueRequest', { requestId });
         });
         await page('Fetch.enable', { patterns: [{ urlPattern: OTHER + '/*' }, { urlPattern: origin + '/*' }] });
         await page('Network.setBypassServiceWorker', { bypass: true });
