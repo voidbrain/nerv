@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  CARD,
   flowRoutes,
   flowStages,
   flowVote,
@@ -209,16 +210,17 @@ test('F-130-T07: the votes in words, an extra seat apart, and the result', () =>
 });
 
 test('F-130-T07: on the map no route runs behind a third stage', () => {
-  const cards = flowStages(null, 0, 'en', true);
+  const cards = flowStages(null, 0, 'en', false);
   const at = (id: string) => cards.find((c) => c.id === id)!;
+  const { width, height } = CARD;
   for (const r of flowRoutes(null)) {
     const a = at(r.from),
       b = at(r.to);
     for (const c of cards.filter((c) => c !== a && c !== b))
       for (let t = 0; t <= 1; t += 0.01) {
-        const x = a.x + (b.x - a.x) * t + 112,
-          y = a.y + (b.y - a.y) * t + 52;
-        assert.ok(x < c.x || x > c.x + 224 || y < c.y || y > c.y + 104, `${r.from}>${r.to} runs behind ${c.id}`);
+        const x = a.x + (b.x - a.x) * t + width / 2,
+          y = a.y + (b.y - a.y) * t + height / 2;
+        assert.ok(x < c.x || x > c.x + width || y < c.y || y > c.y + height, `${r.from}>${r.to} runs behind ${c.id}`);
       }
   }
 });
@@ -228,7 +230,13 @@ test('F-130-T07: times in words', () => {
 });
 
 test('F-130-T07: a replay lights the way stage by stage, then shows the sortie as it is', () => {
-  const ballot = { effect: 'reversible', pattern: 'blue', executor: 'eva-01', outcome: 'approval', reason: 'Low sync.' };
+  const ballot = {
+    effect: 'reversible',
+    pattern: 'blue',
+    executor: 'eva-01',
+    outcome: 'approval',
+    reason: 'Low sync.',
+  };
   const f = flow({
     status: 'failed',
     detail: [action('done', 'grant'), action('rejected', 'approval', { ballot })],
@@ -241,7 +249,10 @@ test('F-130-T07: a replay lights the way stage by stage, then shows the sortie a
   // The vote stays hidden until its stage is passed.
   assert.equal(flowVote(frame(4), 'en', false).result, null);
   assert.equal(flowVote(frame(5), 'en', false).result!.outcome, 'approval');
-  assert.ok(flowStages(frame(3), T0, 'en', false).every((c) => c.time === ''), 'no times while it plays');
+  assert.ok(
+    flowStages(frame(3), T0, 'en', false).every((c) => c.time === ''),
+    'no times while it plays',
+  );
   // Eight stages passed: after the last one there is no frame, so the sortie itself shows.
   assert.equal(frame(7).states.debrief, 'on');
   assert.equal(replayFrame(f, 8), null);

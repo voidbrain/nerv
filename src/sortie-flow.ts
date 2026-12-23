@@ -62,6 +62,8 @@ const ROUTES: readonly (readonly [Stage, Stage, RouteKind?])[] = [
 /** What a sortie's events and actions say about its way through the stages. */
 export interface Flow {
   status: SortieRow['status'];
+  /** Its short name, as in Sorties: S-6E26. */
+  code: string;
   trust: string;
   phase: Stage;
   /** When the current stage began (ms). */
@@ -181,6 +183,7 @@ export function sortieFlow(detail: FlowDetail, events: readonly TraceEvent[], co
   if (declined({ states, forwarded, actions: detail.detail, passedApt: passed.apt })) states.plug = states.eva = 'skip';
   return {
     status,
+    code: sortie.id,
     trust: sortie.trust,
     phase,
     phaseStarted,
@@ -285,8 +288,8 @@ const WORDS = {
     titleEva: 'Sephirot · sortie flow',
     none: 'Every route is drawn. Pick a sortie to see the way it took.',
     reading: 'Reading the sortie…',
-    timeline: 'Timeline',
-    votes: 'The vote',
+    map: 'The stages',
+    votes: 'MAGI votes',
     stages: {
       detect: 'Ingress',
       intake: 'Intake',
@@ -307,10 +310,10 @@ const WORDS = {
       consult: 'Advise',
       plan: 'Misato plan',
       magi: 'MAGI',
-      sync: 'Sync',
+      sync: 'Sync ratio',
       apt: "Misato's apt",
       plug: 'Entry plug',
-      eva: 'EVA cages',
+      eva: 'EVA cage',
       debrief: 'Debrief',
     },
     states: { '': 'not reached', done: 'done', on: 'now', wait: 'waits for you', skip: 'skipped' },
@@ -322,7 +325,7 @@ const WORDS = {
     replyTo: (b: string) => `reply to ${b}`,
     advisedBy: (a: string) => `advised by ${a}`,
     noAdvice: 'no advice',
-    action: (n: number) => `action ${n}`,
+    action: (n: number) => `action ${n}/${n}`,
     noAction: 'no action',
     signed: 'field signed',
     toOwner: 'to the owner',
@@ -351,8 +354,8 @@ const WORDS = {
     titleEva: 'Sephirot · flusso della sortita',
     none: 'Tutte le vie sono disegnate. Scegli una sortita per vedere la strada che ha preso.',
     reading: 'Lettura della sortita…',
-    timeline: 'Cronologia',
-    votes: 'Il voto',
+    map: 'Le fasi',
+    votes: 'Voti dei MAGI',
     stages: {
       detect: 'Ingresso',
       intake: 'Accettazione',
@@ -373,10 +376,10 @@ const WORDS = {
       consult: 'Consiglio',
       plan: 'Piano di Misato',
       magi: 'MAGI',
-      sync: 'Sync',
+      sync: 'Sync ratio',
       apt: 'Casa di Misato',
       plug: 'Entry plug',
-      eva: 'Gabbie EVA',
+      eva: 'Gabbia EVA',
       debrief: 'Debrief',
     },
     states: { '': 'non raggiunta', done: 'fatta', on: 'adesso', wait: 'aspetta te', skip: 'saltata' },
@@ -388,7 +391,7 @@ const WORDS = {
     replyTo: (b: string) => `risposta a ${b}`,
     advisedBy: (a: string) => `consigliata da ${a}`,
     noAdvice: 'nessun consiglio',
-    action: (n: number) => `azione ${n}`,
+    action: (n: number) => `azione ${n}/${n}`,
     noAction: 'nessuna azione',
     signed: 'permesso firmato',
     toOwner: 'decidi tu',
@@ -414,41 +417,26 @@ const WORDS = {
   },
 } as const;
 
-/** Eva's name of each stage on the tree of life. */
-const SEPHIROT: Record<Stage, string> = {
-  detect: 'Keter',
-  intake: 'Binah',
-  route: 'Chokhmah',
-  consult: 'Gevurah',
-  plan: 'Chesed',
-  magi: 'Tiferet',
-  sync: 'Hod',
-  apt: 'Netzach',
-  plug: 'Yesod',
-  eva: 'Malkuth',
-  debrief: 'Da’at',
-};
-
-/** Where each stage stands on the map (px; a card is 224 × 104): no route runs behind a third card. */
+/** Where each stage stands on the plain theme's map (px, a card is CARD wide and high): no route runs behind a third. */
 const PLACE: Record<Stage, readonly [number, number]> = {
-  detect: [144, 16],
-  debrief: [408, 16],
-  eva: [672, 16],
-  intake: [16, 168],
-  plan: [408, 168],
-  apt: [672, 168],
-  plug: [936, 168],
-  route: [144, 320],
-  consult: [408, 320],
-  magi: [672, 320],
-  sync: [936, 320],
+  detect: [112, 8],
+  debrief: [320, 8],
+  eva: [528, 8],
+  intake: [8, 124],
+  plan: [320, 124],
+  apt: [528, 124],
+  plug: [736, 124],
+  route: [112, 240],
+  consult: [320, 240],
+  magi: [528, 240],
+  sync: [736, 240],
 };
+export const CARD = { width: 176, height: 80 } as const;
 
 export interface StageCard {
   id: Stage;
   n: number;
   name: string;
-  sephirah: string;
   state: StageState;
   stateText: string;
   tone: 'ok' | 'warn' | 'info' | 'neutral';
@@ -498,12 +486,17 @@ export function flowStages(f: Flow | null, now: number, language: DateLanguage, 
   };
   return STAGES.map((id, i) => {
     const state = f?.states[id] ?? '';
-    const ms = f?.replay ? undefined : state === 'on' ? now - f!.phaseStarted : state === 'done' ? f!.times[id] : undefined;
+    const ms = f?.replay
+      ? undefined
+      : state === 'on'
+        ? now - f!.phaseStarted
+        : state === 'done'
+          ? f!.times[id]
+          : undefined;
     return {
       id,
       n: i + 1,
       name: eva ? w.stagesEva[id] : w.stages[id],
-      sephirah: eva ? SEPHIROT[id] : '',
       state,
       stateText: f ? w.states[state] : '',
       // Misato's apartment passed means the owner decided: it takes the decision colour, like its routes.

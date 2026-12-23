@@ -13,11 +13,11 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { tokenStyle } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const axe = AXE_SOURCE;
 /** B-154: violations and colour contrast axe could not decide, both empty. */
-const AXE = axeRun('nerv-dashboard');
+const AXE = axeRun('nerv-dashboard', SEPHIROT_TEXT);
 const NO_FINDINGS = { violations: [], undecided: [] };
 const DARK_BG = tokenStyle({ theme: 'simple', mode: 'dark', accent: 'orange' })['--bg'];
 const LIGHT_BG = tokenStyle({ theme: 'simple', mode: 'light', accent: 'orange' })['--bg'];
