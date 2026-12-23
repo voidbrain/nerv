@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, resolve as resolvePath } from 'node:path';
 import { gitCommandEnv, toolDirs } from './coding-job.ts';
 import { scrubAgentEnv } from './coding-agents.ts';
 import {
@@ -163,7 +163,13 @@ export interface AskAgyOptions {
   runFile?: string;
 }
 
-/** Asks agy once: no shell, no terminal, none of NERV's secrets, and no way to open a browser. */
+/**
+ * The run notes itself, then becomes agy: a NERV killed at any moment leaves none that is not noted, and without its
+ * note agy does not start. The words are fixed; everything else is an argument.
+ */
+const NOTE_THEN_RUN = 'umask 077; printf "%s%s}" "$2" "$$" > "$1" || exit 1; shift 2; exec "$@"';
+
+/** Asks agy once: no terminal, none of NERV's secrets, and no way to open a browser. */
 export function askAgy(options: AskAgyOptions = {}): Promise<AgyUsage> {
   const base = options.env ?? process.env;
   const env = scrubAgentEnv(gitCommandEnv(base, options.toolDirs ?? toolDirs(base.HOME)));
@@ -172,18 +178,28 @@ export function askAgy(options: AskAgyOptions = {}): Promise<AgyUsage> {
   const sandboxExec = options.sandboxExec ?? '/usr/bin/sandbox-exec';
   if (!existsSync(sandboxExec)) return Promise.resolve(nothing('failed'));
   return new Promise((resolve) => {
-    const child = spawn(
+    const command = [
       sandboxExec,
-      ['-p', profile([agy, ...(options.mayRun ?? ['/usr/bin/security'])]), agy, 'usage', '--json'],
-      {
-        cwd: tmpdir(),
-        // Its updater would be another program, and one that outlives the asking.
-        env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
-        // A process group of its own, with no terminal: ended whole.
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+      '-p',
+      profile([agy, ...(options.mayRun ?? ['/usr/bin/security'])]),
+      agy,
+      'usage',
+      '--json',
+    ];
+    if (options.runFile) {
+      const run: Omit<AgyRun, 'pid'> = { agy, started: Date.now() };
+      // `{"agy":…,"started":…,"pid":`: the shell adds its own number, which agy keeps.
+      const note = `${JSON.stringify(run).slice(0, -1)},"pid":`;
+      command.unshift('/bin/sh', '-c', NOTE_THEN_RUN, 'sh', resolvePath(options.runFile), note);
+    }
+    const child = spawn(command[0]!, command.slice(1), {
+      cwd: tmpdir(),
+      // Its updater would be another program, and one that outlives the asking.
+      env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
+      // A process group of its own, with no terminal: ended whole.
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let size = 0;
     let code: number | null = null;
@@ -221,14 +237,6 @@ export function askAgy(options: AskAgyOptions = {}): Promise<AgyUsage> {
         else if (size > OUTPUT_BOUND) stop();
         tail = (tail + piece).slice(-SIGN_IN_OVERLAP);
       });
-    }
-    if (child.pid && options.runFile) {
-      const run: AgyRun = { pid: child.pid, agy, started: Date.now() };
-      try {
-        writeFileSync(options.runFile, JSON.stringify(run), { mode: 0o600 });
-      } catch {
-        stop(); // Never one that the next start could not end.
-      }
     }
   });
 }
