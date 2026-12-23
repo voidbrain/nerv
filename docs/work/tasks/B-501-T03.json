@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "B-501-T03",
+  "parent": "B-501",
+  "title": "The sweep and the lander keep a folder whose own log alone names a commit",
+  "goal": "Freeing landed folders never loses a commit",
+  "status": "implemented",
+  "acceptance": [
+    "Harness 14.14.0 in NERV (project-harness B-224): the sweep and the lander keep a landed worktree whose own HEAD log is the only place that names a commit, and say which commit. The failing tests are the Harness's, tools/test-worktree-sweep.mjs there",
+    "The lander writes each landing into the history of the steps it lands (project-harness F-155-T03); the reconciliation log names only the members that no step names. 🚦 Coordinator's running service is on 14.13.0 since 2026-12-22 19:01, read on 2026-12-23",
+    "2026-12-23, implemented: Harness 14.13.0 -> 14.14.0. Copied tools and pages byte for byte; docs/archive/README.md and tools/check-pr-record.mjs carry the template diff with every project line kept; tools/check-conventions.mjs stays held (F-245-T01). Open: the checkout ~/Projects/NERV/NERV, where NERV starts its own sweep, takes this release only after a fresh dry run"
+  ],
+  "dependsOn": [
+    "B-501-T01",
+    "F-262-T01"
+  ],
+  "resources": [
+    ".harness.json",
+    "docs/agents/maintenance-review.json",
+    "tools/worktree-sweep.mjs",
+    "tools/merge-when-green.mjs",
+    "tools/check-freshness.mjs",
+    "tools/check-pr-record.mjs",
+    "test/check-pr-record.test.mjs",
+    "tools/reconcile-draft.mjs",
+    "tools/check-backlog.mjs",
+    "tools/work-items.mjs",
+    "docs/agents/parallel-work.md",
+    "docs/agents/parallel-work-landing.md",
+    "docs/agents/session-start.md",
+    "docs/archive/README.md",
+    "docs/backlog/closure.md",
+    "docs/backlog/ledger-header.md",
+    "docs/backlog/records.md",
+    "docs/backlog/records-json.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed, from the 14.13.0 reconcile. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
