@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-193-T14",
+  "parent": "F-193",
+  "title": "A Prototype pilot reads what the approved plan names, without a card of its own",
+  "goal": "The owner's OK on a plan is enough for its pilots to read what the plan says they will read",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-22 in chat, to \"must a Prototype helper still ask first when it only needs to read something for a plan you approved?\": \"b\", the OK on the plan is enough for reading",
+    "First: the plan the owner approves names, for each piece, the sources it will read (calendar, mail, …) in plain words, English and Italian; the plan card of F-193-T05 shows them. A changed plan needs a new approval",
+    "Inside an approved, running plan a Prototype pilot's tool runs without a card only when the registry classes it as read-only, never by its name, and its source is named in that plan",
+    "It ends with the run (done, cancelled, blocked for good or expired). Every write, and everything outside the plan, still asks as today",
+    "What was read from outside stays marked as untrusted, for this piece and those that build on it, and starts no action by itself",
+    "The run's page lists what was read: tool, source and time",
+    "Each bound has a test committed failing first; security review in a fresh context before it lands"
+  ],
+  "dependsOn": [
+    "F-193-T13"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -35,6 +35,18 @@ export interface EventPayloads {
   'sortie.opened': { source: string; title: string; trust: Trust };
   'sortie.proactive': { trigger: string; slot: string; stage: string; maxActions: number };
   'context.intake': { source: string; trust: Trust };
+  /** F-193-T13: a plan's piece in its own sortie: what it was given, each handoff and verdict, each call refused before the gate. */
+  'piece.opened': {
+    runId: string;
+    chunkId: string;
+    plan: string;
+    goal: string;
+    itemKeys: string[];
+    pilot: string;
+    stage: string;
+  };
+  'piece.handoff': { from: 'coder' | 'reviewer'; verdict?: string; summary: string };
+  'piece.refused': { tool: string; reason: string };
   'ballot': Ballot;
   'grant.issued': { expires: string };
   'grant.used': Record<string, never>;
@@ -135,6 +147,9 @@ export type EventKind = keyof EventPayloads;
 export const EVENT_KINDS = [
   'sortie.proactive',
   'context.intake',
+  'piece.opened',
+  'piece.handoff',
+  'piece.refused',
   'sortie.opened',
   'ballot',
   'grant.issued',

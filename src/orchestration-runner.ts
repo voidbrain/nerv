@@ -32,6 +32,11 @@ export interface PieceTurn {
   domain: string;
   itemKeys: string[];
   model: string;
+  /** Review rounds already used by this piece, and the run's limit (F-193-T04). */
+  round: number;
+  maxReviewRounds: number;
+  /** The reviewer's last findings, when a restart or the owner's Resume runs the piece again (F-193-T13). */
+  findings?: string;
   /** Aborts on the wall-clock timeout and when the run is cancelled. */
   signal: AbortSignal;
   /** The coder's output of each approved dependency (already bounded). */
@@ -51,6 +56,8 @@ export interface OrchestrationRunnerOptions {
   /** The model every step of the run holds a lease on. */
   model: string;
   execute: PieceExecutor;
+  /** Called when a run stopped running or was cancelled (F-193-T13: the ended pieces' sorties are closed). */
+  settled?: (runId: string) => void;
   maxConcurrentChunks?: number;
   chunkWallTimeoutMs?: number;
 }
@@ -90,7 +97,10 @@ export class OrchestrationRunner {
   cancel(runId: string): void {
     const live = this.cancelling.get(runId);
     if (live) live.abort();
-    else this.o.store.setRunStatus(runId, 'cancelled');
+    else {
+      this.o.store.setRunStatus(runId, 'cancelled');
+      this.o.settled?.(runId);
+    }
   }
 
   /** Runs, or resumes after recovery or the owner's decision, until nothing more can start; returns the run's state. */
@@ -133,7 +143,9 @@ export class OrchestrationRunner {
     } finally {
       this.cancelling.delete(runId);
     }
-    return this.settle(runId, ctl.signal.aborted);
+    const status = this.settle(runId, ctl.signal.aborted);
+    this.o.settled?.(runId);
+    return status;
   }
 
   /** The run's own state once nothing is in flight. */
@@ -163,8 +175,15 @@ export class OrchestrationRunner {
       const out = store.handoffs(runId, d).findLast((h) => h.from === 'coder');
       return { chunkId: d, summary: out?.summary ?? '', artifactRefs: out?.artifactRefs ?? [] };
     });
+    const review = store.handoffs(runId, piece.id).findLast((h) => h.from === 'reviewer');
+    const inTime = () => {
+      if (stepSignal.signal.aborted) throw new Error(`${piece.id}: this attempt timed out and can no longer act.`);
+    };
     let partial: string | undefined;
+    const run = store.run(runId)!;
     const turn: Turn = {
+      round: run.chunks.find((c) => c.chunkId === piece.id)?.round ?? 0,
+      maxReviewRounds: run.limits.maxReviewRounds,
       runId,
       chunkId: piece.id,
       goal: piece.goal,
@@ -173,9 +192,17 @@ export class OrchestrationRunner {
       model: this.o.model,
       signal: AbortSignal.any([runSignal, stepSignal.signal]),
       upstream,
-      move: (to, options) => store.move(runId, piece.id, to, options),
-      mutationStarted: () => store.mutationStarted(runId, piece.id),
+      ...(review?.verdict === 'request_changes' ? { findings: review.summary } : {}),
+      move: (to, options) => {
+        inTime();
+        store.move(runId, piece.id, to, options);
+      },
+      mutationStarted: () => {
+        inTime();
+        store.mutationStarted(runId, piece.id);
+      },
       notePartial: (t) => {
+        inTime();
         partial = t;
       },
       stepSignal,

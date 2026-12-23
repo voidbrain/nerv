@@ -334,7 +334,9 @@ export function decisionText(result: {
   result?: unknown;
   error?: string;
   already?: boolean;
+  notRun?: true;
 }): string {
+  if (result.notRun && result.error) return result.error;
   if (result.already) {
     const word =
       result.decision === 'approve' ? 'approved' : result.decision === 'reject' ? 'rejected' : result.decision;

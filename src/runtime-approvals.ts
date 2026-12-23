@@ -750,14 +750,15 @@ export class RuntimeApprovals {
         decision: string;
         result?: unknown;
         error?: string;
+        notRun?: true;
       }[];
     } | null;
     if (!claim) return null;
     const steps = claim.steps.map((s) => s.step);
     for (const claimed of claim.decisions) {
-      const d: (typeof claim.decisions)[number] & { notRun?: true } =
+      const d: (typeof claim.decisions)[number] =
         claimed.decision === 'approve' && claimed.result === undefined && !claimed.error && !hasExecutor(claimed.tool)
-          ? { ...claimed, ...(await this.runApprovedMcp(sortieId, claimed)) }
+          ? { ...claimed, notRun: undefined, ...(await this.runApprovedMcp(sortieId, claimed)) }
           : claimed;
       const step: Step =
         d.decision === 'approve'
