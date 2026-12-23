@@ -259,6 +259,23 @@ export const OWNER_SOURCE = 'owner';
 export const STEP_NOTE = "\n\nThe owner's note on this step (";
 /** Sorties Misato plans hold several actions; the coordinator closes them when the loop ends. */
 export const MISATO_SOURCE = 'misato';
+/** How long the switch to WAL is tried again: as long as the connection's own busy timeout. */
+const WAL_WAIT_MS = 5_000;
+/** B-444-T12: SQLite answers "database is locked" (5) at once at the switch to WAL, without its busy timeout, when another
+ process writes the same new database; the switch is tried again until that process is done. */
+function switchToWal(db: DatabaseSync): boolean {
+  const end = performance.now() + WAL_WAIT_MS;
+  for (;;) {
+    try {
+      const row = db.prepare('PRAGMA journal_mode=WAL').get() as { journal_mode: string };
+      return row.journal_mode.toLowerCase() === 'wal';
+    } catch (e) {
+      if ((e as { errcode?: number }).errcode !== 5 || performance.now() >= end) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+}
+
 export class Store {
   readonly db: DatabaseSync;
   /** F-213-T02: the API-credit proxy, started by the first claude-sdk job. */
@@ -855,9 +872,7 @@ export class Store {
     // power loss can corrupt the file), so it is set only once the switch to WAL has taken; the switch itself is still
     // reported as part of "first reads". The connection's own setting returns once the Store is open.
     const durability = (this.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous;
-    const wal =
-      (this.db.prepare('PRAGMA journal_mode=WAL').get() as { journal_mode: string }).journal_mode.toLowerCase() ===
-      'wal';
+    const wal = switchToWal(this.db);
     const lowered = durability > 1 && wal;
     if (lowered) this.db.exec('PRAGMA synchronous=NORMAL');
     step('journal mode and core schema');
@@ -877,8 +892,11 @@ export class Store {
     );
     step('schema migrations');
     // Schema 3: events record the event schema version they were written under (F-024); earlier rows read as version 1.
-    if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
-      this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    // B-444-T12: the look and the ALTER are one write transaction, so a second process cannot add the column between them.
+    transaction(this.db, () => {
+      if (!(this.db.prepare('PRAGMA table_info(events)').all() as { name: string }[]).some((c) => c.name === 'v'))
+        this.db.exec('ALTER TABLE events ADD COLUMN v INTEGER NOT NULL DEFAULT 1');
+    });
     // Schema 4: Lilith's facts, their append-only history and the FTS5 index (F-022).
     this.db.exec(MEMORY_SCHEMA);
     this.db.exec(DOCUMENTS_SCHEMA);
@@ -948,12 +966,14 @@ export class Store {
     );
     // B-170, additive: the paired device that made a subscription (its next one replaces it, a revoke removes it), and
     // when the owner marked a delivered reminder done.
-    if (
-      !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
-        (c) => c.name === 'device_id',
+    transaction(this.db, () => {
+      if (
+        !(this.db.prepare('PRAGMA table_info(push_subscriptions)').all() as { name: string }[]).some(
+          (c) => c.name === 'device_id',
+        )
       )
-    )
-      this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+        this.db.exec('ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT');
+    });
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS reminder_done(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id), at TEXT NOT NULL)',
     );
