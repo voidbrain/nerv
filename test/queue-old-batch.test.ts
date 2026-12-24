@@ -11,7 +11,7 @@ import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { SETTING_CHANGED } from '../src/rpc.ts';
 import { startQueueStep, type StartStepParams } from '../src/queue-start.ts';
-import { jobsLeft, queueTerms } from '../src/queue-setting.ts';
+import { jobsLeft, queueTerms, type PressedSave } from '../src/queue-setting.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
 import { TakenUnread, type TakenSteps } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
@@ -106,7 +106,10 @@ function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partia
     cancelled,
     supervisor,
     /** The owner adds queue 5 with a limit of one job, and Saves. */
-    save: (steps = 1, drawn = [{ queue: 5, grant: queues.grants.standing(5)?.id ?? null }]) => {
+    save: (
+      steps = 1,
+      drawn: PressedSave[] = [{ queue: 5, grant: queues.grants.standing(5)?.id ?? null, agent: 'claude' }],
+    ) => {
       const { queues: n = 0, runs = [], ...rest } = store.forecastSettings().get();
       const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps } };
       store.saveQueueSetting(
@@ -509,7 +512,7 @@ describe('B-604 a press counts once, for the state its line showed', () => {
     h.supervisor
       .health(NOW)
       .filter((x) => queues.includes(x.queue))
-      .map((x) => ({ queue: x.queue, grant: x.standing ?? null }));
+      .map((x) => ({ queue: x.queue, grant: x.standing ?? null, agent: x.agent ?? null }));
   const grants = (h: Queue) => h.store.db.prepare('SELECT queue FROM queue_standing ORDER BY rowid').all().length;
   const finish = (h: Queue, step: number) => {
     h.queues.grants.endJob(`job-${h.starts.length}`, 'ended', 'done', NOW);
@@ -519,7 +522,7 @@ describe('B-604 a press counts once, for the state its line showed', () => {
     const h = queue();
     h.store.forecastSettings().save({ queues: 5, runs: [run(1), run(5)] });
     await h.supervisor.tick();
-    const press = (save: { queue: number; grant: string | null }[], by: 'page' | 'phone' = 'page') => {
+    const press = (save: PressedSave[], by: 'page' | 'phone' = 'page') => {
       const seen = h.store.forecastSettings().get();
       return h.store.saveQueueSetting({ queues: 5, runs: seen.runs!, seen, save }, by).approved;
     };
@@ -530,7 +533,7 @@ describe('B-604 a press counts once, for the state its line showed', () => {
   it('a second press after the first job started approves nothing, waiting or used up', async () => {
     const { h, press } = await setup();
     const first = drawn(h);
-    assert.deepEqual(first, [{ queue: 5, grant: null }]);
+    assert.deepEqual(first, [{ queue: 5, grant: null, agent: 'claude' }]);
     assert.equal(h.supervisor.health(NOW).find((x) => x.queue === 5)!.agent, 'claude', 'the agent a Save approves');
     assert.deepEqual(press(first), [5]);
     await h.supervisor.tick();
@@ -561,7 +564,7 @@ describe('B-604 a press counts once, for the state its line showed', () => {
 
   it('an old shared line renews no queue that used up its jobs since, and approves none of the others', async () => {
     const { h, press } = await setup();
-    const old = [{ queue: 1, grant: null }, ...drawn(h)];
+    const old = [{ queue: 1, grant: null, agent: 'claude' as const }, ...drawn(h)];
     press(drawn(h));
     await h.supervisor.tick();
     finish(h, 6);
@@ -576,7 +579,11 @@ describe('B-604 a press counts once, for the state its line showed', () => {
   it('a line drawn from a pass before the approval changed keeps the approval that pass read', async () => {
     const { h, press } = await setup();
     press(drawn(h));
-    assert.deepEqual(drawn(h), [{ queue: 5, grant: null }], 'no pass since: the line is old, and so is what it names');
+    assert.deepEqual(
+      drawn(h),
+      [{ queue: 5, grant: null, agent: 'claude' }],
+      'no pass since: the line is old, and so is what it names',
+    );
     assert.throws(() => press(drawn(h)), CHANGED);
   });
 });

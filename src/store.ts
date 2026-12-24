@@ -84,6 +84,7 @@ import {
 } from './queue-start.ts';
 import {
   changedQueues,
+  hasOwnRun,
   parseQueueSet,
   parseQueueSetting,
   queuesSetText,
@@ -2148,7 +2149,8 @@ export class Store {
    * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
    * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
    * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
-   * nothing, nor does a press on a queue approved since its line was drawn (B-604), so no press counts twice. One message names what is newly approved; it asks nothing.
+   * nothing, nor does a press on a queue approved, or given another agent, since its line was drawn (B-604). One message
+   * names what is newly approved; it asks nothing.
    */
   saveQueueSetting(
     input: QueueSetting,
@@ -2172,6 +2174,9 @@ export class Store {
       const touched = new Set([...changedQueues(before, settings, now), ...save.map((s) => s.queue)]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
+      // B-604-T02: config queueRunner may have changed since the line was drawn. The throw undoes the settings above.
+      if (save.some((s) => terms(settings, s.queue).runner !== s.agent))
+        throw new RpcFault(SETTING_CHANGED, "A queue's agent changed since this page showed it: nothing was saved.");
       const ended = 'the owner saved the queue again';
       // F-268-T04: a batch on a card of its own ends with it, and its card still waiting is declined.
       const endOwnBatch = (queue: number) => {
@@ -2201,6 +2206,13 @@ export class Store {
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
+        // B-604-T03: a queue that was added by the number alone, or lost its own agent, has the default one, which this
+        // Save did not name: it waits for its own Save, whose line does.
+        if (!save.some((s) => s.queue === queue) && !hasOwnRun(settings, queue, now)) {
+          grants.endStanding(queue, ended, now);
+          endOwnBatch(queue);
+          continue;
+        }
         const action: QueueSetAction = {
           queue,
           runner: t.runner,

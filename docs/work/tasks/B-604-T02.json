@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "B-604-T02",
+  "parent": "B-604",
+  "title": "A Save press names the agent its line was drawn with",
+  "goal": "NERV's default agent for queues can change between the Save line and the press: a press never approves an agent, or paid work, that its line did not show.",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first: a queue with no agent of its own, its line drawn with codex, config queueRunner then set to claude-sdk: the press saves nothing (409) and approves no paid work; the line read again names the paid work, and its press approves it (test/queue-owner-setting.test.ts, test/queue-save-line.test.ts)."
+  ],
+  "dependsOn": [
+    "B-604-T01"
+  ],
+  "resources": [
+    "src/queue-setting.ts",
+    "src/queue-save-line.ts",
+    "src/store.ts",
+    "test/queue-owner-setting.test.ts",
+    "test/queue-save-line.test.ts",
+    "test/queue-old-batch.test.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2630,
+      "train": 2639,
+      "commit": "e3d6d8dc73d5a7d05ef77367f5af978d0f2adbeb"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2630
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -64,6 +64,7 @@ import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
 import { parseGoOn } from './window-hold.ts';
+import { handleFilesRoute, type FileRoots } from './files.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
 import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
@@ -156,6 +157,8 @@ export function makeServer(
     onAttack?: (detail: string) => void;
     /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
     sshConfig?: string;
+    /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
+    files?: () => FileRoots;
     /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
     terminals?: Terminals;
     /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
@@ -516,16 +519,23 @@ export function makeServer(
     const ownSignIn = () => {
       if (root || !admin) return undefined;
       const device = devices.list().find((d) => d.id === devices.idOf(bearer));
+      // A device removed while its request was on the way is no dashboard.
+      if (!device && !sessions.has(bearer)) return undefined;
       return { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
     };
-    // F-174-T24: a phone sees the hosts only where it may open a terminal and could read the config there anyway.
-    const sshHostsFor = (who: ReturnType<typeof ownSignIn>) =>
-      who !== undefined && (who.deviceId === 'dashboard' || options.terminals?.off() === null);
+    const terminalsOn = () => options.terminals?.off() === null;
+    // F-174-T24: a phone sees the hosts only where it may open a terminal and could read them there anyway.
+    const seesHosts = (who: ReturnType<typeof ownSignIn>) =>
+      who !== undefined && (who.deviceId === 'dashboard' || terminalsOn());
     try {
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
-        await handleTerminalRoute(options.terminals, req, path, ownSignIn(), body, reply);
-      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !sshHostsFor(ownSignIn())) {
+        await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
+      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesHosts(ownSignIn())) {
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
+      } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
+        // F-174-T13: the same for every sign-in, as the terminals' own page is.
+        const may = () => ownSignIn() !== undefined && terminalsOn();
+        await handleFilesRoute(options.files(), req, path, may, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
