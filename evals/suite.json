@@ -380,6 +380,7 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/mobile-viewport.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
@@ -387,9 +388,10 @@
       ],
       "families": [
         "workshop-river",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 12
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-i",
@@ -423,11 +425,9 @@
         "test/workshop-move.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
-        "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs"
       ],
       "families": [
@@ -441,7 +441,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 20
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-k",
@@ -587,15 +587,16 @@
     {
       "id": "browser-workshop-x",
       "files": [
-        "test/workshop-river-batch-landing.browser.mjs",
+        "test/double-press-home.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs"
       ],
       "families": [
         "workshop-river",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-y",
@@ -617,6 +618,7 @@
     {
       "id": "browser-workshop-z",
       "files": [
+        "test/sortable-order.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
         "test/usage-rings.browser.mjs",
@@ -632,7 +634,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 18
+      "minimumTests": 19
     },
     {
       "id": "browser-workshop-q",
@@ -676,14 +678,15 @@
       "files": [
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
-        "test/double-press-home.browser.mjs"
+        "test/workshop-river-batch-landing.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "workshop-turn",
+        "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 5
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-u",

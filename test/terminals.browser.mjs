@@ -135,6 +135,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    /** @type {import('node:stream').Duplex[]} */
+    const connections = [];
+    server.on('upgrade', (_req, socket) => connections.push(socket));
     const words = WORDS[language];
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
@@ -203,6 +206,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           asked.some((m) => m.type === 'resize' && m.cols > 20),
           'the shell learns the size of the page',
         );
+
+        // B-607-T02: the connection drops; two clicks on Connect again in one instant connect once, and output shows once.
+        connections.splice(0).forEach((c) => c.destroy());
+        await until(`!!document.querySelector('[data-testid="tm-again"]')`, 10000);
+        await evaluate(
+          `{ const b = document.querySelector('[data-testid="tm-again"] button'); b.click(); b.click(); }`,
+        );
+        await until(`${screen}.includes('ready>')`, 30000);
+        await new Promise((done) => setTimeout(done, 500));
+        for (const { id } of (await terminals.list()).terminals)
+          say({ type: 'data', id, data: Buffer.from('\r\nback once\r\n') });
+        await until(`${screen}.includes('back once')`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[${screen}.split('back once').length - 1, !!document.querySelector('[data-testid="tm-again"]')]`,
+          ),
+          [1, false],
+        );
+        await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
 
         // A paste longer than one frame of the socket arrives whole.
         const typed = () => asked.reduce((n, m) => n + (m.type === 'input' ? m.data.length : 0), 0);

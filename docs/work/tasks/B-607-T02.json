@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "B-607-T02",
+  "parent": "B-607",
+  "title": "After a sign-in, an unanswered change or a lost terminal, a press counts again",
+  "goal": "The lock against double presses never holds back a press the owner means",
+  "status": "implemented",
+  "acceptance": [
+    "Failing first: two clicks on a terminal's Connect again in the same instant each ask for a one-time ticket of their own; the newest connects, so the terminal is live and shows its output once",
+    "Failing first: a new sign-in or a sign-out ends the lock, so the same change is sent again with the new sign-in",
+    "Failing first: a change that gets no answer holds the same press for 30 s; after that the press is sent again and a line above the page says that NERV did not answer the first time and that the change may have counted twice, until the owner presses for another change, goes to another page, or 10 s after its answer; a change the page sends by itself leaves it",
+    "Failing first: Enter held on a heading that folds (Settings, Timeline) opens or closes it once"
+  ],
+  "dependsOn": [
+    "B-607-T01"
+  ],
+  "resources": [
+    "web/src/session.ts",
+    "web/src/terminal-window.ts",
+    "web/src/held-key.ts",
+    "web/src/app.ts",
+    "web/src/service-waiting.ts",
+    "src/service-waiting.ts",
+    "test/session-refresh.test.ts",
+    "test/one-press.browser.mjs",
+    "test/terminals.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2635,
+      "train": 2640,
+      "commit": "954804ae5eb370432e400830c2b39ae2976ae72e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2635,
+      "note": "recorded"
+    }
+  ]
+}
