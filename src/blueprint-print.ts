@@ -153,10 +153,10 @@ const FRONT_BUMPER = /\b(?:bumper\s+anterior[ei]|front\s+bumpers?)\b/gu;
  * name another drone or an older part, or make it another object ("everything except the fin", "fin cover").
  */
 const NEW = new Set(['nuovo', 'nuova', 'nuovi', 'nuove', 'new', 'newest', 'latest']);
-const NEW_VERSION =
-  /(?<=\s)(?:(?:ultima|nuova)\s+versione|versione\s+nuova|(?:latest|newest|new)\s+version)(?=\s)/gu;
+const NEW_VERSION = /(?<=\s)(?:(?:ultima|nuova)\s+versione|versione\s+nuova|(?:latest|newest|new)\s+version)(?=\s)/gu;
 /** The owner's words for the fin (2026-12-24): only the part that holds the GPS has this bed. */
-const GPS_BED = /(?:^|\s)(?:con\s+il\s+letto\s+per\s+il\s+gps|with\s+the\s+(?:bed\s+for\s+the\s+gps|gps\s+bed))(?=\s|$)/gu;
+const GPS_BED =
+  /(?:^|\s)(?:con\s+il\s+letto\s+per\s+il\s+gps|with\s+the\s+(?:bed\s+for\s+the\s+gps|gps\s+bed))(?=\s|$)/gu;
 const ARM_GUARD = /\barm\s+guards?\b/gu;
 /** "entrambi", "tutti e due", "both": the left and the right part. */
 const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
