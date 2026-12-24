@@ -118,3 +118,52 @@ test('B-607: the same change pressed again while it is on its way is sent once; 
   for (const answer of answers.splice(0)) answer();
   await Promise.all(three);
 });
+
+/** A session whose changes stay without an answer; `sent` has the token each went out with. */
+async function unanswered() {
+  const sent: string[] = [];
+  const session = new Session(
+    deps(memoryStorage(), {
+      fetch: (_url, init) => {
+        sent.push((init?.headers as Record<string, string>)['Authorization']!);
+        return new Promise(() => {});
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  return { session, sent, press: () => void session.request('coding/stop', { method: 'POST', body: '{}' }) };
+}
+
+test('B-607-T02: a one-time ticket is asked for each time', async () => {
+  const { session, sent } = await unanswered();
+  const ticket = () => void session.request('terminals/a/ticket', { method: 'POST' }, true);
+  ticket();
+  ticket();
+  assert.equal(sent.length, 2);
+});
+
+test('B-607-T02: a new sign-in sends its own change, not the answer of the one before', async () => {
+  const { session, sent, press } = await unanswered();
+  press();
+  session.end();
+  await session.signIn('b'.repeat(32));
+  press();
+  assert.deepEqual(sent, ['Bearer ' + 'a'.repeat(32), 'Bearer ' + 'b'.repeat(32)]);
+  assert.equal(session.resent(), false, 'the new sign-in has no first press');
+});
+
+test('B-607-T02: a change without an answer holds the same press for 30 s; then it counts again, and the page is told', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const { session, sent, press } = await unanswered();
+  press();
+  t.mock.timers.tick(29_000);
+  press();
+  assert.deepEqual([sent.length, session.resent()], [1, false]);
+  t.mock.timers.tick(1_000);
+  press();
+  assert.deepEqual([sent.length, session.resent()], [2, true]);
+  press();
+  assert.deepEqual([sent.length, session.resent()], [2, true], 'the second one holds it as the first did');
+  session.leavePage();
+  assert.equal(session.resent(), false, 'another page does not say it');
+});
