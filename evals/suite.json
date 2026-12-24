@@ -353,6 +353,7 @@
         "test/doctor-run.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
+        "test/push-opened-app.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/home-language.browser.mjs",
         "test/home-page.browser.mjs",

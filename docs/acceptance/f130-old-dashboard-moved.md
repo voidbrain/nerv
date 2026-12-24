@@ -96,7 +96,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | `nerv launch` starts NERV and opens `/dashboard/` | Step: F-130-T13. `nerv open full` already opens the full page |
 | `nerv open dashboard` opens `/dashboard/` | Step: F-130-T13 |
 | Installed app: own icon, full screen, stays signed in after a pairing code, notifications, a tap opens it | There: the new app does the same, opening on `/` |
-| Installed app: an opened reminder is confirmed twice, by the worker and by the page, so it does not also go to Telegram | Step: F-130-T44. Today the new app confirms once, and iOS can lose that |
+| Installed app: an opened reminder is confirmed twice, by the worker and by the page, so it does not also go to Telegram | There; the owner's phone tries it in F-130-T46 |
 | Pairing QR and link: the page shows the code and how to install the app | Step: F-130-T45. Today the QR opens the old page, so what is installed from it is the old app |
 | Installed app: address and icon | Step: F-130-T13. The phone treats it as another app: install the new one, type a new pairing code and turn notifications on there; the steps are in F-130-T46 |
 
