@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-178-T22",
+  "parent": "F-178",
+  "title": "NERV's Bricks pin goes from a next build back to the npm release",
+  "goal": "NERV installs Bricks from npm again; no install depends on a GitHub release that can be deleted",
+  "status": "planned",
+  "acceptance": [
+    "When: as soon as the first Bricks release on npm after 0.41.0 is out that holds what NERV's pinned next build has. #2589 pins next-adc4a07; #2573 replaces that with a newer build. A next build is a GitHub release, which can be deleted, and check:bricks-pin allows one for 3 days only",
+    "package.json has the release range and package-lock.json resolves it from registry.npmjs.org, with its integrity; nothing else in the lock file moves",
+    "The terminals' windows need bricks 3fda61f (`show` on bx-window-layout); the River needs what the pin of #2573 has. Both are checked in the release before the pin moves",
+    "Typecheck, web build, the terminals and River browser tests, and CI pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "package.json",
+    "package-lock.json",
+    "docs/work/tasks/F-178-T22.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2608,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
