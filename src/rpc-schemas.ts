@@ -1213,6 +1213,8 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+      // B-497-T08: only for a print start, to find the slice it names.
+      args: { type: 'object', maxProperties: 50 },
     },
     additionalProperties: false,
   },

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-305-T04",
+  "parent": "B-305",
+  "title": "Triage the five CodeQL alerts opened in tests on 2026-12-23 (165 to 169)",
+  "goal": "Every open CodeQL alert on main is fixed or named with its reason for the owner's dismissal",
+  "status": "planned",
+  "acceptance": [
+    "Full audit 2026-12-24, finding 1: alerts 165, 167, 168 and 169 (test/terminal-guard.test.ts:243, 263, 328, 424) and 166 (test/agy-usage.test.ts:288), all js/shell-command-injection-from-environment, are open on main and named by no record",
+    "Each is traced through its SARIF code flow; its reason and the owner's dismissal command are in docs/verification.md beside those of B-305-T03, or the test is changed",
+    "A proposal for this rule under test/, as B-305-T02 did for js/bad-code-sanitization; the owner decides"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/verification.md",
+    ".github/workflows/codeql.yml"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2649,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ],
+  "relates": [
+    {
+      "step": "B-305-T03",
+      "kind": "distinct",
+      "why": "T03 covers the four alerts in src/ (146, 148, 150, 151); T04 covers the five opened in tests on 2026-12-23"
+    }
+  ]
+}

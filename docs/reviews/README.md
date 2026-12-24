@@ -26,14 +26,14 @@ The configured interval is 7 days. Due dates below are policy thresholds, not bo
 
 | Area | Latest actual review | Report | Due / earlier condition |
 |---|---|---|
-| code | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| logic | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| tests | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| documentation | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| harness | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| security | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| delivery | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
-| backlog | 2026-12-17 12:35 CET | [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-24 12:35 CET; changed risk/request earlier |
+| code | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| logic | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| tests | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| documentation | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| harness | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| security | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| delivery | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
+| backlog | 2026-12-24 12:54 CET | [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-31 12:54 CET; changed risk/request earlier |
 
 ## Audit and architecture reports
 
@@ -58,7 +58,8 @@ Every report is retained. Historical rows are evidence of that review, not separ
 | [2026-11-26-full.md](../audits/2026-11-26-full.md) | 2026-11-26 11:02 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `4a0df33` | Superseded by later full audits |
 | [2026-12-03-full.md](../audits/2026-12-03-full.md) | 2026-12-03 11:51 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `2575593` | Superseded by later full audits |
 | [2026-12-10-full.md](../audits/2026-12-10-full.md) | 2026-12-10 12:10 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `c29eb1d` | Superseded by later full audits |
-| [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-17 12:35 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `86e130a` | Current area threshold above; affected changes/request |
+| [2026-12-17-full.md](../audits/2026-12-17-full.md) | 2026-12-17 12:35 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `86e130a` | Superseded by later full audits |
+| [2026-12-24-full.md](../audits/2026-12-24-full.md) | 2026-12-24 12:54 CET | full: code, logic, tests, documentation, harness, security, delivery, backlog; `759724c` | Current area threshold above; affected changes/request |
 
 ## Acceptance evidence
 
