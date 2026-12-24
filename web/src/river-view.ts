@@ -1951,12 +1951,16 @@ export class RiverView {
       ),
   );
   /**
-   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A what-if
-   * draws a queue above the count only as one that runs again, so there a drain is left out.
+   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A queue above
+   * the number (B-612) is one, whatever its health says yet; a queue a what-if runs again is not.
    */
-  private readonly noEnd = computed(() =>
-    unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain' || this.extra() === 0)),
-  );
+  private readonly noEnd = computed(() => {
+    const count = this.lanes() + this.extra();
+    return new Set([
+      ...unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain')),
+      ...this.savedLanes().filter((queue) => queue > count),
+    ]);
+  });
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
     // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a

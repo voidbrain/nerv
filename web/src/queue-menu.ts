@@ -141,7 +141,7 @@ export class QueueMenu {
           ...model,
           ...(c.known
             ? [
-                ...(c.control ? [{ value: 'resume', label: t.rvResume }] : []),
+                ...(c.control ? [{ value: 'resume', label: c.above ? t.rvResumeAbove : t.rvResume }] : []),
                 ...(c.control || c.above ? [] : [{ value: 'pause', label: t.rvPause }]),
                 ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
               ]
