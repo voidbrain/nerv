@@ -394,9 +394,9 @@ for (const [language, words] of /** @type {const} */ ([
         queues.start(2, id(11), 'antigravity');
         queues.end(2);
         queues.setControl(2, 'stopped');
-        for (const step of [31, 32]) queues.done(3, id(step), 300);
+        for (const step of [31, 32]) queues.progress(3, id(step), { state: 'done', pr: 300 });
         queues.setControl(4, 'paused');
-        queues.done(5, id(51), 500);
+        queues.progress(5, id(51), { state: 'done', pr: 500 });
         queues.sweep(5, 'done', 'invented');
         const s = store.forecastSettings().get();
         store
