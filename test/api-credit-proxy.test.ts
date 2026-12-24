@@ -104,7 +104,9 @@ function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; 
   return events;
 }
 
-const post = (url: string, token: string | null, body: unknown = { model: 'claude-sonnet-5-5', messages: [] }) =>
+/** B-603: a request names its largest answer, as the API requires; without one it is priced at the model's own limit. */
+const ASK = { model: 'claude-sonnet-5-5', max_tokens: 500, messages: [] };
+const post = (url: string, token: string | null, body: unknown = ASK) =>
   fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { 'x-api-key': token } : {}) },
@@ -164,8 +166,10 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
   it("refuses a job's requests once its counted cost reaches its budget", async () => {
     const { api, proxy } = await setup();
     const grant = await proxy.grant(COST);
-    assert.equal((await post(`${grant.baseUrl}/v1/messages`, grant.token)).status, 200);
-    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    // B-603: small enough to fit; the stand-in then counts exactly the budget.
+    const small = { ...ASK, max_tokens: 100 };
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, grant.token, small)).status, 200);
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token, small);
     assert.equal(res.status, 400);
     assert.match(await res.text(), /API-credit cap/);
     assert.equal(api.seen.length, 1);
@@ -200,16 +204,16 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
         'content-type': 'application/json',
         'x-api-key': g.token,
         'anthropic-version': '2023-06-01',
-        'anthropic-beta': 'x-2026',
+        'anthropic-beta': 'effort-2025-11-24',
         cookie: 'session=1',
         'x-forwarded-for': '10.0.0.1',
       },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      body: JSON.stringify(ASK),
     });
     assert.equal(ok.status, 200);
     const h = api.seen[0]!.headers;
     assert.equal(h['anthropic-version'], '2023-06-01');
-    assert.equal(h['anthropic-beta'], 'x-2026');
+    assert.equal(h['anthropic-beta'], 'effort-2025-11-24');
     assert.equal(h.cookie, undefined);
     assert.equal(h['x-forwarded-for'], undefined);
   });
@@ -239,7 +243,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
     const res = await fetch(`${grant.baseUrl}/v1/messages`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
-      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      body: JSON.stringify(ASK),
       signal: ac.signal,
     });
     await res.body!.getReader().read();
