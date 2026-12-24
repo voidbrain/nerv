@@ -154,7 +154,7 @@ describe(
         runtime.startQueueSupervisor(300);
         const { code } = (await call('POST', '/api/session/codes', {})) as { code: string };
         const page = ((await call('POST', '/api/session/exchange', { code })) as { token: string }).token;
-        const setting = { queues: 1, runs: [], seen: {}, save: [{ queue: 1, grant: null }] };
+        const setting = { queues: 1, runs: [], seen: {}, save: [{ queue: 1, grant: null, agent: 'claude' }] };
         await assert.rejects(call('PUT', '/api/live-index/queue-setting', setting), /admin token/);
         await call('PUT', '/api/live-index/queue-setting', setting, page);
         // The batch's start card, made and approved by the queue grant in the nervous process: never pending.

@@ -3,12 +3,10 @@
  * only its name, size and date, so the base looks for it where NERV may look, and answers its path quoted for the shell.
  * A file's name is another person's text: one that could act at a prompt is refused, never cleaned.
  */
-import { fork } from 'node:child_process';
 import type { Dir } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { killChild } from './kill-child.ts';
+import { answerApart, askApart, NoAnswer, within } from './apart.ts';
 import type { TerminalFolder } from './terminals.ts';
 
 export interface DroppedFile {
@@ -21,8 +19,8 @@ export interface DropRoot {
   path: string;
   /** Only the files directly in it. */
   flat?: true;
-  /** Searched after the others. */
-  later?: true;
+  /** Searched after the others, those with a higher number last. */
+  later?: 1 | 2;
 }
 
 /** More than this is no choice for a person. */
@@ -30,8 +28,6 @@ const MAX_FOUND = 8;
 const MAX_ENTRIES = 100_000;
 const MAX_MS = 3000;
 const FOLDER_MS = 1000;
-/** How long the search's process may take to start, on a busy machine. */
-const START_MS = 3000;
 const CHILD_FLAG = '--nerv-drop-search';
 
 /** Control characters, line and paragraph separators, signs nobody sees or that reorder the line, and what is no text. */
@@ -54,7 +50,10 @@ export function quotePath(path: string, shell: string): string | undefined {
 const closed = (name: string): boolean => name.startsWith('.') || name === 'node_modules' || name === 'Library';
 const isClosed = (path: string): boolean => path.split(sep).some((part) => part !== '' && closed(part));
 
-/** The terminal's own folder, the listed repositories, Desktop and Downloads; of the home folder only the files in it. */
+/**
+ * The terminal's own folder, Desktop and Downloads, then the listed repositories, and last Documents, which can be
+ * large; of the home folder only the files in it.
+ */
 export function dropRoots(folders: readonly TerminalFolder[], own: { path: string }): DropRoot[] {
   const home = folders.find((f) => f.id === 'home')?.path;
   return [
@@ -62,7 +61,8 @@ export function dropRoots(folders: readonly TerminalFolder[], own: { path: strin
     ...(home ? ['Desktop', 'Downloads'].map((name) => ({ path: join(home, name) })) : []),
     ...folders
       .filter((f) => f.readOnly && !f.id.startsWith('install/'))
-      .map(({ path }) => ({ path, later: true as const })),
+      .map(({ path }) => ({ path, later: 1 as const })),
+    ...(home ? [{ path: join(home, 'Documents'), later: 2 as const }] : []),
   ];
 }
 
@@ -76,20 +76,10 @@ export interface DropSearch {
   silent: string[];
 }
 
-class NoAnswer extends Error {}
-/** Waits at most this long: macOS holds a read while it asks the owner, a sleeping network disk for minutes. */
-async function within<T>(ms: number, read: Promise<T>): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const gaveUp = new Promise<never>((_, fail) => {
-    timer = setTimeout(() => fail(new NoAnswer()), ms);
-  });
-  return Promise.race([read, gaveUp]).finally(() => clearTimeout(timer));
-}
-
 /**
  * Looks near each top first, follows no link and enters no closed folder. The folders are searched side by side, so one
  * that does not answer takes no time from the others; the repositories after the terminal's folder, Desktop and
- * Downloads. A read that is held holds a thread, so the service runs this in a process of its own (`searchDropped`).
+ * Downloads, and Documents last. A read that is held holds a thread, so the service runs this in a process of its own (`searchDropped`).
  */
 export async function findDropped(
   file: DroppedFile,
@@ -162,7 +152,7 @@ export async function findDropped(
   };
 
   if (!closed(name))
-    for (const group of [roots.filter((r) => !r.later), roots.filter((r) => r.later)]) {
+    for (const group of [undefined, 1, 2].map((when) => roots.filter((r) => r.later === when))) {
       const looked = Promise.all(group.map(look));
       await within(end - Date.now(), looked).catch(() => (partial = true));
       if (partial) break;
@@ -188,38 +178,22 @@ export function searchDropped(
   home: string,
   { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
 ): Promise<DropSearch & { home: string }> {
-  const search = () =>
-    new Promise<DropSearch & { home: string }>((done, fail) => {
-      const skip = [...held];
-      const child = fork(fileURLToPath(import.meta.url), [CHILD_FLAG], {
-        stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-        execArgv,
-        env: {
-          PATH: process.env.PATH,
-          HOME: process.env.HOME,
-          // Every folder may hold one for each second of the search, and home one more.
-          UV_THREADPOOL_SIZE: String(Math.min(1024, (roots.length + 1) * 4)),
-        },
-      });
-      const late = setTimeout(() => stop(new Error('The search did not answer.')), MAX_MS + START_MS);
-      const stop = (e: Error) => {
-        clearTimeout(late);
-        killChild(child, 'SIGKILL');
-        fail(e);
-      };
-      child.once('message', (message) => {
-        const result = message as DropSearch & { home: string };
-        const asked = result.silent.filter((path) => !skip.includes(path));
-        for (const path of asked) held.add(path);
-        const forget = () => asked.forEach((path) => held.delete(path));
-        child.once('exit', () => setTimeout(forget, againMs).unref());
-        done(result);
-        stop(new Error('Ended.'));
-      });
-      child.once('error', stop);
-      child.once('exit', () => stop(new Error('The search ended early.')));
-      child.send({ file, roots, home, skip }, () => {});
-    });
+  const search = async () => {
+    const skip = [...held];
+    const { answer, gone } = askApart<DropSearch & { home: string }>(
+      import.meta.url,
+      CHILD_FLAG,
+      { file, roots, home, skip },
+      // Every folder may hold a thread for each second of the search, and home one more.
+      { ms: MAX_MS, threads: (roots.length + 1) * 4, execArgv },
+    );
+    const result = await answer;
+    const asked = result.silent.filter((path) => !skip.includes(path));
+    for (const path of asked) held.add(path);
+    const forget = () => asked.forEach((path) => held.delete(path));
+    void gone.then(() => setTimeout(forget, againMs).unref());
+    return result;
+  };
   const mine = turn.then(search);
   turn = mine.catch(() => {});
   return mine;
@@ -235,20 +209,13 @@ export function readDropped(input: Record<string, unknown>): DroppedFile | undef
   return { name, size: size as number, modified: modified as number };
 }
 
-if (process.argv[2] === CHILD_FLAG) {
-  // An ordinary exit would wait for a read that is held.
-  process.once('disconnect', () => process.kill(process.pid, 'SIGKILL'));
-  process.once('message', async (message) => {
-    const { file, roots, home, skip } = message as {
-      file: DroppedFile;
-      roots: DropRoot[];
-      home: string;
-      skip: string[];
-    };
+answerApart<{ file: DroppedFile; roots: DropRoot[]; home: string; skip: string[] }>(
+  CHILD_FLAG,
+  async ({ file, roots, home, skip }) => {
     const [at, found] = await Promise.all([
       within(FOLDER_MS, realpath(home)).catch(() => home),
       findDropped(file, roots, { skip }),
     ]);
-    process.send!({ ...found, home: at });
-  });
-}
+    return { ...found, home: at };
+  },
+);
