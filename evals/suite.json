@@ -320,7 +320,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 36
+      "minimumTests": 38
     },
     {
       "id": "browser-workshop-f",
