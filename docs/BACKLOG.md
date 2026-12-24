@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 103 | 102 |
+| **This week** | 21 | 10 | 104 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 171 |
+| **Open** | 136 | 172 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1274.25 h agent + 30.75 h owner across 858 open steps of 134 features and 166 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1275.25 h agent + 30.75 h owner across 859 open steps of 134 features and 167 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6296,6 +6296,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-607-T01: [PR #2625](https://github.com/voidbrain/nerv/pull/2625) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-609"></a>[🐞 B-609](#top)
+
+**Refresh pressed while the Workshop is still reading is lost**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-609-T01 — A press on Refresh during a read makes one more refresh after it (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | The Workshop's Refresh button is switched off while a read runs, so a press at that moment does nothing. Right after the Coordinator is back, the line that says the index is older stays until the next read, up to five minutes later. Seen once on Linux in test/workshop-stale-summary.browser.mjs (PR #2379). |
+| **Reproduce** | Open the Workshop, stop the Coordinator and press Refresh; while one of its reads still runs, start the Coordinator again and press Refresh: the line about the older index stays. |
+| **Check** | test/workshop-refresh-press.browser.mjs: with one answer held open, a press during the first load and one during a refresh each make one more refresh after it, two presses make one, the button shows that the press was taken, and the line goes. A filter chosen while the graph is read makes one more read, with that filter. With one answer that never comes, the page reads on. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-609-t01"></a>B-609-T01 — A press on Refresh during a read makes one more refresh after it | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2624](https://github.com/voidbrain/nerv/pull/2624) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-609.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-609-T01: [PR #2624](https://github.com/voidbrain/nerv/pull/2624). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
