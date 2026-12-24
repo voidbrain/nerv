@@ -684,14 +684,15 @@
       "id": "browser-workshop-u",
       "files": [
         "test/home-voice.browser.mjs",
-        "test/jobs-list.browser.mjs"
+        "test/jobs-list.browser.mjs",
+        "test/terminal-status.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 11
     },
     {
       "id": "script-plans",

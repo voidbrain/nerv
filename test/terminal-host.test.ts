@@ -114,6 +114,23 @@ test('a real shell runs in its folder, resizes, says its exit code, and floods n
   await until(() => events.some((e) => (e.type === 'failed' || e.type === 'exit') && e.id === 'c'), 'a missing folder');
 });
 
+test('F-174-T05: the host says which program is in front, and when the shell is back', mac, async (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'nerv-front-'));
+  const fronts: string[] = [];
+  const host = startTerminalHost((e) => e.type === 'front' && fronts.push(e.name));
+  t.after(async () => {
+    await host.stop();
+    rmSync(cwd, { recursive: true, force: true });
+  });
+  const env = { PATH: '/usr/bin:/bin', HOME: cwd, TERM: 'xterm-256color' };
+  host.send({ type: 'open', id: 'a', cwd, command: ['/bin/zsh', '-fi'], env, cols: 80, rows: 24 });
+  await until(() => fronts.at(-1) === 'zsh', 'the program in front');
+  host.send({ type: 'input', id: 'a', data: Buffer.from('/bin/cat\r') });
+  await until(() => fronts.at(-1) === 'cat', 'the program in front');
+  host.send({ type: 'input', id: 'a', data: Buffer.from('\x04') });
+  await until(() => fronts.at(-1) === 'zsh', 'the program in front');
+});
+
 test('the shells end when NERV stops, and when it is killed', mac, async (t) => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-pty-end-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
