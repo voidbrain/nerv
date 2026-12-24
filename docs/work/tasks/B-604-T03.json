@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-604-T03",
+  "parent": "B-604",
+  "title": "A higher number of queues approves no queue: the added one waits for its Save",
+  "goal": "No queue works on an agent, or on paid credit, that the owner did not choose or read in a Save line.",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first: with claude-sdk, and with claude, as the default agent, a higher number of queues saves the number and approves nothing; the added queue then waits for its own Save (test/queue-owner-setting.test.ts).",
+    "What the page promises: the number is a field named \"Queues in parallel\" in the Timeline and \"Agents in parallel\" in the Run panel, with no word of an approval or an agent, while the River's Save line says that a queue starts nothing until its Save is pressed. So the number is no approval.",
+    "A queue added with an agent the owner chose for it is approved by that Save, as before. One that loses its own agent loses its approval.",
+    "Three tests of B-479 (test/queue-standing-grant.test.ts) expected the added queue to be approved by the number; they now press its Save. What B-479 asks for holds: a count change asks only for the queue it adds and touches no other. Its question was a card until F-268 took the cards away.",
+    "2026-12-24, known: the River reads the queues' state every 30 seconds, so the added queue's Save line can come that much later."
+  ],
+  "dependsOn": [
+    "B-604-T02"
+  ],
+  "resources": [
+    "src/store.ts",
+    "src/queue-setting.ts",
+    "docs/decisions/queue-setting-approval.md",
+    "test/queue-owner-setting.test.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2630
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

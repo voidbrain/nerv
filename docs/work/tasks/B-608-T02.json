@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-608-T02",
+  "parent": "B-608",
+  "title": "The Claude Code adapter stops a session as T01 does, and never runs a stopped one again",
+  "goal": "`nerv resume-intent tick --claude-code` leaves nothing running and no work done twice",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, stand-ins only (test/b608-resume-stop.test.ts): a child that does not end by itself, a program that ignores SIGTERM, an error exit and a signal from elsewhere with an invented token, Ctrl-C on the command.",
+    "The adapter uses the run of src/headless-resume.ts (runProgram), no copy. Its reasons are fixed words with the exit code or the signal's name.",
+    "A session that was cut off or ended by a signal is never tried again. Before, words such as \"try again\" or \"quota\" in what it had written counted as a usage limit that still held, so it could run a second time over half-done work.",
+    "Found on the way and fixed: after Ctrl-C on `nerv headless-resume` the sessions still waiting were marked failed without having started. They now keep their attempt. Test first.",
+    "Not checked: the real Claude Code."
+  ],
+  "dependsOn": [
+    "B-608-T01"
+  ],
+  "resources": [
+    "src/claude-resume-adapter.ts",
+    "src/headless-resume.ts",
+    "src/cli-commands.ts",
+    "src/cli.ts",
+    "test/b608-resume-stop.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2630
+    }
+  ]
+}
