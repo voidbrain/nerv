@@ -2,7 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
-import { PLATE_TYPES, platePlan, type SlicePlate } from './print-plate.ts';
+import { PLATE_TYPES, platePlan, type SlicePlate, type SliceWarning } from './print-plate.ts';
 
 export interface SlicerProfile {
   name: string;
@@ -40,6 +40,8 @@ export interface SliceResult {
   estimate: SliceEstimate;
   /** B-613: the plate it was made for, and the bed temperature its filament profile gives for it. */
   plate: SlicePlate;
+  /** B-613-T02: what the slicer warned of; empty when nothing. */
+  warnings: SliceWarning[];
   command: string[];
 }
 
@@ -385,15 +387,68 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   return { profile, plate: made, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
 }
 
+/** "1h 24m 10s" from seconds. */
+export function duration(total: number): string {
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
+}
+
+/**
+ * B-613-T02: Bambu Studio's result.json in the slice's temp folder: seconds (`total_predication`), grams
+ * (`total_used_g`, on the plate or for each filament) and `warning_message` of every sliced plate. A missing or broken
+ * file, or a value that is no amount, gives nothing.
+ */
+function readSliceResult(workDir: string): { estimate: Partial<SliceEstimate>; warnings: SliceWarning[] } {
+  let plates: Record<string, unknown>[] = [];
+  try {
+    const raw = readJsonFile(join(workDir, 'result.json')) as { sliced_plates?: unknown } | null;
+    if (Array.isArray(raw?.sliced_plates))
+      plates = raw.sliced_plates.filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  } catch {
+    // No file, or not JSON: the slicer's text is all there is.
+  }
+  const amount = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0);
+  const sum = (values: unknown[]) => values.reduce<number>((total, n) => total + amount(n), 0);
+  const time = Math.round(sum(plates.map((p) => p.total_predication)));
+  const grams = sum(
+    plates.map(
+      (p) =>
+        amount(p.total_used_g) ||
+        sum(
+          (Array.isArray(p.filaments) ? p.filaments : []).map(
+            (f: { total_used_g?: unknown } | null) => f?.total_used_g,
+          ),
+        ),
+    ),
+  );
+  const said = plates.map((p) => p.warning_message).filter((m) => typeof m === 'string' && m.trim()) as string[];
+  const floating = said.filter((message) => /floating regions/i.test(message));
+  return {
+    estimate: {
+      ...(time ? { printTimeText: duration(time) } : {}),
+      ...(grams ? { filamentGrams: Math.round(grams * 100) / 100 } : {}),
+    },
+    warnings: [
+      ...(floating.length ? (['floating'] as const) : []),
+      ...(said.length > floating.length ? (['other'] as const) : []),
+    ],
+  };
+}
+
 function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): SliceResult {
   if (!existsSync(request.outputPath)) {
     throw new Error(`Slicer completed without producing expected file: ${request.outputPath}`);
   }
+  const { estimate, warnings } = readSliceResult(plan.workDir);
   return {
     outputPath: request.outputPath,
     profile: plan.profile,
     plate: plan.plate,
-    estimate: parseSlicerEstimate(stdout),
+    warnings,
+    estimate: { ...parseSlicerEstimate(stdout), ...estimate },
     command: [plan.bin, ...plan.args],
   };
 }

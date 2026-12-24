@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fleet.ts';
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
 import {
+  duration,
   readSlicerProfiles,
   resolveAllowedSlicerProfile,
   sliceModelWithProfile,
@@ -28,7 +29,7 @@ import {
 } from './slicer.ts';
 import { readConfig } from './config.ts';
 import { knownColour } from './print-colour.ts';
-import { plateLabel, type SlicePlate } from './print-plate.ts';
+import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -122,6 +123,8 @@ export interface PrintPartReply {
     sha256?: string;
     /** B-613: "Textured PEI Plate, 45 °C": the plate it was sliced for and its bed temperature. */
     plate?: string;
+    /** B-613-T02: what the slicer warned of, as `SliceWarning` words joined with ", "; the card says it in plain words. */
+    warning?: string;
   };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
@@ -464,14 +467,6 @@ function seconds(text: string): number | undefined {
   return parts.reduce((sum, [, value, u]) => sum + Number(value) * unit[u!.toLowerCase()]!, 0);
 }
 
-function duration(total: number): string {
-  const d = Math.floor(total / 86400);
-  const h = Math.floor((total % 86400) / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
-}
-
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** A resolved, read and hashed print request, before any slicer runs. */
@@ -496,6 +491,8 @@ export interface SlicedPlate {
   estimate: SliceResult['estimate'];
   /** B-613: a base that names it also takes it as a printer.start label; an older one does neither. */
   plate?: SlicePlate;
+  /** B-613-T02: comes with `plate`, from the same version on. */
+  warnings?: SliceWarning[];
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
 }
@@ -631,6 +628,7 @@ export function finishPrintPart(
           .join(' and ')} for all ${prints}`
       : '';
   const plate = outcome.plate && plateLabel(outcome.plate);
+  const warnings = outcome.warnings ?? [];
   const handoff: Record<string, string | number> = {
     gcode3mfPath: outcome.outputPath,
     profileName: outcome.profileName,
@@ -652,6 +650,7 @@ export function finishPrintPart(
           material,
           ...(colour ? { colour } : {}),
           ...(labels && plate ? { plate } : {}),
+          ...(labels && plate && warnings.length ? { warning: warnings.join(', ') } : {}),
           ...(labels
             ? {
                 ...prepared.label,
@@ -673,7 +672,13 @@ export function finishPrintPart(
     handoff,
     ...(lanPrint ? { lanPrint } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ''}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ''}.${prepared.check ? ` ${prepared.check}` : ''}${warningLines(
+      warnings,
+      prepared.label?.parts,
+      'en',
+    )
+      .map((line) => ` ${line}`)
+      .join('')} ${card}`,
   };
 }
 
@@ -699,6 +704,7 @@ export function printPartByChat(
     profileName: result.profile.name,
     estimate: result.estimate,
     plate: result.plate,
+    warnings: result.warnings,
     ...(lanPrinter ? { lanPrinter: true as const } : {}),
   });
 }

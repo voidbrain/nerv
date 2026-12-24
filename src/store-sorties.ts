@@ -729,7 +729,15 @@ export class StoreSorties {
         : undefined;
     if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
       return { ...proposal, votesOnly: true };
-    const { colour: _colour, plate: _plate, parts: _parts, drone: _drone, sha256: _sha256, ...unknown } = labels;
+    const {
+      colour: _colour,
+      plate: _plate,
+      warning: _warning,
+      parts: _parts,
+      drone: _drone,
+      sha256: _sha256,
+      ...unknown
+    } = labels;
     const shown = Object.keys(fromPeer ? unknown : labels).length === 0;
     const home = this.host.home;
     if (!remote && shown && home && typeof path === 'string' && typeof material === 'string')

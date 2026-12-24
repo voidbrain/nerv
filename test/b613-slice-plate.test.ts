@@ -130,6 +130,9 @@ describe('B-613: the plate a slice is made for', () => {
       ['Textured PEI Plate', '0.2'],
     );
     assert.deepEqual(result.plate, { type: 'Textured PEI Plate', bed: 45 });
+    const cool = slice(root, { ...profile, plateType: 'Cool Plate' });
+    assert.deepEqual(cool.run().plate, { type: 'Cool Plate', bed: 30 });
+    assert.equal(cool.given()!.process.curr_bed_type, 'Cool Plate');
   });
 
   it('is written also when the process profile has no parents', () => {
