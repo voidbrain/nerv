@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-603-T01",
+  "parent": "B-603",
+  "title": "The most a paid request can cost is reserved before it is sent",
+  "goal": "A job stays inside its budget and all jobs inside the day's limit, also with requests at once, in two processes, over midnight and after a crash",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, stand-in API only (test/b603-credit-reserve.test.ts): one request over the budget, six at once, two jobs in two processes, an answer cut short, without usage or without a reply, fees that have no price here, a picture that cannot be counted, a job over midnight, a new day that is already full, a crash.",
+    "2026-12-24: the bundled CLI, run against the stand-in API, asks for answers of up to 128,000 tokens, which is $1.28 on Sonnet and fits in no $1 job. It now gets a quarter of the job's budget as its limit (8,000 to 64,000 tokens).",
+    "2026-12-24: consequence, on purpose: a job ends earlier than before, when its next request might not fit in what is left. How much of a $1 budget real jobs then use has not been measured.",
+    "2026-12-24, review of #2593: only fields, blocks, beta headers and an API version that NERV knows are sent, as NERV read them, and any other is refused by its name (message threads billed 5.90 on a budget of 1); a stream whose last event has no count keeps its reservation; when the new day cannot be saved, nothing more is sent until it can. Failing tests first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/api-credit-proxy.ts",
+    "src/claude-sdk-runner.ts",
+    "test/b603-credit-reserve.test.ts",
+    "test/api-credit-proxy.test.ts",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2593
+    }
+  ]
+}
