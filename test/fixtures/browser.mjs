@@ -36,7 +36,7 @@ export async function browser(work){
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();
   if(child.exitCode===null)await new Promise(done=>{const timer=setTimeout(()=>child.kill('SIGKILL'),2000);child.once('exit',()=>{clearTimeout(timer);done(undefined);});child.kill();});
-  // B-606: Chrome's own processes hold this pipe up to about 0.6 s longer than Chrome. One that still does after 3 s is
+  // B-606: Chrome's own processes hold this pipe a little longer than Chrome, mostly under 0.6 s. One that still does after 3 s is
   // named, and the test does not wait for it.
   let late;const gone=await Promise.race([closed,new Promise(done=>{late=setTimeout(done,3000);})]);clearTimeout(late);
   if(!gone){
