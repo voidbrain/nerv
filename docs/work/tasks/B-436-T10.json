@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-436-T10",
+  "parent": "B-436",
+  "title": "Failing test, then fix: a request to Misato that NERV was too busy to start says 'outcome may be unknown' and can stay open",
+  "goal": "The owner reads that nothing started and that he can send it again, and no request stays open behind it",
+  "status": "implemented",
+  "acceptance": [
+    "Seen 2026-12-24: a request to Misato ended with 'nervous misato.question timed out after 5000 ms; outcome may be unknown', and a sortie of the same request, opened after the wait for it was over, stayed open with nothing in it until the next start.",
+    "A failing test first: when a step before the planner (the open question, the main base, opening or noting the request) times out or finds the queue full, the answer is 'NERV was too busy and did not start this request. Nothing was done: send it again.', in the language of the request.",
+    "The sortie opened for it is closed as failed, also when it opens after its time was over: a timed-out call carries the answer that may still come (RpcFault.late).",
+    "An answer to a question of Misato, and a request already sent to the main base, keep their own words: there something may have happened."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/runtime-chat.ts",
+    "src/rpc.ts",
+    "src/process-client.ts",
+    "test/b436-off-the-loop.test.ts",
+    "docs/work/tasks/B-436-T10.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
