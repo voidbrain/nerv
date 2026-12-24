@@ -477,11 +477,10 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
       }
       const full = join(tree.path, path);
       const stat = (await plainFolder(dirname(path))) ? await lstat(full).catch(() => undefined) : undefined;
-      const mark = marked.get(path);
+      const mark = marked.has(path);
       if (!stat || !(stat.isFile() || stat.isSymbolicLink())) {
-        // One the owner left out of this worktree (skip-worktree) is not there for that reason.
-        if (mark === 'unchanged') skip('assumed');
-        else if (tracked && !mark) removed.push(path);
+        if (mark) skip('assumed');
+        else if (tracked) removed.push(path);
         continue;
       }
       // Its folder can have become a link since: from here on only the open file counts.
@@ -570,8 +569,8 @@ async function makeIndex(
   own: string,
   run: Run,
   algorithm: string,
-): Promise<{ marked: Map<string, 'unchanged' | 'left-out'>; touched: string[] }> {
-  const marked = new Map<string, 'unchanged' | 'left-out'>();
+): Promise<{ marked: Set<string>; touched: string[] }> {
+  const marked = new Set<string>();
   let data: Buffer;
   try {
     ({ data } = await readPlain(join(tree.admin, 'index'), MAX_INDEX));
@@ -589,8 +588,7 @@ async function makeIndex(
   for (const line of lines) {
     const name = line.slice(line.indexOf('\t') + 1);
     if (!name || name === './') throw new CompareError(409, 'This worktree’s index has files without a name.');
-    if (/^[a-zS]/.test(line))
-      marked.set(Buffer.from(name, 'latin1').toString('utf8'), /^s/i.test(line) ? 'left-out' : 'unchanged');
+    if (/^[a-zS]/.test(line)) marked.add(Buffer.from(name, 'latin1').toString('utf8'));
   }
   const entries = lines.map((line) => `${line.slice(2)}\0`).join('');
   await run.git(['update-index', '-z', '--index-info'], Buffer.from(entries, 'latin1'));
