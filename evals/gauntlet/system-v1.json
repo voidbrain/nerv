@@ -332,6 +332,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/queue-pr-wait.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -506,7 +507,6 @@
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
