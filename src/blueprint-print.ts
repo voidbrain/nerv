@@ -159,13 +159,31 @@ const NEW_VERSION = /(?<=\s)(?:(?:ultima|nuova)\s+versione|versione\s+nuova|(?:l
 const GPS_BED =
   /(?:^|\s)(?:con\s+il\s+letto\s+per\s+il\s+gps|with\s+the\s+(?:bed\s+for\s+the\s+gps|gps\s+bed))(?=\s|$)/gu;
 const ARM_GUARD = /\barm\s+guards?\b/gu;
-/** "entrambi", "tutti e due", "both": the left and the right part. */
-const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
+/**
+ * "entrambi", "tutti e due", "both": one left and one right part (B-481-T02, owner 2026-12-24). This and ALL are read
+ * only in the forms of SIMPLE, beside parts of BESIDE; with anything else in the request NERV asks how many.
+ */
+const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+(?:due|2)|entramb[ie]|ambedue|both)(?=[\s,;]|$)/gu;
+/** B-481-T02: "tutti i", "tutti e quattro", "all the", "all four": as many as the parts list has. */
+const ALL =
+  /(?:^|\s)(?:tutt[ie]\s+(?:i|gli|le|e\s+(tre|quattro|cinque|sei|otto|\d{1,3}))|all(?:\s+of)?\s+(?:the\s+)?(two|three|four|five|six|eight|\d{1,3})|all(?:\s+of)?\s+the)(?=[\s,;]|$)/gu;
 /**
  * F-121-T06: "una coppia di", "due coppie di", "un paio di", "due paia di", "a pair of": one left and one right part
  * each. B-481-T01: only these words mean a pair; a count on a plural word ("due piedini") counts single parts.
  */
 const PAIR = /(?:^|\s)(?:coppia|coppie|paio|paia|pair|pairs)\s+(?:di|of)(?=\s|$)/gu;
+/**
+ * B-481-T02: the kinds of a piece's words: b "both", a "tutti i", q "tutti e quattro", p "coppia di", n a number, c
+ * "copie", s a side, t "the", i a plural article, o a singular one, d "di", w any other word.
+ * "Entrambi i (due) piedini", "i due piedini entrambi", "tutti i (quattro) piedini", "all four (of the) feet",
+ * "i piedini tutti e quattro".
+ */
+const SIMPLE = /^(?:b(?:d?[ti])?n?w+|[ti]?n?w+b|an?w+|q(?:d?[ti])?w+|[ti]?w+q)$/u;
+/** A part beside it: "due pinne", "the two fins", or a plain singular ("la pinna", "the fin"). */
+const BESIDE = /^[tio]?nw+$/u;
+const BESIDE_ONE = /^[to]?w+$/u;
+/** Such a word after the drone's name is no drone. */
+const SET_WORD = /(?:^|\s)(?:tutt[ie]|entramb[ie]|ambedue|both|all)(?=[\s,;]|$)/iu;
 /** B-481-T01: an article stops the count of the piece before it: a singular one means 1, the others leave it unset. */
 const ARTICLES: Record<string, 'one' | 'unset'> = {
   il: 'one',
@@ -179,6 +197,13 @@ const ARTICLES: Record<string, 'one' | 'unset'> = {
 const ELIDED = /(^|\s)l['’]\s*/gu;
 /** B-455-T01: a plural part word ("piedini", "braccetti", "feet"): with no side, the left and right pair. */
 const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u.test(word));
+/**
+ * B-481-T02: a word that may be a plural beside "both" or "all": -i, -s, "feet", and -e ("pinne", but "posteriore" too),
+ * which only "the" or "a" makes a singular ("the frame"). A word with no vowel ("gps") is none.
+ */
+const maybePlural = (word: string, the: boolean) =>
+  word === 'feet' ||
+  (/[aeiou]/u.test(word) && (/[is]$/u.test(word) || (word.endsWith('e') && !(the && !ALIASES[word]))));
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
@@ -199,6 +224,14 @@ interface Wanted {
   count?: number;
   /** B-455-T01: a pair was asked ("i piedini", "una coppia di"): one of each side unless a count says more. */
   pair?: boolean;
+  /** B-481-T02: "entrambi" ('both') or "tutti" ('all': the parts list's number; `count` is the one said with it). */
+  set?: 'both' | 'all';
+  /** B-481-T02: the request has a "both" or an "all" in a form NERV does not count: it asks. */
+  doubt?: boolean;
+  /** B-481-T02: the number before "copie". */
+  copies?: number;
+  /** B-481-T02: "due copie della pinna e delle antenne": the count may belong to this part or to all. */
+  unclear?: number;
   /** B-481-T01: the piece began with an article ("la pinna", "i piedini"): it does not take the count before it. */
   article?: 'one' | 'unset';
   /** B-615: the words right after "di", "for" and the like: a colour there may be a drone's name. */
@@ -216,24 +249,77 @@ export function wantedParts(text: string, one = false): Wanted[] {
     .replace(GPS_BED, ' gps ')
     .replace(PAIR, ' @pair ')
     .replace(BOTH, ' @both ')
+    .replace(ALL, (_, it?: string, en?: string) => ` @all${it ?? en ?? ''} `)
     .split(AND)
     .map((piece) => piece.trim())
     .filter(Boolean);
-  const wanted = pieces.map((piece): Wanted => {
+  const read = pieces.map((piece): { item: Wanted; kinds: string } => {
     const item: Wanted = { words: [] };
     let before = '';
+    let kinds = '';
+    let number: number | undefined;
     for (const word of piece.split(/\s+/u)) {
       if (OF.has(before)) (item.of ??= []).push(word);
       before = word;
       const count = /^\d{1,3}$/u.test(word) ? Number(word) : NUMBER_WORDS[word];
-      if (word === '@both') item.side = 'both';
-      else if (word === '@pair') Object.assign(item, { side: 'both', pair: true });
-      else if (SIDES[word]) item.side = SIDES[word];
-      else if (count !== undefined && item.count === undefined && !item.words.length) item.count = count;
-      else if (ARTICLES[word] && !item.words.length) item.article = ARTICLES[word];
-      else if (!FILLER.has(word)) item.words.push(word);
+      const said = /^@all(.+)$/u.exec(word)?.[1];
+      if (word === 'copie' || word === 'copies') {
+        if (kinds.endsWith('n')) item.copies = number;
+        kinds += 'c';
+      } else if (word === '@both') kinds += 'b';
+      else if (word === '@pair') kinds += 'p';
+      else if (said) {
+        kinds += 'q';
+        item.count = NUMBER_WORDS[said] ?? Number(said);
+      } else if (word === '@all') kinds += 'a';
+      else if (SIDES[word]) {
+        kinds += 's';
+        item.side = SIDES[word];
+      } else if (count !== undefined && item.count === undefined && !item.words.length) {
+        kinds += 'n';
+        number = item.count = count;
+      } else if (ARTICLES[word] && !item.words.length) {
+        kinds += ARTICLES[word] === 'one' ? 'o' : word === 'the' ? 't' : 'i';
+        item.article = ARTICLES[word];
+      } else if (FILLER.has(word)) kinds += 'd';
+      else {
+        kinds += 'w';
+        item.words.push(word);
+      }
     }
-    return item;
+    if (/[aq]/u.test(kinds)) item.set = 'all';
+    else if (kinds.includes('b')) item.set = 'both';
+    if ((item.copies ?? 1) > 1) item.unclear = item.copies;
+    return { item, kinds };
+  });
+  const wanted = read.map(({ item }) => item);
+  const sets = read.filter(({ item }) => item.set);
+  // One "both" or "all" in a simple form, beside parts with their own plain count: else the numbers are in doubt.
+  const plain = ({ item, kinds }: (typeof read)[number]) =>
+    item.set
+      ? SIMPLE.test(kinds) &&
+        item.words.some(plural) &&
+        (item.set === 'all' || item.count === undefined || item.count === 2)
+      : (item.count ?? 1) > 1
+        ? BESIDE.test(kinds)
+        : // "una pinna", "la pinna": one, unless its word may be a plural ("una pinne").
+          BESIDE_ONE.test(kinds.replace('n', '')) &&
+          !item.words.some((word) => maybePlural(word, kinds.startsWith('t') || kinds.startsWith('n')));
+  if (sets.length && (sets.length > 1 || !read.every(plain) || (one && wanted[0]!.set))) sets[0]!.item.doubt = true;
+  read.forEach(({ item, kinds }, i) => {
+    const next = wanted[i + 1];
+    if (item.unclear && !(next?.words.length && next.count === undefined)) delete item.unclear;
+    if (sets.length) {
+      if (item.set === 'both') delete item.count;
+      else if (!item.set) item.count ??= 1;
+    }
+    if (!kinds.includes('p') || sets.length) return;
+    if (!item.side) Object.assign(item, { side: 'both', pair: true });
+    // "una coppia di piedini sx e dx" is one of each; "una coppia di piedini sinistri" two left ones.
+    else if (!wanted.some((other) => other !== item && other.side)) item.count = 2 * (item.count ?? 1);
+    else if (next?.side && next.side !== item.side && !next.words.length && next.count === undefined && !next.article)
+      next.count = item.count ??= 1;
+    else item.doubt = true;
   });
   if (one && wanted[0] && wanted[0].count === undefined) wanted[0].count = 1;
   wanted.forEach((item, i) => {
@@ -250,6 +336,8 @@ export function wantedParts(text: string, one = false): Wanted[] {
   return wanted;
 }
 
+/** The plural article parsePrintPartPhrase leaves out: "le pinne ed entrambi i piedini" (B-481-T02). */
+const LEADING_PLURAL = /^\s*(?:per\s+favore\s+)?stampa(?:mi|re)?\s+(i|gli|le)\s+/iu;
 const LEADING_DIGIT = /^(\s*(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+)(\d{1,3})\s+/iu;
 
 export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): Promise<Preparation> {
@@ -273,6 +361,7 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       attempts.push({ target: words.slice(0, split).join(' '), part: words.slice(split).join(' ') });
   }
   for (const attempt of attempts) {
+    if (SET_WORD.test(attempt.target)) continue;
     let drone: Drone;
     try {
       drone = ((await read('fpvbuddy', 'get_drone', { drone: attempt.target })) as { drone: Drone }).drone;
@@ -280,7 +369,8 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       if (/not found/i.test((e as Error).message)) continue;
       return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
     }
-    const part = digit ? `${digit[2]} ${attempt.part}` : attempt.part;
+    const lead = digit?.[2] ?? (parsed.part && LEADING_PLURAL.exec(phrase)?.[1]);
+    const part = lead ? `${lead} ${attempt.part}` : attempt.part;
     return preparePlate(drone, part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));
   }
   const named = parsed.target ?? parsed.words;
@@ -318,7 +408,13 @@ async function preparePlate(
     };
     // The plate: each part once, in the order asked, with its copies.
     const plate: { part: PartFile; copies: number; said: string }[] = [];
-    for (const item of wantedParts(partWords, one)) {
+    let unclear: { count: number; parts: PartFile[] } | undefined;
+    const items = wantedParts(partWords, one);
+    // B-481-T02: "both" or "all" with copies, sides or a second part to share: the owner says how many.
+    let doubt = items.some((item) => item.doubt || (item.set && count !== undefined));
+    const named: PartFile[] = [];
+    for (const item of items) {
+      if (doubt) item.count = undefined;
       const said = item.words.join(' ');
       const picked = await pickParts(printed, item, detail, lang);
       if (typeof picked === 'string') {
@@ -343,13 +439,27 @@ async function preparePlate(
             : `Do you mean ${names} of ${who}? I do not know ${words}. Nothing was prepared.`,
         );
       }
+      named.push(...picked.filter((part) => !named.includes(part)));
+      // "entrambe le pinne": one part with no sides.
+      if (item.set === 'both' && !item.pair) doubt = true;
+      if (doubt) continue;
+      const listedQty = picked.reduce((sum, part) => sum + part.qty, 0);
+      if (item.set === 'all' && item.count !== undefined && item.count !== listedQty)
+        return ask(
+          it
+            ? `Di "${said}" per ${who} nella lista delle parti ce ne sono ${listedQty}, non ${item.count}. Quanti ne stampo?`
+            : `The parts list of ${who} has ${listedQty} of "${said}", not ${item.count}. How many should I print?`,
+        );
+      if (item.unclear) unclear ??= { count: item.unclear, parts: picked };
       for (const part of picked) {
         const copies =
-          item.count === undefined && count === undefined
-            ? item.pair
-              ? 1
-              : part.qty
-            : (item.count ?? 1) * (count ?? 1);
+          item.set === 'all'
+            ? part.qty
+            : item.count === undefined && count === undefined
+              ? item.pair
+                ? 1
+                : part.qty
+              : (item.count ?? 1) * (count ?? 1);
         // B-615: "la pinna con il letto per il gps e il buzzer" is one fin, "la pinna nuova, due copie" two: NERV asks.
         if (plate.some((p) => p.part.part === part.part))
           return ask(
@@ -360,6 +470,27 @@ async function preparePlate(
         plate.push({ part, copies, said });
       }
     }
+    if (doubt) {
+      const said = [...items.map((item) => item.copies), count].filter((n) => n !== undefined);
+      const times = said.length === 1 ? said[0]! : 1;
+      const each = (qty: (part: PartFile) => number) =>
+        listed(
+          named.map((part) => `${it ? italianName(part) : label(part)} x${qty(part) * times}`),
+          it ? 'e' : 'and',
+        );
+      const copies = times > 1 ? (it ? `${times} copie di ` : `${times} copies of `) : '';
+      return ask(
+        it
+          ? `Quanti pezzi stampo per ${who}? ${copies}uno per parte: ${each(() => 1)}; ${copies}tutti quelli nella lista delle parti: ${each((p) => p.qty)}. Dimmi il numero di ogni parte. Non ho preparato niente.`
+          : `How many should I print for ${who}? ${copies}one of each: ${each(() => 1)}; ${copies}all in the parts list: ${each((p) => p.qty)}. Tell me the number of each part. Nothing was prepared.`,
+      );
+    }
+    if (unclear)
+      return ask(
+        it
+          ? `${unclear.count} copie solo di ${listed(unclear.parts.map(italianName), 'e')} o di tutte le parti chieste per ${who}? Non ho preparato niente.`
+          : `${unclear.count} copies of ${listed(unclear.parts.map(label))} only, or of every part asked for ${who}? Nothing was prepared.`,
+      );
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
     if (!plate.length || total < 1)
       return ask(it ? `Quale parte stampata di ${who} stampo?` : `Which printed part of ${who} should I print?`);
@@ -532,7 +663,7 @@ async function pickParts(
     details.some((d) => d.side === 'right')
   ) {
     // B-481-T01: "due piedini" counts single parts, split left and right; an odd count asks which side.
-    if (item.count !== undefined) {
+    if (item.count !== undefined && item.set !== 'all') {
       if (item.count % 2) return described(details, lang);
       item.count /= 2;
     }
