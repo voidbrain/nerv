@@ -11,6 +11,7 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,6 +47,7 @@ function placeMark(closed: string, open: string): PlacedMark {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     writeFileSync(join(folder, 'file'), '');
   }
+  utimesSync(dirname(closed), new Date(), new Date());
   return { closed, open, remove: () => rmSync(dirname(closed), { recursive: true, force: true }) };
 }
 
@@ -59,12 +61,15 @@ function ofLiveNerv(folder: string): boolean {
   }
 }
 
-/** Removes the marks of a NERV that was killed: at NERV's start, and before a job. A look makes its own again. */
+/** Longer than a look takes, which places the mark of a NERV that is gone again. */
+const IN_USE_MS = 120_000;
+
+/** Removes the marks of a NERV that was killed, at NERV's start and before a job, but none that a look may be using. */
 export function clearMarks(): void {
   for (const name of readdirSync(MARKS).filter((n) => MARK.test(n))) {
     const found = lstatSync(join(MARKS, name), { throwIfNoEntry: false });
-    if (found?.isDirectory() && found.uid === process.getuid?.() && !ofLiveNerv(name))
-      rmSync(join(MARKS, name), { recursive: true, force: true });
+    if (!found?.isDirectory() || found.uid !== process.getuid?.() || Date.now() - found.mtimeMs < IN_USE_MS) continue;
+    if (!ofLiveNerv(name)) rmSync(join(MARKS, name), { recursive: true, force: true });
   }
 }
 

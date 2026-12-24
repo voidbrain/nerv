@@ -276,7 +276,7 @@ looks for the rest:
   after a look that finds nothing, so it also holds when NERV is killed in the middle of a job.
 - **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
   runs. The job of another NERV that still runs is left to that one. The marks of a NERV that is gone are removed then,
-  and before each agy job.
+  and before each agy job, except one placed in the last two minutes: a look after a crash may be using it.
 - **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; what is still
   found after 3 s is named. A process that is gone shows no mark and counts as over: programs start and end all the time on
   a busy Mac, and once kept every look from its end (review of #2607). The looks may take 30 s; usually it is 1 to 4 s. Before and after each look a process of NERV's own with the mark must show it, and one with another
