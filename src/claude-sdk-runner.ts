@@ -24,6 +24,8 @@ import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './co
 import { answerLimit, type CreditDay, type CreditGrant } from './api-credit-proxy.ts';
 import { SDK_MODELS } from './cloud-models.ts';
 import { queueName } from './queue-runs.ts';
+import { localDay } from './chronicle.ts';
+import { addDaysToDayKey, localDayTimeToUtc } from './reminder-time.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
@@ -188,6 +190,13 @@ const JOB_ENDED_MS = 60 * 60_000;
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** F-268-T05: when the day's credit has room for a whole job: null when it has now, else the next local midnight. */
+export function creditBackAt(spend: ApiCreditSpend, caps: ApiCreditCaps, now: Date, timeZone: string): string | null {
+  const today = localDay(now.toISOString(), timeZone);
+  if (round(caps.dayUsd - spend.spentOn(today)) >= caps.jobUsd) return null;
+  return localDayTimeToUtc(addDaysToDayKey(today, 1), '00:00', timeZone).toISOString();
+}
+
 function pidAlive(pid: number): boolean {
   if (pid === process.pid) return true;
   try {
@@ -289,12 +298,13 @@ export function createClaudeSdkRunner(
   const windows = platform === 'win32' && !options.query ? NO_CODING_ON_WINDOWS : undefined;
   const query = options.query ?? (sdkQuery as SdkQuery);
   /** The day cap and the lane cap: a refusal in words, or what is left of each. */
-  const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {
+  const room = (): { refused: string; day?: true } | { day: string; left: number; laneLeft: number } => {
     const day = options.today();
     const used = options.spend.usedOn(day);
     const left = round(options.caps.dayUsd - used.settled - used.held);
     if (left <= 0)
       return {
+        day: true,
         refused:
           `Not started: the daily API-credit cap of ${usd(options.caps.dayUsd)} is reached ` +
           `(${usd(used.settled)} spent today, ${usd(used.held)} held by running jobs).`,
@@ -328,11 +338,23 @@ export function createClaudeSdkRunner(
       const r = room();
       if ('refused' in r) return r;
       const budget = Math.min(options.caps.jobUsd, r.left, r.laneLeft);
-      return { day: r.day, budget, id: options.spend.reserve(r.day, budget, lane?.id, options.queue?.id) };
+      const id = options.spend.reserve(r.day, budget, lane?.id, options.queue?.id);
+      return { day: r.day, budget, id, short: r.left <= r.laneLeft ? ('day' as const) : ('cap' as const) };
     });
     if ('refused' in start)
-      return { notStarted: true, testPassed: false, testSummary: start.refused, tokens: 0, costUsd: 0 };
+      return {
+        notStarted: true,
+        testPassed: false,
+        testSummary: start.refused,
+        tokens: 0,
+        costUsd: 0,
+        ...(start.day ? { cut: 'day' } : {}),
+      };
     const { budget } = start;
+    /** F-268-T05: what keeps the budget under the job's own cap: the day's credit, or a lane's or queue's cap. */
+    let { short } = start;
+    /** Why the day had no room for the last request it refused. */
+    let dayFull: string | undefined;
     /** The job's row, and what the job had spent when it began: a job over midnight has one for each day. */
     let row = { id: start.id, day: start.day, spentUsd: 0, countedUsd: 0 };
     let total = budget;
@@ -366,9 +388,10 @@ export function createClaudeSdkRunner(
         const [spent, counted] = [round(at.spentUsd - row.spentUsd), round(at.countedUsd - row.countedUsd)];
         if (spent > counted) options.spend.leaveUnsettled(row.id, counted, spent);
         else options.spend.settle(row.id, counted);
+        if (left < total - at.spentUsd) short = 'day';
         return { hold, id: options.spend.reserve(today, hold, lane?.id, options.queue?.id) };
       });
-      if (moved.refused !== undefined) return { refused: moved.refused };
+      if (moved.refused !== undefined) return { refused: (dayFull = moved.refused) };
       // Only once it is saved: a failed commit (a full disk) leaves the old row, and the next request tries again.
       row = { id: moved.id, day: today, ...at };
       total = at.spentUsd + moved.hold;
@@ -412,8 +435,14 @@ export function createClaudeSdkRunner(
         testSummary: `Stopped: a request was not sent, because ${refused.why}`,
         tokens,
         costUsd,
-        // B-582: only the job's own limit, as below.
-        ...(refused.byJob && total === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
+        // B-582: only the job's own limit, as below. A request that cannot be priced or saved is neither's.
+        ...(refused.byJob
+          ? total === options.caps.jobUsd
+            ? { reachedLimit: true as const }
+            : { cut: short }
+          : refused.why === dayFull
+            ? { cut: 'day' as const }
+            : {}),
       };
     };
     /**
@@ -538,7 +567,7 @@ export function createClaudeSdkRunner(
           tokens,
           costUsd,
           // B-582: only the job's own limit; a budget cut by the day, a lane or a queue says nothing about the job.
-          ...(budget === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
+          ...(budget === options.caps.jobUsd ? { reachedLimit: true } : { cut: short }),
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
@@ -564,6 +593,10 @@ export function createClaudeSdkRunner(
     if (windows) return windows;
     const r = room();
     return 'refused' in r ? r.refused : undefined;
+  };
+  run.outOfDayCredit = () => {
+    const r = room();
+    return 'refused' in r && r.day === true;
   };
   return run;
 }

@@ -442,7 +442,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 18
+      "minimumTests": 20
     },
     {
       "id": "browser-workshop-k",
@@ -629,7 +629,8 @@
         "test/workshop-category-filter.browser.mjs",
         "test/workshop-river-batch-menu.browser.mjs",
         "test/updater-status.browser.mjs",
-        "test/workshop-project-filter.browser.mjs"
+        "test/workshop-project-filter.browser.mjs",
+        "test/queue-window.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -638,7 +639,7 @@
         "accessibility",
         "workshop-river"
       ],
-      "minimumTests": 26
+      "minimumTests": 28
     },
     {
       "id": "browser-workshop-q",

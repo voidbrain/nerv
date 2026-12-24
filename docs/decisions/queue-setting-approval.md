@@ -1,7 +1,8 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) and the 90% rule (F-268-T07) are not yet.
+Built in F-268-T03, F-268-T04, F-268-T05 (the use limits), F-268-T07 (the 90% rule) and F-268-T08 (its buttons on the
+River).
 
 ## The owner's words
 
@@ -65,6 +66,14 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
 - One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
   job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+- The other agents take no limit in their command. Their time is their use limit: 30 minutes, then the job is stopped,
+  its work is kept on its branch and the queue takes the next step. Codex: whether it reports tokens before its end is
+  not checked yet (F-268-T09), so its use at the stop is not measured. OpenCode reports none. Antigravity reports each
+  step's tokens as it works, so a stopped job says what it used; a limit in tokens waits for measured jobs (F-268-T10).
+  When agy changed while its job ran, or left something running, NERV takes no commit from it, also at the time limit
+  (B-493-T06, B-493-T10).
+- When the day's API credit refuses a job or cuts it short, the step waits, with no card, and starts again when there is
+  credit for a whole job: the next local midnight at the latest. What the job had written stays on its branch.
 
 ## The two cards that remain
 
@@ -75,16 +84,31 @@ Both came from an owner answer from before 2026-12-23; he is asked again whether
 | A queue on opencode-local asks for each batch | OpenCode has no sandbox here, so its job can read and change what the owner's own account can, the NERV database and the admin token included. The other agents' jobs run in a sandbox. Owner 2026-12-18, "2 B" (B-447-T04, B-447-T06) | A local model working from a step's text has the owner's rights with nobody looking first. A sandbox for OpenCode would remove the reason |
 | A queue held by its provider's limit offers another agent with room (F-221-T02) | The other agent is not the one the owner saved for the queue, and it can use another subscription or be opencode-local. Owner 2026-12-16, "Any runner", with his tap for each switch | The queue waits for the reset and goes on by itself, also when nobody answers the card, so the card only offers to be faster. A list of agents the owner allows for each queue would replace it |
 
+A batch approved by one of these cards still starts steps after the queue's end time and past its step limit; Stop or a
+changed Save ends it. F-268-T11 makes it stop at the end time and makes the card say what a step limit does.
+
 ## At 90% of a subscription's window
 
 The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription window": "OK but i can override".
 
 - At 90% of the five-hour window no queue on that subscription starts a job; a running one finishes. They go on by
   themselves when the window renews. Queues on another subscription or on the API key are not touched.
-- "Go on anyway" lifts it for that subscription until the window renews. Only a page or phone session can press it; it is
-  written in the Ledger and can be taken back. No card asks for it.
+- "Go on anyway" lifts it for one queue until its subscription's window renews, never for longer: the next window has its
+  own 90%. Only a page or phone session can press it; it is written in the Ledger and can be taken back. No card asks for
+  it. The River says which queues wait and which go on, with one button per queue. (Until 2026-12-24 the plan was one
+  press for every queue on the subscription.)
+- A press counts only for the window it was pressed for: when the limit renews early, the new window ends later, and 90%
+  holds again. When the readings name no reset, or one too far ahead, two windows cannot be told apart, so the press ends with the first
+  reading that is more than five minutes newer. A queue that is removed, or whose agent changes, loses its press.
+- Going on past 90% can also run past 100%, which costs money if the owner has switched on paid extra use in the
+  subscription account. NERV cannot see that for sure, so the River's line says it beside the buttons.
+- A window ends at most five hours after its reading, whatever reset the reading names. A reading dated more than five
+  minutes ahead counts as no reading. The queue's line names the time of the reading.
 - The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
-- When the usage cannot be read, the queues run and NERV says so once: a failed read must not stop the work.
+- When there is no reading, the newest is over a day old or it has no five-hour window, the queues run and NERV says so once: a failed read must
+  not stop the work. A window that renewed after its last reading counts as free.
+- NERV reads what the Claude Code status line and the Codex collector wrote. A window that fills while neither writes is
+  not seen; the provider's own limit then stops a job, and the queue waits for its reset as before.
 - Steps: F-268-T07 (service) and F-268-T08 (River).
 
 ## Rejected

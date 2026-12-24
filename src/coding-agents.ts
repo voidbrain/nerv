@@ -327,6 +327,19 @@ function parseAgyStream(stdout: string): AgentResult {
   };
 }
 
+/** F-268-T05: what an agy run has used so far: each step reports its own use (their sum is the end result's). */
+function agyUsedSoFar(stdout: string): number {
+  let tokens = 0;
+  for (const line of stdout.split('\n')) {
+    try {
+      tokens += agyTokens((JSON.parse(line) as { step_update?: { usage?: unknown } }).step_update?.usage);
+    } catch {
+      continue;
+    }
+  }
+  return tokens;
+}
+
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
 
 /** Only the variables an agent needs to find its own login and tools; NERV's secrets and tokens never pass. */
@@ -598,10 +611,8 @@ export function createAgentRunner(
           child.stderr?.destroy();
         });
       };
-      const timer = setTimeout(
-        () => stop(`timed out after ${options.timeoutMs} ms`),
-        Math.max(0, deadline - Date.now()),
-      );
+      const late = `timed out after ${options.timeoutMs} ms`;
+      const timer = setTimeout(() => stop(late), Math.max(0, deadline - Date.now()));
       const onAbort = () => stop('cancelled');
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
@@ -620,6 +631,19 @@ export function createAgentRunner(
         if (note) void leftRunning().finally(settle);
         else settle();
       });
+      /** F-268-T05: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
+      const atLimit = (): CodingJobAgentOutput => {
+        const tokens = kind === 'antigravity' ? agyUsedSoFar(stdout) : 0;
+        return {
+          testPassed: false,
+          testSummary:
+            `Stopped: it reached its limit of ${Math.round(options.timeoutMs / 60_000)} minutes` +
+            (tokens ? '.' : '; its use was not measured.'),
+          tokens,
+          costUsd: 0,
+          reachedLimit: true,
+        };
+      };
       // At the exit, not the close: a process left running may hold the output open.
       const leftovers = new Promise<string | undefined>((ready) =>
         child.once('exit', () => ready(stopping.then(() => followed?.endAll()).then(leftRunning))),
@@ -717,11 +741,13 @@ export function createAgentRunner(
         ]
           .filter(Boolean)
           .join('; ');
-        if (stopped) return reject(new Error(why));
-        const out = outcome(code, read);
-        if (!why) return resolve(out);
-        // The run finished, so what it used and answered is kept though nothing is taken from it.
-        reject(new CodingAgentError(why, { tokens: out.tokens, costUsd: out.costUsd }, out.testSummary));
+        const limited = stopped === late && kind !== 'claude';
+        if (stopped && !limited) return reject(new Error(why));
+        const out = limited ? atLimit() : outcome(code, read);
+        if (!changed && !back) return resolve(out);
+        // What the run used, and answered if it finished, is kept though nothing is taken from it.
+        const spend = { tokens: out.tokens, costUsd: out.costUsd };
+        reject(new CodingAgentError(why, spend, limited ? undefined : out.testSummary));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
