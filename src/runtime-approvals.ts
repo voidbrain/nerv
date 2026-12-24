@@ -22,12 +22,14 @@ import {
   type OwnerAction,
   type PeerSeat,
 } from './runtime-api.ts';
+import { judgedStart } from './casper.ts';
 import type { BaseHealth, PeerVerdict, VerdictAsk } from './kaji-link.ts';
 import type { SeatPool } from './seat-pool.ts';
 import {
   finishPrintPart,
   isPendingRemotePrint,
   sliceLibraryPartAsync,
+  type NamedPart,
   type PartContent,
   type PendingRemotePrint,
   type PrintPartReply,
@@ -434,10 +436,19 @@ export class RuntimeApprovals {
 
   async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
     if (GITHUB_WRITE_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
-    const { pattern, effect, intent, cloudAllowed } = (await this.host.nervous.call('actions.preview', {
+    const startsPrint =
+      action.tool === 'printer.start' || (action.tool === 'kaji.run' && action.args.tool === 'printer.start');
+    const { pattern, effect, intent, cloudAllowed, plate } = (await this.host.nervous.call('actions.preview', {
       sortieId,
       tool: action.tool,
-    })) as { pattern: Pattern; effect: Effect; intent?: boolean; cloudAllowed?: boolean };
+      ...(startsPrint ? { args: action.args } : {}),
+    })) as {
+      pattern: Pattern;
+      effect: Effect;
+      intent?: boolean;
+      cloudAllowed?: boolean;
+      plate?: NamedPart[];
+    };
     let casper: Verdict | undefined, casperError: string | undefined;
     let extras: Verdict[] = [];
     let late: PeerSeat[] = [];
@@ -464,7 +475,10 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
-      const shown = promptArgs(action.tool, action.args);
+      const shown = judgedStart(action.tool, promptArgs(action.tool, action.args), plate ?? [], [
+        action.request,
+        ...(action.earlier ?? []).slice(-3).map((t) => t.request),
+      ]);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host

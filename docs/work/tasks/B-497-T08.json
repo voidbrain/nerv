@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-497-T08",
+  "parent": "B-497",
+  "title": "Failing test first: the judges get a print's parts one by one, with the owner's word that named each, so \"antenne\" or a comma in a name is no extra part",
+  "goal": "A print the owner asked for in his own words is not refused by the judge",
+  "status": "implemented",
+  "acceptance": [
+    "Owner's sorties 2026-12-24 (installed 53f62be57): two rightly sliced plates were refused. \"stampa la pinna gps e le antenne di Butter\" (09:49Z, 09:57Z): \"a back bumper not asked for\". \"stampa il GPS buzzer fin e il back bumper di Butter\" (35cc7c01, 10:03Z): \"an extra unrequested part (O4 antennas)\", because the one name \"O4 antennas, back bumper\" was read as two in the joined text.",
+    "Failing tests first, with a stand-in judge (test/judge-matched-parts.test.ts): both sentences and \"la pinna e il retro\" wait on the owner's card; a part that only the planner named is still rejected; nothing starts without the card.",
+    "For the judges only, the text of the parts is replaced by a list from NERV's own slice: name, file, count, and the owner's words that NERV matched, only when the owner wrote them and only when these are exactly the arguments NERV wrote.",
+    "The gate's rules, the arguments of printer.start, the card and the prompt for every other action are unchanged. Still to see: the owner's sentences on the live base once this is installed."
+  ],
+  "dependsOn": [
+    "B-497-T03"
+  ],
+  "resources": [
+    "src/casper.ts",
+    "src/blueprint-print.ts",
+    "src/print-job.ts",
+    "src/store-sorties.ts",
+    "src/runtime-approvals.ts",
+    "test/judge-matched-parts.test.ts",
+    "docs/work/records/B-497.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
