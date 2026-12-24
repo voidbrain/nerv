@@ -374,6 +374,7 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/mobile-viewport.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
@@ -381,9 +382,10 @@
       ],
       "families": [
         "workshop-river",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 12
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-i",
@@ -417,11 +419,9 @@
         "test/workshop-move.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
-        "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
@@ -438,7 +438,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 25
+      "minimumTests": 23
     },
     {
       "id": "browser-workshop-k",
@@ -612,6 +612,7 @@
     {
       "id": "browser-workshop-z",
       "files": [
+        "test/sortable-order.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
         "test/usage-rings.browser.mjs",
@@ -627,7 +628,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 18
+      "minimumTests": 19
     },
     {
       "id": "browser-workshop-q",

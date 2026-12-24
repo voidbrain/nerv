@@ -437,6 +437,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/mobile-viewport.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -500,11 +501,9 @@
         "test/workshop-move.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
-        "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
-        "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -827,6 +826,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/sortable-order.browser.mjs",
         "test/agenda-card.browser.mjs",
         "test/coding-jobs-card.browser.mjs",
         "test/usage-rings.browser.mjs",
