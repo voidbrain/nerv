@@ -16,7 +16,10 @@ export async function homeService(work, language = 'en') {
   const home = mkdtempSync(join(tmpdir(), 'nerv-home-data-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
-  store.setLanguage = async (/** @type {string} */ l) => ({ language: l });
+  // The saved language is the one the status then says, as in the real service.
+  let saved = { language };
+  store.languageSettings = async () => saved;
+  store.setLanguage = async (/** @type {'en' | 'it'} */ l) => (saved = { language: l });
   const token = 'h'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
