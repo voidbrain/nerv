@@ -6,9 +6,9 @@ import {
   closeLentFolder,
   findJobProcesses,
   inTempFolder,
+  leftOfJob,
   markJob,
   openLentFolder,
-  stillRunning,
   type JobMark,
 } from './agy-leftovers.ts';
 import {
@@ -450,6 +450,7 @@ export function createAgentRunner(
         if (kind === 'antigravity' && inTempFolder(worktree))
           throw new Error('the repository is in a temp folder, which every agy job may write');
         await openLentFolder(worktree, options.findLeft);
+        if (mark) closeLentFolder(worktree, mark);
         lent = await lendJobGitFolder(worktree);
       }
     } catch (e) {
@@ -487,29 +488,23 @@ export function createAgentRunner(
         );
       }
     };
+    /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
+    const leftRunning = async (): Promise<string | undefined> => {
+      if (!lent || !mark) return undefined;
+      return leftOfJob(worktree, mark, options.findLeft);
+    };
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (check) {
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const back = giveBack(false);
-        if (back && e instanceof CodingAgentError) throw new CodingAgentError(`${e.message}; ${back.message}`, e.spend);
+        const more = [await leftRunning(), giveBack(false)?.message].filter(Boolean);
+        if (more.length && e instanceof CodingAgentError)
+          throw new CodingAgentError([e.message, ...more].join('; '), e.spend);
         throw e;
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
-    /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
-    const leftRunning = async (): Promise<string | undefined> => {
-      if (!lent || !mark) return undefined;
-      const why = await stillRunning(mark, options.findLeft);
-      if (!why) return undefined;
-      try {
-        closeLentFolder(worktree, mark);
-        return why;
-      } catch (e) {
-        return `${why}; NERV could not note that (${e instanceof Error ? e.message : e}), so start no other job in this worktree`;
-      }
-    };
     /** Whether agy is still what was checked, asked of a stopped job too, whose time and signal are over. */
     const changedAgy = async (): Promise<string | undefined> =>
       check &&
@@ -587,13 +582,14 @@ export function createAgentRunner(
         return giveBack(take);
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
-        const back = done();
-        if (back) return reject(back);
-        reject(
+        const failed =
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
-            : new Error(`setup: ${kind} could not start: ${err.message}`),
-        );
+            : new Error(`setup: ${kind} could not start: ${err.message}`);
+        const settle = () => reject(done() ?? failed);
+        // The self-check ran agy: the note stays when that left something.
+        if (lent && mark) void leftRunning().finally(settle);
+        else settle();
       });
       // At the exit, not the close: a process left running may hold the output open.
       const leftovers = new Promise<string | undefined>((ready) =>

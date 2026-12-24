@@ -233,7 +233,7 @@ looks for the rest:
 - **Ended**: agy's own process group and every process NERV saw start below agy, four times a second from agy's own start
   (`DescendantTracker`), once agy has exited. Each is checked by its number and start time just before the signal.
 - **Looked for**: whatever else of the job runs is still in agy's sandbox, which it cannot leave. Each job's sandbox carries
-  a mark: before the job NERV makes `/Users/Shared/nerv-job-<random>` with two folders of random names, and the job's deny
+  a mark: before the job NERV makes `/Users/Shared/nerv-job-<NERV's number>-<random>` with two folders of random names, and the job's deny
   list names one of them. NERV asks macOS (`sandbox_check`, a system call without public documentation, through
   `osascript`) which processes may read the one and not the other.
 - **The mark never ends a process.** Two versions that did could be turned against the owner's other programs (reviews of
@@ -241,10 +241,15 @@ looks for the rest:
   every process with a sandbox shows once the closed folder is gone. A wrong mark now costs a refused job and nothing else.
 - **Something still runs**: NERV takes nothing from the job, and its error names each program and its number, for the owner
   to decide. NERV has no button that ends it. The worktree gets no lent Git folder again until a new look finds nothing of
-  that run (a note in the worktree's folder below the repository's `.git/worktrees`), because such a process could write in
-  the next one at the same path.
-- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; after 3 s what was
-  found last is named. Before and after each look a process of NERV's own with the mark must show it, and one with another
+  that run, because such a process could write in the next one at the same path. The note that says so is in the
+  worktree's folder below the repository's `.git/worktrees`. NERV writes it before agy first starts and takes it away
+  after a look that finds nothing, so it also holds when NERV is killed in the middle of a job.
+- **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
+  runs. The job of another NERV that still runs is left to that one. The marks of a NERV that is gone are removed then,
+  and before each agy job.
+- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; what is still
+  found after 3 s is named. A process that is gone shows no mark and counts as over: programs start and end all the time on
+  a busy Mac, and once kept every look from its end (review of #2607). The looks may take 30 s; usually it is 1 to 4 s. Before and after each look a process of NERV's own with the mark must show it, and one with another
   sandbox must be able to read both folders. Otherwise, and on another system or an Intel Mac, NERV says that it could not
   check, and that counts as something running.
 - **Seen before each job**: the self-check's script must be refused the one folder, may read the other, and cannot write
