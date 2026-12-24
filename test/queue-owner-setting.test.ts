@@ -3,11 +3,16 @@
 // make or widen one: no chat, model, MCP call, other base, read-only client or admin token. A real Store and server on a
 // throwaway database; invented queues only.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { readConfig } from '../src/config.ts';
 import { ForecastSettingsStore } from '../src/forecast-settings-store.ts';
-import type { QueueRun } from '../src/queue-runs.ts';
-import type { QueueSetting } from '../src/queue-setting.ts';
+import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { queueTerms, type QueueSetting } from '../src/queue-setting.ts';
+import { SETTING_CHANGED } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -26,9 +31,17 @@ const run = (runner: QueueRun['runner'], extra: Partial<QueueRun> = {}): QueueRu
   start: 'now',
   ...extra,
 });
-/** B-604: queues whose Save is pressed on a page that shows them as they are now. */
-const pressed = (store: Store, queues: readonly number[]) =>
-  queues.map((queue) => ({ queue, grant: store.queues().grants.standing(queue)?.id ?? null }));
+/** B-604: queues whose Save is pressed on a page that shows them, with `of`, as they are now. */
+const pressed = (
+  store: Store,
+  queues: readonly number[],
+  of: { queues?: number; runs?: readonly QueueRun[] } = store.forecastSettings().get(),
+) =>
+  queues.map((queue) => ({
+    queue,
+    grant: store.queues().grants.standing(queue)?.id ?? null,
+    agent: queueTerms(of, queue, new Date(), DEFAULT_QUEUE_RUNNER, undefined).runner,
+  }));
 const save = (store: Store, queues: number, runs: QueueRun[], more: Partial<QueueSetting> = {}, by = 'page' as const) =>
   store.saveQueueSetting({ queues, runs, seen: store.forecastSettings().get(), save: [], ...more }, by);
 const standing = (store: Store) =>
@@ -179,7 +192,7 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     store.forecastSettings().save({ hoursPerDay: 6 });
     const past = { at: Date.now() - 1000 };
     const out = save(store, 2, [run('opencode-local'), run('claude', { until: past })], {
-      save: pressed(store, [1, 2, 3]),
+      save: pressed(store, [1, 2, 3], { queues: 2, runs: [run('opencode-local'), run('claude', { until: past })] }),
     });
     assert.deepEqual(out.approved, []);
     assert.equal(store.forecastSettings().get().hoursPerDay, 6);
@@ -195,6 +208,39 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     assert.equal(grants.standingLive(grants.standing(1)), true);
     store.db.prepare("UPDATE queue_standing SET base = 'another-base'").run();
     assert.equal(grants.standingLive(grants.standing(1)), false);
+  });
+});
+
+// B-604-T02 (review of #2609): the default agent for queues is config.json's, not the settings', so it can change after
+// the line is drawn: a line that showed codex, and no money, approved paid work.
+describe('B-604-T02 a press approves the agent its line showed', () => {
+  it('the default agent changed since: nothing is saved, and the line read again approves the paid one', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-save-agent-'));
+    const store = new Store(':memory:', undefined, { home });
+    try {
+      const agent = (runner: QueueRun['runner']) =>
+        writeFileSync(
+          join(home, 'config.json'),
+          JSON.stringify({ ...readConfig(home), queueRunner: { runner, model: 'default' } }),
+        );
+      const press = (drawn: QueueRun['runner']) =>
+        save(store, 2, [run('codex', { queue: 1 })], {
+          save: [
+            { queue: 1, grant: null, agent: 'codex' },
+            { queue: 2, grant: null, agent: drawn },
+          ],
+        }).approved;
+      agent('codex');
+      store.forecastSettings().save({ queues: 2, runs: [run('codex', { queue: 1 })] });
+      agent('claude-sdk');
+      assert.throws(() => press('codex'), { code: SETTING_CHANGED });
+      assert.deepEqual(standing(store), [], 'neither queue of the press');
+      assert.deepEqual(press('claude-sdk'), [1, 2]);
+      assert.equal(standing(store).find((s) => s.queue === 2)!.runner, 'claude-sdk');
+    } finally {
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 
@@ -245,7 +291,7 @@ describe('F-268-T03 nothing else can set a queue', () => {
       return { status: r.status, json: (await r.json()) as Record<string, unknown> };
     };
     const path = '/api/live-index/queue-setting';
-    const setting = { queues: 1, runs: [run('claude')], seen: {}, save: [{ queue: 1, grant: null }] };
+    const setting = { queues: 1, runs: [run('claude')], seen: {}, save: [{ queue: 1, grant: null, agent: 'claude' }] };
     try {
       const refused = await send('PUT', path, token, setting);
       assert.equal(refused.status, 403);
@@ -267,6 +313,8 @@ describe('F-268-T03 nothing else can set a queue', () => {
       assert.equal((await send('PUT', path, session, { ...setting, by: 'phone' })).status, 400);
       // B-604: a page from before the change names no grant; it saves nothing.
       assert.equal((await send('PUT', path, session, { ...setting, save: [1] })).status, 400);
+      // B-604-T02: nor does one that names no agent.
+      assert.equal((await send('PUT', path, session, { ...setting, save: [{ queue: 1, grant: null }] })).status, 400);
       const saved = await send('PUT', path, session, { ...setting, seen: { hoursPerDay: 6 } });
       assert.equal(saved.status, 200);
       assert.deepEqual(saved.json, { hoursPerDay: 6, queues: 1, runs: [run('claude', { queue: 1 })] });

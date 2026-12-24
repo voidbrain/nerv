@@ -17,7 +17,8 @@ import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import { changeQueueAgent, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, DEFAULT_QUEUE_RUNNER, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
+import { queueTerms } from '../src/queue-setting.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
@@ -278,9 +279,17 @@ function setup(
   };
 }
 
-/** B-604: queues whose Save is pressed on a page that shows them as they are now. */
-const pressed = (store: Store, queues: readonly number[]) =>
-  queues.map((queue) => ({ queue, grant: store.queues().grants.standing(queue)?.id ?? null }));
+/** B-604: queues whose Save is pressed on a page that shows them, with `of`, as they are now. */
+const pressed = (
+  store: Store,
+  queues: readonly number[],
+  of: { queues?: number; runs?: readonly QueueRun[] } = store.forecastSettings().get(),
+) =>
+  queues.map((queue) => ({
+    queue,
+    grant: store.queues().grants.standing(queue)?.id ?? null,
+    agent: queueTerms(of, queue, new Date(), DEFAULT_QUEUE_RUNNER, undefined).runner,
+  }));
 
 /** F-268: the owner presses Save on the page: every queue as the settings have it now. */
 const ownerSaves = (h: ReturnType<typeof setup>) => {
@@ -1644,7 +1653,12 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
       });
       const saves = (runs: readonly ReturnType<typeof run>[]) =>
         h.store.saveQueueSetting(
-          { queues: runs.length, runs, seen: h.store.forecastSettings().get(), save: pressed(h.store, [1, 2]) },
+          {
+            queues: runs.length,
+            runs,
+            seen: h.store.forecastSettings().get(),
+            save: pressed(h.store, [1, 2], { queues: runs.length, runs }),
+          },
           'page',
         );
       saves(before);
@@ -1661,7 +1675,12 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
   it('a queue whose saved end has passed starts nothing, also on an approval with no end', async () => {
     const h = setup();
     h.store.saveQueueSetting(
-      { queues: 1, runs: [run('claude')], seen: h.store.forecastSettings().get(), save: pressed(h.store, [1]) },
+      {
+        queues: 1,
+        runs: [run('claude')],
+        seen: h.store.forecastSettings().get(),
+        save: pressed(h.store, [1], { queues: 1, runs: [run('claude')] }),
+      },
       'page',
     );
     h.queues.freeze(1, [A1]);
@@ -1686,7 +1705,12 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
   ) => {
     const seen = h.store.forecastSettings().get();
     const { approved } = h.store.saveQueueSetting(
-      { queues, runs: runs ?? seen.runs ?? [], seen, save: pressed(h.store, save) },
+      {
+        queues,
+        runs: runs ?? seen.runs ?? [],
+        seen,
+        save: pressed(h.store, save, { queues, runs: runs ?? seen.runs ?? [] }),
+      },
       'page',
     );
     await h.supervisor.settingsSaved(false);
@@ -1775,7 +1799,7 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
   });
   const saves = (h: ReturnType<typeof setup>, queues: number, runs: QueueRun[], save: number[] = []) =>
     h.store.saveQueueSetting(
-      { queues, runs, seen: h.store.forecastSettings().get(), save: pressed(h.store, save) },
+      { queues, runs, seen: h.store.forecastSettings().get(), save: pressed(h.store, save, { queues, runs }) },
       'page',
     ).approved;
   const passes = async (h: ReturnType<typeof setup>) => {

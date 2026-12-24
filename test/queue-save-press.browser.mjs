@@ -155,7 +155,7 @@ test('a press approves a queue once, with a real pass behind the page', { timeou
           queues: 1,
           runs: seen.runs ?? [],
           seen,
-          save: [{ queue: 1, grant: queues.grants.standing(1)?.id ?? null }],
+          save: [{ queue: 1, grant: queues.grants.standing(1)?.id ?? null, agent: 'claude' }],
         },
         'phone',
       );
