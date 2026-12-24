@@ -187,6 +187,12 @@ interface Tick {
         --bx-font-size-md: var(--control-font);
       }
     }
+    /* On a phone the message box has the row for itself: Speak shares the next one with Send. */
+    @media (max-width: 480px) {
+      bx-composer .acts {
+        flex: 1 1 60%;
+      }
+    }
     /* On a phone the page scrolls, so the chat has a least height of its own. */
     @media (max-width: 700px) {
       :host {
