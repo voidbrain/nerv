@@ -174,13 +174,14 @@ const ALL =
 const PAIR = /(?:^|\s)(?:coppia|coppie|paio|paia|pair|pairs)\s+(?:di|of)(?=\s|$)/gu;
 /**
  * B-481-T02: the kinds of a piece's words: b "both", a "tutti i", q "tutti e quattro", p "coppia di", n a number, c
- * "copie", s a side, t a plural article or "the", o a singular one, d "di", w any other word.
+ * "copie", s a side, t "the", i a plural article, o a singular one, d "di", w any other word.
  * "Entrambi i (due) piedini", "i due piedini entrambi", "tutti i (quattro) piedini", "all four (of the) feet",
  * "i piedini tutti e quattro".
  */
-const SIMPLE = /^(?:b(?:d?t)?n?w+|t?n?w+b|an?w+|q(?:d?t)?w+|t?w+q)$/u;
-/** "la pinna", "due pinne", "the two fins"; a plural needs its number. */
-const BESIDE = /^[to]?n?w+$/u;
+const SIMPLE = /^(?:b(?:d?[ti])?n?w+|[ti]?n?w+b|an?w+|q(?:d?[ti])?w+|[ti]?w+q)$/u;
+/** A part beside it: "due pinne", "the two fins", or a plain singular ("la pinna", "the fin"). */
+const BESIDE = /^[tio]?nw+$/u;
+const BESIDE_ONE = /^[to]?w+$/u;
 /** Such a word after the drone's name is no drone. */
 const SET_WORD = /(?:^|\s)(?:tutt[ie]|entramb[ie]|ambedue|both|all)(?=[\s,;]|$)/iu;
 /** B-481-T01: an article stops the count of the piece before it: a singular one means 1, the others leave it unset. */
@@ -196,6 +197,13 @@ const ARTICLES: Record<string, 'one' | 'unset'> = {
 const ELIDED = /(^|\s)l['’]\s*/gu;
 /** B-455-T01: a plural part word ("piedini", "braccetti", "feet"): with no side, the left and right pair. */
 const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u.test(word));
+/**
+ * B-481-T02: a word that may be a plural beside "both" or "all": -i, -s, "feet", and -e ("pinne", but "posteriore" too),
+ * which only "the" or "a" makes a singular ("the frame"). A word with no vowel ("gps") is none.
+ */
+const maybePlural = (word: string, the: boolean) =>
+  word === 'feet' ||
+  (/[aeiou]/u.test(word) && (/[is]$/u.test(word) || (word.endsWith('e') && !(the && !ALIASES[word]))));
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
@@ -271,7 +279,7 @@ export function wantedParts(text: string, one = false): Wanted[] {
         kinds += 'n';
         number = item.count = count;
       } else if (ARTICLES[word] && !item.words.length) {
-        kinds += ARTICLES[word] === 'one' ? 'o' : 't';
+        kinds += ARTICLES[word] === 'one' ? 'o' : word === 'the' ? 't' : 'i';
         item.article = ARTICLES[word];
       } else if (FILLER.has(word)) kinds += 'd';
       else {
@@ -292,7 +300,11 @@ export function wantedParts(text: string, one = false): Wanted[] {
       ? SIMPLE.test(kinds) &&
         item.words.some(plural) &&
         (item.set === 'all' || item.count === undefined || item.count === 2)
-      : BESIDE.test(kinds) && (item.count !== undefined || !item.words.some(plural));
+      : (item.count ?? 1) > 1
+        ? BESIDE.test(kinds)
+        : // "una pinna", "la pinna": one, unless its word may be a plural ("una pinne").
+          BESIDE_ONE.test(kinds.replace('n', '')) &&
+          !item.words.some((word) => maybePlural(word, kinds.startsWith('t') || kinds.startsWith('n')));
   if (sets.length && (sets.length > 1 || !read.every(plain) || (one && wanted[0]!.set))) sets[0]!.item.doubt = true;
   read.forEach(({ item, kinds }, i) => {
     const next = wanted[i + 1];
@@ -324,6 +336,8 @@ export function wantedParts(text: string, one = false): Wanted[] {
   return wanted;
 }
 
+/** The plural article parsePrintPartPhrase leaves out: "le pinne ed entrambi i piedini" (B-481-T02). */
+const LEADING_PLURAL = /^\s*(?:per\s+favore\s+)?stampa(?:mi|re)?\s+(i|gli|le)\s+/iu;
 const LEADING_DIGIT = /^(\s*(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+)(\d{1,3})\s+/iu;
 
 export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): Promise<Preparation> {
@@ -355,7 +369,8 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       if (/not found/i.test((e as Error).message)) continue;
       return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
     }
-    const part = digit ? `${digit[2]} ${attempt.part}` : attempt.part;
+    const lead = digit?.[2] ?? (parsed.part && LEADING_PLURAL.exec(phrase)?.[1]);
+    const part = lead ? `${lead} ${attempt.part}` : attempt.part;
     return preparePlate(drone, part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));
   }
   const named = parsed.target ?? parsed.words;

@@ -827,6 +827,68 @@ for (const [one, all, phrases] of [
     });
 }
 
+// Review of #2653: with two of every part in the list, a plural beside "both" or "all" that has no number asks, also the
+// Italian one in -e; a singular is one. [fins, back bumpers], or undefined when NERV asks.
+const TWO_OF_ALL = SKIDS.map((p) => ({ ...p, qty: Math.max(p.qty, 2) }));
+for (const [phrase, others] of [
+  ['stampa entrambi i piedini e le pinne di Smoke', undefined],
+  ['stampa le pinne ed entrambi i piedini di Smoke', undefined],
+  ['stampa entrambi i piedini, le pinne e le antenne di Smoke', undefined],
+  ['stampa entrambi i piedini, la pinna e le antenne di Smoke', undefined],
+  ['stampa tutti i piedini e le pinne di Smoke', undefined],
+  ['stampa tutti e quattro i piedini e le antenne di Smoke', undefined],
+  ['stampa entrambi i piedini e pinne di Smoke', undefined],
+  ['stampa entrambi i piedini e la pinne di Smoke', undefined],
+  ['stampa entrambi i piedini e le pinna di Smoke', undefined],
+  ['stampa le pinna ed entrambi i piedini di Smoke', undefined],
+  ['stampa i retro e tutti i piedini di Smoke', undefined],
+  ['stampa una pinne ed entrambi i piedini di Smoke', undefined],
+  ['stampa entrambi i piedini e una pinne di Smoke', undefined],
+  ['print both feet and a fins for Smoke', undefined],
+  ['print both feet and the fins for Smoke', undefined],
+  ['print all the feet and fins for Smoke', undefined],
+  ['print both feet and the pinne for Smoke', undefined],
+  ['stampa entrambi i piedini e la pinna di Smoke', [1, 0]],
+  ['stampa entrambi i piedini e la pinna gps di Smoke', [1, 0]],
+  ['stampa entrambi i piedini e pinna di Smoke', [1, 0]],
+  ['stampa una pinna ed entrambi i piedini di Smoke', [1, 0]],
+  ['stampa i due piedini entrambi e una pinna di Smoke', [1, 0]],
+  ['stampa entrambi i piedini, la pinna e il retro di Smoke', [1, 1]],
+  ['stampa entrambi i piedini e le due pinne di Smoke', [2, 0]],
+  ['stampa due antenne ed entrambi i piedini di Smoke', [0, 2]],
+  ['print both feet and the fin for Smoke', [1, 0]],
+  ['print the rear bumper and both feet for Smoke', [0, 1]],
+  // Without such a word nothing changes: a plural keeps the parts list's number.
+  ['stampa i piedini e le pinne di Smoke', [2, 0]],
+] as [string, number[] | undefined][]) {
+  test(`B-481-T02: two of every part: "${phrase}" ${others ? `prepares ${others}` : 'asks'}`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(TWO_OF_ALL));
+    if (!others) {
+      assert.ok('reply' in out, JSON.stringify(out));
+      assert.equal(out.reply.needsAnswer, true);
+      return;
+    }
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const copies = new Map([
+      [(request.part as { file: string }).file, request.copies ?? 1],
+      ...(request.others ?? []).map((o) => [(o as { file: string }).file, o.copies] as const),
+    ]);
+    assert.deepEqual(
+      ['aos5-foot-left', 'aos5-foot-right', FIN, BACK].map((p) => copies.get(smokeFile(p).file) ?? 0),
+      [1, 1, ...others],
+    );
+  });
+}
+
+test('B-481-T02: "la pinna gps e le antenne" is still one of each', async () => {
+  const out = await prepareBlueprintPrint('stampa la pinna gps e le antenne di Butter', smokeRead(SMOKE_BACK));
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.deepEqual(out.prepared.request.part, smokeFile(FIN));
+  assert.equal(out.prepared.request.copies ?? 1, 1);
+  assert.deepEqual(out.prepared.request.others, [{ ...smokeFile(BACK), copies: 1 }]);
+});
+
 test('B-481-T02: "both" or "all" after the drone\'s name is not read as a drone', async () => {
   for (const phrase of ['stampa i piedini di Smoke, tutti e quattro', 'print two feet for Smoke, both']) {
     const out = await prepareBlueprintPrint(phrase, smokeRead(SKIDS));
