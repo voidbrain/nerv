@@ -4,12 +4,15 @@
   "parent": "F-174",
   "title": "Windows with magnetic borders: move, resize, snap, saved layouts",
   "goal": "Several terminals and job views side by side without overlap",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A failing test first; windows snap to page edges and to each other within a small distance, resize together along a shared edge, and the layout is saved server-side per device; keyboard moves and resizes too; reduced motion respected",
     "Coordinator 2026-12-22, from the drawing of the whole page: on the phone the window tabs stay on one line that scrolls, instead of wrapping over the first screen",
-    "The active window (the last one clicked or typed in) is clearly marked, by `bx-window-layout` itself in 🧱 Bricks' step F-095-T04, with no style of NERV's own. That step is not on Bricks' main yet, so it is no formal dependency here until it is, and this step waits for it. Picture: coding-page-active-1440.png; the owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). He had asked the same day: \"code page windows, will the one with focus be more evident?\""
+    "The active window (the last one clicked or typed in) is clearly marked, by `bx-window-layout` itself in 🧱 Bricks' step F-095-T04, with no style of NERV's own. That step is on Bricks' main since 2026-12-23 (bricks PR 647). Picture: coding-page-active-1440.png; the owner said yes on 2026-12-23 in chat (\"seven Coding pictures ok\"). He had asked the same day: \"code page windows, will the one with focus be more evident?\"",
+    "Built 2026-12-23, with Bricks' windows (bricks:F-095) from a build that holds bricks 3fda61f (0.41.0 on npm does not) until the next Bricks release: each terminal in its own window; the base keeps the places for each device (`terminal_layouts`: places and folder names only, dropped with the device); a terminal that ended keeps its window, closed, with \"Open again\"; a terminal opened on another device gets a window here too; the three presets; on a phone one window at a time, the newest in front",
+    "The page's two columns, jobs at the left and windows at the right from 1100 px as in coding-page-active-1440.png, belonged to no step and are built here. Below that the terminals come first, then the jobs",
+    "Different from the design: Escape goes to the program in the terminal (vim and Claude Code need it), so Shift+Escape leaves it. The line about what the guard stops is not in the picture; F-174-T29 asks for it"
   ],
   "dependsOn": [
     "F-174-T02",
@@ -40,8 +43,8 @@
     "size": "medium",
     "estimate": "2 h agent",
     "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "reviewed": "2026-12-23",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -57,6 +60,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2589,
+      "note": "recorded"
     }
   ]
 }
