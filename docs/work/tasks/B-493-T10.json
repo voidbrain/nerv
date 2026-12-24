@@ -8,16 +8,30 @@
   "acceptance": [
     "A process the job left running (its own session, so the group kill misses it) can still write job-<id>.git while giveBack reads it: such a process is ended, or found and the run refused, before giveBack reads anything (failing test first).",
     "A hard link in the lent folder is a regular file to openNoLinks: a file with more than one link is refused, or a test shows the job's sandbox cannot make a hard link to a file outside its folders (failing test first if refused).",
-    "The size limit is per object (1 GiB): the copy of all objects together gets a limit too, so many objects cannot fill the disk (failing test first)."
+    "The size limit is per object (1 GiB): the copy of all objects together gets a limit too, so many objects cannot fill the disk (failing test first).",
+    "2026-12-24, points 2 and 3 are built, tests first: a hard link is refused for each file NERV reads or copies from the lent folder; the job's objects together are limited to 2 GiB, each counted as 4 KiB at least, before the copy and during it. Point 1 (a process the job left running) comes with the self-check of B-493-T06, so this step stays open.",
+    "2026-12-24, from the review of #2586, still open, each with a failing test first where it can be shown: a process the agent starts on SIGTERM just before it ends, in a group of its own, is found or ended; the job's result says when something was left running or that it is unknown; with a `ps` that hangs or cannot be started, a stopped job settles within seconds (68 s measured)."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "src/process-tree.ts",
+    "test/coding-job-lend.test.ts",
+    "docs/decisions/coding-jobs.md"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2590,
+      "train": 2595,
+      "commit": "030fffba2c5d48f0705d6b1b9f7eedda1ef4f21e"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,16 +40,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 3
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 2383,
       "note": "step recorded"
+    },
+    {
+      "pr": 2590,
+      "note": "points 2 and 3"
     }
   ],
   "areas": [

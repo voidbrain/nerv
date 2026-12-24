@@ -11,15 +11,24 @@ import { needCards } from '../src/needs-view.ts';
 import { toApproval } from '../src/dashboard-view.ts';
 import { removeDir } from './fixtures/teardown.ts';
 
+// F-268: only a queue on the unsandboxed opencode-local still asks with a card.
+const CONFIG = {
+  port: 4317,
+  language: 'en',
+  timeZone: 'Europe/Rome',
+  queueRunner: { runner: 'opencode-local', model: 'default' },
+};
+
 it('B-545: Resume answers once its control is stored, while the supervisor still makes the queue card', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-reply-'));
-  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
+  writeFileSync(join(home, 'config.json'), JSON.stringify(CONFIG));
   const store = new Runtime(join(home, 'nerv.db'), undefined, home, { freeGB: () => 100 });
   // The pass makes the queue's card through the gate; this gate answers only when the test lets it.
   let answer = () => {};
   let asked = false;
   const held = new Promise<void>((done) => (answer = done));
   const supervisor = (store as unknown as { queueSupervisor(): { deps: Record<string, unknown> } }).queueSupervisor();
+  supervisor.deps.nodes = async () => [];
   supervisor.deps.act = async () => {
     asked = true;
     await held;
@@ -46,15 +55,16 @@ it('B-545: Resume answers once its control is stored, while the supervisor still
   }
 });
 
-it('B-545: a queue whose queue card waits says so with the card, and at once that it is paused', async () => {
+it('B-545: a queue whose card waits says so with the card, and at once that it is paused', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-card-'));
-  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome' }));
+  writeFileSync(join(home, 'config.json'), JSON.stringify(CONFIG));
   const store = new Runtime(join(home, 'nerv.db'), undefined, home, { freeGB: () => 100 });
   const supervisor = (
     store as unknown as {
       queueSupervisor(): { deps: Record<string, unknown>; control(queue: number, action: 'resume'): Promise<void> };
     }
   ).queueSupervisor();
+  supervisor.deps.nodes = async () => [];
   supervisor.deps.act = async () => ({ outcome: 'approval', reason: '', approvalId: 'invented' });
   try {
     store.forecastSettings().save({ queues: 1 });
@@ -72,7 +82,7 @@ it('B-545: a queue whose queue card waits says so with the card, and at once tha
   }
 });
 
-it('B-545: a queue card says it is approved in Telegram, where alone the service takes it', () => {
+it('B-545: a lane card says it is approved in Telegram, where alone the service takes it', () => {
   const card = (tool: string) =>
     toApproval({
       id: `ap-${tool}`,
@@ -89,8 +99,8 @@ it('B-545: a queue card says it is approved in Telegram, where alone the service
       expires: '2026-11-25T09:00:00.000Z',
       decision: null,
     });
-  const said = needCards(['queue.allow', 'queue.allow_night', 'queue.start'].map(card), [], 'en').map((c) =>
+  const said = needCards(['lane.approve', 'queue.start_batch'].map(card), [], 'en').map((c) =>
     c.kind === 'single' ? c.approveOnlyIn : undefined,
   );
-  assert.deepEqual(said, ['Approve in Telegram', 'Approve in Telegram', null]);
+  assert.deepEqual(said, ['Approve in Telegram', null]);
 });

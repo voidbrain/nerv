@@ -55,8 +55,13 @@ export interface MemoryCard {
 
 export type NeedCard = SingleCard | MemoryCard;
 
-/** The cards src/store-sorties.ts approves only by a tap in Telegram: a lane (F-223-T09), a queue card (B-545). */
-const TELEGRAM_ONLY = new Set(['lane.approve', 'queue.allow', 'queue.allow_night']);
+/** What stands where on the page: each card by its kind and id, and each fact in it (B-599: SteadyCards compares two). */
+export function cardOrder(cards: readonly NeedCard[]): string[] {
+  return cards.flatMap((c) => [`${c.kind}:${c.id}`, ...(c.kind === 'memory' ? c.ids : [])]);
+}
+
+/** The cards src/store-sorties.ts approves only by a tap in Telegram: a lane (F-223-T09). */
+const TELEGRAM_ONLY = new Set(['lane.approve']);
 
 const WORDS = {
   en: {

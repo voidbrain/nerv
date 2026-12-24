@@ -10,6 +10,7 @@ import {
   upgradeWith,
   allowanceText,
   landedByProvider,
+  nearlyUsed,
   providerAllowances,
   queueRunners,
   type AllowancePlan,
@@ -320,4 +321,26 @@ test('F-170-T25: an exhausted week delays a night step to the first night after 
     ['N', at(2030, 0, 7, 23)],
     ['M', new Date(new Date(2030, 0, 7, 23).getTime() + 2 * HOUR).toString()],
   ]);
+});
+
+test('F-216-T11: a five-hour window at 90% or more is told for its own agent; no current reading, no line', () => {
+  const read = (usedPercent: number, minutesAgo = 5, windowMinutes = 300, provider = 'claude'): UsageProvider[] => {
+    const at = new Date(now - minutesAgo * 60_000).toISOString();
+    const resetsAt = new Date(now - minutesAgo * 60_000 + HOUR).toISOString();
+    const view = usageView(
+      [{ provider, observedAt: at, buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes, resetsAt }] }],
+      now,
+    );
+    return view.state === 'ready' ? view.providers : [];
+  };
+  assert.equal(nearlyUsed('claude', read(93.4), now), 93);
+  assert.equal(nearlyUsed('claude', read(90), now), 90);
+  assert.equal(nearlyUsed('claude', read(89.9), now), null);
+  assert.equal(nearlyUsed('claude', read(95, 5, 10_080), now), null, 'the week is not the five-hour window');
+  assert.equal(nearlyUsed('claude', read(95, 90), now), null, 'it has reset since it was read');
+  assert.equal(nearlyUsed('claude', read(95), now + 2 * HOUR), null, 'or since the page got it');
+  assert.equal(nearlyUsed('codex', read(95), now), null);
+  assert.equal(nearlyUsed('claude-sdk', read(95), now), null, 'API credit has no such window');
+  assert.equal(nearlyUsed('opencode', read(95), now), null);
+  assert.equal(nearlyUsed('claude', [], now), null);
 });

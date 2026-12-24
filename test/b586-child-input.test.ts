@@ -1,11 +1,12 @@
 // B-586: a child process that ends, or closes its input, before NERV has written all of it costs that one piece of
 // work, never NERV: the write fails (EPIPE), and an error nobody listens for ends the whole process. Invented data only.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import child, { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { runEva03Job } from '../src/eva-runner.ts';
 import { McpClient } from '../src/mcp.ts';
@@ -13,6 +14,8 @@ import { McpClient } from '../src/mcp.ts';
 const dirs: string[] = [];
 const savedPath = process.env.PATH ?? '';
 afterEach(() => {
+  mock.restoreAll();
+  syncBuiltinESMExports();
   process.env.PATH = savedPath;
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -27,7 +30,7 @@ describe(
   { skip: process.platform === 'win32' },
   () => {
     /** A job that leaves more object names than a pipe holds, with a `git` whose given command does `script`. */
-    async function job(scripts: Record<string, string>) {
+    async function job(scripts: Record<string, string>, packed = false) {
       const root = folder('git');
       const repo = join(root, 'sample');
       execFileSync('git', ['init', '-q', '-b', 'main', repo]);
@@ -46,15 +49,41 @@ describe(
         { repoId: 'sample', jobId: 'b586', prompt: 'x' },
         [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
         async () => {
-          const objects = join(repo, '.git', 'nerv-runs', 'job-b586', 'objects', 'ab');
+          const own = join(repo, '.git', 'nerv-runs', 'job-b586', 'objects');
+          const objects = join(own, 'ab');
           mkdirSync(objects);
-          for (let i = 0; i < 4000; i++) writeFileSync(join(objects, i.toString(16).padStart(38, '0')), '');
+          if (packed) {
+            mkdirSync(join(own, 'pack'));
+            writeFileSync(join(own, 'pack', `pack-${'a'.repeat(40)}.pack`), 'PACK');
+          } else for (let i = 0; i < 4000; i++) writeFileSync(join(objects, i.toString(16).padStart(38, '0')), '');
           process.env.PATH = `${bin}${delimiter}${savedPath}`;
           return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
         },
         { startRef: 'main' },
       );
     }
+
+    // B-586-T02: as when Git is gone, or the Mac has no process left to give.
+    for (const [command, packed] of [
+      ['pack-objects', false],
+      ['index-pack', false],
+      ['index-pack', true],
+    ] as const)
+      it(`${command} cannot start${packed ? ', for a pack' : ''}`, async () => {
+        const spawn = child.spawn as (...args: unknown[]) => unknown;
+        let stopped = 0;
+        // With no time limit: Node 24 keeps the timer of a child that never started, and this file would wait for it.
+        mock.method(child, 'spawn', (file: string, args: string[], options: object) =>
+          file === 'git' && args[0] === command && ++stopped
+            ? spawn('/nowhere/git', args, { ...options, timeout: undefined })
+            : spawn(file, args, options),
+        );
+        syncBuiltinESMExports();
+        const done = await job({}, packed);
+        assert.equal(stopped, 1);
+        assert.equal(done.status, 'failed', JSON.stringify(done));
+        assert.match(done.testResult.summary, /could not take the job's objects/);
+      });
 
     it('pack-objects ends without reading the names', async () => {
       const done = await job({ 'pack-objects': 'exit 1' });
@@ -87,6 +116,29 @@ setTimeout(() => process.exit(3), 1000);`;
     client.close();
   }
 });
+
+// Windows gives NERV no write error for this one, so its call ends at the 20 s limit there (CI run 51458294761).
+it(
+  'B-586-T02: an MCP server that closes its input and lives on fails the call within seconds',
+  { skip: process.platform === 'win32' },
+  async () => {
+    // Through the file number: closing process.stdin would leave the pipe itself open.
+    const script = `const fs = require('node:fs');
+fs.readSync(0, Buffer.alloc(65536));
+fs.closeSync(0);
+console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }));
+setTimeout(() => {}, 60000);`;
+    const client = new McpClient({ id: 'sample', command: process.execPath, args: ['-e', script] });
+    const from = Date.now();
+    try {
+      await assert.rejects(client.listTools(), /MCP server closed its input/);
+      // Not after the 20 s a server has to answer (B-586-T02).
+      assert.ok(Date.now() - from < 10_000);
+    } finally {
+      client.close();
+    }
+  },
+);
 
 it(
   'B-586: a script plan that closes its input before the answer ends by itself, not NERV',

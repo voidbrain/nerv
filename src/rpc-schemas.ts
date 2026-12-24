@@ -201,6 +201,13 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-268-T03: the owner's Save of the queues; Store.saveQueueSetting checks the setting. The server sets `by`.
+  'queue.saveSetting': {
+    type: 'object',
+    required: ['setting', 'by'],
+    properties: { setting: { type: 'object' }, by: { enum: ['page', 'phone'] } },
+    additionalProperties: false,
+  },
   'queue.landGreen': {
     type: 'object',
     required: ['repo'],
@@ -1188,6 +1195,38 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  // F-216-T11: the owner's press on a coding job (readJobPress made it): no tool or approval can be passed.
+  'coding.press': {
+    type: 'object',
+    required: ['press', 'from'],
+    properties: {
+      press: { type: 'string', pattern: '^[0-9a-f-]{36}$' },
+      from: { enum: ['dashboard', 'phone'] },
+      again: { type: 'string', minLength: 1, maxLength: 200 },
+      start: {
+        type: 'object',
+        required: ['repoId', 'agent'],
+        properties: {
+          repoId: { type: 'string', minLength: 1, maxLength: 200 },
+          agent: { type: 'string', minLength: 1, maxLength: 200 },
+          model: { type: 'string', minLength: 1, maxLength: 200 },
+          stepId: { type: 'string', minLength: 1, maxLength: 200 },
+          task: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+      changes: {
+        type: 'object',
+        required: ['jobId', 'prompt'],
+        properties: {
+          jobId: { type: 'string', minLength: 1, maxLength: 200 },
+          prompt: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
     },
     additionalProperties: false,
   },

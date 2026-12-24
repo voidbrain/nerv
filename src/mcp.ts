@@ -13,6 +13,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { BLUEPRINTS_READS, BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { effects, type Effect } from './policy.ts';
+import { killChild } from './kill-child.ts';
 
 export interface McpTool {
   name: string;
@@ -377,8 +378,14 @@ export class McpClient implements McpConnection {
       }
       this.pending.clear();
     };
-    // B-586: a server that ended or closed its input (EPIPE) fails its calls by its exit or their time limit.
-    child.stdin!.on('error', () => undefined);
+    // B-586: a write failed (EPIPE). A server that ended says why with its exit, which comes just after; one that lives
+    // on with its input closed can answer nothing more, so it is ended.
+    child.stdin!.on('error', () => {
+      setTimeout(() => {
+        fail(`MCP server closed its input${tail()}.`);
+        killChild(child);
+      }, 2000).unref();
+    });
     child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
     child.on('exit', (code) => fail(`MCP server ended${code !== null ? ` (exit ${code})` : ''}${tail()}.`));
     this.ready = this.request('initialize', {
@@ -447,7 +454,7 @@ export class McpClient implements McpConnection {
     this.closed = true;
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
-    this.child?.kill();
+    if (this.child) killChild(this.child);
   }
 }
 
