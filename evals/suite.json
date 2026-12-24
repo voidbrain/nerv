@@ -361,15 +361,17 @@
         "test/reminders-inbox.browser.mjs",
         "test/workshop-river-panels.browser.mjs",
         "test/workshop-mock.browser.mjs",
-        "test/timeline-step-cards.browser.mjs"
+        "test/timeline-step-cards.browser.mjs",
+        "test/compare-window.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "waiting-state",
         "accessibility",
-        "workshop-graph"
+        "workshop-graph",
+        "coding-jobs"
       ],
-      "minimumTests": 21
+      "minimumTests": 23
     },
     {
       "id": "browser-workshop-h",
@@ -488,16 +490,14 @@
       "id": "browser-workshop-m",
       "files": [
         "test/workshop-river-line-reasons.browser.mjs",
-        "test/workshop-dep-status.browser.mjs",
-        "test/compare-window.browser.mjs"
+        "test/workshop-dep-status.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
-        "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-n",
