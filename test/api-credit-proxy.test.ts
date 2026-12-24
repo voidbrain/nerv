@@ -166,8 +166,10 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
   it("refuses a job's requests once its counted cost reaches its budget", async () => {
     const { api, proxy } = await setup();
     const grant = await proxy.grant(COST);
-    assert.equal((await post(`${grant.baseUrl}/v1/messages`, grant.token)).status, 200);
-    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    // B-603: small enough to fit; the stand-in then counts exactly the budget.
+    const small = { ...ASK, max_tokens: 100 };
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, grant.token, small)).status, 200);
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token, small);
     assert.equal(res.status, 400);
     assert.match(await res.text(), /API-credit cap/);
     assert.equal(api.seen.length, 1);
