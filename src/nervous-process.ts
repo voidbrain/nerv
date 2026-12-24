@@ -148,7 +148,8 @@ const resumeLimited = () => {
     // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
     lastLookMs: 1500,
     holdUnseen: true,
-    ...(store.codingJobs ? { jobs: store.codingJobs } : {}),
+    // Read only when a job is due: reading it makes tables, and none may come after the Store has opened (B-444-T11).
+    jobs: { resumeDue: (jobId, now) => store.codingJobs?.resumeDue(jobId, now) },
     onStart: () => {
       started = true;
       say(true);

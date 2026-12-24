@@ -292,7 +292,7 @@ export class CodingJobs {
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
-  /** B-614: `JobLaunch.goesOnFrom` of the runs that have not ended. */
+  /** B-614: `JobLaunch.goesOnFrom` of the newest runs, also ended: one may wait for its usage limit. */
   private readonly goesOnFrom = new Map<string, readonly string[]>();
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
   private readonly deps: CodingJobDeps;
@@ -428,7 +428,7 @@ export class CodingJobs {
             runId,
             resumes: { sessionId: target.sessionId, head: job.head, files: job.files },
             spentUsd: job.spentUsd,
-            goesOnFrom: [job.runId],
+            goesOnFrom: [...(this.goesOnFrom.get(job.runId) ?? []), job.runId],
           },
           job.sortieId,
         );
@@ -595,11 +595,10 @@ export class CodingJobs {
         (!runId || r.summary.jobId === runId || !!this.goesOnFrom.get(r.summary.jobId)?.includes(runId)),
     );
     if (!running.length) {
-      const waiting = this.deps.sessionLimits?.waiting(runId ?? jobId);
+      const waiting = this.deps.sessionLimits?.waiting(jobId);
       if (
         waiting &&
-        [waiting.jobId, waiting.runId].includes(jobId) &&
-        (!runId || runId === waiting.runId) &&
+        (!runId || runId === waiting.runId || !!this.goesOnFrom.get(waiting.runId)?.includes(runId)) &&
         this.takeOver(waiting.jobId, 'the owner stopped it')
       ) {
         this.tellStopped(waiting);
@@ -708,8 +707,10 @@ export class CodingJobs {
       actor,
     };
     this.recent.set(runId, { summary, output, events });
-    for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
+    for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT))) {
       this.recent.delete(old);
+      this.goesOnFrom.delete(old);
+    }
     const controller = new AbortController();
     this.controllers.set(runId, controller);
     if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
@@ -721,7 +722,6 @@ export class CodingJobs {
       output.end();
       parser.finish();
       this.controllers.delete(runId);
-      this.goesOnFrom.delete(runId);
     };
     let reported = false;
     const end = (outcome: { result?: CodingJobResult; error?: string }) => {
@@ -1065,7 +1065,7 @@ export class CodingJobs {
       {
         ...rest,
         ...(input.spentUsd === undefined ? {} : { spentUsd: input.spentUsd + res.spend.costUsd }),
-        ...(input.goesOnFrom ? { goesOnFrom: [...input.goesOnFrom, input.runId] } : {}),
+        goesOnFrom: [...(input.goesOnFrom ?? []), input.runId],
         basePrompt,
         prompt:
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +

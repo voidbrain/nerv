@@ -843,7 +843,7 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.stop_job',
     effect: 'write-local',
-    about: 'Stops a running coding job, or one that waits for its usage limit, after approval.',
+    about: 'Stops a running coding job after approval.',
     args: '{"jobId": string}',
   },
   {
