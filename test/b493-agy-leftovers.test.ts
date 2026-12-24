@@ -348,6 +348,60 @@ describe(
       }
     });
 
+    // Review of #2607 at c6809f3b.
+    it('keeps the worktree closed by a line that is not whole, and says so', async () => {
+      const agy = await running(null);
+      const whole = `${agy.pid} ${await processStarted(agy.pid!)}`;
+      const nerv = { pid: await gone(), started: 'then' };
+      const cut = [`${agy.pid} Thu Dec 24`, whole.slice(0, -1), whole.slice(0, -2), `${agy.pid} Thu Dec 24${whole}`];
+      const notes = [];
+      for (const line of cut) notes.push(await noted(nerv, [line]));
+      const noEnd = await noted(nerv, [whole]);
+      noEnd.text = noEnd.text.trimEnd();
+      writeFileSync(noEnd.file, noEnd.text);
+      notes.push(noEnd);
+      try {
+        for (const n of notes) {
+          const said = /cannot read its note .*nerv-job-runs\.json, so the worktree stays closed/;
+          await assert.rejects(
+            openLentFolder(n.worktree, async () => []),
+            said,
+            n.text,
+          );
+          const told: string[] = [];
+          await lookAgain(
+            [n.repo],
+            (line) => told.push(line),
+            async () => [],
+          );
+          assert.match(told.join('\n'), said);
+          assert.equal(readFileSync(n.file, 'utf8'), n.text);
+        }
+      } finally {
+        for (const { root } of notes) rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it('starts no job beside a run that was noted during the look', async () => {
+      const agy = await running(null);
+      const line = `${agy.pid} ${await processStarted(agy.pid!)}\n`;
+      const n = await noted({ pid: await gone(), started: 'then' });
+      try {
+        const during = async () => {
+          if (readFileSync(n.file, 'utf8') === n.text) writeFileSync(n.file, n.text + line);
+          return [];
+        };
+        await assert.rejects(openLentFolder(n.worktree, during), new RegExp(`still runs: agy \\(pid ${agy.pid}\\)`));
+        assert.equal(readFileSync(n.file, 'utf8'), n.text + line);
+        agy.kill('SIGKILL');
+        await once(agy, 'exit');
+        await openLentFolder(n.worktree, during);
+        assert.equal(existsSync(n.file), false);
+      } finally {
+        rmSync(n.root, { recursive: true, force: true });
+      }
+    });
+
     it('takes away only the note it looked for', async () => {
       const n = await noted({ pid: await gone(), started: 'then' });
       try {
