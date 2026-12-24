@@ -242,27 +242,28 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
     });
   const SMALL = { model: 'claude-sonnet-5-5', max_tokens: 100, messages: [] as unknown[] };
 
-  it('refuses a field it does not know, by its name: the API may bill input that is not in the request', async () => {
+  it('refuses a field it does not know, by its place: the API may bill input that is not in the request', async () => {
     const { proxy, paid } = await setup();
     const grant = await proxy.grant(50);
     const user = (block: unknown) => ({ messages: [{ role: 'user', content: [block] }] });
+    const TOP = 'an unknown key at the top of the request';
     const cases: [string, Record<string, unknown>][] = [
-      ['thread', { thread: { type: 'continue', previous_message_id: 'msg_1' } }],
-      ['thread', { thread: null }],
-      ['container', { container: 'container_1' }],
-      ['compaction', { compaction: { type: 'summarize' } }],
-      ['resumption', { resumption: { type: 'enabled' } }],
-      ['service_tier', { service_tier: 'auto' }],
-      ['fallback_credit_token', { fallback_credit_token: 'x' }],
-      ['invented_field', { invented_field: 1 }],
-      ['context_management.invented', { context_management: { invented: 1 } }],
-      ['invented_edit', { context_management: { edits: [{ type: 'invented_edit' }] } }],
-      ['output_config.task_budget', { output_config: { task_budget: { total: 1 } } }],
-      ['messages.invented', { messages: [{ role: 'user', content: 'a', invented: 1 }] }],
-      ['container_upload', user({ type: 'container_upload', file_id: 'f' })],
-      ['invented_block', user({ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'invented_block' }] })],
+      [TOP, { thread: { type: 'continue', previous_message_id: 'msg_1' } }],
+      [TOP, { thread: null }],
+      [TOP, { container: 'container_1' }],
+      [TOP, { compaction: { type: 'summarize' } }],
+      [TOP, { resumption: { type: 'enabled' } }],
+      [TOP, { service_tier: 'auto' }],
+      [TOP, { fallback_credit_token: 'x' }],
+      [TOP, { invented_field: 1 }],
+      ['an unknown key in context_management', { context_management: { invented: 1 } }],
+      ['an unknown edit in context_management.edits', { context_management: { edits: [{ type: 'invented_edit' }] } }],
+      ['an unknown key in output_config', { output_config: { task_budget: { total: 1 } } }],
+      ['an unknown key in messages', { messages: [{ role: 'user', content: 'a', invented: 1 }] }],
+      ['an unknown block in messages.content', user({ type: 'container_upload', file_id: 'f' })],
+      ['an unknown block in tool_result.content', user({ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'invented_block' }] })],
       [
-        'tool_definition',
+        'an unknown type in tool_addition.tool',
         { messages: [{ role: 'system', content: [{ type: 'tool_addition', tool: { type: 'tool_definition' } }] }] },
       ],
     ];
@@ -270,46 +271,46 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
       const text = await res.text();
       assert.equal(res.status, 400, name);
-      assert.ok(text.includes(name) && /cannot be priced/.test(text), `${name}: ${text}`);
+      assert.ok(text.includes(`${name} cannot be priced`), `${name}: ${text}`);
     }
     const proto = await send(
       grant,
       '{"model":"claude-sonnet-5-5","max_tokens":100,"messages":[],"__proto__":{"thread":1}}',
     );
-    assert.match(await proto.text(), /__proto__ cannot be priced/);
+    assert.match(await proto.text(), new RegExp(`${TOP} cannot be priced`));
     assert.equal(paid.length, 0);
   });
 
-  it('refuses a key it does not know inside a part of the request, by its name', async () => {
+  it('refuses a key it does not know inside a part of the request, by its place', async () => {
     const { proxy, paid } = await setup();
     const grant = await proxy.grant(50);
     const block = (one: unknown) => ({ messages: [{ role: 'user', content: [one] }] });
     const tool = { name: 'a', input_schema: { type: 'object' } };
     const text = { type: 'text', text: 'a' };
     const cases: [string, Record<string, unknown>][] = [
-      ['text.invented', block({ ...text, invented: 1 })],
-      ['text.invented', { system: [{ ...text, invented: 1 }] }],
-      ['text.invented', block({ type: 'tool_result', tool_use_id: 'a', content: [{ ...text, invented: 1 }] })],
-      ['text.cache_control.invented', block({ ...text, cache_control: { type: 'ephemeral', invented: 1 } })],
-      ['thinking.invented', block({ type: 'thinking', thinking: 'a', signature: 'b', invented: 1 })],
-      ['image.transformations', block({ type: 'image', source: { type: 'url', url: 'a' }, transformations: {} })],
-      ['document.source.invented', block({ type: 'document', source: { type: 'url', url: 'a', invented: 1 } })],
+      ['an unknown key in text', block({ ...text, invented: 1 })],
+      ['an unknown key in text', { system: [{ ...text, invented: 1 }] }],
+      ['an unknown key in text', block({ type: 'tool_result', tool_use_id: 'a', content: [{ ...text, invented: 1 }] })],
+      ['an unknown key in text.cache_control', block({ ...text, cache_control: { type: 'ephemeral', invented: 1 } })],
+      ['an unknown key in thinking', block({ type: 'thinking', thinking: 'a', signature: 'b', invented: 1 })],
+      ['an unknown key in image', block({ type: 'image', source: { type: 'url', url: 'a' }, transformations: {} })],
+      ['an unknown key in document.source', block({ type: 'document', source: { type: 'url', url: 'a', invented: 1 } })],
       [
-        'code_execution_20260120',
+        'an unknown caller in tool_use',
         block({ type: 'tool_use', id: 'a', name: 'a', input: {}, caller: { type: 'code_execution_20260120' } }),
       ],
       [
-        'tool_addition.tool.invented',
+        'an unknown key in tool_addition.tool',
         block({ type: 'tool_addition', tool: { type: 'tool_reference', name: 'a', invented: 1 } }),
       ],
-      ['tools.allowed_callers', { tools: [{ ...tool, allowed_callers: ['code_execution_20260120'] }] }],
-      ['tools.cache_control.invented', { tools: [{ ...tool, cache_control: { type: 'ephemeral', invented: 1 } }] }],
-      ['tool_choice.invented', { tool_choice: { type: 'auto', invented: 1 } }],
-      ['thinking.invented', { thinking: { type: 'adaptive', invented: 1 } }],
-      ['metadata.invented', { metadata: { invented: 1 } }],
-      ['cache_control.invented', { cache_control: { type: 'ephemeral', invented: 1 } }],
+      ['an unknown key in tools', { tools: [{ ...tool, allowed_callers: ['code_execution_20260120'] }] }],
+      ['an unknown key in tools.cache_control', { tools: [{ ...tool, cache_control: { type: 'ephemeral', invented: 1 } }] }],
+      ['an unknown key in tool_choice', { tool_choice: { type: 'auto', invented: 1 } }],
+      ['an unknown key in thinking', { thinking: { type: 'adaptive', invented: 1 } }],
+      ['an unknown key in metadata', { metadata: { invented: 1 } }],
+      ['an unknown key in cache_control', { cache_control: { type: 'ephemeral', invented: 1 } }],
       [
-        'clear_thinking_20251015.invented',
+        'an unknown key in clear_thinking_20251015',
         { context_management: { edits: [{ type: 'clear_thinking_20251015', invented: 1 }] } },
       ],
     ];
@@ -317,7 +318,7 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
       const said = await res.text();
       assert.equal(res.status, 400, name);
-      assert.ok(said.includes(name) && /cannot be priced/.test(said), `${name}: ${said}`);
+      assert.ok(said.includes(`${name} cannot be priced`), `${name}: ${said}`);
     }
     assert.equal(paid.length, 0);
   });
@@ -351,6 +352,124 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
       assert.match(await res.text(), /cannot be priced/, JSON.stringify(extra));
       assert.equal(res.status, 400);
+    }
+    assert.equal(paid.length, 0);
+  });
+
+  it('B-603-T04: repeats no word of what it does not know: it can be a secret or a prompt', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const word = 'ghp_FAKEFAKEFAKE\n\u001b[31msecret words';
+    const part = (one: unknown) => ({ messages: [{ role: 'user', content: [one] }] });
+    const text = { type: 'text', text: 'a' };
+    for (const extra of [
+      { [word]: 1 },
+      part({ type: word }),
+      part({ ...text, [word]: 1 }),
+      part({ ...text, cache_control: { [word]: 1 } }),
+      part({ ...text, cache_control: { type: 'ephemeral', ttl: word } }),
+      part({ type: 'tool_addition', tool: { type: word } }),
+      part({ type: 'tool_use', id: 'a', name: 'a', input: {}, caller: { type: word } }),
+      { tools: [{ type: word, name: 'a' }] },
+      { context_management: { edits: [{ type: word }] } },
+      { max_tokens: word },
+      { model: word },
+    ]) {
+      const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
+      const said = (await res.text()) + (grant.usage().refused?.why ?? '');
+      assert.equal(res.status, 400, JSON.stringify(extra));
+      assert.doesNotMatch(said, /ghp_|secret|31m/, JSON.stringify(extra));
+    }
+    const header = await send(grant, JSON.stringify(SMALL), { 'anthropic-beta': 'ghp_FAKE' });
+    const version = await send(grant, JSON.stringify(SMALL), { 'anthropic-version': 'ghp_FAKE' });
+    const query = await send(grant, JSON.stringify(SMALL), {}, '?ghp_FAKE=1');
+    for (const res of [header, version, query]) {
+      assert.equal(res.status, 400);
+      assert.doesNotMatch((await res.text()) + grant.usage().refused!.why, /ghp_/);
+    }
+    assert.equal(paid.length, 0);
+  });
+
+  it('B-603-T04: refuses a number the API takes no such value for: 1e999 was reserved as nothing', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const edit = (key: string) => (v: string) =>
+      `"max_tokens":100,"context_management":{"edits":[{"type":"clear_tool_uses_20250919","${key}":{"type":"input_tokens","value":${v}}}]}`;
+    const places: [string, (v: string) => string][] = [
+      ['max_tokens', (v) => `"max_tokens":${v}`],
+      ['thinking.budget_tokens', (v) => `"max_tokens":100,"thinking":{"type":"enabled","budget_tokens":${v}}`],
+      ['tools.max_characters', (v) => `"max_tokens":100,"tools":[{"type":"text_editor_20250728","name":"a","max_characters":${v}}]`],
+      ['clear_tool_uses_20250919.trigger.value', edit('trigger')],
+      ['clear_tool_uses_20250919.keep.value', edit('keep')],
+      ['clear_tool_uses_20250919.clear_at_least.value', edit('clear_at_least')],
+      ['temperature', (v) => `"max_tokens":100,"temperature":${v}`],
+    ];
+    for (const [name, body] of places)
+      for (const v of ['1e999', '-1e999', '-1', '"100"', 'true', '[100]', '9007199254740993', '1e300', '1.5']) {
+        const res = await send(grant, `{"model":"claude-sonnet-5-5","messages":[],${body(v)}}`);
+        const said = await res.text();
+        assert.equal(res.status, 400, `${name} ${v}`);
+        assert.ok(said.includes(`${name} with this value cannot be priced`), `${name} ${v}: ${said}`);
+      }
+    for (const v of ['null', '128001']) {
+      const res = await send(grant, `{"model":"claude-haiku-5-5","messages":[],"max_tokens":${v}}`);
+      assert.match(await res.text(), /max_tokens with this value cannot be priced/, v);
+    }
+    // 3600 would be priced as five minutes.
+    for (const ttl of ['3600', '"24h"', '["1h"]']) {
+      const res = await send(
+        grant,
+        `{"model":"claude-sonnet-5-5","messages":[],"max_tokens":1,"cache_control":{"type":"ephemeral","ttl":${ttl}}}`,
+      );
+      assert.match(await res.text(), /cache_control\.ttl with this value cannot be priced/, ttl);
+    }
+    // Where the job's own words go: JSON would send it as null.
+    const input = await send(
+      grant,
+      '{"model":"claude-sonnet-5-5","max_tokens":1,"messages":[{"role":"assistant","content":[{"type":"tool_use","id":"a","name":"a","input":{"n":[-1e999]}}]}]}',
+    );
+    assert.match(await input.text(), /a number too large to read cannot be priced/);
+    assert.equal(paid.length, 0);
+    assert.deepEqual(grant.usage().costUsd, 0);
+  });
+
+  it('B-603-T04: sends the largest and the smallest answer a model allows, and reserves each', async () => {
+    const { proxy, paid } = await setup();
+    // 128,000 answer tokens cost $1.28; the rest is the prompt.
+    assert.equal((await send(await proxy.grant(1.3), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 200);
+    assert.equal((await send(await proxy.grant(1.2), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 400);
+    // 0 only writes the cache: no answer is reserved.
+    assert.equal((await send(await proxy.grant(0.1), JSON.stringify({ ...SMALL, max_tokens: 0 }))).status, 200);
+    assert.equal(paid.length, 2);
+  });
+
+  it('B-603-T04: refuses a tool that is named without its type, which would skip the token count', async () => {
+    const { proxy, paid, counted } = await setup(whole, { count: 10 });
+    const grant = await proxy.grant(50);
+    for (const type of ['tool_addition', 'tool_removal']) {
+      const messages = [{ role: 'system', content: [{ type, tool: { name: 'a' } }] }];
+      const res = await send(grant, JSON.stringify({ ...SMALL, messages }));
+      assert.match(await res.text(), new RegExp(`an unknown type in ${type}\\.tool cannot be priced`));
+    }
+    assert.equal(paid.length + counted.length, 0);
+  });
+
+  it('B-603-T04: says what is wrong with a type that is an object, and with parts nested without end', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const block = (one: string) =>
+      `{"model":"claude-sonnet-5-5","max_tokens":1,"messages":[{"role":"user","content":[${one}]}]}`;
+    const odd = await send(grant, block('{"type":{"toString":1}}'));
+    assert.equal(odd.status, 400);
+    assert.match(await odd.text(), /an unknown block in messages\.content cannot be priced/);
+    const deep = 20_000;
+    for (const one of [
+      '{"type":"tool_result","tool_use_id":"a","content":['.repeat(deep) + ']}'.repeat(deep),
+      `{"type":"tool_use","id":"a","name":"a","input":${'['.repeat(deep)}${']'.repeat(deep)}}`,
+    ]) {
+      const res = await send(grant, block(one));
+      assert.equal(res.status, 400);
+      assert.match(await res.text(), /parts nested this deep cannot be priced/);
     }
     assert.equal(paid.length, 0);
   });
@@ -407,7 +526,7 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
     assert.deepEqual(paid, [body]);
   });
 
-  it('refuses a beta header, an API version or an address option it does not know, by its name', async () => {
+  it('refuses a beta header, an API version or an address option it does not know', async () => {
     const { proxy, paid, headers } = await setup();
     const grant = await proxy.grant(50);
     const known = 'claude-code-20250219, context-management-2025-06-27';
@@ -415,12 +534,12 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
     for (const beta of ['message-threads-2026-08-12', 'invented-2027-01-01']) {
       const res = await send(grant, body, { 'anthropic-beta': `${known},${beta}` });
       assert.equal(res.status, 400, beta);
-      assert.ok((await res.text()).includes(`the beta header ${beta} cannot be priced`), beta);
+      assert.ok((await res.text()).includes('an unknown beta header cannot be priced'), beta);
     }
     const version = await send(grant, body, { 'anthropic-version': '2026-10-21' });
-    assert.match(await version.text(), /the API version 2026-10-21 cannot be priced/);
+    assert.match(await version.text(), /an unknown API version cannot be priced/);
     const query = await send(grant, body, {}, '?beta=true&invented=1');
-    assert.match(await query.text(), /the address option \?beta=true&invented=1 cannot be priced/);
+    assert.match(await query.text(), /an unknown address option cannot be priced/);
     assert.equal(paid.length, 0);
     const ok = await send(grant, body, { 'anthropic-beta': known, 'anthropic-version': '2023-06-01' }, '?beta=true');
     assert.equal(ok.status, 200);
@@ -435,7 +554,7 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
       body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [], thread: { type: 'create' } }),
     });
-    assert.match(await res.text(), /thread cannot be priced/);
+    assert.match(await res.text(), /an unknown key at the top of the request cannot be priced/);
     assert.equal(counted.length, 0);
   });
 
@@ -726,7 +845,7 @@ describe('B-603: the day never spends more than its cap', () => {
       { jobUsd: 1, dayUsd: 5 },
       job(async (to) => void (await (await ask(to, { max_tokens: 100, new_in_2027: 1 })).text()), true),
     );
-    assert.match(out.testSummary, /Stopped: a request was not sent, because new_in_2027 cannot be priced.*Claude CLI/);
+    assert.match(out.testSummary, /Stopped: a request was not sent, because an unknown key at the top of the request cannot be priced.*Claude CLI/);
     assert.equal(out.reachedLimit, undefined);
     assert.equal(out.costUsd, 0);
   });
