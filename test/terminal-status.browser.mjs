@@ -14,8 +14,24 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { working: 'working', waiting: 'waiting for you', open: 'open', closed: 'closed' },
-  it: { working: 'al lavoro', waiting: 'aspetta te', open: 'aperto', closed: 'chiuso' },
+  en: {
+    working: 'working',
+    waiting: 'waiting for you',
+    quiet: 'quiet',
+    long: 'quiet for 2 min',
+    limit: 'limit reached, resets ',
+    open: 'open',
+    closed: 'closed',
+  },
+  it: {
+    working: 'al lavoro',
+    waiting: 'aspetta te',
+    quiet: 'in silenzio',
+    long: 'in silenzio da 2 min',
+    limit: 'limite raggiunto, si azzera ',
+    open: 'aperto',
+    closed: 'chiuso',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -36,15 +52,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       windowMinutes: minutes,
       resetsAt: at(minutes / 2),
     });
-    writeFileSync(
-      join(usage, 'allowances', 'a'.repeat(64) + '.json'),
-      JSON.stringify({
-        version: 1,
-        provider: 'claude',
-        observedAt: at(-5),
-        buckets: [window('seven_day', 27, 10080), window('five_hour', 42, 300)],
-      }),
-    );
+    const report = (/** @type {number} */ session) =>
+      writeFileSync(
+        join(usage, 'allowances', 'a'.repeat(64) + '.json'),
+        JSON.stringify({
+          version: 1,
+          provider: 'claude',
+          observedAt: at(-5),
+          buckets: [window('seven_day', 27, 10080), window('five_hour', session, 300)],
+        }),
+      );
+    report(42);
     const before = process.env.NERV_WORK_USAGE_STORE;
     process.env.NERV_WORK_USAGE_STORE = usage;
     const store = new Store(':memory:', undefined, { home });
@@ -52,7 +70,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const ids = [];
     /** @type {(e: import('../src/terminals.ts').HostEvent) => void} */
     let say = () => {};
+    // The base's clock starts two minutes back, so a silence is as old as that at once.
+    let ago = 130_000;
     const terminals = new Terminals({
+      clock: () => Date.now() - ago,
+      env: { SHELL: '/bin/zsh', HOME: home, PATH: '/usr/bin:/bin' },
       folders: () => [{ id: 'home', label: '~', path: home }],
       record: { open: async () => 'sortie', close: async () => {} },
       guard: (command) => command,
@@ -96,7 +118,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         await evaluate(`${button('[data-agent="claude"]')}.click()`);
         await until(`document.querySelectorAll('.bx-wl-window').length === 2`, 20000);
-        await until(`${badges} === ${JSON.stringify([words.open, words.waiting].join())}`, 20000);
+        await until(`${badges} === ${JSON.stringify([words.open, words.long].join())}`, 20000);
         // An agent at work: its spinner writes all the time, and the title names the task.
         const work = 'Sort the reminders by due day, with their tests, and say in the README how the order is made';
         let turn = 0;
@@ -112,11 +134,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${use} === '5 h: 42%'`, 10000); // The shortest window that holds.
         assert.deepEqual(
           await evaluate(`['aria-label', 'aria-valuetext', 'aria-valuenow'].map((a) => ${meter}.getAttribute(a))`),
-          ['5 h', '42%', '42'],
+          ['5 h', '5 h: 42%', '42'],
+        );
+        const asked = `performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/api/usage')).length`;
+        assert.ok(
+          await evaluate(`${asked} <= 1 + Math.floor(performance.now() / 60000)`),
+          'only the header asks for the use',
         );
         clearInterval(spinner);
-        await until(`${badges} === ${JSON.stringify([words.open, words.waiting].join())}`, 20000);
+        // Silence says nothing about why.
+        await until(`${badges} === ${JSON.stringify([words.open, words.long].join())}`, 20000);
         assert.equal(await evaluate(line), work, 'the line stays');
+        ago = 0;
+        say({ type: 'data', id: ids[1], data: Buffer.from('.') });
+        await until(`${badges} === ${JSON.stringify([words.open, words.working].join())}`, 20000);
+        await until(`${badges} === ${JSON.stringify([words.open, words.quiet].join())}`, 20000);
+        say({ type: 'data', id: ids[1], data: Buffer.from('\r\nMay I run the tests?\x07') });
+        await until(`${badges} === ${JSON.stringify([words.open, words.waiting].join())}`, 20000);
+        assert.equal(await evaluate(line), work);
 
         await evaluate(AXE_SOURCE);
         const measured = { '.says': 'measured below', '.bx-wl-title': 'measured below' };
@@ -142,7 +177,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
-        await page('Emulation.clearDeviceMetricsOverride');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        report(100);
+        await page('Page.reload');
+        await until(`${use}.startsWith(${JSON.stringify(words.limit)})`, 30000);
+        await until(`document.querySelector('.says').checkVisibility()`, 10000);
+        assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel .says')), [], 'the limit is readable');
+        // The agent ends and the shell is back: a plain terminal again.
+        say({ type: 'front', id: ids[1], name: 'claude' });
+        say({ type: 'front', id: ids[1], name: 'zsh' });
+        await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
+        assert.equal(await evaluate(`document.querySelectorAll('.says').length`), 0, 'its line and use are gone');
         say({ type: 'exit', id: ids[1], code: 0 });
         await until(`${badges} === ${JSON.stringify([words.open, words.closed].join())}`, 10000);
         assert.equal(await evaluate(`document.querySelectorAll('.says').length`), 0, 'gone with the terminal');
