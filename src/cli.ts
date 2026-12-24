@@ -19,8 +19,9 @@ import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
-import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
+import { createHeadlessResumeDeps, stopWithCommand, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
+import { onStopSignal } from './stop-signals.ts';
 import { lookAgain } from './agy-leftovers.ts';
 import { startAgyUsage } from './agy-usage.ts';
 import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
@@ -1006,6 +1007,8 @@ try {
         close = () => {
           if (stopped) return;
           stopped = true;
+          // First: macOS kills the service 5 seconds after its signal, and the session would work on (B-608-T04).
+          runtime.nervous.stopResumes();
           updates?.stop();
           clearInterval(updaterReport);
           stopIdleWatch?.();
@@ -1294,8 +1297,18 @@ try {
           // F-016-T20: while this base is the active main, each committed batch goes to the named standby.
           lease.shipper(leaseLink, { log: (line) => console.log(line) }).start();
         }
-        process.once('SIGINT', close);
-        process.once('SIGTERM', close);
+        const onSignal = onStopSignal(
+          () => {
+            console.log('NERV is stopping. Press Ctrl-C again to end it at once.');
+            close();
+          },
+          () => {
+            runtime.nervous.stopResumes(true);
+            setTimeout(() => process.exit(130), 500);
+          },
+        );
+        process.on('SIGINT', onSignal);
+        process.on('SIGTERM', onSignal);
         break;
       }
       case 'quarantine': {
@@ -1331,7 +1344,11 @@ try {
         try {
           const res = await runResumeEngineTick(
             store.resumeIntents,
-            createHeadlessResumeDeps(new Map(entries), { owner: 'cli' }),
+            createHeadlessResumeDeps(new Map(entries), {
+              owner: 'cli',
+              runs: store.resumeIntents,
+              ...stopWithCommand(),
+            }),
           );
           console.log(JSON.stringify(res, null, 2));
         } finally {

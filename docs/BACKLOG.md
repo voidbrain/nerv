@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 104 | 102 |
+| **This week** | 21 | 10 | 105 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 172 |
+| **Open** | 136 | 173 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1273.25 h agent + 30.75 h owner across 862 open steps of 134 features and 167 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1274.25 h agent + 30.75 h owner across 869 open steps of 134 features and 168 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -391,6 +391,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-603"></a>[🐞 B-603](#top)
+
+**Paid API jobs can spend more than their budget and the day's limit**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | [F-273-T09](#f-273-t09) | 🤖 | — | — |
+
+💻 **→** Next: B-603-T01 — The most a paid request can cost is reserved before it is sent (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-24 in the security review of the usage levels (F-273): the proxy for paid API jobs (src/api-credit-proxy.ts) compared a job's budget only with what was already counted. With a budget of 1 dollar one request counted 1.04, and six at once were all let through and counted 6.24. The day's limit had the same gap, because a job that passed its budget passed it for the day too. In F-213's notes since 2026-12-13 as a follow-up, without a step. |
+| **Reproduce** | test/b603-credit-reserve.test.ts, with a stand-in API: one request that may cost more than the budget, six at once, two jobs at once, a job over midnight |
+| **Check** | A paid request is sent only when the most it can cost fits in the job's budget and in the day's limit, whatever runs beside it, and one that is not sent says why |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-603-t01"></a>B-603-T01 — The most a paid request can cost is reserved before it is sent | — | 0 h | 0 h | Implemented; verification pending | — | [F-273-T09](#f-273-t09) | coding-agents | [PR #2593](https://github.com/voidbrain/nerv/pull/2593) |
+| 🟢 Small | <a id="b-603-t02"></a>B-603-T02 — Count the 10% surcharge of a US-only API workspace | — | 0 h | 0.5 h | Planned | — | — | coding-agents | — |
+| 🟢 Small | <a id="b-603-t03"></a>B-603-T03 — The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape | — | 0 h | 1 h | Implemented; verification pending | — | [B-603-T04](#b-603-t04) | coding-agents | [PR #2613](https://github.com/voidbrain/nerv/pull/2613) |
+| 🟢 Small | <a id="b-603-t04"></a>B-603-T04 — The paid proxy refuses numbers no model takes, and repeats nothing it does not know | — | 0 h | 1 h | Implemented; verification pending | [B-603-T03](#b-603-t03) | — | coding-agents | [PR #2617](https://github.com/voidbrain/nerv/pull/2617) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2.5 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-603.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593) · B-603-T03: [PR #2613](https://github.com/voidbrain/nerv/pull/2613) · B-603-T04: [PR #2617](https://github.com/voidbrain/nerv/pull/2617). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
 
 </details>
 
@@ -1218,10 +1262,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-604-t01"></a>B-604-T01 — The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs | 1.5 h | 0 h | 0 h | Implemented; verification pending | workshop-and-planning | [PR #2609](https://github.com/voidbrain/nerv/pull/2609) fix |
-| 🟢 Small | **Total** | 1.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-604-t01"></a>B-604-T01 — The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs | 1.5 h | 0 h | 0 h | Implemented; verification pending | — | [B-604-T02](#b-604-t02) | workshop-and-planning | [PR #2609](https://github.com/voidbrain/nerv/pull/2609) fix |
+| 🟢 Small | <a id="b-604-t02"></a>B-604-T02 — A Save press names the agent its line was drawn with | — | 0 h | 0 h | Implemented; verification pending | [B-604-T01](#b-604-t01) | [B-604-T03](#b-604-t03) | workshop-and-planning | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | <a id="b-604-t03"></a>B-604-T03 — A higher number of queues approves no queue: the added one waits for its Save | — | 0 h | 0 h | Implemented; verification pending | [B-604-T02](#b-604-t02) | — | workshop-and-planning | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | **Total** | 1.5 h (1 of 3 steps) | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1230,7 +1276,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-604-T01: [PR #2609](https://github.com/voidbrain/nerv/pull/2609) fix. — |
+| PR / evidence | Steps: B-604-T01: [PR #2609](https://github.com/voidbrain/nerv/pull/2609) fix · B-604-T02: [PR #2630](https://github.com/voidbrain/nerv/pull/2630) · B-604-T03: [PR #2630](https://github.com/voidbrain/nerv/pull/2630). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
@@ -1272,6 +1318,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-605-T01: [PR #2602](https://github.com/voidbrain/nerv/pull/2602) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-608"></a>[🐞 B-608](#top)
+
+**A resumed coding session outlives its time limit, and its notice is wrong and shows the prompt**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-608-T01 — A resumed session ends with everything it started, and its notice says what happened without the prompt (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | A coding session recorded at its usage limit is resumed once after the reset (F-090-T04). When that run goes over its five minutes, only the program itself gets a signal: what it had started goes on, and a program that ignores the signal is never stopped, so no other session is resumed until NERV restarts. The owner is told it "was not resumed", also after an error exit, a signal or too much output, although it ran and may have left uncommitted work; a program that ends without an error when it is stopped is told as resumed. On an error the notice shows the whole command with the owner's prompt, and what the program wrote. |
+| **Reproduce** | Record a session (`nerv session-limit record`) with a stand-in named claude alone on PATH that starts `sleep 300` and waits, one that ignores SIGTERM, or one that writes to stderr and ends with code 3; let the reset pass. |
+| **Check** | At the time limit, and when NERV stops, the program and what it started have ended, and the next session is resumed. The notice says that the session was resumed and how it ended, by its exit code or signal, without prompt or output; "not resumed" is said only when it never started. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-608-t01"></a>B-608-T01 — A resumed session ends with everything it started, and its notice says what happened without the prompt | — | 0 h | 0 h | Implemented; verification pending | — | [B-608-T02](#b-608-t02) | coding-agents | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | <a id="b-608-t02"></a>B-608-T02 — The Claude Code adapter stops a session as T01 does, and never runs a stopped one again | — | 0 h | 0 h | Implemented; verification pending | [B-608-T01](#b-608-t01) | [B-608-T03](#b-608-t03) | coding-agents | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | <a id="b-608-t03"></a>B-608-T03 — The Claude Code adapter reads a usage limit from a failed run only, by its result first | — | 0 h | 0 h | Implemented; verification pending | [B-608-T02](#b-608-t02) | [B-608-T04](#b-608-t04) | coding-agents | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | <a id="b-608-t04"></a>B-608-T04 — A resumed session ends within the 5 seconds macOS gives the service, and after a crash at the next start | — | 0 h | 0 h | Implemented; verification pending | [B-608-T03](#b-608-t03) | — | coding-agents | [PR #2630](https://github.com/voidbrain/nerv/pull/2630) |
+| 🟢 Small | **Total** | — | 0 h (0 of 4 steps recorded) | 0 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-608.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-608-T01: [PR #2630](https://github.com/voidbrain/nerv/pull/2630) · B-608-T02: [PR #2630](https://github.com/voidbrain/nerv/pull/2630) · B-608-T03: [PR #2630](https://github.com/voidbrain/nerv/pull/2630) · B-608-T04: [PR #2630](https://github.com/voidbrain/nerv/pull/2630). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
@@ -2227,50 +2317,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-23 |
 | Verification | Pending |
 | Reviewed | 2026-12-23 |
-
-</details>
-
----
-
-### <a id="b-603"></a>[🐞 B-603](#top)
-
-**Paid API jobs can spend more than their budget and the day's limit**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-603-T01 — The most a paid request can cost is reserved before it is sent (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-12-24 in the security review of the usage levels (F-273): the proxy for paid API jobs (src/api-credit-proxy.ts) compared a job's budget only with what was already counted. With a budget of 1 dollar one request counted 1.04, and six at once were all let through and counted 6.24. The day's limit had the same gap, because a job that passed its budget passed it for the day too. In F-213's notes since 2026-12-13 as a follow-up, without a step. |
-| **Reproduce** | test/b603-credit-reserve.test.ts, with a stand-in API: one request that may cost more than the budget, six at once, two jobs at once, a job over midnight |
-| **Check** | A paid request is sent only when the most it can cost fits in the job's budget and in the day's limit, whatever runs beside it, and one that is not sent says why |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-603-t01"></a>B-603-T01 — The most a paid request can cost is reserved before it is sent | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | [PR #2593](https://github.com/voidbrain/nerv/pull/2593) |
-| 🟢 Small | <a id="b-603-t02"></a>B-603-T02 — Count the 10% surcharge of a US-only API workspace | — | 0 h | 0.5 h | Planned | — | — | coding-agents | — |
-| 🟢 Small | <a id="b-603-t03"></a>B-603-T03 — The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape | — | 0 h | 1 h | Implemented; verification pending | — | [B-603-T04](#b-603-t04) | coding-agents | [PR #2613](https://github.com/voidbrain/nerv/pull/2613) |
-| 🟢 Small | <a id="b-603-t04"></a>B-603-T04 — The paid proxy refuses numbers no model takes, and repeats nothing it does not know | — | 0 h | 1 h | Implemented; verification pending | [B-603-T03](#b-603-t03) | — | coding-agents | [PR #2617](https://github.com/voidbrain/nerv/pull/2617) |
-| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2.5 h | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-603.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593) · B-603-T03: [PR #2613](https://github.com/voidbrain/nerv/pull/2613) · B-603-T04: [PR #2617](https://github.com/voidbrain/nerv/pull/2617). — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-24 |
-| Verification | Pending |
-| Reviewed | 2026-12-24 |
 
 </details>
 
@@ -3768,7 +3814,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 23 h agent + 0.25 h owner | [F-268-T07](#f-268-t07), [F-268-T08](#f-268-t08), [F-268-T05](#f-268-t05) | [F-273-T01](#f-273-t01), [F-273-T06](#f-273-t06), [F-273-T07](#f-273-t07), [F-274-T02](#f-274-t02) | 🤖 | — | ⏳ 🤔 |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 24 h agent + 0.25 h owner | [F-268-T07](#f-268-t07), [F-268-T08](#f-268-t08), [F-268-T05](#f-268-t05) | [F-273-T01](#f-273-t01), [F-273-T06](#f-273-t06), [F-273-T07](#f-273-t07), [F-274-T02](#f-274-t02) | 🤖 | — | ⏳ 🤔 |
 
 💻 **→** Next: F-272-T01 — Decision page: the four thresholds, who acts on them, what the note holds and how a paused session is started again (Implemented; verification pending).
 
@@ -3783,6 +3829,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-272-t01"></a>F-272-T01 — Decision page: the four thresholds, who acts on them, what the note holds and how a paused session is started again | — | 0 h | 1.5 h | Implemented; verification pending | — | [F-272-T02](#f-272-t02), [F-273-T01](#f-273-t01) | coding-agents | 🤖 | [PR #2592](https://github.com/voidbrain/nerv/pull/2592) decision page and steps |
+| 🟢 Small | <a id="f-272-t13"></a>F-272-T13 — A queue or coding job stopped by the weekly limit counts as at its limit, not as crashed | — | 0 h | 1 h | Planned | — | — | coding-agents | 🤖 | — |
 | 🟡 Medium | <a id="f-272-t02"></a>F-272-T02 — One reading for sessions: free, slow or stop for the five-hour and the weekly window, with the reset | — | 0 h | 2 h | Planned | [F-272-T01](#f-272-t01), [F-268-T07](#f-268-t07) | [F-272-T03](#f-272-t03), [F-272-T05](#f-272-t05), [F-272-T11](#f-272-t11), [F-273-T06](#f-273-t06), [F-274-T02](#f-274-t02) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-272-t03"></a>F-272-T03 — Pause at 90% of the five-hour window: the work saved, a short handover note kept, the session recorded for its reset | — | 0 h | 2.5 h | Planned | [F-272-T02](#f-272-t02) | [F-272-T04](#f-272-t04), [F-272-T06](#f-272-t06) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-272-t04"></a>F-272-T04 — After the reset the paused session wakes in its own window and takes its pause; if it does not, the owner gets one message | — | 0 h | 2 h | Planned | [F-272-T03](#f-272-t03) | [F-272-T06](#f-272-t06), [F-272-T08](#f-272-t08) | coding-agents | ⏳ 🤖 | — |
@@ -3794,7 +3841,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-272-t09"></a>F-272-T09 — Guard for a paused session: a hook lets no prompt and no tool call pass once its pause is gone | — | 0 h | 3.5 h | Planned | [F-272-T12](#f-272-t12) | [F-272-T10](#f-272-t10) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-272-t10"></a>F-272-T10 — One new session from the note, only when the old session and its agents are seen idle | — | 0 h | 3 h | Planned | [F-272-T09](#f-272-t09) | [F-272-T07](#f-272-t07) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-272-t07"></a>F-272-T07 — Carry out the hand-over and the paid choice: the work goes on from the note on another agent or on API credit | — | 0 h | 2.5 h | Planned | [F-272-T06](#f-272-t06), [F-268-T05](#f-268-t05), [F-272-T10](#f-272-t10) | — | coding-agents | ⏳ 🤖 | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 12 steps recorded) | 23 h agent + 0.25 h owner | 0 of 12 completed | | | | | |
+| 🟣 Very large | **Total** | — | 0 h (0 of 13 steps recorded) | 24 h agent + 0.25 h owner | 0 of 13 completed | | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4043,7 +4090,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 37.5 h agent + 0.5 h owner | [F-272-T01](#f-272-t01), [F-268-T03](#f-268-t03), [F-268-T04](#f-268-t04), [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-268-T07](#f-268-t07), [F-268-T05](#f-268-t05), [F-185-T25](#f-185-t25) | [F-274-T01](#f-274-t01), [F-274-T03](#f-274-t03), [F-274-T05](#f-274-t05), [F-274-T06](#f-274-t06) | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 37.5 h agent + 0.5 h owner | [F-272-T01](#f-272-t01), [F-268-T03](#f-268-t03), [F-268-T04](#f-268-t04), [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-268-T07](#f-268-t07), [F-268-T05](#f-268-t05), [B-603-T01](#b-603-t01), [F-185-T25](#f-185-t25) | [F-274-T01](#f-274-t01), [F-274-T03](#f-274-t03), [F-274-T05](#f-274-t05), [F-274-T06](#f-274-t06) | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
 
 💻 **→** Next: F-273-T01 — Decision page: the four levels, the consent a level gives, and the two rules it changes (Implemented; verification pending).
 
@@ -4068,7 +4115,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-273-t15"></a>F-273-T15 — The step's tier is checked at every move and against the model that really answered | — | 0 h | 1.5 h | Planned | [F-273-T06](#f-273-t06), [F-185-T25](#f-185-t25) | [F-273-T08](#f-273-t08) | coding-agents | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-273-t17"></a>F-273-T17 — Owner: a spending limit at each API provider | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-273-T03](#f-273-t03) | [F-273-T10](#f-273-t10) | coding-agents | ⏳ 🧑‍🔧 | — |
 | 🟢 Small | <a id="f-273-t18"></a>F-273-T18 — Security review of the later part: moves, High, paid use, Ridiculous | — | 0 h | 1 h | Planned | [F-273-T02](#f-273-t02) | [F-273-T09](#f-273-t09), [F-273-T14](#f-273-t14) | coding-agents | ⏳ 🤖 | — |
-| 🟡 Medium | <a id="f-273-t09"></a>F-273-T09 — Paid API: every request reserved at its most, in one total for any 24 hours | — | 0 h | 3 h | Planned | [F-273-T07](#f-273-t07), [F-268-T05](#f-268-t05), [F-273-T18](#f-273-t18) | [F-273-T10](#f-273-t10), [F-273-T16](#f-273-t16), [F-274-T03](#f-274-t03) | coding-agents | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="f-273-t09"></a>F-273-T09 — Paid API: every request reserved at its most, in one total for any 24 hours | — | 0 h | 3 h | Planned | [F-273-T07](#f-273-t07), [F-268-T05](#f-268-t05), [F-273-T18](#f-273-t18), [B-603-T01](#b-603-t01) | [F-273-T10](#f-273-t10), [F-273-T16](#f-273-t16), [F-274-T03](#f-274-t03) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-273-t14"></a>F-273-T14 — The allowed list: agent, provider and model for each project, and only a sandbox at least as strict | — | 0 h | 3 h | Planned | [F-273-T05](#f-273-t05), [F-273-T03](#f-273-t03), [F-273-T18](#f-273-t18) | [F-273-T08](#f-273-t08) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-273-t08"></a>F-273-T08 — Moves: new jobs go to another allowed subscription with room, and local models first on Low | — | 0 h | 2.5 h | Planned | [F-273-T07](#f-273-t07), [F-273-T14](#f-273-t14), [F-273-T15](#f-273-t15) | [F-273-T10](#f-273-t10) | coding-agents | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-273-t16"></a>F-273-T16 — When paid use stops by itself: the clock, a restored database, and one paying base | — | 0 h | 3 h | Planned | [F-273-T09](#f-273-t09) | [F-273-T10](#f-273-t10) | coding-agents | ⏳ 🤖 | — |

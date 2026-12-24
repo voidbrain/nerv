@@ -10,7 +10,7 @@ import { queueName, runRows, type QueueRun, type Runner } from './queue-runs.ts'
 import type { PressedSave } from './queue-setting.ts';
 
 export interface SaveLine {
-  /** The queues its Save approves, each with the approval the line was drawn from. */
+  /** The queues its Save approves, each with the approval and the agent the line was drawn from. */
   save: PressedSave[];
   /** Its queue used up its jobs. */
   used: boolean;
@@ -62,7 +62,7 @@ const WORDS: Record<
 };
 
 /** A pressed Save, as the page keeps it so that its line goes at once. */
-export const saveKey = (s: PressedSave): string => `${s.queue} ${s.grant ?? ''}`;
+export const saveKey = (s: Pick<PressedSave, 'queue' | 'grant'>): string => `${s.queue} ${s.grant ?? ''}`;
 
 /**
  * The Save lines for the queues' causes; none for a queue the settings do not have on or whose Save was `pressed`, or
@@ -97,15 +97,14 @@ export function saveLines(
   const by = (cause: QueueCause) =>
     states
       .filter((h) => h.causes.includes(cause) && h.queue <= settings.queues!)
-      .map((h) => ({ queue: h.queue, grant: h.standing ?? null }))
+      // A queue with no run of its own has the agent NERV's pass read for it.
+      .map((h) => ({ queue: h.queue, grant: h.standing ?? null, agent: runOf(h.queue)?.runner ?? h.agent ?? null }))
       .filter((s) => !pressed.has(saveKey(s)));
-  // Only claude-sdk spends API credit; a queue with no run of its own has the agent NERV's pass read for it.
-  const paid = (queue: number) =>
-    (runOf(queue)?.runner ?? states.find((h) => h.queue === queue)?.agent) === 'claude-sdk';
+  // Only claude-sdk spends API credit.
   const line = (save: PressedSave[], used: boolean, words: string): SaveLine => ({
     save,
     used,
-    words: save.some((s) => paid(s.queue)) ? `${words} ${w.day(credit && usd(credit.dayUsd))}` : words,
+    words: save.some((s) => s.agent === 'claude-sdk') ? `${words} ${w.day(credit && usd(credit.dayUsd))}` : words,
   });
   const waits = by('needs-save');
   const list = new Intl.ListFormat(language === 'it' ? 'it' : 'en-GB').format(
