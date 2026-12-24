@@ -226,6 +226,25 @@ A finished run that NERV takes nothing from (its Git folder is refused, or agy c
 tokens and spend; its answer goes in the job's summary, not in the error, from which NERV reads the cause. A time-out or
 a stop stays one: the refusal is named after it (B-493-T06).
 
+**What an agy job leaves running** (B-493-T10, `src/agy-leftovers.ts`): a process in a session of its own outlives the
+job's group and could still write `job-<id>.git` while NERV reads it. It can drop its folder, variables and open files,
+but not agy's sandbox. So once agy has exited, NERV asks macOS which processes a sandbox lets write that folder and not
+the folder it is in, and kills them. It asks with `sandbox_check`, a system call without public documentation, through
+`osascript`.
+
+- One script lists, asks and kills, again and again, until six looks in a row found none and no new process was gone
+  before it could be asked; after 20 s without that the run fails. So a process that keeps moving on to a new child is
+  met too (tried 2026-12-23 with a pause of 100 to 1 ms and with none). A faster one makes the run fail, or in the worst
+  case is missed between two looks: against that only closed temp folders help (B-493-T07).
+- The folder is asked for by its number (`/.vol/<device>/<inode>`), so moving it or putting a link in its place hides
+  nothing. A repository in a temp folder is refused, because agy lets every job write there.
+- Each time NERV starts a control process in such a sandbox of its own, which must be found. When it is not (a macOS that
+  answers otherwise, an Intel Mac, a folder the job deleted), or on another system, NERV cannot tell: it fails the run and
+  takes no commit from it.
+- An agent the owner opens in the job's worktree meanwhile is ended too when its sandbox lets it write the lent folder
+  and not the folder that is in: do not work in a running job's worktree.
+- An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
+
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
 route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
 

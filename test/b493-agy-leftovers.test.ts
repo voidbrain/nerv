@@ -30,12 +30,16 @@ function folders() {
   return { root, gitDir, other };
 }
 
-/** A process in a session of its own, with no variable, folder or open file that ties it to the job. */
+/**
+ * A process in a session of its own, with no variable, folder or open file that ties it to the job. It ends when it is
+ * killed or this test's process is gone (its input closes), never by the clock.
+ */
 async function running(writes: string | null) {
-  const node = [process.execPath, '-e', "process.stdout.write('up'); setTimeout(() => {}, 5000)"];
+  const node = [process.execPath, '-e', "process.stdout.write('up'); process.stdin.resume()"];
   const profile = `(version 1)(allow default)(deny file-write*)(allow file-write* (subpath "${writes}"))`;
   const [file, ...args] = writes ? ['/usr/bin/sandbox-exec', '-p', profile, ...node] : node;
-  const child = spawn(file!, args, { detached: true, cwd: '/', env: {}, stdio: ['ignore', 'pipe', 'ignore'] });
+  const child = spawn(file!, args, { detached: true, cwd: '/', env: {}, stdio: ['pipe', 'pipe', 'ignore'] });
+  child.stdin.on('error', () => undefined);
   started.push(child);
   await once(child.stdout, 'data');
   return child;
@@ -64,11 +68,11 @@ describe('B-493-T10: endJobProcesses', { skip }, () => {
     assert.deepEqual(await endJobProcesses(gitDir, folderId(gitDir)), []);
   });
 
-  // One short try: the stand-in ends by itself after 200 moves (about 2 s), and its group is ended after the test.
+  // One short try: the stand-in ends by itself after 2,000 moves (about 20 s), and its group is ended after the test.
   it('ends a process that keeps moving on to a child of its own', async () => {
     const { gitDir } = folders();
     const beat = join(gitDir, 'beat');
-    const script = `for (1 .. 200) { exit if fork; open(F, '>>', '${beat}') or exit; print F 'x'; close F; select(undef, undef, undef, 0.01) }`;
+    const script = `for (1 .. 2000) { exit if fork; open(F, '>>', '${beat}') or exit; print F 'x'; close F; select(undef, undef, undef, 0.01) }`;
     const profile = `(version 1)(allow default)(deny file-write*)(allow file-write* (subpath "${gitDir}"))`;
     const args = ['-p', profile, '/usr/bin/perl', '-e', script];
     const chain = spawn('/usr/bin/sandbox-exec', args, { detached: true, cwd: '/', env: {}, stdio: 'ignore' });
@@ -78,7 +82,7 @@ describe('B-493-T10: endJobProcesses', { skip }, () => {
       const ended = await endJobProcesses(gitDir, folderId(gitDir));
       assert.ok(ended.length > 0);
       const { size } = statSync(beat);
-      assert.ok(size < 200, 'it was ended before its own end');
+      assert.ok(size < 2000, 'it was ended before its own end');
       await wait(100);
       assert.equal(statSync(beat).size, size, 'nothing of the job writes any more');
       assert.throws(() => group(0), /ESRCH/, 'nothing of its group is left');
