@@ -45,5 +45,11 @@
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2635,
+      "note": "recorded"
+    }
   ]
 }
