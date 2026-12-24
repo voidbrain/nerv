@@ -282,7 +282,8 @@ looks for the rest:
   first starts and takes it away after a look that finds nothing, so it also holds when NERV is killed in the middle of a
   job. It holds the job's mark, the NERV that runs the job, and each agy of the job. agy itself is outside its sandbox and
   has no mark, so each run writes its own number and start time there just before it becomes agy, and does not start when
-  it cannot. A number counts only with the same start time. agy's own questions after a clean look (its version and rules,
+  it cannot. A number counts only with the same start time, and a
+  note with a line that is not whole keeps the worktree closed. A run noted during a look is looked for too. agy's own questions after a clean look (its version and rules,
   asked in `/`) are not noted.
 - **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
   runs. The job of another NERV that still runs is left to that one, known by its number and start time too. One look per
