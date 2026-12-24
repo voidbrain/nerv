@@ -322,7 +322,12 @@ for (const [language, words] of /** @type {const} */ ([
           NO_FINDINGS,
           'axe at 390 px',
         );
-        await page('Emulation.clearDeviceMetricsOverride', {});
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
         await until(`!!document.querySelector('[data-testid="rv-what-if"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="rv-what-if"]').click()`);
         await until(`!!${river}.querySelector('.bx-rv-change')`, 10000);
