@@ -34,7 +34,8 @@
   "acceptance": [
     "Owner 2026-12-16 in chat: \"there is a cam too, later can use to monitor\". Later, after F-087-T07: Tabgha takes one still from the A1's camera over the LAN (in Developer Mode; the A1 serves JPEG frames over TLS on the local network with the same access code, to be confirmed on the real printer), only from the configured printer address, and the print's inbox item (started, ended or failed) shows it; no stream is stored or sent off the base beyond that still; tests against a fake camera",
     "Owner 2026-12-20 in chat, while the first good A1 print ran (sortie S-E1C2): \"ask for % and est finish? cam stream? planned?\". Also on request: \"mostrami la stampa\" returns one frame. The A1/P1 series LAN camera uses Bambu's TLS JPEG stream on port 6000 with the access code; the frame is saved under the NERV home, and the access code is never logged.",
-    "2026-12-24, confirmed on the owner's A1: port 6000 over the certificate-checked connection answers with JPEG frames (about 150 kB) after the 80-byte sign-in with the access code; one frame took a few seconds, also during a print"
+    "2026-12-24, confirmed on the owner's A1: port 6000 over the certificate-checked connection answers with JPEG frames (about 150 kB) after the 80-byte sign-in with the access code; one frame took a few seconds, also during a print",
+    "Owner 2026-12-24 in chat: \"i think we already planned photos and video stream from printer in nerv. will have buttons? where?\", then \"ok\" to the places proposed. The Photo button of F-087-T24 returns the same one picture as \"mostrami la stampa\""
   ],
   "dependsOn": [
     "F-087-T07"
