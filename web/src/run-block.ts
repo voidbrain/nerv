@@ -63,6 +63,9 @@ import { QueueForm } from './queue-form.ts';
           >{{ t().rvWhatIfOne }}</bx-button
         >
       </div>
+      @if (creditWords(); as words) {
+        <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
+      }
       <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
     </bx-card>
   `,
@@ -207,6 +210,13 @@ export class RunBlock {
         agents: row.agents.map((a) => this.agent(a)),
       }))
       .map((r) => ({ ...r, about: runAbout(r.summary, r.agents) }));
+  });
+
+  /** F-268-T03: the API credit's limits in force, when a queue runs on it: a setting that is missing shows here. */
+  protected readonly creditWords = computed(() => {
+    const credit = this.store.credit();
+    if (!credit || !this.store.saved().runs?.some((r) => r.runner === 'claude-sdk')) return null;
+    return this.t().rvCredit.replace('{day}', credit.dayUsd.toFixed(2)).replace('{job}', credit.jobUsd.toFixed(2));
   });
 
   /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */

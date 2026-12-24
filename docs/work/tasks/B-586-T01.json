@@ -10,7 +10,10 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "src/mcp.ts",
+    "src/eva-runner.ts",
+    "test/b586-child-input.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

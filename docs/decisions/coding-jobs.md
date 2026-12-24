@@ -139,7 +139,9 @@ that fails blocks the command.
    index is the commit's and the job's result says that staged work may be lost. `HEAD` is read up to 1 KiB and the index up to 64 MiB (the rebuilt one too), checked on the open file. Both, and
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
-   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
+   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -331,22 +333,20 @@ as above, through the nervous process (`queue.startStep`, re-checked before ever
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
-2026-12-23: the owner decided that a queue he has set needs no card ([queue setting](queue-setting-approval.md), F-268).
-Until it is built, the paragraph below is what the code does.
-
-F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
-"Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved
-only by a tap in Telegram, like a lane (F-223-T09). Once approved, each next batch of that queue starts with no card: its
-`queue.start_batch` action is still proposed through the gate, then approved by the grant (`approvals.source`
-`grant:<id>`) in the same transaction, so it is never pending, makes no inbox entry and reaches no Telegram card; the
-Ledger keeps it, and its executor re-checks the batch as for the owner's card. Each of the queue's jobs' `coding.push_pr`
-is approved the same way, in one write transaction with its check, when the job is a queue job of a batch started under
-that grant, of a queue within the count, on the grant's runner and model, pushing its own `coding/<job>` branch from its
-own `<repo>.worktrees/job-<job>` worktree; a covered push a stop left unexecuted runs on the next start if its grant
-still holds, else its grant is revoked and the owner is told. Pause, Stop, the grant's end time or step count, a changed
-runner or model, or a queue above the count ends it and interrupts the batch it started; Resume asks for a new queue
-card. A grant holds across a service restart, and the card says so. A job outside a queue and any push that does not
-match keep the owner's card. Nothing merges: the lander does, after CI and review.
+F-268 (owner 2026-12-23, [queue setting](queue-setting-approval.md)): a queue needs no card. The owner's Save of a queue
+on the signed-in page or the phone goes through the gate as `queue.set`, approved with source `owner-setting:page` or
+`owner-setting:phone` in the same transaction as the setting; it names the queue, runner, model, limits and base. From
+then on each batch of that queue starts with no card: its `queue.start_batch` action is still proposed through the gate,
+then approved by the queue's grant (`approvals.source` `grant:<id>`) in the same transaction, so it is never pending; the
+Ledger keeps it, and its executor re-checks the batch. Each of the queue's jobs' `coding.push_pr` is approved the same
+way, in one write transaction with its check, when the job is a queue job of a batch started under that grant, on the
+grant's own runner and model, pushing its own `coding/<job>` branch from its own `<repo>.worktrees/job-<job>` worktree; a
+job that ends after the owner changed the model keeps the grant it started under. A covered push a stop left unexecuted
+runs on the next start if its grant still holds, else its grant is revoked and the owner is told. Pause and Stop hold the
+queue at once; Resume needs nothing more. A grant holds across a restart and an update, and ends only at the end time or
+step count the owner set, or at his next Save. A step runs on its queue's runner and model, whatever its task file says.
+A push that touches `.github/` or guard files, an opencode-local job and any push that does not match keep the owner's
+card. Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 

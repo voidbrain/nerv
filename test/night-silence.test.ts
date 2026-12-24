@@ -109,7 +109,7 @@ async function serve(
 const brief = (store: Store, text: string, level?: 'urgent' | 'important' | 'info') =>
   store.addBrief(text, new Date(), undefined, level ? { level } : {}).id;
 const card = async (store: Store, sortie: string, id: string) =>
-  (await store.ledger.propose(sortie, { tool: 'queue.allow', args: { id }, stage: 'production' })).approvalId!;
+  (await store.ledger.propose(sortie, { tool: 'queue.start_batch', args: { id }, stage: 'production' })).approvalId!;
 const count = (f: Fakes, text: string) => f.bot.sent.filter((t) => t.includes(text)).length;
 const reply = (text: string): ChatReply => ({ sortieId: '', reply: text, steps: [], waiting: [] });
 const ownerWrites = (f: Fakes, text: string) =>
@@ -262,13 +262,13 @@ describe('F-249-T03: quiet hours', () => {
       const propose = (tool: string, args: Record<string, unknown>, ttl = HOUR, until?: number) =>
         store.ledger.propose(sortie, { tool, args, stage: 'production', approvalTtlMs: ttl }, new Date(), until)
           .approvalId!;
-      const plain = propose('queue.allow', { id: 'one' });
-      const short = propose('queue.allow', { id: 'two' }, HOUR / 6);
-      const capped = propose('queue.allow', { id: 'three' }, HOUR, Date.now() + HOUR / 2);
+      const plain = propose('queue.start_batch', { id: 'one' });
+      const short = propose('queue.start_batch', { id: 'two' }, HOUR / 6);
+      const capped = propose('queue.start_batch', { id: 'three' }, HOUR, Date.now() + HOUR / 2);
       const printer = propose('printer.start', {});
       const there = propose('kaji.run', { base: 'NERV-02', tool: 'printer.resume', args: {} }, HOUR / 6);
       const unknown = propose('kaji.run', { base: 'NERV-02', tool: 'not.known.here', args: {} }, HOUR / 6);
-      const day = propose('queue.allow', { id: 'four' }, 24 * HOUR);
+      const day = propose('queue.start_batch', { id: 'four' }, 24 * HOUR);
       const ids = [plain, short, capped, printer, there, unknown, day];
       const ends = () => ids.map((id) => Date.parse(store.approvals(20).find((a) => a.id === id)!.expires));
       const was = ends();
@@ -411,7 +411,7 @@ describe('F-249-T03: quiet hours', () => {
     await only("the same for the owner's own run", (r) => ledger.decide(r.ids[0]!, 'approve', 'dashboard'), 'owner');
     await only('its grant is used, no outcome yet', (r) => {
       const { grantId } = ledger.decide(r.ids[0]!, 'approve', 'dashboard');
-      ledger.authorize(grantId!, 'queue.allow', { id: 'one' });
+      ledger.authorize(grantId!, 'queue.start_batch', { id: 'one' });
     });
     await only('a new card that is not held', (r) => card(store, r.sortie, 'three'));
     await only('it carries on', (r) => ledger.note(r.sortie, 'misato.request', { text: 'and more' }));
@@ -433,7 +433,7 @@ describe('F-249-T03: quiet hours', () => {
     const ended = await run('misato', 'one', 'two', 'three');
     ledger.decide(ended.ids[0]!, 'reject', 'dashboard');
     ledger.decide(ended.ids[1]!, 'approve', 'dashboard');
-    ledger.finished(ended.sortie, action(ended.ids[1]!), 'queue.allow', { result: 'ok' });
+    ledger.finished(ended.sortie, action(ended.ids[1]!), 'queue.start_batch', { result: 'ok' });
     assert.equal(await runsInTheWay(store), 0);
     // Nothing waits any more: it is about to carry on.
     ledger.decide(ended.ids[2]!, 'reject', 'dashboard');

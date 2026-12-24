@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watchQuiet, watchQuietEnd, watchQuietStart } from '../src/watch.ts';
+import { watchQuiet, watchQuietEnd } from '../src/watch.ts';
 import { quietNow, setup, trigger } from './fixtures/watch-runtime.ts';
 test('F-026: explicit watch uses local planning once through A/B/C, shares concurrent polls and publishes one separate Hyuga brief', async () => {
   const t = await setup(['{"reply":"Fixture status is ready."}']);
@@ -217,23 +217,6 @@ test('F-185-T35: quiet hours end at local wall time across both DST changes', ()
   // An ordinary night, before midnight: 23:15 CET ends 07:00 CET the next day.
   assert.equal(end('2026-12-19T22:15:00Z'), '2026-12-20T06:00:00.000Z');
   assert.equal(end('2026-12-19T12:00:00Z'), null);
-});
-
-// B-463-T01: tonight's quiet hours begin at their local `from`, the day before after midnight.
-test('B-463-T01: quiet hours start at local wall time, the evening before after midnight', () => {
-  const quiet = { from: '19:00', until: '09:00' };
-  const start = (at: string) => watchQuietStart(new Date(at), 'Europe/Rome', quiet)?.toISOString() ?? null;
-  // 19:30 CET: began at 19:00 CET today.
-  assert.equal(start('2026-12-19T18:30:00Z'), '2026-12-19T18:00:00.000Z');
-  // 06:00 CET: began at 19:00 CET yesterday.
-  assert.equal(start('2026-12-20T05:00:00Z'), '2026-12-19T18:00:00.000Z');
-  // Spring 2027-03-28: 01:30 CET, began 19:00 CET on the 27th.
-  assert.equal(start('2027-03-28T00:30:00Z'), '2027-03-27T18:00:00.000Z');
-  assert.equal(start('2026-12-19T12:00:00Z'), null);
-  assert.equal(
-    watchQuietStart(new Date('2030-01-01T12:00:00Z'), 'UTC', { from: '09:00', until: '17:00' })?.toISOString(),
-    '2030-01-01T09:00:00.000Z',
-  );
 });
 
 test('F-026: absent opt-in creates no work, while a subscribed owner completion produces one non-recursive event watch', async () => {

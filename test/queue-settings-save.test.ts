@@ -1,12 +1,12 @@
-// F-185-T04 (design item 5): a save on /api/live-index/forecast-settings ticks the queue supervisor; only a changed
-// queue count lets a declined card be asked again (the page saves every setting at each change). Invented values.
+// F-268-T03: the whole-page save on /api/live-index/forecast-settings ticks the queue supervisor and changes no queue: an
+// old page still sends them. The owner's Save of a queue is test/queue-owner-setting.test.ts. Invented values.
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
-test('F-185-T04: only a changed queue count is a queue-count save', async () => {
+test('F-268-T03: a whole-page save is never a queue save', async () => {
   const store = new Store(':memory:');
   const calls: boolean[] = [];
   Object.assign(store, { queuesSaved: async (changed: boolean) => void calls.push(changed) });
@@ -18,12 +18,13 @@ test('F-185-T04: only a changed queue count is a queue-count save', async () => 
       method: 'PUT',
       headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    }).then((r) => assert.equal(r.status, 200));
+    }).then(async (r) => assert.equal(r.status, 200, await r.text()));
   try {
     await put({ queues: 2 });
     await put({ queues: 2, hoursPerDay: 6 });
     await put({ queues: 1, hoursPerDay: 6 });
-    assert.deepEqual(calls, [true, false, true]);
+    assert.deepEqual(calls, [false, false, false]);
+    assert.deepEqual(store.forecastSettings().get(), { hoursPerDay: 6 });
   } finally {
     await new Promise<void>((done) => api.close(() => done()));
     store.close();
