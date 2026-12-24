@@ -25,9 +25,11 @@ async function run(name: string) {
 }
 
 test('B-606: a browser test ends although a process outlives Chrome', { skip, timeout: 60_000 }, async () => {
-  const { code, output } = await run('uses the browser helper');
+  const { code, output, held } = await run('uses the browser helper');
   assert.doesNotMatch(output, /still running/, output);
   assert.equal(code, 0, output);
+  assert.match(output, /B-606: .*held-pipe\.probe\.mjs: a process outlived Chrome/, 'it is said, not hidden');
+  if (process.platform === 'darwin') assert.match(output, new RegExp(`node \\(pid ${held}\\b`), output);
 });
 
 test('B-606: the exit guard names a pipe left open, and on a Mac who holds it', { skip, timeout: 60_000 }, async () => {
