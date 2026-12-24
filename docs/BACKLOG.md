@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1303.25 h agent + 30.75 h owner across 893 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1310.25 h agent + 30.75 h owner across 896 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2448,111 +2448,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-543"></a>[🐞 B-543](#top)
-
-**The Mac menu bar app stops showing notifications at the first alert, coding-job or long notice**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h agent + 0.75 h owner | — | [B-056-T02](#b-056-t02), [B-057-T02](#b-057-t02), [B-068-T02](#b-068-t02), [F-011-T07](#f-011-t07) | 🤖 | 🧑‍🔧 | — |
-
-💻 **→** Next: B-543-T03 — Run the Mac app's notification tests on pull requests, on Linux (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-22, found while building F-249-T02: NotificationEngine.consume (native/NervMenuBar/Sources/NervMenuBar/Notifications.swift) refuses a whole inbox page when one item has a kind other than reminder, brief or approval, an id that is not a UUID (alerts use alert-<hash>), or more than 500 characters. The saved position then never moves past that item, so no later notification is shown. Reproduced 2026-12-22 in a test with the real store and server and invented notices; not seen in the owner's app. |
-| **Reproduce** | Give the app's NotificationEngine a page with an alert, coding_job, alert_inbox or brief_inbox item, or a brief over 500 characters: consume throws invalidPage and the checkpoint stays where it was. F-249-T02 lets held notices of any kind or length and the daily digest pass, but an alert's id is still refused |
-| **Check** | The app shows a banner for every notice sent at once, alerts and coding jobs included, cuts a long one, shows none for inbox-only items, and moves on; a Swift test per kind |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="b-543-t02"></a>B-543-T02 — Owner: Mac app session (install the new build, then the four checks in it) | — | 0 h | 0 h agent + 0.75 h owner | Planned | — | [B-056-T02](#b-056-t02), [B-057-T02](#b-057-t02), [B-068-T02](#b-068-t02), [F-011-T07](#f-011-t07) | companion-and-phone | [🧑‍🔧](acceptance/owner-sessions-2026-12-23.md#mac-app) | [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
-| 🟡 Medium | <a id="b-543-t03"></a>B-543-T03 — Run the Mac app's notification tests on pull requests, on Linux | — | 0 h | 1.5 h | Planned | — | — | ci-and-tests | 🤖 | — |
-| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 1.5 h agent + 0.75 h owner | 2 of 4 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-543-t01"></a>B-543-T01 — Accept every inbox kind, alert ids and long texts in the Mac app's notifications | — | 0 h | Completed | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-543-t04"></a>B-543-T04 — The Mac app reads the inbox even when it rejects an approval card | — | 0 h | Completed | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-543.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-543-T01: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-543-T02: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · B-543-T04: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="f-011"></a>[✨ F-011](#top)
-
-**Native macOS menu-bar companion without Electron**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.25 h agent + 0.25 h owner | [B-543-T02](#b-543-t02) | — | 🤖 | ⏳ 🧑‍🔧 | — |
-
-💻 **→** Next: F-011-T02 — Agent: live menu and service-button acceptance on the Mac (Planned).
-
-| | |
-|---|---|
-| **Issue** | SwiftUI pairing, private notification checkpoints, bounded catch-up, opt-in OS notifications, guarded local service controls and login selection now exist. Explicit Developer ID/notarization packaging is implemented; an actual signed release and real permission/menu/login acceptance remain incomplete. |
-| **Reproduce** | Follow the [companion acceptance procedure](acceptance/f011-companion-acceptance-procedure.md) and [docs/INSTALL.md](INSTALL.md). |
-| **Check** | Build and package on macOS; health/reminders, workspace launch, doctor, notifications, launch-at-login; Quit companion leaves service running; Stop NERV Agency is separate. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-011-t02"></a>F-011-T02 — Agent: live menu and service-button acceptance on the Mac | — | 0 h | 0.5 h | Planned | — | [F-011-T05](#f-011-t05) | companion-and-phone | 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟢 Small | <a id="f-011-t07"></a>F-011-T07 — Record from the Mac app session: the companion starts at log-in | — | 0 h | 0.25 h | Planned | [B-543-T02](#b-543-t02) | [F-011-T05](#f-011-t05) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
-| 🟢 Small | <a id="f-011-t05"></a>F-011-T05 — Record the evidence of F-011-T02 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T02](#f-011-t02), [F-011-T07](#f-011-t07) | [F-011-T03](#f-011-t03) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟢 Small | <a id="f-011-t03"></a>F-011-T03 — Live notification permission acceptance | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-011-T05](#f-011-t05) | [F-011-T06](#f-011-t06) | companion-and-phone | ⏳ 🧑‍🔧 | — |
-| 🟢 Small | <a id="f-011-t06"></a>F-011-T06 — Record the evidence of F-011-T03 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T03](#f-011-t03) | — | companion-and-phone | ⏳ 🤖 | — |
-| 🟡 Medium | **Total** | 0.75 h (3 of 7 steps) | 0 h (0 of 7 steps recorded) | 1.25 h agent + 0.25 h owner | 2 of 7 completed | | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-011-t01"></a>F-011-T01 — Companion implementation and packaging automation | — | 0 days | Completed | — |
-| — | <a id="f-011-t04"></a>F-011-T04 — Signed and notarized release | 0.25 h | 0 h | Completed | — |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-011.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-01 |
-| Verification | Pending |
-| Reviewed | 2026-11-10 |
-
-</details>
-
----
-
 ### <a id="f-006"></a>[✨ F-006](#top)
 
 **Orchestrate agents and models across nodes**
@@ -3422,6 +3317,175 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-543"></a>[🐞 B-543](#top)
+
+**The Mac menu bar app stops showing notifications at the first alert, coding-job or long notice**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h agent + 0.75 h owner | — | [B-056-T02](#b-056-t02), [B-057-T02](#b-057-t02), [B-068-T02](#b-068-t02), [F-011-T07](#f-011-t07) | 🤖 | 🧑‍🔧 | — |
+
+💻 **→** Next: B-543-T03 — Run the Mac app's notification tests on pull requests, on Linux (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-22, found while building F-249-T02: NotificationEngine.consume (native/NervMenuBar/Sources/NervMenuBar/Notifications.swift) refuses a whole inbox page when one item has a kind other than reminder, brief or approval, an id that is not a UUID (alerts use alert-<hash>), or more than 500 characters. The saved position then never moves past that item, so no later notification is shown. Reproduced 2026-12-22 in a test with the real store and server and invented notices; not seen in the owner's app. |
+| **Reproduce** | Give the app's NotificationEngine a page with an alert, coding_job, alert_inbox or brief_inbox item, or a brief over 500 characters: consume throws invalidPage and the checkpoint stays where it was. F-249-T02 lets held notices of any kind or length and the daily digest pass, but an alert's id is still refused |
+| **Check** | The app shows a banner for every notice sent at once, alerts and coding jobs included, cuts a long one, shows none for inbox-only items, and moves on; a Swift test per kind |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="b-543-t02"></a>B-543-T02 — Owner: Mac app session (install the new build, then the four checks in it) | — | 0 h | 0 h agent + 0.75 h owner | Planned | — | [B-056-T02](#b-056-t02), [B-057-T02](#b-057-t02), [B-068-T02](#b-068-t02), [F-011-T07](#f-011-t07) | companion-and-phone | [🧑‍🔧](acceptance/owner-sessions-2026-12-23.md#mac-app) | [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
+| 🟡 Medium | <a id="b-543-t03"></a>B-543-T03 — Run the Mac app's notification tests on pull requests, on Linux | — | 0 h | 1.5 h | Planned | — | — | ci-and-tests | 🤖 | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 1.5 h agent + 0.75 h owner | 2 of 4 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-543-t01"></a>B-543-T01 — Accept every inbox kind, alert ids and long texts in the Mac app's notifications | — | 0 h | Completed | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-543-t04"></a>B-543-T04 — The Mac app reads the inbox even when it rejects an approval card | — | 0 h | Completed | [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-543.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-543-T01: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-543-T02: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · B-543-T04: [PR #2409](https://github.com/voidbrain/nerv/pull/2409) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="f-265"></a>[✨ F-265](#top)
+
+**Apps page: open Clay, Hobo, Blueprints, FPVBuddy, OpenBando and the Bricks catalogue from NERV, without a terminal**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h agent + 0.75 h owner | `bricks:F-006-T27`, `hobo:F-038-T01` | [F-011-T10](#f-011-t10) | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
+
+💻 **→** Next: F-265-T04 — Start, wait and Stop an app through launchd (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-22 in chat: "on nerv or standalone a dashboard to open apps? even run if npm not running?", then "nerv apps". One Apps page in NERV, which is always running; no separate dashboard. A card per app (Clay, Hobo, Blueprints, FPVBuddy, OpenBando, the Bricks catalogue, Grover once it exists) shows its state and Open. Open starts an app that is off, waits until it answers and opens it, with no terminal and no npm. |
+| **Reproduce** | With no terminal open, try to open Clay, Blueprints, FPVBuddy or the Bricks catalogue on the Mac: nothing answers, and NERV has no page that lists them. |
+| **Check** | With no terminal open, the owner taps Open on an app that is off and its page opens; Stop turns it off; an app without use stops by itself unless it is always on; the page says which apps open on the phone. Only an app the owner registered can start, with its fixed start, by the owner's own tap; no app gets a new address on the network. The page matches the approved drawing (F-265-T01). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-265-t04"></a>F-265-T04 — Start, wait and Stop an app through launchd | 2 h | 0 h | 0 h | Implemented; verification pending | — | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | security | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
+| 🟢 Small | <a id="f-265-t06"></a>F-265-T06 — An app stops after a while without use, or stays always on | 1 h | 0 h | 1 h | Implemented; verification pending | [F-265-T04](#f-265-t04) | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded |
+| 🟢 Small | <a id="f-265-t11"></a>F-265-T11 — Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-265-T12](#f-265-t12) | security | [🤔](decisions/app-contract.md#who-can-read-or-change-an-apps-data-on-this-mac) | — |
+| 🟡 Medium | <a id="f-265-t05"></a>F-265-T05 — The Apps page: a card per app with its state, Open and Stop | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), `bricks:F-006-T27` | [F-011-T10](#f-011-t10), [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08), [F-265-T12](#f-265-t12) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
+| 🟡 Medium | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06) | [F-265-T08](#f-265-t08) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
+| 🟢 Small | <a id="f-265-t08"></a>F-265-T08 — Owner: open, stop and look from the phone | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | [F-265-T09](#f-265-t09) | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
+| 🟢 Small | <a id="f-265-t09"></a>F-265-T09 — Later: Misato opens an app when asked | 1 h | 0 h | 1 h | Planned | [F-265-T08](#f-265-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
+| 🟢 Small | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T11](#f-265-t11), `hobo:F-038-T01` | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
+| 🔴 Large | **Total** | 11.75 h | 0 h (0 of 13 steps recorded) | 6 h agent + 0.75 h owner | 5 of 13 completed | | | | | |
+
+<details><summary>Done steps (5)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-265-t01"></a>F-265-T01 — Owner: approve the drawing of the Apps page | 0 h | 0 h | Completed | — |
+| — | <a id="f-265-t02"></a>F-265-T02 — The contract an app follows so NERV can start, check and stop it | 0.75 h | 0 h | Completed | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="f-265-t03"></a>F-265-T03 — Registered apps and their state: nerv apps add, list, remove | 1.5 h | 0 h | Completed | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="f-265-t10"></a>F-265-T10 — NERV's coding jobs cannot reach the apps' ports | 1 h | 0 h | Completed | [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="f-265-t13"></a>F-265-T13 — A comment mark that is no comment hides nothing in another launchd file | 0.5 h | 0 h | Completed | [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-265.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T13: [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24. — |
+| Components | — |
+| Decisions | — |
+| Mock | docs/design/F-265/apps-1440.png, docs/design/F-265/apps-390.png · docs/design/F-265/apps-drawing.ts.txt · 2026-12-22 · owner |
+| Opened | 2026-12-22 |
+| Verification | Pending |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### <a id="f-011"></a>[✨ F-011](#top)
+
+**Native macOS menu-bar companion without Electron**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.25 h agent + 0.25 h owner | [B-543-T02](#b-543-t02), [F-265-T05](#f-265-t05) | — | 🤖 | ⏳ 🧑‍🔧 | — |
+
+💻 **→** Next: F-011-T02 — Agent: live menu and service-button acceptance on the Mac (Planned).
+
+| | |
+|---|---|
+| **Issue** | SwiftUI pairing, private notification checkpoints, bounded catch-up, opt-in OS notifications, guarded local service controls and login selection now exist. Explicit Developer ID/notarization packaging is implemented; an actual signed release and real permission/menu/login acceptance remain incomplete. |
+| **Reproduce** | Follow the [companion acceptance procedure](acceptance/f011-companion-acceptance-procedure.md) and [docs/INSTALL.md](INSTALL.md). |
+| **Check** | Build and package on macOS; health/reminders, workspace launch, doctor, notifications, launch-at-login; Quit companion leaves service running; Stop NERV Agency is separate. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-011-t02"></a>F-011-T02 — Agent: live menu and service-button acceptance on the Mac | — | 0 h | 0.5 h | Planned | — | [F-011-T05](#f-011-t05) | companion-and-phone | 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
+| 🟡 Medium | <a id="f-011-t08"></a>F-011-T08 — The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato | — | 0 h | 3 h | Implemented; verification pending | — | [F-011-T09](#f-011-t09) | companion-and-phone | 🤖 | [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link |
+| 🟢 Small | <a id="f-011-t07"></a>F-011-T07 — Record from the Mac app session: the companion starts at log-in | — | 0 h | 0.25 h | Planned | [B-543-T02](#b-543-t02) | [F-011-T05](#f-011-t05) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
+| 🟢 Small | <a id="f-011-t05"></a>F-011-T05 — Record the evidence of F-011-T02 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T02](#f-011-t02), [F-011-T07](#f-011-t07) | [F-011-T03](#f-011-t03) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
+| 🟢 Small | <a id="f-011-t03"></a>F-011-T03 — Live notification permission acceptance | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-011-T05](#f-011-t05) | [F-011-T06](#f-011-t06) | companion-and-phone | ⏳ 🧑‍🔧 | — |
+| 🟢 Small | <a id="f-011-t06"></a>F-011-T06 — Record the evidence of F-011-T03 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T03](#f-011-t03) | — | companion-and-phone | ⏳ 🤖 | — |
+| 🟡 Medium | <a id="f-011-t09"></a>F-011-T09 — The panel link: pausing a queue, the printer's progress and a notice before the key ends | — | 0 h | 3 h | Planned | [F-011-T08](#f-011-t08) | — | companion-and-phone | ⏳ 🤖 | — |
+| 🟢 Small | <a id="f-011-t10"></a>F-011-T10 — The Apps page shows a paired panel with a link to its own page | — | 0 h | 1 h | Planned | [F-265-T05](#f-265-t05) | — | companion-and-phone | ⏳ 🤖 | — |
+| 🟣 Very large | **Total** | 0.75 h (3 of 10 steps) | 0 h (0 of 10 steps recorded) | 8.25 h agent + 0.25 h owner | 2 of 10 completed | | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-011-t01"></a>F-011-T01 — Companion implementation and packaging automation | — | 0 days | Completed | — |
+| — | <a id="f-011-t04"></a>F-011-T04 — Signed and notarized release | 0.25 h | 0 h | Completed | — |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-011.md) · [Notes](work/notes/F-011/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-011-T08: [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-01 |
+| Verification | Pending |
+| Reviewed | 2026-11-10 |
 
 </details>
 
@@ -10124,67 +10188,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | PR / evidence | Steps: F-263-T01: [PR #2393](https://github.com/voidbrain/nerv/pull/2393) recorded. — |
 | Components | — |
 | Decisions | — |
-| Opened | 2026-12-22 |
-| Verification | Pending |
-| Reviewed | 2026-12-22 |
-
-</details>
-
----
-
-### <a id="f-265"></a>[✨ F-265](#top)
-
-**Apps page: open Clay, Hobo, Blueprints, FPVBuddy, OpenBando and the Bricks catalogue from NERV, without a terminal**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h agent + 0.75 h owner | `bricks:F-006-T27`, `hobo:F-038-T01` | — | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
-
-💻 **→** Next: F-265-T04 — Start, wait and Stop an app through launchd (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-22 in chat: "on nerv or standalone a dashboard to open apps? even run if npm not running?", then "nerv apps". One Apps page in NERV, which is always running; no separate dashboard. A card per app (Clay, Hobo, Blueprints, FPVBuddy, OpenBando, the Bricks catalogue, Grover once it exists) shows its state and Open. Open starts an app that is off, waits until it answers and opens it, with no terminal and no npm. |
-| **Reproduce** | With no terminal open, try to open Clay, Blueprints, FPVBuddy or the Bricks catalogue on the Mac: nothing answers, and NERV has no page that lists them. |
-| **Check** | With no terminal open, the owner taps Open on an app that is off and its page opens; Stop turns it off; an app without use stops by itself unless it is always on; the page says which apps open on the phone. Only an app the owner registered can start, with its fixed start, by the owner's own tap; no app gets a new address on the network. The page matches the approved drawing (F-265-T01). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-265-t04"></a>F-265-T04 — Start, wait and Stop an app through launchd | 2 h | 0 h | 0 h | Implemented; verification pending | — | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | security | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
-| 🟢 Small | <a id="f-265-t06"></a>F-265-T06 — An app stops after a while without use, or stays always on | 1 h | 0 h | 1 h | Implemented; verification pending | [F-265-T04](#f-265-t04) | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded |
-| 🟢 Small | <a id="f-265-t11"></a>F-265-T11 — Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-265-T12](#f-265-t12) | security | [🤔](decisions/app-contract.md#who-can-read-or-change-an-apps-data-on-this-mac) | — |
-| 🟡 Medium | <a id="f-265-t05"></a>F-265-T05 — The Apps page: a card per app with its state, Open and Stop | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), `bricks:F-006-T27` | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08), [F-265-T12](#f-265-t12) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟡 Medium | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06) | [F-265-T08](#f-265-t08) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟢 Small | <a id="f-265-t08"></a>F-265-T08 — Owner: open, stop and look from the phone | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | [F-265-T09](#f-265-t09) | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟢 Small | <a id="f-265-t09"></a>F-265-T09 — Later: Misato opens an app when asked | 1 h | 0 h | 1 h | Planned | [F-265-T08](#f-265-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟢 Small | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T11](#f-265-t11), `hobo:F-038-T01` | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
-| 🔴 Large | **Total** | 11.75 h | 0 h (0 of 13 steps recorded) | 6 h agent + 0.75 h owner | 5 of 13 completed | | | | | |
-
-<details><summary>Done steps (5)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-265-t01"></a>F-265-T01 — Owner: approve the drawing of the Apps page | 0 h | 0 h | Completed | — |
-| — | <a id="f-265-t02"></a>F-265-T02 — The contract an app follows so NERV can start, check and stop it | 0.75 h | 0 h | Completed | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="f-265-t03"></a>F-265-T03 — Registered apps and their state: nerv apps add, list, remove | 1.5 h | 0 h | Completed | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="f-265-t10"></a>F-265-T10 — NERV's coding jobs cannot reach the apps' ports | 1 h | 0 h | Completed | [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="f-265-t13"></a>F-265-T13 — A comment mark that is no comment hides nothing in another launchd file | 0.5 h | 0 h | Completed | [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-265.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T13: [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24. — |
-| Components | — |
-| Decisions | — |
-| Mock | docs/design/F-265/apps-1440.png, docs/design/F-265/apps-390.png · docs/design/F-265/apps-drawing.ts.txt · 2026-12-22 · owner |
 | Opened | 2026-12-22 |
 | Verification | Pending |
 | Reviewed | 2026-12-22 |

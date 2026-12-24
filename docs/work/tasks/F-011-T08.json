@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "id": "F-011-T08",
+  "parent": "F-011",
+  "title": "The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato",
+  "goal": "A small screen on the home Wi-Fi can approve and ask, and nothing else of NERV opens on the network",
+  "status": "implemented",
+  "acceptance": [
+    "Off by default: without panel in config.json nothing of NERV listens on the network; the web and the companion listeners stay on 127.0.0.1 in both cases",
+    "A panel has its own key with scopes fixed in the owner's invitation (read, decide, ask), withdrawn by the existing revoke; companions stay read-only, and neither kind of key opens the other's listener",
+    "A decision names the card and the version the panel showed; a changed, expired or decided card is refused, and a high-risk, cut or secret-bearing card is decided only in the dashboard",
+    "Bounded bodies, limits a minute and a notice to the owner about repeated wrong keys, tested with a real TLS listener and client (test/panel-server.test.ts, test/native-process.integration.ts)",
+    "2026-12-24, security review by agy at b4751c6af: CHANGES with 9 findings; fixed: the version is compared in the decision's own step, a slow or lost decision is told from the ledger, blocked addresses reach no ticket, cards with NERV's own paths or control characters go to the dashboard, a mistyped option makes no invitation, and the tests cover each refusal alone",
+    "2026-12-24, a panel may name its own page when it pairs; GET /api/apps lists it for the signed-in owner until the panel is withdrawn (the card on the Apps page is F-011-T10)",
+    "2026-12-24, second review by agy at ccfe6ff3a: CHANGES with 6 findings; fixed: every word of pair --panel is checked, an answer Node already gave is not given twice, a stronger test of who reads the panels list. Not changed: the column added before any release needs no migration, serve already handles the listener's errors, and the notice is already limited to one an hour"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/panel-server.ts",
+    "src/native-auth.ts",
+    "src/cli.ts",
+    "docs/decisions/native-approvals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2675,
+      "train": 2678,
+      "commit": "9a2b1bbeba9274872d068b66a9d8bdce81d3dfee"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2675,
+      "note": "panel link"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
