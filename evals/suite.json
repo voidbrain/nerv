@@ -582,7 +582,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 15
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-x",

@@ -1147,9 +1147,13 @@ export const messages = {
     rvOpenCard: 'Apri la carta',
     rvControlsUnread: 'NERV non riesce a leggere quali code sono in pausa o ferme. Riprova ogni 30 secondi.',
     rvHealthApproval: 'aspetta la tua approvazione',
-    rvOverJob: 'oltre il numero che hai scelto: finisce il suo job',
-    rvOverStep: 'oltre il numero che hai scelto: tiene 1 passo',
-    rvOverSteps: 'oltre il numero che hai scelto: tiene {n} passi',
+    // B-612: why a queue above the number is still on the River; {why} is one or more of the words after it.
+    rvOver: 'oltre il numero che hai scelto: {why}',
+    rvOverJob: 'finisce il suo job',
+    rvOverStep: 'tiene 1 passo',
+    rvOverSteps: 'tiene {n} passi',
+    rvOverPr: '1 PR sta atterrando',
+    rvOverPrs: '{n} PR stanno atterrando',
     rvHealthApprovalMany: 'aspettano la tua approvazione',
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
@@ -3051,9 +3055,13 @@ export const messages = {
     rvOpenCard: 'Open the card',
     rvControlsUnread: 'NERV cannot read which queues are paused or stopped. It tries again every 30 seconds.',
     rvHealthApproval: 'waits for your approval',
-    rvOverJob: 'over the number you set: finishes its job',
-    rvOverStep: 'over the number you set: holds 1 step',
-    rvOverSteps: 'over the number you set: holds {n} steps',
+    // B-612: why a queue above the number is still on the River; {why} is one or more of the words after it.
+    rvOver: 'over the number you set: {why}',
+    rvOverJob: 'finishes its job',
+    rvOverStep: 'holds 1 step',
+    rvOverSteps: 'holds {n} steps',
+    rvOverPr: 'landing 1 PR',
+    rvOverPrs: 'landing {n} PRs',
     rvHealthApprovalMany: 'wait for your approval',
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',

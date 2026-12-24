@@ -56,6 +56,8 @@ import {
   noEndSteps,
   laneStatus,
   laneRuns,
+  heldSteps,
+  landingPrs,
   servedLanes,
   waitReason,
   tickState,
@@ -428,6 +430,7 @@ function storedFlag(key: string): boolean {
           }
           <nerv-run-block
             [queues]="settings().queues"
+            [last]="lastLane()"
             [work]="runWork()"
             [running]="running()"
             [today]="today"
@@ -903,7 +906,7 @@ export class RiverView {
   /** F-241-T08: whether the last read of the queue state answered. */
   private readonly keptRead = signal(false);
   /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
-  private readonly storeBatches = signal<readonly CarryBatch[]>([]);
+  private readonly storeBatches = signal<readonly (CarryBatch & { runner: string | null })[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-435-T02: each queue's latest store batch once its sweep closed it: drawn in the past, never on its lane. */
@@ -1123,6 +1126,7 @@ export class RiverView {
             queue: b.queue,
             batch: b.batch,
             steps: b.steps,
+            runner: b.agent?.runner ?? null,
           })),
         );
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
@@ -1511,7 +1515,7 @@ export class RiverView {
     const t = this.t();
     const lang = this.lang.lang() === 'it' ? 'it' : 'en';
     return runLine(
-      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now),
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now, this.lastLane()),
       {
         now: t.rvRunNow,
         nowOne: t.rvRunNowOne,
@@ -1598,11 +1602,8 @@ export class RiverView {
       frozen: this.frozenAt(),
       numbers: this.numbers(),
       closed: this.closedLanes(),
-      heldSkips: heldSkipSteps(
-        this.skipMarks(),
-        new Map(this.nodes().map((n) => [n.id, n])),
-        new Set(this.metDone().keys()),
-      ),
+      landing: new Set(this.landingAbove().keys()),
+      heldSkips: heldSkipSteps(this.skipMarks(), this.byId(), new Set(this.metDone().keys())),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -1664,9 +1665,20 @@ export class RiverView {
   private namesFor(queues: readonly number[]): string[] {
     return queues.map((q) => this.queueName(q));
   }
-  /** `count` queues, then those above that number whose batch still has open steps (B-612). */
+  /**
+   * B-612: the PRs still landing of each queue above the number, from its latest batch and those of the last day; a night
+   * queue has its own place, whatever the number.
+   */
+  private readonly landingAbove = computed(() => {
+    const kept = [...this.kept()].map(([queue, steps]) => ({ queue, steps }));
+    const all = landingPrs([...kept, ...this.closedKept(), ...this.pastKept()], this.prLandings(), this.byId());
+    const nights = new Set((this.store.saved().nights ?? []).map((n) => n.queue));
+    return new Map([...all].filter(([queue]) => queue > this.lanes() && !nights.has(queue)));
+  });
+  private readonly byId = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
+  /** `count` queues, then those above that number that still hold steps or land PRs (B-612). */
   private lanesFor(count: number, plan: readonly RiverPlanBatch[]): number[] {
-    const above = new Set(plan.map((b) => b.queue).filter((q) => q > count));
+    const above = new Set([...plan.map((b) => b.queue), ...this.landingAbove().keys()].filter((q) => q > count));
     return [...Array.from({ length: count }, (_, i) => i + 1), ...[...above].sort((a, b) => a - b)];
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
@@ -1674,16 +1686,22 @@ export class RiverView {
     return this.t().rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
   }
   /**
-   * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
-   * B-368: a running batch names the runner that actually ran it instead. B-520: the saved queues only, so a what-if's
+   * Each queue's runner, from the Run block's first row (src/queue-runs.ts), the queues in parallel; B-368: a running
+   * batch names the runner that actually ran it instead, and so does the latest batch of a queue above the number
+   * (B-612), which has no run of its own any more. B-520: the saved queues only, so a what-if's
    * added queue moves no runner to another queue.
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
-        .flatMap((r) => r.agents)
-        .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+        a.run ? [[a.queue, a.run.runner as string] as const] : [],
+      ),
     );
+    for (const b of this.storeBatches().filter((x) => x.queue > this.lanes())) {
+      const steps = b.steps.map((s) => s.step);
+      const ran = batchRunner(steps, this.jobs(), b.runner);
+      if (ran) set.set(b.queue, ran);
+    }
     for (const b of this.plan().filter((x) => x.zone === 'running')) {
       const ran = batchRunner(
         b.steps.map((s) => s.id),
@@ -1694,12 +1712,14 @@ export class RiverView {
     }
     return set;
   });
-  /** The queues of the saved number and those above it that still hold steps. */
+  /** The queues of the saved number and those above it that still hold steps or land PRs. */
   private readonly savedLanes = computed(() => this.lanesFor(this.lanes(), this.plan()));
   /** The queues the river draws: those, and the agents a what-if adds now (F-181-T21). */
   private readonly drawnLanes = computed(() =>
     this.lanesFor(this.lanes() + this.extra(), this.whatIfPlan()?.plan ?? this.plan()),
   );
+  /** The highest queue drawn: the queues set for later are numbered after it, on every line that names them (B-612). */
+  protected readonly lastLane = computed(() => Math.max(this.lanes(), ...this.drawnLanes()));
   protected readonly queueNames = computed(() => this.namesFor(this.drawnLanes()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
   protected readonly riverQueues = computed(() => this.riverQueuesFor(this.drawnLanes()));
@@ -1835,7 +1855,7 @@ export class RiverView {
    * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
    */
   private readonly pastList = computed(() =>
-    riverPast([...this.pastKept(), ...this.closedKept()], this.landing(), this.lanes()),
+    riverPast([...this.pastKept(), ...this.closedKept()], this.landing(), this.lanes(), this.savedLanes()),
   );
   /**
    * F-185-T19: the links between a skipped step and the next batch of its queue that took it, among the past and
@@ -1884,7 +1904,7 @@ export class RiverView {
   private readonly pastBands = computed((): RiverBatch[] => {
     const repos = this.repos();
     const areas = this.areas();
-    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const byId = this.byId();
     const carries = this.carries();
     const landings = this.landings();
     const details = this.tickDetails();
@@ -1925,9 +1945,9 @@ export class RiverView {
   private readonly runEnds = computed(
     () =>
       new Map(
-        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
-          .flatMap((r) => r.agents)
-          .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+          a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [],
+        ),
       ),
   );
   /**
@@ -2160,17 +2180,20 @@ export class RiverView {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);
     const settings = this.runSettings();
-    const preview = !later && queue > settings.queues;
-    const run =
-      runRows(settings, this.now)
-        .flatMap((r) => r.agents)
-        .find((a) => a.queue === queue)?.run ?? null;
+    // B-612: a queue above the number that is still here; any other one there is a what-if's preview.
+    const above = !later && queue > settings.queues && this.savedLanes().includes(queue);
+    const preview = !later && queue > settings.queues && !above;
+    const run = above
+      ? null
+      : (runRows(settings, this.now)
+          .flatMap((r) => r.agents)
+          .find((a) => a.queue === queue)?.run ?? null);
     this.queueMenu()?.openAt(
       name,
       later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
       x,
       y,
-      preview ? null : this.menuControls(settings, queue),
+      preview ? null : this.menuControls(settings, queue, above),
       run?.model ?? 'default',
       run?.runner ?? 'claude',
     );
@@ -2230,14 +2253,14 @@ export class RiverView {
   }
   private readonly healthReads: ReturnType<typeof setTimeout>[] = [];
   /** B-545: a queue's controls for its menu, a Pause, Stop or Resume on its way shown as done. */
-  private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number): MenuControls {
+  private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number, above: boolean): MenuControls {
     const pending = this.store.pending();
     const controls = [...pending].reduce<readonly QueueControlState[]>((all, [q, action]) => {
       const control = CONTROL_AFTER[action];
       return [...all.filter((c) => c.queue !== q), ...(control ? [{ queue: q, control }] : [])];
     }, this.store.controls());
     return {
-      ...queueControls(settings, queue, this.now, controls),
+      ...queueControls(settings, queue, this.now, controls, above),
       known: this.store.controlsRead() === true || pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
@@ -2255,14 +2278,25 @@ export class RiverView {
     if (!this.health().get(queue)?.causes.includes('card')) return null;
     return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
-  /** B-612: why a queue above the number is still here: its job runs, or its batch holds open steps. */
+  /**
+   * B-612: why a queue above the number is still here: its job runs, its batch holds open steps, or its PRs land; and
+   * whether it is stopped or paused.
+   */
   private overNumber(queue: number): string | null {
-    const b = queue > this.lanes() + this.extra() ? this.plan().find((x) => x.queue === queue) : undefined;
-    if (!b) return null;
+    if (queue <= this.lanes() + this.extra() || !this.savedLanes().includes(queue)) return null;
     const t = this.t();
-    if (this.runs().has(b.id)) return t.rvOverJob;
-    const n = b.steps.filter((s) => !s.done && !s.skipped).length;
-    return n === 1 ? t.rvOverStep : t.rvOverSteps.replace('{n}', String(n));
+    const control = this.store.controls().find((c) => c.queue === queue)?.control;
+    const steps = heldSteps(this.kept().get(queue) ?? [], this.byId());
+    const prs = this.landingAbove().get(queue) ?? 0;
+    // A Stop ends the job, so a stopped queue finishes none.
+    const why =
+      control !== 'stopped' && this.runs().has(`q${queue}-b1`)
+        ? t.rvOverJob
+        : steps
+          ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
+          : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
+    const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
+    return t.rvOver.replace('{why}', words.join(', '));
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
@@ -2428,7 +2462,7 @@ export class RiverView {
                   : g.bucket === 'all'
                     ? t.rvPoolAll
                     : t.rvPoolLater;
-    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const byId = this.byId();
     const held = this.heldFor(this.lanes() + this.extra());
     // B-505-T03, B-505-T04: why a step or a milestone has no day: its queue holds it or runs it, or it waits on that queue.
     const noDay = (queue: number, step?: string) =>
