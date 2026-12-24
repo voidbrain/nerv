@@ -204,7 +204,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
         'content-type': 'application/json',
         'x-api-key': g.token,
         'anthropic-version': '2023-06-01',
-        'anthropic-beta': 'x-2026',
+        'anthropic-beta': 'effort-2025-11-24',
         cookie: 'session=1',
         'x-forwarded-for': '10.0.0.1',
       },
@@ -213,7 +213,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
     assert.equal(ok.status, 200);
     const h = api.seen[0]!.headers;
     assert.equal(h['anthropic-version'], '2023-06-01');
-    assert.equal(h['anthropic-beta'], 'x-2026');
+    assert.equal(h['anthropic-beta'], 'effort-2025-11-24');
     assert.equal(h.cookie, undefined);
     assert.equal(h['x-forwarded-for'], undefined);
   });

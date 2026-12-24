@@ -1,9 +1,9 @@
 // B-603: a paid request is sent only when the most it can cost still fits in the job's budget and in the day's. The API
 // here is a stand-in on 127.0.0.1 and the key is invented: nothing is paid and nothing leaves this machine.
 import assert from 'node:assert/strict';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -35,6 +35,8 @@ const whole: Answer = (res, body) => {
 async function setup(answer: Answer = whole, { held = false, count }: { held?: boolean; count?: number } = {}) {
   const paid: Record<string, unknown>[] = [];
   const counted: Record<string, unknown>[] = [];
+  const raws: string[] = [];
+  const headers: IncomingHttpHeaders[] = [];
   const waiting: (() => void)[] = [];
   const server = createServer((req, res) => {
     let raw = '';
@@ -47,6 +49,8 @@ async function setup(answer: Answer = whole, { held = false, count }: { held?: b
         return res.end(JSON.stringify(count === undefined ? { type: 'error' } : { input_tokens: count }));
       }
       paid.push(body);
+      raws.push(raw);
+      headers.push(req.headers);
       if (held) waiting.push(() => answer(res, body));
       else answer(res, body);
     });
@@ -61,7 +65,7 @@ async function setup(answer: Answer = whole, { held = false, count }: { held?: b
     server.closeAllConnections();
     server.close();
   });
-  return { proxy, paid, counted, release: () => waiting.splice(0).forEach((go) => go()) };
+  return { proxy, paid, counted, raws, headers, release: () => waiting.splice(0).forEach((go) => go()) };
 }
 
 const until = async (ok: () => boolean) => {
@@ -221,6 +225,138 @@ describe('B-603: a job never spends more than its budget', () => {
     await stopping;
     assert.equal((await asked).status, 401);
     assert.equal(paid.length, 0);
+  });
+});
+
+describe('B-603 (review of #2593): only what NERV knows and can price is sent', () => {
+  const send = (
+    to: { baseUrl: string; token: string },
+    body: string,
+    headers: Record<string, string> = {},
+    query = '',
+  ) =>
+    fetch(`${to.baseUrl}/v1/messages${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': to.token, ...headers },
+      body,
+    });
+  const SMALL = { model: 'claude-sonnet-5-5', max_tokens: 100, messages: [] as unknown[] };
+
+  it('refuses a field it does not know, by its name: the API may bill input that is not in the request', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const user = (block: unknown) => ({ messages: [{ role: 'user', content: [block] }] });
+    const cases: [string, Record<string, unknown>][] = [
+      ['thread', { thread: { type: 'continue', previous_message_id: 'msg_1' } }],
+      ['thread', { thread: null }],
+      ['container', { container: 'container_1' }],
+      ['compaction', { compaction: { type: 'summarize' } }],
+      ['resumption', { resumption: { type: 'enabled' } }],
+      ['service_tier', { service_tier: 'auto' }],
+      ['fallback_credit_token', { fallback_credit_token: 'x' }],
+      ['invented_field', { invented_field: 1 }],
+      ['context_management.invented', { context_management: { invented: 1 } }],
+      ['invented_edit', { context_management: { edits: [{ type: 'invented_edit' }] } }],
+      ['output_config.task_budget', { output_config: { task_budget: { total: 1 } } }],
+      ['messages.invented', { messages: [{ role: 'user', content: 'a', invented: 1 }] }],
+      ['container_upload', user({ type: 'container_upload', file_id: 'f' })],
+      ['invented_block', user({ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'invented_block' }] })],
+      [
+        'tool_definition',
+        { messages: [{ role: 'system', content: [{ type: 'tool_addition', tool: { type: 'tool_definition' } }] }] },
+      ],
+    ];
+    for (const [name, extra] of cases) {
+      const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
+      const text = await res.text();
+      assert.equal(res.status, 400, name);
+      assert.ok(text.includes(name) && /cannot be priced/.test(text), `${name}: ${text}`);
+    }
+    const proto = await send(
+      grant,
+      '{"model":"claude-sonnet-5-5","max_tokens":100,"messages":[],"__proto__":{"thread":1}}',
+    );
+    assert.match(await proto.text(), /__proto__ cannot be priced/);
+    assert.equal(paid.length, 0);
+  });
+
+  it('refuses a beta header, an API version or an address option it does not know, by its name', async () => {
+    const { proxy, paid, headers } = await setup();
+    const grant = await proxy.grant(50);
+    const known = 'claude-code-20250219, context-management-2025-06-27';
+    const body = JSON.stringify(SMALL);
+    for (const beta of ['message-threads-2026-08-12', 'invented-2027-01-01']) {
+      const res = await send(grant, body, { 'anthropic-beta': `${known},${beta}` });
+      assert.equal(res.status, 400, beta);
+      assert.ok((await res.text()).includes(`the beta header ${beta} cannot be priced`), beta);
+    }
+    const version = await send(grant, body, { 'anthropic-version': '2026-10-21' });
+    assert.match(await version.text(), /the API version 2026-10-21 cannot be priced/);
+    const query = await send(grant, body, {}, '?beta=true&invented=1');
+    assert.match(await query.text(), /the address option \?beta=true&invented=1 cannot be priced/);
+    assert.equal(paid.length, 0);
+    const ok = await send(grant, body, { 'anthropic-beta': known, 'anthropic-version': '2023-06-01' }, '?beta=true');
+    assert.equal(ok.status, 200);
+    assert.equal(headers[0]!['anthropic-beta'], known);
+  });
+
+  it('refuses them for the free token count too, which is sent with the same key', async () => {
+    const { proxy, counted } = await setup(whole, { count: 10 });
+    const grant = await proxy.grant(1);
+    const res = await fetch(`${grant.baseUrl}/v1/messages/count_tokens`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [], thread: { type: 'create' } }),
+    });
+    assert.match(await res.text(), /thread cannot be priced/);
+    assert.equal(counted.length, 0);
+  });
+
+  it('sends the request as NERV read it: a key given twice arrives once', async () => {
+    const { proxy, raws } = await setup();
+    const grant = await proxy.grant(50);
+    const twice =
+      '{"model":"claude-opus-5-5","model":"claude-sonnet-5-5","max_tokens":120000,"max_tokens":100,"messages":[]}';
+    assert.equal((await send(grant, twice)).status, 200);
+    assert.equal(raws[0], '{"model":"claude-sonnet-5-5","max_tokens":100,"messages":[]}');
+  });
+
+  it('asks for a token count when a tool is named, not written out: its definition can be billed again', async () => {
+    const named = { type: 'tool_reference', name: 'a' };
+    const messages = [
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'a', content: [named] }] },
+      { role: 'system', content: [{ type: 'tool_addition', tool: named }] },
+    ];
+    for (const one of messages) {
+      const { proxy, paid, counted } = await setup(whole, { count: 10 });
+      const res = await send(await proxy.grant(1), JSON.stringify({ ...SMALL, messages: [one] }));
+      assert.equal(res.status, 200);
+      assert.deepEqual([paid.length, counted.length], [1, 1]);
+    }
+  });
+
+  it('a stream whose last event has no count keeps the whole reservation', async () => {
+    const start = event({ type: 'message_start', message: { usage: { input_tokens: 3, output_tokens: 1 } } } as never);
+    const stop = event({ type: 'message_stop' });
+    for (const [what, last] of [
+      ['no usage', event({ type: 'message_delta', delta: { stop_reason: 'end_turn' } } as never)],
+      ['usage without an answer count', event({ type: 'message_delta', usage: { input_tokens: 3 } } as never)],
+      [
+        'a count, then none',
+        event({ type: 'message_delta', usage: { output_tokens: 5 } } as never) + event({ type: 'message_delta' }),
+      ],
+    ] as const) {
+      const { proxy, paid } = await setup((res) => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.end(start + last + stop);
+      });
+      const grant = await proxy.grant(2);
+      await (await ask(grant)).text();
+      await grant.idle();
+      assert.equal(grant.usage().cut, true, what);
+      assert.equal((await ask(grant)).status, 400, what);
+      assert.equal(paid.length, 1, what);
+    }
   });
 });
 
@@ -411,4 +547,116 @@ describe('B-603: the day never spends more than its cap', () => {
     assert.equal(out.costUsd, COST);
     assert.equal(spend.spentOn(DAY1), COST);
   });
+
+  it('when the new day cannot be saved nothing more is sent; once it can, all since midnight counts on it', async () => {
+    let day = DAY1;
+    const { proxy, paid, release } = await setup(whole, { held: true });
+    const db = new DatabaseSync(':memory:');
+    const spend = new ApiCreditSpend(db);
+    // As on a full disk: the rows are written and only the commit fails.
+    db.exec(`PRAGMA foreign_keys = ON; CREATE TABLE room(id INTEGER PRIMARY KEY);
+      CREATE TABLE needs(id INTEGER REFERENCES room(id) DEFERRABLE INITIALLY DEFERRED);
+      CREATE TRIGGER full AFTER INSERT ON api_credit_spend BEGIN INSERT INTO needs VALUES (1); END;`);
+    db.exec('INSERT INTO room VALUES (1)');
+    let refused = '';
+    const out = await run(
+      proxy,
+      spend,
+      { jobUsd: 5, dayUsd: 5 },
+      job(async (to) => {
+        const over = send(to);
+        await until(() => paid.length === 1);
+        db.exec('DELETE FROM needs; DELETE FROM room');
+        day = DAY2;
+        release();
+        await over;
+        // Answered if it was sent after all.
+        setTimeout(release, 300);
+        const next = await ask(to);
+        refused = `${next.status} ${await next.text()}`;
+        assert.equal(spend.spentOn(DAY1), 5, 'the old day keeps the whole reservation');
+        db.exec('INSERT INTO room VALUES (1)');
+        const sent = paid.length;
+        const later = send(to);
+        await until(() => paid.length > sent);
+        release();
+        await later;
+      }),
+      () => day,
+    );
+    assert.match(refused, /^400 .*could not save/);
+    assert.equal(out.costUsd, 2 * COST);
+    assert.equal(spend.spentOn(DAY1), 0);
+    assert.equal(spend.spentOn(DAY2), 2 * COST);
+  });
+
+  it('a job whose request NERV did not know says which part it was', async () => {
+    const { proxy } = await setup();
+    const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+    const out = await run(
+      proxy,
+      spend,
+      { jobUsd: 1, dayUsd: 5 },
+      job(async (to) => void (await (await ask(to, { max_tokens: 100, new_in_2027: 1 })).text()), true),
+    );
+    assert.match(out.testSummary, /Stopped: a request was not sent, because new_in_2027 cannot be priced.*Claude CLI/);
+    assert.equal(out.reachedLimit, undefined);
+    assert.equal(out.costUsd, 0);
+  });
+});
+
+describe('B-603: the bundled CLI sends nothing NERV refuses (stand-in API)', () => {
+  for (const model of ['claude-sonnet-5-5', 'claude-haiku-5-5'] as const)
+    // No command runs in this job, so it needs no sandbox: an update of the CLI is checked on CI's Linux too.
+    it(
+      `${model}: a job reads a file and ends`,
+      { skip: process.platform === 'win32' && 'no coding job runs on Windows (B-556)', timeout: 90_000 },
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'nerv-b603-cli-'));
+        const [worktree, home] = [join(root, 'wt'), join(root, 'home')];
+        mkdirSync(worktree);
+        mkdirSync(home);
+        writeFileSync(join(worktree, 'a.txt'), 'hello from a.txt');
+        closers.push(() => rmSync(root, { recursive: true, force: true }));
+        const { proxy, paid } = await setup((res, body) => {
+          const read = JSON.stringify(body.messages).includes('tool_result');
+          const block = read
+            ? { type: 'text', text: '' }
+            : { type: 'tool_use', id: 'toolu_1', name: 'Read', input: {} };
+          const delta = read
+            ? { type: 'text_delta', text: 'done' }
+            : { type: 'input_json_delta', partial_json: JSON.stringify({ file_path: join(worktree, 'a.txt') }) };
+          res.writeHead(200, { 'content-type': 'text/event-stream' });
+          const message = { id: 'm', type: 'message', role: 'assistant', model, content: [], stop_reason: null };
+          res.end(
+            [
+              { type: 'message_start', message: { ...message, usage: { input_tokens: 10, output_tokens: 1 } } },
+              { type: 'content_block_start', index: 0, content_block: block },
+              { type: 'content_block_delta', index: 0, delta },
+              { type: 'content_block_stop', index: 0 },
+              {
+                type: 'message_delta',
+                delta: { stop_reason: read ? 'end_turn' : 'tool_use' },
+                usage: { output_tokens: 20 },
+              },
+              { type: 'message_stop' },
+            ]
+              .map(event)
+              .join(''),
+          );
+        });
+        const out = await createClaudeSdkRunner({
+          credit: proxy,
+          model,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+          today: () => '2026-12-24',
+          timeoutMs: 80_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        })(worktree, 'Read a.txt.', new AbortController().signal);
+        assert.equal(out.testPassed, true, out.testSummary);
+        assert.equal(out.testSummary, 'done');
+        assert.match(JSON.stringify(paid.at(-1)), /hello from a\.txt/);
+      },
+    );
 });
