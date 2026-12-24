@@ -890,6 +890,7 @@ test('F-174-T04: a dropped file answers its quoted path; nothing is typed, kept 
   assert.deepEqual(r.body, {
     found: [{ label: "~/it's a plan.txt", text: `'${b.home}/it'\\''s a plan.txt' ` }],
     partial: false,
+    unread: [],
     unsafe: false,
   });
   assert.equal(b.host.asked.filter((m) => m.type === 'input').length, 0, 'the page pastes it, the base types nothing');
@@ -900,6 +901,7 @@ test('F-174-T04: a dropped file answers its quoted path; nothing is typed, kept 
   assert.deepEqual((await drop({ name: bad, size: made.size, modified: Math.floor(made.mtimeMs) })).body, {
     found: [],
     partial: false,
+    unread: [],
     unsafe: true,
   });
   for (const wrong of [

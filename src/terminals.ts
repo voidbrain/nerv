@@ -239,7 +239,8 @@ export class Terminals {
     return (this.deps.clock ?? Date.now)();
   }
 
-  private off(): TerminalsOff | null {
+  /** Why no terminal opens here, or null when one does. */
+  off(): TerminalsOff | null {
     if (!this.deps.guard) return 'no-guard';
     return this.deps.installed?.() === false ? 'no-package' : null;
   }
@@ -516,13 +517,13 @@ export class Terminals {
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
     const home = folders.find((f) => f.id === 'home')?.path;
-    const { paths, partial } = await findDropped(file, dropRoots(folders, entry));
+    const { paths, partial, unread } = await findDropped(file, dropRoots(folders, entry));
+    const short = (path: string) => (home && inside(path, home) ? `~${path.slice(home.length)}` : path);
     const found = paths.flatMap((path) => {
       const quoted = quotePath(path, shell);
-      const label = home && inside(path, home) ? `~${path.slice(home.length)}` : path;
-      return quoted === undefined ? [] : [{ label, text: `${quoted} ` }];
+      return quoted === undefined ? [] : [{ label: short(path), text: `${quoted} ` }];
     });
-    return { found, partial, unsafe: found.length < paths.length };
+    return { found, partial, unread: unread.slice(0, 3).map(short), unsafe: found.length < paths.length };
   }
 
   close(id: string): void {

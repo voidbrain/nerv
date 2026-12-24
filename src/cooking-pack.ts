@@ -42,4 +42,8 @@ export const cookingPackManifest: PackManifest = {
     if (cooking.kind === 'timer-stop') return sessions.stopTimer(conversation);
     return sessions.move(conversation, cooking.kind);
   },
+  handsFree(message: string, conversation: string) {
+    const cooking = readCookingCommand(message);
+    return !!cooking && sessions.answers(conversation, cooking);
+  },
 };

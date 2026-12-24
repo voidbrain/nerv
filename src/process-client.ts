@@ -209,7 +209,8 @@ export class ProcessClient {
       this.pending.clear();
     };
     this.child.once('exit', fail);
-    this.child.once('error', fail);
+    // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
+    this.child.on('error', fail);
     this.child.once('disconnect', fail);
   }
   async call(

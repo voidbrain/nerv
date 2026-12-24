@@ -4,13 +4,15 @@
   "parent": "F-232",
   "title": "Check whether one shared connection (Agent Client Protocol) can serve Antigravity, Codex and OpenCode jobs",
   "goal": "Know, before more agy work, whether NERV should speak the Agent Client Protocol (ACP) to coding agents instead of one adapter per agent",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat, on borrowing this from OpenHands (github.com/OpenHands/OpenHands, which runs other agents through ACP): \"Worth borrowing yes.\"",
     "From primary sources, with version and date, for agy, Codex, OpenCode and Claude Code: does it speak ACP itself, through an adapter (whose, licence, upkeep), or not at all",
     "For each, whether NERV keeps what its jobs have today: the sandbox and file limits (B-377, B-389; for agy the deny list and self-check of B-493-T06), approval cards, stop and resume, the chosen model, usage and live output. Anything not verified is named as such",
     "An evaluation page (npm run new -- evaluation) with one recommendation: keep the adapters, or use ACP for named agents; it says what happens to what is already built for agy (the adapter of F-232-T01, the self-check in draft PR #2379, B-493-T06). Reading and invented test agents only: no real agent run, no install on the owner's Mac. The choice goes to the owner; if yes, its build steps are recorded",
-    "Before the agy security review (B-493-T09), which waits for this step: what is reviewed is then what will run"
+    "Before the agy security review (B-493-T09), which waits for this step: what is reviewed is then what will run",
+    "2026-12-23, docs/evaluations/2026-12-23-acp-for-coding-agents.md: recommendation to keep the adapters. agy and OpenCode speak ACP themselves, Codex and Claude Code through an adapter package. ACP sandboxes nothing. agy acp has no documented way to take the deny list for one session; agy documents one for a project, not checked with agy acp. Read only: no agent run, nothing installed.",
+    "Owner 2026-12-23 in chat, asked \"Shall we go with A and keep NERV's separate connections to each agent?\": \"ok\". A is to keep the adapters, so no build steps are recorded. When they chose, the page gave the reason against C (ACP for agy) too strongly; they were told after the review of #2582, with A still recommended. Not covered: switching agy on (B-493-T07) and a real agy run (B-493-T08)."
   ],
   "dependsOn": [],
   "resources": [
@@ -20,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2582,
+      "train": 2612,
+      "commit": "c620e69f86402db59289f9b72db0b220f66f7085"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -28,16 +39,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "evaluation",
   "prs": [
     {
       "pr": 2553,
       "note": "recorded"
+    },
+    {
+      "pr": 2582,
+      "note": "evaluation"
     }
   ],
   "areas": [

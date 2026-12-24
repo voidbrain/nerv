@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-274-T04",
+  "parent": "F-274",
+  "title": "The rule: how many queues should run now, and why",
+  "goal": "One tested function decides the number, apart from the code that starts jobs",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: readings, level, queues, free disk, memory, waiting checks on GitHub, steps that can run without overlap and the coordinator's running agents go in; a number and one main reason come out. Every reason of the decision page has a test",
+    "Never above the level's maximum, never above the queues the owner saved; one up or down from the number now; no change within 30 minutes of the last, also after a restart. A lower level applies at once",
+    "It uses the holds that exist for disk and GitHub (F-260) and their limits. An unknown reading never raises the number",
+    "The coordinator's agents count for disk and memory; their use of the subscription is already in its share, so it is not counted twice"
+  ],
+  "dependsOn": [
+    "F-274-T02"
+  ],
+  "resources": [
+    "src/queue-balance.ts",
+    "src/github-busy.ts",
+    "src/disk-guard.ts",
+    "src/host-usage.ts",
+    "test/queue-balance.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

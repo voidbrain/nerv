@@ -95,7 +95,7 @@ export function startTerminalHost(hear: (event: HostEvent) => void): HostLink {
     else if (event.type === 'data') hear({ ...event, data: Buffer.from(event.data) });
     else hear(event);
   });
-  child.once('error', end);
+  child.on('error', end);
   child.once('exit', end);
   return {
     send(message) {

@@ -13,6 +13,7 @@ import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -2096,6 +2097,12 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, in this database. */
+  sshHosts(): SshHostStore {
+    this.sshHostStore ??= new SshHostStore(this.db);
+    return this.sshHostStore;
+  }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
   outsideAgents(): OutsideAgents {
@@ -2138,7 +2145,7 @@ export class Store {
    * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
    * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
    * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
-   * nothing. One message names what is newly approved; it asks nothing.
+   * nothing, nor does a press on a queue approved since its line was drawn (B-604), so no press counts twice. One message names what is newly approved; it asks nothing.
    */
   saveQueueSetting(
     input: QueueSetting,
@@ -2152,12 +2159,14 @@ export class Store {
       const before = store.get();
       if (!isDeepStrictEqual([before.queues, before.runs], [seen.queues, seen.runs]))
         throw new RpcFault(SETTING_CHANGED, 'The queues changed since this page read them: nothing was saved.');
+      if (save.some((s) => (this.queues().grants.standing(s.queue)?.id ?? null) !== s.grant))
+        throw new RpcFault(SETTING_CHANGED, 'A queue was saved since this page showed it: nothing was saved.');
       const settings = store.save({ ...before, queues, runs });
       const config = this.home ? readConfig(this.home) : undefined;
       const credit = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
       const grants = this.queues().grants;
       const set: QueueSetAction[] = [];
-      const touched = new Set([...changedQueues(before, settings, now), ...save]);
+      const touched = new Set([...changedQueues(before, settings, now), ...save.map((s) => s.queue)]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
       const ended = 'the owner saved the queue again';

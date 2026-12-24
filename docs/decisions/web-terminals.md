@@ -172,13 +172,16 @@ So, by source:
   offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
   nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
   The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
-  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04).
+  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
+  does not let NERV read is named in the window, and one that does not answer within a second is left out and named too.
 
 **A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
-sequence or a mark that reorders text is refused, never cleaned. Quoting alone does not protect: macOS's bash 3.2, with no
-language set, takes the bytes of an accent as the key "expand this line", and on 2026-12-24 a well quoted name ran its
-command there with no Enter. So a path is pasted only between paste marks, to a program that asked for them, as zsh and
-the agents do; any other gets nothing, and the window says so.
+sequence or a sign that is not seen or reorders text is refused, never cleaned. The quoting has one form for every shell
+(each quote, backslash and "!" stands outside the quotes), since another shell may run in the terminal than the login
+one. Quoting alone does not protect: macOS's bash 3.2, with no language set, takes the bytes of an accent as the key
+"expand this line", and on 2026-12-24 a well quoted name ran its command there with no Enter. So a path is pasted only
+between paste marks, to a program that asked for them, as zsh and the agents do; any other gets nothing, and the window
+says so.
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 

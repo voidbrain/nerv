@@ -298,6 +298,8 @@ export interface StoreApi {
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-166-T18: the owner's decisions on review findings. */
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
+  /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
+  sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
@@ -516,6 +518,8 @@ export interface StoreApi {
       about?: string;
     },
   ): Promise<ChatReply>;
+  /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
+  handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
   chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
@@ -572,6 +576,8 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-174-T32: compares two versions of a project; it only reads. */
+  compare?(): import('./version-compare-routes.ts').CompareApi;
   /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
   codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
   codingJobFile?(

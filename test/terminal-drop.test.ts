@@ -3,6 +3,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startTerminalHost } from '../src/terminal-host.ts';
@@ -39,19 +41,33 @@ test('a name with a line break, a control character or the end of a paste is nev
     ['text that shows in another order than it is', 'a\u202egnp.sh'],
     ['bytes that are no text', 'a\ufffdb'],
     ['half a character', 'a\ud800b'],
+    ['the Arabic letter mark', 'a\u061cb'],
+    ['a zero-width space', 'a\u200bb'],
+    ['a zero-width joiner', 'a\u200db'],
+    ['a word joiner', 'a\u2060b'],
+    ['a byte order mark', 'a\ufeffb'],
   ] as const)
     for (const shell of ['/bin/zsh', '/bin/bash', '/bin/sh', '/usr/local/bin/fish', '/opt/other'])
       assert.equal(quotePath(`/tmp/${name}`, shell), undefined, `${what}, ${shell}`);
 });
 
 test('a shell whose quoting is not known gets only a path that needs no quotes', () => {
-  assert.equal(quotePath('/tmp/a b', '/bin/tcsh'), undefined);
+  assert.equal(quotePath('/tmp/a b', '/opt/other'), undefined);
   assert.equal(quotePath("/tmp/a'b", '/opt/other'), undefined);
-  assert.equal(quotePath('/tmp/plain-1.txt', '/bin/tcsh'), '/tmp/plain-1.txt');
+  assert.equal(quotePath('/tmp/plain-1.txt', '/opt/other'), '/tmp/plain-1.txt');
   assert.equal(quotePath('relative', '/bin/zsh'), undefined, 'only a whole path');
 });
 
+test('one form for every shell: the owner may have started another one in the terminal', () => {
+  const path = "/tmp/a'; touch ran #\\";
+  const forms = ['zsh', 'bash', 'sh', 'dash', 'ksh', 'fish', 'tcsh'].map((name) => quotePath(path, `/bin/${name}`));
+  assert.deepEqual([...new Set(forms)], [`'/tmp/a'\\''; touch ran #'\\\\''`]);
+});
+
 const NASTY = [
+  "a'; touch ran #",
+  "a\\'; touch ran #",
+  "a\\\\'; touch ran; '",
   "it's.txt",
   "''",
   "'; touch ran; '",
@@ -78,6 +94,8 @@ for (const [name, args] of [
   ['sh', []],
   ['dash', []],
   ['fish', ['--no-config']],
+  ['tcsh', ['-f']],
+  ['ksh', []],
 ] as const) {
   const shell = [`/bin/${name}`, `/opt/homebrew/bin/${name}`, `/usr/local/bin/${name}`, `/usr/bin/${name}`].find(
     existsSync,
@@ -273,4 +291,52 @@ test('a search that is cut short says so', async (t) => {
   const many = await findDropped(m.dropped('x.txt'), dropRoots(m.folders, m.folders[0]!));
   assert.equal(many.partial, true, 'more matches than a person can pick from');
   assert.equal(many.paths.length, 8);
+});
+
+test(
+  'a folder NERV may not read is named, not taken for empty',
+  { skip: process.getuid?.() === 0 || process.platform === 'win32' },
+  async (t) => {
+    const m = mac(t);
+    const at = m.put('Downloads/a.txt');
+    m.put('Desktop/b.txt');
+    chmodSync(join(m.home, 'Desktop'), 0);
+    const roots = dropRoots(m.folders, m.folders[0]!);
+    const missing = await findDropped(m.dropped('b.txt'), roots);
+    assert.deepEqual(missing, { paths: [], partial: false, unread: [join(m.home, 'Desktop')] });
+    const found = await findDropped(m.dropped('a.txt'), roots);
+    assert.deepEqual([found.paths, found.unread], [[at], [join(m.home, 'Desktop')]], 'the other folders are searched');
+    chmodSync(join(m.home, 'Desktop'), 0o700);
+    const gone = await findDropped(m.dropped('a.txt'), [{ path: join(m.home, 'not-there') }]);
+    assert.deepEqual(gone.unread, [], 'a folder that is not there is no refusal');
+  },
+);
+
+test('a folder that never answers does not hold the search', async (t) => {
+  const m = mac(t);
+  const at = m.put('Downloads/a.txt');
+  m.put('Desktop/a.txt');
+  const desktop = join(m.home, 'Desktop');
+  const started = Date.now();
+  let asked = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const search = () =>
+    findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[0]!), {
+      folderMs: 100,
+      open: async (path) => {
+        if (path === desktop && ++asked) await held;
+        return opendir(path);
+      },
+    });
+  for (let i = 0; i < 3; i++) {
+    const r = await search();
+    assert.deepEqual([r.paths, r.unread], [[at], [desktop]]);
+  }
+  assert.equal(asked, 1, 'while it is held no other read of it starts');
+  assert.ok(Date.now() - started < 2000);
+  answer();
+  await new Promise((done) => setTimeout(done, 100));
+  const r = await search();
+  assert.deepEqual([r.paths.length, r.unread], [2, []], 'once it answers it is searched again');
 });
