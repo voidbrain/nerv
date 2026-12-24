@@ -36,7 +36,12 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2620,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
