@@ -61,12 +61,16 @@ midnight the rest of the job's budget moves to the new day, if there is room. A 
 too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
 day cannot be saved (a full disk), nothing more is sent until it can.
 
-The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
+The proxy sends only what it knows and can price, and refuses the rest (review of #2593): with message
 threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. That holds for the
 fields and for the keys of each part inside them: a message, a block and its source, a tool, `tool_choice`, `thinking`, a
 context edit, `metadata`, `output_config` and `cache_control` (B-603-T03). A part of another shape than the API takes is
-refused too: one object in place of a list, or a `type` that is no text. Forwarded as they are: a tool's input, schema and
-examples, citations, an output format, and the values inside a context edit. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+refused too: one object in place of a list, or a `type` that is no text. So is a number the API does not take (B-603-T04):
+`max_tokens` and `budget_tokens` are whole numbers from 0 to 128,000, the limits of a context edit and `max_characters`
+whole numbers of 0 or more, `temperature` is from 0 to 1, and a cache's `ttl` is `5m` or `1h`. JSON reads `1e999` as
+infinite: as `max_tokens` it was reserved as no answer at all and sent as `null`. An infinite number anywhere is refused.
+Otherwise forwarded as they are: a tool's input, schema and examples, citations, and an output format. The refusal names
+the place and nothing of what it does not know, because that could be a secret or words of a prompt. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
 (2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
 - Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
   `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
@@ -76,7 +80,8 @@ examples, citations, an output format, and the values inside a context edit. The
   `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
 
 An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
-priced". Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+priced". The reason names the place only ("an unknown key in
+messages"); the CLI's own request to a stand-in API shows the rest. Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
 (test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
