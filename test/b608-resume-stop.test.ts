@@ -1,0 +1,226 @@
+// B-608: a resumed session that is stopped, or fails, ends with everything it started, and the owner is told what
+// happened without its prompt or its output. A stand-in named claude is alone on PATH with the system tools, so no real
+// agent can start.
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { promisify } from 'node:util';
+import { readScrolls } from '../src/config.ts';
+import { NEEDS_ATTENTION, runSessionLimitTick, type SessionLimitTickOptions } from '../src/session-limit-resume.ts';
+import { Store } from '../src/store.ts';
+
+const CLI = join(import.meta.dirname, '../src/cli.ts');
+const PRIVATE = 'Private words of the owner';
+const TOKEN = 'sk-invented-0123456789';
+const RESET = Date.parse('2026-01-10T15:00:00Z');
+const path = process.env.PATH;
+const dirs: string[] = [];
+const pids: number[] = [];
+const tempDir = (prefix: string) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  dirs.push(dir);
+  return dir;
+};
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const until = async (what: string, ok: () => boolean, ms = 20_000) => {
+  for (const end = Date.now() + ms; !ok();) {
+    assert.ok(Date.now() < end, `in time: ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+};
+
+/** A repository, a home and the stand-in, which runs `script` in the repository. */
+function setup(script: string | null) {
+  const home = tempDir('nerv-b608-home-');
+  const bin = tempDir('nerv-b608-bin-');
+  const repoPath = tempDir('nerv-b608-repo-');
+  const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { stdio: 'pipe' });
+  git('init', '-b', 'main');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-m', 'init');
+  if (script !== null) writeFileSync(join(bin, 'claude'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  process.env.PATH = `${bin}:/usr/bin:/bin`;
+  const pid = (name: string) => {
+    const file = join(repoPath, name);
+    const n = existsSync(file) ? Number(readFileSync(file, 'utf8')) : 0;
+    if (n && !pids.includes(n)) pids.push(n);
+    return n;
+  };
+  return { home, repoPath, pid };
+}
+const open = (home: string, file = 'nerv.db') => new Store(join(home, file), readScrolls(home), { home });
+const record = (store: Store, repoPath: string, sessionId = 'sess-0001', resetAt = RESET) =>
+  store.sessionLimits.record({ sessionId, repoPath, branch: 'main', resetAt, prompt: PRIVATE });
+
+/** One pass over one recorded session; returns what the owner reads. */
+async function told(script: string | null, options: Partial<SessionLimitTickOptions> = {}) {
+  const { home, repoPath, pid } = setup(script);
+  const store = open(home);
+  try {
+    record(store, repoPath);
+    const messages: string[] = [];
+    const result = await runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+      owner: 'test',
+      now: RESET + 1,
+      timeoutMs: 1000,
+      stopGraceMs: 500,
+      notify: (message) => String(messages.push(message)),
+      ...options,
+    });
+    assert.equal(messages.length, 1);
+    assert.ok(messages[0]!.startsWith(`${NEEDS_ATTENTION}:`), messages[0]);
+    for (const kept of [messages[0]!, JSON.stringify(result), JSON.stringify(store.resumeIntents.list())])
+      for (const secret of [PRIVATE, TOKEN]) assert.ok(!kept.includes(secret), kept);
+    return { message: messages[0]!, pid };
+  } finally {
+    store.close();
+  }
+}
+
+afterEach(() => {
+  process.env.PATH = path;
+  for (const pid of pids.splice(0))
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // ended, as it should
+    }
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+
+const CHILD = 'sleep 300 >/dev/null 2>&1 &\necho $! > child.pid\nwait';
+
+describe('B-608 a resumed session that is stopped or fails', { skip: process.platform === 'win32' }, () => {
+  it('at its time limit, a program it started that does not end by itself is ended too', async () => {
+    const { message, pid } = await told(CHILD);
+    assert.match(message, /was resumed and then cut off at its time limit of 1 second\b/);
+    assert.ok(pid('child.pid'));
+    assert.equal(alive(pid('child.pid')), false);
+  });
+
+  it(
+    'a program that ignores the first signal is ended, and the next session is resumed',
+    { timeout: 30_000 },
+    async () => {
+      const { home, repoPath, pid } = setup(
+        `if [ "$3" = sess-0002 ]; then echo Done; exit 0; fi\ntrap '' TERM\necho $$ > main.pid\nwhile :; do sleep 0.1; done`,
+      );
+      const store = open(home);
+      let failed = '';
+      try {
+        record(store, repoPath);
+        record(store, repoPath, 'sess-0002', RESET + 1);
+        const messages: string[] = [];
+        const pass = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+          owner: 'test',
+          now: RESET + 10,
+          timeoutMs: 1000,
+          stopGraceMs: 500,
+          notify: (message) => String(messages.push(message)),
+        });
+        const late = setTimeout(() => {
+          failed = 'still running long after its limit';
+          process.kill(pid('main.pid'), 'SIGKILL');
+        }, 10_000);
+        await pass;
+        clearTimeout(late);
+        assert.equal(failed, '');
+        assert.equal(alive(pid('main.pid')), false);
+        assert.match(messages[0]!, /sess-0001 .* cut off at its time limit/);
+        assert.match(messages[1]!, /^Resumed coding session sess-0002/);
+      } finally {
+        store.close();
+      }
+    },
+  );
+
+  it('an error exit is told by its code, without the prompt or the output', async () => {
+    const { message } = await told(`echo 'words ${TOKEN}'\necho 'error ${TOKEN}' >&2\nexit 3`);
+    assert.match(message, /was resumed and then ended with exit code 3\. .*uncommitted/);
+    assert.doesNotMatch(message, /not resumed/);
+  });
+
+  it('a signal from elsewhere is told by its name', async () => {
+    const { message } = await told(`echo 'error ${TOKEN}' >&2\nkill -KILL $$`);
+    assert.match(message, /was resumed and then ended by the signal SIGKILL\. .*uncommitted/);
+  });
+
+  it('too much output ends it, and says so', async () => {
+    const { message, pid } = await told(
+      `${CHILD.replace('\nwait', '')}\nhead -c 5000000 /dev/zero | tr '\\0' x\nwait`,
+      {
+        timeoutMs: 20_000,
+      },
+    );
+    assert.match(message, /was resumed and then stopped because it wrote too much\. .*uncommitted/);
+    assert.equal(alive(pid('child.pid')), false);
+  });
+
+  it('a session at its usage limit again is told so, by its own fixed words', async () => {
+    const { message } = await told(`echo "You've hit your session limit ${TOKEN}"\nexit 1`);
+    assert.match(message, /was resumed and then ended at its usage limit again/);
+  });
+
+  it('a program that cannot start was not resumed', async () => {
+    const { message } = await told(null);
+    assert.match(message, /was not resumed: claude is not installed or not on PATH/);
+  });
+
+  it('when NERV stops, the running session and what it started end too', { timeout: 60_000 }, async () => {
+    const { Runtime } = await import('../src/runtime.ts');
+    const { home, repoPath, pid } = setup(CHILD);
+    const store = open(home, 'nerv.sqlite');
+    record(store, repoPath, 'sess-0003', Date.now() - 1000);
+    store.close();
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    try {
+      await runtime.ready();
+      await until('the stand-in runs', () => pid('child.pid') > 0);
+    } finally {
+      await runtime.close();
+    }
+    await until('its child ended', () => !alive(pid('child.pid')), 5000);
+  });
+
+  describe('nerv headless-resume', () => {
+    const prepare = (script: string) => {
+      const made = setup(script);
+      const store = open(made.home, 'nerv.sqlite');
+      const { intent, target } = record(store, made.repoPath, 'sess-0004', Date.now() - 1000);
+      store.close();
+      const targets = join(made.home, 'targets.json');
+      writeFileSync(targets, JSON.stringify([[intent.id, target]]));
+      return { ...made, args: [CLI, 'headless-resume', targets], env: { ...process.env, NERV_HOME: made.home } };
+    };
+
+    it('prints neither the prompt nor the output of a failed one', async () => {
+      const { args, env } = prepare(`echo 'error ${TOKEN}' >&2\nexit 3`);
+      const { stdout, stderr } = await promisify(execFile)(process.execPath, args, { env });
+      assert.match(stdout, /exit code 3/);
+      for (const secret of [PRIVATE, TOKEN]) assert.ok(!(stdout + stderr).includes(secret), stdout + stderr);
+    });
+
+    it('stopped with Ctrl-C, it ends the session and what it started', async () => {
+      const { args, env, pid } = prepare(CHILD);
+      const cli = spawn(process.execPath, args, { env, stdio: 'ignore' });
+      const ended = new Promise((done) => cli.once('exit', done));
+      try {
+        await until('the stand-in runs', () => pid('child.pid') > 0);
+        cli.kill('SIGINT');
+        await ended;
+        assert.equal(alive(pid('child.pid')), false);
+      } finally {
+        cli.kill('SIGKILL');
+      }
+    });
+  });
+});
