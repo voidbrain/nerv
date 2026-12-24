@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "The new installed app reports an opened notification as the old one does",
   "goal": "A reminder opened on the phone does not also go to Telegram when iOS drops the worker's request",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing the two installed apps for docs/acceptance/f130-old-dashboard-moved.md",
     "B-170's second way moves: web/public/workspace-sw.js gives each reminder push its tag, keeps its receipt until reported and opens the page with it; the page reports ?opened= and, on load and when it becomes visible, each kept receipt whose notification the phone had listed and no longer shows. Today only the worker reports, once",
@@ -43,6 +43,10 @@
   "prs": [
     {
       "pr": 2540,
+      "note": "recorded"
+    },
+    {
+      "pr": 2636,
       "note": "recorded"
     }
   ],
