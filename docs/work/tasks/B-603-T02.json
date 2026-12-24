@@ -4,9 +4,10 @@
   "parent": "B-603",
   "title": "Count the 10% surcharge of a US-only API workspace",
   "goal": "When the API runs a job's requests in the US only, the job's and the day's count include the surcharge",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A request may not name a region, but the owner can set one for the whole API workspace, which bills 1.1 times the price. The answers name it (usage.inference_geo). Counted and reserved at 1.1 times, with a stand-in API only; until then a workspace set to US-only can pass a limit by 10%."
+    "A request may not name a region, but the owner can set one for the whole API workspace, which bills 1.1 times the price. The answers name it (usage.inference_geo). Counted and reserved at 1.1 times, with a stand-in API only; until then a workspace set to US-only can pass a limit by 10%.",
+    "2026-12-24: every request is reserved at 1.1 times its most cost, because only the answer names the region; an answer counts at 1.1 times for \"us\" and for any region NERV does not know, at the normal price for \"global\" or none (Anthropic's data residency page, read 2026-12-24). test/b603-us-only.test.ts, failing without the change. Written by Antigravity (agy, file edits only); tests run and change read by Claude."
   ],
   "dependsOn": [],
   "resources": [
@@ -16,6 +17,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2651,
+      "train": 2672,
+      "commit": "0934e7f6bb9f6719ea7a2fb14d993894c4a411d8"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -27,10 +37,15 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2651,
+      "note": "implementation"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

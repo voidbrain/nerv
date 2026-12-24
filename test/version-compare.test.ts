@@ -944,6 +944,16 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     assert.deepEqual(readFileSync(join(p.repo, '.git', 'worktrees', 'lane', 'index')), index);
   });
 
+  it('counts the branches it leaves out because of a sign in their name', async () => {
+    const p = project();
+    // A pack file, as Windows takes no "<" in a file's name.
+    const at = git(p.repo, 'rev-parse', 'main');
+    const names = ['a<b', 'turn\u202eed'].map((name) => `${at} refs/heads/${name}\n`).join('');
+    writeFileSync(join(p.repo, '.git', 'packed-refs'), `# pack-refs with: peeled fully-peeled sorted \n${names}`);
+    const sides = await compareSides(p.allowed);
+    assert.deepEqual([sides.branches.toSorted(), sides.hidden], [['main', 'work'], 2]);
+  });
+
   it('gives no name that holds a secret, and a very long one only in part', async () => {
     const p = project();
     git(p.repo, 'branch', `fix-${token()}`);
