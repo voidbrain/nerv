@@ -68,6 +68,8 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       windowsHide: true,
       stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')],
     });
+    // B-586-T03: said below; unheard, the raw error would end the command first.
+    child.on('error', () => undefined);
     if (!child.pid) throw Error('The background update did not start; nothing was changed. Run nerv update instead.');
     child.unref();
     console.log(

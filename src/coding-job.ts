@@ -1003,15 +1003,25 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: ADOPT_TIMEOUT_MS,
     });
-    const index = spawn('git', ['index-pack', '--stdin'], {
-      cwd: repoPath,
-      env: repoEnv,
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: ADOPT_TIMEOUT_MS,
-    });
     const failed = `NERV could not take the job's objects from ${own}.`;
     // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
-    for (const p of [pack, index]) p.on('error', () => undefined);
+    pack.on('error', () => undefined);
+    const startIndex = () =>
+      spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'pipe'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+    let index: ReturnType<typeof startIndex>;
+    try {
+      index = startIndex();
+    } catch (e) {
+      // B-586-T03: some failures are thrown at once; pack-objects would wait for its names for ever.
+      killChild(pack);
+      throw new Error(failed, { cause: e });
+    }
+    index.on('error', () => undefined);
     if (pack.pid === undefined || index.pid === undefined) {
       killChild(pack);
       killChild(index);

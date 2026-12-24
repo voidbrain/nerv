@@ -4,10 +4,13 @@
   "parent": "B-586",
   "title": "With no file number left, a child process that cannot start costs one piece of work, never NERV",
   "goal": "Each spawn in src/ has its error handler before it uses the child's streams",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "A test first, failing without the change, for each spawn that reads the child's streams before its error handler is set.",
-    "`nerv update --background` that cannot start prints its own message, not the raw error (src/update-cli.ts)."
+    "`nerv update --background` that cannot start prints its own message, not the raw error (src/update-cli.ts).",
+    "2026-12-24, tests first (test/b586-no-file-number.test.ts, a child as Node gives it back with EMFILE): also a coding agent, the inspection of another machine and the desktop input helper, which the list above missed.",
+    "2026-12-24, tests first: NERV's own processes, the terminal host and the lander listened for the first error of a child only; a later one, such as a signal that could not be sent, ended NERV.",
+    "2026-12-24, test first: when `git index-pack` cannot be asked for at all (Node throws at once), pack-objects is ended; it waited for ever before."
   ],
   "dependsOn": [
     "B-586-T02"
@@ -16,7 +19,16 @@
     "src/mcp.ts",
     "src/update-cli.ts",
     "src/node-lifecycle-execution.ts",
-    "src/update-availability.ts"
+    "src/update-availability.ts",
+    "src/coding-agents.ts",
+    "src/node-inspection.ts",
+    "src/desktop-macos-driver.ts",
+    "src/process-client.ts",
+    "src/terminal-host.ts",
+    "src/lander.ts",
+    "src/coding-job.ts",
+    "test/b586-no-file-number.test.ts",
+    "test/b586-child-input.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,13 +42,18 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "reviewed": "2026-12-24",
     "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2601
+    }
   ]
 }
