@@ -181,6 +181,9 @@ export interface QueueControlRow {
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
 export const REPORT_MAX = 8000;
 
+/** B-602: why a queue limited to N jobs that started them all freezes nothing more. */
+export const JOBS_USED_UP = "the queue's jobs are used up: nothing frozen until the owner saves it again.";
+
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
 
@@ -778,13 +781,17 @@ export class QueueStore {
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     verify = false,
+    /** B-602: the jobs the queue may still start (jobsLeft); a batch holds no more steps. Null: no limit. */
+    limit: number | null = null,
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
     const last = this.current(queue);
     this.refuseUnclosed(queue, last);
+    if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
+    const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
     if (verify) {
-      const steps = this.verifyPlan(nodes, shipped, openPrs);
+      const steps = this.verifyPlan(nodes, shipped, openPrs).slice(0, size);
       if (!steps.length)
         return {
           frozen: false,
@@ -800,7 +807,17 @@ export class QueueStore {
       const batch = this.freeze(queue, steps, now, { briefs });
       return { frozen: true, batch, note: `batch ${batch.batch} frozen: ${steps.length} steps to verify and close.` };
     }
-    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
+    const { steps, carry, notes, reasons } = this.plan(
+      queue,
+      last,
+      nodes,
+      now,
+      unreleased,
+      named,
+      openPrs,
+      undoable,
+      size,
+    );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
       this.stuck(queue, reasons(), now);
@@ -973,6 +990,7 @@ export class QueueStore {
     named: readonly string[],
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
+    size = BATCH_SIZE,
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
@@ -1007,7 +1025,7 @@ export class QueueStore {
     const kept: string[] = [];
     let namedHours = 0;
     for (const id of first.steps) {
-      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > budget + 1e-9)) continue;
+      if (kept.length && (kept.length >= size || namedHours + hoursOf(id) > budget + 1e-9)) continue;
       kept.push(id);
       namedHours += hoursOf(id);
     }
@@ -1052,6 +1070,9 @@ export class QueueStore {
       } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    // B-602: the queue's limit leaves room for fewer steps than it would carry: the rest wait for another freeze.
+    for (const s of carry.splice(Math.max(0, size - first.steps.length)))
+      notes.push(`${s} not carried: the queue's limit leaves no room for it`);
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
@@ -1062,7 +1083,7 @@ export class QueueStore {
         ? []
         : freezeBatch(open, {
             taken,
-            size: BATCH_SIZE - lead.length,
+            size: size - lead.length,
             hours: budget - carried,
             ratio,
             unreleased: new Set(unreleased.keys()),

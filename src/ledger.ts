@@ -105,6 +105,10 @@ export interface Approval {
   card: Card;
   expires: string;
   decision: string | null;
+  /** B-405: when the action was put to the owner. */
+  created?: string;
+  /** B-405: the tool that undoes the action, or null when nothing does. */
+  undo?: string | null;
 }
 export interface SortieSummary {
   id: string;

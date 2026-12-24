@@ -40,6 +40,7 @@ import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { SW_BYPASS, Session } from './session.ts';
+import { TerminalOpener } from './terminal-opener.ts';
 
 /** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
 interface JobView {
@@ -104,6 +105,10 @@ const AGAIN_MS = 3000;
       <ng-content select="[panel-pr]" />
       @if (j.state === 'running' && !j.external) {
         <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob, runId: j.jobId })">{{ t().cjStop }}</bx-button>
+      }
+      <!-- Its worktree is one of the terminals' folders until it is cleaned up. -->
+      @if (opener.folders().has(folder())) {
+        <bx-button variant="secondary" size="sm" data-testid="cj-terminal" [ariaLabel]="t().cjTerminal + ' · ' + name()" (pressed)="opener.asked.set(folder())">{{ t().cjTerminal }}</bx-button>
       }
       <!-- An agent outside NERV's runner is listed only: no output, stop or follow-up of its own. -->
       @if (!j.external && !result()) {
@@ -449,6 +454,8 @@ export class JobPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly offersJobActions = offersJobActions;
+  protected readonly opener = inject(TerminalOpener);
+  protected readonly folder = computed(() => `${this.job().repoId}/job-${this.job().worktreeJob}`);
 
   protected readonly name = computed(() => {
     const j = this.job();

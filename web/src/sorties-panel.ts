@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, model, signal } from '@angular/core';
+import { Component, computed, DestroyRef, ElementRef, inject, model, signal, viewChild } from '@angular/core';
 import { keyed, toSortie, type FeedSortie, type SortieRow } from '../../src/dashboard-view.ts';
 import {
   actionCount,
@@ -6,6 +6,7 @@ import {
   inFilter,
   matchesSearch,
   mergeSorties,
+  rowWhen,
   SORTIE_FILTERS,
   SORTIE_PAGE,
   sortiesEmpty,
@@ -16,6 +17,7 @@ import {
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 /**
@@ -26,6 +28,7 @@ import { Panel } from './ui.ts';
 @Component({
   selector: 'nerv-sorties-panel',
   imports: [Panel],
+  host: { '(document:keydown)': 'find($event)' },
   template: `
     <nerv-panel [heading]="t().sortiesTitle" headingId="dash-sorties" id="sorties">
       <span panel-meta class="so-meta">{{ line() }}</span>
@@ -38,11 +41,13 @@ import { Panel } from './ui.ts';
       </div>
       <label class="bx-sr-only" for="so-q">{{ t().soSearch }}</label>
       <input
+        #box
         id="so-q"
+        aria-keyshortcuts="/"
         class="so-search"
         type="search"
         autocomplete="off"
-        [placeholder]="t().soSearch"
+        [placeholder]="t().soSearch + (eva() ? ' ( / )' : '')"
         [value]="q()"
         (input)="search($any($event.target).value)"
         (keydown.escape)="search('')"
@@ -56,9 +61,18 @@ import { Panel } from './ui.ts';
               [attr.aria-pressed]="selected() === s.realId"
               (click)="selected.set(selected() === s.realId ? null : s.realId)"
             >
-              <span class="so-sid">{{ s.id }}</span><span class="so-title">{{ s.title }}</span
-              ><span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
-              <span class="so-sub">{{ actions(s) }}@if (s.why) { · {{ s.why }}}</span>
+              @if (eva()) {
+                <span class="so-title">{{ s.id }} · {{ s.title }}</span>
+                <span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
+                <span class="so-sub">{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {&ngsp;<span class="so-pattern" role="img" [attr.data-pattern]="p" [title]="'Pattern ' + p" [attr.aria-label]="'Pattern ' + p">{{ p[0]?.toUpperCase() }}</span>}</span>
+                @if (s.why) {
+                  <span class="so-why">{{ s.why }}</span>
+                }
+              } @else {
+                <span class="so-sid">{{ s.id }}</span><span class="so-title">{{ s.title }}</span
+                ><span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
+                <span class="so-sub">{{ actions(s) }}@if (s.why) { · {{ s.why }}}</span>
+              }
             </button>
           </li>
         } @empty {
@@ -170,6 +184,8 @@ export class SortiesPanel {
   protected readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
+  private readonly theme = inject(ThemeService);
+  protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
   protected readonly filters = SORTIE_FILTERS;
   /** The sortie whose plan the detail shows. */
   readonly selected = model<string | null>(null);
@@ -182,6 +198,7 @@ export class SortiesPanel {
   protected readonly problem = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private searchSeq = 0;
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   protected readonly rows = computed(() => mergeSorties(this.feed.sorties(), this.older(), this.matches()));
@@ -195,11 +212,23 @@ export class SortiesPanel {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
 
+  /** The / key goes to the search, as on the old page; not while the owner types. */
+  protected find(e: KeyboardEvent): void {
+    const target = e.target as HTMLElement | null;
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    this.box().nativeElement.focus();
+  }
+
   protected label(f: SortieFilter): string {
     return filterLabel(f, this.language());
   }
   protected badge(s: SortieRow): string {
     return statusBadge(s.status, this.language());
+  }
+  protected when(s: SortieRow): string {
+    return rowWhen(s.started, Date.now(), this.language());
   }
   protected actions(s: SortieRow): string {
     return actionCount(s.actions, this.language());

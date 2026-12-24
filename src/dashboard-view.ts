@@ -38,6 +38,8 @@ export interface FeedApproval {
   };
   expires: string;
   decision: string | null;
+  created?: string;
+  undo?: string | null;
 }
 
 export type SortieStatus = 'waiting' | 'active' | 'done' | 'failed' | 'stood-down';
@@ -55,6 +57,8 @@ export interface SortieRow {
   ended: number | null;
   actions: number;
   waiting: number;
+  /** The pattern of each action the MAGI voted on: green, orange or blue. */
+  patterns: readonly string[];
 }
 
 export interface ApprovalRow {
@@ -68,6 +72,9 @@ export interface ApprovalRow {
   pattern: string;
   reason: string;
   expires: number;
+  /** B-405: when NERV asked, and the tool that undoes the action (null: nothing does); undefined when not told. */
+  created?: number;
+  undo?: string | null;
   sync: { value: number; inputs: Record<string, unknown> } | null;
   verdicts: { seat: string; vote: string; reason: string; confidence?: number; shadow?: boolean }[];
 }
@@ -101,6 +108,7 @@ export function toSortie(s: FeedSortie): SortieRow {
     ended: s.closed ? Date.parse(s.closed) : null,
     actions: s.actions,
     waiting: s.waiting,
+    patterns: s.patterns,
   };
 }
 
@@ -116,6 +124,8 @@ export function toApproval(a: FeedApproval): ApprovalRow {
     pattern: c.pattern,
     reason: c.reason,
     expires: Date.parse(c.expires),
+    ...(a.created ? { created: Date.parse(a.created) } : {}),
+    ...(a.undo === undefined ? {} : { undo: a.undo }),
     sync: c.sync ?? null,
     verdicts: c.verdicts ?? [],
   };

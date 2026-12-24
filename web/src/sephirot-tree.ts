@@ -59,7 +59,7 @@ import { PixelMark } from './pixel-mark.ts';
               <nerv-pixel-mark key="magi" />
               {{ s.n }} · <span lang="he" dir="rtl" aria-hidden="true">{{ s.hebrew }}</span> {{ s.sephirah }} ·
               <b>{{ tree().system }}</b> <span class="time">{{ s.time }}</span>
-              <span lang="ja" aria-hidden="true">· 提訴</span> · <span class="tool">{{ s.note }}</span>
+              &ngsp;<span lang="ja" aria-hidden="true">· 提訴</span> · <span class="tool">{{ s.note }}</span>
             </div>
             <div class="seats" role="list" [attr.aria-label]="votes()">
               @for (v of tree().seats; track v.seat) {
@@ -242,6 +242,9 @@ import { PixelMark } from './pixel-mark.ts';
     .sephirah .kanji {
       font-size: 10px;
     }
+    [lang='ja'] {
+      white-space: nowrap;
+    }
     [lang='he'] {
       letter-spacing: 0;
     }
@@ -312,7 +315,8 @@ import { PixelMark } from './pixel-mark.ts';
       }
     }
 
-    /* The MAGI at the heart of the tree, in their own violet frame whatever their state. */
+    /* The MAGI at the heart of the tree, in their own frame whatever their state: violet only in dark orange, as on the old
+       page; in the other looks eva-dashboard.css gives it the accent. */
     .system {
       box-sizing: border-box;
       justify-self: center;
@@ -439,6 +443,10 @@ import { PixelMark } from './pixel-mark.ts';
       border: 1px solid var(--border);
       font-size: 10px;
       text-align: left;
+    }
+    .result > :not(.reason) {
+      flex: none;
+      white-space: nowrap;
     }
     .result b {
       text-transform: uppercase;
