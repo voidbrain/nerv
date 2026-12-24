@@ -90,10 +90,10 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
                 [disabled]="busy() || !draft().briefEnabled"
               />
             </span>
-            <span>{{ t().stTimeZone }}</span>
-            <input type="text" spellcheck="false" autocomplete="off" data-field="timeZone" [attr.aria-label]="w().zone" [value]="draft().timeZone" [disabled]="busy()" />
-            <span>{{ w().fresh }}</span>
-            <span class="hour">
+            <span class="wide">{{ t().stTimeZone }}</span>
+            <input type="text" class="wide" spellcheck="false" autocomplete="off" data-field="timeZone" [attr.aria-label]="w().zone" [value]="draft().timeZone" [disabled]="busy()" />
+            <span class="wide">{{ w().fresh }}</span>
+            <span class="hour wide">
               <input type="number" min="30" max="3600" step="1" data-field="channelFreshSeconds" [attr.aria-label]="w().freshWhat" [value]="draft().channelFreshSeconds" [disabled]="busy()" />s
             </span>
           </div>
@@ -273,6 +273,10 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
     }
     input[type='number'] {
       width: 4em;
+    }
+    /* Four digits and the arrows. */
+    input[data-field='channelFreshSeconds'] {
+      width: calc(4ch + 34px);
     }
     @media (max-width: 850px), (pointer: coarse) {
       input,
