@@ -8,14 +8,29 @@ export interface TerminalView {
   folder: string;
   label: string;
   started: string;
+  /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
+  agent?: string;
+}
+
+/** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */
+export interface SavedWindow {
+  id: string;
+  folder: string;
+  agent?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export interface TerminalList {
   /** null when terminals can be opened. */
   off: TerminalsOff | null;
   terminals: TerminalView[];
-  /** `readOnly`: a protected folder (F-174-T29); the page never picks one by itself. */
-  folders: { id: string; label: string; readOnly?: true }[];
+  /** `readOnly`: a protected folder (F-174-T29); the page never picks one by itself. `worktree`: Codex opens here. */
+  folders: { id: string; label: string; readOnly?: true; worktree?: true }[];
+  /** F-174-T12: `install` is the command that installs a missing one. */
+  agents: { id: string; name: string; install: string | null; worktreeOnly?: true }[];
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
   max: number;
