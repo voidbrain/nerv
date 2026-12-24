@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Saved SSH hosts: read from ~/.ssh/config, the list and its settings page",
   "goal": "Saved SSH hosts: read from ~/.ssh/config, the list and its settings page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-19 in chat: \"ok\" to all five answers of docs/decisions/coding-remote-hosts.md, whose sections 1, 2 and 7 this step builds: each non-wildcard Host of ~/.ssh/config is offered, the owner picks which to save with a label, at most 8. NERV stores label and alias only, in its own SQLite: no key, passphrase or password. FTP and FTPS are refused",
     "A failing test first, with an invented config file; nothing of the hosts goes to Git, the Kaji line, other bases or, beyond the label, the ledger; Italian and English; axe clean; 390 px; the host picker comes from Bricks",
@@ -12,12 +12,31 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/ssh-config.ts",
+    "src/ssh-hosts.ts",
+    "src/ssh-hosts-limits.ts",
+    "src/server.ts",
+    "web/src/ssh-hosts-panel.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/eva-dashboard.css",
+    "web/src/i18n.ts",
+    "test/ssh-config.test.ts",
+    "test/ssh-hosts.test.ts",
+    "test/ssh-hosts-panel.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2618,
+      "train": 2622,
+      "commit": "069e37704ab585e135a77225913b8a95fbff4ca5"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,15 +45,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Built 2026-12-23 and 2026-12-24.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2553,
+      "note": "recorded"
+    },
+    {
+      "pr": 2618,
       "note": "recorded"
     }
   ],

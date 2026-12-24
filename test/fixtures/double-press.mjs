@@ -46,7 +46,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
               return r; }; }`,
         });
         await page('Page.navigate', { url: origin + path + '#code=' + login.code });
-        await until(`!!document.querySelector('nerv-needs-panel, #needs-list')`, 30000);
+        await until(`!!document.querySelector('nerv-needs-panel, nerv-home-needs, #needs-list')`, 30000);
 
         /** Three cards on the page, whatever is left of the ones before. */
         const three = async () => {
@@ -130,6 +130,8 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
         await evaluate(`window.late = 0`);
 
         // The keys: a card takes two presses; quick ones, or a held key, never reach the next card.
+        // Home has no keys: none decides there.
+        const keys = path !== '/';
         for (const k of ['a', 'r']) {
           await three();
           await evaluate(`document.activeElement?.blur()`);
@@ -138,7 +140,7 @@ export const doublePress = ({ name, path, cards, approve, reject }) =>
             await pause(200);
           }
           await pause(1500);
-          assert.equal(await waiting(), 2, `${k} four times`);
+          assert.equal(await waiting(), keys ? 2 : 3, `${k} four times`);
         }
         await three();
         await key('a');

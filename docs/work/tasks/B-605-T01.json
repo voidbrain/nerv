@@ -9,7 +9,7 @@
     "Tests first, failing without the change: the review's sentences and four more, in English and Italian, wait for the yes with no session and with one open; a cooking command waits too when nothing cooks in that conversation (test/voice.test.ts, through POST /api/voice/confirm and a real session).",
     "The open session answers for itself (`handsFree` of the cooking pack, `src/cooking-session.ts`): starting a recipe keeps the yes, as its name is free text (F-083-T08 let it run at once), and \"ready\" skips it only while a step's timer waits.",
     "POST /api/voice/confirm asks the session again: the page's word is never enough.",
-    "Speak stops the reading aloud before the microphone opens, and an answer that comes while it is open is not read (test/simple-page-language.browser.mjs). The old dashboard at /dashboard/ has no microphone and no voice.",
+    "Speak stops the reading aloud before the microphone opens, and an answer that comes while it is open is not read (test/home-voice.browser.mjs). The old dashboard at /dashboard/ has no microphone and no voice.",
     "Not checked: a real microphone and a real voice."
   ],
   "dependsOn": [],

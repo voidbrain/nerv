@@ -298,6 +298,8 @@ export interface StoreApi {
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-166-T18: the owner's decisions on review findings. */
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
+  /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
+  sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */

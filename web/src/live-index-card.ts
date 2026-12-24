@@ -769,7 +769,7 @@ function readSideHidden(): boolean {
     .wg-filter:focus-within {
       border-color: var(--accent);
     }
-    /* The simple page's global input rule puts 9 px above every field; inside the box the field sits level. */
+    /* The global input rule puts 9 px above every field; inside the box the field sits level. */
     .wg-filter bx-combobox ::ng-deep input {
       margin-top: 0;
     }

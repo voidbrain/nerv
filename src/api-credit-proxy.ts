@@ -39,6 +39,8 @@ export interface Usage {
   cache_creation?: { ephemeral_1h_input_tokens?: number };
 }
 
+/** Zero or more, and read without losing a digit. */
+const isWhole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const isCount = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
 
@@ -74,21 +76,43 @@ const COUNTED = ['model', 'messages', 'system', 'tools', 'tool_choice', 'thinkin
 const OWN_TOOL = /^(custom|(bash|text_editor|memory)_\d+)$/;
 
 /**
- * The fields, blocks, beta headers and API version a request may have: what the bundled CLI sends (0.3.346, seen with
- * both models against a stand-in API) and a few documented ones, all priced by the request's own tokens. An update of
- * the CLI that sends another is refused with its name: read in the API's docs what it bills before adding it here.
+ * The fields, blocks, their keys, beta headers and API version a request may have: what the bundled CLI sends (0.3.346,
+ * seen with both models against a stand-in API) and a few documented ones, all priced by the request's own tokens. An
+ * update of the CLI that sends another is refused, with its place and none of its text, which could be a secret or a
+ * prompt: read in the API's docs what it bills before adding it.
  */
 const FIELDS = new Set([
   ...['model', 'messages', 'system', 'tools', 'tool_choice', 'max_tokens', 'stream', 'thinking', 'output_config'],
   ...['context_management', 'metadata', 'cache_control', 'stop_sequences', 'temperature'],
 ]);
-const MESSAGE_FIELDS = new Set(['role', 'content', 'output_config']);
-const OUTPUT_FIELDS = new Set(['effort', 'format']);
-const EDITS = new Set(['clear_tool_uses_20250919', 'clear_thinking_20251015']);
-const BLOCKS = new Set([
-  ...['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result', 'image', 'document'],
-  ...['tool_reference', 'tool_addition', 'tool_removal'],
-]);
+const KEYS = {
+  message: 'role content output_config',
+  output: 'effort format',
+  cache: 'type ttl',
+  thinking: 'type budget_tokens display',
+  choice: 'type name disable_parallel_tool_use',
+  metadata: 'user_id',
+  tool:
+    'type name description input_schema input_examples cache_control defer_loading eager_input_streaming strict ' +
+    'max_characters',
+  source: 'type media_type data url file_id content',
+};
+const EDITS: Record<string, string> = {
+  clear_tool_uses_20250919: 'type trigger keep clear_at_least clear_tool_inputs exclude_tools',
+  clear_thinking_20251015: 'type keep',
+};
+const BLOCKS: Record<string, string> = {
+  text: 'type text cache_control citations',
+  thinking: 'type thinking signature',
+  redacted_thinking: 'type data',
+  tool_use: 'type id name input caller cache_control',
+  tool_result: 'type tool_use_id content is_error cache_control',
+  image: 'type source cache_control',
+  document: 'type source title context citations cache_control',
+  tool_reference: 'type tool_name name cache_control',
+  tool_addition: 'type tool cache_control',
+  tool_removal: 'type tool cache_control',
+};
 const BETAS = new Set([
   'claude-code-20250219',
   'interleaved-thinking-2025-05-14',
@@ -103,60 +127,150 @@ const BETAS = new Set([
 ]);
 const API_VERSION = '2023-06-01';
 
-const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
-/** The first key of an object that is not among the known ones. */
-const other = (v: unknown, known: Set<string>) =>
-  v && typeof v === 'object' ? Object.keys(v).find((k) => !known.has(k)) : undefined;
+/** The values of the keys that hold a number or decide a price. JSON reads 1e999 as Infinity and sends it as null. */
+const VALUES: Record<string, (v: unknown) => boolean> = {
+  max_tokens: (v) => isWhole(v) && v <= MAX_OUTPUT,
+  budget_tokens: (v) => isWhole(v) && v <= MAX_OUTPUT,
+  max_characters: isWhole,
+  value: isWhole,
+  temperature: (v) => typeof v === 'number' && v >= 0 && v <= 1,
+  ttl: (v) => v === '5m' || v === '1h',
+};
+const otherValue = (where: string, v: Record<string, unknown>, keys: readonly string[]) => {
+  const key = keys.find((k) => v[k] !== undefined && !VALUES[k]!(v[k]));
+  return key && `${where}${key} with this value`;
+};
 
-/** The first block that is not known, also inside a tool's result or a document. */
-function otherBlock(content: unknown): string | undefined {
-  for (const block of list(content)) {
-    if (!BLOCKS.has(String(block?.type))) return `the block ${String(block?.type)}`;
-    const tool = (block.tool as { type?: unknown } | undefined)?.type;
-    if (tool !== undefined && tool !== 'tool_reference') return `the block ${String(tool)}`;
-    const inner = otherBlock(block.content) ?? otherBlock((block.source as { content?: unknown } | undefined)?.content);
-    if (inner) return inner;
+/**
+ * What is wrong with an object of a request: another shape, a `type` that is no text, a key that is not among the known
+ * ones, or a number the API does not take. Undefined when nothing is, also when it is not there.
+ */
+function otherKey(where: string, v: unknown, known: string): string | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v !== 'object' || Array.isArray(v)) return `${where} in this shape`;
+  const { type, cache_control: cache } = v as Record<string, unknown>;
+  if (type !== undefined && type !== null && typeof type !== 'string') return `${where}.type in this shape`;
+  const keys = known.split(' ');
+  if (Object.keys(v).some((k) => !keys.includes(k))) return `an unknown key in ${where}`;
+  return (
+    otherValue(
+      `${where}.`,
+      v as Record<string, unknown>,
+      keys.filter((k) => Object.hasOwn(VALUES, k)),
+    ) ?? otherKey(`${where}.cache_control`, cache, KEYS.cache)
+  );
+}
+
+/** The first thing `check` finds in a list; anything else than a list of objects is one. */
+function inList(where: string, v: unknown, check: (item: Record<string, unknown>) => string | undefined) {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v)) return `${where} in this shape`;
+  for (const item of v as unknown[]) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return `${where} in this shape`;
+    const found = check(item as Record<string, unknown>);
+    if (found) return found;
   }
   return undefined;
 }
 
-/** What in a request NERV does not know, or has no price for: its cost then has no upper limit here. */
+/** What is not known in a text or a list of blocks, also inside a tool's result or a document. */
+function otherBlock(where: string, content: unknown): string | undefined {
+  if (typeof content === 'string') return undefined;
+  return inList(where, content, (block) => {
+    const { type } = block;
+    if (typeof type !== 'string' || !Object.hasOwn(BLOCKS, type)) return `an unknown block in ${where}`;
+    const tool = block.tool as { type?: unknown } | null | undefined;
+    const caller = block.caller as { type?: unknown } | null | undefined;
+    // A tool named without its type would get no token count.
+    if (tool && tool.type !== 'tool_reference') return `an unknown type in ${type}.tool`;
+    if (caller?.type !== undefined && caller.type !== 'direct') return `an unknown caller in ${type}`;
+    return (
+      otherKey(type, block, BLOCKS[type]!) ??
+      otherKey(`${type}.tool`, tool, BLOCKS.tool_reference!) ??
+      otherKey(`${type}.caller`, caller, 'type') ??
+      otherKey(`${type}.source`, block.source, KEYS.source) ??
+      otherBlock(`${type}.content`, block.content) ??
+      otherBlock(`${type}.source.content`, (block.source as { content?: unknown } | null | undefined)?.content)
+    );
+  });
+}
+
+/**
+ * What in a request NERV does not know, or has no price for: its cost then has no upper limit here. A tool's input and
+ * schema, and citations are the API's or the job's own words, and are not looked into.
+ */
 function unpriced(body: Body, headers: Record<string, string>, query: string): string | undefined {
-  const field = other(body, FIELDS);
-  if (field) return field;
+  if (Object.keys(body).some((k) => !FIELDS.has(k))) return 'an unknown key at the top of the request';
   const beta = headers['anthropic-beta']
     ?.split(',')
     .map((b) => b.trim())
-    .find((b) => b && !BETAS.has(b));
-  if (beta) return `the beta header ${beta}`;
+    .some((b) => b && !BETAS.has(b));
+  if (beta) return 'an unknown beta header';
   const version = headers['anthropic-version'];
-  if (version !== undefined && version !== API_VERSION) return `the API version ${version}`;
-  if (query && query !== '?beta=true') return `the address option ${query}`;
-  const tool = list(body.tools).find((t) => t?.type !== undefined && !OWN_TOOL.test(String(t.type)));
-  if (tool) return `the tool ${String(tool.type)}`;
-  const context = other(body.context_management, new Set(['edits']));
-  if (context) return `context_management.${context}`;
-  const edit = list((body.context_management as { edits?: unknown } | undefined)?.edits).find(
-    (e) => !EDITS.has(String(e?.type)),
+  if (version !== undefined && version !== API_VERSION) return 'an unknown API version';
+  if (query && query !== '?beta=true') return 'an unknown address option';
+  return (
+    otherValue('', body, ['max_tokens', 'temperature']) ??
+    otherKey('cache_control', body.cache_control, KEYS.cache) ??
+    otherKey('thinking', body.thinking, KEYS.thinking) ??
+    otherKey('tool_choice', body.tool_choice, KEYS.choice) ??
+    otherKey('metadata', body.metadata, KEYS.metadata) ??
+    otherKey('output_config', body.output_config, KEYS.output) ??
+    inList('tools', body.tools, (tool) =>
+      tool.type !== undefined && !(typeof tool.type === 'string' && OWN_TOOL.test(tool.type))
+        ? 'an unknown tool in tools'
+        : otherKey('tools', tool, KEYS.tool),
+    ) ??
+    otherKey('context_management', body.context_management, 'edits') ??
+    inList(
+      'context_management.edits',
+      (body.context_management as { edits?: unknown } | null | undefined)?.edits,
+      ({ type, ...rest }) => {
+        if (typeof type !== 'string' || !Object.hasOwn(EDITS, type))
+          return 'an unknown edit in context_management.edits';
+        const limits = ['trigger', 'keep', 'clear_at_least'].filter((k) => rest[k] && typeof rest[k] === 'object');
+        return (
+          otherKey(type, rest, EDITS[type]!) ??
+          limits.map((k) => otherKey(`${type}.${k}`, rest[k], 'type value')).find(Boolean)
+        );
+      },
+    ) ??
+    otherBlock('system', body.system) ??
+    inList(
+      'messages',
+      body.messages,
+      (message) =>
+        otherKey('messages', message, KEYS.message) ??
+        otherKey('messages.output_config', message.output_config, KEYS.output) ??
+        otherBlock('messages.content', message.content),
+    )
   );
-  if (edit) return `the context edit ${String(edit.type)}`;
-  const system = otherBlock(body.system);
-  if (system) return system;
-  for (const one of [body, ...list(body.messages)]) {
-    const output = other(one?.output_config, OUTPUT_FIELDS);
-    if (output) return `output_config.${output}`;
-    if (one === body) continue;
-    const part = other(one, MESSAGE_FIELDS);
-    if (part) return `messages.${part}`;
-    const block = otherBlock(one?.content);
-    if (block) return block;
+}
+
+/**
+ * The request as NERV read it, which is what it sends: another reader could take the other one of a key given twice.
+ * `extra` is what keeps it from being sent.
+ */
+function asSent(body: Body, headers: Record<string, string>, query: string): { text: string; extra?: string } {
+  try {
+    let infinite = false;
+    const text = JSON.stringify(body, (_, v: unknown) => {
+      if (typeof v === 'number' && !Number.isFinite(v)) infinite = true;
+      return v;
+    });
+    const extra = unpriced(body, headers, query) ?? (infinite ? 'a number too large to read' : undefined);
+    return extra === undefined ? { text } : { text, extra };
+  } catch (e) {
+    // The stack ran out.
+    if (e instanceof RangeError) return { text: '', extra: 'a request with parts nested this deep' };
+    throw e;
   }
-  return undefined;
 }
 
 /** The most a request can cost with `input` tokens: all of them written to the cache, and its largest answer. */
 function mostCost(body: Body, text: string, input: number): number {
-  const output = typeof body.max_tokens === 'number' && body.max_tokens > 0 ? body.max_tokens : MAX_OUTPUT;
+  // A whole number up to MAX_OUTPUT when it is there (VALUES).
+  const output = (body.max_tokens as number | undefined) ?? MAX_OUTPUT;
   return costOf(body.model, {
     cache_creation_input_tokens: input,
     ...(/"ttl":"1h"/.test(text) ? { cache_creation: { ephemeral_1h_input_tokens: input } } : {}),
@@ -329,16 +443,14 @@ export class ApiCreditProxy {
       const value = req.headers[name];
       if (typeof value === 'string') known[name] = value;
     }
-    const extra = unpriced(body, known, url.search);
-    if (extra) {
+    const { text, extra } = asSent(body, known, url.search);
+    if (extra !== undefined) {
       const why =
-        `${extra.slice(0, 100)} cannot be priced. NERV sends only what it knows; ` +
+        `${extra} cannot be priced. NERV sends only what it knows; ` +
         'a new version of the Claude CLI may need an update of NERV.';
       job.refused = { byJob: false, why };
       return refuse(res, 400, `the request was not sent: ${why}`);
     }
-    // What was checked is what is sent: another reader could take the other one of a key given twice.
-    const text = JSON.stringify(body);
     const key = this.key();
     if (!key) return refuse(res, 401, 'no API-credit key: run nerv job key.');
     const headers = { ...known, 'x-api-key': key };
