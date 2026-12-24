@@ -19,15 +19,18 @@ const lines = (
   language: 'en' | 'it',
   of: Parameters<typeof saveLines>[0] = settings,
   pressed: ReadonlySet<string> = new Set(),
+  credit: { dayUsd: number } | null = null,
+  agent?: QueueRun['runner'],
 ) =>
   saveLines(
     of,
     // As the page gives them: a Map's values, which can be read only once.
     new Map(
-      Object.entries(causes).map(([q, cause]) => [q, { queue: Number(q), causes: [cause], standing: `g${q}` }]),
+      Object.entries(causes).map(([q, cause]) => [q, { queue: Number(q), causes: [cause], standing: `g${q}`, agent }]),
     ).values(),
     NOW,
     language,
+    credit,
     pressed,
   );
 
@@ -85,6 +88,52 @@ describe('B-604 the Save line', () => {
     const tomorrow = new Date(2030, 0, 9, 18).getTime();
     assert.match(until(tomorrow, 'en'), /\(until 18:00 on 9 Jan( 2030)?\)/);
     assert.match(until(tomorrow, 'it'), /\(fino alle 18:00 del 9 gen( 2030)?\)/);
+  });
+
+  // Only claude-sdk spends API credit. The press approves a queue's own total cap; the daily limit is NERV's setting, one
+  // for all queues and lanes, so it is said once and beside no queue.
+  const paid = (queue: number, capUsd?: number): QueueRun => ({
+    ...run(queue),
+    runner: 'claude-sdk',
+    ...(capUsd ? { capUsd, capSince: NOW } : {}),
+  });
+  const money = (runs: QueueRun[], causes: Record<number, string>, language: 'en' | 'it', dayUsd: number | null = 5) =>
+    lines(causes, language, { queues: 3, runs }, new Set(), dayUsd === null ? null : { dayUsd }).map((l) => l.words);
+
+  it('a paid queue shows its own total cap, and the line the daily limit all of them share', () => {
+    const runs = [run(1, { steps: 28 }), paid(2, 20), paid(3)];
+    const wait = { 1: 'needs-save', 2: 'needs-save', 3: 'needs-save' };
+    assert.deepEqual(money(runs, wait, 'en'), [
+      "Save approves Q-01 (28 jobs), Q-02 (no job limit, up to $20.00 in all) and Q-03 (no job limit). They start nothing until you press it, and then work with no cards. Paid API work: at most $5.00 a day for all queues and lanes together, set in NERV's settings.",
+    ]);
+    assert.deepEqual(money(runs, wait, 'it'), [
+      'Salva approva Q-01 (28 job), Q-02 (nessun limite di job, fino a $20.00 in tutto) e Q-03 (nessun limite di job). Finché non lo premi non avviano niente; poi lavorano senza carte. Lavoro con API a pagamento: al massimo $5.00 al giorno per tutte le code e le corsie insieme, dalle impostazioni di NERV.',
+    ]);
+    assert.deepEqual(money(runs, { 2: 'approval-limit' }, 'en', 2.5), [
+      "Q-02 has used up its jobs. Save approves it again (no job limit, up to $20.00 in all). Paid API work: at most $2.50 a day for all queues and lanes together, set in NERV's settings.",
+    ]);
+  });
+
+  it('a daily limit not read is said to be not known', () => {
+    assert.match(money([paid(1)], { 1: 'needs-save' }, 'en', null)[0]!, / Paid API work: daily limit not known\.$/);
+    assert.match(
+      money([paid(1)], { 1: 'needs-save' }, 'it', null)[0]!,
+      / Lavoro con API a pagamento: limite giornaliero non noto\.$/,
+    );
+  });
+
+  it('a line with no paid queue shows no money', () => {
+    const runs: QueueRun[] = [run(1), { ...run(2), runner: 'codex' }, paid(3, 20)];
+    for (const language of ['en', 'it'] as const)
+      for (const day of [5, null])
+        assert.doesNotMatch(money(runs, { 1: 'needs-save', 2: 'needs-save' }, language, day)[0]!, /\$|API/);
+  });
+
+  it("a queue with no run of its own is paid when NERV's own agent for queues is", () => {
+    const words = (agent: QueueRun['runner']) =>
+      lines({ 1: 'needs-save' }, 'en', { queues: 1 }, new Set(), { dayUsd: 5 }, agent)[0]!.words;
+    assert.match(words('claude-sdk'), /at most \$5\.00 a day/);
+    assert.doesNotMatch(words('claude'), /\$/);
   });
 
   it('a queue whose Save was pressed leaves its line until NERV reads it with another approval', () => {

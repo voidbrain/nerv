@@ -18,7 +18,9 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       credit: 'API credit: at most $5.00 a day, $1.00 per job',
-      wait: 'Save approves Q-01 (28 jobs) and Q-02 (no job limit).',
+      wait: 'Save approves Q-01 (28 jobs) and Q-02 (no job limit, up to $20.00 in all).',
+      day: 'at most $5.00 a day for all queues and lanes together',
+      until: 'Save approves Q-01 (until 18:00) and Q-02 (no job limit).',
       used: 'Q-01 has used up its jobs. Save approves it again (28 jobs).',
       save: 'Save',
       changed: 'changed elsewhere',
@@ -28,7 +30,9 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       credit: 'Credito API: al massimo $5.00 al giorno, $1.00 per job',
-      wait: 'Salva approva Q-01 (28 job) e Q-02 (nessun limite di job).',
+      wait: 'Salva approva Q-01 (28 job) e Q-02 (nessun limite di job, fino a $20.00 in tutto).',
+      day: 'al massimo $5.00 al giorno per tutte le code e le corsie insieme',
+      until: 'Salva approva Q-01 (fino alle 18:00) e Q-02 (nessun limite di job).',
       used: 'Q-01 ha finito i suoi job. Salva la approva di nuovo (28 job).',
       save: 'Salva',
       changed: 'cambiate altrove',
@@ -67,7 +71,9 @@ for (const [language, words] of /** @type {const} */ ([
     const second = { model: 'default', start };
     // B-604: queue 1's jobs, once used up.
     let used = false;
-    store.forecastSettings().save({ queues: 2, runs: [run, { ...second, runner: 'claude-sdk' }] });
+    store
+      .forecastSettings()
+      .save({ queues: 2, runs: [run, { ...second, runner: 'claude-sdk', capUsd: 20, capSince: Date.now() }] });
     const live = (/** @type {number} */ q) => store.queues().grants.standingLive(store.queues().grants.standing(q));
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -110,6 +116,7 @@ for (const [language, words] of /** @type {const} */ ([
             mobile: width < 600,
           });
           await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.wait)})`, 15000);
+          assert.ok((await evaluate(text('rv-needs-save'))).includes(words.day), 'the daily limit all share');
           assert.equal((await evaluate(text('rv-save-queues'))).trim(), words.save);
           if (width === 1440)
             assert.ok(
@@ -124,12 +131,40 @@ for (const [language, words] of /** @type {const} */ ([
           if (process.env.NEEDS_SAVE_SHOTS) {
             const { data } = await page('Page.captureScreenshot', { format: 'png' });
             writeFileSync(
-              join(process.env.NEEDS_SAVE_SHOTS, `save-line-${width}-${language}.png`),
+              join(process.env.NEEDS_SAVE_SHOTS, `paid-${width}-${language}.png`),
               Buffer.from(data, 'base64'),
             );
           }
         }
-        // The queues change elsewhere after the page read them: the press saves nothing, and the page says so.
+        // The queues change elsewhere: the press reads them again. The first one now ends today at 18:00, none is paid.
+        const at = new Date().setHours(18, 0, 0, 0);
+        store.forecastSettings().save({
+          queues: 2,
+          runs: [
+            { ...run, until: { at } },
+            { ...second, runner: 'codex' },
+          ],
+        });
+        await evaluate(`${q('rv-save-queues')}.querySelector('button').click()`);
+        await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.until)})`, 10000);
+        assert.ok(!(await evaluate(text('rv-needs-save'))).includes('$'), 'no money for subscriptions');
+        await until(`!!${q('rv-queues-refused')}`, 5000);
+        await evaluate(`${q('rv-queues-refused')}.querySelector('button').click()`);
+        await until(`!${q('rv-queues-refused')}`, 5000);
+        for (const width of process.env.NEEDS_SAVE_SHOTS ? [1440, 390] : []) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+          const { data } = await page('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(
+            join(process.env.NEEDS_SAVE_SHOTS ?? '', `until-18-${width}-${language}.png`),
+            Buffer.from(data, 'base64'),
+          );
+        }
+        // They change again after the page read them: the press saves nothing, and the page says so.
         store.forecastSettings().save({ queues: 2, runs: [run, { ...second, runner: 'codex' }] });
         // The page's read of the current ones is slow: it says so only when it shows them, so the next press counts.
         await evaluate(`{

@@ -531,6 +531,7 @@ describe('B-604 a press counts once, for the state its line showed', () => {
     const { h, press } = await setup();
     const first = drawn(h);
     assert.deepEqual(first, [{ queue: 5, grant: null }]);
+    assert.equal(h.supervisor.health(NOW).find((x) => x.queue === 5)!.agent, 'claude', 'the agent a Save approves');
     assert.deepEqual(press(first), [5]);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
