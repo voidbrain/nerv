@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1284.5 h agent + 30.75 h owner across 874 open steps of 134 features and 168 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1284.5 h agent + 30.75 h owner across 876 open steps of 134 features and 168 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3290,12 +3290,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-497-t02"></a>B-497-T02 — Failing test first: after a clarification fleet.print keeps a multi-part request as one plate | — | 0 h | 3 h | Planned | fpv | — |
-| 🟡 Medium | <a id="b-497-t04"></a>B-497-T04 — printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused | — | 0 h | 2 h | Planned | fpv | — |
-| 🟡 Medium | <a id="b-497-t06"></a>B-497-T06 — Failing test first: the other owner cards show no words a model wrote as if NERV had checked them | — | 0 h | 4 h | Planned | fpv | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 9 h | 4 of 7 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-497-t02"></a>B-497-T02 — Failing test first: after a clarification fleet.print keeps a multi-part request as one plate | — | 0 h | 3 h | Planned | — | — | fpv | — |
+| 🟡 Medium | <a id="b-497-t04"></a>B-497-T04 — printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused | — | 0 h | 2 h | Planned | — | — | fpv | — |
+| 🟡 Medium | <a id="b-497-t06"></a>B-497-T06 — Failing test first: the other owner cards show no words a model wrote as if NERV had checked them | — | 0 h | 4 h | Planned | — | — | fpv | — |
+| 🟢 Small | <a id="b-497-t08"></a>B-497-T08 — Failing test first: the judges get a print's parts one by one, with the owner's word that named each, so "antenne" or a comma in a name is no extra part | — | 0 h | 0 h | Implemented; verification pending | — | [B-497-T09](#b-497-t09) | fpv | [PR #2641](https://github.com/voidbrain/nerv/pull/2641) |
+| 🟢 Small | <a id="b-497-t09"></a>B-497-T09 — Failing test first: a sliced plate is not lost when the judge refuses its start or the model times out; NERV asks yes or no itself | — | 0 h | 0 h | Implemented; verification pending | [B-497-T08](#b-497-t08) | — | fpv | [PR #2641](https://github.com/voidbrain/nerv/pull/2641) |
+| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 9 h | 4 of 9 completed | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -3315,7 +3317,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T08: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T09: [PR #2641](https://github.com/voidbrain/nerv/pull/2641). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
