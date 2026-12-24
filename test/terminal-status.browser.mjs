@@ -74,7 +74,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     let ago = 130_000;
     const terminals = new Terminals({
       clock: () => Date.now() - ago,
-      env: { SHELL: '/bin/zsh', HOME: home, PATH: '/usr/bin:/bin' },
+      env: { SHELL: '/bin/sh', HOME: home, PATH: '/usr/bin:/bin' },
       folders: () => [{ id: 'home', label: '~', path: home }],
       record: { open: async () => 'sortie', close: async () => {} },
       guard: (command) => command,
@@ -190,7 +190,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel .says')), [], 'the limit is readable');
         // The agent ends and the shell is back: a plain terminal again.
         say({ type: 'front', id: ids[1], name: 'claude' });
-        say({ type: 'front', id: ids[1], name: 'zsh' });
+        say({ type: 'front', id: ids[1], name: 'sh' });
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
         assert.equal(await evaluate(`document.querySelectorAll('.says').length`), 0, 'its line and use are gone');
         say({ type: 'exit', id: ids[1], code: 0 });
