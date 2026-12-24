@@ -1,7 +1,8 @@
 // @ts-check
 // B-609: Refresh pressed on the Workshop while a read still runs is not lost: one more refresh follows it, so the
 // "older index" line goes once the Coordinator is back, not at the next read five minutes later. One answer is held open
-// to make that moment, during a refresh and during the first load; the button shows that the press was taken. In Chrome (run `npm run build` first). Invented data.
+// to make that moment, during a refresh and during the first load; the button shows that the press was taken. A filter
+// changed during a read of the graph is not lost either, and an answer that never comes does not stop the next read. In Chrome (run `npm run build` first). Invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -44,11 +45,14 @@ for (const language of /** @type {const} */ (['en', 'it']))
         ],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+        facets: { repos: ['alpha'], lanes: ['agent'], areas: [] },
       });
       const screen = 'http://127.0.0.1/';
       const REASON = 'MCP server 127.0.0.1:1 is unreachable';
       let up = true;
       const reads = { graph: 0, merged: 0 };
+      /** The lane each read of the open steps asked for. */
+      const lanes = /** @type {string[]} */ ([]);
       /** The answers held open now, by the read they belong to; each was given before it is let go. */
       let held = '';
       let letGo = () => {};
@@ -65,7 +69,11 @@ for (const language of /** @type {const} */ (['en', 'it']))
       const store = new Store(':memory:', undefined, { home });
       Object.assign(store, {
         liveIndex: () => answer('index', { screen, snapshot, unknown }),
-        liveIndexGraph: () => (reads.graph++, answer('graph', { screen, snapshot, unknown, graph })),
+        liveIndexGraph: (/** @type {{ lane?: string }} */ query, /** @type {string} */ part) => (
+          reads.graph++,
+          part === 'open' && lanes.push(query?.lane ?? ''),
+          answer('graph', { screen, snapshot, unknown, graph })
+        ),
         liveIndexAreas: () => answer('areas', { problems: [], areas: [] }),
         liveIndexRunway: () => answer('runway', { runway: [], nothingToDo: [], unknown: [] }),
         liveIndexHealth: () => answer('health', { projects: [], solution: [] }),
@@ -130,6 +138,44 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await until(`!(${taken})`, 5000);
           await until(`!${reading}`, 10000);
           await asked('merged', before + 1);
+
+          // A filter chosen while the graph is read: that read answers without it, so one more follows with it.
+          const read = lanes.length;
+          hold('graph');
+          await press();
+          for (let i = 0; i < 100 && lanes.length === read; i++) await new Promise((done) => setTimeout(done, 100));
+          await evaluate(
+            `(() => { const i = document.querySelector('[data-testid="wg-filter-lane"] input'); i.focus(); i.select(); })()`,
+          );
+          await page('Input.insertText', { text: 'agent' });
+          await until(`document.querySelectorAll('[role="option"]').length === 1`, 5000);
+          await evaluate(`document.querySelector('[role="option"]').click()`);
+          await until(`document.querySelector('[data-testid="wg-filter-lane"] input').value === 'agent'`, 5000);
+          assert.deepEqual(lanes.slice(read), [''], 'the read held open');
+          letGo();
+          for (let i = 0; i < 100 && lanes.length < read + 2; i++) await new Promise((done) => setTimeout(done, 100));
+          await until(`!${reading}`, 10000);
+          assert.deepEqual(lanes.slice(read), ['', 'agent'], 'read once more, with the filter');
+
+          // One answer never comes: past its limit the page reads on every few minutes, and a press is not kept for ever.
+          // The page's 2 and 5 minutes are 1.5 and 3 seconds here.
+          await page('Page.addScriptToEvaluateOnNewDocument', {
+            source: `{
+              const [limit, every] = [AbortSignal.timeout.bind(AbortSignal), setInterval.bind(window)];
+              AbortSignal.timeout = (ms) => limit(ms === 120000 ? 1500 : ms);
+              window.setInterval = (run, ms, ...more) => every(run, ms === 300000 ? 3000 : ms, ...more);
+            }`,
+          });
+          hold('merged');
+          await page('Page.reload');
+          await until(`!!document.querySelector('[data-testid="ws-refresh"]')`, 30000);
+          const first = reads.merged;
+          for (let i = 0; i < 300 && reads.merged < first + 3; i++) await new Promise((done) => setTimeout(done, 100));
+          assert.ok(reads.merged >= first + 3, `the page reads on: ${reads.merged - first} times`);
+          await until(reading, 10000);
+          await press();
+          await until(taken, 5000);
+          await until(`!(${taken})`, 10000);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

@@ -91,6 +91,8 @@ import { formatDate } from '../../src/dates.ts';
 
 /** The index rebuilds from git every 5 minutes; the card reads it as often, and on Refresh. */
 const READ_EVERY_MS = 5 * 60_000;
+/** B-609: a read with no answer for this long has failed, so it never holds up the page's next one. */
+const ANSWER_LIMIT_MS = 2 * 60_000;
 /** F-164: a draft with no change for this long is committed as one reorder PR (still behind the Orange card). */
 const QUIET_COMMIT_MS = 15 * 60_000;
 
@@ -1509,9 +1511,13 @@ export class LiveIndexCard implements OnInit {
     }
   }
 
+  private ask(path: string): Promise<unknown> {
+    return this.session.request(path, { signal: AbortSignal.timeout(ANSWER_LIMIT_MS) });
+  }
+
   protected async readHealth(): Promise<void> {
     try {
-      this.healthView.set((await this.session.request('live-index/health')) as LiveIndexHealthView);
+      this.healthView.set((await this.ask('live-index/health')) as LiveIndexHealthView);
     } catch (e) {
       this.healthView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
@@ -1522,7 +1528,7 @@ export class LiveIndexCard implements OnInit {
 
   protected async readGaps(): Promise<void> {
     try {
-      this.gapsView.set((await this.session.request('live-index/gaps')) as LiveIndexGapsView);
+      this.gapsView.set((await this.ask('live-index/gaps')) as LiveIndexGapsView);
     } catch (e) {
       this.gapsView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
@@ -1533,7 +1539,7 @@ export class LiveIndexCard implements OnInit {
 
   protected async readMerged(): Promise<void> {
     try {
-      this.mergedView.set((await this.session.request('live-index/merged')) as LiveIndexMergedView);
+      this.mergedView.set((await this.ask('live-index/merged')) as LiveIndexMergedView);
     } catch (e) {
       this.mergedView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
@@ -1541,7 +1547,7 @@ export class LiveIndexCard implements OnInit {
 
   protected async readRunway(): Promise<void> {
     try {
-      this.runwayView.set((await this.session.request('live-index/runway')) as LiveIndexRunwayView);
+      this.runwayView.set((await this.ask('live-index/runway')) as LiveIndexRunwayView);
     } catch (e) {
       this.runwayView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
@@ -1563,7 +1569,7 @@ export class LiveIndexCard implements OnInit {
 
   protected async readAreas(): Promise<void> {
     try {
-      this.areasView.set((await this.session.request('live-index/areas')) as LiveIndexAreasView);
+      this.areasView.set((await this.ask('live-index/areas')) as LiveIndexAreasView);
     } catch (e) {
       this.areasView.set({ state: 'failed', reason: e instanceof Error ? e.message : 'Request failed' });
     }
@@ -1615,7 +1621,7 @@ export class LiveIndexCard implements OnInit {
     if (this.reading()) return;
     this.reading.set(true);
     try {
-      const v = (await this.session.request('live-index')) as LiveIndexView;
+      const v = (await this.ask('live-index')) as LiveIndexView;
       // F-159: turned off elsewhere (the CLI, another tab): reread the modules, so the dashboard drops this card.
       if (v.state === 'off') void this.modules.load();
       this.readAt.set(Date.now());
@@ -1630,15 +1636,13 @@ export class LiveIndexCard implements OnInit {
   protected async readGraph(): Promise<void> {
     if (this.graphReading()) return;
     this.graphReading.set(true);
+    const params = this.graphParams();
+    const filters = params.toString();
     try {
-      const params = new URLSearchParams();
-      if (this.filterLane()) params.set('lane', this.filterLane());
-      if (this.filterTarget()) params.set('target', this.filterTarget());
-      const filters = params.toString();
       const read = ++this.graphRead;
       // F-214-T02: the open steps first; the closed ones follow in the background (readDone).
       params.set('part', 'open');
-      const v = (await this.session.request(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
+      const v = (await this.ask(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
       if (v.state === 'off') void this.modules.load();
       const drawn = this.graphView();
       const open = v.state === 'ready' && v.part === 'open' ? v : null;
@@ -1666,6 +1670,15 @@ export class LiveIndexCard implements OnInit {
     } finally {
       this.graphReading.set(false);
     }
+    // B-609: a filter changed while this read ran.
+    if (this.graphParams().toString() !== filters) await this.readGraph();
+  }
+
+  private graphParams(): URLSearchParams {
+    const params = new URLSearchParams();
+    if (this.filterLane()) params.set('lane', this.filterLane());
+    if (this.filterTarget()) params.set('target', this.filterTarget());
+    return params;
   }
 
   /**
@@ -1677,7 +1690,7 @@ export class LiveIndexCard implements OnInit {
     params.set('part', 'done');
     let ok = false;
     try {
-      const d = (await this.session.request(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
+      const d = (await this.ask(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
       if (read !== this.graphRead || d.state !== 'ready') return;
       const graph = mergeWorkGraphParts([open.graph, d.graph]);
       this.graphView.set({ ...open, graph, part: 'all' });
@@ -1697,7 +1710,7 @@ export class LiveIndexCard implements OnInit {
     if (this.orderReading()) return;
     this.orderReading.set(true);
     try {
-      const v = (await this.session.request('live-index/order')) as SolutionOrderView;
+      const v = (await this.ask('live-index/order')) as SolutionOrderView;
       this.orderView.set(v);
       this.orderProblem.set('');
       if (v.state === 'ready') {
@@ -1717,7 +1730,7 @@ export class LiveIndexCard implements OnInit {
 
   private async readDraft(): Promise<OrderDraft | null> {
     try {
-      const r = (await this.session.request('live-index/order/draft')) as { draft: OrderDraft | null };
+      const r = (await this.ask('live-index/order/draft')) as { draft: OrderDraft | null };
       this.draft.set(r.draft);
       return r.draft;
     } catch {

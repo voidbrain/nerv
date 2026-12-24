@@ -6,7 +6,7 @@
   "goal": "A press on Refresh during a read makes one more refresh after it",
   "status": "implemented",
   "acceptance": [
-    "test/workshop-refresh-press.browser.mjs: with one answer held open, a press during the first load and one during a refresh each make one more refresh after it, two presses make one, the button shows that the press was taken, and the line goes."
+    "test/workshop-refresh-press.browser.mjs: with one answer held open, a press during the first load and one during a refresh each make one more refresh after it, two presses make one, the button shows that the press was taken, and the line goes. A filter chosen while the graph is read makes one more read, with that filter. With one answer that never comes, the page reads on."
   ],
   "dependsOn": [],
   "resources": [
