@@ -161,10 +161,12 @@ const SETTINGS_FIT = `(() => {
   const brief = field('briefAt').parentElement.previousElementSibling, said = brief.textContent;
   brief.textContent = 'Riepilogo quotidiano';
   const time = field('briefAt'), alone = time.cloneNode();
-  alone.style.cssText = 'position:absolute;flex:none;width:max-content';
+  alone.value = time.value;
+  alone.style.cssText = 'position:absolute;flex:none;width:max-content;max-width:none';
   time.after(alone);
   if (time.getBoundingClientRect().width < alone.getBoundingClientRect().width - 0.5) out.push('briefAt cut');
   alone.remove();
+  out.push(...[...form.querySelectorAll('input, select')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.dataset.field + ' out beside the Italian label'));
   brief.textContent = said;
   fresh.value = was;
   const own = [field('timeZone'), fresh.parentElement].flatMap((e) => [e.previousElementSibling, e]);

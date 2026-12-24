@@ -7,10 +7,10 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"yes settings\", to tidy the column seen in the pictures of F-130-T38",
-    "Each label stands level with its box, on a wide page and at 390 px, except where it stands above: the quiet hours' and the brief's in a form up to 25em wide (340 px, so a phone too) in Simple and 30em (300 px) under Eva; Updates under Eva up to 17em (170 px, pages of about 1201 to 1370 px); Eva's time zone and Telegram's freshness always. The brief's checkbox and time stay on one row, with the time drawn up to 40 px wider",
+    "Each label stands level with its box, on a wide page and at 390 px, except where it stands above: the quiet hours' and the brief's in a form up to 25em wide (340 px, so a phone too) in Simple and 34em (340 px) under Eva; Updates under Eva up to 17em (170 px, pages of about 1201 to 1370 px); Eva's time zone and Telegram's freshness always. The brief's checkbox and time stay on one row, with the time drawn up to 40 px wider",
     "The two quiet hours share a row, in Simple as under Eva; where the column is too narrow for the label as well, the label stands above them; a long label wraps instead of squeezing the boxes",
     "\"Updates\" stands once, as the first row's label",
-    "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form or covers the paired devices: measured on a Mac with the time drawn 0, 18, 40 and 60 px wider, which stands in for Linux; on Linux itself only test/settings-panel.browser.mjs checks it, in CI, with 0, 18 and 40 px more than Linux draws; in Simple the Automatic row stands as close as the others",
+    "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form or covers the paired devices: test/settings-panel.browser.mjs checks it with the time drawn 0, 18 and 40 px wider than the system draws it, on a Mac and in CI on Linux. Swept on a Mac only, not tested: pages of 320 to 2560 px with the time up to 60 px wider, where nothing leaves the form, but at about 1201 px under Eva (a form of 145 px) the brief's checkbox and time then take two rows. The floor is a form of 150 px: at or under it, with fields at 16 px, a time 60 px wider leaves the form; no page with such fields has a form under 229 px; in Simple the Automatic row stands as close as the others",
     "The Automatic switch's name says what it switches: \"Updates Automatic\"",
     "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
   ],

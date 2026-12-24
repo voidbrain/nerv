@@ -327,7 +327,7 @@
     padding: 4px 0 4px 4px;
   }
   /* Its boxes are wide for its small letters: the labels stand above sooner than in Simple. */
-  @container (max-width: 30em) {
+  @container (max-width: 34em) {
     & nerv-settings-panel .nerv-panel .pair {
       grid-column: 1 / -1;
     }

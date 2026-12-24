@@ -32,7 +32,12 @@ const FIT = (/** @type {number} */ extra) => `(() => {
     if (box(field(n)).width < box(alone).width - 0.5) out.push(n + ' cut');
     alone.remove();
   }
-  for (const n of ['checkHour', 'applyHour', 'quietFrom', 'quietUntil']) if (field(n).scrollWidth > field(n).clientWidth) out.push(n + ' cut');
+  for (const n of ['checkHour', 'applyHour', 'quietFrom', 'quietUntil']) {
+    const hour = field(n), was = hour.value;
+    hour.value = '23';
+    if (hour.scrollWidth > hour.clientWidth) out.push(n + ' cut');
+    hour.value = was;
+  }
   const devices = box(document.querySelector('nerv-settings-panel [data-testid=st-devices]'));
   if (devices.left > box(form).left + 1) out.push(...[...form.querySelectorAll('.grid *')].filter((e) => box(e).right > devices.left).map((e) => (e.dataset.field ?? e.textContent.trim()) + ' over the devices'));
   if (Math.abs(mid('briefEnabled') - mid('briefAt')) > 1.5) out.push('the brief on two rows');
@@ -148,8 +153,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 const off = fields.filter((f) => {
                   const cell = f.closest('.grid > *');
                   const label = cell.previousElementSibling;
-                  // Where both quiet hours do not fit beside their label, it stands above them.
-                  const above = cell.matches('.pair') && label.getBoundingClientRect().bottom <= cell.getBoundingClientRect().top;
+                  // On the phone the quiet hours and the brief have no room beside their label: it stands above them.
+                  const above = ${width === 390} && cell.matches('.pair') && label.getBoundingClientRect().bottom <= cell.getBoundingClientRect().top;
                   return label.textContent && Math.abs(mid(above ? cell : label) - mid(f)) > 1.5;
                 });
                 return off.map((f) => f.dataset.field);
@@ -294,7 +299,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('.eva-old') && ${status} === ${JSON.stringify(w.unread)}`, 30000);
           await evaluate(`window.cut = ''; ${panel}.querySelector('[data-testid="st-read"]').click()`);
           await until(`!${field('checkHour')}.disabled`, 10000);
-          await fits('Eva', [320, 390, 512, 600, 636, 648, 1100, 1260, 1280, 1366, 1390, 1440]);
+          await fits('Eva', [320, 390, 512, 600, 636, 648, 716, 768, 1100, 1260, 1280, 1366, 1390, 1440]);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
