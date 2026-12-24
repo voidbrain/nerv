@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
@@ -10,7 +11,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { NgTemplateOutlet } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import {
   BxBadge,
   BxButton,
@@ -30,9 +32,11 @@ import {
 } from '../../src/coding-job-output.ts';
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
 import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
+import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
-import type { resultOf } from '../../src/job-page.ts';
+import { retryText, type jobOffers, type resultOf } from '../../src/job-page.ts';
 import { JobChanges } from './job-changes.ts';
+import { JobPresser } from './job-press.ts';
 import { Language } from './language.ts';
 import { PrButtons } from './pr-buttons.ts';
 import { SW_BYPASS, Session } from './session.ts';
@@ -67,6 +71,7 @@ const AGAIN_MS = 3000;
   selector: 'nerv-job-panel',
   imports: [
     JobChanges,
+    NgTemplateOutlet,
     BxBadge,
     BxButton,
     BxIcon,
@@ -114,6 +119,29 @@ const AGAIN_MS = 3000;
     }
     @if (actNote()) {
       <p class="meta" role="status" data-testid="cj-act-note">{{ actNote() }}</p>
+    }
+    @if (offers(); as o) {
+      @if (o.retry || o.ask) {
+        <div class="offers" data-testid="jg-offers">
+          @if (o.retry) {
+            <bx-button size="sm" variant="primary" data-testid="jg-retry" [disabled]="busy()" (pressed)="press({ again: j.jobId })">{{ t().jgRetry }}</bx-button>
+            <span class="meta">{{ t().jgRetryWhat }}</span>
+          }
+          @if (o.ask) {
+            <bx-button size="sm" variant="secondary" data-testid="jg-ask" [expanded]="asking()" [controls]="'cj-asking-' + j.jobId" (pressed)="ask()">{{ t().cjAskChanges }}</bx-button>
+            <span class="meta">{{ t().jgAskWhat }}</span>
+          }
+        </div>
+        @if (o.retry; as again) {
+          <p class="meta">{{ t().jgRetryText }}</p>
+          <pre class="out raw" role="region" tabindex="0" [attr.aria-label]="t().jgRetryText" data-testid="jg-retry-text">{{ retryText(again) }}</pre>
+        }
+        <div [id]="'cj-asking-' + j.jobId">
+          @if (o.ask && asking()) {
+            <ng-container [ngTemplateOutlet]="changes" />
+          }
+        </div>
+      }
     }
     @if (open() && !j.external) {
       <div class="body" [id]="bodyId()">
@@ -197,19 +225,8 @@ const AGAIN_MS = 3000;
               </div>
             }
             @if (offersJobActions(j.state)) {
-              @if (!j.past) {
-                <div class="changes">
-                  <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
-                  <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
-                  <bx-button
-                    variant="secondary"
-                    size="sm"
-                    data-testid="cj-ask-changes"
-                    (pressed)="change.value.trim() && act('coding.followup_job', { jobId: j.worktreeJob, prompt: change.value.trim() })"
-                  >
-                    {{ t().cjAskChanges }}
-                  </bx-button>
-                </div>
+              @if (!offers() && !j.noFolder && view()?.pr?.state !== 'MERGED') {
+                <ng-container [ngTemplateOutlet]="changes" />
               }
             } @else if (!view()) {
               <p class="meta">{{ t().cjNoPr }}</p>
@@ -230,6 +247,21 @@ const AGAIN_MS = 3000;
         </bx-tabs>
       </div>
     }
+    <ng-template #changes>
+      <div class="changes">
+        <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
+        <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
+        <bx-button
+          variant="secondary"
+          size="sm"
+          data-testid="cj-ask-changes"
+          [disabled]="busy()"
+          (pressed)="change.value.trim() && press({ changes: { jobId: j.worktreeJob, prompt: change.value.trim() } })"
+        >
+          {{ offers() ? t().wcSend : t().cjAskChanges }}
+        </bx-button>
+      </div>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -291,6 +323,16 @@ const AGAIN_MS = 3000;
       color: var(--muted);
       overflow-wrap: anywhere;
     }
+    .offers {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      align-items: center;
+      gap: 8px 24px;
+      margin-top: 12px;
+    }
+    .offers .meta {
+      margin: 0;
+    }
     bx-timeline-ticks {
       margin-block: 8px 12px;
     }
@@ -299,6 +341,14 @@ const AGAIN_MS = 3000;
       /* The state and the buttons stand together under the name. */
       .title {
         flex-basis: 100%;
+      }
+      .offers {
+        grid-template-columns: 1fr;
+        justify-items: start;
+        row-gap: 4px;
+      }
+      .offers .meta {
+        margin-bottom: 8px;
       }
       .body {
         --bx-tabs-gap: 4px;
@@ -387,10 +437,14 @@ export class JobPanel {
   readonly now = input.required<number>();
   /** What the job came to, on the job's own page (F-216-T10): the panel stays open there, with the page's own parts. */
   readonly result = input<ReturnType<typeof resultOf> | null>(null);
+  /** F-216-T11: what the job can be asked, on its own page; its buttons stand under the header there. */
+  readonly offers = input<ReturnType<typeof jobOffers> | null>(null);
+  protected readonly retryText = retryText;
   readonly toggled = output<void>();
   /** The job's PR as GitHub has it, each time the panel read it. */
   readonly prRead = output<JobView['pr']>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly session = inject(Session);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
@@ -428,6 +482,13 @@ export class JobPanel {
   protected readonly refused = signal(false);
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
+  /** How often the panel was hidden: an answer to a press from before that says nothing any more. */
+  private hides = 0;
+  private readonly presser = new JobPresser();
+  private readonly router = inject(Router);
+  /** A request is on its way. */
+  protected readonly busy = signal(false);
+  protected readonly asking = signal(false);
   protected readonly rows = computed(() => jobRows(this.actions(), this.language.lang()));
   protected readonly earlierText = computed(() =>
     (this.earlier() === 1 ? this.t().jpEarlierOne : this.t().jpEarlier).replace('{n}', String(this.earlier())),
@@ -446,10 +507,17 @@ export class JobPanel {
       untracked(() => {
         this.stream?.abort();
         if (on) void this.follow(jobId);
-        else this.actNote.set('');
+        else {
+          this.hides++;
+          this.actNote.set('');
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => this.stream?.abort());
+  }
+
+  private answer(hides: number, note: string): void {
+    if (hides === this.hides) this.actNote.set(note);
   }
 
   protected stateWord(): string {
@@ -474,16 +542,39 @@ export class JobPanel {
     setTimeout(() => this.timeline()?.reveal(id));
   }
 
+  /** Opens or closes the words for a change, and puts the cursor there. */
+  protected ask(): void {
+    this.asking.update((on) => !on);
+    if (this.asking()) setTimeout(() => this.host.querySelector<HTMLElement>('.changes textarea')?.focus());
+  }
+
+  /** F-216-T11: the owner's own press: the job starts at once; its page then shows the new run. */
+  protected async press(ask: JobAsk): Promise<void> {
+    if (this.busy()) return;
+    const t = this.t();
+    const hides = this.hides;
+    this.busy.set(true);
+    this.actNote.set(t.jgStarting);
+    const done = await this.presser.send(this.session, ask, this.language.lang());
+    this.busy.set(false);
+    this.answer(hides, 'started' in done ? t.jgStarted : `${t.jgNotStarted} ${done.why}`);
+    if ('started' in done && this.offers()) void this.router.navigate(['/coding/jobs', done.started]);
+  }
+
   /** F-090-T12: an action is proposed to the service; the owner's card decides it ("Waiting for you"). */
   protected async act(tool: string, args: Record<string, unknown>): Promise<void> {
     const t = this.t();
     const job = this.job();
+    const hides = this.hides;
+    this.busy.set(true);
+    this.actNote.set(t.cjActSending);
     try {
       const r = (await this.session.request('actions', {
         method: 'POST',
         body: JSON.stringify({ request: `${tool} ${job.stepId ?? job.worktreeJob}`, tool, args, stage: 'production' }),
       })) as { outcome: string; reason?: string };
-      this.actNote.set(
+      this.answer(
+        hides,
         r.outcome === 'approval'
           ? t.cjActWaiting
           : r.outcome === 'grant'
@@ -491,7 +582,9 @@ export class JobPanel {
             : `${t.cjActRefused} ${r.reason ?? ''}`,
       );
     } catch (e) {
-      this.actNote.set(`${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+      this.answer(hides, `${t.cjActRefused} ${e instanceof Error ? e.message : ''}`);
+    } finally {
+      this.busy.set(false);
     }
   }
 

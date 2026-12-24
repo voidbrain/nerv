@@ -81,6 +81,7 @@ import {
   RpcFault,
   SLOW,
 } from './rpc.ts';
+import { killChild } from './kill-child.ts';
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -381,7 +382,7 @@ export class ProcessClient {
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
       const timer = setTimeout(() => {
-        this.child.kill('SIGKILL');
+        killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
       }, 2000);
       this.child.once('exit', () => {
@@ -389,7 +390,7 @@ export class ProcessClient {
         clearTimeout(last);
         resolve();
       });
-      this.child.kill('SIGTERM');
+      killChild(this.child, 'SIGTERM');
     });
   }
 }

@@ -1,7 +1,7 @@
 # A queue the owner has set needs no card (F-268)
 
 Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
-Not built: until F-268-T03 and F-268-T04 land, the queue cards work as before.
+Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) and the 90% rule (F-268-T07) are not yet.
 
 ## The owner's words
 
@@ -14,7 +14,9 @@ Not built: until F-268-T03 and F-268-T04 land, the queue cards work as before.
 1. The queue that the owner saves on the signed-in page is the approval. It goes through the gate and into the Ledger
    with that source: who, when, which queue, runner, model and limits. The gate is never passed by.
 2. No queue card and no night card, and no new card after a number of steps, a model the owner changed, a restart, an
-   update or Resume. Pause and Stop work at once.
+   update or Resume. Pause and Stop work at once: neither lets a step start. The PR of a job that has
+   finished opens also while the queue is paused, and after it was removed, reached its end or was saved again: only Stop
+   holds it.
 3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
    per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
    disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
@@ -41,6 +43,17 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 
 - The admin token (the CLI, `/api/…` with the token) does not approve a queue; only a page or phone session does. A
   program that has the token can still open such a session, so this is a hurdle, not a wall.
+- The permission outlives Pause and Stop, so Resume, and every change of a night queue, also take a page or phone
+  session; the admin token still pauses, stops and freezes the next batch, which gives nothing a permission does not.
+- A Save ends the queue's earlier permission in the same transaction when it turns the queue off, sets an end that has
+  passed or an agent with cards of its own.
+- A Save that changes a queue's agent or end, or turns it off, also ends a batch that has a card of its own (the two
+  cards below): it starts no more steps, and a card still waiting is declined, so a late tap starts nothing. A running
+  job goes on and hands in its work.
+- A queue whose number of steps is used up starts nothing more until the owner saves it again. A Save while its last job
+  still runs counts, and allows that number of steps again.
+- The Ledger keeps the dollar limits that apply to that agent, and a cap of the queue's own that is set or taken away. The
+  message and the Run panel show the API credit's limits in force, so a missing setting is seen.
 - Each new or changed permission sends one plain message that names the queue, agent and model, so a change the owner
   did not make is seen.
 - Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an
@@ -49,6 +62,15 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
 - Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
 - One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
   job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+
+## The two cards that remain
+
+Both came from an owner answer from before 2026-12-23; he is asked again whether they stay.
+
+| Card | Why it asks | Without it |
+|---|---|---|
+| A queue on opencode-local asks for each batch | OpenCode has no sandbox here, so its job can read and change what the owner's own account can, the NERV database and the admin token included. The other agents' jobs run in a sandbox. Owner 2026-12-18, "2 B" (B-447-T04, B-447-T06) | A local model working from a step's text has the owner's rights with nobody looking first. A sandbox for OpenCode would remove the reason |
+| A queue held by its provider's limit offers another agent with room (F-221-T02) | The other agent is not the one the owner saved for the queue, and it can use another subscription or be opencode-local. Owner 2026-12-16, "Any runner", with his tap for each switch | The queue waits for the reset and goes on by itself, also when nobody answers the card, so the card only offers to be faster. A list of agents the owner allows for each queue would replace it |
 
 ## At 90% of a subscription's window
 

@@ -16,6 +16,8 @@ import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
+import { pressFailure } from './action-failure.ts';
+import type { JobPress, JobPressed } from './job-press.ts';
 import {
   OutcomeUnknown,
   builtinTools,
@@ -35,6 +37,7 @@ import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
   MISATO_SOURCE,
@@ -108,12 +111,22 @@ const actsAs = ({ tool, args }: Proposal): string => {
   const plain = (name: unknown) => String(name).trim().toLowerCase();
   return plain(tool) === 'kaji.run' ? plain(args.tool) : plain(tool);
 };
+/** F-216-T11: what the owner's own press may do without a card, and the source of its sortie. */
+const OWNER_PRESS = new Set(['coding.start_job', 'coding.followup_job']);
+export const PRESS_SOURCE = 'owner-press';
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
  * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
  */
 const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
+
+/**
+ * F-268-T03: the queue's setting is approved only by the owner's own Save, from a page or phone session, which
+ * `Store.saveQueueSetting` writes; the queue cards from before it approve nothing any more.
+ */
+const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.allow', 'queue.allow_night']);
+const ownerSave = (source: string): boolean => source === 'owner-setting:page' || source === 'owner-setting:phone';
 
 /** B-552: what the owner reads when an action ran and its result was lost. It counts as failed and nothing repeats it. */
 const effectUnknown = (tool: string, language: 'it' | 'en'): string =>
@@ -528,17 +541,14 @@ export class StoreSorties {
         'A lane turns on only by a tap in Telegram; here it can only be rejected.',
         'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
       );
-    // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
-    // turns on only by a tap in Telegram.
-    const queueCard = this.host.db
-      .prepare(
-        "SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool IN ('queue.allow','queue.allow_night')",
-      )
-      .get(id);
-    if (queueCard && decision !== 'reject' && !ownerTap(source))
+    const settingCard = this.host.db
+      .prepare('SELECT x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?')
+      .get(id) as { tool: string; args: string };
+    const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
+    if (OWNER_SETTING_ONLY.has(names) && decision !== 'reject' && !ownerSave(source))
       throw this.refused(
-        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
-        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+        'A queue is approved only by its Save on the page or the phone; here it can only be rejected.',
+        'Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare.',
       );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
@@ -655,6 +665,8 @@ export class StoreSorties {
       (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
     )
       throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
+    if (OWNER_SETTING_ONLY.has(actsAs(proposal)))
+      throw new RpcFault(REFUSED_BEFORE_GATE, 'Only the owner sets a queue, on the page or the phone.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);
@@ -1035,6 +1047,76 @@ export class StoreSorties {
       askReason: resumeCardReason(name),
     });
     return { reading, card };
+  }
+
+  /**
+   * F-216-T11: a coding job without an approval card (owner, 2026-12-23), on the owner's own press on the page or a
+   * paired phone: only the server's /api/coding/press reaches it. It opens its own sortie, which nothing
+   * NERV read has touched; the words of a job tried again may be Misato's or a queue's, so its page shows all of them
+   * beside the press. The gate still votes and may refuse, and the job keeps every limit; its card is approved by the press (source
+   * owner-press) and is never sent. The same press again answers with the run it started.
+   */
+  async pressJob(proposal: Proposal, press: string, from: JobPress['from']): Promise<JobPressed> {
+    const { ledger, db } = this.host;
+    if (!OWNER_PRESS.has(proposal.tool)) throw new Error('A press only starts a coding job.');
+    const { tool, args } = proposal;
+    const drain = activeDrain(db);
+    const refused = drain ? new EvaDrainingError(drain).message : this.host.store.codingJobs?.refusal(args);
+    // The press and its approval are written at once: a stop never leaves one without the other, and one approved but not
+    // yet run is taken back at the next start (closeUnrunApprovals).
+    const opened = transaction(db, () => {
+      const before = db
+        .prepare(
+          "SELECT s.id FROM sorties s JOIN events e ON e.sortie_id=s.id WHERE s.source=? AND e.kind='owner.press' AND json_extract(e.payload,'$.press')=?",
+        )
+        .get(PRESS_SOURCE, press) as { id: string } | undefined;
+      if (before) return { answer: this.pressed(before.id) };
+      const what = String(args.stepId ?? args.jobId ?? 'a task in words');
+      const sortieId = ledger.openSortie(PRESS_SOURCE, `${tool} ${what}`.slice(0, 500), 'trusted');
+      ledger.note(sortieId, 'owner.press', { press, from });
+      if (refused) return { answer: this.unstarted(sortieId, refused) };
+      try {
+        return transaction(db, () => {
+          const { actionId, ballot, approvalId } = ledger.propose(sortieId, proposal);
+          const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', PRESS_SOURCE) : { grantId: undefined };
+          if (ballot.outcome === 'reject' || !grantId) return { answer: this.unstarted(sortieId, ballot.reason) };
+          return { sortieId, actionId, approvalId, grantId };
+        });
+      } catch (e) {
+        // The ledger refused it (too long, or NERV is about to stop): the sortie does not stay open.
+        return { answer: this.unstarted(sortieId, e instanceof Error ? e.message : String(e)) };
+      }
+    });
+    if (opened.answer) return opened.answer;
+    const { sortieId, actionId, approvalId, grantId } = opened;
+    let ran: RunOutcome;
+    try {
+      ledger.authorize(grantId, tool, args);
+      ran = await this.run(sortieId, actionId, tool, args, { ownerApproved: true, approvalId });
+    } catch (e) {
+      ran = { error: e instanceof Error ? e.message : String(e) };
+    }
+    if ('error' in ran) return this.unstarted(sortieId, ran.error);
+    ledger.close(sortieId, 'done');
+    return this.pressed(sortieId);
+  }
+
+  /** Ends a press that started nothing, and keeps why. */
+  private unstarted(sortieId: string, reason: string): JobPressed {
+    this.host.ledger.note(sortieId, 'owner.press_refused', { reason: redactOutput(reason) });
+    this.host.ledger.close(sortieId, 'failed');
+    return this.pressed(sortieId);
+  }
+
+  /** What a press came to, from the ledger. */
+  private pressed(sortieId: string): JobPressed {
+    const events = this.host.ledger.events(sortieId);
+    const done = events.find((e) => e.kind === 'action.done')?.payload as
+      { result?: { runId?: string; jobId?: string } } | undefined;
+    const started = done?.result?.runId ?? done?.result?.jobId;
+    if (started) return { sortieId, started };
+    const refused = events.find((e) => e.kind === 'owner.press_refused')?.payload as { reason?: string } | undefined;
+    return { sortieId, failure: pressFailure(refused?.reason ?? '') };
   }
 
   /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */

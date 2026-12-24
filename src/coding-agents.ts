@@ -11,6 +11,7 @@ import {
 } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
+import { endAgent } from './process-tree.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -27,6 +28,10 @@ export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as co
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
 export const isCodingAgent = (name: string): name is CodingJobAgent =>
   (CODING_AGENTS as readonly string[]).includes(name);
+
+/** A local model's name as opencode takes it (e.g. `name:tag`), as long as NERV records one. An Ollama `-cloud` tag runs remotely, where nothing meters it. */
+export const isLocalModel = (name: string): boolean =>
+  /^[a-z0-9][a-z0-9._:/-]{0,199}$/i.test(name) && !/cloud/i.test(name);
 
 export interface AgentCommandInput {
   prompt: string;
@@ -332,6 +337,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-591: `STOP_GRACE_MS`, shorter in tests. */
+  stopGraceMs?: number;
 }
 
 /**
@@ -406,6 +413,9 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   };
 }
 
+/** B-591: how long a stopped agent and what it started have to end by themselves. */
+const STOP_GRACE_MS = 5000;
+
 export function createAgentRunner(
   kind: CodingAgentKind,
   options: AgentRunnerOptions,
@@ -461,14 +471,18 @@ export function createAgentRunner(
         errors.append(d.toString());
         onOutput?.(d.toString());
       });
+      let ended: Promise<void> = Promise.resolve();
+      let endedAt: number | undefined;
+      child.once('exit', () => (endedAt = Date.now()));
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;
-        try {
-          if (child.pid) process.kill(-child.pid, 'SIGTERM');
-        } catch {
-          /* already gone */
-        }
+        // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
+        // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
+        ended = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
+          child.stdout.destroy();
+          child.stderr.destroy();
+        });
       };
       const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
       const onAbort = () => stop('cancelled');
@@ -495,7 +509,8 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
-      child.on('close', (code) => {
+      const closed = async (code: number | null) => {
+        await ended;
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
@@ -571,7 +586,9 @@ export function createAgentRunner(
             costUsd: 0,
           });
         }
-      });
+      };
+      // Whatever goes wrong in it, the job settles.
+      child.on('close', (code) => void closed(code).catch(reject));
     });
   };
   // B-556: asked before the job's worktree is made, so a refused job leaves none.

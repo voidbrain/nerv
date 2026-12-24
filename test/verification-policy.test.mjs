@@ -1,12 +1,22 @@
 // @ts-check
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, globSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import {
+  readFileSync,
+  readdirSync,
+  existsSync,
+  globSync,
+  mkdtempSync,
+  writeFileSync,
+  mkdirSync,
+  rmSync,
+} from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { plan } from '../tools/verification.mjs';
 import { selectedTests } from '../tools/selected-tests.mjs';
+import { shardArgs } from '../tools/test-shard.mjs';
 const config = JSON.parse(readFileSync('.harness.json', 'utf8')),
   workflow = readFileSync('.github/workflows/ci.yml', 'utf8');
 const fresh = {
@@ -231,11 +241,10 @@ test('B-416: the suite with coverage runs in its own job and the required valida
     checks = job('checks'),
     validate = job('validate');
   // B-486-T01, requirement changed on purpose: the suite runs in the tests-shard jobs; tests merges their coverage.
-  // B-486-T01: four shards, test/gauntlet-ledger.test.mjs alone on the first (B-165's child Gauntlet run starved next
-  // to process-spawning files and passed its 280 s bound in CI run 50635926019).
+  // B-486-T01: four shards; what each one runs is checked in the B-444-T14 test below.
   assert.match(
     job('tests-shard'),
-    /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4 test:coverage --alone=test\/gauntlet-ledger\.test\.mjs\n/,
+    /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} 4 test:coverage(?: --alone=\S+)*\n/,
   );
   assert.match(job('tests-shard'), /timeout-minutes: 20/);
   assert.match(tests, /coverage-table\.mjs --check/);
@@ -266,6 +275,43 @@ test('B-416: the suite with coverage runs in its own job and the required valida
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
 });
+
+// B-444-T14, requirement changed on purpose: test/gauntlet-ledger.test.mjs had a Linux shard of its own, because B-165's
+// child Gauntlet run took minutes and starved next to process-spawning files (over its 280 s bound in CI run
+// 50635926019). That run takes under a minute now, so the file shares a shard. What mattered stays: with the commands CI
+// really runs, the two Gauntlet files never share a shard (B-165 runs the second one again in a child), and every test
+// file runs exactly once.
+for (const [name, script, total] of /** @type {const} */ ([
+  ['tests-shard', 'test:coverage', 4],
+  ['windows-shard', 'test:windows-ci', 3],
+]))
+  test(`B-444-T14: ${name} runs every test file once and keeps the two Gauntlet files on different shards`, () => {
+    const start = workflow.indexOf(`\n  ${name}:\n`);
+    assert.ok(start >= 0, name + ' job');
+    const job = workflow.slice(start + 1, start + 1 + workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/));
+    const command = /run: node tools\/test-shard\.mjs \$\{\{ matrix\.shard \}\} (\d+)(.*)\n/.exec(job);
+    const matrix = /shard: \$\{\{ fromJSON\(.* && '(\[[\d, ]+\])' /.exec(job);
+    assert.ok(command && matrix, 'the job deals its files with tools/test-shard.mjs over its matrix');
+    const words = command[2].split(' ').filter(Boolean);
+    const alone = words.filter((word) => word.startsWith('--alone=')).map((word) => word.slice('--alone='.length));
+    assert.equal(words.find((word) => !word.startsWith('--')) ?? 'test:windows-ci', script);
+    const shards = JSON.parse(matrix[1]);
+    assert.deepEqual(
+      shards,
+      Array.from({ length: total }, (_, i) => i + 1),
+      'the same number of jobs',
+    );
+    assert.equal(Number(command[1]), total, 'the matrix runs every shard');
+    const { scripts } = JSON.parse(readFileSync('package.json', 'utf8'));
+    const dealt = shards.map((/** @type {number} */ shard) =>
+      shardArgs(scripts[script], shard, total, alone).filter((arg) => /^test\/[^/]+\.test\.(ts|mjs)$/.test(arg)),
+    );
+    const all = readdirSync('test').filter((file) => /\.test\.(ts|mjs)$/.test(file));
+    assert.deepEqual(dealt.flat().sort(), all.map((file) => 'test/' + file).sort(), 'every file runs exactly once');
+    const shardOf = (/** @type {string} */ file) =>
+      dealt.findIndex((/** @type {string[]} */ files) => files.includes(file));
+    assert.notEqual(shardOf('test/gauntlet-ledger.test.mjs'), shardOf('test/gauntlet.test.mjs'));
+  });
 
 // B-486-T01: test:coverage on one Linux runner reached the 20-minute limit (every test passed, wall 1160 s). It runs as
 // three shards; the tests job, which validate waits on, passes only when every shard did, and merges their coverage.
@@ -310,7 +356,7 @@ test('B-486-T01: the Linux suite runs in parallel shards and the tests job merge
   for (const result of ['failure', 'cancelled', 'skipped']) assert.equal(passes(result), false, result);
 });
 
-test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three parallel jobs and the required browser-extended check passes only when all did', () => {
+test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three parallel jobs and the required browser-extended check passes only when all did', () => {
   const job = (name) => {
     const start = workflow.indexOf('\n  ' + name + ':\n');
     assert.ok(start >= 0, name + ' job');
@@ -320,9 +366,9 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
   const parts = [1, 2, 3].map((n) => job('browser-extended-' + n)),
     gate = job('browser-extended');
   for (const [i, groups] of [
-    ['abcd', 'efghqrst'],
-    ['efgh', 'abcdqrst'],
-    ['qrst', 'abcdefgh'],
+    ['abcd', 'efghqrstu'],
+    ['efgh', 'abcdqrstu'],
+    ['qrstu', 'abcdefgh'],
   ].entries()) {
     for (const g of groups[0]) assert.match(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
     for (const g of groups[1]) assert.doesNotMatch(parts[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
@@ -330,6 +376,14 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-T run in three paralle
     assert.match(parts[i], /timeout-minutes: 20/);
     assert.match(parts[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
   }
+  // B-369-T04: six more groups inside the same three jobs, each in one job only.
+  for (const [i, groups] of ['vw', '', 'pxyz'].entries())
+    for (const g of groups)
+      assert.deepEqual(
+        parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
+        [0, 1, 2].map((n) => (n === i ? 1 : 0)),
+        'group ' + g,
+      );
   assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3\]/);
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');

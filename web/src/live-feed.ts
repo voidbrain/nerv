@@ -180,6 +180,13 @@ export class LiveFeed {
     return this.reading;
   }
 
+  /** B-599: reads every page and ends once a read that began after this call has ended. */
+  fresh(): Promise<void> {
+    const running = this.reading;
+    const read = this.refresh();
+    return running ? read.then(() => this.reading ?? undefined) : read;
+  }
+
   private active() {
     return this.running && !this.paused;
   }
