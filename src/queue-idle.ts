@@ -5,6 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { Runner } from './queue-runs.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -49,6 +50,10 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 export interface QueueHealth {
@@ -71,6 +76,10 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -89,7 +98,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
     'needs-save': 'starts once you press Save in the River',
-    'approval-limit': "the queue's number of steps is used up: save the queue again, with more steps or no limit",
+    'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -109,7 +118,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
     'needs-save': 'parte quando premi Salva nel River',
-    'approval-limit': 'i passi della coda sono finiti: salva di nuovo la coda, con più passi o senza limite',
+    'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",
@@ -191,6 +200,7 @@ function healthOf(
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
         ...(s.approval ? { approval: s.approval } : {}),
+        ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -202,6 +212,7 @@ function healthOf(
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
       ...(s.approval ? { approval: s.approval } : {}),
+      ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
     };
   });
 }
