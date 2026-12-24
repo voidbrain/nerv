@@ -167,6 +167,7 @@ async function openReal(path: string): Promise<FileHandle> {
 export async function readShownFile(roots: FileRoots, asked: Asked): Promise<FileRead> {
   const { path } = await resolved(roots, asked);
   const name = basename(path);
+  if (!(await stat(path)).isFile()) return { name, missing: 'binary' };
   const file = await openReal(path);
   try {
     const info = await file.stat();
