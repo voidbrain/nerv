@@ -1,47 +1,62 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { BxButton } from '@voidbrain/bricks/components';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject } from '@angular/core';
+import { CompareOpener } from './compare-opener.ts';
 import { CompareView } from './compare-view.ts';
-import { Language } from './language.ts';
 
 /**
- * F-174-T33: Compare on the Coding page, below the jobs and the terminals and as wide as both: two texts side by side
- * need the width.
+ * F-174-T33: the compare window on the Coding page, below the jobs and the terminals and as wide as both: two texts
+ * side by side need the width. Its button stands at the top of the page (compare-button.ts): opened, the window comes
+ * into view with the focus on its title; closed, the page goes back to where it was and the focus to the button.
  */
 @Component({
   selector: 'nerv-compare-panel',
-  imports: [BxButton, CompareView],
+  imports: [CompareView],
   template: `
-    <bx-button #opener size="sm" variant="secondary" data-testid="vc-open" controls="coding-compare" [expanded]="open()" (pressed)="open.set(!open())">{{ t().vcOpen }}</bx-button>
-    <div id="coding-compare" [hidden]="!open()">
-      @if (open()) {
+    <div id="coding-compare" [hidden]="!opener.open()">
+      @if (opener.open()) {
         <nerv-compare-view (closed)="close()" />
       }
     </div>
   `,
   styles: `
     :host {
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-focus: var(--accent);
       display: block;
       min-width: 0;
-      /* The last thing on the page: at its end the chat button (48px, 16px from the edge) stands below the last row. */
-      margin-bottom: 72px;
     }
-    nerv-compare-view {
-      margin-top: 8px;
+    /* A screen high from the start, so its title reaches the top before the files are read. It is the last thing on the
+       page: at its end the chat button (48px, 16px from the edge) stands below the last row. */
+    #coding-compare:not([hidden]) {
+      box-sizing: border-box;
+      min-height: 100dvh;
+      padding-bottom: 72px;
     }
   `,
 })
 export class ComparePanel {
-  protected readonly t = inject(Language).t;
-  protected readonly open = signal(false);
-  private readonly opener = viewChild.required<string, ElementRef<HTMLElement>>('opener', { read: ElementRef });
+  protected readonly opener = inject(CompareOpener);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  constructor() {
+    effect(() => {
+      if (this.opener.open()) this.drawn(() => this.show());
+    });
+    inject(DestroyRef).onDestroy(() => this.opener.open.set(false));
+  }
+
+  private show(): void {
+    this.host.scrollIntoView({ block: 'start' });
+    this.host.querySelector<HTMLElement>('#vc-title')?.focus({ preventScroll: true });
+  }
 
   protected close(): void {
-    this.open.set(false);
-    this.opener().nativeElement.querySelector('button')?.focus();
+    this.opener.open.set(false);
+    this.drawn(() => {
+      this.opener.button?.focus({ preventScroll: true });
+      scrollTo(0, this.opener.from);
+    });
+  }
+
+  private drawn(then: () => void): void {
+    afterNextRender(then, { injector: this.injector });
   }
 }

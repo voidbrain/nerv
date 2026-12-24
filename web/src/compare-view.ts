@@ -48,7 +48,7 @@ const PROJECT_KEY = 'nerv.compare.project';
     </ng-template>
     <section aria-labelledby="vc-title">
       <header>
-        <h2 id="vc-title">{{ t().vcTitle }}@if (project()) {<span> · </span>@if (icon()) {<span aria-hidden="true">{{ icon() }}</span>&ngsp;}{{ name(project()) }}}</h2>
+        <h2 id="vc-title" tabindex="-1">{{ t().vcTitle }}@if (project()) {<span> · </span>@if (icon()) {<span aria-hidden="true">{{ icon() }}</span>&ngsp;}{{ name(project()) }}}</h2>
         <bx-icon-button icon="close" size="sm" data-testid="vc-close" [label]="t().vcClose" (pressed)="closed.emit()" />
       </header>
       @if (projects()?.length) {
@@ -165,6 +165,11 @@ const PROJECT_KEY = 'nerv.compare.project';
       text-transform: none;
       color: var(--text);
       overflow-wrap: anywhere;
+    }
+    h2:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+      border-radius: 2px;
     }
     .bar {
       display: flex;

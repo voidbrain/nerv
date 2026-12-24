@@ -2,9 +2,9 @@
 // F-174-T33: Compare on /coding in Chrome (run `npm run build` first), in English and Italian: a worktree against main
 // as last fetched, the files that differ, one opened to its two texts, other versions found by typing, a commit by its
 // number, and each state in words: reading, no difference, too large, not read, gone, busy, too slow, changed meanwhile;
-// 1440 and 390 px, axe clean; its place below the jobs and a terminal, clear of the chat button. The comparison is the
-// real one, on an invented repository. With COMPARE_SHOTS=<folder> it keeps a picture of each, to lay beside the owner's
-// coding-selection-compare-1440.png.
+// 1440 and 390 px, axe clean; its place below the jobs and a terminal, clear of the chat button, and its own button on
+// the first screen. The comparison is the real one, on an invented repository. With COMPARE_SHOTS=<folder> it keeps a
+// picture of each, to lay beside the owner's coding-selection-compare-1440.png.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -23,8 +23,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const NO_FINDINGS = { violations: [], undecided: [] };
 const MEASURED = {
   'bx-code-view': 'test/dashboard-theme.test.ts measures each code colour on each tint, in every theme',
-  'li:has(bx-code-view) + li':
-    'the list with every file closed is measured: a part of the editor that is cut off reaches under this row',
+  'li:has(bx-code-view) ~ li':
+    'the list with every file closed is measured: the editor has a layer 16 million px high, cut off, that axe counts here',
 };
 const SHOTS = process.env.COMPARE_SHOTS;
 const TOKEN = 'ghp_inventedINVENTED0123456789ABCD';
@@ -268,6 +268,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           });
         };
         const press = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
+        /** The window's title has the focus and stands at the top of the screen. */
+        const titled = `document.activeElement.id === 'vc-title' && (({ top }) => top >= 0 && top < 40)(document.activeElement.getBoundingClientRect())`;
         const shot = async (name) => {
           if (!SHOTS) return;
           mkdirSync(SHOTS, { recursive: true });
@@ -332,6 +334,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 const drawn = () => [...document.querySelectorAll('.view-lines')].map((e) => e.innerHTML).join();
                 for (let was = null, now = drawn(); was !== now; was = now, now = drawn()) await new Promise((done) => setTimeout(done, 500));
               })()`);
+            // At the page's end nothing lies under the chat button, which floats over the rows elsewhere.
+            await evaluate(`scrollTo(0, document.documentElement.scrollHeight)`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
               await evaluate(axeRun('nerv-compare-panel', MEASURED)),
@@ -345,6 +349,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // It opens with the worktree against main as last fetched, what the branch added.
           await press('[data-testid="vc-open"] button');
           await sum(W.sum);
+          await until(titled, 5000);
           await until(`${text('#vc-title')} === ${JSON.stringify(W.title)}`, 10000);
           assert.match(await evaluate(value(at('vc-from'))), W.main);
           assert.equal(await evaluate(value(at('vc-to'))), 'f-900-t05');
@@ -510,23 +515,54 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fits('no project');
           delete gate.projects;
         }
-        // With a terminal open, last because it stays open: Compare stands below both columns and is as wide as both.
+        // With a terminal open, last because it stays open: the button is on the first screen, in the row of the launch
+        // buttons but apart from them, on the phone beside the "+"; the window stands below both columns, as wide as both.
+        const box = (sel) =>
+          evaluate(
+            `(({ left, right, top, bottom }) => ({ left, right, top, bottom }))(document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect())`,
+          );
+        const button = '[data-testid="vc-open"] button';
         for (const to of [1440, 390]) {
+          const wide = to === 1440;
           await size(to);
           await signIn();
-          if (width === 1440) {
+          if (wide) {
             await until(`!!document.querySelector('[data-testid="tm-open"] button:not(:disabled)')`, 15000);
             await press('[data-testid="tm-open"] button');
           }
-          await until(`!!document.querySelector('nerv-terminals-panel [data-testid="tm-screen"]')`, 30000);
-          await press('[data-testid="vc-open"] button');
-          await until(`${texts(rows)}.length === 9`, 15000);
-          const [columns, panel] = await evaluate(
-            `['.coding', 'nerv-compare-panel'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; })`,
+          await until(
+            `!!document.querySelector('[data-testid="tm-screen"] .xterm-rows')?.textContent.includes('ready>')`,
+            30000,
           );
+          await evaluate(`(document.activeElement.blur(), scrollTo(0, 0))`);
+          const place = await box(button);
+          assert.ok(place.top >= 0 && place.bottom <= (wide ? 900 : 844) - 60, `on the first screen at ${width} px`);
+          const beside = await box(`[data-testid="${wide ? 'tm-open' : 'tm-plus'}"] button`);
+          assert.ok(Math.abs(beside.top - place.top) < 8, `in the row of the launch buttons at ${width} px`);
+          const gap = place.left - beside.right;
+          assert.ok(wide ? gap > 24 : gap > 0 && gap <= 16, `${gap} px from the button beside it at ${width} px`);
+          await shot('button');
+          // A little down the page, as an owner who scrolled; a picture may move the page, so after it.
+          const from = await evaluate(`(scrollTo(0, 60), scrollY)`);
+          assert.ok(from > 0, 'scrolled');
+          await press(button);
+          await until(`${texts(rows)}.length === 9`, 15000);
+          await until(titled, 5000);
+          const [columns, panel] = [await box('.coding'), await box('nerv-compare-panel')];
           assert.ok(panel.top >= columns.bottom, `below the columns at ${width} px`);
           assert.deepEqual([panel.left, panel.right], [columns.left, columns.right], `as wide as both at ${width} px`);
           await shot('terminal');
+          await press(`${at('vc-close')} button`);
+          await until(
+            `!!document.activeElement.closest('[data-testid="vc-open"]') && !document.querySelector('nerv-compare-view')`,
+            5000,
+          );
+          assert.equal(await evaluate('scrollY'), from, `back where the page was at ${width} px`);
+          // The button closes its window too.
+          await press(button);
+          await until(titled, 5000);
+          await press(button);
+          await until(`!document.querySelector('nerv-compare-view')`, 5000);
         }
         assert.deepEqual(errors, []);
       });
