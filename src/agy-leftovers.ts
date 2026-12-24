@@ -284,11 +284,15 @@ interface Note {
   text: string;
 }
 
+/** A whole line, as `NOTE_THEN_RUN` writes it: one that was cut off must not count as a run that is over. */
+const RUN_LINE = /^(\d+) (\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4}) *$/;
+
 /** The note as it is now; undefined: there is none. One that cannot be read is an error and never "nothing runs". */
 function readNote(file: string): Note | undefined {
   if (!existsSync(file)) return undefined;
   const text = readFileSync(file, 'utf8');
-  const unknown = () => new Error(`NERV cannot read its note ${file}`);
+  const unknown = () => new Error(`NERV cannot read its note ${file}, so the worktree stays closed`);
+  if (!text.endsWith('\n')) throw unknown();
   const [first, ...lines] = text.trimEnd().split('\n');
   let head: JobMark & { nerv: Run };
   try {
@@ -300,9 +304,9 @@ function readNote(file: string): Note | undefined {
   const marks = [closed, open].every((path) => /^\/[\w/]+\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}$/.test(path));
   if (!marks || !Number.isInteger(nerv?.pid) || typeof nerv.started !== 'string') throw unknown();
   const runs = lines.map((line) => {
-    const [, pid, started] = /^(\d+) (.+)$/.exec(line) ?? [];
+    const [, pid, started] = RUN_LINE.exec(line) ?? [];
     if (!pid) throw unknown();
-    return { pid: Number(pid), started: started!.trim() };
+    return { pid: Number(pid), started: started! };
   });
   return { mark: { closed, open }, nerv, runs, text };
 }
@@ -368,11 +372,17 @@ async function inTurn<T>(note: string, look: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Looks for what the job of this note left. The note goes when that is nothing, unless it changed meanwhile. */
-async function lookFor(file: string, { mark, runs, text }: Note, find?: typeof findJobProcesses) {
-  const why = await stillRunning(mark, runs, find);
-  if (!why && existsSync(file) && readFileSync(file, 'utf8') === text) rmSync(file);
-  return why;
+/** Looks for what the job of this note left, and again when a run was noted meanwhile. The note goes when that is nothing. */
+async function lookFor(file: string, note: Note, find?: typeof findJobProcesses): Promise<string | undefined> {
+  for (let looked = note; ;) {
+    const why = await stillRunning(looked.mark, looked.runs, find);
+    if (why) return why;
+    const now = readNote(file);
+    if (now?.text === looked.text) rmSync(file);
+    if (!now || now.text === looked.text) return undefined;
+    if (now.mark.closed !== looked.mark.closed) return 'another Antigravity job began there while NERV looked';
+    looked = now;
+  }
 }
 
 /** The same for a job that is over or was cut off, with its mark placed again. */

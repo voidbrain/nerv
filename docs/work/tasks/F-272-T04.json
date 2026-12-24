@@ -11,7 +11,8 @@
     "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
     "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
     "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test). Done 2026-12-24 in B-608-T01",
-    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window"
+    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window",
+    "2026-12-24, The two tests of a resume cut off at its time limit are skipped on Windows: their stand-in is a shell script with signal traps, which Windows cannot start (PR #2630, windows-1). So that end is not tested on Windows."
   ],
   "dependsOn": [
     "F-272-T03"

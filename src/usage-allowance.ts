@@ -34,6 +34,8 @@ export interface AllowanceSnapshot {
   buckets: AllowanceBucket[];
   /** B-439-T09: windows the provider named without the share used: any of them may be used up. */
   unknown?: Omit<AllowanceBucket, 'usedPercent'>[];
+  /** F-174-T05: readings of more than one account (`readAllowances`); which one this is of is not recorded. */
+  mixed?: true;
 }
 export type UsageTone = 'ok' | 'warn' | 'danger';
 export interface UsageWindow {
@@ -60,6 +62,8 @@ export interface UsageProvider {
   stale: boolean;
   /** B-512-T01: instead of windows: a Codex job hit the usage limit (which window, and the share used, are not known). */
   limitHit?: CodexLimitHit;
+  /** F-174-T05: more than one account writes readings, and none names its account. */
+  mixed?: true;
   /** B-439-T06: the reading is over a day old while the provider ran jobs: the command that should write it. */
   silent?: string;
   windows: UsageWindow[];
@@ -241,9 +245,22 @@ export function readSnapshot(value: unknown): AllowanceSnapshot | null {
   };
 }
 
+/** One account's window has one reset, give or take a rounding. */
+const SAME_RESET_MS = 10 * 60_000;
+/** Whether an older reading holds a window that still ran at the newest one, and ends at another time there. */
+const otherAccount = (newest: AllowanceSnapshot, older: AllowanceSnapshot): boolean =>
+  older.buckets.some((b) => {
+    const same = newest.buckets.find((x) => x.bucket === b.bucket);
+    // A window unused at that time had no reset of its own yet.
+    if (!b.usedPercent) return false;
+    if (!b.resetsAt || !same?.resetsAt || Date.parse(b.resetsAt) <= Date.parse(newest.observedAt)) return false;
+    return Math.abs(Date.parse(b.resetsAt) - Date.parse(same.resetsAt)) > SAME_RESET_MS;
+  });
+
 /** The newest snapshot per provider in the store's `allowances` folder; unreadable files are skipped. */
 export function readAllowances(store: string): AllowanceSnapshot[] {
   const dir = join(store, 'allowances');
+  const all: AllowanceSnapshot[] = [];
   const newest = new Map<string, AllowanceSnapshot>();
   for (const name of readdirSync(dir)) {
     if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
@@ -253,10 +270,13 @@ export function readAllowances(store: string): AllowanceSnapshot[] {
     } catch {
       continue;
     }
+    if (snap) all.push(snap);
     const seen = snap && newest.get(snap.provider);
     if (snap && (!seen || Date.parse(snap.observedAt) > Date.parse(seen.observedAt))) newest.set(snap.provider, snap);
   }
-  return [...newest.values()].sort((a, b) => a.provider.localeCompare(b.provider));
+  return [...newest.values()]
+    .map((s) => (all.some((x) => x.provider === s.provider && otherAccount(s, x)) ? { ...s, mixed: true as const } : s))
+    .sort((a, b) => a.provider.localeCompare(b.provider));
 }
 
 const letterOf = (b: Pick<AllowanceBucket, 'bucket' | 'windowMinutes'>): string => {
@@ -348,6 +368,7 @@ export function usageView(
         ageMinutes,
         stale: windows.length + (s.unknown?.length ?? 0) > 0 && !unknown.length && windows.every((w) => w.stale),
         ...(hit && s.provider === 'codex' ? { limitHit: hit } : {}),
+        ...(s.mixed ? { mixed: true as const } : {}),
         ...(silent.has(s.provider) ? { silent: silent.get(s.provider)! } : {}),
         windows,
         ...(unknown.length ? { unknown } : {}),

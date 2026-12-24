@@ -283,7 +283,8 @@ looks for the rest:
   first starts and takes it away after a look that finds nothing, so it also holds when NERV is killed in the middle of a
   job. It holds the job's mark, the NERV that runs the job, and each agy of the job. agy itself is outside its sandbox and
   has no mark, so each run writes its own number and start time there just before it becomes agy, and does not start when
-  it cannot. A number counts only with the same start time. agy's own questions after a clean look (its version and rules,
+  it cannot. A number counts only with the same start time, and a note with a line that is not whole keeps the worktree
+  closed. A run noted during a look is looked for too. agy's own questions after a clean look (its version and rules,
   asked in `/`) are not noted.
 - **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
   runs. The job of another NERV that still runs is left to that one, known by its number and start time too. One look per
@@ -330,6 +331,19 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 - **Self-check before every job**, because agy updates itself. agy has no way to run one command in its sandbox (`!` in
   print mode goes to the model), so the last part is a minimal headless run. In the job's worktree, with the job's own
   `--settings` text and `--add-dir`:
+  - agy is found once: the first file on the path that can run, by its real path (`src/agy-program.ts`, shared with the
+    usage reading). That file is checked, started and compared. A script in its place is refused, because NERV would
+    compare only the script (B-493-T15).
+  - A worktree with `.agents`, `.agent`, `_agents` or `_agent` at its top, on the disk or in its last commit and in any
+    letter case, is refused without starting agy there. A push that changes such a folder anywhere always asks the owner,
+    also under a standing approval (B-493-T16). A submodule with such a name counts too: NERV's Git settings and a job's
+    own `.gitmodules` can leave submodules out of a diff, so each diff that decides on a push or shows it to the owner
+    names them all. What a submodule with another name holds is not looked at, nor a folder that a branch added and took
+    away again.
+  - Known limit: an agy that is replaced after the check and put back before the job's end is not seen. The deny list
+    keeps the job itself from doing that.
+  - `agy usage --json` must show that agy is signed in. It runs under a macOS profile in which agy can open no browser. A
+    signed-out agy ends the job with a setup error, before any call that could ask for a sign-in (B-493-T15).
   1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
      Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
   2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
@@ -342,7 +356,9 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
      write, and any other tool call refuses the job.
   3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
-     also reads the rules again, in `/` and without `--add-dir`, because the job has written in its folders: otherwise NERV fails the job and takes no commit from it. The check and the job run with
+     also asks again whether agy is signed in, and reads the rules, hooks, plugins and MCP servers again, in `/` and
+     without `--add-dir`, because the job has written in its folders; there it looks for the four folders by name
+     (B-493-T17). An agy that does not answer then is named, with the time. Otherwise NERV fails the job and takes no commit from it. The check and the job run with
      `AGY_CLI_DISABLE_AUTO_UPDATE=true`: with it agy 1.6.3 logged that updates are off, without it that it started its
      updater (2026-12-23). Another agy session of the owner's can still replace the program.
 

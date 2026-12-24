@@ -771,6 +771,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
         bin: agy.bin,
+        agySandbox: agy.sandbox,
         timeoutMs: 40000,
         env: { PATH: process.env.PATH ?? '', HOME: home, NERV_SECRET: 'no' },
       })(work, 'fix it', new AbortController().signal);
@@ -808,6 +809,7 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
         bin: agy.bin,
+        agySandbox: agy.sandbox,
         timeoutMs: 40000,
         env: { PATH: process.env.PATH ?? '', HOME: home },
       })(work, 'p', new AbortController().signal);

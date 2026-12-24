@@ -44,6 +44,7 @@ process.exitCode = ${out.exit ?? 0};
     dirs.push(agy.dir, home);
     return createAgentRunner(kind, {
       bin: agy.bin,
+      agySandbox: agy.sandbox,
       timeoutMs: 30_000,
       env: { PATH: process.env.PATH ?? '', HOME: home },
       findLeft: async () => [],

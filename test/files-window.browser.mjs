@@ -1,0 +1,250 @@
+// @ts-check
+// F-174-T13: the Files window on the Coding page, in Chrome (run `npm run build` first) with a stand-in terminal host: the
+// tree, a file in a window of its own, what is not shown, and both windows back after a reload. Invented names only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { Terminals } from '../src/terminals.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+
+const WORDS = {
+  en: {
+    files: 'Files',
+    projects: 'Repositories',
+    readOnly: 'read-only',
+    empty: 'empty',
+    noRead: 'NERV may not read this',
+    home: 'Home folder',
+    binary: 'This file is no text.',
+    unread:
+      'NERV could not read Downloads. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
+    gone: 'late.ts is not there any more.',
+  },
+  it: {
+    files: 'File',
+    projects: 'Repository',
+    readOnly: 'sola lettura',
+    empty: 'vuota',
+    noRead: 'NERV non può leggerla',
+    home: 'Cartella personale',
+    binary: 'Questo file non è un testo.',
+    unread:
+      'NERV non ha potuto leggere Downloads. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
+    gone: 'late.ts non c’è più.',
+  },
+};
+const PICTURES = process.env.NERV_PICTURES;
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the Files window (${language})`, { timeout: 120000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-files-web-'));
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-files-home-')));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const put = (/** @type {string} */ path, /** @type {string | Buffer} */ text = 'invented\n') => {
+      mkdirSync(join(home, path, '..'), { recursive: true });
+      writeFileSync(join(home, path), text);
+    };
+    const code = Array.from({ length: 40 }, (_, i) => `export const step${i} = ${i}; // invented`).join('\n');
+    put('code/relay/src/due.ts', `import { list } from './list.ts';\n\n${code}\n`);
+    put('code/relay/src/list.ts');
+    put('code/relay/src/late.ts');
+    put('code/relay/README.md', '# Relay\n\nReminders by due day.\n');
+    put('code/relay/logo.png', Buffer.from([0x89, 0x50, 0, 1]));
+    put('code/relay/.env', 'KEY=invented');
+    put('code/relay/.github/ci.yml');
+    mkdirSync(join(home, 'code/relay/empty'));
+    put('code/relay.worktrees/due-days/README.md');
+    put('Desktop/plan.stl');
+    put('Downloads/x.txt');
+    put('.ssh/key');
+    const store = new Store(':memory:', undefined, { home });
+    const relay = join(home, 'code/relay');
+    const fix = join(home, 'code/relay.worktrees/due-days');
+    const folders = [
+      { id: 'home', label: '~', path: home },
+      { id: 'relay/due-days', label: 'relay · due-days', path: fix, repo: relay },
+      { id: 'relay', label: 'relay', path: relay, readOnly: /** @type {const} */ (true) },
+    ];
+    const terminals = new Terminals({
+      folders: () => folders,
+      record: { open: async () => 'sortie', close: async () => {} },
+      layouts: (() => {
+        /** @type {import('../src/terminal-view.ts').SavedWindow[]} */
+        let kept = [];
+        return {
+          read: async () => kept,
+          save: async (/** @type {string} */ _device, /** @type {typeof kept} */ windows) => void (kept = windows),
+        };
+      })(),
+      guard: (command) => command,
+      env: { SHELL: '/bin/sh', PATH: '/usr/bin:/bin' },
+      startHost: (hear) => ({
+        send: (m) => {
+          if (m.type !== 'open') return;
+          queueMicrotask(() => {
+            hear({ type: 'opened', id: m.id });
+            hear({ type: 'data', id: m.id, data: Buffer.from('ready> ') });
+          });
+        },
+        stop: async () => hear({ type: 'gone' }),
+      }),
+    });
+    const token = 'k'.repeat(32);
+    const server = makeServer(store, token, {
+      webRoot: root,
+      language,
+      timeZone: 'Europe/Rome',
+      terminals,
+      files: () => ({ home, projects: folders.slice(1), denied: [join(home, '.nerv')] }),
+    });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const words = WORDS[language];
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const picture = async (/** @type {string} */ name) => {
+          if (!PICTURES) return;
+          const { data } = await page('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(join(PICTURES, `${name}-${language}.png`), Buffer.from(data, 'base64'));
+        };
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1000,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+        await until(`!!document.querySelector('[data-testid="tm-files"]')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="tm-files"] button').click()`);
+        const rows = `[...document.querySelectorAll('[data-testid="fw-tree"] [role="treeitem"]')]`;
+        const named = (/** @type {string} */ name) =>
+          `${rows}.find((r) => r.querySelector('.bx-sr-only').textContent === ${JSON.stringify(name)})`;
+        const press = async (/** @type {string} */ name) => {
+          await until(`!!${named(name)}`, 10000);
+          await evaluate(`${named(name)}.click()`);
+        };
+        const shown = () => evaluate(`${rows}.map((r) => r.querySelector('.bx-sr-only').textContent)`);
+        const note = `document.querySelector('[data-testid="fw-note"]').textContent.trim()`;
+        // The page takes NERV's language from the feed a moment after it draws.
+        await until(`${rows}.length === 7 && !!${named(words.projects)}`, 10000);
+        assert.deepEqual(await shown(), [
+          words.projects,
+          'relay · due-days',
+          'relay',
+          'Desktop',
+          'Downloads',
+          'Documents',
+          words.home,
+        ]);
+        await press('relay');
+        await until(`!!${named('README.md')}`, 10000);
+        assert.deepEqual((await shown()).slice(3, 8), ['.github', 'empty', 'src', 'logo.png', 'README.md'], 'no .env');
+        await press('src');
+        await until(`!!${named('due.ts')}`, 10000);
+        const at = await evaluate(`(() => {
+          const r = ${named('due.ts')}.getBoundingClientRect();
+          return { x: r.x + 80, y: r.y + r.height / 2 };
+        })()`);
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await page('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+        const text = `(document.querySelector('[data-testid="fv-code"] .view-lines')?.textContent ?? '')`;
+        await until(`${text}.includes('step1')`, 20000);
+        const colours = `new Set([...document.querySelectorAll('.view-line span span')].map((x) => getComputedStyle(x).color)).size`;
+        await until(`${colours} >= 4`, 20000);
+        const titles = `[...document.querySelectorAll('.bx-wl-title .bx-wl-name')].map((x) => x.textContent.trim())`;
+        assert.deepEqual(await evaluate(titles), [words.files, 'due.ts · relay']);
+        assert.equal(
+          await evaluate(`document.querySelector('nerv-file-window bx-badge').textContent.trim()`),
+          words.readOnly,
+        );
+        const widths = `[...document.querySelectorAll('.bx-wl-window')].map((x) => Math.round((100 * x.offsetWidth) / x.parentElement.offsetWidth))`;
+        assert.deepEqual(await evaluate(widths), [33, 67], 'the tree takes a third');
+        await picture('files');
+        await press('logo.png');
+        await until(
+          `document.querySelector('[data-testid="fv-note"]')?.textContent.trim() === ${JSON.stringify(words.binary)}`,
+          10000,
+        );
+        assert.equal(await evaluate(`${titles}.length`), 2, 'one file window');
+        rmSync(join(home, 'code/relay/src/late.ts'));
+        await press('late.ts');
+        await until(
+          `document.querySelector('[data-testid="fv-note"]')?.textContent.trim() === ${JSON.stringify(words.gone)}`,
+          10000,
+        );
+        await press('empty');
+        const inside = (/** @type {string} */ folder) =>
+          `document.querySelector('[data-testid="fw-tree"] [data-path$="/${folder}/"], [data-testid="fw-tree"] [data-path="${folder}/"]')?.querySelector('.bx-sr-only').textContent`;
+        await until(`(${inside('empty')}) === ${JSON.stringify(words.empty)}`, 10000);
+        if (process.getuid?.() !== 0) {
+          chmodSync(join(home, 'Downloads'), 0);
+          await press('Downloads');
+          await until(`${note} === ${JSON.stringify(words.unread)}`, 10000);
+          assert.equal(await evaluate(inside('Downloads')), words.noRead);
+          chmodSync(join(home, 'Downloads'), 0o700);
+          await press('Downloads');
+          await press('Downloads');
+          await until(`!!${named('x.txt')}`, 10000);
+        }
+        await press('README.md');
+        await until(`${text}.includes('Relay')`, 20000);
+        await evaluate(`document.querySelectorAll('[data-testid="tm-close"] button')[1].click()`);
+        await until(`${titles}.length === 1`, 10000);
+        await press('README.md');
+        await until(`${text}.includes('Relay')`, 20000);
+
+        await evaluate(`document.querySelector('[data-testid="tm-open"] button').click()`);
+        await until(`(document.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
+        await picture('with-terminal');
+        await evaluate(AXE_SOURCE);
+        const measured = {
+          '.bx-wl-title': 'measured below',
+          'bx-code-view': 'its colours in test/dashboard-theme.test.ts',
+          'nerv-terminal-window': 'measured in test/terminals.browser.mjs',
+          '[data-testid="tm-badge"]': 'measured in test/terminal-status.browser.mjs',
+        };
+        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), { violations: [], undecided: [] });
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-terminals-panel :is(.bx-wl-title, bx-file-tree, .path, .note)')),
+          [],
+        );
+
+        await new Promise((done) => setTimeout(done, 1300));
+        await page('Page.reload');
+        await until(`${titles}.length === 3`, 30000);
+        await until(`${text}.includes('Relay')`, 20000);
+        await until(`${rows}.length === 7`, 10000);
+
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
+        await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
+        await until(`${rows}.length === 7`, 10000);
+        assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
+        await picture('narrow');
+        assert.deepEqual(errors, []);
+      });
+    } finally {
+      await terminals.stop();
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+}

@@ -871,6 +871,14 @@ try {
             deviceFile: join(home, 'devices.json'),
             // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
             sshConfig: join(homedir(), '.ssh', 'config'),
+            // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+            files: () => ({
+              home: homedir(),
+              projects: terminalFolders({ home: homedir(), repos: repos(), installs }).filter(
+                (f) => f.id !== 'home' && !f.id.startsWith('install/'),
+              ),
+              denied: [home, installFolder(homedir())],
+            }),
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).

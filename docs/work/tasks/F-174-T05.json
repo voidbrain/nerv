@@ -4,19 +4,31 @@
   "parent": "F-174",
   "title": "What herdr shows, in NERV: agent status, last line, usage bar",
   "goal": "herdr can be retired",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
-    "Each agent window shows its status and last report line (the relay view) and the usage bar F-170-T06; the herdr Coordinator panel (coordinator:F-026-T06) is no longer needed and is noted as superseded"
+    "Each agent window shows its status and last report line (the relay view) and the usage bar F-170-T06; the herdr Coordinator panel (coordinator:F-026-T06) is no longer needed and is noted as superseded",
+    "Built 2026-12-24 as in the approved picture coding-page-active-1440.png: \"working\", \"quiet for 2 min\" or, only on a sign that the agent asks, \"waiting for you\"; a line and the provider's use. The line is the title the agent gives its window, not its last sentence: a terminal's output does not say which text is the report (docs/decisions/web-terminals.md, section 6). Built with a stand-in agent; F-174-T06 is the check with real ones"
   ],
   "dependsOn": [
     "F-174-T03"
   ],
   "resources": [
-    "src/**",
-    "test/**",
-    "docs/work/records/F-161.md",
-    "generated:backlog-views"
+    "src/terminal-status.ts",
+    "src/terminals.ts",
+    "src/terminal-view.ts",
+    "web/src/terminals-panel.ts",
+    "web/src/terminal-window.ts",
+    "web/src/i18n.ts",
+    "src/terminal-host.ts",
+    "src/usage-allowance.ts",
+    "web/src/terminal-use.ts",
+    "web/src/usage-reading.ts",
+    "test/terminal-use.test.ts",
+    "test/terminal-status.test.ts",
+    "test/terminal-status.browser.mjs",
+    "test/terminals.test.ts",
+    "docs/decisions/web-terminals.md"
   ],
   "capabilities": [
     "typescript",
@@ -35,10 +47,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 1.75 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Re-estimated 2026-12-10 from 1.75 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Built 2026-12-24.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0,
     "baselineAgentHours": 1.75,
     "estimateAgentHours": 1.25
   },
@@ -54,6 +66,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2623,
+      "note": "recorded"
     }
   ]
 }
