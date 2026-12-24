@@ -389,6 +389,54 @@ describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: proce
     assert.match(after.lastError!, /ended by the signal SIGKILL$/);
   });
 
+  // B-608-T03: words such as "quota" or "in use" in the answer of a session that had finished counted as a limit.
+  const result = (fields: object) =>
+    `echo '${JSON.stringify({ type: 'result', session_id: 'sess-0007', usage: {}, ...fields })}'`;
+  for (const [name, script, status, error] of [
+    [
+      'finished, and speaks of a quota: it is done',
+      result({ is_error: false, result: 'Fixed the quota test: "rate limit, try again later". The port was in use.' }),
+      'resumed',
+      /^$/,
+    ],
+    ['finished with no result to read: it is done', "echo 'The quota test passes, try again is gone'", 'resumed', /^$/],
+    [
+      'stopped at its limit, by its result: it waits',
+      `${result({ is_error: true, result: 'You have hit your session limit' })}\nexit 1`,
+      'pending',
+      /limit still active/,
+    ],
+    [
+      'the result says limit though the exit is clean: it waits',
+      result({ is_error: true, result: 'Claude AI usage limit reached|1900000000' }),
+      'pending',
+      /limit still active/,
+    ],
+    [
+      'failed, and its result speaks of a quota but of no limit: it is not tried again',
+      `${result({ is_error: true, result: 'The quota page is half written, try again' })}\nexit 1`,
+      'failed',
+      /exit code 1$/,
+    ],
+    [
+      'failed by its result though the exit is clean: it is not told as resumed',
+      result({ is_error: true, subtype: 'error_during_execution' }),
+      'failed',
+      /reported an error$/,
+    ],
+    [
+      'failed with a limit on its error output only: it waits',
+      "echo 'API rate limit reached' >&2\nexit 1",
+      'pending',
+      /./,
+    ],
+  ] as const)
+    it(`B-608-T03 a session that ${name}`, async () => {
+      const { after } = await pass(script);
+      assert.equal(after.status, status, after.lastError ?? '');
+      assert.match(after.lastError ?? '', error);
+    });
+
   it('Ctrl-C on the command ends the session and what it started', async () => {
     const { home, repoPath, pid } = setup(VERSION + CHILD);
     const store = open(home, 'nerv.sqlite');
