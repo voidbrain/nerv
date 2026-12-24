@@ -7,11 +7,13 @@
   "status": "implemented",
   "acceptance": [
     "Failing first: with the header's answer a second after the steps', the test fails as on Linux, in English and Italian",
-    "The test waits until the age, the link to the index screen and the page's language are there, then measures; no check is dropped or loosened"
+    "The test waits until the age, the link to the index screen and the page's language are there, then measures; no check is dropped or loosened",
+    "The same for test/live-index.browser.mjs, which read the header after waiting for its rows only"
   ],
   "dependsOn": [],
   "resources": [
     "test/workshop-top.browser.mjs",
+    "test/live-index.browser.mjs",
     "docs/work/records/B-610.json",
     "docs/work/records/B-610.md",
     "docs/work/tasks/B-610-T01.json"
