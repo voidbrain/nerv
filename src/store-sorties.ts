@@ -924,7 +924,13 @@ export class StoreSorties {
         typeof args.runId === 'string' ? args.runId : null,
       ) as { approvalId: string; card: string } | undefined;
     if (!card) return undefined;
-    const { sortieId: first, actionId, pattern, reason, sync } = JSON.parse(card.card) as Card;
+    const {
+      sortieId: first,
+      actionId,
+      pattern,
+      reason,
+      sync,
+    } = JSON.parse(card.card) as Card & Pick<ActResult, 'pattern'>;
     return { sortieId: first, actionId, outcome: 'approval', pattern, reason, sync, approvalId: card.approvalId };
   }
 
