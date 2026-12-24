@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-274-T07",
+  "parent": "F-274",
+  "title": "The River says how many queues run and why",
+  "goal": "The owner never has to ask why a queue waits",
+  "status": "planned",
+  "acceptance": [
+    "A picture first for the owner's yes, then browser tests: one line such as \"3 of 5 queues: Claude would run out at 16:40\", with the main reason only, and the waiting queue shows the same reason; English and Italian, 1440 and 390 px",
+    "The same place as F-268-T08's line, no second one; a number fixed by the owner reads as such. A missing part of bx-river is a step in Bricks"
+  ],
+  "dependsOn": [
+    "F-274-T05",
+    "F-268-T08"
+  ],
+  "resources": [
+    "src/queue-balance.ts",
+    "web/src/river-view.ts",
+    "test/browser/queue-balance.spec.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
