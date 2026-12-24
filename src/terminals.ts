@@ -9,11 +9,12 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
+import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { readWindows } from './terminal-layout.ts';
 import { PasteMode } from './terminal-paste.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
 export const MAX_TERMINALS = 8;
 export const TICKET_MS = 30_000;
@@ -235,7 +236,8 @@ export class Terminals {
     return (this.deps.clock ?? Date.now)();
   }
 
-  private off(): TerminalsOff | null {
+  /** Why no terminal opens here, or null when one does. */
+  off(): TerminalsOff | null {
     if (!this.deps.guard) return 'no-guard';
     return this.deps.installed?.() === false ? 'no-package' : null;
   }
@@ -490,6 +492,38 @@ export class Terminals {
     void this.deps.commands
       ?.use(line)
       .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
+  }
+
+  /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
+  async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
+    const entry = this.entries.get(id);
+    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    const file = readDropped(input);
+    if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
+    const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
+    const folders = this.deps.folders();
+    const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;
+    const { paths, partial, unread, silent, home } = await searchDropped(file, dropRoots(folders, entry), own).catch(
+      () => {
+        throw new TerminalRefused(503, 'NERV could not look for the file. Drop it again.');
+      },
+    );
+    const short = (path: string) => {
+      // A folder that did not answer keeps the name it was asked by.
+      const base = [home, own].find((h) => inside(path, h));
+      return base === undefined ? path : `~${path.slice(base.length)}`;
+    };
+    const found = paths.flatMap((path) => {
+      const quoted = quotePath(path, shell);
+      return quoted === undefined ? [] : [{ label: short(path), text: `${quoted} ` }];
+    });
+    return {
+      found,
+      partial,
+      unread: unread.slice(0, 3).map(short),
+      silent: silent.slice(0, 5).map(short),
+      unsafe: found.length < paths.length,
+    };
   }
 
   close(id: string): void {
