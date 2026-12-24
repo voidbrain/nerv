@@ -10,7 +10,8 @@
     "Telegram fresh for (channelFreshSeconds, 30 to 3600 s) and the time zone are fields of Settings, saved by the same Apply through PUT /api/settings/schedule; a refused value is said beside them and nothing is saved",
     "Every base (F-110-T05) keeps meaning what it says for them; the line of sources stays",
     "The Sync Ratio a card must reach (80%) is shown there, read only, as on the old page",
-    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 px"
+    "Review of #2636: nothing can be changed or applied before the settings are read, and a failed read is said with a way to read again; Apply reads again first, sends only what the owner changed, and saves nothing when somebody else changed the same value meanwhile until the owner presses again; a refused second save says what is saved; an answer that does not come in 20 s ends the wait",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 and 320 px"
   ],
   "dependsOn": [
     "F-130-T03"
