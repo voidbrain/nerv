@@ -217,11 +217,7 @@ describe('B-436-T10: a request NERV was too busy to start', () => {
     new RpcFault(-32001, `nervous ${method} timed out after 5000 ms; outcome may be unknown.`);
   /** The owner's chat over a store, without processes; `fails` may throw in place of an answer. */
   type Dispatch = Parameters<Runtime['setDispatch']>[0];
-  const chatOver = (
-    store: Store,
-    fails: (method: string, answer: () => unknown) => unknown,
-    dispatch?: Dispatch,
-  ) => {
+  const chatOver = (store: Store, fails: (method: string, answer: () => unknown) => unknown, dispatch?: Dispatch) => {
     const answer = (method: string, p: Record<string, unknown>) => {
       if (method === 'sorties.open') return store.ledger.openSortie('misato', p.title as string, 'trusted');
       if (method === 'sorties.finish') {

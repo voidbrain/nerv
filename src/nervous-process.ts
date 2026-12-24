@@ -17,7 +17,7 @@ import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from
 import type { SavedWindow } from './terminal-view.ts';
 import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
-import { liveDesktopControl } from './desktop-macos-driver.ts';
+import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
@@ -800,6 +800,7 @@ function stop() {
   clearInterval(resumeTimer);
   stopResumes.abort();
   prPoller.stop();
+  endMacHelpers();
   const end = () => {
     store.close();
     if (process.connected) process.disconnect();

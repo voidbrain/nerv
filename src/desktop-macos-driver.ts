@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { DesktopDriver, DesktopWindowSnapshot } from './desktop-control.ts';
 import type { DisplayBounds, FrontmostAppMetadata } from './desktop-recording.ts';
@@ -35,6 +35,14 @@ export interface MacDesktopDriverOptions {
 }
 
 const MAX_OUTPUT = 4 * 1024 * 1024;
+/** What a helper asked to end at its time limit has before it is killed. */
+const HELPER_END_MS = 2000;
+const helpers = new Set<ChildProcess>();
+
+/** B-436-T09: ends the helpers still running, when the service stops. */
+export function endMacHelpers(): void {
+  for (const child of helpers) killChild(child, 'SIGKILL');
+}
 
 function helperError(result: HelperResult): string {
   try {
@@ -60,17 +68,23 @@ export function macHelperCaller(
     options.runner ??
     ((args) =>
       new Promise((done) => {
-        execFile(
+        const timeout = options.timeoutMs ?? 30_000;
+        const child = execFile(
           options.osascript ?? 'osascript',
           ['-l', 'JavaScript', helper, ...args],
-          { encoding: 'utf8', timeout: options.timeoutMs ?? 30_000, maxBuffer: MAX_OUTPUT },
-          (e, stdout, stderr) =>
+          { encoding: 'utf8', timeout, maxBuffer: MAX_OUTPUT },
+          (e, stdout, stderr) => {
+            clearTimeout(kill);
+            helpers.delete(child);
             done({
               status: e ? (typeof e.code === 'number' ? e.code : null) : 0,
               stdout,
               stderr: stderr || (e?.message ?? ''),
-            }),
+            });
+          },
         );
+        const kill = setTimeout(() => killChild(child, 'SIGKILL'), timeout + HELPER_END_MS);
+        helpers.add(child);
       }));
   return async (command, args = {}) => {
     const result = await runner([command, JSON.stringify(args)]);
