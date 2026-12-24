@@ -366,20 +366,20 @@ test(
 
         // Workspace: the same sign-in box takes the code.
         await page('Page.navigate', { url: origin + '/' });
-        await until(`document.querySelector('.connect input[name=signin]')!==null`);
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', await mint()));
-        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
+        await until(`document.querySelector('#signin-value')!==null`);
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', await mint()));
+        await until(`document.querySelector('nerv-home-chat')!==null`);
         assert.match((await devices())[0].name, / · workspace app$/);
         assert.notEqual(await evaluate(kept), '', 'kept in the installed workspace');
         await page('Page.reload');
-        await until(`document.querySelector('.connect')===null&&document.querySelector('bx-surface')!==null`);
+        await until(`document.querySelector('nerv-home-chat')!==null`);
         await revokeAll();
         await page('Page.reload');
         await until(
-          `document.querySelector('.connect')!==null&&document.querySelector('[role=alert]')?.textContent.includes('pairing ended')`,
+          `document.querySelector('nerv-sign-in')!==null&&document.querySelector('[role=alert]')?.textContent.includes('pairing ended')`,
         );
         // A wrong code says so and pairs nothing.
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', 'AAAA-AAAA'));
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', 'AAAA-AAAA'));
         await until(`document.querySelector('[role=alert]')?.textContent.includes('Pairing code invalid')`);
         assert.equal((await devices()).length, 0);
         assert.equal(await evaluate(kept), '', 'the workspace forgets a refused credential');
@@ -395,8 +395,8 @@ test(
         await evaluate(typeCode('#live-token', '#live-signin', code));
         await until(`${banner}.includes('NOT SIGNED IN')&&${banner}.includes('works only in the installed')`);
         await page('Page.navigate', { url: origin + '/' });
-        await until(`document.querySelector('.connect input[name=signin]')!==null`);
-        await evaluate(typeCode('.connect input[name=signin]', '.connect form', code));
+        await until(`document.querySelector('#signin-value')!==null`);
+        await evaluate(typeCode('#signin-value', 'nerv-sign-in form', code));
         await until(`document.querySelector('[role=alert]')?.textContent.includes('works only in the installed')`);
         assert.equal(await evaluate(kept), '', 'a tab keeps no device credential');
         assert.equal(

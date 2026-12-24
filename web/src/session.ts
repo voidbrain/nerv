@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
 
 /**
- * F-130-T01: one sign-in for both workspace layouts, the simple page (Nodo) and the full dashboard, with the rules
+ * F-130-T01: one sign-in for both workspace layouts, Home and the full dashboard, with the rules
  * Nodo already had (frontend area notes):
  * - `nerv open` lands with `#code=…`; main.ts takes it from the address before Angular starts and it is swapped once
  *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage — a refresh keeps
