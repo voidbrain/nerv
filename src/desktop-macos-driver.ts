@@ -1,4 +1,4 @@
-import { execFile, spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { execFile, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import type { DesktopDriver, DesktopWindowSnapshot } from './desktop-control.ts';
 import type { DisplayBounds, FrontmostAppMetadata } from './desktop-recording.ts';
@@ -25,7 +25,7 @@ export interface HelperResult {
 }
 
 /** Runs `osascript -l JavaScript <helper> <command> <json>`; replaceable in tests. */
-export type MacHelperRunner = (args: readonly string[]) => HelperResult;
+export type MacHelperRunner = (args: readonly string[]) => HelperResult | Promise<HelperResult>;
 
 export interface MacDesktopDriverOptions {
   readonly helperPath?: string;
@@ -35,6 +35,14 @@ export interface MacDesktopDriverOptions {
 }
 
 const MAX_OUTPUT = 4 * 1024 * 1024;
+/** What a helper asked to end at its time limit has before it is killed. */
+const HELPER_END_MS = 2000;
+const helpers = new Set<ChildProcess>();
+
+/** B-436-T09: ends the helpers still running, when the service stops. */
+export function endMacHelpers(): void {
+  for (const child of helpers) killChild(child, 'SIGKILL');
+}
 
 function helperError(result: HelperResult): string {
   try {
@@ -49,24 +57,37 @@ function helperError(result: HelperResult): string {
 /**
  * Calls one command of a JXA helper (`osascript -l JavaScript <helper> <command> <json>`) and parses its JSON
  * answer; arguments travel as JSON data, never as script text. Shared by the desktop and app-workflow helpers.
+ * B-436-T09: never synchronous: a helper takes seconds on a busy Mac, and the nervous process answers meanwhile.
  */
 export function macHelperCaller(
   label: string,
   helper: string,
   options: Omit<MacDesktopDriverOptions, 'helperPath'> = {},
-): (command: string, args?: Record<string, unknown>) => unknown {
+): (command: string, args?: Record<string, unknown>) => Promise<unknown> {
   const runner: MacHelperRunner =
     options.runner ??
-    ((args) => {
-      const r = spawnSync(options.osascript ?? 'osascript', ['-l', 'JavaScript', helper, ...args], {
-        encoding: 'utf8',
-        timeout: options.timeoutMs ?? 30_000,
-        maxBuffer: MAX_OUTPUT,
-      });
-      return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? r.error.message : '') };
-    });
-  return (command, args = {}) => {
-    const result = runner([command, JSON.stringify(args)]);
+    ((args) =>
+      new Promise((done) => {
+        const timeout = options.timeoutMs ?? 30_000;
+        const child = execFile(
+          options.osascript ?? 'osascript',
+          ['-l', 'JavaScript', helper, ...args],
+          { encoding: 'utf8', timeout, maxBuffer: MAX_OUTPUT },
+          (e, stdout, stderr) => {
+            clearTimeout(kill);
+            helpers.delete(child);
+            done({
+              status: e ? (typeof e.code === 'number' ? e.code : null) : 0,
+              stdout,
+              stderr: stderr || (e?.message ?? ''),
+            });
+          },
+        );
+        const kill = setTimeout(() => killChild(child, 'SIGKILL'), timeout + HELPER_END_MS);
+        helpers.add(child);
+      }));
+  return async (command, args = {}) => {
+    const result = await runner([command, JSON.stringify(args)]);
     if (result.status !== 0) throw new Error(`${label} ${command} failed: ${helperError(result)}`);
     try {
       return JSON.parse(result.stdout);
@@ -101,25 +122,25 @@ export function createMacDesktopDriver(options: MacDesktopDriverOptions = {}): D
   const call = macHelperCaller('Desktop helper', options.helperPath ?? MAC_DESKTOP_HELPER, options);
 
   return {
-    checkAccessibilityPermission() {
+    async checkAccessibilityPermission() {
       try {
-        return (call('permission') as { granted?: unknown }).granted === true;
+        return ((await call('permission')) as { granted?: unknown }).granted === true;
       } catch {
         return false;
       }
     },
     accessibilityGrantHint: () => MAC_ACCESSIBILITY_GRANT_HINT,
     async getWindow(appName, windowTitle) {
-      return asWindow(call('window', { app: appName, ...(windowTitle ? { window: windowTitle } : {}) }));
+      return asWindow(await call('window', { app: appName, ...(windowTitle ? { window: windowTitle } : {}) }));
     },
     async pressControl(appName, windowTitle, controlName) {
-      return asWindow(call('press', { app: appName, window: windowTitle, control: controlName }));
+      return asWindow(await call('press', { app: appName, window: windowTitle, control: controlName }));
     },
     async getDisplayBounds() {
-      return call('display') as DisplayBounds;
+      return (await call('display')) as DisplayBounds;
     },
     async getFrontmostApp() {
-      return call('frontmost') as FrontmostAppMetadata;
+      return (await call('frontmost')) as FrontmostAppMetadata;
     },
   };
 }
