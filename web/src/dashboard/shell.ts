@@ -184,11 +184,12 @@ function wideScreen() {
             class="ws-refresh"
             data-testid="ws-refresh"
             [attr.aria-label]="t().refresh"
-            [title]="t().refresh"
-            [disabled]="status.busy()"
+            [title]="status.again() ? t().wsRefreshAgain : t().refresh"
+            [attr.data-again]="status.again() ? '' : null"
             (click)="status.refresh()"
           >
           </button>
+          <span class="sr-only" role="status" data-testid="ws-again">{{ status.again() ? t().wsRefreshAgain : '' }}</span>
         </p>
       }
       @if (!evaOld()) {
@@ -470,6 +471,11 @@ function wideScreen() {
       font-size: 14px;
       line-height: 1.2;
       cursor: pointer;
+    }
+    .ws-refresh[data-again] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--brand-fg);
     }
     /* The glyphs are drawn, not read: the button and the link are named in words. */
     .ws-refresh::before {
