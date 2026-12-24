@@ -6,15 +6,14 @@
   "goal": "Queues, keeper jobs and sessions ask one function, so they never disagree",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, a table over the four levels with invented readings: below and at 90% of each window, at 100%, no reading, another subscription with and without room, money left and used up, a strong job with only a weak model free",
-    "It joins what exists: the readings and holds of F-272-T02 and F-268-T07, runnersWithRoom (F-221-T02), the pay order and tiers of docs/design/F-248.md, the step's tier (F-185-T25). No second list of agents and no second 90%",
-    "A job no allowed model is strong enough for waits and names the tier it needs; it never steps down for a level",
+    "Failing tests first, a table over the four levels with invented readings: below and at 90% of each window, at 100%, no reading, another subscription with and without room, a level not built yet",
+    "It joins what exists: the readings and holds of F-272-T02, F-268-T07 and F-272-T11. No second 90%. In this step it never answers \"another agent\": each queue keeps its own",
+    "A session is never moved and gets no paid use from a level",
     "The answer has its reason in English and Italian; no reading is unknown, and unknown never leads to paid use"
   ],
   "dependsOn": [
     "F-273-T05",
-    "F-272-T02",
-    "F-185-T25"
+    "F-272-T02"
   ],
   "resources": [
     "src/usage-level.ts",

@@ -2,14 +2,16 @@
   "version": 1,
   "id": "F-272-T04",
   "parent": "F-272",
-  "title": "NERV starts the paused session once after the five-hour reset, from its note",
-  "goal": "The work goes on by itself, as the session cannot wake itself",
+  "title": "After the reset the paused session wakes in its own window and takes its pause; if it does not, the owner gets one message",
+  "goal": "A paused session goes on by itself, and NERV never puts a second session on its branch",
   "status": "planned",
   "acceptance": [
-    "Failing tests first, with a stand-in for the agent's command: after the reset and a new reading under 80%, F-090-T04's resume starts the coordinator session once, in the way F-272-T01 chose; its agents are not started one by one, the coordinator starts them again from the note",
-    "Never two at once: a session that is still open or that the owner has already gone on with is left alone, and the pause is closed; a restart of NERV starts nothing twice",
-    "If the weekly window is at its stop, or the reading is unknown, nothing starts and the owner gets one message; a changed branch or a missing worktree needs attention, as today",
-    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)"
+    "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; the week at its stop on waking, the five-hour pause becomes a weekly one, with no wake-up, and waits for the card (tested); NERV not reachable, it does not go on. NERV starts nothing",
+    "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so. A wake-up that finds its own session has taken the pause already (the owner wrote first) does nothing more and reports no conflict",
+    "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
+    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
+    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test)",
+    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window"
   ],
   "dependsOn": [
     "F-272-T03"
@@ -17,7 +19,7 @@
   "resources": [
     "src/session-limit-resume.ts",
     "src/nervous-process.ts",
-    "src/claude-resume-adapter.ts",
+    "src/cli-commands.ts",
     "test/session-limit-resume.test.ts"
   ],
   "capabilities": [
@@ -32,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "2 h agent",
     "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "agentHours": 2
   },
   "category": "code",
   "prs": [],
