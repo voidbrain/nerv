@@ -723,22 +723,16 @@ export class StoreSorties {
   private checkedStart(proposal: Proposal, fromPeer = false): Proposal {
     const { tool, args } = proposal;
     if (actsAs(proposal) !== 'printer.start') return proposal;
+    const slice = this.sliceNamed(tool, args);
+    if (slice) return { ...proposal, args: slice.args, votesOnly: true };
     const remote = tool !== 'printer.start';
     const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
     const { gcode3mfPath: path, material, ...labels } = given ?? {};
-    const sliced =
-      !remote ||
-      (tool === 'kaji.run' &&
-        args.tool === 'printer.start' &&
-        Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
-        ? this.slicedPrint(path, remote ? args.base : undefined)
-        : undefined;
-    if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
-      return { ...proposal, votesOnly: true };
     const {
       colour: _colour,
       plate: _plate,
       warning: _warning,
+      estimate: _estimate,
       parts: _parts,
       drone: _drone,
       sha256: _sha256,
@@ -755,31 +749,49 @@ export class StoreSorties {
     );
   }
 
-  /** B-497-T08: the parts, one by one, of the fleet.print that wrote exactly these printer.start arguments. */
-  slicedPlate(tool: string, args: Record<string, unknown>): NamedPart[] {
-    if (tool !== 'printer.start' && !(tool === 'kaji.run' && args.tool === 'printer.start')) return [];
-    const remote = tool === 'kaji.run';
-    const given = (remote ? args.args : args) as Record<string, unknown> | null | undefined;
-    const reply = given && this.slicedReply(given.gcode3mfPath, remote ? args.base : undefined);
-    const wrote = reply?.lanPrint as Record<string, unknown> | undefined;
-    if (!wrote || !Object.keys(wrote).every((k) => given![k] === wrote[k])) return [];
-    const plate = Array.isArray(reply!.plate) ? reply!.plate.slice(0, MAX_PLATE_PARTS) : [];
+  /**
+   * B-497-T08: what fleet.print knows of a proposed print start: its parts, one by one, for the judges, and the whole
+   * arguments it wrote, for the judges and the owner's card (B-613).
+   */
+  slicedStart(tool: string, args: Record<string, unknown>): { plate: NamedPart[]; start?: Record<string, unknown> } {
+    const slice = this.sliceNamed(tool, args);
+    if (!slice) return { plate: [] };
+    const plate = Array.isArray(slice.reply.plate) ? slice.reply.plate.slice(0, MAX_PLATE_PARTS) : [];
     // All or nothing: a list with a part missing would tell the judge less than the text it replaces.
-    return plate.every((p) => p && [p.name, p.file, p.said].every((t) => typeof t === 'string') && p.count > 0)
-      ? plate.map(({ name, file, count, said }) => ({
-          name: name.slice(0, 200),
-          file: file.slice(0, 200),
-          count,
-          said: said.slice(0, 200),
-        }))
-      : [];
+    const whole = plate.every((p) => p && [p.name, p.file, p.said].every((t) => typeof t === 'string') && p.count > 0);
+    return {
+      start: slice.args,
+      plate: whole
+        ? plate.map(({ name, file, count, said }) => ({
+            name: name.slice(0, 200),
+            file: file.slice(0, 200),
+            count,
+            said: said.slice(0, 200),
+          }))
+        : [],
+    };
   }
 
-  /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
-  private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
-    return this.slicedReply(path, base)?.lanPrint;
+  /**
+   * The latest slice of the file a print start names, here or through kaji.run, when it names the material and nothing
+   * differs from what fleet.print wrote. What a model left out is no difference: `args` holds the whole arguments.
+   */
+  private sliceNamed(
+    tool: string,
+    args: Record<string, unknown>,
+  ): { reply: PrintPartReply; args: Record<string, unknown> } | undefined {
+    const remote = tool === 'kaji.run' && args.tool === 'printer.start';
+    if (!remote && tool !== 'printer.start') return undefined;
+    if (remote && !Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k))) return undefined;
+    const given = (remote ? args.args : args) as Record<string, unknown> | null | undefined;
+    if (!given || given.material === undefined) return undefined;
+    const reply = this.slicedReply(given.gcode3mfPath, remote ? args.base : undefined);
+    const wrote = reply?.lanPrint as Record<string, unknown> | undefined;
+    if (!reply || !wrote || !Object.entries(given).every(([k, v]) => wrote[k] === v)) return undefined;
+    return { reply, args: remote ? { ...args, args: { ...wrote } } : { ...wrote } };
   }
 
+  /** What the latest fleet.print here answered for this file, sliced on `base` (none: this base). */
   private slicedReply(path: unknown, base: unknown): PrintPartReply | undefined {
     const rows = this.host.db
       .prepare(

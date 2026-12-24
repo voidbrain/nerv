@@ -271,6 +271,7 @@ describe('F-087-T08: printer.start through the gate', () => {
         gcode3mfPath: reply.handoff!.gcode3mfPath,
         material: 'TPU',
         plate: 'Textured PEI Plate, bed temperature unknown',
+        estimate: '42m and 7.5 g',
         parts: 'motor foot x1',
         drone: 'Wisp (Kite 5.1)',
         sha256: reply.request!.part.sha256,

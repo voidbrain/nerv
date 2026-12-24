@@ -29,6 +29,7 @@ import {
 } from './slicer.ts';
 import { readConfig } from './config.ts';
 import { knownColour } from './print-colour.ts';
+import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability } from './printability.ts';
 
@@ -125,6 +126,8 @@ export interface PrintPartReply {
     plate?: string;
     /** B-613-T02: what the slicer warned of, as `SliceWarning` words joined with ", "; the card says it in plain words. */
     warning?: string;
+    /** B-613: "1h 24m 10s and 12.35 g", as the slicer gave them. */
+    estimate?: string;
   };
   /** B-497-T08: the parts on that plate, one by one, for the judges; never an argument of a tool. */
   plate?: NamedPart[];
@@ -607,8 +610,11 @@ export function finishPrintPart(
   /** B-497-T05: false when the slicing base's printer.start predates the colour. */
   colours = true,
 ): PrintPartReply {
-  const { plan, request } = prepared;
-  const filament = `${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`;
+  const { request } = prepared;
+  // B-613: names from FPVBuddy, Blueprints or a file: one line each, so none writes a line of its own on a card.
+  const plan = flat(prepared.plan, 2000);
+  const label = prepared.label && { parts: flat(prepared.label.parts, 900), drone: flat(prepared.label.drone, 120) };
+  const filament = flat(`${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`, 100);
   if (outcome instanceof Error) {
     // F-121-T06: Bambu Studio cannot arrange the models on the bed (CLI_OBJECT_ARRANGE_FAILED, -21, or objects left
     // partly outside the plate).
@@ -666,9 +672,10 @@ export function finishPrintPart(
           ...(colour ? { colour } : {}),
           ...(labels && plate ? { plate } : {}),
           ...(labels && plate && warnings.length ? { warning: warnings.join(', ') } : {}),
+          ...(labels && plate && time !== undefined ? { estimate: perPrint } : {}),
           ...(labels
             ? {
-                ...prepared.label,
+                ...label,
                 sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
               }
             : {}),
@@ -677,7 +684,12 @@ export function finishPrintPart(
   const files = [{ ...request.part, copies: request.copies ?? 1 }, ...(request.others ?? [])];
   const named =
     prepared.named?.length === files.length
-      ? prepared.named.map((part, i) => ({ ...part, file: files[i]!.file, count: files[i]!.copies }))
+      ? prepared.named.map((part, i) => ({
+          ...part,
+          name: flat(part.name, 200),
+          file: files[i]!.file,
+          count: files[i]!.copies,
+        }))
       : [];
   const card = lanPrint
     ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`
@@ -693,9 +705,9 @@ export function finishPrintPart(
     ...(lanPrint ? { lanPrint } : {}),
     ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ''}.${prepared.check ? ` ${prepared.check}` : ''}${warningLines(
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ', plate not known, check it before you approve'}.${prepared.check ? ` ${prepared.check}` : ''}${warningLines(
       warnings,
-      prepared.label?.parts,
+      label?.parts,
       'en',
     )
       .map((line) => ` ${line}`)

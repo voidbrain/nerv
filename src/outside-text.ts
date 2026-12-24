@@ -12,14 +12,13 @@ export const OWN_DATA = /^(memory:|own:|mcp:fleet\.print$|(tool|kaji:[^:]+):(rem
 
 /** Any mark that reads as a double or an angle quote, straight or curly, and the single ones beside them. */
 const QUOTES = /["\p{Pi}\p{Pf}\u201a\u201e\u2033\u2036\u275b-\u275e\u3003\u301d-\u301f\uff02]/gu;
-/** Text on a card as one line, `max` characters: no control, direction or line characters, no quotes that could end its own. */
-export const oneLine = (text: string, max = 80): string => {
-  const clean = text
-    .replace(/[\p{C}\p{Z}]+/gu, ' ')
-    .replace(QUOTES, "'")
-    .trim();
+/** Text as one line, `max` characters: no control, direction or line characters. */
+export const flat = (text: string, max: number): string => {
+  const clean = text.replace(/[\p{C}\p{Z}]+/gu, ' ').trim();
   return clean.length > max ? `${clean.slice(0, max)}…` : clean;
 };
+/** The same on a card, also without quotes that could end its own. */
+export const oneLine = (text: string, max = 80): string => flat(text.replace(QUOTES, "'"), max);
 
 /**
  * What a change writes after outside text, without the characters no card can show: direction and zero-width marks, tag

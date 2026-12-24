@@ -5,7 +5,8 @@
 import { dayNumber, formatDate, type DateLanguage } from './dates.ts';
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
 import { githubCardText } from './needs-view.ts';
-import { startPrintText } from './print-plate.ts';
+import { flat } from './outside-text.ts';
+import { startPrintText, startsPrint } from './print-plate.ts';
 
 const WORDS = {
   en: {
@@ -178,8 +179,16 @@ export function askWords(
 ): { title: string; fields: { name: string; value: string }[]; undo: string; why: string } {
   const w = WORDS[language];
   const entries = Object.entries(row.args);
+  // B-613: a name in a print start keeps to its own line.
+  const print = startsPrint(row.tool, row.args);
   const value = (v: unknown) =>
-    typeof v !== 'string' ? JSON.stringify(v) : INSTANT.test(v) ? formatDate(v, language, { timeZone }).full : v;
+    print
+      ? flat(typeof v === 'string' ? v : JSON.stringify(v), 5000)
+      : typeof v !== 'string'
+        ? JSON.stringify(v)
+        : INSTANT.test(v)
+          ? formatDate(v, language, { timeZone }).full
+          : v;
   const card = githubCardText(row.tool, row.args, language);
   const fields =
     card !== null

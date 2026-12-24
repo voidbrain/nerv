@@ -718,9 +718,7 @@ process.on('message', (value: unknown) => {
         store.ledger.setExternal(external());
         return {
           ...store.ledger.preview(params.sortieId as string, params.tool as string),
-          ...(params.args
-            ? { plate: store.slicedPlate(params.tool as string, params.args as Record<string, unknown>) }
-            : {}),
+          ...(params.args ? store.slicedStart(params.tool as string, params.args as Record<string, unknown>) : {}),
         };
       case 'coding.press':
         return store.pressJob(params as unknown as import('./job-press.ts').JobPress);

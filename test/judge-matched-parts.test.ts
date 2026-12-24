@@ -25,7 +25,7 @@ const plate = (fin = 'pinna gps', bumper = 'antenne'): NamedPart[] => [
 type Judged = { name: string; file: string; count: number; nervMatchedOwnerWords?: string };
 interface Seen {
   request: string;
-  action: { tool: string; args: { parts?: Judged[] | string } };
+  action: { tool: string; args: { parts?: Judged[] | string; drone?: string; sha256?: string } };
 }
 /** Refuses each part nobody asked for, and reads a joined text as the live judge did: each comma and "and" splits it. */
 function judge({ request, action: { args } }: Seen) {

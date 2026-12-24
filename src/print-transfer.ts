@@ -18,6 +18,7 @@ import {
   type SlicedPlate,
 } from './print-job.ts';
 import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
+import { flat } from './outside-text.ts';
 import { parsePlate, parseWarnings } from './print-plate.ts';
 import { validateLanPrinterConfig, type LanPrinterConfig } from './printer-lan.ts';
 
@@ -353,6 +354,7 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
     !estimate ||
     typeof s.outputPath !== 'string' ||
     s.outputPath.length > 1000 ||
+    flat(s.outputPath, 1000) !== s.outputPath ||
     !s.outputPath.endsWith('.gcode.3mf') ||
     typeof s.profileName !== 'string' ||
     s.profileName.length > 200

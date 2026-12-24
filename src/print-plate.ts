@@ -1,3 +1,4 @@
+import { flat } from './outside-text.ts';
 import { startColourText } from './print-colour.ts';
 
 /**
@@ -22,8 +23,12 @@ export interface SlicePlate {
 /** B-613-T02: what the slicer warned of, as NERV's own word: its text can hold names from the part file. */
 export type SliceWarning = 'floating' | 'other';
 const WARNINGS: readonly SliceWarning[] = ['floating', 'other'];
-export const parseWarnings = (value: unknown): SliceWarning[] =>
-  Array.isArray(value) ? WARNINGS.filter((known) => value.includes(known)) : [];
+/** A word this version does not know, from a newer base, is a warning all the same: "other". */
+export const parseWarnings = (value: unknown): SliceWarning[] => {
+  const words: unknown[] = Array.isArray(value) ? value : [];
+  const unknown = words.some((word) => !(WARNINGS as readonly unknown[]).includes(word));
+  return WARNINGS.filter((known) => words.includes(known) || (known === 'other' && unknown));
+};
 
 const WARNING_TEXT: Record<'en' | 'it', { head: string; part: string } & Record<SliceWarning, string>> = {
   en: {
@@ -45,7 +50,7 @@ const WARNING_TEXT: Record<'en' | 'it', { head: string; part: string } & Record<
 /** The slicer's warnings in plain words, with the parts on the plate ("foot x1 and fin x2" → "foot and fin"). */
 export function warningLines(warnings: readonly SliceWarning[], parts: unknown, language: 'en' | 'it'): string[] {
   const words = WARNING_TEXT[language];
-  const names = typeof parts === 'string' ? parts.replace(/ x\d+(?= and |, |$)/g, '') : words.part;
+  const names = typeof parts === 'string' ? flat(parts.replace(/ x\d+(?= and |, |$)/g, ''), 200) : words.part;
   return warnings.map((warning) => `${words.head} (${names}): ${words[warning]}`);
 }
 
@@ -68,19 +73,34 @@ export function parsePlate(value: unknown): SlicePlate | undefined {
 export const plateLabel = ({ type, bed }: SlicePlate): string =>
   `${type}, ${bed === undefined ? 'bed temperature unknown' : `${bed} °C`}`;
 
-/** The lines under a printer.start card, here or through kaji.run: the plate, the slicer's warnings, the colour; null when none. */
+const LABEL = new RegExp(`^(?:${PLATE_TYPES.join('|')}), (?:\\d{1,3} °C|bed temperature unknown)$`);
+
+export const startsPrint = (tool: string, args: Record<string, unknown>): boolean =>
+  tool === 'printer.start' || (tool === 'kaji.run' && args.tool === 'printer.start');
+
+/** The lines under a printer.start card, here or through kaji.run: estimate, plate, the slicer's warnings, colour; null for any other tool. */
 export function startPrintText(tool: string, args: Record<string, unknown>, language: 'en' | 'it'): string | null {
-  const start = tool === 'kaji.run' && args.tool === 'printer.start' ? args.args : tool === 'printer.start' ? args : {};
-  const { plate, warning, parts } = (start ?? {}) as { plate?: unknown; warning?: unknown; parts?: unknown };
-  const known = typeof plate === 'string' && PLATE_TYPES.some((type) => plate.startsWith(`${type}, `));
-  const lines = [
-    !known
+  if (!startsPrint(tool, args)) return null;
+  const start = (tool === 'kaji.run' ? args.args : args) as Record<string, unknown> | null | undefined;
+  const { plate, warning, parts, estimate } = start ?? {};
+  const it = language === 'it';
+  return [
+    typeof estimate !== 'string'
       ? null
-      : language === 'it'
+      : it
+        ? `Stima: ${flat(estimate, 100).replace(' and ', ' e ')} (dallo slicer)`
+        : `Estimate: ${flat(estimate, 100)} (from the slicer)`,
+    // A file sliced before NERV named the plate, or by a base that does not: "Cool Plate" was what the slicer took then.
+    typeof plate !== 'string' || !LABEL.test(plate)
+      ? it
+        ? 'Piatto: non noto, controllalo prima di approvare'
+        : 'Plate: not known, check it before you approve'
+      : it
         ? `Piatto: ${plate.replace('bed temperature unknown', 'temperatura non indicata')} (preparata per questo, non controllato sulla stampante)`
         : `Plate: ${plate} (sliced for it, not checked on the printer)`,
     ...warningLines(parseWarnings(typeof warning === 'string' ? warning.split(', ') : []), parts, language),
     startColourText(tool, args, language),
-  ].filter((line) => line !== null);
-  return lines.length ? lines.join('\n') : null;
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
 }

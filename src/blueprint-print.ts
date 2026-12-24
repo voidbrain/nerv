@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { validatePrintPath } from './fleet.ts';
+import { flat } from './outside-text.ts';
 import type { ToolsConfig } from './mcp.ts';
 import {
   MAX_PLATE_COPIES,
@@ -235,7 +236,7 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
   );
 }
 
-const label = (part: PartFile) => `${part.name}${part.side !== 'none' ? ` (${part.side})` : ''}`;
+const label = (part: PartFile) => `${flat(part.name, 80)}${part.side !== 'none' ? ` (${part.side})` : ''}`;
 const listed = (items: string[], and = 'and') =>
   items.length > 1 ? `${items.slice(0, -1).join(', ')} ${and} ${items.at(-1)}` : (items[0] ?? '');
 

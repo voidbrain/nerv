@@ -338,7 +338,7 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   const plateType = PLATE_TYPES.find((type) => type.toLowerCase() === profile.plateType?.trim().toLowerCase());
   if (!plateType) {
     throw new Error(
-      `Slicer profile "${profile.name}" ${profile.plateType ? `names the build plate "${profile.plateType}", which is not one Bambu Studio knows` : 'does not say which build plate is on the printer'}: set plateType in its entry in slicer-profiles.json to one of ${PLATE_TYPES.join(', ')}. Nothing was sliced.`,
+      `Slicer profile "${profile.name}" ${profile.plateType ? `names the build plate "${profile.plateType}", which is not one Bambu Studio knows` : 'does not say which build plate is on the printer'}: add "plateType": "Textured PEI Plate" to its entry in slicer-profiles.json, or the name of the plate that is on it (${PLATE_TYPES.join(', ')}). Nothing was sliced.`,
     );
   }
   const configuredBin = resolveSlicerBin(request.slicerBin);
@@ -425,15 +425,17 @@ function readSliceResult(workDir: string): { estimate: Partial<SliceEstimate>; w
     ),
   );
   const said = plates.map((p) => p.warning_message).filter((m) => typeof m === 'string' && m.trim()) as string[];
-  const floating = said.filter((message) => /floating regions/i.test(message));
+  const FLOATING =
+    /(?:It seems object .*? has )?floating regions\.?(?:\s*Please re-orient the object or enable support generation\.?)?/gi;
+  const floating = said.some((message) => /floating regions/i.test(message));
   return {
     estimate: {
       ...(time ? { printTimeText: duration(time) } : {}),
       ...(grams ? { filamentGrams: Math.round(grams * 100) / 100 } : {}),
     },
     warnings: [
-      ...(floating.length ? (['floating'] as const) : []),
-      ...(said.length > floating.length ? (['other'] as const) : []),
+      ...(floating ? (['floating'] as const) : []),
+      ...(said.some((message) => message.replace(FLOATING, '').trim()) ? (['other'] as const) : []),
     ],
   };
 }
