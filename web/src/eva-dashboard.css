@@ -300,7 +300,6 @@
     flex-wrap: nowrap;
     align-items: center;
   }
-  & nerv-settings-panel .nerv-panel form > h3,
   & nerv-settings-panel .nerv-panel .grid > span:empty {
     display: none;
   }
