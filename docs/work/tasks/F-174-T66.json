@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-174-T66",
+  "parent": "F-174",
+  "title": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
+  "goal": "Files window: open a terminal or a project from the tree, drag a file onto a terminal",
+  "status": "planned",
+  "acceptance": [
+    "Cut from F-174-T13 on 2026-12-24.",
+    "\"Open a terminal here\" on any folder of the tree (F-174-T02's terminal, under the guard of F-174-T29)",
+    "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)",
+    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 2: \"Open folder\" takes any folder under his home that he picks, never above it and never the coding jobs' denied folders",
+    "2026-12-24, from F-174-T04: a file of the tree dragged onto a terminal pastes its path, by the same rules (src/terminal-drop.ts, PasteMode.path); the base checks that the path lies in a folder the tree may show",
+    "Security review: a folder that comes from the page becomes a terminal's folder and a root of the drop's search. Browser test in English and Italian with axe"
+  ],
+  "dependsOn": [
+    "F-174-T04",
+    "F-174-T13",
+    "F-174-T29"
+  ],
+  "resources": [
+    "src/files.ts",
+    "src/terminals.ts",
+    "web/src/files-window.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2631,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
