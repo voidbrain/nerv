@@ -287,7 +287,12 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
     compare only the script (B-493-T15).
   - A worktree with `.agents`, `.agent`, `_agents` or `_agent` at its top, on the disk or in its last commit and in any
     letter case, is refused without starting agy there. A push that changes such a folder anywhere always asks the owner,
-    also under a standing approval (B-493-T16).
+    also under a standing approval (B-493-T16). A submodule with such a name counts too: NERV's Git settings and a job's
+    own `.gitmodules` can leave submodules out of a diff, so each diff that decides on a push or shows it to the owner
+    names them all. What a submodule with another name holds is not looked at, nor a folder that a branch added and took
+    away again.
+  - Known limit: an agy that is replaced after the check and put back before the job's end is not seen. The deny list
+    keeps the job itself from doing that.
   - `agy usage --json` must show that agy is signed in. It runs under a macOS profile in which agy can open no browser. A
     signed-out agy ends the job with a setup error, before any call that could ask for a sign-in (B-493-T15).
   1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
