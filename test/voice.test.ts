@@ -90,6 +90,11 @@ describe('bilingual Italian/English voice command corpus and intent parsing (F-0
   });
 });
 
+interface VoiceAnswer {
+  draft?: { confirmationRequired: boolean };
+  result?: { reply: string };
+}
+
 describe('F-083-T08, B-605: hands-free cooking by voice', () => {
   // Each has a cooking word in it ("ready", "back", "avanti", "timer", "repeat", "cook", "pronto") and asks for something else.
   const NOT_COOKING = [
@@ -145,7 +150,7 @@ describe('F-083-T08, B-605: hands-free cooking by voice', () => {
           headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
-        return { status: answer.status, body: (await answer.json()) as Record<string, any> };
+        return { status: answer.status, body: (await answer.json()) as VoiceAnswer };
       };
       const conversation = 'dashboard:kitchen';
       const say = (transcript: string, language: string, more: object = {}) =>
@@ -154,7 +159,7 @@ describe('F-083-T08, B-605: hands-free cooking by voice', () => {
         for (const [words, language] of NOT_COOKING) {
           assert.equal((await say(words, language)).status, 400, `${when}: ${words}`);
           const draft = await post('draft', { transcript: words, language, conversation });
-          assert.equal(draft.body['draft'].confirmationRequired, true, `${when}: ${words}`);
+          assert.equal(draft.body.draft?.confirmationRequired, true, `${when}: ${words}`);
         }
       };
 
@@ -169,12 +174,12 @@ describe('F-083-T08, B-605: hands-free cooking by voice', () => {
       assert.equal((await say('ready', 'en')).status, 400, 'no timer waits for it');
       assert.equal((await say('next', 'en', { conversation: 'dashboard:other' })).status, 400, 'another conversation');
       const draft = await post('draft', { transcript: 'First step.', language: 'en', conversation });
-      assert.equal(draft.body['draft'].confirmationRequired, false);
-      assert.equal((await say('First step.', 'en')).body['result'].reply, 'Step 1/3: Whisk the flour.');
-      assert.match((await say('next step', 'en')).body['result'].reply, /^Step 2\/3: Rest 10 minutes/);
-      assert.equal((await say('ready', 'en')).body['result'].reply, 'Timer set: 10 minutes.');
-      assert.equal((await say('stop the timer', 'en')).body['result'].reply, 'Timer stopped.');
-      assert.equal((await say('stop cooking', 'en')).body['result'].reply, 'Finished Oat Cake.');
+      assert.equal(draft.body.draft?.confirmationRequired, false);
+      assert.equal((await say('First step.', 'en')).body.result?.reply ?? '', 'Step 1/3: Whisk the flour.');
+      assert.match((await say('next step', 'en')).body.result?.reply ?? '', /^Step 2\/3: Rest 10 minutes/);
+      assert.equal((await say('ready', 'en')).body.result?.reply ?? '', 'Timer set: 10 minutes.');
+      assert.equal((await say('stop the timer', 'en')).body.result?.reply ?? '', 'Timer stopped.');
+      assert.equal((await say('stop cooking', 'en')).body.result?.reply ?? '', 'Finished Oat Cake.');
       assert.equal((await say('back', 'en')).status, 400, 'the session has ended');
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
