@@ -233,7 +233,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       waits: 'no day: waits on Q-01',
       held: 'no day: in Q-02',
-      over: 'over the number you set: finishes its job',
+      over: 'finishes its job, over the number you set',
       later: 'later',
     },
   ],
@@ -242,7 +242,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       waits: 'senza giorno: aspetta Q-01',
       held: 'senza giorno: in Q-02',
-      over: 'oltre il numero che hai scelto: finisce il suo job',
+      over: 'finisce il suo job, oltre il numero che hai scelto',
       later: 'più avanti',
     },
   ],
@@ -352,23 +352,23 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      stopped: 'Q-02 antigravity · over the number you set: stopped, holds 10 steps',
-      landing: 'Q-03 over the number you set: landing 1 PR',
-      paused: 'Q-04 over the number you set: paused, holds 2 steps',
-      closed: 'Q-05 over the number you set: landing 1 PR',
-      menu: ['Stack', 'Resume', 'Stop', 'Ask Misato'],
-      stoppedMenu: ['Stack', 'Resume', 'Ask Misato'],
+      stopped: 'Q-02 antigravity · stopped, holds 10 steps, over the number you set',
+      landing: 'Q-03 landing 1 PR, over the number you set',
+      paused: 'Q-04 paused, holds 2 steps, over the number you set',
+      closed: 'Q-05 landing 1 PR, over the number you set',
+      menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Ask Misato'],
+      stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Ask Misato'],
     },
   ],
   [
     'it',
     {
-      stopped: 'Q-02 antigravity · oltre il numero che hai scelto: fermata, tiene 10 passi',
-      landing: 'Q-03 oltre il numero che hai scelto: 1 PR sta atterrando',
-      paused: 'Q-04 oltre il numero che hai scelto: in pausa, tiene 2 passi',
-      closed: 'Q-05 oltre il numero che hai scelto: 1 PR sta atterrando',
-      menu: ['Impila', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
-      stoppedMenu: ['Impila', 'Riprendi', 'Chiedi a Misato'],
+      stopped: 'Q-02 antigravity · fermata, tiene 10 passi, oltre il numero che hai scelto',
+      landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
+      paused: 'Q-04 in pausa, tiene 2 passi, oltre il numero che hai scelto',
+      closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
+      menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Chiedi a Misato'],
+      stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Chiedi a Misato'],
     },
   ],
 ])) {
@@ -418,6 +418,12 @@ for (const [language, words] of /** @type {const} */ ([
           const said = /** @type {string[]} */ (await evaluate(heads));
           for (const [i, w] of [words.stopped, words.landing, words.paused, words.closed].entries())
             assert.ok(said[i + 1]?.startsWith(w.slice(0, 4)) && said[i + 1]?.includes(w.slice(5)), `${w}: ${said}`);
+          // Nothing starts there, so the bands of the stopped and the paused one name no next step and no time.
+          const bands = /** @type {Record<string, string>} */ (await evaluate(BANDS));
+          for (const band of ['q2-b1', 'q4-b1']) {
+            assert.ok(bands[band], Object.keys(bands).join());
+            assert.doesNotMatch(bands[band], /\d{2}:\d{2}/, `${band} starts nothing`);
+          }
           // The later queue is Q-06 on its head and in the plan's Run block.
           assert.equal(said.length, 6);
           assert.match(said[5] ?? '', /^Q-06/);

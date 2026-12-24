@@ -142,6 +142,28 @@ describe('B-612 a lower number of queues leaves nothing hidden that goes on', ()
     );
   });
 
+  for (const control of ['paused', 'stopped'] as const)
+    it(`a ${control} queue above the number has no known end and says that Resume alone starts nothing`, async () => {
+      const h = await secondQueueWorks();
+      h.end({ testPassed: true, testSummary: 'invented', tokens: 1, costUsd: 0 });
+      await h.settled();
+      h.store.queues().setControl(2, control);
+      const health = () => h.supervisor.health().find((q) => q.queue === 2)!;
+      await h.supervisor.tick();
+      assert.equal(health().noEnd, null, 'within the number Resume starts it');
+      assert.match(health().wait!, /: Resume (takes|starts) its/);
+      h.save(1);
+      await h.supervisor.tick();
+      assert.equal(health().state, control);
+      assert.equal(health().noEnd, 'drain', 'the River names no next step and no time');
+      assert.equal(health().wait, `${control}: starts again once the number of queues rises and you press Resume`);
+      // Resume alone starts nothing.
+      h.store.queues().setControl(2, null);
+      await h.supervisor.tick();
+      assert.equal(h.agents(), 1);
+      assert.equal(health().noEnd, 'drain');
+    });
+
   it('a stopped queue above the number keeps its lane while it holds open steps; its skipped ones are free', () => {
     const plan = riverPlan(nodes, {
       queues: 1,
