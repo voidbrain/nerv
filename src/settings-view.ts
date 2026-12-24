@@ -45,7 +45,7 @@ export function settingsModel(policyAnswer: unknown, schedule: unknown): Setting
   };
 }
 
-/** The two writes Apply sends, keeping the policy's channels and targets as they are. */
+/** The two writes for the whole form, keeping the policy's channels and targets as they are. */
 export function settingsWrites(draft: SettingsDraft, policyAnswer: unknown): { policy: Obj; schedule: Obj } {
   const current = obj(obj(policyAnswer)['policy']);
   return {
@@ -69,6 +69,49 @@ export function settingsWrites(draft: SettingsDraft, policyAnswer: unknown): { p
   };
 }
 
+/** What is saved, one value a setting: the brief's switch and time are one. */
+type Setting = keyof typeof DEFAULT_SCHEDULE | 'enabled' | 'brief' | 'timeZone' | 'channelFreshSeconds';
+const values = (draft: SettingsDraft): Record<Setting, unknown> => {
+  const { policy, schedule } = settingsWrites(draft, null);
+  return { enabled: draft.enabled, ...(policy['schedule'] as Obj), ...schedule } as Record<Setting, unknown>;
+};
+
+/**
+ * F-130-T38: the owner's changes to what the form had `read`, put on what is saved `now`. `clash`: what the owner
+ * changed and somebody else changed meanwhile to another value.
+ */
+export function settingsRebase(
+  draft: SettingsDraft,
+  read: SettingsDraft,
+  now: SettingsDraft,
+): { draft: SettingsDraft; clash: Setting[] } {
+  const [mine, was, saved] = [values(draft), values(read), values(now)];
+  const changed = (Object.keys(saved) as Setting[]).filter((k) => mine[k] !== was[k]);
+  const next: Obj = { ...now };
+  for (const key of changed)
+    for (const field of key === 'brief' ? (['briefEnabled', 'briefAt'] as const) : [key]) next[field] = draft[field];
+  return {
+    draft: next as unknown as SettingsDraft,
+    clash: changed.filter((k) => saved[k] !== was[k] && saved[k] !== mine[k]),
+  };
+}
+
+/** F-130-T38: the writes for what differs from what is saved `now`; null where nothing does. */
+export function settingsToSend(
+  draft: SettingsDraft,
+  now: SettingsDraft,
+  policyAnswer: unknown,
+): { policy: Obj | null; schedule: Obj | null } {
+  const { policy, schedule } = settingsWrites(draft, policyAnswer);
+  const [mine, saved] = [values(draft), values(now)];
+  const changed = (Object.keys(saved) as Setting[]).filter((k) => mine[k] !== saved[k]);
+  const other = Object.fromEntries(changed.filter((k) => k in schedule).map((k) => [k, schedule[k]]));
+  return {
+    policy: changed.some((k) => !(k in schedule)) ? policy : null,
+    schedule: Object.keys(other).length ? other : null,
+  };
+}
+
 /** F-130-T38: the words of the two settings and the threshold a card must reach. */
 export const SETTINGS_WORDS = {
   en: {
@@ -78,6 +121,13 @@ export const SETTINGS_WORDS = {
     sync: (percent: number) => `Sync Ratio ${percent}%: below it an action waits for your yes`,
     badZone: (zone: string) => `Not saved: ${zone} is not a time zone name, such as Europe/Rome.`,
     badFresh: 'Not saved: Telegram freshness goes from 30 to 3600 seconds.',
+    unread: 'NERV did not say what is saved, so nothing can be changed here yet.',
+    notSent: 'Nothing was saved: NERV did not say what is saved now.',
+    clash: (names: string) =>
+      `Nothing was saved. Changed elsewhere meanwhile: ${names}. Press Apply again to save yours.`,
+    partly: (names: string) => `Saved: ${names}. The rest:`,
+    everyBase: 'schedule and brief for every base',
+    late: 'NERV did not answer, so it may be saved or not. Press Apply again: it looks first and sends only what is missing.',
   },
   it: {
     zone: 'Nome del fuso orario, come Europe/Rome',
@@ -86,6 +136,13 @@ export const SETTINGS_WORDS = {
     sync: (percent: number) => `Sync Ratio ${percent}%: sotto, un’azione aspetta il tuo sì`,
     badZone: (zone: string) => `Non salvato: ${zone} non è il nome di un fuso orario, come Europe/Rome.`,
     badFresh: 'Non salvato: la freschezza di Telegram va da 30 a 3600 secondi.',
+    unread: 'NERV non ha detto che cosa è salvato, quindi qui non si può ancora cambiare nulla.',
+    notSent: 'Non è stato salvato nulla: NERV non ha detto che cosa è salvato ora.',
+    clash: (names: string) =>
+      `Non è stato salvato nulla. Cambiato altrove nel frattempo: ${names}. Premi di nuovo Applica per salvare il tuo valore.`,
+    partly: (names: string) => `Salvato: ${names}. Il resto:`,
+    everyBase: 'orario e riepilogo per tutte le basi',
+    late: 'NERV non ha risposto, quindi può essere salvato o no. Premi di nuovo Applica: prima guarda, poi invia solo quello che manca.',
   },
 } satisfies Record<DateLanguage, unknown>;
 

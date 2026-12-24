@@ -19,7 +19,7 @@ const WORDS = {
     unsafe:
       'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
     plain: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
-    none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop and Downloads.",
+    none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents.",
     folder: 'Only the path of a file is pasted here, not of a folder.',
     unread:
       'NERV could not read ~/Desktop. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
@@ -36,7 +36,7 @@ const WORDS = {
       'Un percorso contiene un carattere invisibile o che nel terminale potrebbe agire come un tasto (alcune emoji ne nascondono uno), quindi non è stato incollato.',
     plain:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
-    none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania e in Download.',
+    none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti.',
     folder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
     unread:
       'NERV non ha potuto leggere ~/Desktop. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',

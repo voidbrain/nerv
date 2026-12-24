@@ -119,8 +119,10 @@ export function appConfig(code: string | null): ApplicationConfig {
       { provide: LOGIN_CODE, useValue: code },
       {
         provide: Session,
-        useFactory: () =>
-          new Session({
+        useFactory: () => {
+          const keys = inject(HeldKey);
+          return new Session({
+            pressed: () => keys.pressing(),
             fetch: (input, init) => fetch(input, init),
             appStorage: () => browserStorage('localStorage'),
             tabStorage: () => browserStorage('sessionStorage'),
@@ -136,7 +138,8 @@ export function appConfig(code: string | null): ApplicationConfig {
                 };
                 document.addEventListener('visibilitychange', look);
               }),
-          }),
+          });
+        },
       },
       {
         provide: UpdateWatch,
