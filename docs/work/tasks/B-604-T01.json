@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-604-T01",
+  "parent": "B-604",
+  "title": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
+  "goal": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
+  "status": "planned",
+  "acceptance": [
+    "test/queue-old-batch.test.ts, test/queue-save-line.test.ts and test/queue-needs-save.browser.mjs pass; the owner reads the Save line in the River."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

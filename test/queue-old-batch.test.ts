@@ -429,3 +429,66 @@ describe('B-602-T02 a used-up queue gets more jobs from a Save, and only from on
     assert.deepEqual(h.status().causes, ['approval-limit']);
   });
 });
+
+// B-604: with a blocked step the queue asked to mark it done or skipped, so unfinished work could be marked done; and a
+// queue whose jobs are used up said that its end passed.
+describe('B-604 what a queue says while it starts nothing', () => {
+  const todo = { state: 'available', status: 'planned', remainingHours: 1 } as const;
+  /** T05 is the one open step to do, with `change`; T04 is finished elsewhere. */
+  const wait = async (change: Partial<WorkGraphNode>, language: 'en' | 'it' = 'en', others = {}) => {
+    const h = queue({ 5: { ...todo, ...change }, ...others }, { language: () => language });
+    h.save();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.equal(h.batch().steps[4]!.state, 'open');
+    return h.status();
+  };
+  const T05 = 'alpha:F-001-T05';
+
+  it('a step that waits on unfinished work names it, and nothing asks to mark it done', async () => {
+    const locked = { state: 'locked', agentReady: false, dependsOn: [id(6)] } as const;
+    const en = await wait(locked);
+    assert.ok(en.wait!.includes(`${T05} is blocked: it waits for ${id(6)}`), en.wait!);
+    assert.doesNotMatch(en.wait!, /done or skipped/);
+    assert.ok(en.causes.includes('prerequisite'));
+    const it = await wait(locked, 'it');
+    assert.ok(it.wait!.includes(`${T05} è bloccato: aspetta ${id(6)}`), it.wait!);
+    assert.doesNotMatch(it.wait!, /fatto o saltato/);
+  });
+
+  it('a blocked step names the owner step, the blocked record, or that no cause is known', async () => {
+    const blocked = { state: 'blocked', agentReady: false } as const;
+    const owner = await wait({ ...blocked, block: { kind: 'owner', id: 'alpha:F-009-T01' } });
+    assert.ok(owner.wait!.includes(`${T05} is blocked: it waits for the owner's step alpha:F-009-T01`), owner.wait!);
+    assert.ok(owner.causes.includes('owner'));
+    const record = await wait({ ...blocked, block: { kind: 'record-blocked', id: 'alpha:F-009' } }, 'it');
+    assert.ok(record.wait!.includes(`${T05} è bloccato: il record alpha:F-009 è segnato Bloccato`), record.wait!);
+    const unknown = await wait(blocked);
+    assert.ok(unknown.wait!.includes(`${T05} is blocked in the work graph, which names no cause`), unknown.wait!);
+    for (const s of [owner, record, unknown]) assert.doesNotMatch(s.wait!, /done or skipped|fatto o saltato|no longer/);
+  });
+
+  it('beside a blocked step, only the step with no open work is asked to be marked', async () => {
+    const s = await wait({ state: 'locked', agentReady: false, dependsOn: [id(6)] }, 'en', {
+      4: { status: 'planned', remainingHours: 0 },
+    });
+    assert.match(s.wait!, /no open work for alpha:F-001-T04\. Mark each done or skipped/);
+    assert.ok(s.wait!.includes(`${T05} is blocked: it waits for ${id(6)}`), s.wait!);
+  });
+
+  it('used-up jobs are named, with the Save that gives new ones', async () => {
+    for (const [language, words] of [
+      ['en', 'its jobs are used up: a Save in the River gives it new ones'],
+      ['it', 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi'],
+    ] as const) {
+      const h = queue({}, { language: () => language });
+      h.save();
+      await h.supervisor.tick();
+      h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+      h.queues.progress(5, id(6), { state: 'done', pr: 9 }, NOW, h.nodes);
+      await h.supervisor.tick();
+      assert.deepEqual(h.status().causes, ['approval-limit']);
+      assert.equal(h.status().wait, words);
+    }
+  });
+});
