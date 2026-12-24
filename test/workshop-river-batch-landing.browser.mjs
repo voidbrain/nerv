@@ -79,8 +79,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until, page } = b;
         await fixture.open(b);
-        // F-238-T04: the older past shows once the reader scrolls up to it.
-        await fixture.openPast(b);
         await evaluate(AXE_SOURCE);
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ').trim()`);
         for (const width of [1440, 390]) {

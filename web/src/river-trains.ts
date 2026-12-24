@@ -94,6 +94,17 @@ export function trainPanelLabels(t: Messages): Partial<TrainPanelLabels> {
     batches: t.rvTpBatches,
     newTab: t.rvNewTab,
     checksOf: t.rvChecksOf,
+    jobs: t.rvTpJobs,
+    jobStates: {
+      queued: t.rvJobQueued,
+      running: t.rvJobRunning,
+      passed: t.rvJobPassed,
+      failed: t.rvJobFailed,
+      rerun: t.rvJobRerun,
+      cancelled: t.rvJobCancelled,
+    },
+    reruns: t.rvReruns,
+    rerun: t.rvRerun,
     states: {
       passed: t.rvCheckPassed,
       running: t.rvCheckRunning,

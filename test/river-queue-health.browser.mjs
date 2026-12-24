@@ -431,7 +431,6 @@ for (const [language, words] of /** @type {const} */ ([
           assert.match(run, /Q-06/);
           assert.doesNotMatch(run, /Q-0[2-5]/);
           // The closed batch's own band stands on its lane.
-          await fixture.openPast(b);
           await until(`!!${river}.querySelector('bx-batch-band[data-batch-id="q5-p1"]')`, 10000);
 
           const items = `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;

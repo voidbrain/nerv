@@ -1258,6 +1258,7 @@ export class RiverView {
       // F-238-T08: a return line in words, on the card it leaves.
       fixedIn: t.rvReturnFixedIn,
       nobody: t.rvReturnNobody,
+      outside: t.rvReturnOutside,
     };
   });
   /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
@@ -1332,11 +1333,6 @@ export class RiverView {
   });
   /** A train names its project only when trains of more than one project are drawn; each PR cell always does. */
   private readonly several = computed(() => new Set(this.landing().map((x) => x.repo)).size > 1);
-  /** The past's count, today's trains only (🧱 Bricks:B-096-T01 folds the past to its last train and opens it). */
-  private readonly landedToday = computed(() => {
-    const n = this.landing().filter((x) => x.landed && isoDay(Date.parse(x.mergedAt!)) === this.today).length;
-    return this.t().rvPastToday.split('|')[n === 1 ? 0 : 1]!.replace('{n}', String(n));
-  });
   /** "~11:20" on a train's card, the day too when it is not today; none for a failed train, or one later than that. */
   private mergesAt(x: LandingTrainView): string | undefined {
     const at = x.checks === 'failed' ? null : expectedMerge(x, this.repoHours(x.repo));
@@ -1437,7 +1433,7 @@ export class RiverView {
           what: `#${r.pr}`,
           ...marked,
           from: { id: r.repo, label: this.t().rvLbName.replace('{project}', name) },
-          ...(r.to ? { to: end(r.to) } : {}),
+          ...(r.to ? { to: end(r.to) } : r.outside ? { outside: true } : {}),
           ...why('sent-back', `#${r.pr}`, r.reason),
         };
       const label = this.t().rvTrain.replace('{project}', '').replace('{n}', String(r.train)).trim();
@@ -1447,7 +1443,7 @@ export class RiverView {
         what: `#${r.pr}`,
         ...marked,
         from: { id: `${r.repo}#${r.train}`, label },
-        to: end(r.to),
+        ...(r.to ? { to: end(r.to) } : { outside: true }),
         ...why('failed', `#${r.pr}`, r.reason ?? failedWhy(failed, this.t())),
       };
     });
@@ -1846,8 +1842,11 @@ export class RiverView {
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.
     const waits = waitsNote(b.id, plan, (id) => labels.get(id)!, t, through);
-    const words = [...(state ? [state] : []), ...(waits ? [waits] : [])];
-    return words.length ? { note: words.join(' · ') } : {};
+    const say = (on: string | null) => [state, on].filter((x) => x).join(' · ');
+    const note = say(waits);
+    // F-238-T14: what the card counts, by name on hover and in the popover.
+    const noteFull = say(waitsNote(b.id, plan, (id) => labels.get(id)!, t, through, true));
+    return note ? { note, ...(noteFull === note ? {} : { noteFull }) } : {};
   }
   protected readonly batches = computed(() => [
     ...this.pastBands(),
@@ -2684,9 +2683,8 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
-      pastCount: this.landedToday(),
-      pastOpen: t.rvPastOpen,
-      pastClose: t.rvPastClose,
+      // B-535: over the whole past, how many trains landed (🧱 Bricks:B-096-T02 fills `{count}` in).
+      pastCount: t.rvPastLanded.split('|')[this.landing().filter((x) => x.landed).length === 1 ? 0 : 1]!,
       // F-238-T08: the return lines in words, on the batches they join.
       fixing: t.rvReturnFixing,
       carriedFrom: t.rvReturnFrom,

@@ -111,7 +111,12 @@ import {
   type CodingJobEnd,
   type CodingPrProposal,
   type PackageCard,
+  MIN_LEFT_USD,
+  NotResumedError,
 } from './coding-job-runner.ts';
+import { freeGB } from './disk-guard.ts';
+import { nearLimit } from './queue-health.ts';
+import { DISK_MIN_FREE_GB } from './queue-supervisor.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
@@ -162,7 +167,7 @@ import { MILESTONE_SCHEMA } from './milestones.ts';
 import { CHRONICLE_EVA_SCHEMA, localDay } from './chronicle.ts';
 import { TERMINAL_LAYOUT_SCHEMA } from './terminal-layout.ts';
 import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
-import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
+import { openSessionLimits, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
 import type { PushSubscriptionRecord } from './push.ts';
 import { addDaysToDayKey, localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
@@ -361,7 +366,18 @@ export class Store {
   }
   codingPrOpener?: CodingJobPrOpener;
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
-  codingAgentRunner?: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
+  codingAgentRunner?: (
+    agent: CodingJobAgent,
+    model?: string,
+    options?: { resume?: string; maxBudgetUsd?: number },
+  ) => CodingJobAgentRunner;
+  /** B-614: why no job goes on by itself just now, as for a queue; undefined when one may. Tests put their own here. */
+  holdResume = (): string | undefined =>
+    this.home && freeGB(this.home) < DISK_MIN_FREE_GB
+      ? 'low disk'
+      : nearLimit('claude', allowanceReadings(this.home), Date.now())
+        ? '90% of a window used'
+        : undefined;
   private codingJobsValue?: CodingJobs;
   /** F-216-T08: one row a coding job's run, with what it came to. */
   private codingHistory!: CodingJobHistory;
@@ -374,10 +390,15 @@ export class Store {
       allowlist: () => readConfig(home).codingRepos ?? [],
       // F-166-T27: the reader's own store path; the harness tool does the writing.
       ...(recordsWorkUsage() ? { usageStore: () => workUsageStore() } : {}),
-      runnerFor: (agent, model, { queue, step, laneId } = {}) => {
+      runnerFor: (agent, model, { queue, step, laneId, resume, spentUsd = 0 } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
-        const own = this.codingAgentRunner?.(agent, model);
+        // B-614: a job that goes on after its usage limit has what its runs left of its limit.
+        const maxBudgetUsd = claudeJobLimitUsd(readConfig(home).apiCredit) - spentUsd;
+        if ((resume || spentUsd) && maxBudgetUsd < MIN_LEFT_USD)
+          throw new NotResumedError('its spending limit is used up');
+        const goesOn = resume ? { resume } : {};
+        const own = this.codingAgentRunner?.(agent, model, { ...goesOn, maxBudgetUsd });
         if (own) return own;
         // F-185-T20, B-437-T01: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
         const queueMcp =
@@ -414,7 +435,8 @@ export class Store {
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
-              maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
+              maxBudgetUsd,
+              ...goesOn,
               ...(model ? { model } : {}),
               ...(queueMcp ? { queueMcp } : {}),
             });
@@ -422,6 +444,8 @@ export class Store {
       onEnded: (end) => this.laneJobEnded(end),
       notify: (message, actor, notice, level) => this.addCodingJobNotice(message, actor, notice, level),
       sessionLimits: this.sessionLimits,
+      jobLimitUsd: () => claudeJobLimitUsd(readConfig(home).apiCredit),
+      holdResume: () => this.holdResume(),
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
         const config = readConfig(home);
@@ -434,6 +458,7 @@ export class Store {
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
+      onTakenOver: (jobId) => this.queues().grants.leaveLimited(jobId),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
       requestPackageApproval: (card) => this.proposePackageCard(card),
     });
@@ -1124,7 +1149,7 @@ export class Store {
     );
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(TERMINAL_LAYOUT_SCHEMA);
-    this.db.exec(SESSION_LIMIT_SCHEMA);
+    openSessionLimits(this.db);
     this.db.exec(LISTS_SCHEMA);
     // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.
     upgradeOrchestrationSchema(this.db);
@@ -2288,6 +2313,11 @@ export class Store {
         queues: this.queues(),
         count: this.queueCount(),
         start: (input, sortieId) => jobs.start(input, sortieId),
+        limited: {
+          told: (jobId) => this.sessionLimits.told(jobId),
+          resume: (jobId, prompt) => jobs.resumeLimited(jobId, Date.now(), prompt),
+          drop: (jobId) => this.sessionLimits.dropJob(jobId, 'its queue started the step in a new session'),
+        },
       },
       params,
     );
@@ -2337,7 +2367,17 @@ export class Store {
     transaction(this.db, () => {
       new EvaJobs(this.db).recover(this.ledger, now);
       this.codingHistory.settle();
-      this.queues().grants.recover(now);
+      const { grants } = this.queues();
+      // B-614: a job that still waits for its usage limit never started: its queue had only just taken it back.
+      for (const { intent, job } of this.sessionLimits.list())
+        if (job?.byQueue && intent.status === 'pending')
+          grants.limitedAgain({
+            jobId: job.jobId,
+            reason: 'NERV stopped before it went on after its usage limit',
+            ended: now.toISOString(),
+            resetAt: new Date(intent.resetAt).toISOString(),
+          });
+      grants.recover(now);
     });
   }
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */

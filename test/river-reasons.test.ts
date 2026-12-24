@@ -130,6 +130,11 @@ describe('F-238-T11 the reasons at the River’s lines', () => {
     assert.equal(long(en), 'waits on Q-02·2; Q-05·1 + 4 others through Q-02·2');
     assert.equal(long(it_), 'aspetta Q-02·2; Q-05·1 + 4 altri tramite Q-02·2');
     assert.equal(long(en, false), 'waits on Q-02·2, Q-05·1, Q-02·1, Q-03·1, Q-06·1, Q-04·1');
+    // F-238-T14: the whole of it, for the hover and the popover.
+    assert.equal(
+      waitsNote('1.4', many, label, en, waitsThrough(many), true),
+      'waits on Q-02·2; Q-05·1, Q-02·1, Q-03·1, Q-06·1, Q-04·1 through Q-02·2',
+    );
     // What is counted at the end goes another way: a semicolon keeps it apart from "through".
     const apart = [
       ...['2.1', '3.1', '4.1'].map((id) => batch(id)),

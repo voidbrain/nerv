@@ -5,7 +5,7 @@
 import type { CodingRun } from './coding-job-history.ts';
 import { offersJobActions, type CodingJobRetry } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
-import { paidBy, span, tokenCount } from './job-panel.ts';
+import { paidBy, span, tokenCount, usedWords } from './job-panel.ts';
 
 const WORDS = {
   en: {
@@ -164,7 +164,7 @@ export function jobFacts(
     detail: to ? `${from.whole} ${w.to} ${to.short === from.short ? to.time : to.whole}` : `${w.from} ${from.whole}`,
   };
 
-  const tokens = run.spend?.tokens ? tokenCount(run.spend.tokens, language) : '';
+  const tokens = run.spend?.tokens ? usedWords(run, tokenCount(run.spend.tokens, language), language) : '';
   const cost: JobFact = { label: w.cost, value: missing, detail: '' };
   const paid = paidBy(run);
   if (paid === 'credit') {
