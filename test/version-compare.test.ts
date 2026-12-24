@@ -365,7 +365,7 @@ describe('F-174-T32 a worktree with changes not committed yet', () => {
     }
   });
 
-  it('counts changed, new, deleted and staged files, leaves ignored ones out and writes nothing', async () => {
+  it('counts changed, new, deleted and staged files, leaves ignored ones out and writes nothing', async (t) => {
     const p = project();
     writeFileSync(join(p.lane, '.gitignore'), 'private.txt\n');
     save(p.lane, 'ignore');
@@ -376,7 +376,16 @@ describe('F-174-T32 a worktree with changes not committed yet', () => {
     git(p.lane, 'add', 'staged.txt');
     rmSync(join(p.lane, 'gone.txt'));
     const before = snapshot(p.root);
-    const temp = readdirSync(tmpdir()).filter((f) => f.startsWith('nerv-compare-objects-'));
+    // A temporary folder of its own: other tests and services use the machine's at the same time.
+    const temp = mkdtempSync(join(tmpdir(), 'nerv-compare-'));
+    dirs.push(temp);
+    const kept = Object.fromEntries(['TMPDIR', 'TMP', 'TEMP'].map((name) => [name, process.env[name]]));
+    t.after(() => {
+      for (const [name, value] of Object.entries(kept))
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+    });
+    Object.assign(process.env, { TMPDIR: temp, TMP: temp, TEMP: temp });
 
     const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
     assert.deepEqual(states(r.files), [
@@ -398,10 +407,8 @@ describe('F-174-T32 a worktree with changes not committed yet', () => {
     assert.deepEqual([file.before, file.after], [{ missing: 'absent' }, { text: 'x\ny\n', hidden: false }]);
 
     assert.equal(snapshot(p.root), before, 'no index, object or file changed');
-    assert.deepEqual(
-      readdirSync(tmpdir()).filter((f) => f.startsWith('nerv-compare-objects-') && !temp.includes(f)),
-      [],
-    );
+    assert.equal(tmpdir(), temp);
+    assert.deepEqual(readdirSync(temp), []);
   });
 
   it('reads the primary checkout, and one worktree against another', async () => {
@@ -756,6 +763,66 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
       );
       assert.ok(!r.files.some((f) => f.path.endsWith('link')), version);
     }
+  });
+
+  /** The worktree's index with its bytes changed by `change`, ended as git ends it. */
+  const forge = (p: ReturnType<typeof project>, change: (body: Buffer) => Buffer) => {
+    const file = join(p.repo, '.git', 'worktrees', 'lane', 'index');
+    const body = change(readFileSync(file).subarray(0, -20));
+    writeFileSync(file, Buffer.concat([body, createHash('sha1').update(body).digest()]));
+  };
+
+  it('lists a change that a made-up index says is none', async () => {
+    for (const how of ['whole', 'split', 'time 0']) {
+      const p = project();
+      const old = Buffer.from(git(p.lane, 'rev-parse', 'HEAD:index.ts'), 'hex');
+      const file = join(p.lane, 'index.ts');
+      writeFileSync(file, 'mine\n');
+      writeFileSync(join(p.lane, 'zz-new.txt'), 'new\n');
+      // Long before the index is written, so git trusts the time.
+      const time = how === 'time 0' ? 0 : 1_600_000_000;
+      utimesSync(file, time, time);
+      git(p.lane, 'add', 'index.ts');
+      forge(p, (body) => {
+        const name = body.indexOf('index.ts\0');
+        old.copy(body, name - 2 - old.length);
+        return body;
+      });
+      if (how === 'split') git(p.lane, 'update-index', '--split-index');
+      assert.equal(git(p.lane, 'diff-files', '--name-only'), '', 'git itself sees no change');
+      const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+      assert.deepEqual(states(r.files), ['modified index.ts', 'added zz-new.txt'], how);
+    }
+  });
+
+  it('refuses an index with entries that have no name', async () => {
+    const p = project();
+    git(p.lane, 'update-index', '--split-index');
+    writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
+    git(p.lane, 'add', 'index.ts');
+    forge(p, (body) => {
+      const at = body.lastIndexOf('link');
+      const end = at + 8 + body.readUInt32BE(at + 4);
+      return Buffer.concat([body.subarray(0, at), body.subarray(end)]);
+    });
+    await assert.rejects(compareVersions(p.allowed, ask('branch:work', 'worktree:lane')), status(409));
+  });
+
+  it('keeps a staged file that is ignored, and one that was only meant to be added', async () => {
+    const p = project();
+    writeFileSync(join(p.repo, '.git', 'info', 'exclude'), 'kept.log\n');
+    writeFileSync(join(p.lane, 'kept.log'), 'staged\n');
+    git(p.lane, 'add', '--force', 'kept.log');
+    writeFileSync(join(p.lane, 'meant.txt'), 'meant\n');
+    git(p.lane, 'add', '--intent-to-add', 'meant.txt');
+    const r = await compareVersions(p.allowed, ask('branch:work', 'worktree:lane'));
+    assert.deepEqual(
+      r.files.map((f) => [f.path, f.state, f.untracked, f.added]),
+      [
+        ['kept.log', 'added', undefined, 1],
+        ['meant.txt', 'added', undefined, 1],
+      ],
+    );
   });
 
   it('goes on answering while it reads an index that a job made up', async () => {
