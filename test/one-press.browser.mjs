@@ -81,6 +81,16 @@ test('B-607: a held Enter and two quick clicks act once on the Dashboard', { tim
         'NERV did not answer the first time, so your change was sent again. Check the result: it may have counted twice.',
       );
       assert.equal(await sent('device/codes'), 4);
+      // A button outside the page is pressed by nobody: its change stands for one the page sends by itself.
+      const reload = `document.querySelector('[data-testid="st-reload"]')`;
+      await evaluate(
+        `{ const b = ${reload}, next = b.nextSibling, home = b.parentNode; b.remove(); b.click(); home.insertBefore(b, next); }`,
+      );
+      await until(`!${reload}.disabled`, 5000);
+      assert.deepEqual([await sent('models/reload'), (await evaluate(said)) !== ''], [1, true]);
+      await evaluate(`${reload}.click()`);
+      await until(`${said} === ''`, 5000);
+      assert.equal(await sent('models/reload'), 2);
 
       // Writing and sliding keep the repeat.
       await evaluate(`{ const box = document.createElement('div');

@@ -167,3 +167,43 @@ test('B-607-T02: a change without an answer holds the same press for 30 s; then 
   session.leavePage();
   assert.equal(session.resent(), false, 'another page does not say it');
 });
+
+test("B-607-T02: the line that a change was sent again stays through the page's own changes; a press or its answer takes it away", async (t) => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+  let pressed = true;
+  const answers: (() => void)[] = [];
+  const session = new Session(
+    deps(memoryStorage(), {
+      pressed: () => pressed,
+      fetch: () => new Promise((done) => answers.push(() => done(new Response('{}')))),
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const change = (path: string) => void session.request(path, { method: 'POST', body: '{}' });
+  const again = () => {
+    change('coding/stop');
+    t.mock.timers.tick(30_000);
+    change('coding/stop');
+    assert.equal(session.resent(), true);
+  };
+  const settle = () => new Promise((done) => setImmediate(done));
+
+  again();
+  pressed = false;
+  change('coding/jobs/a/explain');
+  assert.equal(session.resent(), true, 'a change nobody pressed leaves it');
+  pressed = true;
+  change('memory');
+  assert.equal(session.resent(), false, 'the next press takes it away');
+
+  again();
+  answers.at(-2)!();
+  await settle();
+  t.mock.timers.tick(10_000);
+  assert.equal(session.resent(), true, 'the late answer of the first one leaves it');
+  answers.at(-1)!();
+  await settle();
+  assert.equal(session.resent(), true, 'its own answer leaves time to read it');
+  t.mock.timers.tick(10_000);
+  assert.equal(session.resent(), false);
+});
