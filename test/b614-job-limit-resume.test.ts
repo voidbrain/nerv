@@ -37,8 +37,8 @@ const git = (dir: string, ...args: string[]) =>
  * The stand-in: it writes down how it was started; its first run commits one file, leaves another uncommitted and stops
  * at the limit; a run with --resume commits what is left and finishes. Files beside it change that: `again`, the resumed
  * run is limited too; `package`, it asks for a package; `nocost`, the run of that number reports no cost; `third`, the
- * run after a package is limited; `slow`, the run of that number works on until it is stopped. A third run otherwise
- * finishes.
+ * run after a package is limited; `slow`, the run of that number works on until it is stopped; `early`, the first run
+ * finishes and the next one is limited. A third run otherwise finishes.
  */
 const STAND_IN = `#!${process.execPath}
 const { appendFileSync, readFileSync, writeFileSync, existsSync } = require('node:fs');
@@ -65,10 +65,10 @@ if (nth > 2) {
 if (!resumed) {
   writeFileSync('done.txt', 'done\\n');
   git('add', 'done.txt');
-  git('commit', '-qm', 'first half');
+  git('commit', '--allow-empty', '-qm', 'first half');
   writeFileSync('half.txt', 'half\\n');
 }
-if (!resumed || existsSync(root + '/again')) limit('${SESSION}');
+if ((!resumed && !(existsSync(root + '/early') && nth === 1)) || existsSync(root + '/again')) limit('${SESSION}');
 git('add', '.');
 git('commit', '-qm', 'second half');
 const wants = '\\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"dates"}';
@@ -578,6 +578,32 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
         assert.equal(error, undefined);
         assert.equal(s.calls().length, running ? 3 : 2);
         assert.ok(!jobs.list().some((r) => r.state === 'running'));
+      }
+    });
+
+    it('also a first run that started again after a package: while it works, and while it waits for its limit', async () => {
+      for (const waits of [false, true]) {
+        const s = setup();
+        const store = s.open();
+        const jobs = store.codingJobs!;
+        s.wantsPackage(store);
+        writeFileSync(join(s.root, 'early'), '');
+        if (!waits) writeFileSync(join(s.root, 'slow'), '2');
+        const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+        const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'invented task' }, sortie);
+        const approve = stopCard(store, jobId, jobId);
+        await jobs.settled(jobId);
+        if (waits) {
+          await laterRuns(store, jobId);
+          assert.match(inbox(store)[0]!, /resumes once after its limit resets/);
+        } else await until(() => s.calls().length === 2);
+        assert.equal(approve(), undefined);
+        const [again] = await laterRuns(store, jobId);
+        assert.match(again!, /-p[0-9a-f]{4}$/);
+        if (!waits) assert.equal(jobs.list().find((r) => r.jobId === again)!.state, 'cancelled');
+        await s.tick(store, s.resetAt + 1000);
+        await laterRuns(store, jobId);
+        assert.equal(s.calls().length, 2);
       }
     });
 
