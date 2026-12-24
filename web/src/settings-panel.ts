@@ -17,7 +17,6 @@ import {
 import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 
@@ -40,7 +39,8 @@ const CHECK = { key: 'checkHour', label: 'stCheckAt' } as const;
 const APPLY = { key: 'applyHour', label: 'stApplyAt' } as const;
 const QUIET_FROM = { key: 'quietFrom', label: 'stQuietFrom' } as const;
 const QUIET_UNTIL = { key: 'quietUntil', label: 'stQuietUntil' } as const;
-const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
+/** A row each. */
+const HOURS = [[CHECK], [APPLY], [QUIET_FROM, QUIET_UNTIL]];
 /** How long the form waits for an answer. */
 const ANSWER_MS = 20_000;
 
@@ -57,18 +57,17 @@ const ANSWER_MS = 20_000;
     <nerv-panel [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
         <form #form class="block" data-testid="st-form" (submit)="$event.preventDefault(); save(form)" (input)="edit(form)" (change)="edit(form)">
-          <h3>{{ t().stUpdates }}</h3>
           <div class="grid">
-            <span>{{ t().stUpdates }}</span>
-            <label><input type="checkbox" data-field="enabled" [checked]="draft().enabled" [disabled]="off()" /> {{ t().stAutomatic }}</label>
+            <span id="st-updates">{{ t().stUpdates }}</span>
+            <label><input type="checkbox" data-field="enabled" aria-labelledby="st-updates st-automatic" [checked]="draft().enabled" [disabled]="off()" /> <span id="st-automatic">{{ t().stAutomatic }}</span></label>
             <span></span>
             <select data-field="mode" [attr.aria-label]="t().stMode" [disabled]="off()">
               <option value="apply" [selected]="draft().mode === 'apply'">{{ t().stApply }}</option>
               <option value="notify" [selected]="draft().mode === 'notify'">{{ t().stNotify }}</option>
             </select>
-            @for (row of hours(); track row[0].key) {
-              <span>{{ row.length > 1 ? t().stQuiet : t()[row[0].label] }}</span>
-              <span class="hour">
+            @for (row of HOURS; track row[0].key) {
+              <span [class.pair]="row.length > 1">{{ row.length > 1 ? t().stQuiet : t()[row[0].label] }}</span>
+              <span class="hour" [class.pair]="row.length > 1">
                 @for (f of row; track f.key) {
                 <input
                   type="number"
@@ -83,8 +82,8 @@ const ANSWER_MS = 20_000;
                 }
               </span>
             }
-            <span>{{ t().stBrief }}</span>
-            <span class="hour">
+            <span class="pair">{{ t().stBrief }}</span>
+            <span class="hour pair">
               <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="off()" />
               <input
                 type="time"
@@ -263,6 +262,15 @@ const ANSWER_MS = 20_000;
       gap: 4px 8px;
       align-items: center;
     }
+    form {
+      container-type: inline-size;
+    }
+    /* No room for both quiet hours, or the brief's switch and time, beside their label: it stands above them. */
+    @container (max-width: 25em) {
+      .pair {
+        grid-column: 1 / -1;
+      }
+    }
     .hour {
       display: flex;
       gap: 4px;
@@ -278,6 +286,17 @@ const ANSWER_MS = 20_000;
       padding: 2px 6px;
       font: inherit;
       max-width: 100%;
+    }
+    /* The page's own fields stand under their labels and fill the row (styles.css). */
+    input,
+    label {
+      margin: 0;
+    }
+    /* Never narrower than its time, which some systems draw wider: in a narrow form its label stands above. */
+    input[type='time'] {
+      flex: 1 0 auto;
+      width: auto;
+      max-width: none;
     }
     input[type='number'] {
       width: 4em;
@@ -349,13 +368,9 @@ const ANSWER_MS = 20_000;
 })
 export class SettingsPanel {
   private readonly session = inject(Session);
-  private readonly theme = inject(ThemeService);
+  protected readonly HOURS = HOURS;
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
-  /** A row each; under Eva the two quiet hours share one, as on the old page. */
-  protected readonly hours = computed(() =>
-    this.theme.choice().theme === 'eva' ? [[CHECK], [APPLY], [QUIET_FROM, QUIET_UNTIL]] : HOURS.map((h) => [h]),
-  );
   protected readonly w = computed(() => SETTINGS_WORDS[this.language.lang()]);
   protected readonly SYNC_THRESHOLD = SYNC_THRESHOLD;
 
@@ -443,7 +458,7 @@ export class SettingsPanel {
     if (setting === 'channelFreshSeconds') return this.w().fresh;
     const other = { enabled: 'stAutomatic', mode: 'stMode', brief: 'stBrief', timeZone: 'stTimeZone' } as const;
     return this.t()[
-      setting in other ? other[setting as keyof typeof other] : HOURS.find((h) => h.key === setting)!.label
+      setting in other ? other[setting as keyof typeof other] : HOURS.flat().find((h) => h.key === setting)!.label
     ];
   }
 
