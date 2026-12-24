@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-586-T03",
+  "parent": "B-586",
+  "title": "With no file number left, a child process that cannot start costs one piece of work, never NERV",
+  "goal": "Each spawn in src/ has its error handler before it uses the child's streams",
+  "status": "ready",
+  "acceptance": [
+    "A test first, failing without the change, for each spawn that reads the child's streams before its error handler is set.",
+    "`nerv update --background` that cannot start prints its own message, not the raw error (src/update-cli.ts)."
+  ],
+  "dependsOn": [
+    "B-586-T02"
+  ],
+  "resources": [
+    "src/mcp.ts",
+    "src/update-cli.ts",
+    "src/node-lifecycle-execution.ts",
+    "src/update-availability.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { title: "Misato's apartment · needs you", approve: 'Approve once', remember: 'Remember these facts?' },
@@ -93,7 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await choose(evaluate, 1, theme);
               await choose(evaluate, 2, mode);
               assert.deepEqual(
-                await evaluate(axeRun('nerv-dashboard')),
+                await evaluate(axeRun('nerv-dashboard', SEPHIROT_TEXT)),
                 { violations: [], undecided: [] },
                 `axe ${theme} · ${mode}`,
               );
@@ -107,6 +107,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${tile('needs')}.querySelector('strong')?.textContent.trim() === '2'`, 15000);
           assert.equal((await store.approvals(20)).length, 2);
 
+          // B-599: right after a decision, and while the cards have just moved, no key counts.
+          await until(`!${panel}.querySelector('[aria-keyshortcuts=r]').disabled`, 10000);
+          await new Promise((done) => setTimeout(done, 1000));
           // r twice on the focused memory card removes both facts.
           await evaluate(`${panel}.querySelector('[data-card]').focus()`);
           await press(page, 'r');

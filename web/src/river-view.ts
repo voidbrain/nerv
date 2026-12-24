@@ -305,7 +305,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length || phoneStates()) {
+      @if (store.controlsRead() === false || failedControls().length || waitForSave() || store.queuesRefused() || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -320,6 +320,24 @@ function storedFlag(key: string): boolean {
                 <bx-button size="sm" variant="ghost" data-testid="rv-control-dismiss" (pressed)="store.dismissFailed(f.queue)">{{
                   t().rvDismiss
                 }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+          @if (waitForSave(); as wait) {
+            <bx-alert tone="warn" announce="polite" data-testid="rv-needs-save">
+              {{ wait.words }}
+              <span bx-alert-actions>
+                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(wait.queues)">{{
+                  t().rvModelSave
+                }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+          @if (store.queuesRefused(); as refused) {
+            <bx-alert tone="danger" announce="assertive" data-testid="rv-queues-refused">
+              {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
+              <span bx-alert-actions>
+                <bx-button size="sm" variant="ghost" (pressed)="store.queuesRefused.set(null)">{{ t().rvDismiss }}</bx-button>
               </span>
             </bx-alert>
           }
@@ -2165,9 +2183,27 @@ export class RiverView {
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
   }
+  /** F-268-T03: the queues that wait for one Save by the owner, in one line with its button; null when none does. */
+  protected readonly waitForSave = computed(() => {
+    const queues = [...this.health().values()].filter((h) => h.causes.includes('needs-save')).map((h) => h.queue);
+    if (!queues.length) return null;
+    const t = this.t();
+    const words = queues.length > 1 ? t.rvNeedsSaveMany : t.rvNeedsSave;
+    return { queues, words: words.replace('{queues}', queues.map((q) => this.queueName(q)).join(', ')) };
+  });
+  protected readonly saving = signal(false);
+  protected async saveQueues(queues: readonly number[]): Promise<void> {
+    this.saving.set(true);
+    await this.store.saveQueues(queues);
+    this.saving.set(false);
+    this.readHealthSoon();
+  }
   /** B-545: the pass that obeys a control goes on after the answer: the queue's health is read as it ends, too. */
   protected async control(queue: number, action: QueueControlAction): Promise<void> {
     await this.store.control(queue, action);
+    this.readHealthSoon();
+  }
+  private readHealthSoon(): void {
     this.readHealth();
     for (const ms of [3_000, 10_000]) this.healthReads.push(setTimeout(() => this.readHealth(), ms));
   }

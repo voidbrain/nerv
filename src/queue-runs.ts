@@ -67,18 +67,6 @@ export function validateQueueRunner(value: unknown): RunnerChoice {
   return { runner, model: v.model };
 }
 
-/**
- * F-185-T04: the runner a queue job takes for a step: the step's own runner (F-185-T03) when it is one of
- * {@link RUNNERS}, else the queue's + Queue run, else config `queueRunner`. The model is the queue's or the default's
- * when its runner is the same, else the runner's default.
- */
-export function stepRunner(step: string | null, run: QueueRun | null, fallback: RunnerChoice): RunnerChoice {
-  const base = run ? { runner: run.runner, model: run.model } : fallback;
-  if (!RUNNERS.includes(step as Runner) || step === base.runner) return base;
-  const runner = step as Runner;
-  return { runner, model: fallback.runner === runner ? fallback.model : 'default' };
-}
-
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
 export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps' | 'cap';
 
