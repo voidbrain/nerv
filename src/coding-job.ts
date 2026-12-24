@@ -694,13 +694,14 @@ function readJobFile(path: string, max: number, singleLink = false): { data: Buf
 }
 
 /**
- * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; no longer
- * than a file name can be.
+ * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; at most
+ * 255 bytes with `refs/heads/`, so 244 for the name. One that was no UTF-8 text is refused: read as text it could be
+ * another branch's.
  */
 const isBranchRef = (ref: string) =>
   Buffer.byteLength(ref) <= 255 &&
   /^refs\/heads\/[^\u0000-\u0020\u007f~^:?*[\\]+$/.test(ref) &&
-  !/\.\.|@\{|\.$/.test(ref) &&
+  !/\.\.|@\{|\.$|\ufffd/.test(ref) &&
   !ref.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'));
 
 /** A name the job wrote, for a message: printable and short. */
@@ -828,7 +829,12 @@ export async function lendJobGitFolder(
     if (given) return;
     given = true;
     const id = (p: string) =>
-      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES, true).data.toString('utf8').trim() : '';
+      // Only what git cuts off, too: a no-break space at the end is part of a branch name (review of #2603).
+      lstatSync(p, { throwIfNoEntry: false })
+        ? readJobFile(p, MAX_HEAD_BYTES, true)
+            .data.toString('utf8')
+            .replace(/[ \t\r\n]+$/, '')
+        : '';
     const takeWork = () => {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
@@ -848,7 +854,9 @@ export async function lendJobGitFolder(
       const ref = named && isBranchRef(named) ? named : undefined;
       if (ref) {
         const loose = join(gitDir, ref);
-        head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
+        // As git reads it: a folder there, which a deleted branch can leave, is no branch.
+        const found = lstatSync(loose, { throwIfNoEntry: false });
+        head = found && !found.isDirectory() ? id(loose) : packedRef(gitDir, ref);
       }
       if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
         throw new Error(
@@ -1092,9 +1100,15 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
     await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   } catch (e) {
-    const { stderr, message } = e as Error & { stderr?: string };
+    const { stderr, message, killed, signal } = e as Error & { stderr?: string; killed?: boolean; signal?: string };
+    const said = stderr?.trim().split('\n')[0] ?? '';
+    const why = killed
+      ? `Git did not end in ${ADOPT_TIMEOUT_MS / 60_000} minutes`
+      : said || (signal ? `Git was ended by ${signal}` : message.split('\n')[0]);
+    const missing =
+      !killed && /missing|bad object|bad tree|unable to read|could not (parse|read)|needed a single/i.test(said);
     throw new Error(
-      `The job's commits were not taken: Git cannot read all they need (${(stderr || message).trim().split('\n')[0]}). An object can be missing when the job left it only in a pack.`,
+      `The job's commits were not taken: Git could not check that all they need is there (${why}).${missing ? ' An object can be missing when the job left it only in a pack.' : ''}`,
       { cause: e },
     );
   }

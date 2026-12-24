@@ -10,7 +10,8 @@
     "A leftover tmp_pack_* file or a multi-pack-index in the lent folder does not refuse commits whose objects are all loose; a commit whose objects are only in a pack is still refused with a message (failing test first; point 2).",
     "When the branch HEAD names cannot be read, such as fix#12, the message names the branch, shortened and with control characters removed, or its commits are taken (failing test first; point 3).",
     "2026-12-24, tests first (test/coding-job-lend.test.ts): a job with no commit, or with a loose commit, ends normally whatever pack or leftover is there. A commit that is itself only in a pack is refused as before. When only something it needs is in the pack, the check in the repository refuses it and says so. In both cases the branch stays and the files stay in the worktree.",
-    "2026-12-24: the commits of every branch name git allows are taken, up to 255 bytes, such as fix#12. One that cannot be read is named in the message, 100 characters at most, with control and invisible characters shown as a question mark."
+    "2026-12-24: the commits of every branch name git allows are taken, up to 244 bytes for the name (255 with refs/heads/), such as fix#12. One that cannot be read is named in the message, 100 characters at most, with control and invisible characters shown as a question mark.",
+    "2026-12-24, review of #2603, tests first: only the white space git cuts off is cut from HEAD, so a branch whose name ends in a no-break space is not taken for another one and its commit is not lost in silence; a name that is no UTF-8 text is refused; an empty folder with the branch's name does not hide the branch in packed-refs; a failed check of the commits names its real reason, and a pack only when an object is missing."
   ],
   "dependsOn": [
     "B-493-T11"
