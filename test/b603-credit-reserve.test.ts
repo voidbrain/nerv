@@ -261,7 +261,10 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       ['an unknown key in output_config', { output_config: { task_budget: { total: 1 } } }],
       ['an unknown key in messages', { messages: [{ role: 'user', content: 'a', invented: 1 }] }],
       ['an unknown block in messages.content', user({ type: 'container_upload', file_id: 'f' })],
-      ['an unknown block in tool_result.content', user({ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'invented_block' }] })],
+      [
+        'an unknown block in tool_result.content',
+        user({ type: 'tool_result', tool_use_id: 'a', content: [{ type: 'invented_block' }] }),
+      ],
       [
         'an unknown type in tool_addition.tool',
         { messages: [{ role: 'system', content: [{ type: 'tool_addition', tool: { type: 'tool_definition' } }] }] },
@@ -294,7 +297,10 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
       ['an unknown key in text.cache_control', block({ ...text, cache_control: { type: 'ephemeral', invented: 1 } })],
       ['an unknown key in thinking', block({ type: 'thinking', thinking: 'a', signature: 'b', invented: 1 })],
       ['an unknown key in image', block({ type: 'image', source: { type: 'url', url: 'a' }, transformations: {} })],
-      ['an unknown key in document.source', block({ type: 'document', source: { type: 'url', url: 'a', invented: 1 } })],
+      [
+        'an unknown key in document.source',
+        block({ type: 'document', source: { type: 'url', url: 'a', invented: 1 } }),
+      ],
       [
         'an unknown caller in tool_use',
         block({ type: 'tool_use', id: 'a', name: 'a', input: {}, caller: { type: 'code_execution_20260120' } }),
@@ -304,7 +310,10 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
         block({ type: 'tool_addition', tool: { type: 'tool_reference', name: 'a', invented: 1 } }),
       ],
       ['an unknown key in tools', { tools: [{ ...tool, allowed_callers: ['code_execution_20260120'] }] }],
-      ['an unknown key in tools.cache_control', { tools: [{ ...tool, cache_control: { type: 'ephemeral', invented: 1 } }] }],
+      [
+        'an unknown key in tools.cache_control',
+        { tools: [{ ...tool, cache_control: { type: 'ephemeral', invented: 1 } }] },
+      ],
       ['an unknown key in tool_choice', { tool_choice: { type: 'auto', invented: 1 } }],
       ['an unknown key in thinking', { thinking: { type: 'adaptive', invented: 1 } }],
       ['an unknown key in metadata', { metadata: { invented: 1 } }],
@@ -398,7 +407,10 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
     const places: [string, (v: string) => string][] = [
       ['max_tokens', (v) => `"max_tokens":${v}`],
       ['thinking.budget_tokens', (v) => `"max_tokens":100,"thinking":{"type":"enabled","budget_tokens":${v}}`],
-      ['tools.max_characters', (v) => `"max_tokens":100,"tools":[{"type":"text_editor_20250728","name":"a","max_characters":${v}}]`],
+      [
+        'tools.max_characters',
+        (v) => `"max_tokens":100,"tools":[{"type":"text_editor_20250728","name":"a","max_characters":${v}}]`,
+      ],
       ['clear_tool_uses_20250919.trigger.value', edit('trigger')],
       ['clear_tool_uses_20250919.keep.value', edit('keep')],
       ['clear_tool_uses_20250919.clear_at_least.value', edit('clear_at_least')],
@@ -845,7 +857,10 @@ describe('B-603: the day never spends more than its cap', () => {
       { jobUsd: 1, dayUsd: 5 },
       job(async (to) => void (await (await ask(to, { max_tokens: 100, new_in_2027: 1 })).text()), true),
     );
-    assert.match(out.testSummary, /Stopped: a request was not sent, because an unknown key at the top of the request cannot be priced.*Claude CLI/);
+    assert.match(
+      out.testSummary,
+      /Stopped: a request was not sent, because an unknown key at the top of the request cannot be priced.*Claude CLI/,
+    );
     assert.equal(out.reachedLimit, undefined);
     assert.equal(out.costUsd, 0);
   });
