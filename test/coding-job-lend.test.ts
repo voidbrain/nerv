@@ -35,8 +35,17 @@ const SECRET = 'invented secret of another repository\n';
 const FOREIGN = 'd'.repeat(40);
 const OBJECT = 'c'.repeat(38);
 
-/** A job with a lent Git folder that holds one object, and `other`, a folder of the same shape outside the job. */
-async function lend() {
+/**
+ * With this commit time the start commit is abf21518…, so Git keeps it in objects/ab, beside the invented object. Its
+ * number depends on the second it is made: about one in 256 lands there (CI, 2026-12-24T00:42:35Z).
+ */
+const START_IN_AB = '1798072955 +0000';
+
+/**
+ * A job with a lent Git folder that holds one object, and `other`, a folder of the same shape outside the job. `date`
+ * sets the time of the start commit.
+ */
+async function lend(date?: string) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-b493t05-')));
   dirs.push(root);
   const repo = join(root, 'sample');
@@ -44,7 +53,9 @@ async function lend() {
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   writeFileSync(join(repo, 'a.txt'), '1\n');
   git('add', '.');
-  git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a');
+  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a'], {
+    env: { ...process.env, ...(date ? { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } : {}) },
+  });
   const worktree = join(root, 'sample.worktrees', 'job-b493');
   git('worktree', 'add', '-q', '-b', 'coding/b493', worktree);
   await detachJobHeadAsync(worktree);
@@ -220,7 +231,8 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
 
   it('takes a commit whose branch is in packed-refs with loose objects', unixOnly, async () => {
     const t = await lend();
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    // Only the invented object: a real one, such as the start commit, can be in the same folder.
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     jobGit('checkout', '-q', '-b', 'work/feature');
     writeFileSync(join(t.worktree, 'a.txt'), '2\n');
@@ -628,7 +640,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
 
   it('allows more than one link on files outside a lent folder', unixOnly, async () => {
     const t = await lend();
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     writeFileSync(join(t.worktree, 'a.txt'), 'linked outside lent folder\n');
     jobGit('add', 'a.txt');
@@ -743,8 +755,9 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
   });
 
   it('hands in an ordinary job commit', unixOnly, async () => {
-    const t = await lend();
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    const t = await lend(START_IN_AB);
+    assert.match(t.start, /^ab/);
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     writeFileSync(join(t.worktree, 'a.txt'), 'ordinary change\n');
     writeFileSync(join(t.worktree, 'b.txt'), 'new file\n');

@@ -21,6 +21,11 @@ export class PasteMode {
     this.tail = text.slice(-TAIL);
   }
 
+  /** Whether the program reads a line of the owner's now, as a shell does at its prompt. */
+  get asked(): boolean {
+    return this.on;
+  }
+
   /** What to send for a paste: Enter as the keyboard sends it, and no escape that could end the marks early. */
   text(pasted: string): string {
     const lines = pasted.replaceAll(/\r?\n/g, '\r');

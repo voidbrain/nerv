@@ -369,7 +369,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 20
+      "minimumTests": 21
     },
     {
       "id": "browser-workshop-h",
@@ -407,7 +407,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 13
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-j",
@@ -470,6 +470,8 @@
       "files": [
         "test/workshop-river-landing-read.browser.mjs",
         "test/page-theme.browser.mjs",
+        "test/eva-old-look.browser.mjs",
+        "test/eva-columns.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/workshop-river-landing.browser.mjs"
       ],
@@ -479,7 +481,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "browser-workshop-m",

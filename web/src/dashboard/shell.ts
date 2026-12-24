@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Language } from '../language.ts';
@@ -49,6 +49,7 @@ import { LilithPanel } from '../lilith-panel.ts';
 import { BasesPanel } from '../bases-panel.ts';
 import { BaseSwitcher } from '../base-switcher.ts';
 import { CrtOverlay } from '../crt-overlay.ts';
+import { EvaColumns } from './eva-columns.ts';
 import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/header-chrome.ts';
 
 /**
@@ -73,6 +74,16 @@ const ACCENT_KEY = {
   ochre: 'accentOchre',
   mono: 'accentMono',
 } as const;
+
+/** Whether the window has room for the old page's three columns (its own width for them), kept current. */
+function wideScreen() {
+  const query = matchMedia('(min-width: 1201px)');
+  const wide = signal(query.matches);
+  const change = () => wide.set(query.matches);
+  query.addEventListener('change', change);
+  inject(DestroyRef).onDestroy(() => query.removeEventListener('change', change));
+  return wide.asReadonly();
+}
 
 /**
  * F-130-T01: the full dashboard's shell in the workspace, the second layout beside the simple page (Nodo, route `/`).
@@ -113,6 +124,7 @@ const ACCENT_KEY = {
     PilotsPanel,
     ToolsPanel,
     CrtOverlay,
+    EvaColumns,
     ModelsPanel,
     ModulesPanel,
     LilithPanel,
@@ -127,13 +139,36 @@ const ACCENT_KEY = {
     '[class.ws]': 'workshop',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
+    '[class.eva-old]': 'evaOld()',
+    '[attr.data-bx-theme]': "evaOld() ? 'eva' : null",
+    '[attr.data-bx-mode]': 'evaOld() ? theme.mode() : null',
+    '[attr.data-bx-accent]': 'evaOld() ? theme.choice().accent : null',
+    '[attr.data-crt]': "theme.crt() && theme.choice().theme === 'eva' ? theme.mode() : null",
   },
   template: `
+    @if (evaOld()) {
+      <!-- The old page's LIVE line, over its header: what the old header did not have stands here, so it keeps one line. -->
+      <div class="eva-live">
+        <p class="feed" role="status">{{ feedLabel() }}</p>
+        <ng-container [ngTemplateOutlet]="links" />
+        <nerv-language-control />
+      </div>
+    }
     <header class="dash-head">
-      <a class="dash-brand" routerLink="/"
-        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
-      >
-      <p class="feed" role="status">{{ feedLabel() }}</p>
+      @if (evaOld()) {
+        <a class="dash-brand" routerLink="/"
+          ><span><span lang="ja" aria-hidden="true">特務機関</span>NERV</span> <span>AGENCY</span></a
+        >
+        <p class="dash-title" lang="en">
+          <b>TACTICAL COMMAND <span lang="ja" aria-hidden="true">// 中央作戦司令部</span></b>
+          <small>SEELE SCROLLS ENFORCED // CENTRAL DOGMA LEDGER · LILITH MEMORY</small>
+        </p>
+      } @else {
+        <a class="dash-brand" routerLink="/"
+          >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+        >
+        <p class="feed" role="status">{{ feedLabel() }}</p>
+      }
       @if (workshop && session.token()) {
         <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
         <p class="feed ws-status">
@@ -161,31 +196,36 @@ const ACCENT_KEY = {
           </button>
         </p>
       }
-      @if (session.token()) {
-        <nerv-usage-rings />
-        <nerv-running-agents />
+      @if (!evaOld()) {
+        <ng-container [ngTemplateOutlet]="links" />
       }
-      @if (!workshop) {
-        <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
-        <nerv-base-switcher />
-      }
-      <nav [attr.aria-label]="t().dashViews">
-        @if (workshop || coding || gauntlet) {
-          <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+      <ng-template #links>
+        @if (session.token()) {
+          <nerv-usage-rings />
+          <nerv-running-agents />
         }
         @if (!workshop) {
-          <!-- Owner 2026-12-14: "Workshop link yes". -->
-          <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
+          <!-- The Workshop's header keeps one line (owner 2026-12-15); its Dashboard link leads here. -->
+          <nerv-base-switcher />
         }
-        @if (!coding) {
-          <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
-        }
-        @if (!gauntlet) {
-          <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
-        }
-        <a routerLink="/">{{ t().simpleView }}</a>
-        <a href="/dashboard/">{{ t().oldDashboard }}</a>
-      </nav>
+        <nav [attr.aria-label]="t().dashViews">
+          @if (workshop || coding || gauntlet) {
+            <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+          }
+          @if (!workshop) {
+            <!-- Owner 2026-12-14: "Workshop link yes". -->
+            <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
+          }
+          @if (!coding) {
+            <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
+          }
+          @if (!gauntlet) {
+            <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
+          }
+          <a routerLink="/">{{ t().simpleView }}</a>
+          <a href="/dashboard/">{{ t().oldDashboard }}</a>
+        </nav>
+      </ng-template>
       <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
            colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
       @if (workshop) {
@@ -198,7 +238,9 @@ const ACCENT_KEY = {
         </div>
       }
       <ng-template #display>
-        <nerv-language-control />
+        @if (!evaOld()) {
+          <nerv-language-control />
+        }
         <label
           >{{ t().themeLabel }}
           <select #themeSel [value]="theme.choice().theme" (change)="setTheme(themeSel.value)">
@@ -282,10 +324,12 @@ const ACCENT_KEY = {
           @if (codingList) {
             <nerv-jobs-list />
           } @else {
-            <nerv-coding-jobs-card />
-            @defer (on immediate) {
-              <nerv-terminals-panel />
-            }
+            <div class="coding">
+              @defer (on immediate) {
+                <nerv-terminals-panel />
+              }
+              <nerv-coding-jobs-card />
+            </div>
           }
         }
       } @else {
@@ -295,52 +339,67 @@ const ACCENT_KEY = {
         <section class="glance" [attr.aria-label]="t().glance">
           @for (tile of tiles(); track tile.key) {
             @if (tile.target) {
-              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
-                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+              <a class="glance-tile" routerLink="/full" [fragment]="tile.target" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key" (click)="reach(tile.target)">
+                <bx-stat [label]="tileLabel(tile.key)" [value]="tile.value" [detail]="tile.detail" />
               </a>
             } @else {
               <div class="glance-tile" [attr.data-tone]="tile.tone" [attr.data-tile]="tile.key">
-                <bx-stat [label]="t()[TILE_LABEL[tile.key]]" [value]="tile.value" [detail]="tile.detail" />
+                <bx-stat [label]="tileLabel(tile.key)" [value]="tile.value" [detail]="tile.detail" />
               </div>
             }
           }
         </section>
-        <div class="cols">
-          <nerv-sorties-panel [(selected)]="picked" />
-          <nerv-needs-panel />
-        </div>
-        <nerv-sortie-flow [sortie]="picked()" />
-        <nerv-sortie-detail [sortie]="picked()" />
-        <nerv-coming-up />
-        <!-- The card exists only while its module is on, so off also stops its polling. -->
-        @if (modules.shown('coordinator')) {
-          <nerv-agenda-card />
-          <nerv-live-index-card />
-        }
-        <nerv-running-agents lines />
-        <nerv-comms-panel [sortie]="picked()" />
-        <nerv-away-panel [(selected)]="picked" />
-        <nerv-health-panel />
-        <nerv-settings-panel />
-        <nerv-push-panel />
-        <nerv-models-panel />
-        <nerv-usage-panel />
-        <nerv-modules-panel />
-        <nerv-pilots-panel />
-        <nerv-tools-panel />
-        <nerv-skills-panel />
-        <nerv-lilith-panel />
-        <nerv-bases-panel />
-        <nerv-panel [heading]="t().movingHere" headingId="dash-moving">
-          <p class="meta">
-            {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
-          </p>
-          <ul class="moving">
-            @for (m of moving; track m) {
-              <li>{{ t()[m] }}</li>
+        <!-- Simple's order; under Eva the old page's three columns (eva-columns.ts). -->
+        <div [nervEvaColumns]="evaOld()">
+          <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
+            <div class="cols">
+              <nerv-sorties-panel [(selected)]="picked" />
+              <nerv-needs-panel />
+            </div>
+          </div>
+          <div class="col col-middle" [attr.role]="columns()" [attr.aria-label]="columns() && t().colWork" [attr.tabindex]="columns() && 0">
+            <nerv-sortie-flow [sortie]="picked()" />
+            <nerv-sortie-detail [sortie]="picked()" />
+            <div class="later">
+              <nerv-coming-up />
+              <!-- The card exists only while its module is on, so off also stops its polling. -->
+              @if (modules.shown('coordinator')) {
+                <nerv-agenda-card />
+              }
+            </div>
+            @if (modules.shown('coordinator')) {
+              <nerv-live-index-card />
             }
-          </ul>
-        </nerv-panel>
+            <nerv-running-agents lines />
+            <nerv-comms-panel [sortie]="picked()" />
+          </div>
+          <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
+            <nerv-away-panel [(selected)]="picked" />
+            <nerv-health-panel />
+            <nerv-settings-panel />
+            <nerv-push-panel />
+            <nerv-models-panel />
+            <nerv-usage-panel />
+            <nerv-modules-panel />
+            <nerv-pilots-panel />
+            <nerv-tools-panel />
+            <nerv-skills-panel />
+            <nerv-lilith-panel />
+            <div class="bases">
+              <nerv-bases-panel />
+            </div>
+            <nerv-panel class="moving-here" [heading]="t().movingHere" headingId="dash-moving">
+              <p class="meta">
+                {{ t().movingBefore }} <a href="/dashboard/">{{ t().oldDashboard }}</a>{{ t().movingAfter }}
+              </p>
+              <ul class="moving">
+                @for (m of moving; track m) {
+                  <li>{{ t()[m] }}</li>
+                }
+              </ul>
+            </nerv-panel>
+          </div>
+        </div>
       }
     </main>
     <!-- After the page: a side panel shares the chat's layer, and the later one is on top. -->
@@ -535,6 +594,26 @@ const ACCENT_KEY = {
       padding: 0;
       max-width: none;
     }
+    /* The terminals come first on a phone; where there is room they take the wide column at the right. */
+    .coding {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (min-width: 1100px) {
+      .coding:has(> nerv-terminals-panel[data-on]) {
+        grid-template-columns: minmax(0, 28fr) minmax(0, 72fr);
+      }
+      .coding > nerv-terminals-panel[data-on] {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .coding:has(> nerv-terminals-panel[data-on]) > nerv-coding-jobs-card {
+        grid-column: 1;
+        grid-row: 1;
+      }
+    }
     .glance {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -551,6 +630,12 @@ const ACCENT_KEY = {
     }
     .glance-tile[data-tone='attn'] bx-stat {
       --bx-stat-border: var(--warn);
+    }
+    .board,
+    .col,
+    .later,
+    .bases {
+      display: contents;
     }
     .cols {
       display: grid;
@@ -596,6 +681,13 @@ export class DashboardShell {
   protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-216-T09: /coding/jobs lists every coding job. */
   protected readonly codingList = this.route.snapshot.data['codingList'] === true;
+  /** B-405: under Eva the full dashboard looks as the old one did (eva-dashboard.css); the other pages keep their look. */
+  protected readonly evaOld = computed(
+    () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding,
+  );
+  /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
+  private readonly wide = wideScreen();
+  protected readonly columns = computed(() => (this.evaOld() && this.wide() ? 'region' : null));
   /** F-216-T10: /coding/jobs/<id> shows that job alone, and follows the address. */
   private readonly params = toSignal(this.route.paramMap, { requireSync: true });
   protected readonly codingJobs = computed(() => this.params().getAll('job'));
@@ -618,7 +710,10 @@ export class DashboardShell {
   protected readonly clock = computed(() => clockLine(this.now(), this.lang.lang(), this.timeZone));
   protected readonly build = computed(() => buildButton(this.feed.build(), this.lang.lang()));
   protected readonly copied = signal('');
-  protected readonly TILE_LABEL = TILE_LABEL;
+  /** Under Eva Health keeps the old page's name for it. */
+  protected tileLabel(key: GlanceTile['key']): string {
+    return this.t()[key === 'health' && this.evaOld() ? 'glStuck' : TILE_LABEL[key]];
+  }
   private readonly usage = inject(ModelUsage);
   /** F-130-T06: the sortie whose plan the detail shows. */
   protected readonly picked = signal<string | null>(null);
@@ -687,6 +782,15 @@ export class DashboardShell {
       const language = this.feed.language();
       if (language) untracked(() => this.lang.set(language));
     });
+    // A link to a panel (/full#needs) opened from elsewhere: once the panels stand in their columns.
+    const target = this.route.snapshot.fragment;
+    if (target && this.columns()) {
+      const first = afterRenderEffect(() => {
+        if (!this.session.token()) return;
+        this.reach(target);
+        first.destroy();
+      });
+    }
     // A hidden page reads nothing; it reads and reconnects when it is visible again.
     const visibility = () => (document.hidden ? this.feed.pause() : this.feed.resume());
     document.addEventListener('visibilitychange', visibility);
@@ -698,6 +802,11 @@ export class DashboardShell {
       this.feed.stop();
       this.feed.resume();
     });
+  }
+
+  /** The router scrolls the page to a link's panel, not the column it stands in. */
+  protected reach(id: string): void {
+    if (this.columns()) document.getElementById(id)?.scrollIntoView({ block: 'start' });
   }
 
   protected async copyBuild(commit: string): Promise<void> {
