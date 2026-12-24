@@ -37,7 +37,8 @@ const git = (dir: string, ...args: string[]) =>
  * The stand-in: it writes down how it was started; its first run commits one file, leaves another uncommitted and stops
  * at the limit; a run with --resume commits what is left and finishes. Files beside it change that: `again`, the resumed
  * run is limited too; `package`, it asks for a package; `nocost`, the run of that number reports no cost; `third`, the
- * run after a package is limited. A third run otherwise finishes.
+ * run after a package is limited; `slow`, the run of that number works on until it is stopped. A third run otherwise
+ * finishes.
  */
 const STAND_IN = `#!${process.execPath}
 const { appendFileSync, readFileSync, writeFileSync, existsSync } = require('node:fs');
@@ -50,6 +51,8 @@ const say = (o) => console.log(JSON.stringify({ type: 'result', session_id: '${S
 const resumed = args.includes('--resume');
 const nth = readFileSync(root + '/calls.jsonl', 'utf8').trim().split('\\n').length;
 const cost = (usd) => existsSync(root + '/nocost') && Number(readFileSync(root + '/nocost', 'utf8')) === nth ? {} : { total_cost_usd: usd };
+if (existsSync(root + '/slow') && Number(readFileSync(root + '/slow', 'utf8')) === nth)
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
 const limit = (session) => {
   say({ session_id: session, is_error: true, result: 'Claude AI usage limit reached|' + readFileSync(root + '/reset', 'utf8'), ...cost(1.25) });
   process.exit(1);
@@ -156,6 +159,20 @@ function setup() {
 /** The coding-job lines in the inbox, newest first. */
 const inbox = (store: Store) =>
   (store.inbox() as { message: string }[]).map((d) => d.message).filter((m) => /coding job/i.test(m));
+
+/** The owner's Stop of one run, as its page asks for it: a card, and what his yes then does. */
+const stopCard = (store: Store, jobId: string, runId: string) => {
+  const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+  const card = store.runAction(sortie, { tool: 'coding.stop_job', args: { jobId, runId }, stage: 'production' });
+  return () => store.decide(card.approvalId!, 'approve', 'owner').error;
+};
+
+const until = async (what: () => boolean) => {
+  for (let i = 0; !what(); i++) {
+    assert.ok(i < 400, 'it never came');
+    await new Promise((done) => setTimeout(done, 25));
+  }
+};
 
 /** The runs of a job after its first, once they have ended. */
 const laterRuns = async (store: Store, jobId: string) => {
@@ -452,6 +469,112 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     await s.tick(store, s.resetAt + 48 * 3_600_000);
     assert.equal(s.calls().length, 1);
     assert.deepEqual(s.notes, [], 'he stopped it himself');
+  });
+
+  describe('the owner’s Stop is for the job, also when it goes on around his yes', () => {
+    it('just before it: the run that went on ends, or never starts its agent', async () => {
+      for (const started of [false, true]) {
+        const s = setup();
+        const store = s.open();
+        const jobs = store.codingJobs!;
+        writeFileSync(join(s.root, 'slow'), '2');
+        const job = await s.limited(store);
+        const approve = stopCard(store, job.jobId, job.jobId);
+        await s.tick(store, s.resetAt + 1000);
+        if (started) await until(() => s.calls().length === 2);
+        assert.equal(approve(), undefined);
+        await laterRuns(store, job.jobId);
+        assert.equal(jobs.list().find((r) => r.jobId !== job.jobId)!.state, 'cancelled');
+        assert.equal(s.calls().length, started ? 2 : 1);
+        assert.equal(git(s.repo, 'log', '--format=%s', `main..${job.branch}`), 'first half');
+        await s.tick(store, s.resetAt + 61_000);
+        assert.equal(s.calls().length, started ? 2 : 1, 'nor later');
+      }
+    });
+
+    it('just after it: a job that still waits, or whose limited run is just ending, does not go on', async () => {
+      for (const ending of [false, true]) {
+        const s = setup();
+        const store = s.open();
+        const jobs = store.codingJobs!;
+        let job: string;
+        if (ending) {
+          const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+          job = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'invented task' }, sortie).jobId;
+          const approve = stopCard(store, job, job);
+          // The yes comes while NERV reads the work the limited run left, before it writes down that the job goes on.
+          const limits = store.sessionLimits;
+          const list = limits.list.bind(limits);
+          let error: unknown = 'no yes was given';
+          limits.list = () => {
+            limits.list = list;
+            setImmediate(() => (error = approve()));
+            return list();
+          };
+          await jobs.settled(job);
+          assert.equal(error, undefined);
+          assert.equal(jobs.list()[0]!.state, 'cancelled');
+          assert.ok(!inbox(store).some((m) => /resumes once/.test(m)), 'nothing is promised');
+        } else {
+          job = (await s.limited(store)).jobId;
+          assert.equal(stopCard(store, job, job)(), undefined);
+        }
+        await s.tick(store, s.resetAt + 1000);
+        assert.deepEqual(await laterRuns(store, job), []);
+        assert.equal(s.calls().length, 1);
+      }
+    });
+
+    it('also the run that starts again after a package, and keeps that one from starting', async () => {
+      for (const running of [true, false]) {
+        const s = setup();
+        const store = s.open();
+        const jobs = store.codingJobs!;
+        s.wantsPackage(store);
+        writeFileSync(join(s.root, 'slow'), '3');
+        const job = await s.limited(store);
+        const approve = stopCard(store, job.jobId, job.jobId);
+        let error: unknown = 'no yes was given';
+        if (!running) {
+          // The yes comes when the package is installed and the run is not over yet.
+          const { history } = jobs as unknown as { history: { headOf(jobId: string): string | undefined } };
+          const headOf = history.headOf.bind(history);
+          history.headOf = (jobId) => {
+            history.headOf = headOf;
+            setImmediate(() => (error = approve()));
+            return headOf(jobId);
+          };
+        }
+        await s.tick(store, s.resetAt + 1000);
+        if (running) {
+          await until(() => s.calls().length === 3);
+          error = approve();
+        }
+        await laterRuns(store, job.jobId);
+        await laterRuns(store, job.jobId);
+        assert.equal(error, undefined);
+        assert.equal(s.calls().length, running ? 3 : 2);
+        assert.ok(!jobs.list().some((r) => r.state === 'running'));
+      }
+    });
+
+    it('never another run: the changes the owner asked for since are not stopped', async () => {
+      const s = setup();
+      const store = s.open();
+      const jobs = store.codingJobs!;
+      const job = await s.limited(store);
+      const approve = stopCard(store, job.jobId, job.jobId);
+      await s.tick(store, s.resetAt + 1000);
+      await laterRuns(store, job.jobId);
+      writeFileSync(join(s.root, 'slow'), '3');
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const { runId } = jobs.followUp({ jobId: job.jobId, prompt: 'invented change' }, sortie);
+      await until(() => s.calls().length === 3);
+      assert.match(approve()!, /is not running/);
+      assert.equal(jobs.list().find((r) => r.jobId === runId)!.state, 'running');
+      jobs.stop(job.jobId, runId);
+      await jobs.settled(runId);
+    });
   });
 
   it('is promised only where it can be kept: a job with steps and a codex job say at once what follows', async () => {
