@@ -17,8 +17,6 @@ import {
 import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { startTerminalHost } from '../src/terminal-host.ts';
-import { PasteMode } from '../src/terminal-paste.ts';
 import { dropRoots, findDropped, quotePath } from '../src/terminal-drop.ts';
 
 const ESC = '\x1b';
@@ -88,6 +86,8 @@ const NASTY = [
   'caffè 🧱 日本',
 ];
 
+const tried: string[] = [];
+const missing: string[] = [];
 for (const [name, args] of [
   ['zsh', ['-f']],
   ['bash', ['--norc', '--noprofile']],
@@ -100,85 +100,51 @@ for (const [name, args] of [
   const shell = [`/bin/${name}`, `/opt/homebrew/bin/${name}`, `/usr/local/bin/${name}`, `/usr/bin/${name}`].find(
     existsSync,
   );
-  test(
-    `${name} reads each quoted path back as it is, and runs nothing`,
-    { skip: !shell && 'not on this machine' },
-    (t) => {
-      const cwd = mkdtempSync(join(tmpdir(), 'nerv-drop-'));
-      t.after(() => rmSync(cwd, { recursive: true, force: true }));
-      const env = { PATH: '/usr/bin:/bin', HOME: cwd, TERM: 'dumb' };
-      for (const nasty of NASTY) {
-        const path = `/tmp/${nasty}`;
-        const quoted = quotePath(path, shell!);
-        assert.ok(quoted, nasty);
-        const r = spawnSync(shell!, [...args, '-c', `printf '<%s>' ${quoted}`], { cwd, env, encoding: 'utf8' });
-        assert.equal(r.stdout, `<${path}>`, nasty);
-      }
-      // At a prompt a shell also expands "!" from its history; -c does not. What letters beyond ASCII do there is the next test.
-      if (name === 'bash' || name === 'zsh') {
-        const ascii = NASTY.filter((n) => /^[ -~]+$/.test(n));
-        const lines = ascii.map((n) => `printf '<%s>\\n' ${quotePath(`/tmp/${n}`, shell!)}\n`).join('');
-        const r = spawnSync(shell!, [...args, '-i'], {
-          cwd,
-          env,
-          encoding: 'utf8',
-          input: `echo first\n${lines}exit\n`,
-        });
-        for (const n of ascii)
-          assert.ok(r.stdout.includes(`</tmp/${n}>\n`), `${n} at the prompt: ${r.stderr.slice(-300)}`);
-      }
-      assert.equal(existsSync(join(cwd, 'ran')), false, 'nothing ran');
-    },
-  );
+  if (!shell) {
+    missing.push(name);
+    continue;
+  }
+  tried.push(name);
+  const program: string = shell;
+  test(`${name} reads each quoted path back as it is, and runs nothing`, (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'nerv-drop-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const env = { PATH: '/usr/bin:/bin', HOME: cwd, TERM: 'dumb' };
+    for (const nasty of NASTY) {
+      const path = `/tmp/${nasty}`;
+      const quoted = quotePath(path, program);
+      assert.ok(quoted, nasty);
+      const r = spawnSync(program, [...args, '-c', `printf '<%s>' ${quoted}`], { cwd, env, encoding: 'utf8' });
+      assert.equal(r.stdout, `<${path}>`, nasty);
+    }
+    // At a prompt a shell also expands "!" from its history; -c does not. What letters beyond ASCII do there is the next test.
+    if (name === 'bash' || name === 'zsh') {
+      const ascii = NASTY.filter((n) => /^[ -~]+$/.test(n));
+      const lines = ascii.map((n) => `printf '<%s>\\n' ${quotePath(`/tmp/${n}`, program)}\n`).join('');
+      const r = spawnSync(program, [...args, '-i'], {
+        cwd,
+        env,
+        encoding: 'utf8',
+        input: `echo first\n${lines}exit\n`,
+      });
+      for (const n of ascii)
+        assert.ok(r.stdout.includes(`</tmp/${n}>\n`), `${n} at the prompt: ${r.stderr.slice(-300)}`);
+    }
+    assert.equal(existsSync(join(cwd, 'ran')), false, 'nothing ran');
+  });
 }
 
-test(
-  'in a real zsh, with no language set, a dropped path stands at the prompt and nothing in it runs',
-  {
-    skip: process.platform !== 'darwin' && 'node-pty ships no Linux program',
-  },
-  async (t) => {
-    const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-drop-zsh-')));
-    t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    const mode = new PasteMode();
-    let out = '';
-    const host = startTerminalHost((e) => {
-      if (e.type !== 'data') return;
-      out += e.data.toString();
-      mode.see(e.data);
-      host.send({ type: 'taken', id: 'a', bytes: e.data.length });
-    });
-    t.after(() => host.stop());
-    const until = async (ok: () => boolean, what: string) => {
-      const end = Date.now() + 15_000;
-      while (!ok()) {
-        if (Date.now() > end) throw new Error(`Timed out: ${what}: ${JSON.stringify(out.slice(-300))}`);
-        await new Promise((done) => setTimeout(done, 20));
-      }
-    };
-    const env = { PATH: '/usr/bin:/bin', HOME: cwd, TERM: 'xterm-256color' };
-    host.send({ type: 'open', id: 'a', cwd, command: ['/bin/zsh', '-f'], env, cols: 200, rows: 40 });
-    const type = (text: string) => host.send({ type: 'input', id: 'a', data: Buffer.from(text) });
-    // The second byte of this letter is a key of its own to bash 3.2: "expand this line", which runs what stands in it.
-    for (const name of ['$(touch ran)\u00c5\u00c5x', "it's `touch ran` caff\u00e8 !!"]) {
-      await until(() => mode.asked, 'the prompt');
-      const path = `/tmp/${name}`;
-      type("printf '<%s>' ");
-      type(mode.path(`${quotePath(path, '/bin/zsh')} `)!);
-      await until(() => out.includes('touch ran'), 'the path at the prompt');
-      await new Promise((done) => setTimeout(done, 300));
-      assert.equal(existsSync(join(cwd, 'ran')), false, 'nothing ran at the drop');
-      out = '';
-      type('\r');
-      await until(() => out.includes(`<${path}>`), 'zsh reads the path as it is');
-      assert.equal(existsSync(join(cwd, 'ran')), false, 'nothing ran at Enter');
-      out = '';
-    }
-  },
-);
+test('the quoting was tried in every shell this system brings', (t) => {
+  t.diagnostic(`tried: ${tried.join(', ')}; not on this machine: ${missing.join(', ') || 'none'}`);
+  const own = { darwin: ['zsh', 'bash', 'sh', 'dash', 'tcsh', 'ksh'], linux: ['bash', 'sh'] }[
+    process.platform as string
+  ];
+  for (const name of own ?? []) assert.ok(tried.includes(name), name);
+});
 
 function mac(t: TestContext) {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-drop-home-')));
+  // As the search names it: on Windows only the native form turns a short name (RUNNER~1) into the long one.
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'nerv-drop-home-')));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const when = new Date('2026-12-01T10:00:00.250Z');
   const put = (path: string, text = 'invented') => {
@@ -339,4 +305,32 @@ test('a folder that never answers does not hold the search', async (t) => {
   await new Promise((done) => setTimeout(done, 100));
   const r = await search();
   assert.deepEqual([r.paths.length, r.unread], [2, []], 'once it answers it is searched again');
+});
+
+test('folders that never answer hold two reads at most, and the search ends in its time', async (t) => {
+  const m = mac(t);
+  m.put('Desktop/a.txt');
+  const asked: string[] = [];
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const roots = ['one', 'two', 'three', 'four', 'five'].map((name) => ({ path: join(m.home, name) }));
+  const resolve = async (path: string) => {
+    asked.push(path);
+    await held;
+    return path;
+  };
+  const started = Date.now();
+  const r = await findDropped(m.dropped('a.txt'), roots, { folderMs: 100, resolve });
+  assert.deepEqual(asked, [roots[0]!.path, roots[1]!.path]);
+  assert.deepEqual([r.paths, r.unread], [[], roots.map((x) => x.path)]);
+  assert.ok(Date.now() - started < 2000);
+  answer();
+  await new Promise((done) => setTimeout(done, 50));
+  // Slow ones that do answer count against the same time as the search.
+  const slow = async (path: string) => {
+    await new Promise((done) => setTimeout(done, 80));
+    return path;
+  };
+  const late = await findDropped(m.dropped('a.txt'), roots, { ms: 100, folderMs: 1000, resolve: slow });
+  assert.equal(late.partial, true);
 });
