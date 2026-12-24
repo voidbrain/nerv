@@ -320,12 +320,14 @@
     container-type: inline-size;
   }
   & nerv-settings-panel .nerv-panel label {
-    margin: 0;
     color: inherit;
   }
   & nerv-settings-panel .nerv-panel input[type='number'] {
     width: calc(4ch + 10px);
-    padding: 4px;
+    padding: 4px 0 4px 4px;
+  }
+  & nerv-settings-panel .nerv-panel input[type='time'] {
+    padding: 4px 0 4px 4px;
   }
   /* Rows of their own, so that the first column stays narrow and the rows above keep their places. */
   & nerv-settings-panel .nerv-panel .wide {

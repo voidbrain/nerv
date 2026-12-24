@@ -272,8 +272,9 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
       font: inherit;
     }
     /* The page's own fields stand under their labels and fill the row (styles.css). */
-    input {
-      margin-top: 0;
+    input,
+    label {
+      margin: 0;
     }
     input[type='time'] {
       flex: 1;

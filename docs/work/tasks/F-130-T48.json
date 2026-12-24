@@ -9,6 +9,7 @@
     "Owner 2026-12-24 in chat: \"yes settings\", to tidy the column seen in the pictures of F-130-T38",
     "Each label stands level with its box, and the Daily brief's checkbox beside its time, on a wide page and at 390 px",
     "Under Eva the two quiet hours share a row; where the column is too narrow for the label as well, the label stands above them; a long label wraps instead of squeezing the boxes",
+    "No hour or time is cut under Eva, the brief's beside its Italian label too; in Simple the Automatic row stands as close as the others",
     "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
   ],
   "dependsOn": [
