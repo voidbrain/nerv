@@ -5,6 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { SavedWindow } from './terminal-view.ts';
+import { HAIR } from './terminal-windows.ts';
 
 export const TERMINAL_LAYOUT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS terminal_layouts (
@@ -23,6 +24,7 @@ export const MAX_WINDOWS = 16;
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 
+const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
   const { agent, ...rest } = w as Record<string, unknown>;
@@ -35,7 +37,12 @@ const isWindow = (w: unknown): w is SavedWindow => {
     typeof folder === 'string' &&
     folder.length > 0 &&
     folder.length <= 200 &&
-    [x, y, width, height].every((n) => typeof n === 'number' && n >= 0 && n <= 1)
+    isShare(x) &&
+    isShare(y) &&
+    isShare(width) &&
+    isShare(height) &&
+    x + width <= 1 + HAIR &&
+    y + height <= 1 + HAIR
   );
 };
 

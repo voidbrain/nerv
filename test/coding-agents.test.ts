@@ -14,6 +14,7 @@ import {
   parseAgentOutput,
   scrubAgentEnv,
 } from '../src/coding-agents.ts';
+import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
 
 const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
@@ -695,7 +696,7 @@ it('F-216-T09: a local model is any name Ollama gives one, also a long one from 
 });
 
 describe('F-232-T01 the agy (Antigravity) adapter', () => {
-  it('runs agy in print mode with stream-json, its sandbox, workspace-only files and the job commands; never a bypass', () => {
+  it('runs agy in print mode with stream-json, its sandbox, workspace-only files and no allowed command; never a bypass', () => {
     const wt = mkdtempSync(join(tmpdir(), 'nerv-agy-wt-'));
     dirs.push(wt);
     const agy = buildAgentCommand('antigravity', { prompt: 'do X', worktree: wt, model: 'gemini-4-neon-medium' });
@@ -707,20 +708,21 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
+      '--disable-slash-commands',
+      // B-493-T06: no shared agy server, whose version and sandbox the self-check would not see.
+      '--no-server',
       '--sandbox',
       '--mode',
       'accept-edits',
-      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--model',
       'gemini-4-neon-medium',
     ]);
-    // B-377: file tools stay in the worktree; B-375: the commands the job rules name, and no others asked for.
+    // B-377: file tools stay in the worktree. B-493-T06 changed the requirement (it was the job commands of B-375): agy
+    // lets a command allowed by rule leave its sandbox without asking, so none is allowed by rule.
     assert.equal(settings.allowNonWorkspaceAccess, false);
-    assert.ok(settings.permissions.allow.includes('command(npm test)'));
-    assert.ok(settings.permissions.allow.includes('command(git commit)'));
-    assert.ok(!settings.permissions.allow.some((a: string) => /push|curl|regex/.test(a)), settings.permissions.allow);
+    assert.deepEqual(settings.permissions.allow, []);
     assert.ok(!agy.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
     // "default" (no model) leaves agy's own default.
     assert.ok(!buildAgentCommand('antigravity', { prompt: 'x', worktree: wt }).args.includes('--model'));
@@ -756,14 +758,23 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     'runs a fake agy in the worktree with the job git objects of its own and maps its stream',
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
-      const fake = fakeAgent(agyStream({}));
+      // B-493-T06: the fake answers the sandbox self-check first; the job's run records its environment.
+      const agy = fakeAgy({
+        job: `fs.writeFileSync('env.json', JSON.stringify({ argv, env: process.env })); process.stdout.write(${JSON.stringify(agyStream({}))});`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-fake-worktree-'));
+      dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
-        bin: fake.bin,
-        timeoutMs: 10000,
-        env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
-      })(fake.work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 420, costUsd: 0 });
-      const rec = fake.recorded();
+        bin: agy.bin,
+        timeoutMs: 40000,
+        env: { PATH: process.env.PATH ?? '', HOME: home, NERV_SECRET: 'no' },
+      })(work, 'fix it', new AbortController().signal);
+      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 530, costUsd: 0 });
+      const rec = JSON.parse(readFileSync(join(work, 'env.json'), 'utf8')) as {
+        argv: string[];
+        env: Record<string, string>;
+      };
       assert.equal(rec.argv[0], '-p');
       assert.ok(rec.argv[1]!.endsWith('fix it'));
       assert.equal(rec.env.NERV_SECRET, undefined);
@@ -785,19 +796,17 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     'agy that stops because headless mode cannot ask says so in the job',
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'nerv-agy-refused-'));
-      dirs.push(dir);
-      const bin = join(dir, 'agy');
-      writeFileSync(
-        bin,
-        '#!/bin/sh\necho \'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.\' >&2\nexit 1\n',
-      );
-      chmodSync(bin, 0o755);
-      const out = await createAgentRunner('antigravity', { bin, timeoutMs: 10000 })(
-        dir,
-        'p',
-        new AbortController().signal,
-      );
+      const agy = fakeAgy({
+        job: `console.error('jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'); process.exit(1);`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-agy-refused-'));
+      dirs.push(agy.dir, home, work);
+      const out = await createAgentRunner('antigravity', {
+        bin: agy.bin,
+        timeoutMs: 40000,
+        env: { PATH: process.env.PATH ?? '', HOME: home },
+      })(work, 'p', new AbortController().signal);
       assert.equal(out.testPassed, false);
       assert.match(out.testSummary, /antigravity exit 1: .*headless mode cannot prompt/s);
     },
