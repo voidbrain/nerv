@@ -3,12 +3,13 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import type { QueueSetting } from './queue-setting.ts';
+import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
 import { watchQuiet, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
@@ -846,6 +847,20 @@ export class Runtime implements StoreApi {
   }
   async recordTerminalClosed(end: TerminalEnd): Promise<void> {
     await this.nervous.call('terminal.closed', { ...end });
+  }
+  /** F-174-T03: where a device last had its terminal windows. */
+  terminalLayout(device: string): Promise<SavedWindow[]> {
+    return this.nervous.call('terminal.layout', { device }) as Promise<SavedWindow[]>;
+  }
+  async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
+    await this.nervous.call('terminal.saveLayout', { device, windows });
+  }
+  /** F-174-T12: the launch buttons' commands the owner has run once. */
+  terminalCommandsUsed(): Promise<string[]> {
+    return this.nervous.call('terminal.usedCommands', {}) as Promise<string[]>;
+  }
+  async terminalCommandUsed(line: string): Promise<void> {
+    await this.nervous.call('terminal.useCommand', { line });
   }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
@@ -2202,6 +2217,13 @@ export class Runtime implements StoreApi {
       queue,
       run?.steps ?? [],
       run?.verify === true,
+      () => {
+        const now = new Date();
+        const config = this.home ? readConfig(this.home) : undefined;
+        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+        return jobsLeft(terms, q.grants, queue, now);
+      },
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */

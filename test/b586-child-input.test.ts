@@ -85,6 +85,29 @@ describe(
         assert.match(done.testResult.summary, /could not take the job's objects/);
       });
 
+    it('B-586-T03: index-pack cannot be asked for at all: pack-objects, which would wait for ever, is ended', async () => {
+      const spawn = child.spawn as (...args: unknown[]) => child.ChildProcess;
+      let pack: child.ChildProcess | undefined;
+      mock.method(child, 'spawn', (file: string, args: string[], options: object) => {
+        // As when the system has no memory for it: Node throws at once instead of giving back a child.
+        if (file === 'git' && args[0] === 'index-pack')
+          throw Object.assign(new Error('spawn ENOMEM'), { code: 'ENOMEM' });
+        const one = spawn(file, args, options);
+        if (file === 'git' && args[0] === 'pack-objects') pack = one;
+        return one;
+      });
+      syncBuiltinESMExports();
+      try {
+        const done = await job({});
+        assert.equal(done.status, 'failed', JSON.stringify(done));
+        assert.match(done.testResult.summary, /could not take the job's objects/);
+        for (let i = 0; i < 100 && pack!.signalCode === null; i++) await new Promise((r) => setTimeout(r, 20));
+        assert.equal(pack!.signalCode, 'SIGTERM');
+      } finally {
+        pack?.kill('SIGKILL');
+      }
+    });
+
     it('pack-objects ends without reading the names', async () => {
       const done = await job({ 'pack-objects': 'exit 1' });
       assert.equal(done.status, 'failed', JSON.stringify(done));
