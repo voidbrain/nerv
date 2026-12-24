@@ -1,0 +1,186 @@
+/** F-174-T13: which folders and files the Coding page may show. Every folder and secret here is invented. */
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { opendir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { filePlaces, FilesRefused, listFolder, readShownFile, type FileRoots } from '../src/files.ts';
+import { MAX_TEXT } from '../src/file-texts.ts';
+
+function mac(t: TestContext) {
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'nerv-files-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, 'home');
+  const put = (path: string, text: string | Buffer = 'invented') => {
+    const at = join(root, path);
+    mkdirSync(dirname(at), { recursive: true });
+    writeFileSync(at, text);
+    return at;
+  };
+  put('home/Desktop/a.txt');
+  put('home/Downloads/b.txt');
+  put('home/code/relay/src/due.ts', 'export const due = 1;\n');
+  put('home/code/relay.worktrees/fix/README.md');
+  const roots: FileRoots = {
+    home,
+    projects: [
+      { id: 'relay', label: 'relay', path: join(home, 'code/relay') },
+      { id: 'relay/fix', label: 'relay · fix', path: join(home, 'code/relay.worktrees/fix') },
+    ],
+    denied: [join(home, '.nerv'), join(home, 'nerv-app')],
+  };
+  const list = async (place: string, path = '') =>
+    (await listFolder(roots, { place, path })).entries.map((e) => e.name + (e.kind === 'folder' ? '/' : ''));
+  return { root, home, put, roots, list };
+}
+const refused = (code: FilesRefused['code']) => (e: unknown) => e instanceof FilesRefused && e.code === code;
+
+test('the tree starts with the projects, Desktop, Downloads and home', (t) => {
+  assert.deepEqual(
+    filePlaces(mac(t).roots).map((p) => p.id),
+    ['project:relay', 'project:relay/fix', 'desktop', 'downloads', 'home'],
+  );
+});
+
+test('folders come first, then names as a person counts them', async (t) => {
+  const m = mac(t);
+  for (const name of ['part10.stl', 'part2.stl', 'b/x', 'A/x']) m.put(`home/Desktop/${name}`);
+  assert.deepEqual(await m.list('desktop'), ['A/', 'b/', 'a.txt', 'part2.stl', 'part10.stl']);
+});
+
+const CLOSED = [
+  '.ssh/id_ed25519',
+  '.nerv/token',
+  '.nerv-app/x',
+  '.claude/settings.json',
+  '.codex/auth.json',
+  '.gemini/oauth.json',
+  '.config/gh/hosts.yml',
+  '.docker/config.json',
+  '.netrc',
+  '.SSH-copy/key',
+  'Library/Application Support/Chrome/Login Data',
+  'library-link',
+  'Desktop/old home/Library/Keychains/login',
+  'Desktop/.env',
+  'nerv-app/config.json',
+  'NERV-APP/config.json',
+];
+test('nothing hidden, no Library and none of NERV\'s own folders shows under home', async (t) => {
+  const m = mac(t);
+  for (const path of CLOSED) m.put(`home/${path}`);
+  assert.deepEqual(await m.list('home'), ['code/', 'Desktop/', 'Downloads/', 'library-link']);
+  assert.deepEqual(await m.list('desktop', 'old home'), []);
+  for (const path of CLOSED.filter((p) => p !== 'library-link')) {
+    await assert.rejects(readShownFile(m.roots, { place: 'home', path }), refused('not-shown'), path);
+  }
+  for (const path of ['.ssh', '.config/gh', 'Library', 'Desktop/old home/Library', 'nerv-app'])
+    await assert.rejects(listFolder(m.roots, { place: 'home', path }), refused('not-shown'), path);
+});
+
+test("a project shows its own hidden files, but no .git and no .env file, also when reached through home", async (t) => {
+  const m = mac(t);
+  for (const name of ['.github/ci.yml', '.gitignore', '.git/config', '.env', '.env.local', '.ENV.prod', 'web/.env', 'web/.git'])
+    m.put(`home/code/relay/${name}`);
+  for (const [place, at] of [
+    ['project:relay', ''],
+    ['home', 'code/relay'],
+  ] as const) {
+    assert.deepEqual(await m.list(place, at), ['.github/', 'src/', 'web/', '.gitignore']);
+    assert.deepEqual(await m.list(place, join(at, 'web')), []);
+    for (const path of ['.git/config', '.env', '.ENV.prod', 'web/.env'])
+      await assert.rejects(readShownFile(m.roots, { place, path: join(at, path) }), refused('not-shown'), path);
+  }
+});
+
+test('a project in a hidden folder, or one that is home itself, opens nothing', async (t) => {
+  const m = mac(t);
+  m.put('home/.secret/repo/key.txt');
+  for (const path of [join(m.home, '.secret/repo'), m.home, m.root]) {
+    const roots = { ...m.roots, projects: [{ id: 'x', label: 'x', path }] };
+    await assert.rejects(readShownFile(roots, { place: 'home', path: '.secret/repo/key.txt' }), refused('not-shown'));
+  }
+});
+
+test('a link shows as what it leads to only where that may be shown', async (t) => {
+  const m = mac(t);
+  m.put('home/.ssh/key');
+  m.put('outside/x.txt');
+  const link = (to: string, name: string) => symlinkSync(to, join(m.home, 'Desktop', name));
+  link(join(m.home, 'Downloads'), 'down');
+  link(join(m.home, '.ssh'), 'ssh');
+  link(join(m.home, '.ssh/key'), 'key');
+  link(join(m.root, 'outside'), 'outside');
+  link(join(m.home, 'nowhere'), 'nowhere');
+  assert.deepEqual(await m.list('desktop'), ['down/', 'a.txt']);
+  assert.deepEqual(await m.list('desktop', 'down'), ['b.txt']);
+  for (const path of ['ssh/key', 'key', 'outside/x.txt'])
+    await assert.rejects(readShownFile(m.roots, { place: 'desktop', path }), refused('not-shown'), path);
+  await assert.rejects(listFolder(m.roots, { place: 'desktop', path: 'ssh' }), refused('not-shown'));
+});
+
+test('no path leaves its place, and nothing else is a path', async (t) => {
+  const m = mac(t);
+  m.put('outside/x.txt');
+  for (const path of ['../../outside', '/etc', 'a/../../..', '..\\..', 'a\0b', 7, undefined, 'x'.repeat(5000)])
+    await assert.rejects(listFolder(m.roots, { place: 'desktop', path }), refused('not-shown'), String(path).slice(0, 20));
+  for (const place of ['etc', '', undefined, '__proto__', 'project:'])
+    await assert.rejects(listFolder(m.roots, { place, path: '' }), refused('gone'), String(place));
+  await assert.rejects(readShownFile(m.roots, { place: 'desktop', path: 'none.txt' }), refused('gone'));
+});
+
+test('a text comes with its secrets hidden; what is no text or too long says so', async (t) => {
+  const m = mac(t);
+  const read = (path: string) => readShownFile(m.roots, { place: 'project:relay', path });
+  assert.deepEqual(await read('src/due.ts'), { name: 'due.ts', text: 'export const due = 1;\n', hidden: false });
+  const key = 'sk-ant-api03-' + 'a1B2'.repeat(12);
+  m.put('home/code/relay/keys.ts', `const key = '${key}';\n`);
+  const r = await read('keys.ts');
+  assert.ok('text' in r && r.hidden && !r.text.includes(key));
+  m.put('home/code/relay/logo.png', Buffer.from([0x89, 0x50, 0, 1]));
+  m.put('home/code/relay/latin.txt', Buffer.from([0x63, 0xe8]));
+  m.put('home/code/relay/log.txt', 'x'.repeat(MAX_TEXT + 1));
+  assert.deepEqual(await read('logo.png'), { name: 'logo.png', missing: 'binary', size: 4 });
+  assert.deepEqual(await read('latin.txt'), { name: 'latin.txt', missing: 'binary', size: 2 });
+  assert.deepEqual(await read('log.txt'), { name: 'log.txt', missing: 'large', size: MAX_TEXT + 1 });
+  assert.ok('missing' in (await read('src')), 'a folder is no file');
+});
+
+test('a long folder is cut, and says so', async (t) => {
+  const m = mac(t);
+  for (let i = 0; i < 1001; i++) m.put(`home/Downloads/many/${i}.txt`, '');
+  const r = await listFolder(m.roots, { place: 'downloads', path: 'many' });
+  assert.deepEqual([r.entries.length, r.more], [1000, true]);
+});
+
+test(
+  'a folder NERV may not read is told from an empty one',
+  { skip: process.getuid?.() === 0 || process.platform === 'win32' },
+  async (t) => {
+    const m = mac(t);
+    chmodSync(join(m.home, 'Desktop'), 0);
+    t.after(() => chmodSync(join(m.home, 'Desktop'), 0o700));
+    await assert.rejects(listFolder(m.roots, { place: 'desktop', path: '' }), refused('unread'));
+  },
+);
+
+test('a folder that never answers is given up, and asked once', async (t) => {
+  const m = mac(t);
+  let asked = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const slow = async (path: string) => {
+    asked++;
+    await held;
+    return opendir(path);
+  };
+  const started = Date.now();
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(listFolder(m.roots, { place: 'desktop', path: '' }, slow), refused('unread'));
+  assert.equal(asked, 1);
+  assert.ok(Date.now() - started < 4000);
+  answer();
+  await new Promise((done) => setTimeout(done, 100));
+  assert.deepEqual(await m.list('desktop'), ['a.txt']);
+});
