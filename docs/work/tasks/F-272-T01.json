@@ -4,13 +4,15 @@
   "parent": "F-272",
   "title": "Decision page: the four thresholds, who acts on them, what the note holds and how a paused session is started again",
   "goal": "The rules are written once, and the open technical question is answered by a test before code is written",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/session-limits.md (`node tools/new.mjs decision`) has the agreed table. Five-hour window: at 80% no new agent starts and running ones finish; at 90% save, note, pause, go on after the reset. Weekly window: at 80% tell the owner once with the reset day; at 90% finish the step, save, note, ask. The same for the coordinator session and its agents, as they share the subscription",
     "The owner's order of the four choices: wait for the reset, another subscription, paid API use within his daily 5 dollars, the last 10%. Never a silent switch (F-221-T02)",
     "How a paused session is started again, compared with a small test each and a recommendation: F-090-T04's `claude -p --resume`, which runs without a window, so the owner sees its answer only in NERV's inbox; a new session from the note; the host's own scheduled start, where it has one. What each does with the session still open in the owner's window",
-    "What the queues and keeper jobs do at 90% of the week: they hold too and follow the owner's one answer (owner, 2026-12-24, for the levels Low and Normal of F-273; F-268-T07 reads only the five-hour window). This page describes Normal, the default; High and Ridiculous are in F-273's page",
-    "What a session must do itself is a proposal for project-harness, not a change here"
+    "What the queues and keeper jobs do at 90% of the week: they hold too and follow the owner's one answer on the levels Low and Normal of F-273 (the coordinator's proposal of 2026-12-24, which the owner accepted with the four levels: \"yes, add the four levels and the balancing to the backlog\"). F-268-T07 reads only the five-hour window; F-272-T11 builds the week. This page describes Normal, the default; High and Ridiculous are in F-273's page",
+    "What a session must do itself is a proposal for project-harness, not a change here",
+    "The page has two parts: the first step, decided and ready to build (T02 to T06, T08, T11), and the later one, not designed yet (T07, T09, T10 after T12)",
+    "2026-12-24, written: docs/decisions/session-limits.md, approved at e9ad0a059"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,7 +37,12 @@
     "agentHours": 1.5
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2592,
+      "note": "decision page and steps"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

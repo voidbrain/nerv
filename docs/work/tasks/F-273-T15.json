@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-273-T15",
+  "parent": "F-273",
+  "title": "The step's tier is checked at every move and against the model that really answered",
+  "goal": "No work is done by a model too weak for it",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: a move goes only to a model of the step's tier or stronger; with none the job waits and names the tier. Security reviews need a strong model",
+    "The model named in the answers is compared with the one asked for; another one stops the job and says so; an agent that does not name its model is not used for a strong job",
+    "It replaces the step down from mid to small of docs/design/F-248.md, for queues and keeper jobs; that page gets the change in the same PR"
+  ],
+  "dependsOn": [
+    "F-273-T06",
+    "F-185-T25"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/coding-job-runner.ts",
+    "test/usage-level-tier.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
