@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-087-T23",
+  "parent": "F-087",
+  "title": "After a start NERV checks that the filament loaded, and sends a picture of the first layer",
+  "goal": "The owner hears within minutes when a print does not really begin",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"add the three missing print points\", after a print of their own file was started by hand on the A1. That print paused after about two minutes because the spool could not feed (1200-8006, HMS_1200_1000_0002_0002). It was seen only because someone was watching the report",
+    "After a start the printer's report is followed until the second layer: filament loaded, first layer begun, no pause and no fault. A pause or fault gives one message at once with the reason in plain words and what to check, for the usual codes; an unknown code is given as it is, with \"look at the printer's screen\"",
+    "At the second layer: one message with a picture of the first layer. The owner judges it. Looking for failures by a model is F-087-T13, the end of the print F-087-T07; one watcher serves all three and survives a restart of NERV",
+    "Nothing is resumed, stopped or sent again by this step. A printer that cannot be reached is said once, not as a failed print. Prints started by other programs are followed only if the owner turns that on",
+    "Failing tests first with a stand-in printer: normal start, feed fault, pause by hand, printer gone, NERV restarted during the first layer"
+  ],
+  "dependsOn": [
+    "F-087-T07",
+    "F-087-T09"
+  ],
+  "resources": [
+    "src/printer-lan.ts",
+    "src/print-job.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}
