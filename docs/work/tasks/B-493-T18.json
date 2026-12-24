@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-493-T18",
+  "parent": "B-493",
+  "title": "Each agy job gets a temp folder of its own, and the shared temp folders are closed to it",
+  "goal": "A job's code cannot reach another job's or program's temp files",
+  "status": "planned",
+  "acceptance": [
+    "TMPDIR of an agy job is a new folder that only this job may write; /private/tmp, /private/var/tmp and the user temp folder are closed to its commands and file tools, and the self-check proves both (failing test first).",
+    "The folder is removed after the job, also after a crash of NERV. NERV's own work in the temp folder (src/package-install.ts, src/coding-job.ts) cannot be reached by a job.",
+    "If agy's sandbox does not let a deny rule close its temp folders, that is recorded with the evidence, and the owner decides."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/agy-self-check.ts",
+    "src/coding-agents.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

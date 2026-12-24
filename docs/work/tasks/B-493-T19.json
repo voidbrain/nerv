@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-493-T19",
+  "parent": "B-493",
+  "title": "Probes: what a job's command reaches from agy's sandbox beside files",
+  "goal": "It is known, with evidence, whether a job's code reaches the Keychain, Apple events, open, launchctl or other programs' sockets",
+  "status": "planned",
+  "acceptance": [
+    "A probe with stand-ins, run under the same sandbox profile a job's command gets, records for each whether it is refused: reading an invented Keychain item, an Apple event to a program of the probe's own, open, launchctl, and a Unix socket of another program in /private/tmp and in the user temp folder. No real Keychain item, program or socket of the owner's is touched.",
+    "How the profile was obtained is recorded. If it cannot be had without a run of the real agy, that part waits for the owner's word (B-493-T08).",
+    "What is not refused is closed, or added to the self-check, or named to the owner before agy jobs switch on.",
+    "Recorded too: whether a job's tests may use localhost, which the sandbox refuses."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/agy-self-check.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
