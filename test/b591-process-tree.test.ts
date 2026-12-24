@@ -38,8 +38,9 @@ function machine(rows: Row[], check = '') {
   let first: (() => void) | undefined;
   mock.method(process, 'kill', (pid: number, signal: string) => {
     sent.push([pid, signal]);
-    first?.();
+    const then = first;
     first = undefined;
+    then?.();
     return true;
   });
   return {
@@ -152,10 +153,44 @@ describe(
       const m = machine([[AGENT, 1, AGENT, EARLY]]);
       m.onFirstSignal(() => {
         m.agent.exitCode = 0;
-        m.table([[FOREIGN, 1, AGENT, 'Thu Dec  1 10:00:00 2095']]);
+        m.table([[FOREIGN, 1, AGENT, LATE]]);
       });
-      await endAgent(m.child, 300, m.ps);
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it("B-614: with another program at the agent's number, its group is that program's, whenever a process in it began", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([
+          [AGENT, 1, AGENT, LATE],
+          [FOREIGN, 1, AGENT, EARLY],
+        ]);
+      });
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-614: an agent that ignores SIGTERM starts a program in a group of its own just before SIGKILL', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.table([
+          [AGENT, 1, AGENT, EARLY],
+          [STARTED, AGENT, STARTED, EARLY],
+        ]);
+        m.onFirstSignal(() => {
+          m.agent.exitCode = 0;
+          m.table([[STARTED, 1, STARTED, EARLY]]);
+        });
+      });
+      // Shorter than the time between two looks at the table.
+      await endAgent(m.child, 50, m.ps);
+      assert.deepEqual(m.sent.slice(0, 2), [
+        [-AGENT, 'SIGTERM'],
+        [-AGENT, 'SIGKILL'],
+      ]);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
     });
 
     it('B-614: the agent ends while the table is read, and another program had its number before the reading came', async () => {
