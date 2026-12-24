@@ -35,7 +35,13 @@ import { OFFER_NAME } from './mcp.ts';
 import type { Card, Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
-import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
+import {
+  finishPrintPart,
+  isPendingRemotePrint,
+  MAX_PLATE_PARTS,
+  type NamedPart,
+  type PrintPartReply,
+} from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -749,8 +755,32 @@ export class StoreSorties {
     );
   }
 
+  /** B-497-T08: the parts, one by one, of the fleet.print that wrote exactly these printer.start arguments. */
+  slicedPlate(tool: string, args: Record<string, unknown>): NamedPart[] {
+    if (tool !== 'printer.start' && !(tool === 'kaji.run' && args.tool === 'printer.start')) return [];
+    const remote = tool === 'kaji.run';
+    const given = (remote ? args.args : args) as Record<string, unknown> | null | undefined;
+    const reply = given && this.slicedReply(given.gcode3mfPath, remote ? args.base : undefined);
+    const wrote = reply?.lanPrint as Record<string, unknown> | undefined;
+    if (!wrote || !Object.keys(wrote).every((k) => given![k] === wrote[k])) return [];
+    const plate = Array.isArray(reply!.plate) ? reply!.plate.slice(0, MAX_PLATE_PARTS) : [];
+    // All or nothing: a list with a part missing would tell the judge less than the text it replaces.
+    return plate.every((p) => p && [p.name, p.file, p.said].every((t) => typeof t === 'string') && p.count > 0)
+      ? plate.map(({ name, file, count, said }) => ({
+          name: name.slice(0, 200),
+          file: file.slice(0, 200),
+          count,
+          said: said.slice(0, 200),
+        }))
+      : [];
+  }
+
   /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
   private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
+    return this.slicedReply(path, base)?.lanPrint;
+  }
+
+  private slicedReply(path: unknown, base: unknown): PrintPartReply | undefined {
     const rows = this.host.db
       .prepare(
         "SELECT payload FROM events WHERE kind='action.done' AND json_extract(payload,'$.tool')='fleet.print' ORDER BY sequence DESC",
@@ -764,7 +794,7 @@ export class StoreSorties {
       } catch {
         continue;
       }
-      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result.lanPrint;
+      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result;
     }
     return undefined;
   }

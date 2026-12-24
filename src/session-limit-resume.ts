@@ -6,6 +6,7 @@ import {
   createHeadlessResumeDeps,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
+  saysOnlyLimit,
 } from './headless-resume.ts';
 import {
   runResumeEngineTick,
@@ -13,6 +14,7 @@ import {
   type ResumeIntent,
   type ResumeIntentStore,
 } from './resume-intent.ts';
+import { endLeftOver, isRunning, listProcesses, SLOW_PS_MS } from './process-tree.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -63,6 +65,8 @@ interface TargetRow {
 const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_MS = 7 * DEFAULT_WINDOW_MS;
+/** How long what a killed NERV left running has to end by itself. */
+const LEFT_GRACE_MS = 1000;
 /** Inbox notices say this when the owner has to look: the run did not happen or did not finish. */
 export const NEEDS_ATTENTION = 'Needs attention';
 
@@ -170,7 +174,17 @@ export class SessionLimitResumes {
 
 export interface SessionLimitTickOptions extends Pick<
   HeadlessResumeOptions,
-  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs'
+  | 'execFn'
+  | 'getBranch'
+  | 'sessionExists'
+  | 'timeoutMs'
+  | 'stopGraceMs'
+  | 'signal'
+  | 'force'
+  | 'lastLookMs'
+  | 'holdUnseen'
+  | 'psPath'
+  | 'onStart'
 > {
   owner: string;
   now?: number;
@@ -187,14 +201,64 @@ export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeT
   if (intent.status === 'resumed') {
     const output = typeof intent.outcome?.output === 'string' ? intent.outcome.output : '';
     // F-090-T14: one resume only; a resumed run stopped at the limit again is the owner's, never another resume.
-    if (/\b(usage|session) limit\b/i.test(output))
+    if (saysOnlyLimit(output))
       return `${NEEDS_ATTENTION}: coding session ${what} hit its limit again after the resume; it was not resumed a second time.`;
     const tail = output.length > 1500 ? `…${output.slice(-1500)}` : output;
     return `Resumed coding session ${what} after its limit reset.${tail ? `\n\n${tail}` : ''}`;
   }
   if (intent.status === 'expired')
     return `${NEEDS_ATTENTION}: coding session ${what} was not resumed before its window closed (${intent.lastError ?? 'no run finished'}).`;
+  // B-608: once it was started, work may be half done, so "not resumed" is only for what stopped it before.
+  if (intent.outcome?.ran === true)
+    return `${NEEDS_ATTENTION}: coding session ${what} was resumed and then ${intent.lastError}. Its work may be half done: look for uncommitted changes there. Nothing runs a second time.`;
   return `${NEEDS_ATTENTION}: coding session ${what} was not resumed: ${intent.lastError ?? 'unknown failure'}. Nothing ran a second time.`;
+}
+
+/**
+ * B-608-T04: what a NERV that was killed left running of a resumed session is ended, each process known by its number
+ * and its start time, never by the number alone; the lease is given back, so that the owner is told now. A run whose own
+ * process still runs (`nerv headless-resume` in a terminal) is left alone.
+ */
+async function endLeftRuns(
+  intents: ResumeIntentStore,
+  options: SessionLimitTickOptions,
+  now: number,
+  targets: ReadonlyMap<string, HeadlessResumeTarget>,
+): Promise<void> {
+  const runs = intents.runs();
+  const table = runs.length && process.platform !== 'win32' ? await listProcesses(undefined, SLOW_PS_MS) : null;
+  // Without the process table nothing is known: the next pass looks again.
+  if (!table) return;
+  for (const { intentId, pid, processes, owner } of runs) {
+    const [ownerPid, ownerStarted] = owner;
+    const inHand =
+      ownerStarted === null ? table.some((e) => e.pid === ownerPid) : isRunning(table, [ownerPid, ownerStarted]);
+    if (inHand && ownerPid !== process.pid) continue;
+    const ours = table.filter((e) => processes.some((p) => p[0] === e.pid && isRunning([e], p)));
+    const ended =
+      ours.length === 0 ||
+      (await endLeftOver(
+        pid,
+        ours.map((e) => [e.pid, e.started] as const),
+        LEFT_GRACE_MS,
+      ));
+    // The end, the telling and the note of the run at once: a NERV that dies in between does all of it again.
+    intents.atOnce(() => {
+      if (intents.get(intentId)?.status === 'leased') {
+        const reason = ours.length
+          ? 'worked on after NERV had been killed, and was ended when NERV started again'
+          : 'NERV stopped while it ran, so it may or may not have finished';
+        const intent = intents.recordAttemptOutcome(
+          intentId,
+          { kind: 'failed', reason, retryable: false, detail: { ran: true } },
+          now,
+        );
+        // One of the session limits is told with the others, once; one resumed by hand here.
+        if (!targets.has(intentId)) options.notify(sessionLimitNotice(intent, undefined), 'important');
+      }
+      if (ended) intents.clearRun(intentId);
+    });
+  }
 }
 
 /**
@@ -209,6 +273,7 @@ export async function runSessionLimitTick(
 ): Promise<ResumeEngineTickResult> {
   const now = options.now ?? Date.now();
   const targets = resumes.targets();
+  await endLeftRuns(intents, options, now, targets);
   const timeoutMs = options.timeoutMs ?? 300_000;
   // A resume a restart cut off has spent its one attempt: it may or may not have run, so the owner decides, never a rerun.
   for (const { intent } of resumes.list())
@@ -217,8 +282,9 @@ export async function runSessionLimitTick(
         intent.id,
         {
           kind: 'failed',
-          reason: 'the service stopped while it ran; it may or may not have finished',
+          reason: 'NERV stopped while it ran, so it may or may not have finished',
           retryable: false,
+          detail: { ran: true },
         },
         now,
       );
@@ -229,6 +295,14 @@ export async function runSessionLimitTick(
       owner: options.owner,
       now,
       timeoutMs,
+      ...(options.stopGraceMs !== undefined ? { stopGraceMs: options.stopGraceMs } : {}),
+      runs: intents,
+      ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.force ? { force: options.force } : {}),
+      ...(options.lastLookMs !== undefined ? { lastLookMs: options.lastLookMs } : {}),
+      ...(options.holdUnseen ? { holdUnseen: true } : {}),
+      ...(options.psPath ? { psPath: options.psPath } : {}),
+      ...(options.onStart ? { onStart: options.onStart } : {}),
       ...(options.execFn ? { execFn: options.execFn } : {}),
       ...(options.getBranch ? { getBranch: options.getBranch } : {}),
       ...(options.sessionExists ? { sessionExists: options.sessionExists } : {}),

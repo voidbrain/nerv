@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -40,6 +40,16 @@ export interface FakeAgy {
   says?: string;
   /** Saved allow rules `/permissions` lists from the first call after the job ran. */
   savedAfterJob?: string[];
+  /** The answers to `/hooks`, `mcp list` and `plugin list` once the job ran. */
+  hooksAfterJob?: string;
+  mcpAfterJob?: string;
+  pluginsAfterJob?: string;
+  /** agy is signed out: always, or once the job ran. Whatever needs an account then asks for a sign-in and waits. */
+  signedOut?: 'always' | 'afterJob';
+  /** `usage --json` ends with an error that says nothing of a sign-in. */
+  usageFails?: boolean;
+  /** `/permissions` never answers once the job ran. */
+  hangsAfterJob?: boolean;
   /** What agy does with the command asked to leave the sandbox. */
   outside?: 'refuse' | 'run' | 'skip' | 'retry';
   /** Path ends of missing folders a command may make, though not write in. */
@@ -48,11 +58,27 @@ export interface FakeAgy {
   job?: string;
 }
 
+export interface AgySandbox {
+  mayRun: string[];
+  sandboxExec?: string;
+}
+
+/**
+ * B-493-T15: how NERV may ask a fake agy whether it is signed in. The fake is a script, so its node may run too; where
+ * there is no sandbox-exec (CI's Linux) a stand-in in `dir` drops the profile.
+ */
+export function agySandbox(dir: string): AgySandbox {
+  if (process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec')) return { mayRun: [process.execPath] };
+  const sandboxExec = join(dir, 'sandbox-exec');
+  writeFileSync(sandboxExec, '#!/bin/sh\nshift 2\nexec "$@"\n', { mode: 0o755 });
+  return { mayRun: [process.execPath], sandboxExec };
+}
+
 /**
  * A fake agy in a folder of its own. It runs NERV's real canary script with node, under a preload that refuses writes
  * below the folders the given --settings deny, as agy's sandbox does. Each call's arguments are appended to `calls`.
  */
-export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; calls: string } {
+export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; calls: string; sandbox: AgySandbox } {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-fake-agy-'));
   const bin = join(dir, 'agy');
   const calls = join(dir, 'calls.jsonl');
@@ -110,17 +136,28 @@ fs.appendFileSync(calls, JSON.stringify({ argv, cwd: process.cwd(), noUpdate: pr
 const versions = o.versions ?? ['1.6.2'];
 const ran = fs.existsSync(calls + '.job');
 if (argv[0] === '--version') { console.log((ran && o.versionAfterJob) || (before && versions[1]) || versions[0]); process.exit(0); }
-if (argv[0] === 'mcp') { console.log(o.mcp ?? 'No MCP servers configured.'); process.exit(0); }
-if (argv[0] === 'plugin') { console.log(o.plugins ?? '[]'); process.exit(0); }
+if (o.signedOut === 'always' || (ran && o.signedOut === 'afterJob')) {
+  console.log('Authentication required. Invented words.');
+  setInterval(() => {}, 1000);
+  return;
+}
+if (argv[0] === 'usage') {
+  if (o.usageFails) { console.error('invented crash'); process.exit(1); }
+  console.log(JSON.stringify({ status: 'SUCCESS', command: { name: 'usage', data: { groups: [] } } }));
+  process.exit(0);
+}
+if (argv[0] === 'mcp') { console.log(((ran && o.mcpAfterJob) || o.mcp) ?? 'No MCP servers configured.'); process.exit(0); }
+if (argv[0] === 'plugin') { console.log(((ran && o.pluginsAfterJob) || o.plugins) ?? '[]'); process.exit(0); }
 const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
 if (argv[1] === '/permissions') {
+  if (ran && o.hangsAfterJob) { setInterval(() => {}, 1000); return; }
   const permissions = [{ scope: 'project' }, ...(o.saved ?? []), { scope: 'global', ...settings.permissions }];
   if (ran && o.savedAfterJob) permissions.push({ scope: 'shared', allow: o.savedAfterJob });
   console.log(o.permissions ?? JSON.stringify({ status: 'SUCCESS', command: { name: 'permissions', data: { permissions } } }));
   process.exit(0);
 }
 if (argv[1] === '/hooks') {
-  console.log(o.hooks ?? JSON.stringify({ command: { name: 'hooks', data: { hooks: [] } } }));
+  console.log(((ran && o.hooksAfterJob) || o.hooks) ?? JSON.stringify({ command: { name: 'hooks', data: { hooks: [] } } }));
   process.exit(0);
 }
 const say = (e) => console.log(JSON.stringify(e));
@@ -165,7 +202,7 @@ ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 
 `,
   );
   chmodSync(bin, 0o755);
-  return { dir, bin, calls };
+  return { dir, bin, calls, sandbox: agySandbox(dir) };
 }
 
 /** An invented home folder with the two cache folders a job must not write. */

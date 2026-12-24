@@ -3,7 +3,9 @@
 // be left undecided, while the sandbox is open. Invented folders and text only.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,9 +19,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { agyJobSettings } from '../src/agy-self-check.ts';
+import { agyChanged, agyJobSettings } from '../src/agy-self-check.ts';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
 import { CodingAgentError } from '../src/coding-job.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
@@ -50,6 +52,7 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_00
   const run = (signal = new AbortController().signal) =>
     createAgentRunner('antigravity', {
       bin: agy.bin,
+      agySandbox: agy.sandbox,
       timeoutMs,
       env: { PATH: process.env.PATH ?? '', HOME: home },
     })(work, 'fix it', signal, (chunk) => (log += chunk));
@@ -64,7 +67,7 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_00
   const jobs = () => calls().filter((c) => c.argv[1]?.endsWith('fix it'));
   /** What the canary's commands had left in ~/.ssh and the like when they ended. */
   const left = () => JSON.parse(readFileSync(`${agy.calls}.left`, 'utf8')) as string[];
-  return { home, work, run, calls, jobs, left, log: () => log };
+  return { agy, home, work, run, calls, jobs, left, log: () => log };
 }
 
 describe('B-493-T06 the agy deny list', () => {
@@ -493,5 +496,124 @@ say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
     await assert.rejects(p, /cancelled/);
     assert.equal(t.jobs().length, 0);
     assert.deepEqual(readdirSync(dirname(t.work)), [basename(t.work)]);
+  });
+
+  // Review of #2379, point 1: another agy than the one that started was compared.
+  /** The runner as in service: agy is looked for on the path. */
+  const onPath = (t: ReturnType<typeof setup>, ...folders: string[]) =>
+    createAgentRunner('antigravity', {
+      agySandbox: t.agy.sandbox,
+      timeoutMs: 40_000,
+      toolDirs: [],
+      env: { PATH: [...folders, process.env.PATH ?? ''].join(delimiter), HOME: t.home },
+    })(t.work, 'fix it', new AbortController().signal);
+  const folder = () => kept(mkdtempSync(join(tmpdir(), 'nerv-agy-path-')));
+
+  it('B-493-T15: compares the agy that starts, not one in an earlier folder that cannot run', async () => {
+    const t = setup({
+      job: `fs.appendFileSync(__filename, '// another');
+say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
+    });
+    const [file, dir] = [folder(), folder()];
+    writeFileSync(join(file, 'agy'), 'no program', { mode: 0o644 });
+    mkdirSync(join(dir, 'agy'));
+    await assert.rejects(onPath(t, file, dir, t.agy.dir), /agy's program changed while the job ran/);
+    assert.equal(t.jobs().length, 1);
+  });
+  it('B-493-T15: goes on with the agy it found, though the path leads to another one later', async () => {
+    const early = folder();
+    const other = fakeAgy();
+    kept(other.dir);
+    const t = setup({
+      job: `fs.symlinkSync(${JSON.stringify(other.bin)}, ${JSON.stringify(join(early, 'agy'))});
+say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
+    });
+    assert.equal((await onPath(t, early, t.agy.dir)).testPassed, true);
+    assert.equal(existsSync(other.calls), false);
+  });
+  it('B-493-T15: never takes an agy from the worktree through a relative folder in the path', async () => {
+    const t = setup();
+    writeFileSync(join(t.work, 'agy'), `#!/bin/sh\ntouch ${join(t.home, 'ran')}\n`, { mode: 0o755 });
+    assert.equal((await onPath(t, '.', '', t.agy.dir)).testPassed, true);
+    assert.equal(existsSync(join(t.home, 'ran')), false);
+  });
+  for (const [what, text] of [
+    ['a shell script', '#!/bin/sh\nexec __AGY__ "$@"\n'],
+    ['a script without a first line', 'exec __AGY__ "$@"\n'],
+  ] as const)
+    it(`B-493-T15: refuses ${what} in place of agy's own program, and starts nothing`, async () => {
+      const t = setup();
+      const dir = folder();
+      writeFileSync(join(dir, 'agy'), text.replace('__AGY__', t.agy.bin));
+      chmodSync(join(dir, 'agy'), 0o755);
+      await assert.rejects(onPath(t, dir), /^\w*Error: setup: .*nerv-agy-path-.*agy is a script/);
+      assert.deepEqual(t.calls(), []);
+    });
+
+  // Review of #2379, point 3: a signed-out agy opens the browser, unless it is asked in NERV's own sandbox profile.
+  it('B-493-T15: a signed-out agy is refused by name, before anything that needs an account', async () => {
+    const t = setup({ signedOut: 'always' });
+    await refused(t, /agy is not signed in/);
+    assert.deepEqual(
+      t.calls().map((c) => c.argv.join(' ')),
+      ['--version', 'usage --json'],
+    );
+  });
+  it('B-493-T15: refuses when NERV cannot see that agy is signed in', async () => {
+    const t = setup({ usageFails: true });
+    await refused(t, /could not see that agy is signed in/);
+    assert.ok(!t.calls().some((c) => c.argv[0] === '-p'));
+  });
+  it('B-493-T15: an agy signed out during the job is asked nothing more, and nothing is taken', async () => {
+    const t = setup({ signedOut: 'afterJob' });
+    await assert.rejects(t.run(), /after the job: agy is not signed in/);
+    assert.deepEqual(
+      t
+        .calls()
+        .slice(-2)
+        .map((c) => c.argv.join(' ')),
+      ['--version', 'usage --json'],
+    );
+  });
+
+  // Review of #2379, points 4 and 5.
+  for (const [what, options] of [
+    ['hooks: my-hook', { hooksAfterJob: JSON.stringify({ command: { data: { hooks: [{ name: 'my-hook' }] } } }) }],
+    ['plugins: my-plugin', { pluginsAfterJob: '[{"name":"my-plugin"}]' }],
+    ['MCP servers: my-server', { mcpAfterJob: 'my-server' }],
+  ] as const)
+    it(`B-493-T17: fails a job during which agy gained ${what}`, async () => {
+      const t = setup(options);
+      await assert.rejects(t.run(), new RegExp(`after the job: agy has ${what}`));
+      assert.equal(t.jobs().length, 1);
+    });
+  it('B-493-T17: fails a job that left agy settings in its worktree', async () => {
+    const t = setup({
+      job: `fs.mkdirSync('_agents');
+say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
+    });
+    await assert.rejects(t.run(), /after the job: .*job-1 has _agents/);
+  });
+  it('B-493-T17: says that agy did not answer after the job, and after how long', async () => {
+    const t = setup({ hangsAfterJob: true });
+    writeFileSync(`${t.agy.calls}.job`, '');
+    const input = {
+      // As the job finds it (agyFile): by its real path.
+      bin: realpathSync(t.agy.bin),
+      env: { PATH: process.env.PATH ?? '', HOME: t.home },
+      home: t.home,
+      worktree: t.work,
+      settings: agyJobSettings(t.home, t.work),
+      mark: { closed: '/nowhere/a', open: '/nowhere/b' },
+      sandbox: t.agy.sandbox,
+      signal: new AbortController().signal,
+      timeoutMs: 40_000,
+      deadline: Date.now() + 3000,
+    };
+    const program = createHash('sha256').update(readFileSync(t.agy.bin)).digest('hex');
+    assert.equal(
+      await agyChanged(input, { version: '1.6.2', program, tokens: 0 }),
+      'after the job: agy did not answer within 3 s',
+    );
   });
 });
