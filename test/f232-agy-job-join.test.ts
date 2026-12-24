@@ -390,12 +390,13 @@ left.kill('SIGKILL');`);
           '-e',
           `import { createAgentRunner } from ${src('coding-agents.ts')};
 import { runCodingJobInWorktree } from ${src('coding-job.ts')};
-const [bin, home, repo] = process.argv.slice(1);
-const runner = createAgentRunner('antigravity', { bin, timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
+const [bin, home, repo, sandbox] = process.argv.slice(1);
+const runner = createAgentRunner('antigravity', { bin, agySandbox: JSON.parse(sandbox), timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
 await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
           agy.bin,
           ownHome,
           repo,
+          JSON.stringify(agy.sandbox),
         ],
         { stdio: 'ignore' },
       );
