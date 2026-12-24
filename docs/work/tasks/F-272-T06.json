@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-272-T06",
+  "parent": "F-272",
+  "title": "At 90% of the weekly window: one question to the owner, on the page and on the phone, with four choices",
+  "goal": "The owner decides how the week goes on, once for everything that shares the subscription",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: the session finishes its current step, saves and writes its note, and one card per subscription and week asks for the session, its agents, the queues and the keeper jobs together, however many reach the limit",
+    "The choices in the owner's order: 1 wait for the reset; 2 hand over to another subscription, named, only one that is signed in and has room (runnersWithRoom, F-221-T02); 3 go on with paid API use within his daily limit (`apiCredit.dayUsd`), with what is left of it; 4 go on with the last 10%. A choice that is not possible now is shown with its reason",
+    "No answer is choice 1: nothing goes on, and nothing changes agent, subscription or payment by itself (F-221-T02)",
+    "Only a page or phone session answers, never a chat message, an MCP call or a job; the answer is in the Ledger, holds until the week renews and can be taken back",
+    "This step carries out choices 1 and 4: 1 records the session for the weekly reset (F-272-T04); 4 lifts the weekly hold as Go on anyway does for the five hours, and the five-hour rules still hold",
+    "The same part of the page as F-268-T08's line, no second one; English and Italian, 1440 and 390 px; browser test; the owner sees the picture before it lands"
+  ],
+  "dependsOn": [
+    "F-272-T03",
+    "F-272-T05",
+    "F-268-T08"
+  ],
+  "resources": [
+    "src/window-hold.ts",
+    "src/needs-view.ts",
+    "src/server.ts",
+    "src/queue-supervisor.ts",
+    "test/weekly-limit-question.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

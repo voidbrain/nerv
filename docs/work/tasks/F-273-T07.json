@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-273-T07",
+  "parent": "F-273",
+  "title": "Low and Normal: queues, keeper jobs and sessions follow the level",
+  "goal": "The two careful levels work from end to end",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: queues and keeper jobs hold at 90% of the five hours until the reset, and at 90% of the week until the owner answers F-272-T06's one card (owner, 2026-12-24)",
+    "Low runs at most 1 queue and tries a local model first; Normal at most 3 and uses local only for small jobs. Local means a model whose trial batch is done; with none, the subscription is used",
+    "A queue over the maximum takes no new step and says why; its running step finishes, its setting and approval stay",
+    "No paid API use on Low; on Normal only after the owner's yes. Another agent is offered, never taken"
+  ],
+  "dependsOn": [
+    "F-273-T06",
+    "F-272-T06",
+    "F-268-T07"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-health.ts",
+    "src/window-hold.ts",
+    "test/usage-level-queues.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
