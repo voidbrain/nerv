@@ -8,6 +8,7 @@ import {
   inTempFolder,
   leftOfJob,
   markJob,
+  notedStart,
   openLentFolder,
   type JobMark,
 } from './agy-leftovers.ts';
@@ -445,12 +446,17 @@ export function createAgentRunner(
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
     let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    /** B-493-T10: where each agy of this job writes down that it runs. */
+    let note: string | undefined;
+    // What an agy job left running could change the files that any agent then commits.
+    await openLentFolder(worktree, options.findLeft).catch((e: unknown) => {
+      throw new Error(`setup: an Antigravity job ran in this worktree before: ${e instanceof Error ? e.message : e}`);
+    });
     try {
       if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git'))) {
         if (kind === 'antigravity' && inTempFolder(worktree))
           throw new Error('the repository is in a temp folder, which every agy job may write');
-        await openLentFolder(worktree, options.findLeft);
-        if (mark) closeLentFolder(worktree, mark);
+        if (mark) note = await closeLentFolder(worktree, mark);
         lent = await lendJobGitFolder(worktree);
       }
     } catch (e) {
@@ -472,6 +478,7 @@ export function createAgentRunner(
             home: env.HOME || homedir(),
             settings: agySettings,
             added,
+            ...(note === undefined ? {} : { note }),
             ...(lent ? { repositoryGitDir: jobGitDirs(worktree).common } : {}),
             signal,
             timeoutMs: options.timeoutMs,
@@ -490,8 +497,7 @@ export function createAgentRunner(
     };
     /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
     const leftRunning = async (): Promise<string | undefined> => {
-      if (!lent || !mark) return undefined;
-      return leftOfJob(worktree, mark, options.findLeft);
+      return note === undefined ? undefined : leftOfJob(note, options.findLeft);
     };
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (check) {
@@ -509,7 +515,10 @@ export function createAgentRunner(
     const changedAgy = async (): Promise<string | undefined> =>
       check &&
       checked &&
-      agyChanged({ ...check, signal: new AbortController().signal, deadline: Date.now() + 60_000 }, checked);
+      agyChanged(
+        { ...check, note: undefined, signal: new AbortController().signal, deadline: Date.now() + 60_000 },
+        checked,
+      );
     const ended = new Promise<CodingJobAgentOutput>((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
@@ -521,7 +530,7 @@ export function createAgentRunner(
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
       const bin = options.bin ?? command.file;
-      const child = spawn(bin, command.args, {
+      const child = spawn(...notedStart(note, bin, command.args), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
         env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
@@ -589,7 +598,7 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`);
         const settle = () => reject(done() ?? failed);
         // The self-check ran agy: the note stays when that left something.
-        if (lent && mark) void leftRunning().finally(settle);
+        if (note) void leftRunning().finally(settle);
         else settle();
       });
       // At the exit, not the close: a process left running may hold the output open.

@@ -18,7 +18,7 @@ import {
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import type { JobMark } from './agy-leftovers.ts';
+import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -202,6 +202,8 @@ export interface AgySelfCheckInput {
   repositoryGitDir?: string;
   /** The job's mark, which the settings carry. */
   mark: JobMark;
+  /** Where each agy writes down that it runs, while the job does (`notedStart`). */
+  note?: string | undefined;
   /** The job's own `--settings`. */
   settings: string;
   signal: AbortSignal;
@@ -210,7 +212,7 @@ export interface AgySelfCheckInput {
   deadline: number;
 }
 
-type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline'> & { signal?: AbortSignal };
+type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline' | 'note'> & { signal?: AbortSignal };
 
 /** The job's time limit ended during the check. */
 class OutOfTime extends Error {}
@@ -218,7 +220,7 @@ class OutOfTime extends Error {}
 /** Runs agy in `cwd` to its end, in a process group of its own, which is killed with everything it started. */
 function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(call.bin, args, {
+    const child = spawn(...notedStart(call.note, call.bin, args), {
       cwd,
       env: call.env,
       detached: true,
@@ -627,8 +629,9 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
     for (const folder of WORKSPACE_FOLDERS)
       if (lstatSync(join(input.worktree, folder), { throwIfNoEntry: false }))
         throw new Error(`the worktree has ${folder}, whose hooks and plugins agy runs outside its sandbox`);
-    const version = await agyVersion(input);
+    // First: it says when there is no agy.
     const program = await agyProgram(input);
+    const version = await agyVersion(input);
     await checkRules(input);
     await checkExtensions(input);
     await checkSandbox(input, (used) => (tokens = used));
