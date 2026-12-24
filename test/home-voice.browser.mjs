@@ -433,12 +433,17 @@ test(
           });
           await page('Page.navigate', { url: 'about:blank' });
           await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
-          await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+          // With the state line, which moves the cards when it comes.
+          await until(
+            `!!${card('nerv-home-chat .speak button')} && !!document.querySelector('nerv-home .state [data-tone="danger"]')`,
+            30000,
+          );
           // As the owner has it: Speak at the edge of a low screen, the whole chat on a higher one.
           const place = height === 360 ? `.speak').scrollIntoView({ block: 'end' })` : `bx-card').scrollIntoView()`;
           await evaluate(`document.querySelector('nerv-home-chat ${place}`);
           const before = await evaluate('scrollY');
-          await evaluate(`window.__say = 'Remind me to water the plants on the balcony and the ones by the stairs'`);
+          const words = 'Remind me to water the plants on the balcony and the ones by the stairs. ';
+          await evaluate(`window.__say = ${JSON.stringify(words.repeat(height === 360 ? 4 : 1))}`);
           await evaluate(press('nerv-home-chat .speak'));
           await until(`!!${card('nerv-home-chat .heard .yes')}`);
           const inView = `(() => { const b = ${card('nerv-home-chat .heard .acts')}.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`;
