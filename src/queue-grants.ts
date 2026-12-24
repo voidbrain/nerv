@@ -307,6 +307,20 @@ export class QueueGrants {
     return r.at;
   }
 
+  /**
+   * B-602: the jobs a queue limited to N may still start (`left`), and the steps it started already (`started`); null
+   * with no limit. From its grant while that holds or once its jobs are used up (only a save goes on), else `steps`, the
+   * limit its setting gives the next grant.
+   */
+  jobLimit(queue: number, steps: number | null, now = new Date()): { left: number; started: string[] } | null {
+    const s = this.standing(queue);
+    const started = s?.steps ? this.stepsUsed(s.id) : [];
+    const usedUp = s?.state === 'ended' && s.steps !== null && started.length >= s.steps;
+    if (s && (s.state === 'proposed' || usedUp || this.standingLive(s, now)))
+      return s.steps === null ? null : { left: Math.max(0, s.steps - started.length), started };
+    return steps === null ? null : { left: steps, started: [] };
+  }
+
   /** F-185-T34: the queue grant is approved on this base and its end time not reached. */
   standingLive(s: StandingGrant | null, now = new Date()): s is StandingGrant {
     return !!s && s.state === 'approved' && s.base === this.base() && (s.until === null || s.until > now.toISOString());

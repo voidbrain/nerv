@@ -14,7 +14,7 @@ export async function handleTerminalRoute(
   terminals: Terminals,
   req: IncomingMessage,
   path: string,
-  who: { bearer: string; device: string } | undefined,
+  who: { bearer: string; device: string; deviceId: string } | undefined,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
@@ -27,7 +27,11 @@ export async function handleTerminalRoute(
     if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
     else if (path === '/api/terminals' && req.method === 'POST')
       reply(201, await terminals.open(await readBody(req), who.device));
-    else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
+    else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
+    else if (path === '/api/terminals/layout' && req.method === 'PUT') {
+      await terminals.saveLayout(who.deviceId, await readBody(req));
+      reply(200, { ok: true });
+    } else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
     else if (one && !one[2] && req.method === 'DELETE') {
       terminals.close(one[1]!);
       reply(200, { ok: true });

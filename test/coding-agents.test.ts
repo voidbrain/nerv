@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -483,6 +483,120 @@ describe('F-090-T06 coding agent adapters', () => {
     await assert.rejects(p, /cancelled/);
     assert.ok(Date.now() - t0 < 10000);
   });
+
+  // The second agent ends at once, but what it started, with no output to hold open, does not.
+  for (const [what, trap, output] of [
+    ['an agent that ignores the stop, with what it started', "trap '' TERM", ''],
+    ['what an agent started that ignores the stop', '', '>/dev/null 2>&1'],
+  ])
+    it(`B-591: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // Both end by themselves after 20 s, whatever the test does.
+      const wait = 'for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done';
+      writeFileSync(
+        bin,
+        `#!/bin/sh\n${trap}\n(trap '' TERM; echo > '${dir}/up'; ${wait}) ${output} &\necho $! > '${dir}/child'\n${wait}\n`,
+      );
+      chmodSync(bin, 0o755);
+      const from = Date.now();
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up')) || !existsSync(join(dir, 'child')))
+        await new Promise((r) => setTimeout(r, 20));
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 15_000, 'not at its own end');
+      await new Promise((r) => setTimeout(r, 200));
+      assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
+    });
+
+  /** Stops an agent that has started `command` (JavaScript, ended after 5 s at the latest) in a group of its own or not. */
+  async function stopWith(command: string, own: boolean, stopGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-tree-'));
+    dirs.push(dir);
+    const bin = join(dir, 'agent');
+    const script = `const fs = require('node:fs'); setTimeout(() => process.exit(), 5000); ${command} fs.writeFileSync('up', '');`;
+    writeFileSync(
+      bin,
+      `#!${process.execPath}
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script)}], { detached: ${own}, stdio: 'ignore' });
+require('node:fs').writeFileSync('child', String(child.pid));
+setTimeout(() => process.exit(), 5000);
+`,
+    );
+    chmodSync(bin, 0o755);
+    const stop = new AbortController();
+    const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs })(dir, 'p', stop.signal);
+    while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+    const pid = Number(readFileSync(join(dir, 'child'), 'utf8'));
+    stop.abort();
+    await assert.rejects(p, /cancelled/);
+    const runs = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    // One left is not signalled here: it ends by itself.
+    const left = runs();
+    return { left, said: (file: string) => existsSync(join(dir, file)) };
+  }
+
+  // Claude Code runs each command in a process group of its own.
+  it(
+    'B-591: ends a command in a process group of its own',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const polite = await stopWith(
+        "process.on('SIGTERM', () => { fs.writeFileSync('asked', ''); process.exit(); });",
+        true,
+        3000,
+      );
+      assert.deepEqual([polite.left, polite.said('asked')], [false, true]);
+      assert.equal((await stopWith("process.on('SIGTERM', () => {});", true, 300)).left, false);
+    },
+  );
+
+  it(
+    'B-591: gives what the agent started its time to end, although the agent ended at once',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const slow =
+        "process.on('SIGTERM', () => setTimeout(() => { fs.writeFileSync('done', ''); process.exit(); }, 700));";
+      const { left, said } = await stopWith(slow, false, 4000);
+      assert.deepEqual([left, said('done')], [false, true]);
+    },
+  );
+
+  it(
+    'B-591: a stopped job ends although a program NERV cannot find holds its output open',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-orphan-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // In a group of its own, and its parent has ended; it ends by itself after 12 s.
+      const middle = `require('node:child_process').spawn(process.execPath, ['-e', "require('node:fs').writeFileSync('up', ''); setTimeout(() => {}, 12000)"], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();`;
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(middle)}], { stdio: 'inherit' });
+setTimeout(() => {}, 12000);
+`,
+      );
+      chmodSync(bin, 0o755);
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+      const from = Date.now();
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 6000, 'not when that program ends');
+    },
+  );
 
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(

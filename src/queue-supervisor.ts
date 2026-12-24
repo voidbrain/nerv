@@ -11,7 +11,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isDeepStrictEqual } from 'node:util';
 import { jobBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
-import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, liveClaim, type WorkGraphNode } from './live-index.ts';
+import { toVerify } from './step-state.ts';
+import { branchStep } from './coding-job.ts';
 import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
 import {
   afterRunFailure,
@@ -38,11 +40,12 @@ import {
   type StartStepReply,
 } from './queue-start.ts';
 import { formatDate, nearWhen } from './dates.ts';
-import { queueTerms } from './queue-setting.ts';
+import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
+  JOBS_USED_UP,
   QueueStore,
   VERIFY_BRIEF,
   type QueueBatch,
@@ -243,6 +246,14 @@ const WORDS = {
       `${step} is claimed${by ? ` by ${by}` : ''}: the queue takes the next step`,
     notReadyWait: (step: string) => `${step} is no longer ready for the queue`,
     jobCardWait: (step: string, job: string) => `${step} is done in ${job}, whose Open PR card waits for you`,
+    // B-602-T02: a batch from before, whose open steps were finished elsewhere.
+    finishedOutside: (how: 'closed' | 'implemented') => `finished outside this queue: ${how} in the work graph`,
+    oldBatchHeld: (batch: number, why: string) =>
+      `batch ${batch} was finished outside this queue and closes once nothing holds it: ${why}`,
+    stepClaimed: (step: string, by: string) => `${step} is claimed by ${by}`,
+    stepInPr: (step: string, pr: number) => `${step} is in the open PR #${pr}`,
+    cannotStart: (steps: string) =>
+      `nothing in the batch can start: the work graph has no open work for ${steps}. Mark each done or skipped (nerv queue) to go on`,
     jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
@@ -360,6 +371,14 @@ const WORDS = {
       `${step} è rivendicato${by ? ` da ${by}` : ''}: la coda prende il passo successivo`,
     notReadyWait: (step: string) => `${step} non è più pronto per la coda`,
     jobCardWait: (step: string, job: string) => `${step} è fatto in ${job}: la carta per aprire la sua PR ti aspetta`,
+    finishedOutside: (how: 'closed' | 'implemented') =>
+      `finito fuori da questa coda: ${how === 'closed' ? 'chiuso' : 'implementato'} nel grafo del lavoro`,
+    oldBatchHeld: (batch: number, why: string) =>
+      `il lotto ${batch} è stato finito fuori da questa coda e si chiude quando niente lo trattiene: ${why}`,
+    stepClaimed: (step: string, by: string) => `${step} è rivendicato da ${by}`,
+    stepInPr: (step: string, pr: number) => `${step} è nella PR aperta #${pr}`,
+    cannotStart: (steps: string) =>
+      `niente nel lotto può partire: il grafo del lavoro non ha lavoro aperto per ${steps}. Segna ognuno fatto o saltato (nerv queue) per andare avanti`,
     jobOpeningWait: (step: string, job: string) =>
       `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
@@ -703,6 +722,19 @@ export class QueueSupervisor {
         st.causes = ['disk'];
         continue;
       }
+      const old = running ? null : await this.settleOld(queue, b, graph, now);
+      if (old === 'settled') {
+        // The pass that follows at once closes the batch and freezes the next, which needs an approval of its own.
+        this.again = true;
+        st.wait = this.words.done(b.batch);
+        continue;
+      }
+      if (old) {
+        st.wait = this.words.oldBatchHeld(b.batch, old.why);
+        st.causes = [old.cause];
+        st.approval = old.approval ?? null;
+        continue;
+      }
       await this.queuePass(queue, b, g, {
         now,
         settings,
@@ -712,6 +744,12 @@ export class QueueSupervisor {
         st,
         health,
       });
+      // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
+      const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
+      if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
+        st.wait = this.words.runEnded;
+        st.causes = ['approval-limit'];
+      }
     }
     await this.lateSweep(now, graph);
     await this.verifyLanded();
@@ -738,6 +776,112 @@ export class QueueSupervisor {
     this.passed = true;
     // A hold past its limit is idle since the hold began, so health names it at once.
     for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
+  }
+
+  /**
+   * B-602-T02: a batch whose every open step was finished outside the queue (closed or implemented in the graph; a
+   * verify-and-close step only once closed) has nothing to start and would never end. Its steps are marked done and its
+   * own approval ends, so it closes as any finished batch. Never while a job, an open PR or a claim is on one of its
+   * steps, or while that cannot be read: `why` says what holds it. Null: the batch has work, or its jobs are not settled.
+   */
+  private async settleOld(
+    queue: number,
+    b: QueueBatch,
+    graph: () => Promise<readonly WorkGraphNode[] | null>,
+    now: Date,
+  ): Promise<'settled' | { why: string; cause: QueueCause; approval?: string } | null> {
+    const open = b.steps.filter((s) => s.state === 'open');
+    const nodes = open.length ? await graph() : null;
+    if (!nodes) return null;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const how = (s: QueueBatch['steps'][number]): 'closed' | 'implemented' | null => {
+      const n = byId.get(s.step);
+      if (n?.state === 'done') return 'closed';
+      return n && toVerify(n) && !s.brief?.startsWith('verify and close') ? 'implemented' : null;
+    };
+    const finished = open.map((s) => ({ step: s.step, how: how(s) }));
+    if (finished.some((f) => !f.how)) return null;
+    // A job of this batch that has not been told as ended, or whose own session goes on after a limit, is settled first.
+    const jobs = this.store.grants.jobs(queue, b.batch);
+    for (const s of open) {
+      const last = jobs.filter((j) => j.step === s.step).at(-1);
+      if (last && (last.cause === 'session-resume' || (last.state === 'ended' && last.notified === null))) return null;
+    }
+    const w = this.words;
+    const local = (): { why: string; cause: QueueCause; approval?: string } | null => {
+      if (this.uncertain(queue)) return { why: w.reconcile, cause: 'update-uncertain' };
+      const cards = this.jobCards(now);
+      const locks = this.locks();
+      for (const { step } of b.steps) {
+        const card = cards.get(step);
+        if (card?.opening) return { why: w.jobOpeningWait(step, card.job), cause: 'in-pr' };
+        if (card) return { why: w.jobCardWait(step, card.job), cause: 'card', approval: card.approval };
+        // A job whose step its name does not tell may be on this one.
+        const repo = step.slice(0, step.indexOf(':'));
+        const lock = locks.get(repo);
+        const on = lock && branchStep(`coding/${lock.step.replace(/^coding-/, '')}`);
+        if (lock && (!on || `${repo}:${on}` === step)) return { why: w.busy(repo), cause: 'repo-held' };
+      }
+      return null;
+    };
+    const held = (n: WorkGraphNode): { why: string; cause: QueueCause } | null => {
+      const pr = (n.prs ?? []).find((p) => p.state?.toLowerCase() === 'open');
+      if (pr) return { why: w.stepInPr(n.id, pr.number), cause: 'in-pr' };
+      return liveClaim(n.claim, now) ? { why: w.stepClaimed(n.id, n.claim!.owner), cause: 'claimed' } : null;
+    };
+    const before = local();
+    if (before) return before;
+    const steps = b.steps.map(
+      (s) => byId.get(s.step) ?? ({ id: s.step, prs: [], claim: null } as never as WorkGraphNode),
+    );
+    for (const n of steps) {
+      const on = held(n);
+      if (on) return on;
+    }
+    // B-516-T01: the graph may miss an open PR or a claim: GitHub is asked, and what it does not say holds the batch.
+    if (this.deps.taken)
+      for (const repo of new Set(steps.map((n) => n.id.slice(0, n.id.indexOf(':'))))) {
+        let taken: TakenSteps;
+        try {
+          taken = await this.deps.taken(repo);
+        } catch (e) {
+          return {
+            why: e instanceof TakenUnread && e.cut ? w.takenCut(repo, e.cut) : w.takenUnread(repo, e),
+            cause: 'other',
+          };
+        }
+        for (const n of steps.filter((x) => x.id.startsWith(`${repo}:`))) {
+          const on = held(withTaken(n, taken));
+          if (on) return on;
+          const cut = unreadPr(n.id, taken);
+          if (cut) return { why: w.takenFilesCut(n.id, cut), cause: 'in-pr' };
+        }
+      }
+    // Reading took time: a job, an agent, a Pause or a change to the batch made meanwhile wins, under the write lock.
+    const done = transaction(this.deps.db, () => {
+      const agent = this.store.agent(queue, b.batch);
+      if (
+        this.store.control(queue) ||
+        this.store.grants.running(queue) ||
+        (agent && !agent.ended) ||
+        !isDeepStrictEqual(this.store.current(queue), b)
+      )
+        return null;
+      const after = local();
+      if (after) return after;
+      for (const f of finished)
+        this.store.progress(queue, f.step, { state: 'done', note: w.finishedOutside(f.how!) }, now);
+      const g = this.store.grants.get(queue, b.batch);
+      this.store.grants.end(queue, b.batch, w.done(b.batch));
+      this.store.grants.refuse(queue, b.batch, w.done(b.batch), now);
+      return { card: g?.state === 'proposed' ? g.approval : null };
+    });
+    if (!done || 'why' in done) return done;
+    if (done.card)
+      await this.deps
+        .cancelCard?.(done.card)
+        .catch(() => console.error(`The start card of ${queueName(queue)}'s closed batch was not declined.`));
+    return 'settled';
   }
 
   /**
@@ -775,6 +919,14 @@ export class QueueSupervisor {
       return;
     }
     if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+    // B-602: a queue whose limit is used up freezes nothing more; the owner's next Save ends that at the next pass.
+    if (this.jobsLeft(queue, now) === 0) {
+      this.freezeWait.delete(queue);
+      const said = this.store.closing(queue, b.batch)?.report;
+      const text = said && reportByNerv(said) ? withNextBatch(said, nextBatchText(JOBS_USED_UP, [])) : said;
+      if (text && text !== said) this.store.reportNext(queue, b.batch, text);
+      return;
+    }
     const nodes = await graph();
     const startable = nodes
       ? nodes
@@ -1476,6 +1628,11 @@ export class QueueSupervisor {
     );
   }
 
+  /** B-602: the jobs the queue may still start under its limit; null with no limit. */
+  private jobsLeft(queue: number, now: Date): number | null {
+    return jobsLeft(this.queueTerms(queue, this.deps.settings(), now), this.store.grants, queue, now);
+  }
+
   /** Review of #1888: every step the grant may start has started. */
   private stepsDone(s: StandingGrant): boolean {
     return s.steps !== null && this.store.grants.stepsUsed(s.id).length >= s.steps;
@@ -1958,6 +2115,11 @@ export class QueueSupervisor {
     if (open.some((s) => tried.has(s.step))) {
       waits.push(w.tried);
       causes.add('other');
+    }
+    // B-602-T02: a queue that starts nothing always says why.
+    if (!waits.length) {
+      waits.push(w.cannotStart(open.map((s) => s.step).join(', ')));
+      causes.add('not-ready');
     }
     st.wait = waits.join('; ') || null;
     st.causes = [...causes];

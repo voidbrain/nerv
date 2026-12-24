@@ -21,7 +21,7 @@ import {
   READ_TOOLS,
 } from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
-import type { CreditGrant } from './api-credit-proxy.ts';
+import { answerLimit, type CreditDay, type CreditGrant } from './api-credit-proxy.ts';
 import { SDK_MODELS } from './cloud-models.ts';
 import { queueName } from './queue-runs.ts';
 import { localDay } from './chronicle.ts';
@@ -97,6 +97,19 @@ export class ApiCreditSpend {
           if (!/duplicate column/.test(String(e))) throw e;
         }
   }
+  /** B-603: `fn` reads and writes with no other process in between, so two never both take what is left. */
+  atomically<T>(fn: () => T): T {
+    if (this.db.isTransaction) return fn();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const out = fn();
+      this.db.exec('COMMIT');
+      return out;
+    } catch (e) {
+      if (this.db.isTransaction) this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
   /** B-387: a running job's reservation, held by this process until it settles; a lane job's names its lane. */
   reserve(day: string, usd: number, laneId?: string, queue?: number): number {
     return Number(
@@ -120,13 +133,14 @@ export class ApiCreditSpend {
       .prepare('UPDATE api_credit_spend SET usd = ?, counted_usd = ?, settled = 1, holder = NULL WHERE rowid = ?')
       .run(usd, usd, id);
   }
-  /** B-383: the count is not complete: the reservation stays for the day cap (or the count, if more), the count beside it. */
-  leaveUnsettled(id: number, countedUsd: number): void {
+  /** B-383: the count is not complete: the reservation stays for the day cap (or the count, if more), the count beside it.
+   *  B-603: `atMostUsd` when the most it can have cost is known. */
+  leaveUnsettled(id: number, countedUsd: number, atMostUsd?: number): void {
     this.db
       .prepare(
-        'UPDATE api_credit_spend SET usd = MAX(usd, ?), counted_usd = ?, settled = 0, holder = NULL WHERE rowid = ?',
+        'UPDATE api_credit_spend SET usd = COALESCE(?, MAX(usd, ?)), counted_usd = ?, settled = 0, holder = NULL WHERE rowid = ?',
       )
-      .run(countedUsd, countedUsd, id);
+      .run(atMostUsd ?? null, countedUsd, countedUsd, id);
   }
   /** F-223-T03: a lane's spend over all days: settled cost plus held reservations, each counted in full. */
   laneUsed(laneId: string): number {
@@ -138,9 +152,13 @@ export class ApiCreditSpend {
   /**
    * B-387: the day's spend in two parts: `held`, the reservations of jobs still running; `settled`, every other row in
    * full (settled costs, reservations left unsettled, and those of a process that is gone, whose usage is unknown).
+   * B-603: `day` is today. An unsettled row of another day counts too while its requests may still run (JOB_ENDED_MS).
+   * `but`: the asking job's own row.
    */
-  usedOn(day: string): { settled: number; held: number } {
-    const rows = this.db.prepare('SELECT holder, usd FROM api_credit_spend WHERE day = ?').all(day) as {
+  usedOn(day: string, but = -1): { settled: number; held: number } {
+    const rows = this.db
+      .prepare('SELECT holder, usd FROM api_credit_spend WHERE (day = ? OR (settled = 0 AND at > ?)) AND rowid <> ?')
+      .all(day, new Date(Date.now() - JOB_ENDED_MS).toISOString(), but) as {
       holder: number | null;
       usd: number;
     }[];
@@ -166,6 +184,9 @@ export class ApiCreditSpend {
     return round(settled + held);
   }
 }
+
+/** No request of a job runs this long after its reservation: a job ends after 30 minutes (CODING_JOB_TIMEOUT_MS). */
+const JOB_ENDED_MS = 60 * 60_000;
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
@@ -194,7 +215,7 @@ export const laneFloor = (jobUsd: number) => Math.min(jobUsd, 0.5);
 /** The API-credit proxy as the runner uses it (tests pass a fake). */
 export interface ApiCredit {
   key: () => string | undefined;
-  grant: (budgetUsd: number) => Promise<CreditGrant>;
+  grant: (budgetUsd: number, day?: CreditDay) => Promise<CreditGrant>;
 }
 
 export interface ClaudeSdkRunnerOptions {
@@ -310,27 +331,73 @@ export function createClaudeSdkRunner(
     if (windows) throw new Error(windows);
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
-    // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
-    const r = room();
-    if ('refused' in r)
+    const lane = options.lane;
+    // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked. Reserved before
+    // the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
+    const start = options.spend.atomically(() => {
+      const r = room();
+      if ('refused' in r) return r;
+      const budget = Math.min(options.caps.jobUsd, r.left, r.laneLeft);
+      const id = options.spend.reserve(r.day, budget, lane?.id, options.queue?.id);
+      return { day: r.day, budget, id, short: r.left <= r.laneLeft ? ('day' as const) : ('cap' as const) };
+    });
+    if ('refused' in start)
       return {
         notStarted: true,
         testPassed: false,
-        testSummary: r.refused,
+        testSummary: start.refused,
         tokens: 0,
         costUsd: 0,
-        ...(r.day ? { cut: 'day' } : {}),
+        ...(start.day ? { cut: 'day' } : {}),
       };
-    const { day, left, laneLeft } = r;
-    const lane = options.lane;
-    const budget = Math.min(options.caps.jobUsd, left, laneLeft);
-    // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
-    const reservation = options.spend.reserve(day, budget, lane?.id, options.queue?.id);
+    const { budget, short } = start;
+    /** The job's row, and what the job had spent when it began: a job over midnight has one for each day. */
+    let row = { id: start.id, day: start.day, spentUsd: 0, countedUsd: 0 };
+    let total = budget;
+    let ended = false;
+    const settle = (costUsd: number) => {
+      ended = true;
+      options.spend.settle(row.id, round(costUsd - row.countedUsd));
+    };
+    const leaveUnsettled = (costUsd: number) => {
+      ended = true;
+      options.spend.leaveUnsettled(row.id, round(costUsd - row.countedUsd));
+    };
+    /** What the job had spent when its new day began, until that day is saved. */
+    let midnight: { spentUsd: number; countedUsd: number } | undefined;
+    /** B-603: what a request costs counts on the day it ends, so after midnight the rest of the budget moves to today. */
+    const onDay: CreditDay = ({ spentUsd, countedUsd, heldUsd, needUsd }) => {
+      const today = options.today();
+      if (ended || today === row.day) return { budgetUsd: total };
+      const at = (midnight ??= { spentUsd, countedUsd });
+      const moved = options.spend.atomically(() => {
+        const used = options.spend.usedOn(today, row.id);
+        const left = round(options.caps.dayUsd - used.settled - used.held);
+        const least = spentUsd - at.spentUsd + heldUsd + needUsd;
+        if (needUsd && left < least)
+          return {
+            refused:
+              `it may cost up to ${usd(needUsd)}, and the daily API-credit cap of ${usd(options.caps.dayUsd)} has no ` +
+              `room for it (${usd(used.settled)} spent today, ${usd(used.held)} held by other running jobs).`,
+          };
+        const hold = round(Math.max(least, Math.min(total - at.spentUsd, left)));
+        const [spent, counted] = [round(at.spentUsd - row.spentUsd), round(at.countedUsd - row.countedUsd)];
+        if (spent > counted) options.spend.leaveUnsettled(row.id, counted, spent);
+        else options.spend.settle(row.id, counted);
+        return { hold, id: options.spend.reserve(today, hold, lane?.id, options.queue?.id) };
+      });
+      if (moved.refused !== undefined) return { refused: moved.refused };
+      // Only once it is saved: a failed commit (a full disk) leaves the old row, and the next request tries again.
+      row = { id: moved.id, day: today, ...at };
+      total = at.spentUsd + moved.hold;
+      midnight = undefined;
+      return { budgetUsd: total };
+    };
     let grant: CreditGrant;
     try {
-      grant = await options.credit.grant(budget);
+      grant = await options.credit.grant(budget, onDay);
     } catch (err) {
-      options.spend.settle(reservation, 0);
+      settle(0);
       throw err;
     }
     // The key and the job's token are hidden from everything the job shows, whatever the agent prints.
@@ -346,28 +413,45 @@ export function createClaudeSdkRunner(
     if (signal.aborted) onAbort();
     else signal.addEventListener('abort', onAbort, { once: true });
     const env = options.env ?? process.env;
+    /** No request more; whether those still running were counted in time. */
+    const lastRequests = () => {
+      grant.revoke();
+      return Promise.race([
+        grant.idle().then(() => true),
+        new Promise<false>((done) => setTimeout(() => done(false), IDLE_WAIT_MS).unref()),
+      ]);
+    };
+    /** B-603: the job ended because a request did not fit in what was left. */
+    const stoppedByRefusal = () => {
+      const { tokens, costUsd, refused } = grant.usage();
+      if (!refused) return undefined;
+      return {
+        testPassed: false,
+        testSummary: `Stopped: a request was not sent, because ${refused.why}`,
+        tokens,
+        costUsd,
+        // B-582: only the job's own limit, as below.
+        ...(refused.byJob && total === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
+      };
+    };
     /**
      * B-387 on B-383's ledger: a run with no result settles to what the proxy counted once its requests still in flight
      * are counted, and its summary says so; if they do not end in time, or a reply was cut before its end (its output is
      * not counted), the reservation stays unsettled (`unsettledUsd`, B-383).
      */
     const endWithoutResult = async () => {
-      grant.revoke();
-      const idle = await Promise.race([
-        grant.idle().then(() => true),
-        new Promise<false>((done) => setTimeout(() => done(false), IDLE_WAIT_MS).unref()),
-      ]);
+      const idle = await lastRequests();
       const { tokens, costUsd, cut } = grant.usage();
       // B-387 review: a reply cut mid-stream counted its input, not the output it streamed: the count is no cost.
       if (idle && !cut) {
-        options.spend.settle(reservation, costUsd);
+        settle(costUsd);
         return {
           tokens,
           costUsd,
           note: `. API credit: ${usd(costUsd)} counted by the proxy; the reservation settled to it`,
         };
       }
-      options.spend.leaveUnsettled(reservation, costUsd);
+      leaveUnsettled(costUsd);
       return { tokens, costUsd, note: '', unsettledUsd: Math.max(budget, costUsd) };
     };
     try {
@@ -387,6 +471,7 @@ export function createClaudeSdkRunner(
             ANTHROPIC_BASE_URL: grant.baseUrl,
             ANTHROPIC_API_KEY: grant.token,
             CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+            CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(answerLimit(model, budget)),
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           },
           tools: SDK_TOOLS,
@@ -458,12 +543,15 @@ export function createClaudeSdkRunner(
         const { note, ...spend } = await endWithoutResult();
         return { testPassed: false, testSummary: `claude-sdk ended without a result${note}.`, ...spend };
       }
+      const idle = await lastRequests();
       // The proxy's count of what the API reported, not the SDK's estimate.
       const { tokens, costUsd, cut } = grant.usage();
       // B-408: a reply cut earlier in the job (and retried by the SDK) counted its input, not the output it streamed:
       // the reservation stays (or the count, if more), the count beside it, as without a result.
-      if (cut) options.spend.leaveUnsettled(reservation, costUsd);
-      else options.spend.settle(reservation, costUsd);
+      if (cut || !idle) leaveUnsettled(costUsd);
+      else settle(costUsd);
+      const refusal = result.is_error ? stoppedByRefusal() : undefined;
+      if (refusal) return refusal;
       if (result.subtype === 'error_max_budget_usd')
         return {
           testPassed: false,
@@ -471,7 +559,7 @@ export function createClaudeSdkRunner(
           tokens,
           costUsd,
           // B-582: only the job's own limit; a budget cut by the day, a lane or a queue says nothing about the job.
-          ...(budget === options.caps.jobUsd ? { reachedLimit: true } : { cut: left <= laneLeft ? 'day' : 'cap' }),
+          ...(budget === options.caps.jobUsd ? { reachedLimit: true } : { cut: short }),
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
@@ -479,6 +567,8 @@ export function createClaudeSdkRunner(
     } catch (err) {
       // B-383: what the proxy counted travels with the failure, so the job's detail shows it.
       const { note, ...spend } = await endWithoutResult();
+      const refusal = stopped ? undefined : stoppedByRefusal();
+      if (refusal) return { ...refusal, ...spend };
       if (stopped) throw new CodingAgentError(`claude-sdk ${stopped}${note}`, spend);
       throw new CodingAgentError(
         hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`) + note,

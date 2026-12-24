@@ -562,6 +562,8 @@ export async function readQueueNext(
   queue: number,
   named: readonly string[] = [],
   verify = false,
+  /** B-602: the jobs the queue may still start, read as it freezes. */
+  limit: () => number | null = () => null,
 ): Promise<QueueNext> {
   // B-441-T09: an open batch needs no graph: answer from the store before any slow read.
   const open = queues.openBatchNext(queue);
@@ -609,6 +611,7 @@ export async function readQueueNext(
         openPrs,
         undoableSteps(ready, texts),
         verify,
+        limit(),
       );
       const cutFiles = new Set(
         ready.filter((step) => !openPrs.has(step)).flatMap((step) => filesUnread(step, open.sources) ?? []),
