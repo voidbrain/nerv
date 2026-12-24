@@ -1535,3 +1535,7 @@ Steps landed in train #2558, records only (#2561): B-558-T02, B-568-T03, B-589-T
 ## 2026-12-23 — merge train #2579
 
 Merge train #2579: #2570, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-24 — merge train #2599
+
+Merge train #2599: #2588, merged together from main with PRs that their steps' history names, and tested by one CI run; each PR keeps its own merge commit and its own record names.
