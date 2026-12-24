@@ -1,7 +1,7 @@
 /** F-174-T04: a file dropped on a terminal pastes its path, and no file name can run anything at the prompt. */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -17,7 +17,7 @@ import {
 import { opendir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { dropRoots, findDropped, quotePath } from '../src/terminal-drop.ts';
+import { dropRoots, findDropped, quotePath, searchDropped } from '../src/terminal-drop.ts';
 
 const ESC = '\x1b';
 
@@ -269,7 +269,7 @@ test(
     chmodSync(join(m.home, 'Desktop'), 0);
     const roots = dropRoots(m.folders, m.folders[0]!);
     const missing = await findDropped(m.dropped('b.txt'), roots);
-    assert.deepEqual(missing, { paths: [], partial: false, unread: [join(m.home, 'Desktop')] });
+    assert.deepEqual(missing, { paths: [], partial: false, unread: [join(m.home, 'Desktop')], silent: [] });
     const found = await findDropped(m.dropped('a.txt'), roots);
     assert.deepEqual([found.paths, found.unread], [[at], [join(m.home, 'Desktop')]], 'the other folders are searched');
     chmodSync(join(m.home, 'Desktop'), 0o700);
@@ -278,59 +278,80 @@ test(
   },
 );
 
-test('a folder that never answers does not hold the search', async (t) => {
+// What holds a thread here is a pipe, which Windows has none of.
+const noTerminal = {
+  skip: process.platform === 'win32' && 'NERV opens no terminal on Windows (F-174-T29: no guard there)',
+};
+/** Folders with a dead disk under them, beside a healthy Desktop and Downloads. */
+function dead(m: ReturnType<typeof mac>, count: number, kind: 'no-path' | 'no-list') {
+  const repos = Array.from({ length: count }, (_, n) => {
+    const path = join(m.home, `code/dead${n}`);
+    mkdirSync(path, { recursive: true });
+    execFileSync('mkfifo', [`${path}.${kind}`]);
+    return { id: `dead${n}`, label: `dead${n}`, path, readOnly: true as const };
+  });
+  return {
+    paths: repos.map((r) => r.path),
+    folders: [m.folders[0]!, ...repos, ...m.folders.slice(1)],
+    revive: () => repos.forEach((r) => rmSync(`${r.path}.${kind}`)),
+  };
+}
+const preload = {
+  againMs: 50,
+  execArgv: ['--import', new URL('./fixtures/silent-folders.mjs', import.meta.url).href],
+};
+const later = () => new Promise((done) => setTimeout(done, 500));
+
+for (const kind of ['no-path', 'no-list'] as const)
+  for (const count of [2, 3, 5])
+    test(`${count} folders that never answer (${kind}) hide no file elsewhere, at each drop`, noTerminal, async (t) => {
+      const m = mac(t);
+      const d = dead(m, count, kind);
+      const there = [m.put('Desktop/a.txt'), m.put('Downloads/deep/a.txt'), m.put('code/relay/a.txt')];
+      // The terminal itself may stand in a dead one.
+      const roots = dropRoots(d.folders, d.folders[1]!);
+      for (const drop of ['first', 'second', 'third']) {
+        // The second follows at once, as with several files; the third asks the folders again.
+        if (drop === 'third') await later();
+        const started = Date.now();
+        const r = await searchDropped(m.dropped('a.txt'), roots, m.home, preload);
+        assert.deepEqual(r.paths.sort(), there.toSorted(), drop);
+        assert.deepEqual([r.silent.sort(), r.unread, r.partial], [d.paths, [], false], drop);
+        assert.ok(Date.now() - started < 5000, `${drop}: ${Date.now() - started} ms`);
+      }
+      d.revive();
+      await later();
+      const again = m.put('code/dead1/a.txt');
+      const r = await searchDropped(m.dropped('a.txt'), roots, m.home, preload);
+      assert.deepEqual([r.paths.sort(), r.silent], [[...there, again].sort(), []], 'they answer again');
+    });
+
+test('drops at the same moment all get their answer', noTerminal, async (t) => {
+  const m = mac(t);
+  const d = dead(m, 2, 'no-list');
+  const at = m.put('Desktop/a.txt');
+  const roots = dropRoots(d.folders, m.folders[0]!);
+  const all = await Promise.all([1, 2, 3].map(() => searchDropped(m.dropped('a.txt'), roots, m.home, preload)));
+  for (const r of all) assert.deepEqual([r.paths, r.silent.sort()], [[at], d.paths]);
+});
+
+test('a folder still held by an earlier search is named and not asked', async (t) => {
   const m = mac(t);
   const at = m.put('Downloads/a.txt');
   m.put('Desktop/a.txt');
   const desktop = join(m.home, 'Desktop');
-  const started = Date.now();
-  let asked = 0;
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  const search = () =>
-    findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[0]!), {
-      folderMs: 100,
-      open: async (path) => {
-        if (path === desktop && ++asked) await held;
-        return opendir(path);
-      },
-    });
-  for (let i = 0; i < 3; i++) {
-    const r = await search();
-    assert.deepEqual([r.paths, r.unread], [[at], [desktop]]);
-  }
-  assert.equal(asked, 1, 'while it is held no other read of it starts');
-  assert.ok(Date.now() - started < 2000);
-  answer();
-  await new Promise((done) => setTimeout(done, 100));
-  const r = await search();
-  assert.deepEqual([r.paths.length, r.unread], [2, []], 'once it answers it is searched again');
+  const r = await findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[0]!), { skip: [desktop] });
+  assert.deepEqual([r.paths, r.silent, r.unread], [[at], [desktop], []]);
 });
 
-test('folders that never answer hold two reads at most, and the search ends in its time', async (t) => {
+test('a search ends in its time, whatever the folders do', async (t) => {
   const m = mac(t);
-  m.put('Desktop/a.txt');
-  const asked: string[] = [];
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  const roots = ['one', 'two', 'three', 'four', 'five'].map((name) => ({ path: join(m.home, name) }));
-  const resolve = async (path: string) => {
-    asked.push(path);
-    await held;
-    return path;
+  const at = m.put('Desktop/a.txt');
+  for (let i = 0; i < 5; i++) m.put(`Downloads/slow${i}/x.txt`);
+  const open = async (path: string) => {
+    if (path.includes('slow')) await new Promise((done) => setTimeout(done, 400));
+    return opendir(path);
   };
-  const started = Date.now();
-  const r = await findDropped(m.dropped('a.txt'), roots, { folderMs: 100, resolve });
-  assert.deepEqual(asked, [roots[0]!.path, roots[1]!.path]);
-  assert.deepEqual([r.paths, r.unread], [[], roots.map((x) => x.path)]);
-  assert.ok(Date.now() - started < 2000);
-  answer();
-  await new Promise((done) => setTimeout(done, 50));
-  // Slow ones that do answer count against the same time as the search.
-  const slow = async (path: string) => {
-    await new Promise((done) => setTimeout(done, 80));
-    return path;
-  };
-  const late = await findDropped(m.dropped('a.txt'), roots, { ms: 100, folderMs: 1000, resolve: slow });
-  assert.equal(late.partial, true);
+  const r = await findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[0]!), { ms: 1000, open });
+  assert.deepEqual([r.paths, r.partial, r.silent], [[at], true, []]);
 });
