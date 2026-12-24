@@ -32,7 +32,7 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [{ "pr": 2634 }],
   "areas": [
     "fpv"
   ]
