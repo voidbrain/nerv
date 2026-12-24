@@ -49,6 +49,10 @@
     {
       "date": "2026-12-23",
       "text": "Failing tests first, then code: at its 30 minutes a codex, opencode or agy job is stopped as at its use limit, its work kept on its branch and the queue goes on. The use of codex and opencode at that point is not measured; agy reports each step's tokens while it works (one small real run, 2026-12-23), so its use is said. The codex check waits for 2026-12-27 (F-268-T09), a token limit for agy for measured jobs (F-268-T10). A job the day's API credit refuses or cuts short leaves its step to start again when a whole job's credit is there."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Merge with B-603 (#2598's main): a job now also stops when a request does not fit, a new way the day's credit cuts it short. Failing test first (test/b603-credit-reserve.test.ts): its step waits for the credit; a request that cannot be priced does not."
     }
   ]
 }

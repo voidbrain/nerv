@@ -350,7 +350,11 @@ export function createClaudeSdkRunner(
         costUsd: 0,
         ...(start.day ? { cut: 'day' } : {}),
       };
-    const { budget, short } = start;
+    const { budget } = start;
+    /** F-268-T05: what keeps the budget under the job's own cap: the day's credit, or a lane's or queue's cap. */
+    let { short } = start;
+    /** Why the day had no room for the last request it refused. */
+    let dayFull: string | undefined;
     /** The job's row, and what the job had spent when it began: a job over midnight has one for each day. */
     let row = { id: start.id, day: start.day, spentUsd: 0, countedUsd: 0 };
     let total = budget;
@@ -384,9 +388,10 @@ export function createClaudeSdkRunner(
         const [spent, counted] = [round(at.spentUsd - row.spentUsd), round(at.countedUsd - row.countedUsd)];
         if (spent > counted) options.spend.leaveUnsettled(row.id, counted, spent);
         else options.spend.settle(row.id, counted);
+        if (left < total - at.spentUsd) short = 'day';
         return { hold, id: options.spend.reserve(today, hold, lane?.id, options.queue?.id) };
       });
-      if (moved.refused !== undefined) return { refused: moved.refused };
+      if (moved.refused !== undefined) return { refused: (dayFull = moved.refused) };
       // Only once it is saved: a failed commit (a full disk) leaves the old row, and the next request tries again.
       row = { id: moved.id, day: today, ...at };
       total = at.spentUsd + moved.hold;
@@ -430,8 +435,14 @@ export function createClaudeSdkRunner(
         testSummary: `Stopped: a request was not sent, because ${refused.why}`,
         tokens,
         costUsd,
-        // B-582: only the job's own limit, as below.
-        ...(refused.byJob && total === options.caps.jobUsd ? { reachedLimit: true as const } : {}),
+        // B-582: only the job's own limit, as below. A request that cannot be priced or saved is neither's.
+        ...(refused.byJob
+          ? total === options.caps.jobUsd
+            ? { reachedLimit: true as const }
+            : { cut: short }
+          : refused.why === dayFull
+            ? { cut: 'day' as const }
+            : {}),
       };
     };
     /**
