@@ -3,12 +3,14 @@
 // the service manager, ps and git first on PATH: nothing asks or changes this machine's own service.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { Store } from '../src/store.ts';
 
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
 const root = join(import.meta.dirname, '..');
@@ -28,14 +30,16 @@ async function heldBy(action: 'stop' | 'install') {
   for (const dir of [bin, data, join(source, 'src')]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   writeFileSync(join(source, 'src/cli.ts'), '');
   writeFileSync(join(source, 'package.json'), '{}');
+  const keys = generateKeyPairSync('ed25519');
   const config = { port: await freePort(), base: { id: 'BASE-01', name: 'Neutral fixture' } };
   for (const [name, text] of Object.entries({
     'config.json': JSON.stringify(config),
-    token: 'neutral-fixture-token',
-    'base-key': 'neutral',
-    'base.pub': 'neutral',
+    token: 'neutral-fixture-token-of-invented-letters',
+    'base-key': keys.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
+    'base.pub': keys.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
   }))
     writeFileSync(join(data, name), text, { mode: 0o600 });
+  new Store(join(data, 'nerv.sqlite'), undefined, { home: data }).close();
   const script = (name: string, body: string) =>
     writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${home}/calls'\n${body}\n`, { mode: 0o755 });
   script('launchctl', `case "$2" in */io.*) echo 'Could not find service' >&2; exit 113;; esac`);
