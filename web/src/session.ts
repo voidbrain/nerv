@@ -33,6 +33,8 @@ export interface SessionDeps {
   pause?(ms: number): Promise<void>;
   /** B-436-T06: resolves once the page is shown; without it the page counts as shown. */
   shown?(): Promise<void>;
+  /** B-607-T02: the owner pressed something just now; without it every change counts as pressed. */
+  pressed?(): boolean;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -65,6 +67,11 @@ const MAX_LATE_READS = 5;
 /** B-609: how long each further try of a read that has a time limit may take. */
 const RETRY_LIMIT_MS = 2 * 60_000;
 
+/** B-607-T02: how long a change without an answer holds back the same press. */
+const HOLD_MS = 30_000;
+/** B-607-T02: how long the page still says that a change was sent again, once that one is answered. */
+const READ_MS = 10_000;
+
 export class Session {
   readonly token = signal('');
   readonly paired = signal(false);
@@ -80,8 +87,11 @@ export class Session {
   readonly updating = signal<'' | 'running' | 'off'>('');
   /** F-267-T03: the writes whose answer has not come. */
   private writes = 0;
-  /** B-607: the last change sent, while it is on its way. */
-  private last: { key: string; answer: Promise<unknown> } | null = null;
+  /** B-607: the last change sent, while it is on its way; the same press joins it until `until`. */
+  private last: { key: string; answer: Promise<unknown>; until: number } | null = null;
+  /** B-607-T02: the last change was sent again, as the first got no answer in time. */
+  readonly resent = signal(false);
+  private again: Promise<unknown> | null = null;
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -168,21 +178,28 @@ export class Session {
   /**
    * An authenticated JSON call. Throws a RequestError with the status and the server's message. B-436-T06: a read (a
    * call without a method) that meets the service's full queue waits and is asked again until it is answered; a write
-   * is never repeated here.
+   * is never repeated here. `oneUse`: the answer serves one caller only, such as a one-time ticket.
    */
-  async request(path: string, init: RequestInit = {}): Promise<unknown> {
+  async request(path: string, init: RequestInit = {}, oneUse = false): Promise<unknown> {
     if (init.method === 'GET') return this.send(path, init);
     if (init.method) {
       // B-607: the same change pressed again gets the answer of the one on its way. Only the last one sent counts, so
       // on, off and on again are three changes.
       const key = JSON.stringify([init.method, path, init.body]);
-      if (this.last?.key === key) return this.last.answer;
+      const first = !oneUse && this.last?.key === key ? this.last : null;
+      if (first && Date.now() < first.until) return first.answer;
+      if (first || (this.deps.pressed?.() ?? true)) this.resent.set(!!first);
       this.writes++;
       const answer = this.send(path, init).finally(() => {
         this.writes--;
         if (this.last?.answer === answer) this.last = null;
       });
-      this.last = { key, answer };
+      this.last = { key, answer, until: Date.now() + HOLD_MS };
+      if (first) {
+        this.again = answer;
+        const read = () => setTimeout(() => this.again === answer && this.resent.set(false), READ_MS);
+        answer.then(read, read);
+      }
       return answer;
     }
     if (this.waitingReads.has(path)) return this.join(path);
@@ -282,12 +299,15 @@ export class Session {
   leavePage(): void {
     for (const w of this.waitingReads.values()) w.said = false;
     this.waiting.set(false);
+    this.resent.set(false);
   }
 
-  /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a read of the one before. */
+  /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a call of the one before. */
   private dropWaiting(): void {
     this.waitingReads = new Map();
     this.waiting.set(false);
+    this.last = null;
+    this.resent.set(false);
   }
 
   /** The credential stopped working (401): forget a kept device and this tab's session, so the next launch asks again. */
