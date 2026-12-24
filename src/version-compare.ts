@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, fstatSync, read, type Stats } from 'node:fs';
-import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, utimes, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -146,7 +146,7 @@ function parseSide(side: string): Side {
 
 interface Run {
   bytes: RunGit;
-  git: (args: string[], input?: string) => Promise<string>;
+  git: (args: string[], input?: string | Buffer) => Promise<string>;
   /** Git's exit code 1 is an answer ("none"), not a failure. */
   ask: (args: string[]) => Promise<string | null>;
   with: (env: NodeJS.ProcessEnv, budget?: Budget, maxOutput?: number) => Run;
@@ -165,7 +165,7 @@ const tooSlow = ({ total }: Budget) =>
 
 /** Git's calls run one after another, each within what the ones before it left. */
 function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget, maxOutput = MAX_GIT_OUTPUT): Run {
-  const bytes = async (args: string[], input = '') => {
+  const bytes = async (args: string[], input: string | Buffer = '') => {
     if (budget.left <= 0) throw tooSlow(budget);
     const start = performance.now();
     const child = execFileAsync('git', ['--no-pager', ...args], {
@@ -187,7 +187,7 @@ function runner(cwd: string, env: NodeJS.ProcessEnv, budget: Budget, maxOutput =
       budget.left -= performance.now() - start;
     }
   };
-  const git = async (args: string[], input?: string) => (await bytes(args, input)).toString('utf8');
+  const git = async (args: string[], input?: string | Buffer) => (await bytes(args, input)).toString('utf8');
   return {
     env,
     bytes,
@@ -415,25 +415,11 @@ const inTree = (path: string) =>
 /** The worktree as it is on disk, ignored files left out, as a tree in the comparison's own object folder. */
 async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Resolved, 'side'>> {
   const { algorithm, scratch } = state;
-  const index = join(await mkdtemp(join(scratch, 'index-')), 'index');
-  let shared: string | undefined;
-  try {
-    const { data, stat } = await readPlain(join(tree.admin, 'index'), MAX_INDEX);
-    await writeFile(index, data);
-    // Git reads a file again when it changed about when the index was written, so the copy must not look newer.
-    const time = Math.floor(stat.mtimeMs / 1000);
-    await utimes(index, time, time);
-    shared = sharedPart(data, algorithm);
-  } catch (e) {
-    if ((e as { code?: string }).code !== 'ENOENT') throw e;
-  }
-  const env: NodeJS.ProcessEnv = { ...state.run.env, GIT_WORK_TREE: tree.path, GIT_INDEX_FILE: index };
+  const own = await mkdtemp(join(scratch, 'index-'));
+  const env: NodeJS.ProcessEnv = { ...state.run.env, GIT_WORK_TREE: tree.path, GIT_INDEX_FILE: join(own, 'index') };
   const run = state.run.with(env, state.reading);
-  if (shared) await joinIndex(join(tree.admin, shared), dirname(index), run);
-  const marked = await clearMarks(tree.path, run);
-  const changed = (
-    await run.git(['-C', tree.path, 'diff-files', '--name-only', '-z', '--no-ext-diff', '--ignore-submodules=all'])
-  ).split('\0');
+  const { marked, touched } = await makeIndex(tree, own, run, algorithm);
+  const changed = [...(await changedFiles(tree, run)), ...touched];
   const untracked = (await run.git(['-C', tree.path, 'ls-files', '-z', '--others', '--exclude-standard'])).split('\0');
   // Which files a filter keeps is asked with the repository's own attributes; asking runs none.
   const { GIT_ATTR_SOURCE: _, ...attributes } = env;
@@ -451,9 +437,7 @@ async function worktreeTree(tree: Worktree, state: Comparison): Promise<Omit<Res
   };
   const kept = await filtered([...changed, ...untracked], state.reading);
   const readUntil = state.now() + state.reading.left;
-  const notRead: NotRead[] = [...marked.keys()]
-    .filter((path) => path.includes('\uFFFD'))
-    .map((path) => ({ path, tracked: true, why: 'name' }));
+  const notRead: NotRead[] = [];
   const removed: string[] = [];
   const entries: string[] = [];
   const folders = new Map<string, Promise<boolean>>([['.', Promise.resolve(true)]]);
@@ -570,27 +554,57 @@ function sharedPart(index: Buffer, algorithm: string): string | undefined {
   return undefined;
 }
 
+const changedFiles = async (tree: Worktree, run: Run) =>
+  (
+    await run.git(['-C', tree.path, 'diff-files', '--name-only', '-z', '--no-ext-diff', '--ignore-submodules=all'])
+  ).split('\0');
+
+/**
+ * An index of this comparison's own, with the names and objects of the worktree's. A job can write any index, so its
+ * times and marks are not taken over: git reads each file on the disk to say whether it changed. Given back: the files
+ * the worktree's index told git not to look at, and those that changed by its times, as git calls a file with only other
+ * line endings unchanged once it has read it.
+ */
+async function makeIndex(
+  tree: Worktree,
+  own: string,
+  run: Run,
+  algorithm: string,
+): Promise<{ marked: Map<string, 'unchanged' | 'left-out'>; touched: string[] }> {
+  const marked = new Map<string, 'unchanged' | 'left-out'>();
+  let data: Buffer;
+  try {
+    ({ data } = await readPlain(join(tree.admin, 'index'), MAX_INDEX));
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ENOENT') return { marked, touched: [] };
+    throw e;
+  }
+  const theirs = run.with({ ...run.env, GIT_INDEX_FILE: join(own, 'theirs') }, undefined, 2 * MAX_INDEX);
+  await writeFile(join(own, 'theirs'), data);
+  const shared = sharedPart(data, algorithm);
+  if (shared) await joinIndex(join(tree.admin, shared), own, theirs);
+  // By its bytes, as a name can be in any encoding: a letter for the mark, then the entry as `--index-info` takes it.
+  const lines = (await theirs.bytes(['ls-files', '-v', '-s', '-z'])).toString('latin1').split('\0').slice(0, -1);
+  if (!lines.length) return { marked, touched: [] };
+  for (const line of lines) {
+    const name = line.slice(line.indexOf('\t') + 1);
+    if (!name || name === './') throw new CompareError(409, 'This worktree’s index has files without a name.');
+    if (/^[a-zS]/.test(line))
+      marked.set(Buffer.from(name, 'latin1').toString('utf8'), /^s/i.test(line) ? 'left-out' : 'unchanged');
+  }
+  const entries = lines.map((line) => `${line.slice(2)}\0`).join('');
+  await run.git(['update-index', '-z', '--index-info'], Buffer.from(entries, 'latin1'));
+  // 1 when a file changed, which is asked for next.
+  await run.ask(['-C', tree.path, 'update-index', '-q', '--refresh', '--unmerged', '--ignore-submodules']);
+  return { marked, touched: await changedFiles(tree, theirs) };
+}
+
 /** Both parts of a split index, copied and made one here, never in the project. */
 async function joinIndex(shared: string, own: string, run: Run): Promise<void> {
   await writeFile(join(own, basename(shared)), (await readPlain(shared, MAX_INDEX)).data);
   // Git looks for that part in its own folder.
   await writeFile(join(own, 'HEAD'), `${'0'.repeat(40)}\n`);
   await run.with({ ...run.env, GIT_DIR: own }).git(['update-index', '--no-split-index', '--force-write-index']);
-}
-
-/** The files git was told not to look at, whose marks are taken off this comparison's copy of the index. */
-async function clearMarks(path: string, run: Run): Promise<Map<string, 'unchanged' | 'left-out'>> {
-  const all = (await run.with(run.env, undefined, 2 * MAX_INDEX).git(['ls-files', '-v', '-z'])).split('\0');
-  const marked = new Map<string, 'unchanged' | 'left-out'>();
-  for (const line of all)
-    if (/^[a-zS] /.test(line)) marked.set(line.slice(2), /^s/i.test(line) ? 'left-out' : 'unchanged');
-  if (!marked.size) return marked;
-  // One in another encoding cannot be named to git: it keeps its mark, and is listed as not compared.
-  const names = [...marked.keys()].filter((name) => !name.includes('\uFFFD')).join('\0');
-  if (!names) return marked;
-  for (const mark of ['--no-assume-unchanged', '--no-skip-worktree'])
-    await run.git(['-C', path, 'update-index', mark, '-z', '--stdin'], `${names}\0`);
-  return marked;
 }
 
 /** One file's bytes as they are, as git stores them, in this comparison's own object folder. */
