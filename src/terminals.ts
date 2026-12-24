@@ -5,12 +5,11 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
-import { dropRoots, findDropped, quotePath, readDropped } from './terminal-drop.ts';
+import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { readWindows } from './terminal-layout.ts';
 import { PasteMode } from './terminal-paste.ts';
@@ -503,16 +502,28 @@ export class Terminals {
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
-    const at = folders.find((f) => f.id === 'home')?.path;
-    // In the form the search gives: Windows has a short and a long name for one folder.
-    const home = at && (await realpath(at).catch(() => at));
-    const { paths, partial, unread } = await findDropped(file, dropRoots(folders, entry));
-    const short = (path: string) => (home && inside(path, home) ? `~${path.slice(home.length)}` : path);
+    const own = folders.find((f) => f.id === 'home')?.path ?? entry.path;
+    const { paths, partial, unread, silent, home } = await searchDropped(file, dropRoots(folders, entry), own).catch(
+      () => {
+        throw new TerminalRefused(503, 'NERV could not look for the file. Drop it again.');
+      },
+    );
+    const short = (path: string) => {
+      // A folder that did not answer keeps the name it was asked by.
+      const base = [home, own].find((h) => inside(path, h));
+      return base === undefined ? path : `~${path.slice(base.length)}`;
+    };
     const found = paths.flatMap((path) => {
       const quoted = quotePath(path, shell);
       return quoted === undefined ? [] : [{ label: short(path), text: `${quoted} ` }];
     });
-    return { found, partial, unread: unread.slice(0, 3).map(short), unsafe: found.length < paths.length };
+    return {
+      found,
+      partial,
+      unread: unread.slice(0, 3).map(short),
+      silent: silent.slice(0, 5).map(short),
+      unsafe: found.length < paths.length,
+    };
   }
 
   close(id: string): void {

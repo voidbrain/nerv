@@ -173,7 +173,9 @@ So, by source:
   nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
   The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
   the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
-  does not let NERV read is named in the window, and one that does not answer within a second is left out and named too.
+  does not let NERV read is named in the window. One that does not answer within a second is left out and named apart;
+  the others are searched all the same. The search runs in a process of its own that ends with it, so a dead disk holds
+  nothing of the service.
 
 **A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
 sequence or a sign that is not seen or reorders text is refused, never cleaned. The quoting has one form for every shell

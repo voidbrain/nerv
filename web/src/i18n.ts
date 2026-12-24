@@ -513,6 +513,7 @@ export const messages = {
     tmDropFolder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
     tmDropUnread:
       'NERV non ha potuto leggere {folders}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
+    tmDropSilent: 'Nessuna risposta da {folders}: lì NERV non ha cercato.',
     tmDropFiles: 'Qui si può lasciare solo un file.',
     tmDropClosed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
     tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
@@ -2439,6 +2440,7 @@ export const messages = {
     tmDropFolder: 'Only the path of a file is pasted here, not of a folder.',
     tmDropUnread:
       'NERV could not read {folders}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
+    tmDropSilent: 'No answer from {folders}, so NERV did not look there.',
     tmDropFiles: 'Only a file can be dropped here.',
     tmDropClosed: 'This terminal is not connected, so nothing was pasted.',
     tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
