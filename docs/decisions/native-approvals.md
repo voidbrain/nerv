@@ -34,13 +34,15 @@ Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a
 
 | Route | Answer |
 |---|---|
-| `POST /api/pairing/claim` `{"ticket"}` | 201 `{"token","expiresAt","scopes",…}` |
+| `POST /api/pairing/claim` `{"ticket"}`, optional `"name"`, `"page"` | 201 `{"token","expiresAt","scopes",…}` |
 | `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped"},"printer":null,"ageMs"}` |
 | `GET /api/panel/approvals` | `{"cards":[{"id","version","title","text","canDecide","expiresInS"}]}`, at most 5 |
 | `POST /api/panel/approvals/<id>` `{"version","decision":"approve" or "reject"}` | `{"ok":true}`; 409 changed, expired or decided; 403 dashboard only |
 | `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer"}`, up to 300; 503 when Misato has none within 18 seconds |
 
 Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null until NERV keeps a reading (F-011-T09). `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
+
+**A panel's own page.** A panel may send its host name (1 to 40 letters, digits and hyphens) as `name` and `page` as exactly `http://<name>.local/nerv`. Anything else in the two is ignored and the panel still pairs. The signed-in owner's `GET /api/apps` then lists it in `panels`: `{"id","name","host","address"}`, `name` from the invitation. It leaves the list when the panel is withdrawn or its key ends. The link is plain HTTP to the device: NERV sends nothing with it, and the page opens it in a new tab without an opener or a referrer (F-011-T10).
 
 **No blind yes.** `version` is a hash of the whole card and its end, compared again by the store in the same step as the decision. `canDecide` is false, and the server refuses, for Pattern Blue, a physical or irreversible effect, a tool that removes something, an action on another base, a request with text from outside, a tool that is not NERV's own, and any card the panel would not show whole: longer than 240 characters, with a hidden secret, a path of NERV's own data or invisible characters. A panel that cannot draw a character of a card must not offer the decision either. The ledger records `panel:<id>` as the source, which is never the owner's tap in Telegram, so a lane still turns on only there.
 

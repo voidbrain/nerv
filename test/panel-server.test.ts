@@ -8,6 +8,9 @@ import { homedir, tmpdir } from 'node:os';
 import type { AddressInfo, Server } from 'node:net';
 import { join } from 'node:path';
 import type { TLSSocket } from 'node:tls';
+import { appsApi } from '../src/apps-api.ts';
+import { AppRunner } from '../src/apps-launchd.ts';
+import { appsPlace } from '../src/apps.ts';
 import { readConfig } from '../src/config.ts';
 import { initializeNativeTLS, NativeAuth } from '../src/native-auth.ts';
 import { makePanelServer, panelAddress } from '../src/panel-server.ts';
@@ -408,4 +411,44 @@ test('the listener hangs up on an address outside the home network', () => {
   for (const a of ['127.0.0.1', '10.0.0.7', '172.20.10.3', '192.168.4.9']) assert.equal(panelAddress(a), true, a);
   for (const a of ['', '8.8.8.8', '100.64.0.1', '172.32.0.1', '192.0.2.4', '::1'])
     assert.equal(panelAddress(a), false, a);
+});
+
+test('a panel with a page of its own is listed for the owner until it is withdrawn; a wrong page is ignored', async (t) => {
+  const p = await panelLink(t);
+  const claim = async (label: string, extra: object) => {
+    const { ticket } = p.auth.issuePanel(label, ['read']);
+    return p.call('/api/pairing/claim', { json: { ticket, ...extra } });
+  };
+  const runner = new AppRunner(appsPlace(p.home));
+  const web = makeServer(p.store, ROOT, { apps: appsApi(runner, 'linux', () => p.auth.panelPages()) });
+  await new Promise<void>((done) => web.listen(0, '127.0.0.1', done));
+  t.after(() => (web.closeAllConnections(), new Promise((done) => web.close(done))));
+  const panels = async (token = ROOT) => {
+    const answer = await fetch(`http://127.0.0.1:${(web.address() as AddressInfo).port}/api/apps`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return ((await answer.json()) as { panels?: unknown }).panels;
+  };
+  assert.deepEqual(await panels(), []);
+  const wrong: object[] = [
+    { name: 'mosaico-1' },
+    { page: 'http://mosaico-1.local/nerv' },
+    { name: 'mosaico-1', page: 'http://mosaico-2.local/nerv' },
+    { name: 'mosaico-1', page: 'https://mosaico-1.local/nerv' },
+    { name: 'mosaico-1', page: 'http://mosaico-1.local/nerv?x' },
+    { name: 'a@example.com/', page: 'http://a@example.com/.local/nerv' },
+    { name: '<b>', page: 'http://<b>.local/nerv' },
+    { name: '-a', page: 'http://-a.local/nerv' },
+    { name: 'a'.repeat(41), page: `http://${'a'.repeat(41)}.local/nerv` },
+    { name: ['mosaico-1'], page: 'http://mosaico-1.local/nerv' },
+  ];
+  for (const extra of wrong) assert.equal((await claim('Wrong', extra)).status, 201, JSON.stringify(extra));
+  assert.deepEqual(await panels(), []);
+  const { value } = await claim('Kitchen', { name: 'mosaico-1', page: 'http://mosaico-1.local/nerv' });
+  const listed = { id: value.clientId, name: 'Kitchen', host: 'mosaico-1', address: 'http://mosaico-1.local/nerv' };
+  assert.deepEqual(await panels(), [listed]);
+  assert.equal(await panels(value.token), undefined);
+  assert.equal((await claim('Other', { extra: 1 })).status, 400);
+  p.auth.revoke(value.clientId);
+  assert.deepEqual(await panels(), []);
 });

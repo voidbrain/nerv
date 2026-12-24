@@ -16,7 +16,7 @@ import { builtinTools } from './executors.ts';
 import { askWords } from './home-view.ts';
 import type { Approval, Card } from './ledger.ts';
 import { cardVersion } from './ledger-approvals.ts';
-import type { NativeAuth, PanelClient } from './native-auth.ts';
+import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { StoreApi } from './runtime-api.ts';
 import { body } from './server.ts';
@@ -257,8 +257,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       if (blocked(address)) throw wrongKey(address, '');
       const b = await read();
       try {
-        if (Object.keys(b).join() !== 'ticket') throw new Error('Invalid invitation.');
-        return [201, options.auth.claimPanel(b.ticket)];
+        if (Object.keys(b).some((k) => !['ticket', 'name', 'page'].includes(k))) throw new Error('Invalid invitation.');
+        return [201, options.auth.claimPanel(b.ticket, Date.now(), panelHost(b.name, b.page))];
       } catch {
         const refused = wrongKey(address, '');
         throw refused.status === 429 ? refused : new Refusal(400, 'Invalid, expired or used invitation.');

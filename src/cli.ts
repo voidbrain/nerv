@@ -897,7 +897,11 @@ try {
             terminals,
             hostNames,
             onAttack,
-            apps: appsApi(apps),
+            apps: appsApi(
+              apps,
+              process.platform,
+              config.panel && nativeAuth ? () => nativeAuth.panelPages() : undefined,
+            ),
             webRoot,
             ...config,
             onStop: () => close(),

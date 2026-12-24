@@ -4,6 +4,7 @@ import { mkdirSync, existsSync, writeFileSync, readFileSync, chmodSync, rmSync }
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { request } from 'node:https';
+import type { PanelLink } from './app-row.ts';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface Invitation {
   version: 1;
@@ -22,6 +23,18 @@ export interface PanelClient {
   label: string;
   scopes: PanelScope[];
 }
+/**
+ * The host name of a panel that has a web page of its own, as it says so when it pairs: only `http://<name>.local/nerv`
+ * with that same name, so what NERV later links to is an address on the home network and nothing else.
+ */
+export function panelHost(name: unknown, page: unknown): string | null {
+  return typeof name === 'string' &&
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?$/.test(name) &&
+    page === panelPage(name)
+    ? name
+    : null;
+}
+const panelPage = (host: string) => `http://${host}.local/nerv`;
 /** `read` always, once each and in a fixed order; anything unknown is refused. */
 function panelScopes(value: unknown): PanelScope[] {
   if (!Array.isArray(value) || value.some((v) => !PANEL_SCOPES.includes(v as PanelScope)))
@@ -49,7 +62,7 @@ export class NativeAuth {
     // F-011-T08: panels have their own tables, so a panel's key is never a companion's, here or in an earlier version. The
     // schema version stays 1: an earlier version refuses a higher one and could not start after an update is rolled back.
     this.db.exec(
-      'CREATE TABLE IF NOT EXISTS panel_tickets(hash TEXT PRIMARY KEY,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS panels(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);',
+      'CREATE TABLE IF NOT EXISTS panel_tickets(hash TEXT PRIMARY KEY,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS panels(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0,host TEXT);',
     );
     this.db.prepare('INSERT INTO identity SELECT ? WHERE NOT EXISTS(SELECT 1 FROM identity)').run(randomUUID());
     this.runtimeId = (this.db.prepare('SELECT id FROM identity').get() as { id: string }).id;
@@ -123,7 +136,7 @@ export class NativeAuth {
     return { ticket, expiresAt, scopes: granted };
   }
   /** The owner's new invitation for a name replaces the panel that had it: its earlier key ends here. */
-  claimPanel(ticket: unknown, now = Date.now()) {
+  claimPanel(ticket: unknown, now = Date.now(), host: string | null = null) {
     if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket)) throw new Error('Invalid or expired invitation.');
     this.db.exec('BEGIN IMMEDIATE');
     try {
@@ -139,8 +152,8 @@ export class NativeAuth {
         token = randomBytes(32).toString('hex'),
         expiresAt = now + 30 * 86400000;
       this.db
-        .prepare('INSERT INTO panels(id,hash,label,scopes,expires) VALUES(?,?,?,?,?)')
-        .run(clientId, hash(token), row.label, row.scopes, expiresAt);
+        .prepare('INSERT INTO panels(id,hash,label,scopes,expires,host) VALUES(?,?,?,?,?,?)')
+        .run(clientId, hash(token), row.label, row.scopes, expiresAt, host);
       this.db.exec('COMMIT');
       return { clientId, token, expiresAt, runtimeId: this.runtimeId, scopes: row.scopes.split(' ') as PanelScope[] };
     } catch (e) {
@@ -154,6 +167,13 @@ export class NativeAuth {
       .prepare('SELECT id,label,scopes FROM panels WHERE hash=? AND expires>? AND revoked=0')
       .get(hash(token), now) as { id: string; label: string; scopes: string } | undefined;
     return row && { ...row, scopes: row.scopes.split(' ') as PanelScope[] };
+  }
+  /** The paired panels that have a web page, for the Apps page; a withdrawn or ended one is not among them. */
+  panelPages(now = Date.now()): PanelLink[] {
+    const rows = this.db
+      .prepare('SELECT id,label,host FROM panels WHERE host IS NOT NULL AND expires>? AND revoked=0 ORDER BY label')
+      .all(now) as { id: string; label: string; host: string }[];
+    return rows.map((r) => ({ id: r.id, name: r.label, host: r.host, address: panelPage(r.host) }));
   }
   clients() {
     const panels = this.db.prepare('SELECT id,label,expires,revoked,scopes FROM panels ORDER BY expires').all();
