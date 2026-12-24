@@ -196,6 +196,8 @@ export interface QueueStatus {
   approval?: string | null;
   /** B-604: the queue's latest approval as this pass read it, once it waits for the owner's Save (null: none). */
   standing?: string | null;
+  /** B-604: with it, the agent that Save approves. */
+  agent?: Runner;
   waiting: QueueWait[];
 }
 
@@ -761,6 +763,7 @@ export class QueueSupervisor {
         st.wait = this.words.jobsUsed;
         st.causes = ['approval-limit'];
         st.standing = this.store.grants.standing(queue)?.id ?? null;
+        st.agent = this.queueTerms(queue, settings, now).runner;
       }
     }
     await this.lateSweep(now, graph);
@@ -1551,6 +1554,7 @@ export class QueueSupervisor {
       // B-441-T07: the queue health names the used-up step limit, not 'other'.
       st.causes = [used ? 'approval-limit' : 'needs-save'];
       st.standing = latest;
+      st.agent = terms.runner;
       return void (st.wait = used ? this.words.jobsUsed : this.words.needsSave);
     }
     const nodes = await ctx.graph();

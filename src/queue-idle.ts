@@ -5,6 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { Runner } from './queue-runs.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -51,6 +52,8 @@ export interface QueueIdleStatus {
   approval?: string | null;
   /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
   standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 export interface QueueHealth {
@@ -75,6 +78,8 @@ export interface QueueHealth {
   approval?: string;
   /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
   standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -195,7 +200,7 @@ function healthOf(
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
         ...(s.approval ? { approval: s.approval } : {}),
-        ...(s.standing !== undefined ? { standing: s.standing } : {}),
+        ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -207,7 +212,7 @@ function healthOf(
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
       ...(s.approval ? { approval: s.approval } : {}),
-      ...(s.standing !== undefined ? { standing: s.standing } : {}),
+      ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
     };
   });
 }

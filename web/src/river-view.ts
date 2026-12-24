@@ -2187,7 +2187,14 @@ export class RiverView {
   }
   /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
   protected readonly waitForSave = computed(() =>
-    saveLines(this.store.saved(), this.health().values(), this.now, this.language(), this.pressed()),
+    saveLines(
+      this.store.saved(),
+      this.health().values(),
+      this.now,
+      this.language(),
+      this.store.credit(),
+      this.pressed(),
+    ),
   );
   /** B-604: the Saves pressed, so their line goes at once; one that uses up its jobs again has a new approval. */
   private readonly pressed = signal<ReadonlySet<string>>(new Set());
