@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-603-T03",
+  "parent": "B-603",
+  "title": "The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape",
+  "goal": "What the decision text says holds at every level: NERV forwards only what it knows and can price",
+  "status": "implemented",
+  "acceptance": [
+    "A key NERV does not know inside a text or other block, a tool, tool_choice, thinking, a context edit, metadata or cache_control is refused by its name, as the review of #2593 asks; a value the API defines freely (a tool's input and schema, citations) is forwarded as it is, and the decision text names these (failing test first).",
+    "content, tools or messages that are one object, and a type that is not a text (a list with image escaped the token count), are refused (failing test first).",
+    "The bundled CLI's own requests still pass with both models (test/b603-credit-reserve.test.ts)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/api-credit-proxy.ts",
+    "test/b603-credit-reserve.test.ts",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2613
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
