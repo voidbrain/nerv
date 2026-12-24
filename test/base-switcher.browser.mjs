@@ -1,5 +1,5 @@
 // @ts-check
-// F-163-T01: the base switcher in the header of the simple page and the full dashboard, end to end in Chrome (run
+// F-163-T01: the base switcher in the header of Home and the full dashboard, end to end in Chrome (run
 // `npm run build` first). Three invented bases, this one up: the menu lists them all, only the one that is on can be
 // chosen, nothing switches until the choice, and the choice opens that base's own address with no credential.
 import { test } from 'node:test';
