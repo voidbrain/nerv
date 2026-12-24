@@ -253,12 +253,12 @@ export async function endAgent(
   child: ChildProcess,
   graceMs: number,
   psPath = '/bin/ps',
-  endedAt?: number,
+  endedAt: () => number | undefined = () => undefined,
 ): Promise<void> {
   const pid = child.pid;
   if (pid === undefined) return;
   const runs = () => child.exitCode === null && child.signalCode === null;
-  const group = { endedAt };
+  const group = { endedAt: endedAt() };
   const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group });
   /** All it left, read now that it has ended; null: no table read. */
   const left = async () => {

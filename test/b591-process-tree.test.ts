@@ -110,7 +110,7 @@ describe(
     it("another program had the agent's number, and left one in its group, before the stop", async () => {
       const m = machine([[FOREIGN, 1, AGENT, LATE]]);
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
       assert.deepEqual(m.sent, []);
     });
 
@@ -125,7 +125,7 @@ describe(
         '[ "$LC_ALL" = C ] || exit 1',
       );
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
       for (const signal of ['SIGTERM', 'SIGKILL'])
         assert.deepEqual(
           m.sent.filter(([, s]) => s === signal).map(([pid]) => pid),
@@ -142,7 +142,7 @@ describe(
           [FOREIGN, 1, FOREIGN, EARLY],
         ]);
       });
-      await endAgent(m.child, 300, m.ps);
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
       assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
       assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
       assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
@@ -156,6 +156,16 @@ describe(
       });
       await endAgent(m.child, 300, m.ps);
       assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-614: the agent ends while the table is read, and another program had its number before the reading came', async () => {
+      const m = machine([[FOREIGN, 1, AGENT, LATE]]);
+      let endedAt: number | undefined;
+      const stop = endAgent(m.child, 300, m.ps, () => endedAt);
+      m.agent.exitCode = 0;
+      endedAt = Date.parse(EARLY) + 60_000;
+      await stop;
+      assert.deepEqual(m.sent, []);
     });
 
     it('an agent that never started is not signalled', async () => {
@@ -188,6 +198,8 @@ describe('B-614: a stop with real stand-in processes', { skip: process.platform 
         `elif [ ! -e '${file('pid')}' ]; then : > '${file('go')}'; while [ ! -e '${file('pid')}' ]; do sleep 0.05; done; fi\necho "$table"`,
     );
     const proc = spawn(agent, { detached: true, stdio: 'ignore' });
+    let endedAt: number | undefined;
+    proc.once('exit', () => (endedAt = Date.now()));
     const alive = (pid: number) => {
       try {
         return process.kill(pid, 0);
@@ -197,7 +209,7 @@ describe('B-614: a stop with real stand-in processes', { skip: process.platform 
     };
     const pid = () => (existsSync(file('pid')) ? Number(readFileSync(file('pid'), 'utf8')) : 0);
     try {
-      await endAgent(proc, 1000, ps);
+      await endAgent(proc, 1000, ps, () => endedAt);
       assert.ok(pid() > 0, 'the child came');
       assert.equal(alive(pid()), false, 'nothing stays behind');
     } finally {
