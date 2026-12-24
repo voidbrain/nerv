@@ -90,6 +90,7 @@ describe('B-576: a refused approval says why, claims nothing it cannot know, and
 
       await refused(card('lane.approve', { laneId: 'x' }), words.lane);
       await refused(card('queue.set', { id: 'x' }), words.queue);
+      await refused(card('queue.go_on', { id: 'x' }), words.queue);
       await refused('00000000-0000-4000-8000-000000000000', words.unknown);
 
       // An action that ran, and then the base lost its lease: a second tap on the same card.

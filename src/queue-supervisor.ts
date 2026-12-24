@@ -39,9 +39,10 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { nearWhen } from './dates.ts';
+import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
 import { closeBatch, nextBatchText, reportByNerv, withNextBatch } from './queue-close.ts';
 import {
   JOBS_USED_UP,
@@ -127,8 +128,13 @@ export interface QueueSupervisorDeps {
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
    */
   quiet?(now: Date): boolean;
-  /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
+  /**
+   * F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown), and
+   * F-268-T07 for the 90% rule (absent: not checked).
+   */
   allowances?(): readonly AllowanceSnapshot[];
+  /** F-268-T05: when the day's API credit has room for a whole job again; null: now (absent: always now). */
+  creditBackAt?(): string | null;
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
   freeGB?(): number;
   /** B-441-T11: the PR numbers opened from `branch` in voidbrain/`repo`, open or not (absent: none known). */
@@ -194,6 +200,8 @@ export interface QueueStatus {
   causes: QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** F-268-T07: the subscription's window behind the cause 'window'. */
+  window?: QueueHealth['window'];
   /** B-604: the queue's latest approval as this pass read it, once it waits for the owner's Save (null: none). */
   standing?: string | null;
   /** B-604: with it, the agent that Save approves. */
@@ -294,6 +302,12 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    dayCredit: (at: string) =>
+      `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
+    window: (name: string, percent: number, at: string, read: string) =>
+      `${percent}% of ${name}’s 5-hour limit is used (read at ${read}): it goes on at ${at}`,
+    windowUnread: (name: string) =>
+      `NERV cannot read how much of ${name}’s 5-hour limit is used, so the 90% stop is off for now. The queues keep running.`,
     usageReading: 'waits for the next reading of Antigravity’s limits',
     usageUnknown: 'waits for the next reading of Antigravity’s limits: the last one gives no share for a window',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
@@ -430,11 +444,17 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    dayCredit: (at: string) =>
+      `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
+    window: (name: string, percent: number, at: string, read: string) =>
+      `è usato il ${percent}% del limite di 5 ore di ${name} (letto alle ${read}): riparte alle ${at}`,
+    windowUnread: (name: string) =>
+      `NERV non riesce a leggere quanto è usato il limite di 5 ore di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
     usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
-      `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
+      `${letter} è ferma per il limite di ${held} fino alle ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
@@ -1278,6 +1298,41 @@ export class QueueSupervisor {
     this.store.setBusyHold({ ...hold, said: level });
   }
 
+  /** A time in the owner's language and time zone, for the words after "at". */
+  private at(iso: string, now: Date): string {
+    return clockWhen(iso, this.deps.language(), { now, timeZone: this.deps.timeZone?.() });
+  }
+
+  /**
+   * F-268-T07: at 90% of the subscription's window its queues start nothing until it renews, except one the owner told to
+   * go on anyway (F-268-T08). A use that cannot be read stops nothing and is said once.
+   */
+  private windowHeld(runner: string, ctx: { now: Date; st: QueueStatus; health: Health }): boolean {
+    const provider = subscriptionOf(runner);
+    if (!provider || !this.deps.allowances) return false;
+    const { now, st } = ctx;
+    const { grants } = this.store;
+    const use = windowUse(provider, this.deps.allowances(), now.getTime());
+    if (use.state === 'unread') {
+      if (grants.markUnread(provider, now))
+        this.deps.notify?.(this.words.windowUnread(SUBSCRIPTION_NAME[provider]), 'info');
+      return false;
+    }
+    grants.markRead(provider);
+    if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
+    const { percent, until, read } = use;
+    st.wait = this.words.window(
+      SUBSCRIPTION_NAME[provider],
+      Math.floor(percent),
+      this.at(until, now),
+      this.at(read, now),
+    );
+    st.causes = ['window'];
+    st.window = { provider, percent, until, read };
+    ctx.health.until = until;
+    return true;
+  }
+
   /**
    * B-441-T12: a queue over its repository's open-PR limit asks for the repository's lander (green, reviewed,
    * non-draft PRs) in the background, at most once per LAND_EVERY_MS per repository; the one line (what started, what
@@ -1333,7 +1388,14 @@ export class QueueSupervisor {
       const control = this.store.control(s.queue);
       return control === s.control ? s : { ...s, control, wait: null, held: null, causes: [], approval: null };
     });
-    return queueHealth(statuses, this.idleSince, now, this.deps.language());
+    return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
+      // F-268-T08: read now, so a press shows before the next pass.
+      const goesOn = this.store.grants.presses(h.queue, now).filter(({ provider }) => {
+        const use = windowUse(provider, this.deps.allowances?.() ?? [], now.getTime());
+        return use.state === 'held' && this.store.grants.goesOn(h.queue, provider, use, now);
+      });
+      return goesOn.length ? { ...h, goesOn } : h;
+    });
   }
 
   /** B-545: the queue waits for the owner's card. */
@@ -1400,7 +1462,7 @@ export class QueueSupervisor {
         if ((limit.cause === 'quota' || limit.cause === 'rate-limit') && limit.resetAt) {
           if (Date.parse(limit.resetAt) <= ctx.now.getTime()) return propose();
           ctx.health.until = limit.resetAt;
-          return void (st.wait = this.words.resets(limit.resetAt));
+          return void (st.wait = this.words.resets(this.at(limit.resetAt, ctx.now)));
         }
       }
       return void (st.wait = g.reason);
@@ -1862,7 +1924,13 @@ export class QueueSupervisor {
           continue;
         }
         ctx.health.until = last.resetAt;
-        return void (st.wait = this.words.selfResume(last.resetAt));
+        return void (st.wait = this.words.selfResume(this.at(last.resetAt, ctx.now)));
+      }
+      // F-268-T05: the day's API credit refused the job or cut it short: the step waits for the credit, on no card.
+      const creditBack = last.cause === 'day-credit' ? (this.deps.creditBackAt?.() ?? null) : null;
+      if (creditBack) {
+        ctx.health.until = creditBack;
+        return void (st.wait = this.words.dayCredit(this.at(creditBack, ctx.now)));
       }
       const reading = this.agyReadingDue(last, ctx.now);
       if (reading) {
@@ -1870,7 +1938,7 @@ export class QueueSupervisor {
         return void (st.wait = reading.unknown ? this.words.usageUnknown : this.words.usageReading);
       }
       const failure = this.failure(last);
-      const runs = mine.filter((j) => !j.stopped).length;
+      const runs = mine.filter((j) => !j.stopped && j.cause !== 'day-credit').length;
       const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
       // 'skip' here: the step was opened again after its job's use limit, so it starts again.
       if (
@@ -1892,10 +1960,10 @@ export class QueueSupervisor {
           ctx.now.getTime(),
           this.deps.localModel() !== undefined,
         )[0];
-        if (!other) return void (st.wait = this.words.resets(action.until));
-        this.store.grants.stuck(queue, b.batch, this.words.resets(action.until), ctx.now);
+        if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
+        this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';
-        const why = this.words.switchOffer(queueName(queue), last.runner, other, action.until);
+        const why = this.words.switchOffer(queueName(queue), last.runner, other, this.at(action.until, ctx.now));
         return this.propose(queue, b, { ...ctx, switchTo: { runner: other, why } });
       }
       const why = failure[this.deps.language()];
@@ -2015,6 +2083,7 @@ export class QueueSupervisor {
       const entry = g.steps.find((e) => e.step === next.step)!;
       // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
       if (this.store.control(queue)) return;
+      if (this.windowHeld(entry.runner, ctx)) return;
       let reply: StartStepReply;
       try {
         reply = await this.deps.startStep({

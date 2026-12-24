@@ -5,6 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { GoesOn, Subscription, WindowHold } from './window-hold.ts';
 import type { Runner } from './queue-runs.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
@@ -28,6 +29,8 @@ export type QueueCause =
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
+  // F-268-T07: 90% of the subscription's window is used.
+  | 'window'
   | 'index'
   | 'other';
 
@@ -50,6 +53,8 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** F-268-T07: the subscription's window behind the cause 'window'. */
+  window?: QueueHealth['window'];
   /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
   standing?: string | null;
   /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
@@ -76,6 +81,10 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** F-268-T07: the subscription's window that holds the queue. */
+  window?: { provider: Subscription } & WindowHold;
+  /** F-268-T08: the subscriptions the owner's Go on anyway moves it past 90% of; absent when none. */
+  goesOn?: GoesOn[];
   /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
   standing?: string | null;
   /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
@@ -101,6 +110,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
+    window: 'goes on by itself when the limit renews',
     index: 'reads the live index again every minute',
     other: 'checks again every minute',
   },
@@ -121,6 +131,7 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
+    window: 'riparte da sola quando il limite si rinnova',
     index: "rilegge l'indice live ogni minuto",
     other: 'ricontrolla ogni minuto',
   },
@@ -128,7 +139,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
 
 /**
  * Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run,
- * no job. F-260-T01: one that waits while GitHub is busy waits as it should, however long.
+ * no job. F-260-T01, F-268-T07: one that waits while GitHub is busy, or for its subscription's window to renew, waits
+ * as it should, however long.
  */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.control === null &&
@@ -136,7 +148,8 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
   s.queue <= count &&
   s.batch !== null &&
   !s.job &&
-  !s.causes.includes('github-busy');
+  !s.causes.includes('github-busy') &&
+  !s.causes.includes('window');
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
@@ -199,6 +212,7 @@ function healthOf(
         causes: [...s.causes],
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+        ...(s.window ? { window: s.window } : {}),
         ...(s.approval ? { approval: s.approval } : {}),
         ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };

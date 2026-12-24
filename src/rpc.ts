@@ -118,6 +118,7 @@ export const communicationGraph = [
       'queue.startStep',
       'queue.coverBatch',
       'queue.saveSetting',
+      'queue.goOn',
       'queue.landGreen',
       'queue.stopJob',
       'runtime.ping',

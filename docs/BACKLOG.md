@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1305.25 h agent + 30.75 h owner across 901 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1308.25 h agent + 30.75 h owner across 904 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -250,70 +250,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-516"></a>[🐞 B-516](#top)
-
-**A queue restarts a step whose job already pushed a PR, and starts a step another agent holds a claim on**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 15 h | — | [F-268-T08](#f-268-t08) | 🤖 | — | — |
-
-💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | On 2026-12-21 a queue started a second job on bricks:B-078-T01 while the first job's PR (Bricks #582) was open, repeating the same commit; the owner had it stopped. The same minute, queue 2 started project-harness:F-155-T02 while another agent held that step's task claim. B-078-T01 was also still planned in Bricks' records when the queue first ran it. |
-| **Reproduce** | A queue job ends with its step still open and its PR opened; on the next tick the queue starts the same step again. Or: an agent claims a ready step with tools/task-claims.mjs; the queue starts a job on it anyway. |
-| **Check** | Tests show a step with an open job PR or an active claim is not started, and a step not ready in its records is not started; the River names the reason. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded |
-| 🔴 Large | <a id="b-516-t08"></a>B-516-T08 — The stored hold: a finished job's step waits until its PR is seen or the owner lets it go | — | 0 h | 6 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
-| 🟡 Medium | <a id="b-516-t09"></a>B-516-T09 — Drawing: the River says why a finished step is held, and lets it go | — | 0 h | 2 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
-| 🟡 Medium | <a id="b-516-t10"></a>B-516-T10 — The River's words and button for a held step | — | 0 h | 4 h | Planned | [B-516-T08](#b-516-t08), [B-516-T09](#b-516-t09) | [F-268-T08](#f-268-t08) | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 15 h | 6 of 10 completed | | | | |
-
-<details><summary>Done steps (6)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-516-t02"></a>B-516-T02 — A finished job's late PR is not opened when another PR already did its step | — | 0 h | Completed | [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-516-t03"></a>B-516-T03 — A job that committed while its PR card waits holds its step for later batches | — | 0 h | Completed | [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-516-t04"></a>B-516-T04 — The open PR list read before a start and by the freeze says when it is cut at 50 | — | 0 h | Completed | [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-516-t05"></a>B-516-T05 — A queue whose repository another queue took in the same moment waits, instead of recording a failed job | — | 0 h | Completed | [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-516-t06"></a>B-516-T06 — An open PR that changes a step's own file and code holds the step, whatever its title | — | 0 h | Completed | [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-| — | <a id="b-516-t07"></a>B-516-T07 — queue.startStep refuses a step whose finished job's Open PR card waits | — | 0 h | Completed | [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-516.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded · B-516-T02: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T03: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T04: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T05: [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T06: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T07: [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-21 |
-| Verification | Pending |
-| Reviewed | 2026-12-21 |
-
-</details>
-
----
-
 ### <a id="f-268"></a>[✨ F-268](#top)
 
 **A queue the owner has set works with no card; the limits stop it**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 13.75 h | [B-581-T01](#b-581-t01), [B-582-T01](#b-582-t01), [B-516-T10](#b-516-t10) | [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-272-T07](#f-272-t07), [F-272-T11](#f-272-t11), [F-273-T05](#f-273-t05), [F-273-T07](#f-273-t07), [F-273-T09](#f-273-t09), [F-274-T07](#f-274-t07) | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 16.75 h | [B-581-T01](#b-581-t01), [B-582-T01](#b-582-t01) | [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-272-T07](#f-272-t07), [F-272-T11](#f-272-t11), [F-273-T05](#f-273-t05), [F-273-T07](#f-273-t07), [F-273-T09](#f-273-t09), [F-274-T07](#f-274-t07) | 🤖 | — | — |
 
 💻 **→** Next: F-268-T01 — The decision page and the pages it replaces (Implemented; verification pending).
 
@@ -331,11 +274,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-268-t02"></a>F-268-T02 — Measure what past coding jobs used, by runner and model | — | 0 h | 0.5 h | Implemented; verification pending | — | [F-268-T05](#f-268-t05) | coding-agents | [PR #2511](https://github.com/voidbrain/nerv/pull/2511) recorded |
 | 🟡 Medium | <a id="f-268-t03"></a>F-268-T03 — Failing tests first, then the owner's saved queue setting is the approval | — | 0 h | 3 h | Implemented; verification pending | [F-268-T01](#f-268-t01) | [F-268-T04](#f-268-t04), [F-268-T07](#f-268-t07), [F-273-T05](#f-273-t05) | coding-agents | [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded |
 | 🟡 Medium | <a id="f-268-t04"></a>F-268-T04 — Queues start under that approval: no queue card, no night card, no end after 12 hours or a number of steps | — | 0 h | 3 h | Implemented; verification pending | [F-268-T03](#f-268-t03), [B-581-T01](#b-581-t01) | [F-268-T05](#f-268-t05), [F-273-T05](#f-273-t05) | coding-agents | [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded |
-| 🟡 Medium | <a id="f-268-t05"></a>F-268-T05 — Every job has a use limit, and the daily and per-job limits hold with no card | — | 0 h | 2 h | Planned | [F-268-T02](#f-268-t02), [B-582-T01](#b-582-t01), [F-268-T04](#f-268-t04) | [F-268-T06](#f-268-t06), [F-272-T07](#f-272-t07), [F-273-T09](#f-273-t09) | coding-agents | — |
+| 🟡 Medium | <a id="f-268-t05"></a>F-268-T05 — Every job has a use limit, and the daily and per-job limits hold with no card | — | 0 h | 2 h | Implemented; verification pending | [F-268-T02](#f-268-t02), [B-582-T01](#b-582-t01), [F-268-T04](#f-268-t04) | [F-268-T06](#f-268-t06), [F-268-T09](#f-268-t09), [F-268-T10](#f-268-t10), [F-272-T07](#f-272-t07), [F-273-T09](#f-273-t09) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
+| 🟡 Medium | <a id="f-268-t07"></a>F-268-T07 — At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on | — | 0 h | 2 h | Implemented; verification pending | [F-268-T03](#f-268-t03) | [F-268-T08](#f-268-t08), [F-268-T11](#f-268-t11), [F-272-T02](#f-272-t02), [F-273-T07](#f-273-t07) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
+| 🟡 Medium | <a id="f-268-t08"></a>F-268-T08 — The River says which queues wait at 90% and when they go on, with Go on anyway | — | 0 h | 2 h | Implemented; verification pending | [F-268-T07](#f-268-t07) | [F-272-T06](#f-272-t06), [F-272-T11](#f-272-t11), [F-274-T07](#f-274-t07) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
 | 🟢 Small | <a id="f-268-t06"></a>F-268-T06 — Live check: the owner's queues work a day and a night with no card | — | 0 h | 0.5 h | Planned | [F-268-T05](#f-268-t05) | — | coding-agents | — |
-| 🟡 Medium | <a id="f-268-t07"></a>F-268-T07 — At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on | — | 0 h | 2 h | Planned | [F-268-T03](#f-268-t03) | [F-268-T08](#f-268-t08), [F-272-T02](#f-272-t02), [F-273-T07](#f-273-t07) | coding-agents | — |
-| 🟡 Medium | <a id="f-268-t08"></a>F-268-T08 — The River says which queues wait at 90% and when they go on, with Go on anyway | — | 0 h | 2 h | Planned | [F-268-T07](#f-268-t07), [B-516-T10](#b-516-t10) | [F-272-T06](#f-272-t06), [F-272-T11](#f-272-t11), [F-274-T07](#f-274-t07) | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 8 steps recorded) | 13.75 h | 0 of 8 completed | | | | |
+| 🟢 Small | <a id="f-268-t09"></a>F-268-T09 — Check whether codex reports its tokens while it works; if so, its limit is in tokens | — | 0 h | 1 h | Planned | [F-268-T05](#f-268-t05) | — | coding-agents | — |
+| 🟢 Small | <a id="f-268-t10"></a>F-268-T10 — Antigravity jobs stop at a limit in tokens, measured from their own jobs | — | 0 h | 1 h | Planned | [F-268-T05](#f-268-t05) | — | coding-agents | — |
+| 🟢 Small | <a id="f-268-t11"></a>F-268-T11 — A batch with its own card stops at the queue's end time and says what a step limit does | — | 0 h | 1 h | Planned | [F-268-T07](#f-268-t07) | — | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 11 steps recorded) | 16.75 h | 0 of 11 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -344,7 +290,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-268-T01: [PR #2508](https://github.com/voidbrain/nerv/pull/2508) recorded · F-268-T02: [PR #2511](https://github.com/voidbrain/nerv/pull/2511) recorded; evidence: 1 entry, newest 2026-12-23 Read-only from the kept job lines (list price in dollars, median / 90th / 95th / most; longest job): queue claude sonnet 125 jobs, 0.42 / 0.87 / 1.06 / 1.44, 31 min; queue claude default model 47 jobs, 0.58 / 1.50 / 1.81 / 1.91, 18 min; queue claude-sdk 321 jobs, 0.23 / 0.66 / 0.87 / 1.74, 30 min; other claude-sdk 82 jobs, 0.28 / 0.49 / 0.77 / 0.91, 5 reached a limit. Codex (12 jobs) and opencode-local (2) kept no cost. The subscription claude jobs ran with a 2 dollar limit, and a job stopped by it left no cost (B-582), so those cannot be counted. The coordinator chose 3 dollars for every claude job, one number (apiCredit.jobUsd). · F-268-T03: [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded; evidence: 2 entries, newest 2026-12-23 Security review of #2530 at 8e403fcfb: CHANGES. No way was found for anything but the owner's press to approve a queue. Fixed with failing tests first: a Save that turns a queue off or ends it left the earlier permission alive; a Save made during a pass was lost; Resume and the night queues took the admin token; a dollar cap taken away was neither said nor written; the Ledger named limits that do not apply. Requirement changed: a device's old copy of the settings brings no queues. · F-268-T04: [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded; evidence: 1 entry, newest 2026-12-23 Failing tests first (test/queue-standing-grant.test.ts, test/queue-supervisor.test.ts, test/queue-jobs-join.test.ts through the real processes): red before, green after. Also fixed on the way: an unanswered offer of another agent held a queue after its limit had reset. Requirement changed: a step's runner no longer chooses the agent; saving the queue count no longer asks again, Pause then Resume does.. — |
+| PR / evidence | Steps: F-268-T01: [PR #2508](https://github.com/voidbrain/nerv/pull/2508) recorded · F-268-T02: [PR #2511](https://github.com/voidbrain/nerv/pull/2511) recorded; evidence: 1 entry, newest 2026-12-23 Read-only from the kept job lines (list price in dollars, median / 90th / 95th / most; longest job): queue claude sonnet 125 jobs, 0.42 / 0.87 / 1.06 / 1.44, 31 min; queue claude default model 47 jobs, 0.58 / 1.50 / 1.81 / 1.91, 18 min; queue claude-sdk 321 jobs, 0.23 / 0.66 / 0.87 / 1.74, 30 min; other claude-sdk 82 jobs, 0.28 / 0.49 / 0.77 / 0.91, 5 reached a limit. Codex (12 jobs) and opencode-local (2) kept no cost. The subscription claude jobs ran with a 2 dollar limit, and a job stopped by it left no cost (B-582), so those cannot be counted. The coordinator chose 3 dollars for every claude job, one number (apiCredit.jobUsd). · F-268-T03: [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded; evidence: 2 entries, newest 2026-12-23 Security review of #2530 at 8e403fcfb: CHANGES. No way was found for anything but the owner's press to approve a queue. Fixed with failing tests first: a Save that turns a queue off or ends it left the earlier permission alive; a Save made during a pass was lost; Resume and the night queues took the admin token; a dollar cap taken away was neither said nor written; the Ledger named limits that do not apply. Requirement changed: a device's old copy of the settings brings no queues. · F-268-T04: [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded; evidence: 1 entry, newest 2026-12-23 Failing tests first (test/queue-standing-grant.test.ts, test/queue-supervisor.test.ts, test/queue-jobs-join.test.ts through the real processes): red before, green after. Also fixed on the way: an unanswered offer of another agent held a queue after its limit had reset. Requirement changed: a step's runner no longer chooses the agent; saving the queue count no longer asks again, Pause then Resume does. · F-268-T05: [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded; evidence: 2 entries, newest 2026-12-24 Merge with B-603 (#2598's main): a job now also stops when a request does not fit, a new way the day's credit cuts it short. Failing test first (test/b603-credit-reserve.test.ts): its step waits for the credit; a request that cannot be priced does not. · F-268-T07: [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded; evidence: 2 entries, newest 2026-12-24 Security review of #2546 at 9c5e4726d: APPROVE, with three small points, taken here with failing tests first: a window ends at most five hours after its reading, whatever reset it names (a reset in March held the queues, and Go on anyway, until March); a reading dated more than five minutes ahead counts as unread; the queue's line names the time of the reading. Requirement changed: Go on anyway is for one queue, not for every queue on the subscription (coordinator, 2026-12-24). · F-268-T08: [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded; evidence: 3 entries, newest 2026-12-24 The queue's waits (the provider's reset, the day's credit, a session that resumes) and the card that offers another agent showed raw UTC; they name the owner's time, and the day when it is not today, as the 5-hour line now does. Failing tests first (test/queue-supervisor.test.ts, test/dates.test.ts). Requirement changed in older tests that expected the raw time.. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
@@ -3537,6 +3483,63 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-20 |
 | Verification | Pending |
 | Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-516"></a>[🐞 B-516](#top)
+
+**A queue restarts a step whose job already pushed a PR, and starts a step another agent holds a claim on**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 15 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-21 a queue started a second job on bricks:B-078-T01 while the first job's PR (Bricks #582) was open, repeating the same commit; the owner had it stopped. The same minute, queue 2 started project-harness:F-155-T02 while another agent held that step's task claim. B-078-T01 was also still planned in Bricks' records when the queue first ran it. |
+| **Reproduce** | A queue job ends with its step still open and its PR opened; on the next tick the queue starts the same step again. Or: an agent claims a ready step with tools/task-claims.mjs; the queue starts a job on it anyway. |
+| **Check** | Tests show a step with an open job PR or an active claim is not started, and a step not ready in its records is not started; the River names the reason. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-516-t01"></a>B-516-T01 — Failing tests first: no second job for a step with an open job PR, and no job for a claimed step | — | 0 h | 3 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded |
+| 🔴 Large | <a id="b-516-t08"></a>B-516-T08 — The stored hold: a finished job's step waits until its PR is seen or the owner lets it go | — | 0 h | 6 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
+| 🟡 Medium | <a id="b-516-t09"></a>B-516-T09 — Drawing: the River says why a finished step is held, and lets it go | — | 0 h | 2 h | Planned | — | [B-516-T10](#b-516-t10) | coding-agents | — |
+| 🟡 Medium | <a id="b-516-t10"></a>B-516-T10 — The River's words and button for a held step | — | 0 h | 4 h | Planned | [B-516-T08](#b-516-t08), [B-516-T09](#b-516-t09) | — | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 15 h | 6 of 10 completed | | | | |
+
+<details><summary>Done steps (6)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-516-t02"></a>B-516-T02 — A finished job's late PR is not opened when another PR already did its step | — | 0 h | Completed | [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-516-t03"></a>B-516-T03 — A job that committed while its PR card waits holds its step for later batches | — | 0 h | Completed | [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-516-t04"></a>B-516-T04 — The open PR list read before a start and by the freeze says when it is cut at 50 | — | 0 h | Completed | [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-516-t05"></a>B-516-T05 — A queue whose repository another queue took in the same moment waits, instead of recording a failed job | — | 0 h | Completed | [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-516-t06"></a>B-516-T06 — An open PR that changes a step's own file and code holds the step, whatever its title | — | 0 h | Completed | [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+| — | <a id="b-516-t07"></a>B-516-T07 — queue.startStep refuses a step whose finished job's Open PR card waits | — | 0 h | Completed | [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-516.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-516-T01: [PR #2316](https://github.com/voidbrain/nerv/pull/2316) step recorded; [PR #2324](https://github.com/voidbrain/nerv/pull/2324) fix: nextInQueue skips a step with an open PR, a claim, or not ready; River names the reason; [PR #2362](https://github.com/voidbrain/nerv/pull/2362) recorded · B-516-T02: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T03: [PR #2475](https://github.com/voidbrain/nerv/pull/2475) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T04: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T05: [PR #2422](https://github.com/voidbrain/nerv/pull/2422) recorded; [PR #2459](https://github.com/voidbrain/nerv/pull/2459) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T06: [PR #2420](https://github.com/voidbrain/nerv/pull/2420) opened by NERV; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-516-T07: [PR #2488](https://github.com/voidbrain/nerv/pull/2488) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-21 |
+| Verification | Pending |
+| Reviewed | 2026-12-21 |
 
 </details>
 

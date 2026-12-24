@@ -184,3 +184,14 @@ test('B-582: a job stopped by its use limit leaves its step out: no retry, not S
   assert.equal(words.en.reason, 'Stopped: it reached its limit.');
   assert.equal(words.it.reason, 'Fermato: ha raggiunto il suo limite.');
 });
+
+// F-268-T05
+test('the day’s API credit is no failure of the step: it starts again', () => {
+  assert.deepEqual(afterRunFailure({ cause: 'day-credit', resetAt: null }, 3, '', NOW), {
+    do: 'retry',
+    freshSession: true,
+  });
+  const words = describeFailure('day-credit', 'claude-sdk', null);
+  assert.match(words.en.reason, /day's API credit/);
+  assert.match(words.it.reason, /credito API/);
+});

@@ -669,6 +669,36 @@ describe('B-603: the day never spends more than its cap', () => {
     assert.equal(spends[0]!.spentOn(DAY1), Math.round(total * 1e6) / 1e6);
   });
 
+  // F-268-T05: a step whose job the day's credit cut short waits for the credit; no other refusal says that.
+  it('a request that did not fit says which limit cut the job short', async () => {
+    const { proxy } = await setup();
+    const caps = { jobUsd: 3, dayUsd: 5 };
+    const ledger = (day: string, usd: number) => {
+      const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+      spend.settle(spend.reserve(day, usd), usd);
+      return spend;
+    };
+    const one = job(send, true);
+    const cutBy = (out: { testSummary: string; cut?: string; reachedLimit?: boolean }) => {
+      assert.match(out.testSummary, /Stopped: a request was not sent/);
+      return [out.cut, out.reachedLimit];
+    };
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 4.5), caps, one)), ['day', undefined], 'what was left of it');
+    let today = DAY1;
+    const overMidnight = job(async (to) => {
+      today = DAY2;
+      await send(to);
+    }, true);
+    assert.deepEqual(
+      cutBy(await run(proxy, ledger(DAY2, 4.9), caps, overMidnight, () => today)),
+      ['day', undefined],
+      'the new day has no room',
+    );
+    const unknown = job(async (to) => void (await (await ask(to, { invented_field: 1 })).text()), true);
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 0.1), caps, unknown)), [undefined, undefined], 'not priced');
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 0), { jobUsd: 0.5, dayUsd: 5 }, one)), [undefined, true]);
+  });
+
   it('two processes that look at the same moment never both take what is left', () => {
     const dir = mkdtempSync(join(tmpdir(), 'nerv-b603-'));
     const [a, b] = [0, 1].map(() => new DatabaseSync(join(dir, 'nerv.db'), { timeout: 0 })) as [

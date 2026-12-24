@@ -4,12 +4,12 @@
   "parent": "F-268",
   "title": "At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on",
   "goal": "The owner keeps the rest of the window, and can override it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat, to \"Should the queues stop at 90% of the subscription window\": \"OK but i can override\". Failing tests first: at 90% of the five-hour window no queue on that subscription starts a job, a running one finishes, and they go on by themselves when it renews; a queue on another subscription or on the API key is not touched",
     "One rule and one number for the queues and Misato's keeper jobs (decided 2026-12-21, F-192-T01; not in code yet, so it is written here once and the keeper jobs read it)",
     "When the usage cannot be read, or the reading is old, the queues run and NERV says so once",
-    "Go on anyway, for that subscription until its window renews, only from a page or phone session, written in the Ledger, and it can be taken back; no card and no question"
+    "Go on anyway, for one queue until its subscription's window renews, only from a page or phone session, written in the Ledger, and it can be taken back; no card and no question"
   ],
   "dependsOn": [
     "F-268-T03"
@@ -21,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2546,
+      "train": 2674,
+      "commit": "7c80315b806f117b723880b1ff0ee81b28b903dd"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,8 +44,23 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2546,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "src/window-hold.ts holds the one number and the one reading; the queue supervisor asks it just before a job starts, so a running job finishes and an ended one still opens its PR. Go on anyway is the owner-only tool queue.go_on, as queue.set. The keeper jobs are not built yet (F-192); they read the same function when they are. Failing tests first, one across the processes. The press has no button yet: it comes with F-268-T08, so this should not go live before that."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Security review of #2546 at 9c5e4726d: APPROVE, with three small points, taken here with failing tests first: a window ends at most five hours after its reading, whatever reset it names (a reset in March held the queues, and Go on anyway, until March); a reading dated more than five minutes ahead counts as unread; the queue's line names the time of the reading. Requirement changed: Go on anyway is for one queue, not for every queue on the subscription (coordinator, 2026-12-24)."
+    }
   ]
 }

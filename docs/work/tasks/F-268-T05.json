@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "Every job has a use limit, and the daily and per-job limits hold with no card",
   "goal": "The limits do the stopping, for subscription jobs too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Tests: with no card, a claude-sdk queue stops at apiCredit.dayUsd and each job at apiCredit.jobUsd; a claude subscription job gets the measured limit as an equivalent value; no queue is asked for a dollar cap, and one that is set still holds",
     "Codex has no such switch in its command, and as read in src/coding-agents.ts it reports tokens when a turn completes: check with a real run whether it reports them earlier; if not, its limit is the time, and the record says so. OpenCode reports no tokens: its limit is the time",
@@ -22,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2546,
+      "train": 2674,
+      "commit": "7c80315b806f117b723880b1ff0ee81b28b903dd"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -36,8 +45,23 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2546,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "Failing tests first, then code: at its 30 minutes a codex, opencode or agy job is stopped as at its use limit, its work kept on its branch and the queue goes on. The use of codex and opencode at that point is not measured; agy reports each step's tokens while it works (one small real run, 2026-12-23), so its use is said. The codex check waits for 2026-12-27 (F-268-T09), a token limit for agy for measured jobs (F-268-T10). A job the day's API credit refuses or cuts short leaves its step to start again when a whole job's credit is there."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Merge with B-603 (#2598's main): a job now also stops when a request does not fit, a new way the day's credit cuts it short. Failing test first (test/b603-credit-reserve.test.ts): its step waits for the credit; a request that cannot be priced does not."
+    }
   ]
 }
