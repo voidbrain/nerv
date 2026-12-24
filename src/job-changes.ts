@@ -61,8 +61,8 @@ export function missingWords(file: Missing, language: DateLanguage): string {
       : 'Not read: over the time or size NERV allows for a worktree.';
   if (file.missing === 'assumed')
     return it
-      ? 'Cambiato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.'
-      : 'Changed on disk, but Git was told not to look at it in this worktree: it is not compared.';
+      ? 'Cambiato o cancellato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.'
+      : 'Changed or deleted on disk, but Git was told not to look at it in this worktree: it is not compared.';
   if (file.missing === 'repository')
     return it
       ? 'Un altro repository dentro questo: non viene aperto.'

@@ -21,6 +21,7 @@ const WORDS = {
     worktrees: 'Worktrees',
     branches: 'Branches',
     listed: 'The first {listed} of {total} files are listed.',
+    ignored: 'Ignored files are not shown.',
     unreadOne: 'Not read in the time or size NERV allows: 1 file. Its lines are not counted.',
     unread: 'Not read in the time or size NERV allows: {n} files. Their lines are not counted.',
     noCommon: 'These two versions have no commit in common, so everything that differs is shown.',
@@ -44,6 +45,7 @@ const WORDS = {
     worktrees: 'Cartelle di lavoro',
     branches: 'Rami',
     listed: 'Sono elencati i primi {listed} file di {total}.',
+    ignored: 'I file ignorati non sono mostrati.',
     unreadOne: 'Non letto nel tempo o nella dimensione che NERV concede: 1 file. Le sue righe non sono contate.',
     unread: 'Non letti nel tempo o nella dimensione che NERV concede: {n} file. Le loro righe non sono contate.',
     noCommon: 'Queste due versioni non hanno commit in comune: è mostrato tutto ciò che è diverso.',
@@ -122,6 +124,7 @@ export function sumNotes(c: VersionComparison, asked: CompareWay, language: Date
     c.total > c.files.length &&
       w.listed.replace('{listed}', number.format(c.files.length)).replace('{total}', number.format(c.total)),
     c.unread > 0 && (c.unread === 1 ? w.unreadOne : w.unread.replace('{n}', number.format(c.unread))),
+    (c.from.uncommitted || c.to.uncommitted) && w.ignored,
   ].filter((note) => note !== false);
 }
 

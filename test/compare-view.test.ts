@@ -17,7 +17,7 @@ const side = (name: string, more = {}) => ({ side: name, commit: 'a'.repeat(40),
 const comparison = (over: Partial<VersionComparison> = {}): VersionComparison => ({
   repo: 'nerv',
   from: side('main', { ref: 'origin/main', seenAt: '2026-12-22T08:05:00.000Z' }),
-  to: side('worktree:lane', { uncommitted: true }),
+  to: side('worktree:lane'),
   way: 'since-split',
   common: 'b'.repeat(40),
   list: 'c'.repeat(64),
@@ -95,6 +95,10 @@ test('what a comparison leaves out is said with its number', () => {
     'These two versions have no commit in common, so everything that differs is shown.',
   ]);
   assert.deepEqual(sumNotes(comparison({ way: 'everything' }), 'everything', 'en'), []);
+  // A commit has no ignored files; a worktree can.
+  const lane = side('worktree:lane', { uncommitted: true });
+  assert.deepEqual(sumNotes(comparison({ to: lane }), 'since-split', 'en'), ['Ignored files are not shown.']);
+  assert.deepEqual(sumNotes(comparison({ from: lane }), 'since-split', 'it'), ['I file ignorati non sono mostrati.']);
 });
 
 test('a comparison that failed says why in the page’s language', () => {

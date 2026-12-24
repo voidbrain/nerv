@@ -50,7 +50,8 @@ const WORDS = {
     large: 'Too large to show here (293 KB, over 256 KB).',
     binary: 'A binary file (3 B): there is no text to compare.',
     filter: 'Kept with Git LFS or another filter: its contents are not compared.',
-    assumed: 'Changed on disk, but Git was told not to look at it in this worktree: it is not compared.',
+    assumed: 'Changed or deleted on disk, but Git was told not to look at it in this worktree: it is not compared.',
+    ignored: 'Ignored files are not shown.',
     none: 'No difference.',
     empty: 'No version with this name',
     wrong: 'A commit number has 7 to 64 digits, 0 to 9 and a to f.',
@@ -90,7 +91,9 @@ const WORDS = {
     large: 'Troppo grande da mostrare qui (293 KB, oltre 256 KB).',
     binary: 'Un file binario (3 B): non c’è testo da confrontare.',
     filter: 'Conservato con Git LFS o un altro filtro: il contenuto non è confrontato.',
-    assumed: 'Cambiato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.',
+    assumed:
+      'Cambiato o cancellato sul disco, ma in questa cartella Git ha l’ordine di non guardarlo: non è confrontato.',
+    ignored: 'I file ignorati non sono mostrati.',
     none: 'Nessuna differenza.',
     empty: 'Nessuna versione con questo nome',
     wrong: 'Il numero di un commit ha da 7 a 64 cifre, da 0 a 9 e da a ad f.',
@@ -312,6 +315,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(value(at('vc-to'))), 'f-900-t05');
           assert.deepEqual(await evaluate(texts(rows)), W.files);
           assert.deepEqual(await evaluate(texts(`${at('vc-way')} option`)), W.ways);
+          assert.ok((await evaluate(text(at('vc-sum')))).endsWith(W.ignored), W.ignored);
           // A name is never broken to make room for the words beside it.
           assert.ok(
             await evaluate(
