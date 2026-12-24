@@ -907,12 +907,12 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     const index = readFileSync(join(p.repo, '.git', 'worktrees', 'lane', 'index'));
     const request = ask('branch:work', 'worktree:lane');
     const r = await compareVersions(p.allowed, request);
-    // away.txt is not there because the owner took only a part of the project: no change.
+    // away.txt too: the mark could hide that a job deleted it.
     assert.deepEqual(
       r.files.map((f) => [f.path, f.state, f.missing, f.added]),
-      ['gone.txt', 'sparse.txt', 'told.txt'].map((path) => [path, 'modified', 'assumed', undefined]),
+      ['away.txt', 'gone.txt', 'sparse.txt', 'told.txt'].map((path) => [path, 'modified', 'assumed', undefined]),
     );
-    const file = await compareFile(p.allowed, { ...request, list: r.list, n: 2 });
+    const file = await compareFile(p.allowed, { ...request, list: r.list, n: 3 });
     assert.deepEqual(file.after, { missing: 'assumed', size: 13 });
     assert.deepEqual(readFileSync(join(p.repo, '.git', 'worktrees', 'lane', 'index')), index);
   });
