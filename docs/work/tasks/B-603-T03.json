@@ -4,7 +4,7 @@
   "parent": "B-603",
   "title": "The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape",
   "goal": "What the decision text says holds at every level: NERV forwards only what it knows and can price",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A key NERV does not know inside a text or other block, a tool, tool_choice, thinking, a context edit, metadata or cache_control is refused by its name, as the review of #2593 asks; a value the API defines freely (a tool's input and schema, citations) is forwarded as it is, and the decision text names these (failing test first).",
     "content, tools or messages that are one object, and a type that is not a text (a list with image escaped the token count), are refused (failing test first).",
@@ -12,7 +12,9 @@
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/api-credit-proxy.ts",
+    "test/b603-credit-reserve.test.ts",
+    "docs/decisions/coding-jobs.md"
   ],
   "capabilities": [
     "bounded-edit"
