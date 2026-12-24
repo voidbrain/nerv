@@ -82,8 +82,8 @@ const ANSWER_MS = 20_000;
                 }
               </span>
             }
-            <span class="brief">{{ t().stBrief }}</span>
-            <span class="hour brief">
+            <span class="pair">{{ t().stBrief }}</span>
+            <span class="hour pair">
               <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="off()" />
               <input
                 type="time"
@@ -268,11 +268,6 @@ const ANSWER_MS = 20_000;
     /* No room for both quiet hours, or the brief's switch and time, beside their label: it stands above them. */
     @container (max-width: 25em) {
       .pair {
-        grid-column: 1 / -1;
-      }
-    }
-    @container (max-width: 22em) {
-      .brief {
         grid-column: 1 / -1;
       }
     }
