@@ -44,6 +44,13 @@ export interface HeadlessResumeOptions {
 
 const DEFAULT_PROMPT = 'Continue the interrupted task from the last checkpoint.';
 const DEFAULT_TIMEOUT_MS = 300_000;
+/** How the reason begins when a resume ran and was stopped at its time limit: its work may be half done. */
+export const CUT_OFF = 'cut off at its time limit';
+
+const duration = (ms: number): string => {
+  const [n, unit] = ms < 60_000 ? [Math.round(ms / 1000), 'second'] : [Math.round(ms / 60_000), 'minute'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
+};
 
 export function computeHeadlessResumeFingerprint(target: HeadlessResumeTarget): string {
   return `${target.agent}:${target.repoPath}:${target.branch}:${target.sessionId}`;
@@ -70,8 +77,18 @@ async function defaultExecHeadless(
   cwd: string,
   timeoutMs: number,
 ): Promise<HeadlessResumeExecResult> {
-  const { stdout } = await execFileAsync(bin, args, { cwd, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 4 << 20 });
-  return { stdout };
+  const run = execFileAsync(bin, args, { cwd, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 4 << 20 });
+  // F-272-T04: a program may end without an error when it is stopped, so what tells is that it was stopped.
+  const stopped = () => new Error(`${CUT_OFF} of ${duration(timeoutMs)}`);
+  try {
+    const { stdout } = await run;
+    if (run.child.killed) throw stopped();
+    return { stdout };
+  } catch (err) {
+    // Too much output stops it too, and says so in its own error code.
+    if (run.child.killed && (err as { code?: unknown }).code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw stopped();
+    throw err;
+  }
 }
 
 /**

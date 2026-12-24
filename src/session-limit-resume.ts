@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   computeHeadlessResumeFingerprint,
   createHeadlessResumeDeps,
+  CUT_OFF,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
 } from './headless-resume.ts';
@@ -194,6 +195,8 @@ export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeT
   }
   if (intent.status === 'expired')
     return `${NEEDS_ATTENTION}: coding session ${what} was not resumed before its window closed (${intent.lastError ?? 'no run finished'}).`;
+  if (intent.lastError?.startsWith(CUT_OFF))
+    return `${NEEDS_ATTENTION}: coding session ${what} was resumed and then ${intent.lastError}. Its work may be half done: look for uncommitted changes there. Nothing runs a second time.`;
   return `${NEEDS_ATTENTION}: coding session ${what} was not resumed: ${intent.lastError ?? 'unknown failure'}. Nothing ran a second time.`;
 }
 
