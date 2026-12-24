@@ -496,7 +496,6 @@ for (const phrase of [
   });
 }
 
-
 // B-615 (owner 2026-12-24, "italian phrase had understanding problems"): the bumper words, "the new one" and words that
 // only describe the part. [part ids, in the order asked]
 const FIN = 'gps-buzzer-fin';
@@ -736,4 +735,3 @@ for (const [phrase, words] of [
       ],
     );
   });
-

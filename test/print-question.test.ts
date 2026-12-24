@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Plan, Step, Turn } from '../src/misato.ts';
-import { askedStart, readyPlate, startChoice, startQuestion } from '../src/print-question.ts';
+import { askedStart, readyPlate, startChoice, startNews, startQuestion } from '../src/print-question.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
 import { ActionOutcomeUnknown } from '../src/runtime-approvals.ts';
+import { RuntimeChat } from '../src/runtime-chat.ts';
 import { RuntimePlanning } from '../src/runtime-planning.ts';
 
 const WORDS = 'stampa la pinna gps e le antenne di Wisp';
@@ -47,6 +48,9 @@ async function turn(o: {
   offers?: { base: string; name: string; tools: string[] }[];
   busy?: boolean;
   about?: string;
+  /** What other bases answered in this sortie. */
+  remote?: string[];
+  said?: string[];
   /** Turns of this sortie: the owner answers a question. */
   answering?: boolean;
 }) {
@@ -80,6 +84,7 @@ async function turn(o: {
           if (o.busy) throw new Error('A clarification already waits in this conversation.');
           return { text: params.text, expires: '2030-01-01T00:00:00Z' };
         }
+        if (method === 'sorties.remoteResults') return o.remote ?? [];
         return method === 'memory.recall' ? [] : {};
       },
     },
@@ -92,7 +97,9 @@ async function turn(o: {
     {
       consult: false,
       conversation: 'dashboard',
-      ...(o.context && o.answering !== false ? { answering: true } : {}),
+      ...(o.context && o.answering !== false
+        ? { answering: true, said: o.said ?? [WORDS], asked: o.context.at(-1)?.reply }
+        : {}),
       ...(o.about ? { about: o.about } : {}),
     },
   );
@@ -288,13 +295,75 @@ test('B-497-T09: with two plates, the question about the second says first that 
   assert.match(out.question!.text, /La stampo\? Rispondi/);
 });
 
-test('B-497-T09: the longest question fits the 1000 characters an answer gets back, and a yes to it is recognised', () => {
-  const plate = [{ name: 'n'.repeat(500), file: 'f', count: 1, said: 'n' }];
-  const steps = ['1', '2', '3'].map((n) => slice({ plate, lanPrint: { ...lanPrint, gcode3mfPath: n } }));
+test('B-497-T09: a start NERV knows was not sent is told with its real reason, never as "may be running"', async () => {
+  const why = 'The external spool holds PLA, the plate needs TPU: nothing was sent.';
+  const step = { tool: 'printer.start', args: lanPrint, outcome: 'grant', reason: 'x', error: why } as Step;
+  const { out } = await turn({ steps: [slice(), step], models: [TIMED_OUT] });
+  assert.ok(out.reply?.startsWith(`La stampa non è partita: ${why}`), out.reply);
+  assert.doesNotMatch(out.reply!, /già in corso|Non ho potuto completare/);
+  // On another base, whose answer reaches the sortie by itself; without it, nobody knows.
+  const remote = {
+    tool: 'kaji.run',
+    args: { base: 'NERV-02', tool: 'printer.start', args: lanPrint },
+    outcome: 'grant',
+  };
+  const told = `NERV-02 could not run printer.start: ${why}`;
+  const steps = () => [slice({ slicedOn: 'NERV-02' }), { ...remote } as Step];
+  const there = await turn({ steps: steps(), models: [TIMED_OUT], remote: [told] });
+  assert.match(
+    there.out.reply ?? '',
+    /non è partita: NERV-02 could not run printer\.start: The external spool holds PLA/,
+  );
+  assert.doesNotMatch(there.out.reply!, /già in corso/);
+  const silent = await turn({ steps: steps(), models: [TIMED_OUT] });
+  assert.match(silent.out.reply ?? '', /può essere già in corso/);
+  for (const unsure of ['The printer took the file and gave no answer.', 'nothing was sent, or it was: nobody knows'])
+    assert.deepEqual(
+      startNews([{ ...step, error: unsure }], () => false),
+      { running: true },
+      unsure,
+    );
+});
+
+test('B-497-T09: the question names every part of a full plate and says when it shortens; a yes to it is recognised', async () => {
+  const plate = Array.from({ length: 8 }, (_, i) => ({
+    name: `Part number ${i + 1} with a rather long name, left`,
+    file: 'f',
+    count: 1,
+    said: 'n',
+  }));
+  const steps = [slice({ plate })];
   const ready = readyPlate(steps, () => false)!;
-  for (const language of ['it', 'en'] as const) {
-    const text = startQuestion(language, { ...ready, base: 'NERV-0000000000' }, 'refused', true);
-    assert.ok(text.length <= 1000, String(text.length));
-    assert.ok(askedStart(text.slice(0, 1000), ready));
-  }
+  const question = startQuestion('it', ready, 'no-answer', { running: true });
+  for (const { name } of plate) assert.ok(question.includes(`"${name}"`), name);
+  const yes = await answer('sì', question, { steps });
+  assert.equal(yes.gated.length, 1);
+  const long = readyPlate([slice({ plate: [{ ...plate[0]!, name: 'n'.repeat(150) }] })], () => false)!;
+  assert.match(long.what, /n…"/);
+});
+
+test('B-497-T08: the judges get all the owner wrote in the sortie, the newest first', async () => {
+  const said = [WORDS, 'solo la pinna gps', 'sì'];
+  const question = startQuestion(
+    'it',
+    readyPlate([slice()], () => false)!,
+    'no-answer',
+  );
+  const { gated } = await answer('sì', question, { said });
+  assert.deepEqual(gated[0]!.ownWords, ['sì', 'sì', 'solo la pinna gps', WORDS]);
+});
+
+test('B-497-T08: the ledger gives back every answer of the sortie, whole, without the page and the current one', async () => {
+  const events = [
+    { kind: 'misato.request', payload: { text: WORDS, about: 'le antenne' } },
+    ...['solo la pinna gps', 'sì', 'sì'].flatMap((text, i) => [
+      { kind: 'misato.asked', payload: { text: `Question ${i}?` } },
+      { kind: 'misato.answered', payload: { text } },
+    ]),
+  ].map((e, i) => ({ ...e, sequence: i + 1 }));
+  const nervous = {
+    call: async (_method: string, { after }: { after: number }) => events.filter((e) => e.sequence > after),
+  };
+  const chat = new RuntimeChat({ nervous } as unknown as ConstructorParameters<typeof RuntimeChat>[0]);
+  assert.deepEqual((await chat.clarificationHistory('S-0001')).said, [WORDS, 'solo la pinna gps', 'sì']);
 });
