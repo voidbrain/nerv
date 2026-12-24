@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-272-T11",
+  "parent": "F-272",
+  "title": "At 90% of the weekly window queues and keeper jobs start nothing new on that subscription",
+  "goal": "One step owns the weekly hold, and there is always a way past it",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, on invented readings: from 90% of the week no queue and no keeper job starts a job on that subscription, a running one finishes; other subscriptions, local models and the API key are not touched; an old or missing reading holds nothing and is said once",
+    "The same hold as F-268-T07's five hours in src/window-hold.ts, with the same number and the weekly window of F-272-T02's reading, for queues and for keeper jobs (F-192-T01). When both windows are full, both must be free or lifted",
+    "Until F-272-T06 is there: Go on anyway (F-268-T07, F-268-T08) lifts the week too, apart from the five hours, and the hold ends when the week renews, as there is no question yet. From F-272-T06 on, no answer starts nothing and only choice 1 goes on after the reset",
+    "The River's line names the week and its reset day (F-268-T08's line, no second one), in English and Italian"
+  ],
+  "dependsOn": [
+    "F-272-T02",
+    "F-268-T08"
+  ],
+  "resources": [
+    "src/window-hold.ts",
+    "src/queue-supervisor.ts",
+    "test/window-hold.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

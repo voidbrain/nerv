@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { SETTING_CHANGED } from '../src/rpc.ts';
 import { startQueueStep, type StartStepParams } from '../src/queue-start.ts';
 import { jobsLeft, queueTerms } from '../src/queue-setting.ts';
 import { QueueSupervisor, type QueueSupervisorDeps } from '../src/queue-supervisor.ts';
@@ -105,7 +106,7 @@ function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partia
     cancelled,
     supervisor,
     /** The owner adds queue 5 with a limit of one job, and Saves. */
-    save: (steps = 1) => {
+    save: (steps = 1, drawn = [{ queue: 5, grant: queues.grants.standing(5)?.id ?? null }]) => {
       const { queues: n = 0, runs = [], ...rest } = store.forecastSettings().get();
       const run = { runner: 'claude' as const, model: 'default', start: 'now' as const, until: { steps } };
       store.saveQueueSetting(
@@ -113,7 +114,7 @@ function queue(change: Record<number, Partial<WorkGraphNode>> = {}, deps: Partia
           queues: 5,
           runs: [run],
           seen: { ...rest, ...(n ? { queues: n } : {}), ...(runs.length ? { runs } : {}) },
-          save: [5],
+          save: drawn,
         },
         'page',
       );
@@ -427,5 +428,155 @@ describe('B-602-T02 a used-up queue gets more jobs from a Save, and only from on
     assert.equal(h.starts.length, 1);
     assert.equal(h.queues.grants.jobLimit(5, 3, NOW)!.left, 0);
     assert.deepEqual(h.status().causes, ['approval-limit']);
+  });
+});
+
+// B-604: with a blocked step the queue asked to mark it done or skipped, so unfinished work could be marked done; and a
+// queue whose jobs are used up said that its end passed.
+describe('B-604 what a queue says while it starts nothing', () => {
+  const todo = { state: 'available', status: 'planned', remainingHours: 1 } as const;
+  /** T05 is the one open step to do, with `change`; T04 is finished elsewhere. */
+  const wait = async (change: Partial<WorkGraphNode>, language: 'en' | 'it' = 'en', others = {}) => {
+    const h = queue({ 5: { ...todo, ...change }, ...others }, { language: () => language });
+    h.save();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.equal(h.batch().steps[4]!.state, 'open');
+    return h.status();
+  };
+  const T05 = 'alpha:F-001-T05';
+
+  it('a step that waits on unfinished work names it, and nothing asks to mark it done', async () => {
+    const locked: Partial<WorkGraphNode> = { state: 'locked', agentReady: false, dependsOn: [id(6)] };
+    const en = await wait(locked);
+    assert.ok(en.wait!.includes(`${T05} is blocked: it waits for ${id(6)}`), en.wait!);
+    assert.doesNotMatch(en.wait!, /done or skipped/);
+    assert.ok(en.causes.includes('prerequisite'));
+    const it = await wait(locked, 'it');
+    assert.ok(it.wait!.includes(`${T05} è bloccato: aspetta ${id(6)}`), it.wait!);
+    assert.doesNotMatch(it.wait!, /fatto o saltato/);
+  });
+
+  it('a blocked step names the owner step, the blocked record, or that no cause is known', async () => {
+    const blocked = { state: 'blocked', agentReady: false } as const;
+    const owner = await wait({ ...blocked, block: { kind: 'owner', id: 'alpha:F-009-T01' } });
+    assert.ok(owner.wait!.includes(`${T05} is blocked: it waits for the owner's step alpha:F-009-T01`), owner.wait!);
+    assert.ok(owner.causes.includes('owner'));
+    const record = await wait({ ...blocked, block: { kind: 'record-blocked', id: 'alpha:F-009' } }, 'it');
+    assert.ok(record.wait!.includes(`${T05} è bloccato: il record alpha:F-009 è segnato Bloccato`), record.wait!);
+    const unknown = await wait(blocked);
+    assert.ok(unknown.wait!.includes(`${T05} is blocked in the work graph, which names no cause`), unknown.wait!);
+    for (const s of [owner, record, unknown]) assert.doesNotMatch(s.wait!, /done or skipped|fatto o saltato|no longer/);
+  });
+
+  it('beside a blocked step, only the step with no open work is asked to be marked', async () => {
+    const s = await wait({ state: 'locked', agentReady: false, dependsOn: [id(6)] }, 'en', {
+      4: { status: 'planned', remainingHours: 0 },
+    });
+    assert.match(s.wait!, /no open work for alpha:F-001-T04\. Mark each done or skipped/);
+    assert.ok(s.wait!.includes(`${T05} is blocked: it waits for ${id(6)}`), s.wait!);
+  });
+
+  it('used-up jobs are named, with the Save that gives new ones', async () => {
+    for (const [language, words] of [
+      ['en', 'its jobs are used up: a Save in the River gives it new ones'],
+      ['it', 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi'],
+    ] as const) {
+      const h = queue({}, { language: () => language });
+      h.save();
+      await h.supervisor.tick();
+      h.queues.grants.endJob('job-1', 'ended', 'done', NOW);
+      h.queues.progress(5, id(6), { state: 'done', pr: 9 }, NOW, h.nodes);
+      await h.supervisor.tick();
+      assert.deepEqual(h.status().causes, ['approval-limit']);
+      assert.equal(h.status().wait, words);
+    }
+  });
+});
+
+// B-604, review: the numbers do not change when a queue uses up its jobs, so a second press, or a line drawn before,
+// approved it once more. A press names the approval its line was drawn from; another one since, and nothing is saved.
+describe('B-604 a press counts once, for the state its line showed', () => {
+  const run = (queue: number) => ({
+    runner: 'claude' as const,
+    model: 'default',
+    start: 'now' as const,
+    until: { steps: 1 },
+    queue,
+  });
+  /** What the page draws a Save line from: each queue's health after the last pass. */
+  const drawn = (h: Queue, queues = [5]) =>
+    h.supervisor
+      .health(NOW)
+      .filter((x) => queues.includes(x.queue))
+      .map((x) => ({ queue: x.queue, grant: x.standing ?? null }));
+  const grants = (h: Queue) => h.store.db.prepare('SELECT queue FROM queue_standing ORDER BY rowid').all().length;
+  const finish = (h: Queue, step: number) => {
+    h.queues.grants.endJob(`job-${h.starts.length}`, 'ended', 'done', NOW);
+    h.queues.progress(5, id(step), { state: 'done', pr: 9 }, NOW, h.nodes);
+  };
+  const setup = async () => {
+    const h = queue();
+    h.store.forecastSettings().save({ queues: 5, runs: [run(1), run(5)] });
+    await h.supervisor.tick();
+    const press = (save: { queue: number; grant: string | null }[], by: 'page' | 'phone' = 'page') => {
+      const seen = h.store.forecastSettings().get();
+      return h.store.saveQueueSetting({ queues: 5, runs: seen.runs!, seen, save }, by).approved;
+    };
+    return { h, press };
+  };
+  const CHANGED = { code: SETTING_CHANGED };
+
+  it('a second press after the first job started approves nothing, waiting or used up', async () => {
+    const { h, press } = await setup();
+    const first = drawn(h);
+    assert.deepEqual(first, [{ queue: 5, grant: null }]);
+    assert.equal(h.supervisor.health(NOW).find((x) => x.queue === 5)!.agent, 'claude', 'the agent a Save approves');
+    assert.deepEqual(press(first), [5]);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.throws(() => press(first), CHANGED);
+
+    finish(h, 6);
+    await h.supervisor.tick();
+    assert.deepEqual(h.status().causes, ['approval-limit']);
+    const used = drawn(h);
+    assert.equal(used[0]!.grant, h.queues.grants.standing(5)!.id);
+    assert.deepEqual(press(used), [5]);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+    assert.throws(() => press(used), CHANGED);
+    assert.equal(grants(h), 2, 'one approval for each line pressed');
+  });
+
+  it('two pages with the same line: the second one, a phone too, saves nothing', async () => {
+    const { h, press } = await setup();
+    const [page, phone] = [drawn(h), drawn(h)];
+    assert.deepEqual(press(page), [5]);
+    assert.throws(() => press(phone, 'phone'), CHANGED, 'before its job starts');
+    await h.supervisor.tick();
+    assert.throws(() => press(phone, 'phone'), CHANGED, 'and after');
+    assert.equal(grants(h), 1);
+  });
+
+  it('an old shared line renews no queue that used up its jobs since, and approves none of the others', async () => {
+    const { h, press } = await setup();
+    const old = [{ queue: 1, grant: null }, ...drawn(h)];
+    press(drawn(h));
+    await h.supervisor.tick();
+    finish(h, 6);
+    await h.supervisor.tick();
+    assert.deepEqual(h.status().causes, ['approval-limit']);
+    assert.throws(() => press(old), CHANGED);
+    assert.equal(h.queues.grants.standing(1), null);
+    assert.equal(grants(h), 1);
+    assert.equal(h.queues.grants.jobLimit(5, 1, NOW)!.left, 0);
+  });
+
+  it('a line drawn from a pass before the approval changed keeps the approval that pass read', async () => {
+    const { h, press } = await setup();
+    press(drawn(h));
+    assert.deepEqual(drawn(h), [{ queue: 5, grant: null }], 'no pass since: the line is old, and so is what it names');
+    assert.throws(() => press(drawn(h)), CHANGED);
   });
 });

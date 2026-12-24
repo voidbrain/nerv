@@ -117,6 +117,12 @@ export class RuntimeChat {
     return this.logLevels.get(conversation ?? 'cli') ?? 'conversation';
   }
 
+  /** B-605: whether these spoken words are a whole command of this conversation's open cooking session. */
+  handsFree(message: string, conversation?: string): boolean {
+    const packs = this.host.home ? readConfig(this.host.home).packs : undefined;
+    return (this.host.packRegistry ?? builtinPackRegistry).handsFree(message, conversation ?? 'cli', packs);
+  }
+
   chat(
     message: string,
     conversation?: string,

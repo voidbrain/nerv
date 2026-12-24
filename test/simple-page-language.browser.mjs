@@ -10,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { readConfig } from '../src/config.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
@@ -94,6 +95,83 @@ test(
       await runtime.close();
       rmSync(root, { recursive: true, force: true });
       rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
+// B-605: an invented microphone and voice. What is read aloud goes to window.__spoken; __ear is the open microphone.
+const VOICE = `
+  window.__spoken = []; window.__stopped = 0; window.__confirms = 0;
+  window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__ear = this; } };
+  Object.defineProperty(window, 'speechSynthesis', { value: {
+    speak: (u) => window.__spoken.push(u.text),
+    cancel: () => { window.__stopped++; },
+  } });
+  { const send = window.fetch; window.fetch = async (...a) => {
+    if (String(a[0]).includes('/api/voice/confirm')) window.__confirms++;
+    const answer = await send(...a);
+    if (String(a[0]).includes('/api/voice/speak') && window.__hold) await new Promise((go) => (window.__letGo = go));
+    return answer;
+  }; }`;
+
+test(
+  'B-605: on the simple page heard words wait for the yes, and Speak stops the reading aloud',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-simple-voice-web-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = /** @type {any} */ (new Store(':memory:'));
+    store.chat = async () => ({ sortieId: '', reply: 'You are ready, next step.', steps: [], waiting: [] });
+    const token = 'v'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      const { code } = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: VOICE });
+        await page('Page.navigate', { url: origin + '/#code=' + code });
+        await until(`!!document.querySelector('.ptt-btn')`, 30000);
+        const speak = `document.querySelector('.ptt-btn').click()`;
+        const hear = (/** @type {string} */ words) =>
+          evaluate(
+            `window.__ear.onresult({ results: [[{ transcript: ${JSON.stringify(words)} }]] }); window.__ear.onend()`,
+          );
+        await evaluate(`document.querySelector('.tts-toggle input').click()`);
+
+        await evaluate(speak);
+        await hear('Delete the shopping list when you are ready');
+        await until(`!!document.querySelector('.ptt-confirm')`);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.equal(await evaluate(`window.__confirms`), 0, 'nothing is sent before the yes');
+        await evaluate(`document.querySelector('.ptt-confirm-btn').click()`);
+        await until(`window.__spoken.length === 1`);
+
+        // NERV reads its answer; Speak silences it before the microphone opens.
+        const before = await evaluate(`window.__stopped`);
+        await evaluate(speak);
+        assert.equal(await evaluate(`window.__stopped`), before + 1, 'Speak stops the voice');
+        await hear('Remind me to water the plants');
+        await until(`!!document.querySelector('.ptt-confirm')`);
+
+        // An answer that comes while the microphone is open is not read into it.
+        await evaluate(`window.__hold = true; document.querySelector('.ptt-confirm-btn').click()`);
+        await until(`!!window.__letGo`);
+        await evaluate(speak);
+        await evaluate(`window.__letGo()`);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.equal(await evaluate(`window.__spoken.length`), 1, 'silent while it listens');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
     }
   },
 );

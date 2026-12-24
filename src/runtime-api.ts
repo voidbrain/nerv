@@ -516,6 +516,8 @@ export interface StoreApi {
       about?: string;
     },
   ): Promise<ChatReply>;
+  /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
+  handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
   chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;

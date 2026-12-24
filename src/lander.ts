@@ -16,6 +16,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { gitCommandEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
+import { killChild } from './kill-child.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
@@ -372,7 +373,7 @@ export class Lander {
   stop(): void {
     this.stopped = true;
     clearTimeout(this.quietTimer);
-    for (const child of this.children.values()) child.kill('SIGTERM');
+    for (const child of this.children.values()) killChild(child, 'SIGTERM');
   }
 
   private kick(repo: string): void {
@@ -513,7 +514,7 @@ export class Lander {
         }
       };
       // an error after the child started (a failed kill) is not its end: its exit is
-      child.once('error', (e) => {
+      child.on('error', (e) => {
         if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
       });
       child.once('exit', (code) => void done({ code }));

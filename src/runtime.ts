@@ -880,6 +880,9 @@ export class Runtime implements StoreApi {
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
   }
+  handsFree(message: string, conversation?: string): boolean {
+    return this.chatController.handsFree(message, conversation);
+  }
   /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
   async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
     const turns = (await this.nervous.call('misato.context', { conversation })) as {
