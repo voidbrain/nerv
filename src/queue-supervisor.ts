@@ -39,7 +39,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { formatDate, nearWhen } from './dates.ts';
+import { clockWhen, nearWhen } from './dates.ts';
 import { jobsLeft, queueTerms } from './queue-setting.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { SUBSCRIPTION_NAME, subscriptionOf, windowUse } from './window-hold.ts';
@@ -420,7 +420,7 @@ const WORDS = {
     usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     switchOffer: (letter: string, held: string, other: string, at: string) =>
-      `${letter} è ferma per il limite di ${held} fino a ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
+      `${letter} è ferma per il limite di ${held} fino alle ${at}. ${other} ha l'accesso e ha margine: approva questa carta per finire il lotto con ${other}, oppure rifiuta e aspetta il ripristino.`,
     stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     lateHead: 'Sweep di chiusura: PR unite dopo la chiusura del loro lotto.',
     lateClose:
@@ -1255,6 +1255,11 @@ export class QueueSupervisor {
     this.store.setBusyHold({ ...hold, said: level });
   }
 
+  /** A time in the owner's language and time zone, for the words after "at". */
+  private at(iso: string, now: Date): string {
+    return clockWhen(iso, this.deps.language(), { now, timeZone: this.deps.timeZone?.() });
+  }
+
   /**
    * F-268-T07: at 90% of the subscription's window its queues start nothing until it renews, except one the owner told to
    * go on anyway (F-268-T08). A use that cannot be read stops nothing and is said once.
@@ -1273,8 +1278,12 @@ export class QueueSupervisor {
     grants.markRead(provider);
     if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
     const { percent, until, read } = use;
-    const clock = (at: string) => formatDate(at, this.deps.language(), { now, timeZone: this.deps.timeZone?.() }).time;
-    st.wait = this.words.window(SUBSCRIPTION_NAME[provider], Math.floor(percent), clock(until), clock(read));
+    st.wait = this.words.window(
+      SUBSCRIPTION_NAME[provider],
+      Math.floor(percent),
+      this.at(until, now),
+      this.at(read, now),
+    );
     st.causes = ['window'];
     st.window = { provider, percent, until, read };
     ctx.health.until = until;
@@ -1410,7 +1419,7 @@ export class QueueSupervisor {
         if ((limit.cause === 'quota' || limit.cause === 'rate-limit') && limit.resetAt) {
           if (Date.parse(limit.resetAt) <= ctx.now.getTime()) return propose();
           ctx.health.until = limit.resetAt;
-          return void (st.wait = this.words.resets(limit.resetAt));
+          return void (st.wait = this.words.resets(this.at(limit.resetAt, ctx.now)));
         }
       }
       return void (st.wait = g.reason);
@@ -1863,13 +1872,13 @@ export class QueueSupervisor {
       if (last.cause === 'session-resume') {
         if (!last.resetAt || Date.parse(last.resetAt) <= ctx.now.getTime()) continue;
         ctx.health.until = last.resetAt;
-        return void (st.wait = this.words.selfResume(last.resetAt));
+        return void (st.wait = this.words.selfResume(this.at(last.resetAt, ctx.now)));
       }
       // F-268-T05: the day's API credit refused the job or cut it short: the step waits for the credit, on no card.
       const creditBack = last.cause === 'day-credit' ? (this.deps.creditBackAt?.() ?? null) : null;
       if (creditBack) {
         ctx.health.until = creditBack;
-        return void (st.wait = this.words.dayCredit(creditBack));
+        return void (st.wait = this.words.dayCredit(this.at(creditBack, ctx.now)));
       }
       const reading = this.agyReadingDue(last, ctx.now);
       if (reading) {
@@ -1899,10 +1908,10 @@ export class QueueSupervisor {
           ctx.now.getTime(),
           this.deps.localModel() !== undefined,
         )[0];
-        if (!other) return void (st.wait = this.words.resets(action.until));
-        this.store.grants.stuck(queue, b.batch, this.words.resets(action.until), ctx.now);
+        if (!other) return void (st.wait = this.words.resets(this.at(action.until, ctx.now)));
+        this.store.grants.stuck(queue, b.batch, this.words.resets(this.at(action.until, ctx.now)), ctx.now);
         st.grant = 'refused';
-        const why = this.words.switchOffer(queueName(queue), last.runner, other, action.until);
+        const why = this.words.switchOffer(queueName(queue), last.runner, other, this.at(action.until, ctx.now));
         return this.propose(queue, b, { ...ctx, switchTo: { runner: other, why } });
       }
       const why = failure[this.deps.language()];

@@ -51,6 +51,10 @@
     {
       "date": "2026-12-24",
       "text": "Security review of #2546 at 855b5916a: CHANGES. Fixed with failing tests first: a press counted for a window that began after an early renewal; a queue removed or given another agent kept its press for the next one with its number; a reading with no five-hour window counted as free and nothing was said; the reason for a refused press was in English on the Italian page. Found on the way: a press for a queue that is not on was kept for a queue added later."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "The queue's waits (the provider's reset, the day's credit, a session that resumes) and the card that offers another agent showed raw UTC; they name the owner's time, and the day when it is not today, as the 5-hour line now does. Failing tests first (test/queue-supervisor.test.ts, test/dates.test.ts). Requirement changed in older tests that expected the raw time."
     }
   ]
 }

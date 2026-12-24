@@ -68,7 +68,7 @@ import {
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
+import { clockWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView, LandingZoneView } from '../../src/landing-zone.ts';
@@ -2230,6 +2230,7 @@ export class RiverView {
     const t = this.t();
     const health = [...this.health().values()];
     const names = new Intl.ListFormat(this.language());
+    const at = (iso: string) => clockWhen(iso, this.language(), { now: new Date(this.now) });
     return SUBSCRIPTIONS.flatMap((provider) => {
       const on = health.flatMap((h) => {
         const g = h.goesOn?.find((x) => x.provider === provider);
@@ -2245,7 +2246,7 @@ export class RiverView {
         words
           .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
           .replace('{name}', SUBSCRIPTION_NAME[provider])
-          .replace('{time}', this.eta(Date.parse(queues[0]!.until)));
+          .replace('{time}', at(queues[0]!.until));
       const first = held[0];
       return [
         {
@@ -2255,7 +2256,7 @@ export class RiverView {
               ? [
                   say(held.length > 1 ? t.rvWindowMany : t.rvWindow, held)
                     .replace('{percent}', String(Math.floor(first.percent)))
-                    .replace('{read}', this.eta(Date.parse(first.read))),
+                    .replace('{read}', at(first.read)),
                 ]
               : []),
             ...(on.length ? [say(on.length > 1 ? t.rvGoesOnMany : t.rvGoesOn, on)] : []),
