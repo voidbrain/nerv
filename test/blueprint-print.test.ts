@@ -360,7 +360,8 @@ for (const [phrase, left, right, fin] of [
     });
   });
 }
-test('B-481-T01: a count carries only into a piece with no article; a singular article means one', () => {
+// B-615: a piece with its own part words keeps its own count: with no article, a singular word is one.
+test('B-481-T01: a count does not carry into a piece with an article or its own part words', () => {
   for (const [article, count] of [
     ['il ', 1],
     ['lo ', 1],
@@ -371,7 +372,7 @@ test('B-481-T01: a count carries only into a piece with no article; a singular a
     ['gli ', undefined],
     ['le ', undefined],
     ['the ', undefined],
-    ['', 2],
+    ['', 1],
   ] as const) {
     const [first, second] = wantedParts(`due piedini e ${article}antenna`);
     assert.equal(first!.count, 2);
@@ -514,22 +515,20 @@ for (const [phrase, parts] of [
   ['print the new fin for Smoke', [FIN]],
   ['print the latest version of the fin for Smoke', [FIN]],
   ['print the fin with the gps bed for Smoke', [FIN]],
+  ['stampa la pinna con il letto per il gps e le antenne di Smoke', [FIN, BACK]],
+  ['stampa la versione nuova della pinna di Smoke', [FIN]],
   ["print Smoke's green fin", [FIN]],
   ['stampa la pinna nuova e il paraurti posteriore di Smoke', [FIN, BACK]],
   ['print the new fin and the rear bumper for Smoke', [FIN, BACK]],
   ['stampa i piedini nuovi di Smoke', ['aos5-foot-left', 'aos5-foot-right']],
-  // "bordi" is a plural word, but no part: it asks for no pair.
-  ['stampa il piedino sx con i bordi spessi di Smoke', ['aos5-foot-left']],
 ] as const) {
   test(`B-615: "${phrase}" prepares ${parts.join(' and ')}, on one plate`, async () => {
     const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
     assert.ok('prepared' in out, JSON.stringify(out));
     const { request } = out.prepared;
     const [first, ...others] = parts.map(smokeFile);
-    // Two of each foot are on the drone: a side alone takes that quantity.
-    const copies = phrase.includes('piedino sx') ? 2 : 1;
     assert.deepEqual(request.part, first);
-    assert.equal(request.copies ?? 1, copies);
+    assert.equal(request.copies ?? 1, 1);
     assert.deepEqual(
       request.others ?? [],
       others.map((o) => ({ ...o, copies: 1 })),
@@ -538,28 +537,132 @@ for (const [phrase, parts] of [
   });
 }
 
-for (const [phrase, said] of [
-  ['stampa la pinna vecchia di Smoke', 'pinna vecchia'],
-  ['print the old fin for Smoke', 'old fin'],
-  ['stampa la pinna versione 2 di Smoke', 'pinna versione 2'],
-  ['stampa la pinna versione larga di Smoke', 'pinna versione larga'],
-  ['stampa la pinna senza il letto di Smoke', 'pinna senza letto'],
-  ['print the fin without the bed for Smoke', 'fin without bed'],
-  // The thing asked for is a mount or a cover, not the part its other word names.
-  ['stampa il supporto gps di Smoke', 'supporto gps'],
-  ['print the gps mount for Smoke', 'gps mount'],
-  ['print the fin cover for Smoke', 'fin cover'],
-  // The words name two different parts.
-  ['stampa la pinna posteriore di Smoke', 'pinna posteriore'],
-  ['stampa la pinna con il letto per le antenne di Smoke', 'pinna con letto per antenne'],
-] as const) {
-  test(`B-615: "${phrase}" is not the part on file: NERV asks, and slices nothing`, async () => {
+// Review of #2637: only a short list of harmless words is ignored; any other word no part has is asked back, with the
+// part it could be. [phrase, the words the question names]
+for (const [group, phrases] of Object.entries({
+  'a part left out is not printed': [
+    ['print everything except the fin for Smoke', 'everything", "except'],
+    ['print all but the fin for Smoke', 'all", "but'],
+    ['stampa tutto tranne la pinna di Smoke', 'tutto", "tranne'],
+  ],
+  'a second drone is not ignored': [
+    ['stampa la pinna di Smoke e il retro di Blaze', 'smoke'],
+    ['stampa la pinna di Smoke per Blaze', 'smoke'],
+    ['print Blaze fin for Smoke', 'blaze'],
+    // A drone may have a colour's name.
+    ['stampa la pinna di Nero e il retro di Blaze', 'nero'],
+  ],
+  'an older or another one is not the one on file': [
+    ['stampa la pinna vecchia di Smoke', 'vecchia'],
+    ['stampa la pinna penultima di Smoke', 'penultima'],
+    ['stampa la pinna (vecchia) di Smoke', '(vecchia)'],
+    ['stampa la pinna due di Smoke', 'due'],
+    ['stampa la pinna versione 2 di Smoke', 'versione", "2'],
+    ["stampa l'altra pinna di Smoke", 'altra'],
+    ['print the second fin for Smoke', 'second'],
+    ['print the earlier fin for Smoke', 'earlier'],
+  ],
+  'without, in any words': [
+    ['stampa la pinna senza il letto di Smoke', 'senza", "letto'],
+    ['stampa la pinna priva del letto di Smoke', 'priva", "letto'],
+    ['stampa la pinna tranne il letto di Smoke', 'tranne", "letto'],
+    ['print the bedless fin for Smoke', 'bedless'],
+  ],
+  'another object is not the part it belongs to': [
+    ['stampa il supporto gps di Smoke', 'supporto'],
+    ['print the fin cover for Smoke', 'cover'],
+    ['print the gps mount for Smoke', 'mount'],
+    ['print the cover of the fin for Smoke', 'cover'],
+    ['print the front rear bumper for Smoke', 'front'],
+  ],
+  'a description with "e" is not one more part': [
+    ['stampa la pinna con il letto e le antenne di Smoke', 'con", "letto'],
+    ['print the fin with a bed for the gps and the buzzer for Smoke', 'with", "a", "bed", "for'],
+  ],
+})) {
+  test(`B-615: ${group}: NERV asks, and slices nothing`, async () => {
+    for (const [phrase, said] of phrases as [string, string][]) {
+      const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+      assert.ok('reply' in out, `${phrase}: ${JSON.stringify(out)}`);
+      assert.equal(out.reply.needsAnswer, true, phrase);
+      assert.ok(out.reply.reply.includes(`"${said}"`), `${phrase}: ${out.reply.reply}`);
+    }
+  });
+}
+
+test('B-615: the question names the part it could be, in the language of the request', async () => {
+  const it = await prepareBlueprintPrint('stampa la pinna penultima di Smoke', smokeRead(SMOKE_BACK));
+  assert.ok('reply' in it);
+  assert.equal(
+    it.reply.reply,
+    'Intendi pinna (GPS buzzer fin) di Smoke (aos-5 5.1)? Non conosco "penultima". Non ho preparato niente.',
+  );
+  const en = await prepareBlueprintPrint('print the prior fin for Smoke', smokeRead(SMOKE_BACK));
+  assert.ok('reply' in en);
+  assert.equal(
+    en.reply.reply,
+    'Do you mean GPS buzzer fin of Smoke (aos-5 5.1)? I do not know "prior". Nothing was prepared.',
+  );
+});
+
+for (const phrase of [
+  'stampa la pinna con il letto per il gps e il buzzer di Smoke',
+  'stampa la pinna nuova, due copie, di Smoke',
+  'stampa i piedini e il piedino sx di Smoke',
+  'print the fin and the new fin for Smoke',
+]) {
+  test(`B-615: "${phrase}" names a part twice: NERV asks how many`, async () => {
     const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
     assert.ok('reply' in out, JSON.stringify(out));
     assert.equal(out.reply.needsAnswer, true);
-    assert.ok(out.reply.reply.includes(`"${said}"`), out.reply.reply);
+    assert.match(out.reply.reply, /più di una volta.*Quanti|more than once.*How many/);
   });
 }
+
+// The two words of another part, or a part that has no bed: none fits.
+for (const phrase of [
+  'stampa la pinna posteriore di Smoke',
+  'stampa il piedino sx con il letto per il gps di Smoke',
+  'print the rear front bumper for Smoke',
+]) {
+  test(`B-615: "${phrase}" fits no part: NERV asks`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('reply' in out, JSON.stringify(out));
+    assert.equal(out.reply.needsAnswer, true);
+  });
+}
+
+// A count belongs to its own part, in digits as in words.
+for (const [phrase, left, right, fin] of [
+  ['stampa 2 piedini e la pinna di Smoke', 1, 1, 1],
+  ['print 2 feet and the fin for Smoke', 1, 1, 1],
+  ['stampa due piedini e pinna di Smoke', 1, 1, 1],
+  ['print two feet and fin for Smoke', 1, 1, 1],
+  ['stampa 2 piedini di Smoke', 1, 1, 0],
+  ['stampa 2 piedini sx e dx di Smoke', 2, 2, 0],
+  ['stampa 2 pinne e piedino sx di Smoke', 1, 0, 2],
+  ['stampa 2 piedini e la pinna di Smoke, due copie', 2, 2, 2],
+  ['stampa 3 pinne di Smoke', 0, 0, 3],
+] as const) {
+  test(`B-615: "${phrase}" prepares ${left} left, ${right} right and ${fin} fin(s)`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const copies = new Map([
+      [(request.part as { file: string }).file, request.copies ?? 1],
+      ...(request.others ?? []).map((o) => [(o as { file: string }).file, o.copies] as const),
+    ]);
+    assert.deepEqual(
+      ['aos5-foot-left', 'aos5-foot-right', FIN].map((p) => copies.get(smokeFile(p).file) ?? 0),
+      [left, right, fin],
+    );
+  });
+}
+test('B-615: "stampa 3 piedini di Smoke" asks which side', async () => {
+  const out = await prepareBlueprintPrint('stampa 3 piedini di Smoke', smokeRead(SMOKE_BACK));
+  assert.ok('reply' in out, JSON.stringify(out));
+  assert.equal(out.reply.needsAnswer, true);
+});
 
 for (const aliases of [undefined, ['paraurti']]) {
   test(`B-615: "paraurti" alone asks which, in Italian, ${aliases ? 'also when Blueprints lists it for one of them' : 'with no aliases'}`, async () => {
@@ -588,9 +691,7 @@ test('B-615: an unknown part is asked back with the parts named in Italian', asy
   );
 });
 
-test('B-615: "l\'altra pinna" asks, a side is named once, and a nickname only Blueprints knows still counts', async () => {
-  const other = await prepareBlueprintPrint("stampa l'altra pinna di Smoke", smokeRead(SMOKE_BACK));
-  assert.ok('reply' in other, JSON.stringify(other));
+test('B-615: a side is named once, and a nickname only Blueprints knows still counts', async () => {
   const foot = await prepareBlueprintPrint('stampa il piedino di Smoke', smokeRead(SMOKE_BACK));
   assert.ok('reply' in foot);
   assert.match(
