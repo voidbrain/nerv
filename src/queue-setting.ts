@@ -12,9 +12,29 @@ export interface QueueSetting {
   runs: readonly QueueRun[];
   /** The queues as the page last read them: an old page saves nothing. */
   seen: { queues?: number; runs?: readonly QueueRun[] };
-  /** The queues whose Save the owner pressed though nothing in them changed. */
-  save: number[];
+  /** The queues whose Save the owner pressed though nothing in them changed, as the page showed them. */
+  save: PressedSave[];
 }
+
+/** B-604: a queue whose Save was pressed, with the latest approval its line was drawn from (null: none) and its agent then. */
+export interface PressedSave {
+  queue: number;
+  grant: string | null;
+  /** B-604-T02: config queueRunner can change after the line was drawn; null (not known) is never approved. */
+  agent: Runner | null;
+}
+
+const isPressed = (v: unknown): v is PressedSave => {
+  const p = v as PressedSave | null;
+  return (
+    !!p &&
+    typeof p === 'object' &&
+    Object.keys(p).every((k) => ['queue', 'grant', 'agent'].includes(k)) &&
+    Number.isInteger(p.queue) &&
+    (p.grant === null || typeof p.grant === 'string') &&
+    (p.agent === null || RUNNERS.includes(p.agent))
+  );
+};
 
 /** What a queue's approval is bound to. */
 export interface QueueTerms {
@@ -40,10 +60,12 @@ export function parseQueueSetting(value: unknown): QueueSetting {
     typeof v.queues !== 'number' ||
     !Array.isArray(v.runs) ||
     !Array.isArray(v.save) ||
-    v.save.some((q) => !Number.isInteger(q))
+    !v.save.every(isPressed)
   )
-    throw new Error('A queue save takes queues, runs, seen and save.');
-  return { queues: v.queues, runs: v.runs as QueueRun[], seen, save: v.save as number[] };
+    throw new Error(
+      'A queue save takes queues, runs, seen and save, each queue in save with the approval and agent the page showed: reload the page.',
+    );
+  return { queues: v.queues, runs: v.runs as QueueRun[], seen, save: v.save };
 }
 
 type Queues = { queues?: number; runs?: readonly QueueRun[] };
@@ -53,6 +75,9 @@ const runOf = (settings: Queues, queue: number, now: Date): QueueRun | null | un
   queue > (settings.queues ?? 0)
     ? undefined
     : (runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run ?? null);
+
+/** Whether the owner chose the queue's agent for it; without a run of its own a queue has config queueRunner's. */
+export const hasOwnRun = (settings: Queues, queue: number, now: Date): boolean => !!runOf(settings, queue, now);
 
 /** The runner, model and end of a queue: its own run's, else config queueRunner. */
 export function queueTerms(

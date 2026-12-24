@@ -1,0 +1,1 @@
+The owner chose to keep the adapters (F-232-T03, 2026-12-23), so B-493-T06 and B-493-T09 no longer wait for that choice. B-493-T06 is being built in draft PR #2379 and is not free to pick up: until #2379 lands it names F-232-T03 as a prerequisite, which keeps it from being claimed. This replaces the note of 18:24.

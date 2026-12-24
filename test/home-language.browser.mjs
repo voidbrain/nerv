@@ -1,5 +1,5 @@
 // @ts-check
-// F-167-T03: the simple page (/) has the header's language control, end to end in Chrome (run `npm run build` first):
+// F-167-T03: Home (/) has the header's language control, end to end in Chrome (run `npm run build` first):
 // signed in, a choice saves through PUT /api/settings/language to config.json and the page follows it; signed out it
 // switches the page only. Axe clean; 320 px phone width. Neutral invented data.
 import { test } from 'node:test';
@@ -15,12 +15,12 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const AXE = axeRun('nerv-language-control');
 const NO_FINDINGS = { violations: [], undecided: [] };
-const SELECT = `document.querySelector('nerv-nodo nerv-language-control select')`;
+const SELECT = `document.querySelector('nerv-home nerv-language-control select')`;
 const pick = (value) =>
   `(() => { const s = ${SELECT}; s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`;
 
 test(
-  'F-167-T03 join: the simple page saves the language when signed in, and only switches it signed out',
+  'F-167-T03 join: Home saves the language when signed in, and only switches it signed out',
   { timeout: 180000 },
   async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-simple-lang-web-'));
@@ -50,16 +50,25 @@ test(
         await evaluate(pick('en'));
         await until(`document.documentElement.lang === 'en'`, 10000);
 
-        // Signed in: the choice is saved, and a fresh visit follows it.
+        // Signed in: the choice is saved, and a fresh visit follows it. The page's first status, asked before the choice,
+        // answers after it: the page stays in the chosen language.
         await page('Page.navigate', { url: 'about:blank' });
+        const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{ const send = window.fetch; let first = true; window.__statuses = 0; window.fetch = async (...a) => { const r = await send(...a); if (String(a[0]).endsWith('/api/doctor')) { if (first) { first = false; await new Promise((done) => (window.__answer = done)); } window.__statuses++; } return r; }; }`,
+        });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
-        await until(`!!${SELECT} && !!document.querySelector('nerv-nodo bx-surface')`, 30000);
+        await until(`!!${SELECT} && !!document.querySelector('nerv-home nerv-home-chat')`, 30000);
+        await until(`!!window.__answer`, 10000);
         await evaluate(pick('it'));
         await until(
-          `document.querySelector('nerv-nodo nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
+          `document.querySelector('nerv-home nerv-language-control [role="status"]')?.textContent.trim() === 'Salvata.'`,
           10000,
         );
         assert.equal(readConfig(home).language, 'it');
+        await evaluate(`window.__answer()`);
+        // An old answer does not undo the choice: the status asked after it has the last word.
+        await until(`window.__statuses >= 2 && document.documentElement.lang === 'it'`, 20000);
+        await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
         // B-601: with no language kept on the device, or one the page does not know, the visit reads NERV's.
         for (const kept of [`removeItem('nerv.language')`, `setItem('nerv.language', 'xx')`]) {
           await evaluate(`localStorage.${kept}`);
@@ -70,7 +79,7 @@ test(
         }
 
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the simple page');
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on Home');
         await page('Emulation.setDeviceMetricsOverride', {
           width: 320,
           height: 800,

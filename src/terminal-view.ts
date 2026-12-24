@@ -3,6 +3,15 @@
 /** Why no terminal opens on this base: nothing guards the protected folders yet, or node-pty is not installed. */
 export type TerminalsOff = 'no-guard' | 'no-package';
 
+/** F-174-T05: what an agent's terminal says about itself (src/terminal-status.ts); `line` is redacted. */
+export interface AgentSays {
+  /** `quiet`: it writes nothing, which does not say why; `waiting`: it gave a sign that it asks its owner; `ended`: the shell is back. */
+  state: 'working' | 'quiet' | 'waiting' | 'ended';
+  /** Quiet since when, in milliseconds since 1970. */
+  since?: number;
+  line?: string;
+}
+
 export interface TerminalView {
   id: string;
   folder: string;
@@ -10,6 +19,7 @@ export interface TerminalView {
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
   agent?: string;
+  says?: AgentSays;
 }
 
 /** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */
@@ -17,10 +27,27 @@ export interface SavedWindow {
   id: string;
   folder: string;
   agent?: string;
+  /** F-174-T13: a window that is no terminal: the tree of files, or one file, `path` from the place `folder` names. */
+  show?: 'files' | 'file';
+  path?: string;
   x: number;
   y: number;
   width: number;
   height: number;
+}
+
+/** F-174-T04: where a dropped file may lie. */
+export interface DropAnswer {
+  /** `text` is what to paste: the path as one word of the terminal's shell. */
+  found: { label: string; text: string }[];
+  /** The search stopped before it saw everything. */
+  partial: boolean;
+  /** Folders that could not be read, at most three: macOS protects Desktop, Downloads and Documents until the owner allows it. */
+  unread: string[];
+  /** Folders that did not answer, at most five; every other one was searched. */
+  silent: string[];
+  /** A match has a name that cannot be written safely at a prompt; it is left out. */
+  unsafe: boolean;
 }
 
 export interface TerminalList {

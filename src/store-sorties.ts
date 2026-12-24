@@ -32,10 +32,16 @@ import {
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
-import type { Decision, Ledger, Proposal } from './ledger.ts';
+import type { Card, Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
-import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
+import {
+  finishPrintPart,
+  isPendingRemotePrint,
+  MAX_PLATE_PARTS,
+  type NamedPart,
+  type PrintPartReply,
+} from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -741,8 +747,32 @@ export class StoreSorties {
     );
   }
 
+  /** B-497-T08: the parts, one by one, of the fleet.print that wrote exactly these printer.start arguments. */
+  slicedPlate(tool: string, args: Record<string, unknown>): NamedPart[] {
+    if (tool !== 'printer.start' && !(tool === 'kaji.run' && args.tool === 'printer.start')) return [];
+    const remote = tool === 'kaji.run';
+    const given = (remote ? args.args : args) as Record<string, unknown> | null | undefined;
+    const reply = given && this.slicedReply(given.gcode3mfPath, remote ? args.base : undefined);
+    const wrote = reply?.lanPrint as Record<string, unknown> | undefined;
+    if (!wrote || !Object.keys(wrote).every((k) => given![k] === wrote[k])) return [];
+    const plate = Array.isArray(reply!.plate) ? reply!.plate.slice(0, MAX_PLATE_PARTS) : [];
+    // All or nothing: a list with a part missing would tell the judge less than the text it replaces.
+    return plate.every((p) => p && [p.name, p.file, p.said].every((t) => typeof t === 'string') && p.count > 0)
+      ? plate.map(({ name, file, count, said }) => ({
+          name: name.slice(0, 200),
+          file: file.slice(0, 200),
+          count,
+          said: said.slice(0, 200),
+        }))
+      : [];
+  }
+
   /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
   private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
+    return this.slicedReply(path, base)?.lanPrint;
+  }
+
+  private slicedReply(path: unknown, base: unknown): PrintPartReply | undefined {
     const rows = this.host.db
       .prepare(
         "SELECT payload FROM events WHERE kind='action.done' AND json_extract(payload,'$.tool')='fleet.print' ORDER BY sequence DESC",
@@ -756,7 +786,7 @@ export class StoreSorties {
       } catch {
         continue;
       }
-      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result.lanPrint;
+      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result;
     }
     return undefined;
   }
@@ -869,6 +899,11 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const waits = this.waitingStop(sortieId, proposal);
+    if (waits) {
+      this.settle(sortieId, 'done');
+      return { result: waits };
+    }
     const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
       const proposed = this.host.ledger.propose(
@@ -899,6 +934,34 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-607: the owner's Stop pressed again, from any page or the phone: the card that already waits for that run. */
+  private waitingStop(sortieId: string, { tool, args }: Proposal): ActResult | undefined {
+    if (tool !== 'coding.stop_job') return undefined;
+    const card = this.host.db
+      .prepare(
+        `SELECT p.id AS approvalId, p.card FROM approvals p JOIN actions a ON a.id=p.action_id JOIN sorties s ON s.id=a.sortie_id
+         WHERE p.decision IS NULL AND p.expires>? AND a.tool=? AND s.source=? AND s.source=(SELECT source FROM sorties WHERE id=?)
+         AND json_extract(a.args,'$.jobId') IS ? AND json_extract(a.args,'$.runId') IS ?`,
+      )
+      .get(
+        new Date().toISOString(),
+        tool,
+        OWNER_SOURCE,
+        sortieId,
+        String(args.jobId),
+        typeof args.runId === 'string' ? args.runId : null,
+      ) as { approvalId: string; card: string } | undefined;
+    if (!card) return undefined;
+    const {
+      sortieId: first,
+      actionId,
+      pattern,
+      reason,
+      sync,
+    } = JSON.parse(card.card) as Card & Pick<ActResult, 'pattern'>;
+    return { sortieId: first, actionId, outcome: 'approval', pattern, reason, sync, approvalId: card.approvalId };
   }
 
   /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */

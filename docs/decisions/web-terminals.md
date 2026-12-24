@@ -165,12 +165,25 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 A browser never gives a page the absolute path of a file dropped from Finder: it sees only the name, size and date.
 So, by source:
 
-- **From NERV** (a blueprint file, an upload, a worktree file in the tree view): the drag carries NERV's own path in a
-  private data type, and the drop pastes it quoted. No question.
+- **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
+  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T66).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
-  terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
-  offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
-  nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
+  terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
+  Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+  nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
+  The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
+  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
+  does not let NERV read is named in the window. One that does not answer within a second is left out and named apart;
+  the others are searched all the same. The search runs in a process of its own that ends with it, so a dead disk holds
+  nothing of the service.
+
+**A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
+sequence or a sign that is not seen or reorders text is refused, never cleaned. The quoting has one form for every shell
+(each quote, backslash and "!" stands outside the quotes), since another shell may run in the terminal than the login
+one. Quoting alone does not protect: macOS's bash 3.2, with no language set, takes the bytes of an accent as the key
+"expand this line", and on 2026-12-24 a well quoted name ran its command there with no Enter. So a path is pasted only
+between paste marks, to a program that asked for them, as zsh and the agents do; any other gets nothing, and the window
+says so.
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 
@@ -183,6 +196,19 @@ The drop never presses Enter: it pastes, quoted for the owner's shell, and the o
 | The usage bar | The header usage bar (F-170-T06) on the page and per agent window (F-174-T05) |
 | The Coordinator panel (coordinator:F-026-T06) | Superseded by F-174-T05 and the agents panel (F-174-T07) |
 | Saved workspace | Saved layouts per device (section 4) |
+
+**How an agent's window knows** (F-174-T05). The base reads only the terminal's output, in memory, and the terminal host
+names the program in front. *Working*: the agent wrote by itself in the last 3 seconds; the answer to a key or a resize
+does not count. *Waiting for you*: it gave a sign, which is a terminal bell, a notification sequence (OSC 9, 99 or 777)
+or a title that says so, and since then the owner did not answer and it wrote nothing new. *Quiet*, with the time from
+the first minute on: neither. Silence does not say whether it thinks, runs a long command, is done or asks without a
+sign. When the shell is in front again the agent has ended, and the window is a plain terminal. The line is the window
+title the agent sets, redacted and cut to 120 characters; an agent that sets none shows no line. A page hears of a
+change at most about three times a second, and always of the last one. The bar is the shortest window of its provider
+that still holds, from the header's reading and with its age from 15 minutes on, or the limit once one is reached.
+Readings do not record their account: when two of one provider contradict each other (a window with two resets), the
+terminal shows no bar. Two accounts whose windows never overlapped are not noticed. No real agent was run to build this;
+which signs each agent really gives is the owner's check, F-174-T06.
 
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).

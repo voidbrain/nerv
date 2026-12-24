@@ -1,10 +1,12 @@
 /**
- * F-174-T03: where each device last had its terminal windows. Only places and folder names: nothing typed or shown.
+ * F-174-T03: where each device last had its terminal windows. Only places, folder names and, for the file
+ * window (F-174-T13), its file's path: nothing typed or shown.
  * F-174-T12: which of the launch buttons' fixed commands the owner has run once with their own Enter.
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { SavedWindow } from './terminal-view.ts';
+import { HAIR } from './terminal-windows.ts';
 
 export const TERMINAL_LAYOUT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS terminal_layouts (
@@ -23,9 +25,13 @@ export const MAX_WINDOWS = 16;
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 
+const isShare = (n: unknown): n is number => typeof n === 'number' && n >= 0 && n <= 1;
 const isWindow = (w: unknown): w is SavedWindow => {
   if (typeof w !== 'object' || w === null) return false;
-  const { agent, ...rest } = w as Record<string, unknown>;
+  const { agent, show, path, ...rest } = w as Record<string, unknown>;
+  if ('show' in w ? 'agent' in w || (show !== 'files' && show !== 'file') : 'path' in w) return false;
+  if ((show === 'file') !== 'path' in w) return false;
+  if ('path' in w && !(typeof path === 'string' && path.length > 0 && path.length <= 4096)) return false;
   if ('agent' in w && !(typeof agent === 'string' && /^[a-z]{1,20}$/.test(agent))) return false;
   if (Object.keys(rest).sort().join() !== KEYS.join()) return false;
   const { id, folder, x, y, width, height } = rest;
@@ -35,7 +41,12 @@ const isWindow = (w: unknown): w is SavedWindow => {
     typeof folder === 'string' &&
     folder.length > 0 &&
     folder.length <= 200 &&
-    [x, y, width, height].every((n) => typeof n === 'number' && n >= 0 && n <= 1)
+    isShare(x) &&
+    isShare(y) &&
+    isShare(width) &&
+    isShare(height) &&
+    x + width <= 1 + HAIR &&
+    y + height <= 1 + HAIR
   );
 };
 

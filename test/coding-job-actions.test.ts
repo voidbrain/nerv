@@ -74,6 +74,33 @@ describe('F-090-T12 job actions are approval cards', () => {
     assert.equal(store.codingJobs!.list()[0]!.state, 'cancelled');
   });
 
+  it('B-607: a second Stop of the same run answers with the card that waits', async () => {
+    const { store } = setup();
+    const stop = (args: Record<string, unknown>) =>
+      store.runAction(store.ledger.openSortie('owner', 'stop', 'trusted'), {
+        tool: 'coding.stop_job',
+        stage: 'production',
+        args,
+      });
+    const waiting = async () => (await store.approvals(20)).length;
+    const first = stop({ jobId: 'job-1', runId: 'run-1' });
+    const second = stop({ runId: 'run-1', jobId: 'job-1' });
+    assert.equal(second.outcome, 'approval');
+    assert.equal(second.approvalId, first.approvalId);
+    assert.equal(second.sortieId, first.sortieId, 'the errand to follow is the one that waits');
+    assert.equal(await waiting(), 1);
+    const open = store.db.prepare("SELECT count(*) AS n FROM sorties WHERE status='open' AND title='stop'").get() as {
+      n: number;
+    };
+    assert.equal(open.n, 1, 'the second errand is closed');
+
+    stop({ jobId: 'job-2', runId: 'run-2' });
+    stop({ jobId: 'job-1', runId: 'run-3' });
+    assert.equal(await waiting(), 3, 'another job and a later run have their own cards');
+    store.decide(first.approvalId!, 'reject', 'owner');
+    assert.notEqual(stop({ jobId: 'job-1', runId: 'run-1' }).approvalId, first.approvalId, 'a new card after a no');
+  });
+
   it(
     'B-436-T02: a stop while git fetch runs starts no agent, and the job ends cancelled',
     { skip: process.platform === 'win32' },

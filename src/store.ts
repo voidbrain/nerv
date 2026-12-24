@@ -13,6 +13,7 @@ import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -83,6 +84,7 @@ import {
 } from './queue-start.ts';
 import {
   changedQueues,
+  hasOwnRun,
   parseQueueSet,
   parseQueueSetting,
   queuesSetText,
@@ -184,6 +186,7 @@ import {
   type RetriedSortie,
 } from './store-sorties.ts';
 import { pressAction, type JobPress, type JobPressed } from './job-press.ts';
+import type { NamedPart } from './print-job.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -215,7 +218,8 @@ export interface InboxEntry {
   /** B-149: when the owner first saw it in the app; null until then. */
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'brief_inbox' | 'approval' | 'alert' | 'alert_inbox' | 'coding_job';
-  approval?: { id: string; expires: string; pending: boolean };
+  /** `tool`, F-130-T33: in the history only, so that Home names the card; no channel sends it. */
+  approval?: { id: string; expires: string; pending: boolean; tool?: string };
   /** F-173-T04: who acted, for a line a coding job wrote. */
   actor?: Actor;
   /** B-450: what a coding job came to, for its Telegram notice. */
@@ -1803,6 +1807,10 @@ export class Store {
     const proposal = await this.prepareProposal({ ...action, stage: 'production' });
     return this.sortiesController.pressJob(proposal, press, from);
   }
+  /** B-497-T08: the parts of the slice a print start names, one by one (StoreSorties.slicedPlate). */
+  slicedPlate(tool: string, args: Record<string, unknown>): NamedPart[] {
+    return this.sortiesController.slicedPlate(tool, args);
+  }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
   async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
     if (ask.from === undefined)
@@ -2096,6 +2104,12 @@ export class Store {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
   }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, in this database. */
+  sshHosts(): SshHostStore {
+    this.sshHostStore ??= new SshHostStore(this.db);
+    return this.sshHostStore;
+  }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
   outsideAgents(): OutsideAgents {
@@ -2138,7 +2152,8 @@ export class Store {
    * F-268-T03: the nervous RPC queue.saveSetting: the owner's Save of the queues, from a page or phone session (`by`, set
    * by the server). In one transaction it stores the setting and approves each queue that changed, or whose Save he
    * pressed, through the gate with source `owner-setting:<by>`. A page that read the queues before they changed saves
-   * nothing. One message names what is newly approved; it asks nothing.
+   * nothing, nor does a press on a queue approved, or given another agent, since its line was drawn (B-604). One message
+   * names what is newly approved; it asks nothing.
    */
   saveQueueSetting(
     input: QueueSetting,
@@ -2152,14 +2167,19 @@ export class Store {
       const before = store.get();
       if (!isDeepStrictEqual([before.queues, before.runs], [seen.queues, seen.runs]))
         throw new RpcFault(SETTING_CHANGED, 'The queues changed since this page read them: nothing was saved.');
+      if (save.some((s) => (this.queues().grants.standing(s.queue)?.id ?? null) !== s.grant))
+        throw new RpcFault(SETTING_CHANGED, 'A queue was saved since this page showed it: nothing was saved.');
       const settings = store.save({ ...before, queues, runs });
       const config = this.home ? readConfig(this.home) : undefined;
       const credit = config?.apiCredit ?? DEFAULT_API_CREDIT_CAPS;
       const grants = this.queues().grants;
       const set: QueueSetAction[] = [];
-      const touched = new Set([...changedQueues(before, settings, now), ...save]);
+      const touched = new Set([...changedQueues(before, settings, now), ...save.map((s) => s.queue)]);
       const terms = (of: Partial<ForecastSettings>, queue: number) =>
         queueTerms(of, queue, now, config?.queueRunner ?? DEFAULT_QUEUE_RUNNER, config?.models?.local?.model);
+      // B-604-T02: config queueRunner may have changed since the line was drawn. The throw undoes the settings above.
+      if (save.some((s) => terms(settings, s.queue).runner !== s.agent))
+        throw new RpcFault(SETTING_CHANGED, "A queue's agent changed since this page showed it: nothing was saved.");
       const ended = 'the owner saved the queue again';
       // F-268-T04: a batch on a card of its own ends with it, and its card still waiting is declined.
       const endOwnBatch = (queue: number) => {
@@ -2188,6 +2208,13 @@ export class Store {
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
+        // B-604-T03: a queue that was added by the number alone, or lost its own agent, has the default one, which this
+        // Save did not name: it waits for its own Save, whose line does.
+        if (!save.some((s) => s.queue === queue) && !hasOwnRun(settings, queue, now)) {
+          grants.endStanding(queue, ended, now);
+          endOwnBatch(queue);
+          continue;
+        }
         const action: QueueSetAction = {
           queue,
           runner: t.runner,

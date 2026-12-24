@@ -267,7 +267,7 @@
   /* Text: 12 px, 10 for what is said under it, 9 for badges. */
   & :is(
     nerv-needs-panel, nerv-away-panel, nerv-health-panel, nerv-settings-panel, nerv-push-panel, nerv-usage-panel,
-    nerv-coming-up, nerv-sortie-detail, nerv-running-agents
+    nerv-ssh-hosts-panel, nerv-coming-up, nerv-sortie-detail, nerv-running-agents
   ),
   & .nerv-panel :is(.head, li, .row dt, .row dd, h3) {
     font-size: 12px;

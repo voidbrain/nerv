@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-174-T67",
+  "parent": "F-174",
+  "title": "Files window: a file from the Mac dropped on a folder of the tree is uploaded into it",
+  "goal": "Files window: a file from the Mac dropped on a folder of the tree is uploaded into it",
+  "status": "planned",
+  "acceptance": [
+    "Cut from F-174-T13 on 2026-12-24.",
+    "Owner 2026-12-15: a file dragged from the Mac onto a folder of the tree is uploaded into that folder (named in the owner's words, refused for ~/.nerv-app and the primary checkouts, an existing name asks before replacing); a drop on a terminal still only pastes the path (F-174-T04)",
+    "2026-12-23: the words on each place while a file is dragged, and the drop on the empty area, are F-174-T50. A drop on the file viewer uploads nothing any more, it opens the file read-only (F-174-T50): the owner, 2026-12-23 in chat, \"ok\", in place of their words of 2026-12-15. Opening any Git folder as a project is F-174-T47",
+    "Security review: the first write of the page into the owner's folders. The target is checked on its real path as in src/files.ts, nothing is replaced without the owner's yes. Browser test in English and Italian with axe"
+  ],
+  "dependsOn": [
+    "F-174-T13"
+  ],
+  "resources": [
+    "src/files.ts",
+    "web/src/files-window.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Its share of the 6 h estimated for F-174-T13 on 2026-12-14, cut in three on 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2631,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

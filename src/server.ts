@@ -38,6 +38,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { handleCompareRoute } from './version-compare-routes.ts';
 import { codingRunsQuery } from './coding-job-history.ts';
 import { readJobPress } from './job-press.ts';
 import { readUpdaterStatus } from './updater-status.ts';
@@ -62,6 +63,9 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
+import { handleFilesRoute, type FileRoots } from './files.ts';
+import { readSshConfigApart } from './ssh-config.ts';
+import { SshHostRefused } from './ssh-hosts.ts';
 import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
@@ -150,6 +154,10 @@ export function makeServer(
     hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
+    /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
+    sshConfig?: string;
+    /** F-174-T13: what the Coding page's Files window may show; without it there is none. */
+    files?: () => FileRoots;
     /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
     terminals?: Terminals;
     /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
@@ -506,15 +514,27 @@ export function makeServer(
       reply(403, { error: 'Read-only client.' });
       return;
     }
+    // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
+    const ownSignIn = () => {
+      if (root || !admin) return undefined;
+      const device = devices.list().find((d) => d.id === devices.idOf(bearer));
+      // A device removed while its request was on the way is no dashboard.
+      if (!device && !sessions.has(bearer)) return undefined;
+      return { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
+    };
+    const terminalsOn = () => options.terminals?.off() === null;
+    // F-174-T24: a phone sees the hosts only where it may open a terminal and could read them there anyway.
+    const seesHosts = (who: ReturnType<typeof ownSignIn>) =>
+      who !== undefined && (who.deviceId === 'dashboard' || terminalsOn());
     try {
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
-        // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
-        const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
-        const who =
-          root || !admin
-            ? undefined
-            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
-        await handleTerminalRoute(options.terminals, req, path, who, body, reply);
+        await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
+      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesHosts(ownSignIn())) {
+        reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
+      } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
+        // F-174-T13: the same for every sign-in, as the terminals' own page is.
+        const may = () => ownSignIn() !== undefined && terminalsOn();
+        await handleFilesRoute(options.files(), req, path, may, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
@@ -1772,6 +1792,8 @@ export function makeServer(
             reply(200, { ...view, ...(job ? { actions } : {}) });
           } else reply(404, { error: 'No such coding job.' });
         }
+      } else if (await handleCompareRoute(store.compare?.(), req, url, reply)) {
+        // F-174-T32: answered there.
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
       } else if (req.method === 'GET' && path === '/api/host-usage') {
@@ -1826,6 +1848,32 @@ export function makeServer(
           if (!(e instanceof CommonSettingsRefused)) throw e;
           reply(e.status, { error: e.message, code: e.code });
         }
+      } else if (!options.native && options.sshConfig && req.method === 'GET' && path === '/api/ssh-config') {
+        // F-174-T24: the hosts of the owner's SSH config, with their addresses: for the signed-in owner's page only, never logged.
+        if (url.search) throw new Error('Unknown SSH config query.');
+        reply(200, await readSshConfigApart(options.sshConfig));
+      } else if (!options.native && store.sshHosts && path === '/api/ssh-hosts') {
+        const hosts = store.sshHosts();
+        if (req.method === 'GET') reply(200, { hosts: hosts.list() });
+        else if (req.method === 'POST') {
+          if (!options.sshConfig) {
+            reply(404, { error: 'SSH config unavailable.' });
+            return;
+          }
+          const b = await body(req);
+          const offered = (await readSshConfigApart(options.sshConfig)).hosts.map((h) => h.alias);
+          try {
+            reply(200, { hosts: hosts.save(b, offered) });
+          } catch (e) {
+            if (!(e instanceof SshHostRefused)) throw e;
+            reply(400, { error: e.message, code: e.code });
+          }
+        } else if (req.method === 'DELETE') {
+          // The name comes in the body: a refused request's address goes into the attack signal.
+          const { alias } = await body(req);
+          const removed = typeof alias === 'string' && hosts.remove(alias);
+          reply(removed ? 200 : 404, removed ? { hosts: hosts.list() } : { error: 'That host is not saved.' });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/settings/language') {
         if (!store.languageSettings) {
           reply(503, { error: 'Language settings unavailable.' });
@@ -2019,14 +2067,19 @@ export function makeServer(
       } else if (req.method === 'POST' && path === '/api/voice/draft') {
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['transcript', 'language'].includes(k)) ||
+          Object.keys(b).some((k) => !['transcript', 'language', 'conversation'].includes(k)) ||
           typeof b.transcript !== 'string' ||
-          (b.language !== undefined && b.language !== 'it' && b.language !== 'en')
+          (b.language !== undefined && b.language !== 'it' && b.language !== 'en') ||
+          (b.conversation !== undefined && !validChatConversation(b.conversation))
         ) {
           throw new Error('transcript is required; language must be it or en.');
         }
         reply(200, {
-          draft: preparePushToTalkDraft(b.transcript, b.language as VoiceLanguage | undefined),
+          draft: preparePushToTalkDraft(
+            b.transcript,
+            b.language as VoiceLanguage | undefined,
+            store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+          ),
         });
       } else if (req.method === 'POST' && path === '/api/voice/confirm') {
         const b = await body(req, 20000);
@@ -2042,7 +2095,13 @@ export function makeServer(
         ) {
           throw new Error('transcript and confirmed boolean are required.');
         }
-        const check = confirmPushToTalkDraft(b.transcript, b.confirmed, b.language as VoiceLanguage | undefined);
+        const check = confirmPushToTalkDraft(
+          b.transcript,
+          b.confirmed,
+          b.language as VoiceLanguage | undefined,
+          // Asked again here: the page's word is never enough to skip the yes (B-605).
+          store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+        );
         if (check.refused) {
           reply(403, { error: check.reason, refused: true, draft: check.draft });
           return;

@@ -13,11 +13,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
-import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { protectedPushFiles, type CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import { changeQueueAgent, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, DEFAULT_QUEUE_RUNNER, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
+import { queueTerms } from '../src/queue-setting.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
@@ -278,11 +279,26 @@ function setup(
   };
 }
 
+/** B-604: queues whose Save is pressed on a page that shows them, with `of`, as they are now. */
+const pressed = (
+  store: Store,
+  queues: readonly number[],
+  of: { queues?: number; runs?: readonly QueueRun[] } = store.forecastSettings().get(),
+) =>
+  queues.map((queue) => ({
+    queue,
+    grant: store.queues().grants.standing(queue)?.id ?? null,
+    agent: queueTerms(of, queue, new Date(), DEFAULT_QUEUE_RUNNER, undefined).runner,
+  }));
+
 /** F-268: the owner presses Save on the page: every queue as the settings have it now. */
 const ownerSaves = (h: ReturnType<typeof setup>) => {
   const seen = h.store.forecastSettings().get();
   const { queues = 1, runs = [] } = seen;
-  const save = Array.from({ length: queues }, (_, i) => i + 1);
+  const save = pressed(
+    h.store,
+    Array.from({ length: queues }, (_, i) => i + 1),
+  );
   const { approved } = h.store.saveQueueSetting({ queues, runs, seen, save }, 'page');
   assert.ok(approved.length, 'the Save approves a queue');
 };
@@ -1200,10 +1216,27 @@ describe(
       'tools/guard.mjs',
       'tools/forked-check.mjs',
       'AGENTS.md',
+      // B-493-T16: agy runs the hooks in these on the host, outside its sandbox.
+      '.agents/hooks.json',
     ])
       it(`a job that edits ${path}: its push asks the owner`, async () => {
         await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
       });
+    it('B-493-T16 lists every folder agy may read hooks from, at any depth and in any letter case, and the name itself', () => {
+      const agy = [
+        '.agent/hooks.json',
+        '_agents/plugins/x/plugin.json',
+        '_agent/a',
+        '.AGENTS/hooks.json',
+        // APFS reads the long s as an s.
+        '.agent\u017f/hooks.json',
+        'packages/one/.agents/hooks.json',
+        // A link or a submodule.
+        '.agents',
+      ];
+      const others = ['docs/agents/areas.md', 'agents/a.ts', '.agentsrc', 'my_agents/a', 'src/_agents.ts'];
+      assert.deepEqual(protectedPushFiles([...others, ...agy], null), agy);
+    });
     it('a job that edits a harness file with no .harness.json on main: .harness.json it adds asks', async () => {
       await asks(setup({ agentFile: '.harness.json' }), '.harness.json');
     });
@@ -1637,7 +1670,12 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
       });
       const saves = (runs: readonly ReturnType<typeof run>[]) =>
         h.store.saveQueueSetting(
-          { queues: runs.length, runs, seen: h.store.forecastSettings().get(), save: [1, 2] },
+          {
+            queues: runs.length,
+            runs,
+            seen: h.store.forecastSettings().get(),
+            save: pressed(h.store, [1, 2], { queues: runs.length, runs }),
+          },
           'page',
         );
       saves(before);
@@ -1654,7 +1692,12 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
   it('a queue whose saved end has passed starts nothing, also on an approval with no end', async () => {
     const h = setup();
     h.store.saveQueueSetting(
-      { queues: 1, runs: [run('claude')], seen: h.store.forecastSettings().get(), save: [1] },
+      {
+        queues: 1,
+        runs: [run('claude')],
+        seen: h.store.forecastSettings().get(),
+        save: pressed(h.store, [1], { queues: 1, runs: [run('claude')] }),
+      },
       'page',
     );
     h.queues.freeze(1, [A1]);
@@ -1668,7 +1711,8 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
 
 // B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run. The
 // owner's Save approves (F-268), so it must approve the queue it adds and no other.
-describe('B-479 a queue count change approves only the queue it adds', { skip: process.platform === 'win32' }, () => {
+// B-604-T03: the added queue waits for its own Save, which is pressed here; until then the count approves none.
+describe('B-479 a queue count change touches only the queue it adds', { skip: process.platform === 'win32' }, () => {
   const run = (runner: 'claude' | 'codex' | 'antigravity') => ({ runner, model: 'default', start: 'now' as const });
   /** The owner's Save with this count on the page, then the supervisor's pass; the queues it approved. */
   const saves = async (
@@ -1678,7 +1722,15 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     save: number[] = [],
   ) => {
     const seen = h.store.forecastSettings().get();
-    const { approved } = h.store.saveQueueSetting({ queues, runs: runs ?? seen.runs ?? [], seen, save }, 'page');
+    const { approved } = h.store.saveQueueSetting(
+      {
+        queues,
+        runs: runs ?? seen.runs ?? [],
+        seen,
+        save: pressed(h.store, save, { queues, runs: runs ?? seen.runs ?? [] }),
+      },
+      'page',
+    );
     await h.supervisor.settingsSaved(false);
     await h.supervisor.tick();
     return approved;
@@ -1699,7 +1751,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     const both = grants(h);
     assert.deepEqual(named(h), ['1 claude', '2 codex']);
 
-    assert.deepEqual(await saves(h, 3), [3]);
+    assert.deepEqual(await saves(h, 3), [], 'the count approves none');
+    assert.deepEqual(grants(h), both, 'and ends none');
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3]);
     assert.deepEqual(grants(h).slice(0, 2), both, 'with 3 queues both approvals hold');
     assert.deepEqual(await saves(h, 2), []);
     assert.deepEqual(grants(h), both, 'with 2 queues both approvals hold');
@@ -1720,7 +1774,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     assert.deepEqual(named(h), ['1 claude', '2 codex']);
     const both = grants(h);
 
-    assert.deepEqual(await saves(h, 3), [3], 'one approval, for the added queue');
+    assert.deepEqual(await saves(h, 3), [], 'the added queue waits for its Save');
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3], 'one approval, for the added queue');
     assert.deepEqual(named(h), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
     assert.deepEqual(grants(h).slice(0, 2), both);
 
@@ -1736,7 +1792,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     assert.deepEqual(named(h), ['1 claude', '2 codex', '3 antigravity']);
     assert.deepEqual(await saves(h, 2), []);
     assert.deepEqual(grants(h), first.slice(0, 2));
-    assert.deepEqual(await saves(h, 4), [3, 4]);
+    assert.deepEqual(await saves(h, 4), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4, undefined, [3, 4]), [3, 4]);
     assert.deepEqual(grants(h).slice(0, 2), first.slice(0, 2));
     assert.deepEqual(named(h).slice(2), ['3 claude', '4 claude'], 'an added queue has no run of its own');
   });
@@ -1764,7 +1822,10 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     ...extra,
   });
   const saves = (h: ReturnType<typeof setup>, queues: number, runs: QueueRun[], save: number[] = []) =>
-    h.store.saveQueueSetting({ queues, runs, seen: h.store.forecastSettings().get(), save }, 'page').approved;
+    h.store.saveQueueSetting(
+      { queues, runs, seen: h.store.forecastSettings().get(), save: pressed(h.store, save, { queues, runs }) },
+      'page',
+    ).approved;
   const passes = async (h: ReturnType<typeof setup>) => {
     for (let i = 0; i < 3; i++) {
       await h.supervisor.settingsSaved(true);

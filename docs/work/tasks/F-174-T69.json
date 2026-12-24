@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T69",
+  "parent": "F-174",
+  "title": "Files window and redaction: a few more names of keys and passwords",
+  "goal": "Files window and redaction: a few more names of keys and passwords",
+  "status": "planned",
+  "acceptance": [
+    "Coordinator 2026-12-24, from the last review of F-174-T13: small, after it",
+    "Hidden in text: db_pass=, DB_PWD= and DB_PASSPHRASE= (today DB_PASS=), with ordinary code left as it is",
+    "Closed by name in every place: .vault-token, .dockercfg and .my.cnf, their copies too",
+    "Failing tests first in test/files.test.ts and test/coding-job-output.test.ts"
+  ],
+  "dependsOn": [
+    "F-174-T13"
+  ],
+  "resources": [
+    "src/files.ts",
+    "src/coding-job-output.ts",
+    "test/files.test.ts",
+    "test/coding-job-output.test.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2632,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

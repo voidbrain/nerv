@@ -12,6 +12,8 @@ export interface HealthRow {
   label: string;
   tone: Tone;
   text: string;
+  /** How to put it right, when something is wrong. */
+  hint?: string;
 }
 export interface DiagnosticsCard {
   id: string;
@@ -58,6 +60,18 @@ const WORDS = {
     database: 'Central Dogma (SQLite)',
     pending: 'Pending reminders',
     push: 'Phone push',
+    credentials: 'Credentials',
+    days: ['day', 'days'],
+    refusedOn: 'refused on',
+    notSet: 'not set',
+    fix: {
+      scheduler: 'Start the service with "nerv launch" or launchctl.',
+      brain: 'Check the model server and restart with "nerv reload".',
+      route: 'Check that the model server can be reached, or the network connection.',
+      database: 'Run "nerv doctor", or restore from a backup.',
+      credentials:
+        'Replace the refused credential: "nerv credentials list" shows where it lives; the Incidents guide ("A credential was refused or is old") says how to rotate it.',
+    },
     update: 'Update availability',
     coordinator: 'Coordinator',
     coordLive: 'live',
@@ -151,6 +165,18 @@ const WORDS = {
     database: 'Central Dogma (SQLite)',
     pending: 'Promemoria in attesa',
     push: 'Push sul telefono',
+    credentials: 'Credenziali',
+    days: ['giorno', 'giorni'],
+    refusedOn: 'rifiutata il',
+    notSet: 'non impostata',
+    fix: {
+      scheduler: 'Avvia il servizio con "nerv launch" o tramite launchctl.',
+      brain: 'Controlla il server dei modelli e riavvia con "nerv reload".',
+      route: 'Controlla che il server dei modelli sia raggiungibile, o la connessione di rete.',
+      database: 'Esegui "nerv doctor", o ripristina da un backup.',
+      credentials:
+        'Sostituisci la credenziale rifiutata: "nerv credentials list" mostra dove si trova; la guida Incidenti («A credential was refused or is old») spiega come ruotarla.',
+    },
     update: 'Aggiornamenti',
     coordinator: 'Coordinator',
     coordLive: 'aggiornato',
@@ -236,7 +262,7 @@ const WORDS = {
     chatUnreached: 'servizio irraggiungibile',
     chatDetails: 'dettagli in Salute.',
   },
-} satisfies Record<DateLanguage, Record<string, string | string[]>>;
+} satisfies Record<DateLanguage, Record<string, string | string[] | Record<string, string>>>;
 
 /** What GET /api/doctor reports as wrong, in words: processes, database integrity, revision skew, degraded, fleet. */
 export function doctorProblems(doctor: unknown, language: DateLanguage): string[] {
@@ -306,6 +332,29 @@ function pushRow(push: unknown, language: DateLanguage): HealthRow {
   return { key: 'push', label: w.push, tone: last['ok'] ? 'ok' : 'danger', text: `${devices} · ${result} · ${when}` };
 }
 
+/** F-138-T03: how old each credential is, and which its last use refused, never a value. None when the service does not say. */
+function credentialsRow(d: Obj, language: DateLanguage): HealthRow[] {
+  if (!d['credentials'] && !d['credentialFailures']) return [];
+  const w = WORDS[language];
+  const refused = Object.entries(obj(d['credentialFailures']))
+    .filter(([, f]) => obj(f)['failing'])
+    .map(([name, f]) => `${name} ${w.refusedOn} ${formatDate(str(obj(f)['last']), language).short}`);
+  const ages = Object.entries(obj(d['credentials'])).map(([name, age]) =>
+    age
+      ? `${name} ${plural(Math.floor(Number(obj(age)['ageSeconds']) / 86_400), w.days[0]!, w.days[1]!)}`
+      : `${name} ${w.notSet}`,
+  );
+  return [
+    {
+      key: 'credentials',
+      label: w.credentials,
+      tone: refused.length ? 'warn' : 'ok',
+      text: [...refused, ...ages].join(' · '),
+      ...(refused.length ? { hint: w.fix.credentials } : {}),
+    },
+  ];
+}
+
 /** The Health rows, in live.js order; Update availability ends the table. `update` is GET /api/update when read. */
 export function healthRows(doctor: unknown, update: unknown, language: DateLanguage): HealthRow[] {
   const w = WORDS[language],
@@ -318,6 +367,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
       label: w.scheduler,
       tone: p['nervous'] ? 'ok' : 'danger',
       text: p['nervous'] ? `${w.pid} ${str(p['nervous'])}` : w.notRunning,
+      ...(p['nervous'] ? {} : { hint: w.fix.scheduler }),
     },
     {
       key: 'brain',
@@ -326,6 +376,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
       text: p['brain']
         ? `${w.pid} ${str(p['brain'])} · ${p['brainAlive'] === false ? w.notAlive : w.alive}`
         : w.unknown,
+      ...(p['brainAlive'] === false ? { hint: w.fix.brain } : {}),
     },
   ];
   const routes = obj(d['routes']);
@@ -343,6 +394,7 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
           : h['state'] === 'down'
             ? `${w.down}${at} · ${str(h['error']) || w.unreachable}`
             : w.notCheckedYet,
+      ...(h['state'] === 'down' ? { hint: w.fix.route } : {}),
     });
   }
   const misato = str(roles['misato']),
@@ -358,9 +410,11 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
       label: w.database,
       tone: db['quick_check'] === 'ok' ? 'ok' : 'danger',
       text: `${w.schema} ${str(obj(d['schema'])['user_version'] ?? '?')} · ${str(db['quick_check'] ?? '?')}`,
+      ...(db['quick_check'] === 'ok' ? {} : { hint: w.fix.database }),
     },
     { key: 'pending', label: w.pending, tone: 'ok', text: str(obj(d['pending'])['count'] ?? 0) },
     pushRow(d['push'], language),
+    ...credentialsRow(d, language),
   );
   const u = updateState(update ?? d['update'], language);
   if (u) rows.push({ key: 'update', label: w.update, ...u });

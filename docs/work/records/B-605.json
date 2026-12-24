@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-605",
+  "kind": "bug",
+  "title": "A spoken sentence with a cooking word in it is sent without the owner's yes",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

@@ -12,10 +12,13 @@ import {
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { PasteMode } from '../../src/terminal-paste.ts';
+import type { AgentSays, DropAnswer } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 
 const FRAME = 32 * 1024;
+/** Files looked for in one drop. */
+const MAX_DROPPED = 20;
 
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
@@ -26,7 +29,9 @@ const FRAME = 32 * 1024;
 @Component({
   selector: 'nerv-terminal-window',
   imports: [BxButton, BxTerminal],
+  host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
+    <ng-content />
     @if (!running() || lost()) {
       <div class="bar" role="status" data-testid="tm-state">
         <span>{{ running() ? t().tmLost : ended() || t().tmEnded }}</span>
@@ -37,6 +42,18 @@ const FRAME = 32 * 1024;
             t().tmReopen
           }}</bx-button>
         }
+      </div>
+    }
+    <p class="said" role="status" data-testid="tm-drop">{{ said() }}</p>
+    @if (choice(); as c) {
+      <div class="bar" role="group" [attr.aria-label]="c.ask" data-testid="tm-drop-pick">
+        <span>{{ c.ask }}</span>
+        @for (f of c.found; track f.label) {
+          <bx-button size="sm" (click)="c.pick(f.text)">{{ f.label }}</bx-button>
+        }
+        <bx-button size="sm" variant="ghost" data-testid="tm-drop-no" (click)="c.pick(undefined)">{{
+          t().tmDropNo
+        }}</bx-button>
       </div>
     }
     @for (n of rounds(); track n) {
@@ -64,6 +81,19 @@ const FRAME = 32 * 1024;
       font-size: 12px;
       color: var(--muted);
     }
+    .bar span {
+      overflow-wrap: anywhere;
+    }
+    .said {
+      margin: 0;
+      padding: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    .said:empty {
+      display: none;
+    }
     bx-terminal {
       display: block;
       flex: 1;
@@ -89,6 +119,8 @@ export class TerminalWindow {
   readonly reopen = output<void>();
   /** The connection ended, whatever the reason: the list may have changed. */
   readonly dropped = output<void>();
+  /** F-174-T05: the agent's state or line changed. */
+  readonly says = output<AgentSays>();
   /** The base does not type the agent's command: the owner typed first, or, with the command, the shell showed no prompt. */
   readonly notTyped = output<string | undefined>();
 
@@ -103,12 +135,21 @@ export class TerminalWindow {
   protected readonly rounds = signal<number[]>([]);
   protected readonly lost = signal(false);
   protected readonly ended = signal('');
+  /** F-174-T04: what came of a dropped file, and the files the owner picks from. */
+  protected readonly said = signal('');
+  protected readonly choice = signal<
+    { ask: string; found: DropAnswer['found']; pick: (text: string | undefined) => void } | undefined
+  >(undefined);
+  /** What the drop being looked for has to say at its end. */
+  private dropping: Set<string> | undefined;
   protected pasting = new PasteMode();
   private socket: WebSocket | undefined;
   private cells: TerminalSize | undefined;
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
   private live = false;
   private gone = false;
+  /** Which press of Connect is the newest: only that one connects. */
+  private turn = 0;
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -118,12 +159,13 @@ export class TerminalWindow {
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
+      this.choice()?.pick(undefined);
       clearTimeout(first);
-      this.drop();
+      this.disconnect();
     });
   }
 
-  private drop(): void {
+  private disconnect(): void {
     const socket = this.socket;
     this.socket = undefined;
     this.live = false;
@@ -132,27 +174,28 @@ export class TerminalWindow {
   }
 
   protected async connect(): Promise<void> {
-    this.drop();
+    this.disconnect();
     this.lost.set(false);
+    const turn = ++this.turn;
     let ticket: string;
     try {
-      ({ ticket } = (await this.session.request(`terminals/${this.terminal()}/ticket`, { method: 'POST' })) as {
+      ({ ticket } = (await this.session.request(`terminals/${this.terminal()}/ticket`, { method: 'POST' }, true)) as {
         ticket: string;
       });
     } catch (e) {
-      if (this.gone) return;
+      if (this.gone || turn !== this.turn) return;
       if (!(e instanceof RequestError && e.status === 404)) this.lost.set(true);
       this.dropped.emit();
       return;
     }
-    if (this.gone) return;
+    if (this.gone || turn !== this.turn) return;
     this.rounds.update(([n = 0]) => [n + 1]);
     const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/terminal?ticket=${ticket}`);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
     // Output waits for what came before it: written in one go with it, the emulator would answer before `live`.
-    let turn = Promise.resolve();
-    const write = (output: string | Uint8Array) => (turn = turn.then(() => this.screen()?.write(output)));
+    let before = Promise.resolve();
+    const write = (output: string | Uint8Array) => (before = before.then(() => this.screen()?.write(output)));
     socket.onopen = () => {
       if (this.cells) this.fit(this.cells);
     };
@@ -163,7 +206,12 @@ export class TerminalWindow {
         void write(output);
         return;
       }
-      const said = JSON.parse(data) as { live: true } | { typed: false; line?: string } | { exit: number | null };
+      const said = JSON.parse(data) as
+        { live: true } | { says: AgentSays } | { typed: false; line?: string } | { exit: number | null };
+      if ('says' in said) {
+        this.says.emit(said.says);
+        return;
+      }
       if ('typed' in said) {
         this.notTyped.emit(said.line);
         return;
@@ -194,6 +242,74 @@ export class TerminalWindow {
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
     for (let i = 0; i < bytes.length; i += FRAME)
       if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes.subarray(i, i + FRAME));
+  }
+  protected over(event: DragEvent): void {
+    // Also for a link or a text: without this the browser would leave the page and open what is dropped.
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+  }
+  protected drop(event: DragEvent): void {
+    event.preventDefault();
+    if (this.dropping) {
+      this.dropping.add(this.t().tmDropBusy);
+      this.said.set(this.t().tmDropBusy);
+      return;
+    }
+    const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
+    if (!this.live || !all.length) {
+      this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
+      return;
+    }
+    const items = all.slice(0, MAX_DROPPED);
+    // Read now: they are gone once this event is over.
+    const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
+    const said = new Set<string>();
+    if (files.length < items.length) said.add(this.t().tmDropFolder);
+    if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
+    void this.paste(files, said);
+  }
+  /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
+  private async paste(files: File[], said: Set<string>): Promise<void> {
+    this.dropping = said;
+    this.said.set('');
+    try {
+      let line = '';
+      if (!this.pasting.asked) said.add(this.t().tmDropNoPaste);
+      else for (const file of files) line += (await this.find(file, said)) ?? '';
+      if (this.gone) return;
+      const text = line && this.pasting.path(line);
+      if (text) {
+        this.type(text);
+        this.screen()?.focus();
+      } else if (line) said.add(this.t().tmDropNoPaste);
+    } catch (e) {
+      said.add(e instanceof RequestError ? e.message : this.t().tmOffline);
+    } finally {
+      this.dropping = undefined;
+      this.said.set([...said].join(' '));
+    }
+  }
+  private async find(file: File, said: Set<string>): Promise<string | undefined> {
+    const { found, partial, unread, silent, unsafe } = (await this.session.request(
+      `terminals/${this.terminal()}/drop`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
+      },
+    )) as DropAnswer;
+    if (this.gone) return undefined;
+    if (unsafe) said.add(this.t().tmDropUnsafe);
+    if (silent.length) said.add(this.t().tmDropSilent.replace('{folders}', () => silent.join(', ')));
+    if (unread.length) said.add(this.t().tmDropUnread.replace('{folders}', () => unread.join(', ')));
+    if (!found.length) {
+      if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
+      return undefined;
+    }
+    if (found.length === 1 && !partial && !unsafe) return found[0]!.text;
+    const ask = this.t()[partial ? 'tmDropPickPartial' : 'tmDropPick'].replace('{name}', () => file.name);
+    const text = await new Promise<string | undefined>((pick) => this.choice.set({ ask, found, pick }));
+    this.choice.set(undefined);
+    return text;
   }
   protected fit(size: TerminalSize): void {
     this.cells = size;

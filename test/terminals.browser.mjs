@@ -135,6 +135,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    /** @type {import('node:stream').Duplex[]} */
+    const connections = [];
+    server.on('upgrade', (_req, socket) => connections.push(socket));
     const words = WORDS[language];
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
@@ -154,6 +157,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const e = document.querySelector('[data-testid="${id}"]'); (e.querySelector('button') ?? e).click(); })()`,
           );
         const screen = `(document.querySelector('[data-testid="tm-screen"] .xterm-rows')?.textContent ?? '')`;
+        let marks = 0;
+        /**
+         * Until every terminal shown has drawn all of its output: a mark sent last stands on its screen. While one draws,
+         * its emulator replaces its rows, and axe cannot decide the contrast of a row that is gone (it names it ":root").
+         */
+        const drawn = async () => {
+          const mark = `[drawn ${++marks}]`;
+          for (const { id } of (await terminals.list()).terminals)
+            say({ type: 'data', id, data: Buffer.from(`\r\n${mark}`) });
+          await until(
+            `(() => {
+              const shown = [...document.querySelectorAll('nerv-terminals-panel .xterm-rows')].filter((x) => x.checkVisibility());
+              return shown.length > 0 && shown.every((x) => x.textContent.includes(${JSON.stringify(mark)}));
+            })()`,
+            30000,
+          );
+        };
+        const axePanel = async () => {
+          await drawn();
+          return evaluate(axeRun('nerv-terminals-panel', measured));
+        };
 
         await signIn();
         await until(`${text('tm-off')} === ${JSON.stringify(words.noGuard)}`, 30000);
@@ -183,6 +207,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'the shell learns the size of the page',
         );
 
+        // B-607-T02: the connection drops; two clicks on Connect again in one instant connect once, and output shows once.
+        connections.splice(0).forEach((c) => c.destroy());
+        await until(`!!document.querySelector('[data-testid="tm-again"]')`, 10000);
+        await evaluate(
+          `{ const b = document.querySelector('[data-testid="tm-again"] button'); b.click(); b.click(); }`,
+        );
+        await until(`${screen}.includes('ready>')`, 30000);
+        await new Promise((done) => setTimeout(done, 500));
+        for (const { id } of (await terminals.list()).terminals)
+          say({ type: 'data', id, data: Buffer.from('\r\nback once\r\n') });
+        await until(`${screen}.includes('back once')`, 10000);
+        assert.deepEqual(
+          await evaluate(
+            `[${screen}.split('back once').length - 1, !!document.querySelector('[data-testid="tm-again"]')]`,
+          ),
+          [1, false],
+        );
+        await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
+
         // A paste longer than one frame of the socket arrives whole.
         const typed = () => asked.reduce((n, m) => n + (m.type === 'input' ? m.data.length : 0), 0);
         const before = typed();
@@ -192,10 +235,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
         })()`);
         for (let i = 0; i < 100 && typed() < before + 100000; i++) await new Promise((done) => setTimeout(done, 50));
-        const marks = '\x1b[200~\x1b[201~'.length;
-        for (let i = 0; i < 20 && typed() < before + 100000 + marks; i++)
+        const pasteMarks = '\x1b[200~\x1b[201~'.length;
+        for (let i = 0; i < 20 && typed() < before + 100000 + pasteMarks; i++)
           await new Promise((done) => setTimeout(done, 50));
-        assert.equal(typed() - before, 100000 + marks, 'the whole paste, between the marks the shell asked for');
+        assert.equal(typed() - before, 100000 + pasteMarks, 'the whole paste, between the marks the shell asked for');
         const answers = () => asked.filter((m) => m.type === 'input' && String(m.data).startsWith('\x1b[?')).length;
         assert.equal(answers(), 1, 'the emulator answers what the program asked at its start');
 
@@ -207,7 +250,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
           '.bx-wl-title': 'measured with textContrast below',
         };
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe');
         assert.deepEqual(
           await evaluate(textContrast('nerv-terminals-panel :is(.xterm-rows, .bx-wl-title)')),
           [],
@@ -284,6 +327,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ['relay/fix-1', 0.5],
           ],
         );
+        // A layout from before F-174-T65 may end a hair outside the area: the next save trims it instead of being refused.
+        saveTerminalLayout(
+          store.db,
+          'dashboard',
+          kept().map((w) => ({ ...w, height: 0.502 })),
+        );
         const answered = answers();
         await signIn();
         await until(`${windows}.length === 2`, 30000);
@@ -320,8 +369,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-reopen');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
+        for (let i = 0; i < 60 && kept()[1]?.height !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(
+          kept().map((w) => [w.y, w.height]),
+          [
+            [0, 0.502],
+            [0.5, 0.5],
+          ],
+          'the old layout is saved again, inside the area',
+        );
         assert.deepEqual(await places(), stacked);
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, two windows');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, two windows');
 
         // What the guard stops: one short line, the rest behind More.
         const rest = `document.getElementById('tm-guard-more')`;
@@ -364,7 +422,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(shown), false, 'the launch buttons stand behind the plus');
         await press('tm-plus');
         await until(shown, 5000);
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, plus open');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, plus open');
         await press('tm-open');
         await until(`!${shown}`, 5000);
         await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 3`, 10000);
@@ -385,7 +443,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe at 390 px');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe at 390 px');
 
         // An agent's button: its command is typed in and waits for Enter, once; Codex only in a worktree; a missing one says how.
         await page('Emulation.setDeviceMetricsOverride', {
@@ -406,22 +464,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
         const line = 'codex --no-daemon --sandbox danger-full-access';
         const commands = () => asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
+        /** The command typed since the click; the emulator's answers to what a program asks come before or after it. */
         const start = async (n) => {
+          const before = commands().length;
+          const command = () =>
+            commands()
+              .slice(before)
+              .find((c) => c.startsWith('codex'));
           await evaluate(`${agent('codex')}.click()`);
           await until(`${windows}.length === ${n}`, 10000);
-          for (let i = 0; i < 100 && !commands().at(-1)?.startsWith(line); i++)
-            await new Promise((done) => setTimeout(done, 50));
-          return commands().at(-1);
+          for (let i = 0; i < 100 && !command(); i++) await new Promise((done) => setTimeout(done, 50));
+          return command();
         };
         assert.equal(await start(4), line);
         await until(`${text('tm-note')} === ${JSON.stringify(words.pressEnter)}`, 5000);
         assert.ok((await titles()).includes('Codex · relay · fix-1'));
-        // The command stands drawn first: the emulator replaces the row's elements, and axe cannot place a replaced one.
         await until(
           `[...document.querySelectorAll('.xterm-rows')].some((x) => x.textContent.includes('ready> codex'))`,
           5000,
         );
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, launch buttons');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, launch buttons');
         await page('Input.dispatchKeyEvent', {
           type: 'keyDown',
           key: 'Enter',
@@ -457,7 +519,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         typeByMs = 3000;
         await evaluate(`${agent('codex')}.click()`);
         await until(`${text('tm-note')} === ${JSON.stringify(words.noPrompt)}`, 10000);
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, no prompt');
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, no prompt');
         silent = false;
         typeByMs = 10_000;
         await closeLast();

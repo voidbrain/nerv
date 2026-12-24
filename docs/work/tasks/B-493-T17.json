@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-493-T17",
+  "parent": "B-493",
+  "title": "After an agy job its hooks, plugins, MCP servers and the worktree's own rules are read again, and a silent agy is named",
+  "goal": "Nothing is taken from a run whose agy could have used something the check before it did not see",
+  "status": "implemented",
+  "acceptance": [
+    "After the job NERV reads hooks, plugins and MCP servers again, not only the rules, and takes nothing when one was added meanwhile (review of #2379 at 4553b936, point 4; failing test first).",
+    "A rule, hook or plugin in the worktree's own agy settings is seen after the job, without starting agy in a folder the job has written in: for example the files are looked for by name. agy's change notes say that it reads hooks again whenever its workspaces change.",
+    "When agy does not answer after the job, the message says so and after how long; today the reason is empty (reproduced, point 5; failing test first).",
+    "2026-12-24, built (agyChanged in src/agy-self-check.ts, test/f232-agy-job-join.test.ts), tests first, with the fake agy. After the job agy is asked in `/`; the worktree and the lent folder are only looked at by name. A hook that was added and removed again during the job is not seen."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/agy-self-check.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2616,
+      "train": 2629,
+      "commit": "6c3b59af69e8a4f0491a84ea83e81599a39b2d09"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2616,
+      "note": "the step"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

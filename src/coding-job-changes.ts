@@ -1,3 +1,4 @@
+import { SUBMODULES_TOO } from './coding-job.ts';
 import type { CodingJobLocation } from './coding-job-view.ts';
 import { redactDiff, redactOutput } from './coding-job-output.ts';
 import { readChangedFiles, readFileTexts, repositoryGit, type ChangedFile, type FileText } from './file-texts.ts';
@@ -63,7 +64,7 @@ export async function readCodingJobDiff(
     // Once the room is used up the other files are not read.
     if (!file.missing && text.length < max) {
       const paths = file.from === undefined ? [file.path] : [file.from, file.path];
-      const options = ['-M', '--no-color', '--no-ext-diff', '--no-textconv'];
+      const options = [...SUBMODULES_TOO, '-M', '--no-color', '--no-ext-diff', '--no-textconv'];
       diff = redactDiff((await git(['diff', ...options, base, head, '--', ...paths])).toString()).text;
     }
     if (diff && text.length + diff.length <= max) text += diff;
