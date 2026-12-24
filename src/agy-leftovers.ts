@@ -2,10 +2,13 @@ import { execFile, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import {
+  closeSync,
+  constants,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -16,9 +19,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { jobGitDirs } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
+import { processStarted, START_ENV } from './process-tree.ts';
 
 /**
  * B-493-T10: what an agy job left running, looked for before NERV reads its lent Git folder (docs/decisions/coding-jobs.md,
@@ -222,10 +227,37 @@ export async function findJobProcesses(mark: JobMark, groups?: readonly number[]
   }
 }
 
+/** A process by its number and its start: a number alone can be another program's by now. */
+interface Run {
+  pid: number;
+  started: string;
+}
+
+/** Those of agy's own processes that still run, which no mark shows: agy is outside its sandbox. */
+async function stillThere(runs: readonly Run[]): Promise<LeftProcess[]> {
+  // One that was just ended is listed for a moment.
+  for (const until = Date.now() + LOOK.foundMs; ; await wait(100)) {
+    const left: LeftProcess[] = [];
+    for (const { pid, started } of runs) {
+      const now = await processStarted(pid);
+      if (now === undefined)
+        throw new Error("NERV could not check whether the job's agy still runs: ps did not answer");
+      if (now === started) left.push({ pid, name: 'agy' });
+    }
+    if (!left.length || Date.now() > until) return left;
+  }
+}
+
 /** Why nothing may be taken from the job or lent to it: something of it still runs, or NERV could not check. */
-export async function stillRunning(mark: JobMark, find = findJobProcesses): Promise<string | undefined> {
+async function stillRunning(mark: JobMark, runs: readonly Run[], find = findJobProcesses): Promise<string | undefined> {
   try {
-    const left = await find(mark);
+    // agy first: while it runs, it can start a command after the look for those.
+    const agy = await stillThere(runs);
+    const marked = await find(mark).catch((e: unknown) => {
+      if (agy.length) return [];
+      throw e;
+    });
+    const left = [...marked, ...agy];
     if (!left.length) return undefined;
     // The job chose the names.
     const named = left
@@ -238,51 +270,151 @@ export async function stillRunning(mark: JobMark, find = findJobProcesses): Prom
   }
 }
 
-/** Where NERV notes, in its own folder of the worktree, that the job's Git folder stays closed. */
+/**
+ * Where NERV notes, in its own folder of the worktree, that the worktree stays closed: the job's mark and the NERV that
+ * runs it on the first line, then a line for each agy it started.
+ */
 const NOTE = 'nerv-job-runs.json';
 const noteOf = (worktree: string) => join(jobGitDirs(worktree).admin, NOTE);
 
-/**
- * Before agy starts: keeps the job's Git folder closed to a later job until a look finds nothing of this one, also when
- * NERV is killed meanwhile. A process with this mark can write at the folder's path.
- */
-export function closeLentFolder(worktree: string, { closed, open }: JobMark): void {
-  const note = noteOf(worktree);
-  writeFileSync(`${note}.tmp`, JSON.stringify({ closed, open }));
-  renameSync(`${note}.tmp`, note);
+interface Note {
+  mark: JobMark;
+  nerv: Run;
+  runs: Run[];
+  text: string;
 }
 
-/** After the job: why nothing may be taken from it. The note goes with a look that finds nothing. */
-export async function leftOfJob(worktree: string, mark: JobMark, find?: typeof findJobProcesses) {
-  const why = await stillRunning(mark, find);
-  if (!why)
-    try {
-      rmSync(noteOf(worktree), { force: true });
-    } catch {
-      // It stays: the next job looks once more.
-    }
-  return why;
-}
-
-/** Looks for what the job of an open note left, with its mark placed again; the note goes when that is nothing. */
-async function lookFor(note: string, find?: typeof findJobProcesses): Promise<string | undefined> {
-  const { closed, open } = JSON.parse(readFileSync(note, 'utf8')) as JobMark;
-  if (![closed, open].every((path) => /^\/[\w/]+\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}$/.test(path)))
-    throw new Error(`${note} names no mark of NERV's`);
-  const mark = placeMark(closed, open);
+/** The note as it is now; undefined: there is none. One that cannot be read is an error and never "nothing runs". */
+function readNote(file: string): Note | undefined {
+  if (!existsSync(file)) return undefined;
+  const text = readFileSync(file, 'utf8');
+  const unknown = () => new Error(`NERV cannot read its note ${file}`);
+  const [first, ...lines] = text.trimEnd().split('\n');
+  let head: JobMark & { nerv: Run };
   try {
-    const why = await stillRunning(mark, find);
-    if (!why) rmSync(note, { force: true });
-    return why;
+    head = JSON.parse(first!) as typeof head;
+  } catch {
+    throw unknown();
+  }
+  const { closed, open, nerv } = head;
+  const marks = [closed, open].every((path) => /^\/[\w/]+\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}$/.test(path));
+  if (!marks || !Number.isInteger(nerv?.pid) || typeof nerv.started !== 'string') throw unknown();
+  const runs = lines.map((line) => {
+    const [, pid, started] = /^(\d+) (.+)$/.exec(line) ?? [];
+    if (!pid) throw unknown();
+    return { pid: Number(pid), started: started!.trim() };
+  });
+  return { mark: { closed, open }, nerv, runs, text };
+}
+
+let own: Promise<string | null | undefined> | undefined;
+
+/**
+ * Before agy first starts: keeps the worktree closed to a later job until a look finds nothing of this one, also when
+ * NERV is killed meanwhile. A process with this mark can write at the path of the job's Git folder. Gives the note's
+ * file, for `notedStart`.
+ */
+export async function closeLentFolder(worktree: string, { closed, open }: JobMark): Promise<string> {
+  const started = await (own ??= processStarted(process.pid));
+  if (!started) {
+    own = undefined;
+    throw new Error('this machine does not say when NERV started');
+  }
+  const note = noteOf(worktree);
+  const text = `${JSON.stringify({ closed, open, nerv: { pid: process.pid, started } })}\n`;
+  writeFileSync(`${note}.tmp`, text, { mode: 0o600 });
+  renameSync(`${note}.tmp`, note);
+  return note;
+}
+
+/**
+ * The run writes its own number and start in the note, then becomes agy, which keeps both: a NERV killed at any moment
+ * leaves no agy that is not noted. Without the note agy does not start. The words are fixed; the rest are arguments.
+ */
+const NOTE_THEN_RUN = `started=$(${Object.entries(START_ENV)
+  .map(([name, value]) => `${name}=${value}`)
+  .join(' ')} /bin/ps -o lstart= -p $$)
+[ -n "$started" ] && [ -f "$1" ] && printf '%s %s\\n' "$$" "$started" >> "$1" || { echo 'NERV could not note this run' >&2; exit 1; }
+shift
+exec "$@"`;
+
+/** The command that starts `file` as noted; as it is without a note. */
+export const notedStart = (note: string | undefined, file: string, args: readonly string[]): [string, string[]] =>
+  note === undefined ? [file, [...args]] : ['/bin/sh', ['-c', NOTE_THEN_RUN, 'sh', note, file, ...args]];
+
+/** open(2)'s O_EXLOCK on macOS: the system frees the lock when its holder closes the file or is gone. */
+const EXCLUSIVE = 0x20;
+
+/**
+ * One look per note at a time, in this NERV and any other: each places and removes the same mark, and would find the
+ * other one's control. Only macOS has something to look with, and so something to hold back.
+ */
+async function inTurn<T>(note: string, look: () => Promise<T>): Promise<T> {
+  if (process.platform !== 'darwin') return look();
+  const flags = constants.O_RDWR | constants.O_CREAT | constants.O_NONBLOCK | EXCLUSIVE;
+  let lock: number | undefined;
+  for (const until = Date.now() + 2 * LOOK.forMs; lock === undefined;)
+    try {
+      lock = openSync(`${note}.lock`, flags, 0o600);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EAGAIN') throw e;
+      if (Date.now() > until) throw new Error('NERV still looks for what an earlier job there left: try again later');
+      await wait(100);
+    }
+  try {
+    return await look();
   } finally {
-    mark.remove();
+    closeSync(lock);
   }
 }
 
-/** Throws while a run before this one keeps the folder closed; opens it once nothing of that run is left. */
+/** Looks for what the job of this note left. The note goes when that is nothing, unless it changed meanwhile. */
+async function lookFor(file: string, { mark, runs, text }: Note, find?: typeof findJobProcesses) {
+  const why = await stillRunning(mark, runs, find);
+  if (!why && existsSync(file) && readFileSync(file, 'utf8') === text) rmSync(file);
+  return why;
+}
+
+/** The same for a job that is over or was cut off, with its mark placed again. */
+async function lookOnceMore(file: string, note: Note, find?: typeof findJobProcesses): Promise<string | undefined> {
+  const folder = dirname(note.mark.closed);
+  // A job that still goes on needs it afterwards.
+  const inUse = existsSync(folder) && ofLiveNerv(basename(folder));
+  const mark = placeMark(note.mark.closed, note.mark.open);
+  try {
+    return await lookFor(file, note, find);
+  } finally {
+    if (!inUse) mark.remove();
+  }
+}
+
+/** After the job, with its mark still there: why nothing may be taken from it. */
+export async function leftOfJob(file: string, find?: typeof findJobProcesses): Promise<string | undefined> {
+  try {
+    return await inTurn(file, async () => {
+      const note = readNote(file);
+      return note
+        ? await lookFor(file, note, find)
+        : "NERV's note of the job is gone, so it could not check what still runs";
+    });
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** Throws while a run before this one keeps the worktree closed; opens it once nothing of that run is left. */
 export async function openLentFolder(worktree: string, find = findJobProcesses): Promise<void> {
-  const note = noteOf(worktree);
-  const why = existsSync(note) ? await lookFor(note, find) : undefined;
+  let file: string;
+  try {
+    file = noteOf(worktree);
+  } catch {
+    return; // No coding job's worktree, so none that agy ran in.
+  }
+  if (!existsSync(file)) return;
+  const why = await inTurn(file, async () => {
+    const note = readNote(file);
+    return note && lookOnceMore(file, note, find);
+  });
   if (why) throw new Error(why);
 }
 
@@ -299,16 +431,20 @@ export async function lookAgain(
   for (const repository of repositories) {
     const jobs = join(repository, '.git', 'worktrees');
     for (const job of existsSync(jobs) ? readdirSync(jobs) : []) {
-      const note = join(jobs, job, NOTE);
+      const file = join(jobs, job, NOTE);
+      if (!existsSync(file)) continue;
       try {
-        if (!existsSync(note)) continue;
-        const { closed } = JSON.parse(readFileSync(note, 'utf8')) as JobMark;
-        const maker = basename(dirname(closed));
-        if (MARK.test(maker) && ofLiveNerv(maker)) continue;
-        const why = await lookFor(note, find);
+        const why = await inTurn(file, async () => {
+          const note = readNote(file);
+          if (!note) return undefined;
+          const now = await processStarted(note.nerv.pid);
+          if (now === undefined) throw new Error('ps did not answer');
+          if (now === note.nerv.started) return undefined;
+          return lookOnceMore(file, note, find);
+        });
         if (why)
           tell(
-            `Antigravity's ${job} in ${basename(repository)} was cut off: ${why}. No Antigravity or opencode job starts in its worktree until then.`,
+            `Antigravity's ${job} in ${basename(repository)} was cut off: ${why}. No coding job starts in its worktree until then.`,
           );
       } catch (e) {
         tell(

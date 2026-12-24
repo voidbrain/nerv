@@ -1,17 +1,12 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
+import { Approvals, type Decision } from './approvals.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
-import { Session } from './session.ts';
 import { SteadyCards } from './steady-cards.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
-
-type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
-
-/** The longest the buttons wait for the refreshed list after a decision. */
-const LOCK_MS = 5000;
 
 /**
  * F-130-T05: Misato's apartment on /full: each card that needs the owner, with its action, Sync Ratio, the MAGI votes,
@@ -105,11 +100,11 @@ const LOCK_MS = 5000;
                     class="nd-swipe"
                     [label]="t().ndLand.replace('{pr}', '#' + c.land)"
                     [hint]="t().ndSwipeLand"
-                    [disabled]="busy()"
+                    [disabled]="busy() || over(c.expires)"
                     (confirm)="decide([c.id], 'approve')"
                   />
                 }
-                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
+                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy() || over(c.expires)" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
               }
               <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</button>
               <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide([c.id], 'reject')">{{ t().ndReject }}</button>
@@ -272,7 +267,9 @@ const LOCK_MS = 5000;
   `,
 })
 export class NeedsPanel {
-  private readonly session = inject(Session);
+  /** The page's clock: the time left moves with it. */
+  readonly now = input.required<Date>();
+  private readonly approvals = inject(Approvals);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
@@ -283,21 +280,26 @@ export class NeedsPanel {
     needCards(this.feed.approvals(), this.feed.sorties(), this.language(), this.eva()),
   );
   protected readonly steady = new SteadyCards(this.cards);
-  protected readonly busy = signal(false);
+  protected readonly busy = this.approvals.busy;
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);
-  protected readonly note = signal<{ text: string; bad: boolean } | null>(null);
+  protected readonly note = this.approvals.note;
   private armTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    this.approvals.note.set(null);
     inject(DestroyRef).onDestroy(() => clearTimeout(this.armTimer));
   }
 
   protected expiry(expires: number) {
-    return expiresIn(expires, Date.now());
+    return expiresIn(expires, this.now().getTime());
   }
 
   protected ago(asked: number): string {
-    return askedAgo(asked, Date.now(), this.language());
+    return askedAgo(asked, this.now().getTime(), this.language());
+  }
+
+  protected over(expires: number): boolean {
+    return expires <= this.now().getTime();
   }
 
   /** a or r: the first press arms the focused card (else the first), the second decides it. */
@@ -322,6 +324,11 @@ export class NeedsPanel {
       this.note.set({ text: card.approveOnlyIn, bad: false });
       return;
     }
+    if (decision === 'approve' && card.kind === 'single' && this.over(card.expires)) {
+      this.armed.set(null);
+      this.note.set({ text: this.t().ndExpired, bad: true });
+      return;
+    }
     const armed = this.armed();
     if (armed && armed.id === card.id && armed.decision === decision) {
       this.armed.set(null);
@@ -335,36 +342,11 @@ export class NeedsPanel {
   /** A press on a card's button; the card is the one that holds these approvals. */
   protected decide(ids: string[], decision: Decision): void {
     const card = this.cards().find((c) => (c.kind === 'memory' ? c.ids : [c.id]).includes(ids[0]!));
-    if (!this.busy() && this.steady.takes(card?.id)) void this.send(ids, decision);
+    if (!this.busy() && this.steady.takes(card?.id)) this.send(ids, decision);
   }
 
-  private async send(ids: string[], decision: Decision): Promise<void> {
-    this.busy.set(true);
+  private send(ids: string[], decision: Decision): void {
     this.armed.set(null);
-    this.note.set(null);
-    const body = decision === 'use-fix' ? { decision: 'approve', useSuggestedFix: true } : { decision };
-    try {
-      const results = (await Promise.all(
-        ids.map((id) => this.session.request('approvals/' + id, { method: 'POST', body: JSON.stringify(body) })),
-      )) as {
-        decision?: string;
-        error?: string;
-        failure?: { en: { reason: string; next: string }; it?: { reason: string; next: string } };
-      }[];
-      const failed = results.find((r) => r.failure || r.error);
-      if (failed) {
-        const words = failed.failure ? (this.lang.lang() === 'it' && failed.failure.it) || failed.failure.en : null;
-        this.note.set({
-          text: `${this.t().ndFailed} ${words ? words.reason + ' ' + words.next : failed.error}`,
-          bad: true,
-        });
-      }
-    } catch (e) {
-      this.note.set({ text: `${this.t().ndDecisionFailed} ${(e as Error).message}`, bad: true });
-    } finally {
-      // The lock ends with the refreshed list, or after LOCK_MS when that read hangs.
-      await Promise.race([this.feed.fresh(), new Promise((done) => setTimeout(done, LOCK_MS))]);
-      this.busy.set(false);
-    }
+    void this.approvals.decide(ids, decision);
   }
 }

@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { findJobProcesses } from '../src/agy-leftovers.ts';
+import { findJobProcesses, lookAgain } from '../src/agy-leftovers.ts';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { classifyRunFailure } from '../src/queue-health.ts';
@@ -73,6 +73,28 @@ const only =
     const left = join(home, 'left.pid');
     return findJobProcesses(mark, existsSync(left) ? [Number(readFileSync(left, 'utf8'))] : [process.pid]);
   };
+
+/** A NERV of its own that runs the job, for a test to kill. */
+function startNerv(agy: ReturnType<typeof fakeAgy>, home: string, repo: string) {
+  const src = (name: string) => JSON.stringify(new URL(`../src/${name}`, import.meta.url).href);
+  return spawn(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import { createAgentRunner } from ${src('coding-agents.ts')};
+import { runCodingJobInWorktree } from ${src('coding-job.ts')};
+const [bin, home, repo, sandbox] = process.argv.slice(1);
+const runner = createAgentRunner('antigravity', { bin, agySandbox: JSON.parse(sandbox), timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
+await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
+      agy.bin,
+      home,
+      repo,
+      JSON.stringify(agy.sandbox),
+    ],
+    { stdio: 'ignore' },
+  );
+}
 
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
 function setup(
@@ -382,24 +404,7 @@ fs.renameSync('__HOME__/left.tmp', '__HOME__/left.pid');
 if (!fs.existsSync('__HOME__/once')) { fs.writeFileSync('__HOME__/once', ''); execFileSync('/bin/sleep', ['120']); }
 left.kill('SIGKILL');`);
       const worktree = join(home, 'repos', 'alpha.worktrees', 'job-f001');
-      const src = (name: string) => JSON.stringify(new URL(`../src/${name}`, import.meta.url).href);
-      const nerv = spawn(
-        process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          `import { createAgentRunner } from ${src('coding-agents.ts')};
-import { runCodingJobInWorktree } from ${src('coding-job.ts')};
-const [bin, home, repo, sandbox] = process.argv.slice(1);
-const runner = createAgentRunner('antigravity', { bin, agySandbox: JSON.parse(sandbox), timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
-await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
-          agy.bin,
-          ownHome,
-          repo,
-          JSON.stringify(agy.sandbox),
-        ],
-        { stdio: 'ignore' },
-      );
+      const nerv = startNerv(agy, ownHome, repo);
       const left = join(home, 'left.pid');
       try {
         while (!existsSync(left) && nerv.exitCode === null) await new Promise((r) => setTimeout(r, 50));
@@ -423,6 +428,59 @@ await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [
           } catch {
             /* nothing left of it */
           }
+      }
+    },
+  );
+
+  // Review of #2607 at 86704910: agy itself is outside its sandbox, so no mark shows it while it runs no command.
+  it(
+    'B-493-T10: a NERV killed while agy waits for its model: the owner is told, and no agent starts there beside it',
+    { skip: process.platform === 'darwin' ? false : 'macOS sandbox-exec' },
+    async () => {
+      const { home, repo, agy, ownHome, runner, calls } = setup(`
+fs.writeFileSync('__HOME__/agy.tmp', String(process.pid));
+fs.renameSync('__HOME__/agy.tmp', '__HOME__/agy.pid');
+if (!fs.existsSync('__HOME__/once')) { fs.writeFileSync('__HOME__/once', ''); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120_000); }`);
+      const worktree = join(home, 'repos', 'alpha.worktrees', 'job-f001');
+      const nerv = startNerv(agy, ownHome, repo);
+      const file = join(home, 'agy.pid');
+      try {
+        while (!existsSync(file) && nerv.exitCode === null) await new Promise((r) => setTimeout(r, 50));
+        assert.equal(nerv.exitCode, null, 'the job runs');
+        const pid = Number(readFileSync(file, 'utf8'));
+        nerv.kill('SIGKILL');
+        await once(nerv, 'exit');
+        const still = new RegExp(`something of the job still runs: agy \\(pid ${pid}\\)`);
+        const told: string[] = [];
+        await lookAgain([repo], (line) => told.push(line), only(home));
+        assert.match(told.join('\n'), still);
+        const before = calls().length;
+        await assert.rejects(runner(worktree, 'go on', new AbortController().signal), still);
+        assert.equal(calls().length, before, 'agy was not started');
+        const other = join(home, 'other-agent');
+        writeFileSync(other, `#!/bin/sh\necho x >> '${home}/started'\nexit 1\n`, { mode: 0o755 });
+        const others = (['claude', 'codex', 'opencode'] as const).map((kind) =>
+          createAgentRunner(kind, {
+            bin: other,
+            timeoutMs: 30_000,
+            env: { PATH: process.env.PATH ?? '', HOME: ownHome },
+            findLeft: only(home),
+          }),
+        );
+        for (const run of others) await assert.rejects(run(worktree, 'go on', new AbortController().signal), still);
+        assert.equal(existsSync(join(home, 'started')), false, 'no other agent was started');
+        process.kill(-pid, 'SIGKILL');
+        assert.equal((await runner(worktree, 'go on', new AbortController().signal)).testPassed, true);
+        const after = await others[0]!(worktree, 'go on', new AbortController().signal);
+        assert.match(after.testSummary, /^claude exit 1/);
+        assert.equal(readFileSync(join(home, 'started'), 'utf8'), 'x\n', 'without a note another agent starts');
+      } finally {
+        nerv.kill('SIGKILL');
+        try {
+          process.kill(-Number(readFileSync(file, 'utf8')), 'SIGKILL');
+        } catch {
+          /* nothing left of it */
+        }
       }
     },
   );

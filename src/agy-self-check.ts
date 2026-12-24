@@ -19,7 +19,7 @@ import { createServer, type AddressInfo, type Server } from 'node:net';
 import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import type { JobMark } from './agy-leftovers.ts';
+import { notedStart, type JobMark } from './agy-leftovers.ts';
 import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError, isAgyFolder } from './coding-job.ts';
@@ -228,6 +228,8 @@ export interface AgySelfCheckInput {
   repositoryGitDir?: string;
   /** The job's mark, which the settings carry. */
   mark: JobMark;
+  /** Where each agy writes down that it runs, while the job does (`notedStart`). */
+  note?: string | undefined;
   /** The job's own `--settings`. */
   settings: string;
   signal: AbortSignal;
@@ -236,7 +238,7 @@ export interface AgySelfCheckInput {
   deadline: number;
 }
 
-type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline'> & { signal?: AbortSignal };
+type AgyCall = Pick<AgySelfCheckInput, 'bin' | 'env' | 'deadline' | 'note'> & { signal?: AbortSignal };
 
 /** The job's time limit ended during the check. */
 class OutOfTime extends Error {}
@@ -244,7 +246,7 @@ class OutOfTime extends Error {}
 /** Runs agy in `cwd` to its end, in a process group of its own, which is killed with everything it started. */
 function runAgy(call: AgyCall, args: string[], cwd: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(call.bin, args, {
+    const child = spawn(...notedStart(call.note, call.bin, args), {
       cwd,
       env: call.env,
       detached: true,

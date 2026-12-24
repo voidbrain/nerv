@@ -3,13 +3,31 @@
 import assert from 'node:assert/strict';
 import childProcess, { spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterEach, describe, it, mock } from 'node:test';
-import { clearMarks, findJobProcesses, lookAgain, markJob, type JobMark } from '../src/agy-leftovers.ts';
+import {
+  clearMarks,
+  findJobProcesses,
+  lookAgain,
+  markJob,
+  openLentFolder,
+  type JobMark,
+} from '../src/agy-leftovers.ts';
+import { processStarted } from '../src/process-tree.ts';
 
 const skip = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec') ? false : 'macOS sandbox-exec';
 const started: ChildProcess[] = [];
@@ -209,9 +227,11 @@ describe(
       const note = (name: string) => join(repo, '.git', 'worktrees', name, 'nerv-job-runs.json');
       const [dead, other] = [await gone(), await running(null)];
       const marks = { 'job-runs': markOf(dead), 'job-over': markOf(dead), 'job-other': markOf(other.pid!) };
+      const nerv = { pid: other.pid!, started: await processStarted(other.pid!) };
       for (const [name, mark] of Object.entries(marks)) {
         mkdirSync(dirname(note(name)), { recursive: true });
-        writeFileSync(note(name), JSON.stringify(mark));
+        const maker = name === 'job-other' ? nerv : { pid: dead, started: nerv.started };
+        writeFileSync(note(name), `${JSON.stringify({ ...mark, nerv: maker })}\n`);
       }
       mkdirSync(dirname(note('job-broken')), { recursive: true });
       writeFileSync(note('job-broken'), '{');
@@ -239,6 +259,135 @@ describe(
         for (const { closed } of Object.values(marks)) assert.equal(existsSync(dirname(closed)), false);
       } finally {
         rmSync(repo, { recursive: true, force: true });
+      }
+    });
+
+    /** A repository with one job's worktree and the note of that job, from a NERV with this start. */
+    const noted = async (nerv: { pid: number; started: string }, runs: string[] = []) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-note-')));
+      const admin = join(root, 'alpha', '.git', 'worktrees', 'job-one');
+      const worktree = join(root, 'alpha.worktrees', 'job-one');
+      for (const dir of [admin, worktree]) mkdirSync(dir, { recursive: true });
+      const file = join(admin, 'nerv-job-runs.json');
+      const text = [JSON.stringify({ ...markOf(nerv.pid), nerv }), ...runs, ''].join('\n');
+      writeFileSync(file, text);
+      return { root, repo: join(root, 'alpha'), worktree, file, text };
+    };
+
+    // Review of #2607 at 86704910: agy itself runs outside its sandbox, so nothing marks it.
+    it('sees an agy that waits with no command running, by its number and its start, never by the number alone', async () => {
+      const agy = await running(null);
+      const started = await processStarted(agy.pid!);
+      const over = `${await gone()} ${started}`;
+      const n = await noted({ pid: await gone(), started: 'then' }, [over, `${agy.pid} ${started}`]);
+      const again = await noted({ pid: await gone(), started: 'then' }, [over, `${agy.pid} Thu Jan  1 00:00:00 1970`]);
+      try {
+        const told: string[] = [];
+        await lookAgain(
+          [n.repo, again.repo],
+          (line) => told.push(line),
+          async () => [],
+        );
+        assert.equal(told.length, 1, told.join('\n'));
+        assert.match(told[0]!, new RegExp(`something of the job still runs: agy \\(pid ${agy.pid}\\)`));
+        assert.equal(readFileSync(n.file, 'utf8'), n.text);
+        assert.equal(existsSync(again.file), false, "another program has the number: that is not the job's agy");
+        await assert.rejects(
+          openLentFolder(n.worktree, async () => []),
+          /still runs: agy/,
+        );
+        agy.kill('SIGKILL');
+        await once(agy, 'exit');
+        await openLentFolder(n.worktree, async () => []);
+        assert.equal(existsSync(n.file), false);
+      } finally {
+        for (const { root } of [n, again]) rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("looks for a job when another program has the dead NERV's number, and tells the owner", async () => {
+      const other = await running(null);
+      const n = await noted({ pid: other.pid!, started: 'Thu Jan  1 00:00:00 1970' });
+      try {
+        const told: string[] = [];
+        await lookAgain(
+          [n.repo],
+          (line) => told.push(line),
+          async () => [{ pid: 4242, name: 'invented' }],
+        );
+        assert.match(told.join('\n'), /job-one in alpha was cut off: something of the job still runs: invented/);
+      } finally {
+        rmSync(n.root, { recursive: true, force: true });
+      }
+    });
+
+    it('leaves the mark of a job that still goes on, also when ps does not say who runs', async () => {
+      const mark = newMark();
+      const n = await noted({ pid: process.pid, started: (await processStarted(process.pid))! });
+      const { nerv } = JSON.parse(n.text) as { nerv: object };
+      writeFileSync(n.file, `${JSON.stringify({ closed: mark.closed, open: mark.open, nerv })}\n`);
+      try {
+        await openLentFolder(n.worktree, async () => [{ pid: 4242, name: 'invented' }]).catch(() => undefined);
+        assert.ok(existsSync(join(mark.closed, 'file')), 'the running job still needs its mark');
+        const told: string[] = [];
+        mock.method(childProcess, 'execFile', (...call: unknown[]) =>
+          (call.at(-1) as (e: Error) => void)(new Error('no ps')),
+        );
+        syncBuiltinESMExports();
+        await lookAgain(
+          [n.repo],
+          (line) => told.push(line),
+          async () => assert.fail('it must not look'),
+        );
+        assert.match(told.join('\n'), /could not look for what Antigravity's job-one/);
+        assert.ok(existsSync(n.file));
+      } finally {
+        mock.restoreAll();
+        syncBuiltinESMExports();
+        rmSync(n.root, { recursive: true, force: true });
+      }
+    });
+
+    it('takes away only the note it looked for', async () => {
+      const n = await noted({ pid: await gone(), started: 'then' });
+      try {
+        await lookAgain(
+          [n.repo],
+          () => undefined,
+          async () => {
+            writeFileSync(n.file, `${n.text}77 a run that began meanwhile\n`);
+            return [];
+          },
+        );
+        assert.equal(readFileSync(n.file, 'utf8'), `${n.text}77 a run that began meanwhile\n`);
+      } finally {
+        rmSync(n.root, { recursive: true, force: true });
+      }
+    });
+
+    it("lets NERV's start and a new job look at one note in turn", { skip }, async () => {
+      for (let i = 0; i < 3; i++) {
+        const n = await noted({ pid: await gone(), started: 'then' });
+        let looks = 0;
+        // As the real search over the whole machine: a look at the same time would find the other one's control.
+        const alone = async (mark: JobMark) => {
+          assert.equal(++looks, 1, 'one look at a time');
+          const left = await find(mark);
+          looks--;
+          return left;
+        };
+        try {
+          const told: string[] = [];
+          await Promise.all([
+            lookAgain([n.repo], (line) => told.push(line), alone),
+            openLentFolder(n.worktree, alone),
+            lookAgain([n.repo], (line) => told.push(line), alone),
+          ]);
+          assert.deepEqual(told, []);
+          assert.equal(existsSync(n.file), false);
+        } finally {
+          rmSync(n.root, { recursive: true, force: true });
+        }
       }
     });
 
