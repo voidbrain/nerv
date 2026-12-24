@@ -523,7 +523,7 @@
         "workshop-turn",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 12
     },
     {
       "id": "browser-workshop-v",
