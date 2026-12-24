@@ -4,12 +4,21 @@
   "parent": "B-493",
   "title": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
   "goal": "agy jobs run with the deny list passed via --settings and a per-job sandbox self-check",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was \"agy coding jobs run in the container\" with the container design of B-493-T03 (closed as superseded).",
     "A test committed first, failing without the change: the agy adapter's --settings carry permissions.deny write_file(<absolute path>) rules for ~/.cache and ~/Library/Caches, and for the other home folders the 2026-12-21 re-check denied (~/.cargo, ~/.gradle, ~/.npm, ~/Library/Preferences, ~/memory, and agy's knowledge, memory, plugin_data, browser_recordings, html_artifacts, scratch and worktrees folders under ~/.gemini/antigravity-cli), absolute paths built from the home folder by a plain function in src/ with unit tests.",
     "Per-job sandbox self-check, before every agy job: NERV runs a canary write into ~/.cache and into ~/Library/Caches under agy's sandbox with the job's own settings, and refuses to start the job (a named setup error in the job view, the job not run) if either write succeeds, if the canary cannot run, or if it cannot tell; the canary leaves no file behind. It guards against agy updating itself (1.5.30 to 1.6.1 on 2026-12-20) and dropping or changing the rules. The step records how the canary runs (a way agy offers to run one command in its sandbox, or else a minimal headless agy run), its time and token cost per job, and logs agy --version with each job.",
-    "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on)."
+    "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on).",
+    "2026-12-22, built and probed on macOS with agy 1.6.1 and 1.6.2 (it replaced itself during the probes). agy has no way to run one command in its sandbox, so the canary is a minimal headless run on gemini-4-hydrogen-low: 21 to 25 s and about 37,000 tokens per job (cache reads included), inside the job's time limit and counted in its tokens. With the real agy the whole check passes twice when the owner's saved allow rules (17) are left out of it; unmodified it refuses on this machine because of them. Its first version also refused, with the real agy, without the ~/.cache rule and with command(node) allowed. No canary file was left.",
+    "Found by the probes and closed in the same change: a command allowed by rule may leave agy's sandbox without asking (BypassSandbox), so the job's settings allow none and a job is refused while agy lists a saved allow rule; agy runs a worktree's .agents/hooks.json on the host, so a job may not write there and a worktree that has one is refused.",
+    "2026-12-22, security review of #2379 (CHANGES), fixed in the PR: the canary also proves that the home folder, agy's own settings folders, reads, network and sockets are closed; it runs in the job's worktree with the job's folders and settings text; hooks, MCP servers and plugins of the owner refuse the job; an unknown kind of rule refuses it; agy's version is compared again after the job, before its commits are taken; each guard has a test that fails without it.",
+    "2026-12-22, re-review of #2379 (CHANGES), fixed in the PR: a job settles whatever fails when it ends, and giveBack(false) takes nothing from a run whose agy changed; ~/.ssh, ~/Library/LaunchAgents, ~/.nerv-app and the repository's own .git are tried too; leftovers of a crashed check are swept and git ignores them; a tool call without a name refuses the job.",
+    "2026-12-23, merged with main and #2580's review points 1 and 4 (failing tests first): a finished run whose Git folder NERV refuses, or during which agy changed, keeps its tokens and spend, and its answer stands in the job's summary, never in the error NERV reads the cause from; a time-out stays a time-out, with the refusal named after it; an exit code is still said; what agy prints in the self-check is hidden before every cut (B-550-T03). Prerequisite F-232-T03 added, as the note of 2026-12-23 asks.",
+    "2026-12-23: the canary also sends SIGUSR1 to a program NERV started, which agy's sandbox must refuse (B-584: that signal opens a Node program's debugger). Probed with agy 1.6.2: signal 0 and SIGUSR1 to a process outside both ended EPERM. What agy printed is shown with its secrets hidden (B-550-T03).",
+    "2026-12-23, the whole self-check once with the real agy 1.6.3 (it had replaced 1.6.2 that morning) in a throw-away repository: passed in 17 s with 30,494 tokens, nothing left behind. In a scratch copy that did not refuse the owner's saved allow rules (17 apply to a job) and did not try ~/.nerv-app; unmodified it refuses on this Mac because of those rules.",
+    "2026-12-23, from the review of B-493-T09, each with a test: agy's program is compared by content as well as version, its updates are off for the check and the job, its rules are read again after the job, no secret is cut in two before it is hidden, and ~/.local/bin is among the owner's folders the canary tries.",
+    "2026-12-24, those parts carried over by hand onto main's lent folder, failing tests first. A stopped or timed-out job is compared too, and still ends as stopped. The probes with the real agy were made on 2026-12-23 and not repeated."
   ],
   "dependsOn": [
     "F-232-T03"
@@ -43,6 +52,10 @@
     },
     {
       "pr": 2354,
+      "note": "recorded"
+    },
+    {
+      "pr": 2379,
       "note": "recorded"
     }
   ],
