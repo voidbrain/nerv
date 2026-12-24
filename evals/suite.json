@@ -351,6 +351,7 @@
       "id": "browser-workshop-g",
       "files": [
         "test/doctor-run.browser.mjs",
+        "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/combobox-popover.browser.mjs",
@@ -369,7 +370,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 18
+      "minimumTests": 20
     },
     {
       "id": "browser-workshop-h",
@@ -419,9 +420,7 @@
         "test/timeline-calendar-width.browser.mjs",
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
-        "test/files-window.browser.mjs",
         "test/terminal-drop.browser.mjs",
-        "test/terminal-status.browser.mjs",
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
@@ -440,7 +439,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 29
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-k",
@@ -685,14 +684,15 @@
       "id": "browser-workshop-u",
       "files": [
         "test/home-voice.browser.mjs",
-        "test/jobs-list.browser.mjs"
+        "test/jobs-list.browser.mjs",
+        "test/terminal-status.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "script-plans",
