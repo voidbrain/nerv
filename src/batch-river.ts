@@ -208,7 +208,7 @@ export function heldSkipSteps(
 }
 
 /**
- * B-505-T04: the steps held by a queue the River draws no lane for (above the count, or stopped), by step: its open
+ * B-505-T04: the steps held by a queue that freezes nothing more (above the count, or stopped), by step: its open
  * batch keeps its open and done steps, and its skipped ones unless it is stopped, as QueueStore's freeze holds them.
  */
 export function heldElsewhere(
@@ -307,6 +307,8 @@ export function riverPlan(
   const ended = new Set<number>();
   const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
   const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+  // B-612: a queue above the number keeps its lane while its store batch has open steps, with nothing planned after it.
+  const above = [...current.keys()].filter((q) => q > queues && !stopped.has(q)).sort((a, b) => a - b);
   const reasons = new Map<string, string>();
   const first = new Map<number, string[]>();
   // Re-review of #1878, as QueueStore.next holds a closed batch's skips (`skips`) and those of its batch before
@@ -350,7 +352,7 @@ export function riverPlan(
         .map((n) => n.id),
     );
   }
-  for (const queue of lanes) {
+  for (const queue of [...lanes, ...above]) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
     own.forEach((s) => s.note && s.state === 'skipped' && reasons.set(s.step, s.note));
@@ -371,7 +373,8 @@ export function riverPlan(
   held.forEach((id) => taken.add(id));
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
-    const finished = new Set(taken);
+    // Nothing says when a queue above the number ends: what needs its steps waits too.
+    const finished = new Set([...taken].filter((id) => !elsewhere.has(id)));
     const ready = (n: WorkGraphNode) =>
       n.kind === 'step' &&
       n.state !== 'done' &&
@@ -379,7 +382,7 @@ export function riverPlan(
       n.block === null &&
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
-    for (const queue of lanes) {
+    for (const queue of round === 1 ? [...lanes, ...above.filter((q) => kept.has(q))] : lanes) {
       // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
       // verification shows only on the store batch that holds it.
       const batch =
@@ -416,7 +419,10 @@ export function riverPlan(
       const unskipped = new Map(
         [...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s) && !doneInStore.has(s))]),
       );
-      const next = round === 1 ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step : null;
+      const next =
+        round === 1 && queue <= queues
+          ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step
+          : null;
       const own = batch.map((s) => byId.get(s)!);
       const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);

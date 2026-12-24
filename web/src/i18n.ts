@@ -1147,6 +1147,9 @@ export const messages = {
     rvOpenCard: 'Apri la carta',
     rvControlsUnread: 'NERV non riesce a leggere quali code sono in pausa o ferme. Riprova ogni 30 secondi.',
     rvHealthApproval: 'aspetta la tua approvazione',
+    rvOverJob: 'oltre il numero che hai scelto: finisce il suo job',
+    rvOverStep: 'oltre il numero che hai scelto: tiene 1 passo',
+    rvOverSteps: 'oltre il numero che hai scelto: tiene {n} passi',
     rvHealthApprovalMany: 'aspettano la tua approvazione',
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
@@ -3048,6 +3051,9 @@ export const messages = {
     rvOpenCard: 'Open the card',
     rvControlsUnread: 'NERV cannot read which queues are paused or stopped. It tries again every 30 seconds.',
     rvHealthApproval: 'waits for your approval',
+    rvOverJob: 'over the number you set: finishes its job',
+    rvOverStep: 'over the number you set: holds 1 step',
+    rvOverSteps: 'over the number you set: holds {n} steps',
     rvHealthApprovalMany: 'wait for your approval',
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',

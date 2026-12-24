@@ -224,16 +224,25 @@ for (const [language, words] of /** @type {const} */ ([
   });
 }
 
-// B-505-T03, B-505-T04: with Q-01 Stuck and Q-02 above the count (its last job runs one step), what waits on either says
-// no day and names the queue; a what-if says no "earlier" or "later" for Q-01; Q-02's steps are in no batch of Q-01.
+// B-505-T03, B-505-T04: with Q-01 Stuck and Q-02 above the count (its last job runs one step), what waits on Q-01 says
+// no day and names it; a what-if says no "earlier" or "later" for Q-01; Q-02's steps are in no batch of Q-01. B-612: Q-02
+// keeps its own lane, which says why it is still there, also on a phone.
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { waits: 'no day: waits on Q-01', held: 'no day: in Q-02', runs: 'runs in Q-02', later: 'later' }],
+  [
+    'en',
+    {
+      waits: 'no day: waits on Q-01',
+      held: 'no day: in Q-02',
+      over: 'over the number you set: finishes its job',
+      later: 'later',
+    },
+  ],
   [
     'it',
     {
       waits: 'senza giorno: aspetta Q-01',
       held: 'senza giorno: in Q-02',
-      runs: 'in corso in Q-02',
+      over: 'oltre il numero che hai scelto: finisce il suo job',
       later: 'più avanti',
     },
   ],
@@ -260,7 +269,7 @@ for (const [language, words] of /** @type {const} */ ([
     });
     try {
       await browser(async (b) => {
-        const { evaluate, until, errors } = b;
+        const { page, evaluate, until, errors } = b;
         await fixture.open(b);
         const river = `document.querySelector('[data-testid="wg-river"] bx-river')`;
         // The pool as a list, a click away from its flow.
@@ -284,14 +293,37 @@ for (const [language, words] of /** @type {const} */ ([
         );
         const text = await pool();
         assert.ok(text.includes(words.later), text);
-        assert.ok(text.includes(words.held), text);
-        assert.ok(text.includes(words.runs), text);
+        assert.ok(!text.includes(words.held), text);
+        const own = `${river}.querySelector('bx-batch-band[data-batch-id="q2-b1"]')`;
+        const held = `[...${own}.querySelectorAll('.bx-bb-tick')].map((x) => x.getAttribute('aria-label')).join()`;
+        assert.match(await evaluate(held), /F-001-T11[^]*F-001-T20/, "Q-02's steps stand on its own lane");
+        const said = (/** @type {string} */ el) =>
+          `${el}.textContent.replace(/\\s+/g, ' ').includes(${JSON.stringify(words.over)})`;
+        assert.ok(await evaluate(said(river)), "Q-02's head says why it is still there");
         assert.ok(text.includes(`${words.waits} · area core`), `the area with those steps has no day: ${text}`);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
           NO_FINDINGS,
         );
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        // A phone shows one queue at a time: Q-02 has its tab.
+        const tab = `[...${river}.querySelectorAll('[role="tab"]')].find((e) => e.textContent.trim() === 'Q-02')`;
+        await until(`!!${tab}`, 10000);
+        await evaluate(`${tab}.click()`);
+        await until(`!!${own} && ${said(own)}`, 10000);
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+          NO_FINDINGS,
+          'axe at 390 px',
+        );
+        await page('Emulation.clearDeviceMetricsOverride', {});
+        await until(`!!document.querySelector('[data-testid="rv-what-if"]')`, 10000);
         await evaluate(`document.querySelector('[data-testid="rv-what-if"]').click()`);
         await until(`!!${river}.querySelector('.bx-rv-change')`, 10000);
         assert.deepEqual(

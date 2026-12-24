@@ -1661,8 +1661,13 @@ export class RiverView {
    * The queue names, which bx-river also uses as its phone tabs' ids: a non-breaking space keeps those ids valid
    * until 🧱 bricks:B-014 is released.
    */
-  private namesFor(queues: number): string[] {
-    return Array.from({ length: queues }, (_, i) => this.queueName(i + 1));
+  private namesFor(queues: readonly number[]): string[] {
+    return queues.map((q) => this.queueName(q));
+  }
+  /** `count` queues, then those above that number whose batch still has open steps (B-612). */
+  private lanesFor(count: number, plan: readonly RiverPlanBatch[]): number[] {
+    const above = new Set(plan.map((b) => b.queue).filter((q) => q > count));
+    return [...Array.from({ length: count }, (_, i) => i + 1), ...[...above].sort((a, b) => a - b)];
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
@@ -1689,30 +1694,37 @@ export class RiverView {
     }
     return set;
   });
-  /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
-  protected readonly queueNames = computed(() => this.namesFor(this.lanes() + this.extra()));
+  /** The queues of the saved number and those above it that still hold steps. */
+  private readonly savedLanes = computed(() => this.lanesFor(this.lanes(), this.plan()));
+  /** The queues the river draws: those, and the agents a what-if adds now (F-181-T21). */
+  private readonly drawnLanes = computed(() =>
+    this.lanesFor(this.lanes() + this.extra(), this.whatIfPlan()?.plan ?? this.plan()),
+  );
+  protected readonly queueNames = computed(() => this.namesFor(this.drawnLanes()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
-  protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
-  private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
+  protected readonly riverQueues = computed(() => this.riverQueuesFor(this.drawnLanes()));
+  private riverQueuesFor(lanes: readonly number[]): (string | RiverQueue)[] {
     const runners = this.runners();
     const health = this.health();
+    const last = Math.max(0, ...lanes);
     return [
-      ...names.map((name, i) => {
+      ...lanes.map((queue) => {
+        const name = this.queueName(queue);
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
-        const h = health.get(i + 1);
+        const h = health.get(queue);
         // B-520: a queue the what-if adds has no runner yet: its head says new.
-        if (i >= this.lanes()) return { name, number: i + 1, meta: this.t().rvWhatIfNew };
-        const state = this.queueState(i + 1);
+        if (!this.savedLanes().includes(queue)) return { name, number: queue, meta: this.t().rvWhatIfNew };
+        const state = this.queueState(queue);
         const meta = [
-          ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
+          ...(runners.has(queue) ? [runners.get(queue)!] : []),
           ...(state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
         ].join(' · ');
         // The colour of the lines that wait for its batches goes by the queue's own number.
-        return { name, number: i + 1, ...(meta ? { meta } : {}) };
+        return { name, number: queue, ...(meta ? { meta } : {}) };
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
-        name: this.queueName(names.length + i + 1),
-        number: names.length + i + 1,
+        name: this.queueName(last + i + 1),
+        number: last + i + 1,
         // F-185-T26: the steps the owner named for it, before it starts.
         start: [
           this.t().qfStarts.replace('{when}', this.when(r.start as number)),
@@ -1879,7 +1891,7 @@ export class RiverView {
     return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueName(b.queue)}·${b.batch}`,
-      queue: this.queueNames()[b.queue - 1]!,
+      queue: this.queueName(b.queue),
       zone: 'past' as const,
       done: b.done,
       total: b.total,
@@ -1973,7 +1985,7 @@ export class RiverView {
               ...(this.noEnd().has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
         ...this.note(b, plan, times.steps, through),
-        queue: this.queueNames()[b.queue - 1]!,
+        queue: this.queueName(b.queue),
         zone: b.zone,
         done: b.done,
         total: b.steps.length,
@@ -2164,12 +2176,13 @@ export class RiverView {
     );
   }
   /**
-   * F-185-T24: a queue's number from its head's name: the queues in parallel (a what-if's preview queues after them),
-   * then those set for later, numbered as if no preview were drawn.
+   * F-185-T24: a queue's number from its head's name; those set for later come after the queues in parallel, numbered as
+   * if neither a preview nor a queue above the number (B-612) were drawn.
    */
   private queueNumber(name: string): number {
     const i = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === name);
-    return i < this.queueNames().length ? i + 1 : i + 1 - this.extra();
+    const drawn = this.drawnLanes();
+    return drawn[i] ?? this.lanes() + i + 1 - drawn.length;
   }
   /** The saved settings with the queues in parallel the river draws (a what-if's extra agents left out). */
   private runSettings() {
@@ -2229,7 +2242,7 @@ export class RiverView {
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
   }
-  /** B-545: the queue's change on its way, or that it waits for the owner's approval; null when neither. */
+  /** B-545: the queue's change on its way, that it is above the number, or that it waits for approval; null when none. */
   private queueState(queue: number, many = false): string | null {
     const t = this.t();
     const action = this.store.pending().get(queue);
@@ -2237,8 +2250,19 @@ export class RiverView {
       return many
         ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
         : this.workingWords(action);
+    const over = this.overNumber(queue);
+    if (over) return over;
     if (!this.health().get(queue)?.causes.includes('card')) return null;
     return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
+  }
+  /** B-612: why a queue above the number is still here: its job runs, or its batch holds open steps. */
+  private overNumber(queue: number): string | null {
+    const b = queue > this.lanes() + this.extra() ? this.plan().find((x) => x.queue === queue) : undefined;
+    if (!b) return null;
+    const t = this.t();
+    if (this.runs().has(b.id)) return t.rvOverJob;
+    const n = b.steps.filter((s) => !s.done && !s.skipped).length;
+    return n === 1 ? t.rvOverStep : t.rvOverSteps.replace('{n}', String(n));
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
@@ -2251,11 +2275,11 @@ export class RiverView {
     if (!this.river()?.narrow()) return '';
     const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
     const same = new Map<string, number[]>();
-    this.queueNames().forEach((_, i) => {
+    for (const queue of this.drawnLanes()) {
       // A queue the what-if adds is new: its head says so.
-      const state = i >= this.lanes() || drawn.has(i + 1) ? null : this.queueState(i + 1);
-      if (state) same.set(state, [...(same.get(state) ?? []), i + 1]);
-    });
+      const state = !this.savedLanes().includes(queue) || drawn.has(queue) ? null : this.queueState(queue);
+      if (state) same.set(state, [...(same.get(state) ?? []), queue]);
+    }
     return [...same]
       .map(([state, queues]) => {
         const words = queues.length > 1 ? this.queueState(queues[0]!, true) : state;
@@ -2557,7 +2581,7 @@ export class RiverView {
         ? [`${milestone.get(first.id)}, ${t.rvWhatIfWas.replace('{day}', day(first.was))}`]
         : []),
     ].join(' · ');
-    const base = this.namesFor(this.lanes());
+    const base = this.namesFor(this.savedLanes());
     const basePool = this.toPool(this.poolPlan());
     return {
       changes,

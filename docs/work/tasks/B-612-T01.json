@@ -4,19 +4,23 @@
   "parent": "B-612",
   "title": "A queue above the number stays visible while it has something",
   "goal": "The owner sees every queue that still has work or holds steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first, committed 2026-12-24 (test/b612-hidden-queue.test.ts): the River shows the queue while its batch has open steps",
-    "The River says why it stays (\"finishes its job\", \"holds 2 steps\") in English and Italian, and the owner can remove what is left, which frees its steps for the other queues",
-    "The running job finishes and hands in its work, as now",
-    "Once a coding job can be resumed after its usage limit again (F-268-T13), one of a queue above the number is not, with a test that sees it resumed while the queue is on",
-    "Browser test in English and Italian, 1440 and 390 px, axe clean"
+    "The queue's head, and on a phone its card, says why it is still there: \"over the number you set: finishes its job\" or \"over the number you set: holds 2 steps\", in English and Italian. Nothing is planned after its batch, no other queue plans its steps, and it names no next step",
+    "The running job finishes and hands in its work, as now; the lane goes once no step of the batch is open",
+    "Browser test in English and Italian, at the test's own width and 390 px, axe clean (test/river-queue-health.browser.mjs; its older words 'no day: in Q-02' in the pool changed on purpose, for the steps now stand on their queue's lane)",
+    "Limits: removing what is left is B-612-T02; a resume after the usage limit is B-614's and F-268-T13's."
   ],
   "dependsOn": [],
   "resources": [
     "src/batch-river.ts",
     "web/src/river-view.ts",
-    "test/b612-hidden-queue.test.ts"
+    "web/src/i18n.ts",
+    "test/b612-hidden-queue.test.ts",
+    "test/batch-river.test.ts",
+    "test/river-queue-health.browser.mjs",
+    "evals/suite.json"
   ],
   "capabilities": [
     "bounded-edit"
