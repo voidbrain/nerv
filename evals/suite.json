@@ -360,6 +360,7 @@
         "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
+        "test/push-opened-app.browser.mjs",
         "test/combobox-popover.browser.mjs",
         "test/home-language.browser.mjs",
         "test/home-page.browser.mjs",
@@ -375,7 +376,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 14
+      "minimumTests": 15
     },
     {
       "id": "browser-workshop-h",

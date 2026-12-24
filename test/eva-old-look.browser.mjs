@@ -147,6 +147,26 @@ const WORDS = `(async () => {
   };
 })()`;
 
+/** F-130-T38: the fields of Settings that leave their column, the two new ones if cut, and rows that these move. */
+const SETTINGS_FIT = `(() => {
+  const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
+  const field = (name) => form.querySelector('[data-field=' + name + ']');
+  const places = () => ['checkHour', 'quietFrom', 'quietUntil', 'briefAt'].map((n) => field(n).getBoundingClientRect()).map((r) => [r.left, r.top, r.width].map(Math.round).join()).join(' ');
+  const edge = form.getBoundingClientRect().right + 0.5;
+  const fresh = field('channelFreshSeconds'), was = fresh.value;
+  fresh.value = '3600';
+  const out = [...form.querySelectorAll('input, select')]
+    .filter((e) => e.getBoundingClientRect().right > edge || (/timeZone|channelFresh/.test(e.dataset.field) && e.scrollWidth > e.clientWidth))
+    .map((e) => e.dataset.field);
+  fresh.value = was;
+  const own = [field('timeZone'), fresh.parentElement].flatMap((e) => [e.previousElementSibling, e]);
+  const before = places();
+  own.forEach((e) => (e.style.display = 'none'));
+  if (places() !== before) out.push('the rows above moved');
+  own.forEach((e) => (e.style.display = ''));
+  return out;
+})()`;
+
 test(
   'B-405: under EVA · orange the new dashboard looks as the old one, dark and light',
   { timeout: 300000 },
@@ -320,6 +340,7 @@ test(
             { asked: [true, true], mode: true, usage: true, update: true },
             `${mode}: the old page's lines`,
           );
+          assert.deepEqual(await evaluate(SETTINGS_FIT), [], `${mode}: Settings' fields in their column`);
           const tones = ['--ok', '--danger', '--warn'];
           assert.deepEqual(
             await evaluate(
@@ -410,6 +431,7 @@ test(
           true,
           'no field over Pair a device',
         );
+        assert.deepEqual(await evaluate(SETTINGS_FIT), [], "a phone: Settings' fields in their column");
 
         // Simple keeps its own look.
         await size(1440, 1000);

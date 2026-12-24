@@ -30,6 +30,11 @@ export function validateVapidSubject(value: unknown): string {
   }
 }
 
+/** What a tap opens: the app, with the receipt for its page to report too (F-130-T44). */
+const opens = (receipt?: string) => ({
+  default: { operation: 'focusLastFocusedOrOpen', url: receipt ? '/?opened=' + receipt : '/' },
+});
+
 /**
  * The reminder push. `receipt` (F-004-T09) is the one-off value the phone's service worker sends back to
  * `POST /api/push/opened` when the owner taps the notification: that open, not the push service's 201, is what keeps
@@ -43,6 +48,7 @@ export function formatReminderPushPayload(
     title: string;
     body: string;
     icon: string;
+    tag?: string;
     data: {
       id: string;
       due: string;
@@ -58,13 +64,12 @@ export function formatReminderPushPayload(
       title: `⏰ ${reminder.title}`,
       body: 'NERV Agency · Promemoria',
       icon: '/icons/icon-192.png',
+      ...(receipt ? { tag: 'nerv-push-' + receipt } : {}),
       data: {
         id: reminder.id,
         due: reminder.due,
         ...(receipt ? { receipt } : {}),
-        onActionClick: {
-          default: { operation: 'focusLastFocusedOrOpen', url: '/' },
-        },
+        onActionClick: opens(receipt),
       },
     },
   };
@@ -87,6 +92,7 @@ export function formatBriefPushPayload(
     title: string;
     body: string;
     icon: string;
+    tag?: string;
     data: { id: string; receipt?: string; onActionClick: { default: { operation: string; url: string } } };
   };
 } {
@@ -99,10 +105,11 @@ export function formatBriefPushPayload(
       title: cut(lines[0] ?? 'NERV Agency', BRIEF_PUSH_TITLE_MAX),
       body: cut(lines.slice(1).join(' ') || 'NERV Agency · Brief', BRIEF_PUSH_BODY_MAX),
       icon: '/icons/icon-192.png',
+      ...(receipt ? { tag: 'nerv-push-' + receipt } : {}),
       data: {
         id: delivery.id,
         ...(receipt ? { receipt } : {}),
-        onActionClick: { default: { operation: 'focusLastFocusedOrOpen', url: '/' } },
+        onActionClick: opens(receipt),
       },
     },
   };
