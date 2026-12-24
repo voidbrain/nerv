@@ -147,7 +147,7 @@ const WORDS = `(async () => {
   };
 })()`;
 
-/** F-130-T38: the fields of Settings that leave their column, the two new ones if cut, rows that these move, and (F-130-T48) pairs on two rows. */
+/** F-130-T38: the fields of Settings that leave their column, any value that is cut (the brief's beside its Italian label too), rows that these move, and (F-130-T48) pairs on two rows. */
 const SETTINGS_FIT = `(() => {
   const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
   const field = (name) => form.querySelector('[data-field=' + name + ']');
@@ -156,8 +156,16 @@ const SETTINGS_FIT = `(() => {
   const fresh = field('channelFreshSeconds'), was = fresh.value;
   fresh.value = '3600';
   const out = [...form.querySelectorAll('input, select')]
-    .filter((e) => e.getBoundingClientRect().right > edge || (/timeZone|channelFresh/.test(e.dataset.field) && e.scrollWidth > e.clientWidth))
+    .filter((e) => e.getBoundingClientRect().right > edge || (e.type === 'number' && e.scrollWidth > e.clientWidth) || (e.dataset.field === 'timeZone' && e.scrollWidth > e.clientWidth))
     .map((e) => e.dataset.field);
+  const brief = field('briefAt').parentElement.previousElementSibling, said = brief.textContent;
+  brief.textContent = 'Riepilogo quotidiano';
+  const time = field('briefAt'), alone = time.cloneNode();
+  alone.style.cssText = 'position:absolute;flex:none;width:max-content';
+  time.after(alone);
+  if (time.getBoundingClientRect().width < alone.getBoundingClientRect().width - 0.5) out.push('briefAt cut');
+  alone.remove();
+  brief.textContent = said;
   fresh.value = was;
   const own = [field('timeZone'), fresh.parentElement].flatMap((e) => [e.previousElementSibling, e]);
   const before = places();

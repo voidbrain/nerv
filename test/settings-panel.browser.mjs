@@ -98,6 +98,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               [],
               `level at ${width} px`,
             );
+            // Automatic and the choice under it stand as close as the other rows.
+            assert.ok(
+              await evaluate(
+                `(() => { const at = (f) => ${panel}.querySelector('[data-field=' + f + ']').getBoundingClientRect(); return at('mode').top - at('enabled').bottom < 16; })()`,
+              ),
+              `Automatic's row at ${width} px`,
+            );
           }
           await page('Emulation.clearDeviceMetricsOverride');
           await type('channelFreshSeconds', '3600');
