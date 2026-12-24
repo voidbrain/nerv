@@ -3,7 +3,7 @@
  * only its name, size and date, so the base looks for it where NERV may look, and answers its path quoted for the shell.
  * A file's name is another person's text: one that could act at a prompt is refused, never cleaned.
  */
-import type { Dirent } from 'node:fs';
+import type { Dir } from 'node:fs';
 import { lstat, opendir, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, sep } from 'node:path';
 import type { TerminalFolder } from './terminals.ts';
@@ -24,27 +24,22 @@ export interface DropRoot {
 const MAX_FOUND = 8;
 const MAX_ENTRIES = 100_000;
 const MAX_MS = 3000;
+const FOLDER_MS = 1000;
 
-/** Control characters, line and paragraph separators, marks that reorder the line, and what is no text at all. */
-const UNSAFE = /[\p{Cc}\p{Zl}\p{Zp}\p{Cs}\u200e\u200f\u202a-\u202e\u2066-\u2069\ufffd]/u;
+/** Control characters, line and paragraph separators, signs nobody sees or that reorder the line, and what is no text. */
+const UNSAFE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\ufffd]/u;
+const SHELLS = ['sh', 'bash', 'dash', 'ksh', 'zsh', 'fish', 'csh', 'tcsh'];
 const PLAIN = /^[A-Za-z0-9/._-]+$/;
 
-/** The path as one word of this shell, or undefined when it cannot be written safely. */
+/**
+ * The path as one word, or undefined when it cannot be written safely. One form for every shell, since the owner may have
+ * started another in this terminal: fish reads a backslash inside quotes, csh a "!", so each of these and each quote
+ * stands outside the quotes with a backslash of its own.
+ */
 export function quotePath(path: string, shell: string): string | undefined {
   if (!isAbsolute(path) || UNSAFE.test(path)) return undefined;
-  switch (basename(shell)) {
-    case 'sh':
-    case 'bash':
-    case 'dash':
-    case 'ksh':
-    case 'zsh':
-      return `'${path.replaceAll("'", "'\\''")}'`;
-    case 'fish':
-      return `'${path.replaceAll(/[\\']/g, '\\$&')}'`;
-    default:
-      // csh, for one, expands "!" inside quotes too.
-      return PLAIN.test(path) ? path : undefined;
-  }
+  if (SHELLS.includes(basename(shell))) return `'${path.replaceAll(/[\\'!]/g, "'\\$&'")}'`;
+  return PLAIN.test(path) ? path : undefined;
 }
 
 /** Hidden folders hold keys and NERV's own state; `~/Library` the keychains. */
@@ -61,49 +56,89 @@ export function dropRoots(folders: readonly TerminalFolder[], own: { path: strin
   ];
 }
 
-/** Looks near the top first, follows no link and enters no closed folder; `partial` when it stopped before the end. */
+const refusedRead = (e: unknown): boolean => ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
+class NoAnswer extends Error {}
+/** Folders with a read still held: another one would hold one more of the few threads that read for the whole service. */
+const silent = new Set<string>();
+/** Waits at most this long: macOS holds a read while it asks the owner, a sleeping network disk for minutes. */
+async function within<T>(ms: number, folder: string, read: () => Promise<T>, late?: (value: T) => unknown): Promise<T> {
+  if (silent.has(folder)) throw new NoAnswer();
+  const work = read();
+  let timer: NodeJS.Timeout | undefined;
+  const gaveUp = new Promise<never>((_, fail) => {
+    timer = setTimeout(() => {
+      silent.add(folder);
+      const over = () => silent.delete(folder);
+      work.then(late).then(over, over);
+      fail(new NoAnswer());
+    }, ms);
+  });
+  return Promise.race([work, gaveUp]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Looks near the top first, follows no link and enters no closed folder. `partial` when it stopped before the end;
+ * `unread` names the folders that macOS did not let NERV read, or that did not answer.
+ */
 export async function findDropped(
   file: DroppedFile,
   roots: readonly DropRoot[],
-  limit: { entries?: number; ms?: number } = {},
-): Promise<{ paths: string[]; partial: boolean }> {
+  limit: { entries?: number; ms?: number; folderMs?: number; open?: (path: string) => Promise<Dir> } = {},
+): Promise<{ paths: string[]; partial: boolean; unread: string[] }> {
   const name = file.name.normalize('NFC');
   const end = Date.now() + (limit.ms ?? MAX_MS);
+  const folderMs = limit.folderMs ?? FOLDER_MS;
+  const open = limit.open ?? opendir;
   let left = limit.entries ?? MAX_ENTRIES;
   const paths = new Set<string>();
-  if (closed(name)) return { paths: [], partial: false };
+  const unread = new Set<string>();
+  const result = (partial: boolean) => ({ paths: [...paths], partial, unread: [...unread] });
+  if (closed(name)) return result(false);
   const folders: DropRoot[] = [];
   for (const root of roots) {
-    const path = await realpath(root.path).catch(() => undefined);
-    if (path && !isClosed(path)) folders.push({ ...root, path });
+    try {
+      const path = await within(folderMs, root.path, () => realpath(root.path));
+      if (!isClosed(path)) folders.push({ ...root, path });
+    } catch (e) {
+      if (refusedRead(e) || e instanceof NoAnswer) unread.add(root.path);
+    }
   }
   const seen = new Set<string>();
   for (const { path, flat } of folders) {
     // A flat folder does not stand in for a full look at the same one.
     if (seen.has(path)) continue;
     if (!flat) seen.add(path);
-    const entries = await opendir(path).catch(() => undefined);
-    if (!entries) continue;
+    if (Date.now() > end) return result(true);
+    let dir: Dir | undefined;
     try {
-      for await (const entry of entries as AsyncIterable<Dirent>) {
-        if (left-- <= 0 || Date.now() > end) return { paths: [...paths], partial: true };
+      dir = await within(
+        folderMs,
+        path,
+        () => open(path),
+        (late) => late.close(),
+      );
+      for (let entry; (entry = await within(folderMs, path, () => dir!.read()));) {
+        if (left-- <= 0 || Date.now() > end) return result(true);
         if (closed(entry.name)) continue;
         const at = join(path, entry.name);
         if (entry.isDirectory()) {
           if (!flat) folders.push({ path: at });
         } else if (entry.isFile() && entry.name.normalize('NFC') === name && !paths.has(at)) {
-          const is = await lstat(at).catch(() => undefined);
+          const is = await within(folderMs, path, () => lstat(at).catch(() => undefined));
           // The browser cuts the date to a whole millisecond.
           if (is?.size !== file.size || Math.abs(is.mtimeMs - file.modified) >= 2) continue;
-          if (paths.size === MAX_FOUND) return { paths: [...paths], partial: true };
+          if (paths.size === MAX_FOUND) return result(true);
           paths.add(at);
         }
       }
-    } catch {
-      // A folder that went away, or that macOS does not let NERV read.
+    } catch (e) {
+      // Else a folder that went away meanwhile.
+      if (refusedRead(e) || e instanceof NoAnswer) unread.add(path);
+    } finally {
+      void dir?.close().catch(() => {});
     }
   }
-  return { paths: [...paths], partial: false };
+  return result(false);
 }
 
 /** What the page sent, or undefined. */

@@ -137,7 +137,8 @@ export class TerminalWindow {
   protected readonly choice = signal<
     { ask: string; found: DropAnswer['found']; pick: (text: string | undefined) => void } | undefined
   >(undefined);
-  private dropping = false;
+  /** What the drop being looked for has to say at its end. */
+  private dropping: Set<string> | undefined;
   protected pasting = new PasteMode();
   private socket: WebSocket | undefined;
   private cells: TerminalSize | undefined;
@@ -232,23 +233,33 @@ export class TerminalWindow {
       if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes.subarray(i, i + FRAME));
   }
   protected over(event: DragEvent): void {
-    if (!event.dataTransfer?.types.includes('Files')) return;
-    // Without this the browser would leave the page and open the file.
+    // Also for a link or a text: without this the browser would leave the page and open what is dropped.
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
   }
   protected drop(event: DragEvent): void {
-    if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
-    const items = [...event.dataTransfer.items].filter((i) => i.kind === 'file').slice(0, MAX_DROPPED);
+    if (this.dropping) {
+      this.dropping.add(this.t().tmDropBusy);
+      this.said.set(this.t().tmDropBusy);
+      return;
+    }
+    const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
+    if (!this.live || !all.length) {
+      this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
+      return;
+    }
+    const items = all.slice(0, MAX_DROPPED);
     // Read now: they are gone once this event is over.
     const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
-    if (this.live && !this.dropping) void this.paste(files, files.length < items.length);
+    const said = new Set<string>();
+    if (files.length < items.length) said.add(this.t().tmDropFolder);
+    if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
+    void this.paste(files, said);
   }
   /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: File[], folder: boolean): Promise<void> {
-    this.dropping = true;
-    const said = new Set<string>(folder ? [this.t().tmDropFolder] : []);
+  private async paste(files: File[], said: Set<string>): Promise<void> {
+    this.dropping = said;
     this.said.set('');
     try {
       let line = '';
@@ -263,17 +274,18 @@ export class TerminalWindow {
     } catch (e) {
       said.add(e instanceof RequestError ? e.message : this.t().tmOffline);
     } finally {
-      this.dropping = false;
+      this.dropping = undefined;
       this.said.set([...said].join(' '));
     }
   }
   private async find(file: File, said: Set<string>): Promise<string | undefined> {
-    const { found, partial, unsafe } = (await this.session.request(`terminals/${this.terminal()}/drop`, {
+    const { found, partial, unread, unsafe } = (await this.session.request(`terminals/${this.terminal()}/drop`, {
       method: 'POST',
       body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
     })) as DropAnswer;
     if (this.gone) return undefined;
     if (unsafe) said.add(this.t().tmDropUnsafe);
+    if (unread.length) said.add(this.t().tmDropUnread.replace('{folders}', () => unread.join(', ')));
     if (!found.length) {
       if (!unsafe) said.add(this.t()[partial ? 'tmDropPartial' : 'tmDropNone'].replace('{name}', () => file.name));
       return undefined;

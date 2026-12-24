@@ -482,6 +482,12 @@ export const messages = {
     tmDropNoPaste:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
     tmDropFolder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
+    tmDropUnread:
+      'NERV non ha potuto leggere {folders}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
+    tmDropFiles: 'Qui si può lasciare solo un file.',
+    tmDropClosed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
+    tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
+    tmDropMany: 'Sono stati presi solo i primi {n} file.',
     tmMore: 'Altro',
     tmGuardMore:
       'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere o leggere un’altra app.',
@@ -2374,6 +2380,12 @@ export const messages = {
     tmDropUnsafe: 'A path has characters that could act as keys in a terminal, so it was not pasted.',
     tmDropNoPaste: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
     tmDropFolder: 'Only the path of a file is pasted here, not of a folder.',
+    tmDropUnread:
+      'NERV could not read {folders}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
+    tmDropFiles: 'Only a file can be dropped here.',
+    tmDropClosed: 'This terminal is not connected, so nothing was pasted.',
+    tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
+    tmDropMany: 'Only the first {n} files were taken.',
     tmMore: 'More',
     tmGuardMore:
       "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write or read.",

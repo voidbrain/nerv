@@ -29,6 +29,8 @@ export interface DropAnswer {
   found: { label: string; text: string }[];
   /** The search stopped before it saw everything. */
   partial: boolean;
+  /** Folders that could not be read, at most three: macOS protects Desktop and Downloads until the owner allows it. */
+  unread: string[];
   /** A match has a name that cannot be written safely at a prompt; it is left out. */
   unsafe: boolean;
 }
