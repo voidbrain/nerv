@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-493-T14",
+  "parent": "B-493",
+  "title": "A refused agy job leaves no objects behind, and a leftover temporary file refuses nothing",
+  "goal": "Two smaller points from the security review of #2590",
+  "status": "planned",
+  "acceptance": [
+    "The lent folder's index is checked before its objects are copied: today a refusal of the index leaves up to 2 GiB of objects in the repository that nothing points to (failing test first).",
+    "An object whose second name is a leftover tmp_obj_* file of Git itself does not refuse the whole job; any other second name still does (failing test first)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "test/coding-job-lend.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

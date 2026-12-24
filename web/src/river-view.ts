@@ -118,6 +118,8 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { saveKey, saveLines } from '../../src/queue-save-line.ts';
+import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { SUBSCRIPTION_NAME, SUBSCRIPTIONS, type Subscription } from '../../src/window-hold.ts';
@@ -306,7 +308,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length || waitForSave() || store.queuesRefused() || windowLines().length || goOnRefused() || phoneStates()) {
+      @if (store.controlsRead() === false || failedControls().length || waitForSave().length || store.queuesRefused() || windowLines().length || goOnRefused() || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -324,11 +326,11 @@ function storedFlag(key: string): boolean {
               </span>
             </bx-alert>
           }
-          @if (waitForSave(); as wait) {
-            <bx-alert tone="warn" announce="polite" data-testid="rv-needs-save">
-              {{ wait.words }}
+          @for (line of waitForSave(); track line.used ? line.save[0]!.queue : 0) {
+            <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
+              {{ line.words }}
               <span bx-alert-actions>
-                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(wait.queues)">{{
+                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.save)">{{
                   t().rvModelSave
                 }}</bx-button>
               </span>
@@ -2207,18 +2209,24 @@ export class RiverView {
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
   }
-  /** F-268-T03: the queues that wait for one Save by the owner, in one line with its button; null when none does. */
-  protected readonly waitForSave = computed(() => {
-    const queues = [...this.health().values()].filter((h) => h.causes.includes('needs-save')).map((h) => h.queue);
-    if (!queues.length) return null;
-    const t = this.t();
-    const words = queues.length > 1 ? t.rvNeedsSaveMany : t.rvNeedsSave;
-    return { queues, words: words.replace('{queues}', queues.map((q) => this.queueName(q)).join(', ')) };
-  });
+  /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
+  protected readonly waitForSave = computed(() =>
+    saveLines(
+      this.store.saved(),
+      this.health().values(),
+      this.now,
+      this.language(),
+      this.store.credit(),
+      this.pressed(),
+    ),
+  );
+  /** B-604: the Saves pressed, so their line goes at once; one that uses up its jobs again has a new approval. */
+  private readonly pressed = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
-  protected async saveQueues(queues: readonly number[]): Promise<void> {
+  protected async saveQueues(save: readonly PressedSave[]): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
-    await this.store.saveQueues(queues);
+    if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
     this.saving.set(false);
     this.readHealthSoon();
   }

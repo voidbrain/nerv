@@ -369,7 +369,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 20
+      "minimumTests": 21
     },
     {
       "id": "browser-workshop-h",
@@ -424,7 +424,8 @@
         "test/workshop-river-folds.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/queue-needs-save.browser.mjs",
-        "test/queue-window.browser.mjs"
+        "test/queue-window.browser.mjs",
+        "test/queue-save-press.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -437,7 +438,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 24
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-k",

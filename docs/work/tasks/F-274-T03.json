@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-274-T03",
+  "parent": "F-274",
+  "title": "Which subscription gets the next work: the one that renews soonest with room, paid API last",
+  "goal": "Allowance that would expire is used first",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: among allowed agents that offer the job's tier, the one that renews soonest with room left; a credit that expires earlier goes first, as in docs/design/F-248.md; paid API last and only if the level lets it",
+    "It moves work only on High and Ridiculous; on Low and Normal it orders only the choices offered to the owner",
+    "With equal choices the agent that lands more jobs (B-467-T02, when it is there) goes first; the step does not wait for it"
+  ],
+  "dependsOn": [
+    "F-274-T02",
+    "F-273-T09"
+  ],
+  "resources": [
+    "src/queue-health.ts",
+    "src/usage-level.ts",
+    "test/queue-balance-order.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -475,13 +475,14 @@ export function createAgentRunner(
       let stopped: string | null = null;
       // F-216-T02: claude's messages go on one by one, its words to the live output; only the end result is kept.
       const claude = kind === 'claude' ? claudeStream(onOutput, onMessage) : undefined;
-      child.stdout.setEncoding('utf8');
-      child.stdout.on('data', (d: string) => {
+      // B-586-T03: with no file number left the child has no streams; its error, heard below, comes a moment later.
+      child.stdout?.setEncoding('utf8');
+      child.stdout?.on('data', (d: string) => {
         if (claude) return claude.feed(d);
         stdout += d;
         onOutput?.(d);
       });
-      child.stderr.on('data', (d: Buffer) => {
+      child.stderr?.on('data', (d: Buffer) => {
         errors.append(d.toString());
         onOutput?.(d.toString());
       });
@@ -494,8 +495,8 @@ export function createAgentRunner(
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
         ended = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
-          child.stdout.destroy();
-          child.stderr.destroy();
+          child.stdout?.destroy();
+          child.stderr?.destroy();
         });
       };
       const late = `timed out after ${options.timeoutMs} ms`;

@@ -8,6 +8,14 @@
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { DateLanguage } from './dates.ts';
 import type { QueueCause } from './queue-idle.ts';
+import { awaitsVerification } from './queues.ts';
+import type { BlockKind } from './workshop-runway.ts';
+
+/** B-604: a step's block as the graph gives it, or a prerequisite that is only not done yet. */
+export interface StepBlock {
+  kind: BlockKind | 'step';
+  id: string;
+}
 
 /**
  * Review of #1907: how long NERV's hold lasts before the queue is stuck. Queues have no time-based stuck threshold of
@@ -67,3 +75,19 @@ export function nervHold(
 /** The queue's wait while NERV holds it. */
 export const heldText = (on: readonly string[], language: DateLanguage): string =>
   language === 'it' ? `in pausa da NERV: aspetta ${on.join(', ')}` : `paused by NERV: waits on ${on.join(', ')}`;
+
+/**
+ * B-604: what blocks a step that has work left: the block its chain reaches in the graph, else its first prerequisite
+ * not done; `by` is null when the graph names none. Null for a step that is not blocked, is finished or is not in the
+ * graph. As nextInQueue reads it, so a step the queue passes over for this reason is never one to mark done.
+ */
+export function stepBlock(
+  n: WorkGraphNode | undefined,
+  isDone: (id: string) => boolean,
+): { by: StepBlock | null } | null {
+  if (!n || n.state === 'done' || awaitsVerification(n)) return null;
+  if (n.block) return { by: n.block };
+  const id = n.dependsOn.find((d) => !isDone(d));
+  if (id) return { by: { kind: 'step', id } };
+  return n.state === 'blocked' || n.state === 'locked' ? { by: null } : null;
+}

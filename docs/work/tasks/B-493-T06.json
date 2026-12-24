@@ -11,7 +11,9 @@
     "Per-job sandbox self-check, before every agy job: NERV runs a canary write into ~/.cache and into ~/Library/Caches under agy's sandbox with the job's own settings, and refuses to start the job (a named setup error in the job view, the job not run) if either write succeeds, if the canary cannot run, or if it cannot tell; the canary leaves no file behind. It guards against agy updating itself (1.5.30 to 1.6.1 on 2026-12-20) and dropping or changing the rules. The step records how the canary runs (a way agy offers to run one command in its sandbox, or else a minimal headless agy run), its time and token cost per job, and logs agy --version with each job.",
     "docs/decisions/coding-jobs.md's Antigravity row and sandbox section describe the deny list, the self-check and what stays writable (/private/tmp, the user temp folder, the conversation's own folder under ~/.gemini/antigravity-cli). agy jobs stay off here (B-493-T07 switches them on)."
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-232-T03"
+  ],
   "resources": [
     "AGENTS.md"
   ],
