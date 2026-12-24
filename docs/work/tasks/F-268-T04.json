@@ -4,12 +4,13 @@
   "parent": "F-268",
   "title": "Queues start under that approval: no queue card, no night card, no end after 12 hours or a number of steps",
   "goal": "The queue's work goes on until its steps, its limits, Pause or Stop end it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first: after a changed model by the owner, a restart, an update and Resume the queue goes on with no card; Pause and Stop still win over a start in the same moment; a run the owner limits to N steps or a time still ends there",
     "A step whose own runner differs from the queue's runs on the queue's runner and model, so a task file cannot choose a paid or unsandboxed runner",
     "A job that ends after the owner changed the model still opens its PR; a push that touches .github/ or guard files asks (B-447-T01) and an opencode-local job asks (B-447-T06), and only that step waits",
-    "queue.allow and queue.allow_night and their code, words and tests are removed; a card still waiting at the update is closed"
+    "queue.allow and queue.allow_night and their code, words and tests are removed; a card still waiting at the update is closed",
+    "Failing test first (live 2026-12-22, queues 2 to 4 stood overnight on \"no card: Process queue is full.\"): a refusal NERV made itself, on a full process queue or a time-out, is tried again with growing pauses of at most five minutes and taken up after a restart; one the owner made stays until he presses Resume; the River says since when a queue stands, not since the restart"
   ],
   "dependsOn": [
     "F-268-T03",
@@ -36,8 +37,19 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2530,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "Failing tests first (test/queue-standing-grant.test.ts, test/queue-supervisor.test.ts, test/queue-jobs-join.test.ts through the real processes): red before, green after. Also fixed on the way: an unanswered offer of another agent held a queue after its limit had reset. Requirement changed: a step's runner no longer chooses the agent; saving the queue count no longer asks again, Pause then Resume does."
+    }
   ]
 }

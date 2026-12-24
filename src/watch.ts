@@ -127,17 +127,7 @@ export function watchQuietEnd(now: Date, timeZone: string, quiet?: QuietHours): 
       : new Date(Date.parse(`${local.date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   return localInstant(day, until, timeZone);
 }
-/** B-463-T01: when the quiet hours running now began, at their local wall time; null when it is not quiet. */
-export function watchQuietStart(now: Date, timeZone: string, quiet?: QuietHours): Date | null {
-  if (!quiet || !watchQuiet(now, timeZone, quiet)) return null;
-  const local = localClock(now, timeZone);
-  const from = minute(quiet.from);
-  const day =
-    local.minutes >= from
-      ? local.date
-      : new Date(Date.parse(`${local.date}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  return localInstant(day, from, timeZone);
-}
+
 /** Missed heartbeat buckets/days are not backfilled after downtime. Repeated DST hours share one daily identity. */
 export function watchSlot(schedule: WatchSchedule, now: Date, timeZone: string): string | undefined {
   if (!Number.isFinite(now.getTime())) throw Error('Invalid watch clock.');

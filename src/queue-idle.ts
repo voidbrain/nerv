@@ -22,6 +22,8 @@ export type QueueCause =
   | 'owner'
   | 'release'
   | 'card'
+  // F-268-T03: the queue was saved before a Save was its approval, on another base, or changed with none.
+  | 'needs-save'
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
@@ -86,8 +88,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
-    'approval-limit':
-      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
+    'needs-save': 'starts once you press Save in the River',
+    'approval-limit': "the queue's number of steps is used up: save the queue again, with more steps or no limit",
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -106,8 +108,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
-    'approval-limit':
-      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
+    'needs-save': 'parte quando premi Salva nel River',
+    'approval-limit': 'i passi della coda sono finiti: salva di nuovo la coda, con più passi o senza limite',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",
@@ -129,16 +131,18 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
- * Returns the new map; `prev` is left as it is.
+ * Returns the new map; `prev` is left as it is. `start`: since when a queue not in `prev` stands; else now.
  */
 export function trackIdle(
   prev: ReadonlyMap<number, string>,
   statuses: readonly QueueIdleStatus[],
   count: number,
   now: Date,
+  start: (queue: number) => string | null = () => null,
 ): Map<number, string> {
   const next = new Map<number, string>();
-  for (const s of statuses) if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? now.toISOString());
+  for (const s of statuses)
+    if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? start(s.queue) ?? now.toISOString());
   return next;
 }
 
