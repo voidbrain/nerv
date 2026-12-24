@@ -20,6 +20,8 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { classifyRunFailure } from '../src/queue-health.ts';
+import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -58,7 +60,7 @@ const commit = (repo: string, file: string, text: string, message: string) => {
 };
 
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
-function setup(extra = '') {
+function setup(extra = '', check: FakeAgy = {}) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-f232-join-'));
   roots.push(home);
   const repo = join(home, 'repos', 'alpha');
@@ -66,12 +68,11 @@ function setup(extra = '') {
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
   commit(repo, 'a.txt', '1\n', 'a');
   const record = join(home, 'record.json');
-  const bin = join(home, 'agy');
-  writeFileSync(
-    bin,
-    `#!/usr/bin/env node
+  // B-493-T06: the fake answers the sandbox self-check first; this is its job run.
+  const agy = fakeAgy({
+    ...check,
+    job: `
 const { execFileSync } = require('node:child_process');
-const fs = require('node:fs');
 const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
 const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').trim();
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
@@ -85,32 +86,48 @@ fs.writeFileSync(gitDir + '/refs/heads/planted', git('rev-parse', 'HEAD'));
 ${extra.replaceAll('__HOME__', JSON.stringify(home).slice(1, -1))}
 process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
 `,
-  );
-  chmodSync(bin, 0o755);
+  });
+  const ownHome = fakeHome();
+  roots.push(agy.dir, ownHome);
   const run = () =>
     runCodingJobInWorktree(
       { repoId: 'alpha', jobId: 'f001', prompt: 'Bump a.txt' },
       [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-      createAgentRunner('antigravity', { bin, timeoutMs: 30_000, model: 'gemini-4-neon-medium' }),
+      createAgentRunner('antigravity', {
+        bin: agy.bin,
+        timeoutMs: 30_000,
+        model: 'gemini-4-neon-medium',
+        env: { PATH: process.env.PATH ?? '', HOME: ownHome },
+      }),
       { startRef: 'main' },
     );
   const ran = () =>
     JSON.parse(readFileSync(record, 'utf8')) as { argv: string[]; cwd: string; gitDir: string; dotGit: string };
-  return { home, repo, run, ran };
+  const calls = () =>
+    readFileSync(agy.calls, 'utf8')
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l) as { argv: string[]; cwd: string })
+      .filter((c) => c.argv.length > 2);
+  /** While the self-check ran: whether its folder was in the worktree, and what git listed there. */
+  const status = () => JSON.parse(readFileSync(`${agy.calls}.status`, 'utf8')) as { folder: boolean; git: string };
+  return { home, repo, run, ran, calls, status };
 }
 
 describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
   it('runs agy in its worktree, commits in a Git folder of its own, and ends completed with its usage', async () => {
-    const { repo, run, ran } = setup();
+    const { repo, run, ran, calls } = setup();
     const done = await run();
     assert.equal(done.status, 'completed', JSON.stringify(done));
     assert.equal(done.testResult.passed, true);
     assert.equal(done.testResult.summary, 'Bumped a.txt and committed.');
-    // Input, output and cache reads, as a Claude job counts them; a subscription run has no dollar cost.
-    assert.deepEqual(done.spend, { tokens: 4200, costUsd: 0 });
+    // Input, output and cache reads, as a Claude job counts them, with the self-check's 110 (B-493-T06); a subscription
+    // run has no dollar cost.
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
     const r = ran();
     assert.equal(realpathSync(r.cwd), realpathSync(done.worktreePath));
-    assert.deepEqual(r.argv.slice(2, 5), ['--output-format', 'stream-json', '--sandbox']);
+    assert.deepEqual(r.argv.slice(2, 4), ['--output-format', 'stream-json']);
+    assert.ok(r.argv.includes('--sandbox'));
     assert.equal(r.argv[r.argv.indexOf('--model') + 1], 'gemini-4-neon-medium');
     // Review of #2195: the run's Git folder is the job's own, next to its worktree, and agy may write it (--add-dir);
     // the repository's hooks and refs are untouched, the job's folder is gone and the worktree names its admin again.
@@ -118,6 +135,11 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     assert.equal(r.gitDir, own);
     assert.equal(r.dotGit, `gitdir: ${own}\n`);
     assert.equal(r.argv[r.argv.indexOf('--add-dir') + 1], own);
+    // B-493-T06: the self-check ran with the same folders and the same settings text.
+    const check = calls().find((c) => c.argv[1]!.includes('canary.mjs inside'))!;
+    assert.equal(realpathSync(check.cwd), realpathSync(r.cwd));
+    for (const flag of ['--add-dir', '--settings'])
+      assert.equal(check.argv[check.argv.indexOf(flag) + 1], r.argv[r.argv.indexOf(flag) + 1], flag);
     assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
     assert.equal(existsSync(join(repo, '.git', 'refs', 'heads', 'planted')), false);
     assert.equal(existsSync(own), false);
@@ -127,6 +149,88 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
       execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
       'F-001-T01: bump a.txt',
     );
+  });
+
+  it('B-493-T06: fails with a named setup error, the job not run, when the sandbox self-check fails', async () => {
+    const { repo, run, ran } = setup('', { open: ['/.cache'] });
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /setup: agy's sandbox self-check failed, so the job did not run/);
+    assert.throws(ran, /ENOENT/);
+    assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '1\n');
+    assert.equal(
+      execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
+      'a',
+    );
+  });
+
+  it('B-493-T06: keeps agy from hooks and plugins a job would plant in its Git folder, during the job and after it', async () => {
+    const { run, ran, calls } = setup();
+    const done = await run();
+    assert.equal(done.status, 'completed', JSON.stringify(done));
+    const own = `${realpathSync(done.worktreePath)}.git`;
+    const { argv } = ran();
+    const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]!).permissions;
+    for (const folder of ['.agents', '.agent', '_agents', '_agent'])
+      assert.ok(deny.includes(`write_file(${own}/${folder})`), folder);
+    // agy runs an added folder's hooks outside its sandbox: once the job has written there, agy gets it no more.
+    const all = calls();
+    const after = all.slice(all.findIndex((c) => c.argv[1] === argv[1]) + 1).filter((c) => c.argv[0] !== '--version');
+    assert.deepEqual(
+      after.map((c) => [c.argv[1], c.cwd, c.argv.includes('--add-dir')]),
+      [['/permissions', '/', false]],
+    );
+  });
+
+  it('B-493-T06: takes no commit of a job during which agy changed its version', async () => {
+    const { repo, run } = setup('', { versionAfterJob: '1.7.0' });
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /agy changed from 1\.6\.2 to 1\.7\.0/);
+    // NERV keeps a failed job's files in a commit of its own; the job's commit is not in the branch.
+    const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+    assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
+    assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
+    assert.equal(readFileSync(join(done.worktreePath, 'a.txt'), 'utf8'), '2\n');
+  });
+
+  it('B-493-T06: settles, takes nothing and names the files when that Git folder cannot be removed', async () => {
+    const { repo, run } = setup(
+      "fs.mkdirSync(gitDir + '/kept'); fs.writeFileSync(gitDir + '/kept/f', ''); fs.chmodSync(gitDir + '/kept', 0o555);",
+      { versionAfterJob: '1.7.0' },
+    );
+    const done = await run();
+    const own = `${realpathSync(done.worktreePath)}.git`;
+    try {
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.testResult.summary, /agy changed from 1\.6\.2 to 1\.7\.0/);
+      assert.ok(
+        done.testResult.summary.includes(`the job's files are in ${done.worktreePath}`),
+        done.testResult.summary,
+      );
+      assert.match(done.testResult.summary, /could not take back the job's own Git folder: .*job-f001\.git/s);
+      const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+      assert.ok(!log.includes('bump a.txt'), log);
+      assert.match(readFileSync(join(done.worktreePath, '.git'), 'utf8'), /^gitdir: .*\/\.git\//);
+    } finally {
+      chmodSync(join(own, 'kept'), 0o755);
+    }
+  });
+
+  it("B-493-T06: refuses when the repository's own .git can be written, and leaves nothing in it", async () => {
+    const { repo, run } = setup('', { open: ['/alpha/.git'] });
+    const done = await run();
+    assert.match(done.testResult.summary, /could write .*alpha\/\.git/);
+    assert.deepEqual(
+      readdirSync(join(repo, '.git')).filter((f) => f.startsWith('nerv-canary')),
+      [],
+    );
+  });
+
+  it('B-493-T06: git sees nothing of the self-check in the worktree, so a crash leaves nothing a commit could take', async () => {
+    const { run, status } = setup();
+    assert.equal((await run()).status, 'completed');
+    assert.deepEqual(status(), { folder: true, git: '' });
   });
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.
@@ -158,5 +262,68 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
         assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
         assert.equal(existsSync(join(repo, '.git', 'hooks', 'pre-push')), false);
       }
+    });
+
+  // Review of #2580, points 1 and 4: a run NERV takes nothing from still ran.
+  const LINK = "fs.symlinkSync('__HOME__', gitDir + '/refs/heads/elsewhere');";
+  it('B-493-T06: a finished run whose Git folder is refused keeps its tokens and its answer', async () => {
+    const done = await setup(LINK).run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.error ?? '', /could not take back the job's own Git folder: .*link/);
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
+    assert.match(done.testResult.summary, /The agent's answer: Bumped a\.txt and committed\.$/);
+  });
+
+  it('B-493-T06: a run during which agy changed keeps its tokens and its answer', async () => {
+    const done = await setup('', { versionAfterJob: '1.7.0' }).run();
+    assert.match(done.error ?? '', /agy changed from 1\.6\.2 to 1\.7\.0/);
+    assert.deepEqual(done.spend, { tokens: 4310, costUsd: 0 });
+    assert.match(done.testResult.summary, /The agent's answer: Bumped a\.txt and committed\.$/);
+  });
+
+  it("B-493-T06: the agent's answer never says why a refused run failed", async () => {
+    const answer = { event: 'result', result: { status: 'SUCCESS', response: 'The test timed out after 5 ms.' } };
+    const done = await setup(
+      `${LINK} fs.writeSync(1, ${JSON.stringify(JSON.stringify(answer))}); process.exit(0);`,
+    ).run();
+    assert.match(done.testResult.summary, /The agent's answer: The test timed out after 5 ms\.$/);
+    assert.doesNotMatch(done.error ?? '', /timed out/);
+    assert.doesNotMatch(done.leftover ?? '', /timed out/);
+  });
+
+  for (const [what, end, error] of [
+    ['a time-out stays a time-out', 'setInterval(() => {}, 1000);', /^opencode timed out after 3000 ms; .*link/],
+    ['an exit code is still said', "console.error('no such model'); process.exit(3);", /could not take back .*link/],
+  ] as const)
+    it(`B-493-T06: when its Git folder is refused, ${what}`, async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-refused-'));
+      roots.push(root);
+      const repo = join(root, 'alpha');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      commit(repo, 'a.txt', '1\n', 'a');
+      // opencode's job has a Git folder of its own too, and no self-check that takes from the time limit.
+      const bin = join(root, 'opencode');
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+const fs = require('node:fs');
+const gitDir = fs.readFileSync('.git', 'utf8').replace('gitdir: ', '').trim();
+fs.writeFileSync('b.txt', 'half done\\n');
+fs.symlinkSync(${JSON.stringify(root)}, gitDir + '/refs/heads/elsewhere');
+${end}
+`,
+      );
+      chmodSync(bin, 0o755);
+      const done = await runCodingJobInWorktree(
+        { repoId: 'alpha', jobId: 'f002', prompt: 'Bump a.txt' },
+        [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+        createAgentRunner('opencode', { bin, timeoutMs: 3000, model: 'm' }),
+        { startRef: 'main' },
+      );
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.error ?? '', error);
+      if (what.startsWith('an exit')) return assert.match(done.testResult.summary, /opencode exit 3: no such model/);
+      assert.match(done.leftover ?? '', /WIP: job timed out/);
+      assert.equal(classifyRunFailure('opencode', done.error!).cause, 'timeout');
     });
 });

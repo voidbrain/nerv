@@ -432,6 +432,78 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
       }
   });
 
+  it('B-493-T12: a no-break space at the end of a branch name is part of it, as for git', unixOnly, async () => {
+    for (const packed of [false, true]) {
+      const t = await plainJob();
+      t.jobGit('branch', 'x');
+      t.jobGit('checkout', '-q', '-b', 'x\u00a0');
+      const commit = t.commit('beside x');
+      if (packed) t.jobGit('pack-refs', '--all');
+      t.giveBack();
+      assert.equal(await adoptJobCommits(t.worktree), '');
+      assert.equal(t.branch(), commit, packed ? 'packed' : 'loose');
+    }
+  });
+
+  it('B-493-T12: never takes a name that is no UTF-8 text for another branch', unixOnly, async () => {
+    const t = await plainJob();
+    t.jobGit('branch', 'x\ufffd');
+    writeFileSync(join(t.gitDir, 'HEAD'), Buffer.from('ref: refs/heads/x\xff\n', 'latin1'));
+    assert.throws(() => t.giveBack(), /which is not a branch name.*commits were not taken/);
+  });
+
+  it('B-493-T12: reads packed-refs when only an empty folder has the branch name, as git does', unixOnly, async () => {
+    const t = await plainJob();
+    t.jobGit('checkout', '-q', '-b', 'idle');
+    const commit = t.commit('packed name');
+    t.jobGit('pack-refs', '--all');
+    mkdirSync(join(t.gitDir, 'refs', 'heads', 'idle'), { recursive: true });
+    assert.equal(t.jobGit('rev-parse', 'HEAD'), commit);
+    t.giveBack();
+    assert.equal(await adoptJobCommits(t.worktree), '');
+    assert.equal(t.branch(), commit);
+
+    const gone = await plainJob();
+    writeFileSync(join(gone.gitDir, 'HEAD'), 'ref: refs/heads/gone\n');
+    mkdirSync(join(gone.gitDir, 'refs', 'heads', 'gone'), { recursive: true });
+    assert.throws(() => gone.giveBack(), /refs\/heads\/gone, which is in neither.*commits were not taken/);
+  });
+
+  it(
+    'B-493-T12: says why git could not check the commits, and names a pack only when an object is missing',
+    unixOnly,
+    async () => {
+      for (const [fails, said] of [
+        ["echo 'fatal: Out of memory, malloc failed' >&2; exit 128", /not taken.*Out of memory/],
+        ['kill -KILL $$', /not taken.*SIGKILL/],
+      ] as const) {
+        const t = await plainJob();
+        t.commit('fine');
+        t.giveBack();
+        const bin = mkdtempSync(join(tmpdir(), 'nerv-b493t12-bin-'));
+        dirs.push(bin);
+        const git = execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+        writeFileSync(
+          join(bin, 'git'),
+          `#!/bin/sh\nfor a; do [ "$a" = rev-list ] && { ${fails}; }; done\nexec '${git}' "$@"\n`,
+          { mode: 0o755 },
+        );
+        const path = process.env.PATH;
+        process.env.PATH = `${bin}:${path}`;
+        try {
+          await assert.rejects(adoptJobCommits(t.worktree), (e: Error) => {
+            assert.match(e.message, said);
+            assert.doesNotMatch(e.message, /only in a pack/);
+            return true;
+          });
+        } finally {
+          process.env.PATH = path;
+        }
+        assert.equal(t.branch(), t.start);
+      }
+    },
+  );
+
   it('B-493-T12: names a branch it cannot read, shortened and in printable text', unixOnly, async () => {
     for (const [head, said] of [
       ['ref: refs/heads/fix#13', /names refs\/heads\/fix#13, which is in neither/],
