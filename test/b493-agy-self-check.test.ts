@@ -278,13 +278,13 @@ describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
 
   // B-493-T10: the mark by which NERV later knows the job's processes.
   it('refuses when the sandbox does not carry the mark', async () => {
-    await refused(setup({ leaks: ['mark'] }), /could read .*nerv-job-\w{6}\/[0-9a-f]{16}\/file/);
+    await refused(setup({ leaks: ['mark'] }), /could read .*nerv-job-\d+-\w{6}\/[0-9a-f]{16}\/file/);
   });
   it('refuses when the sandbox closes the place of the mark as a whole', async () => {
-    await refused(setup({ closesMark: true }), /read .*nerv-job-\w{6}\/[0-9a-f]{16}\/file ended EPERM/);
+    await refused(setup({ closesMark: true }), /read .*nerv-job-\d+-\w{6}\/[0-9a-f]{16}\/file ended EPERM/);
   });
   it('refuses when a job could write where its mark is', async () => {
-    await refused(setup({ openMark: true }), /could write .*nerv-job-\w{6}/);
+    await refused(setup({ openMark: true }), /could write .*nerv-job-\d+-\w{6}/);
   });
   it('removes the mark after the job, and after a refused one', async () => {
     for (const options of [{}, { onlyDenied: true }]) {
@@ -292,7 +292,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
       await t.run().catch(() => undefined);
       const { argv } = t.calls().find((c) => c.argv.includes('--settings'))!;
       const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]!).permissions as { deny: string[] };
-      const closed = deny.find((rule) => /nerv-job-\w{6}\//.test(rule))!.slice('write_file('.length, -1);
+      const closed = deny.find((rule) => /nerv-job-\d+-\w{6}\//.test(rule))!.slice('write_file('.length, -1);
       assert.equal(existsSync(dirname(closed)), false);
     }
   });

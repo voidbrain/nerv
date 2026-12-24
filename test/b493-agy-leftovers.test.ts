@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import childProcess, { spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
@@ -220,6 +220,7 @@ describe(
           (line) => told.push(line),
           async (mark) => {
             assert.notEqual(mark.closed, marks['job-other'].closed, 'the job of a NERV that runs');
+            clearMarks(); // another job that starts meanwhile
             assert.ok(existsSync(join(mark.closed, 'file')) && existsSync(join(mark.open, 'file')));
             return mark.closed === marks['job-runs'].closed ? [{ pid: 4242, name: 'invented' }] : [];
           },
@@ -241,7 +242,11 @@ describe(
     it('removes the marks of a NERV that is gone, and none of one that runs', async () => {
       const [dead, other] = [markOf(await gone()), markOf((await running(null)).pid!)];
       const mine = newMark();
-      for (const mark of [dead, other]) mkdirSync(mark.closed, { recursive: true });
+      const hourAgo = Date.now() / 1000 - 3600;
+      for (const mark of [dead, other]) {
+        mkdirSync(mark.closed, { recursive: true });
+        utimesSync(dirname(mark.closed), hourAgo, hourAgo);
+      }
       try {
         clearMarks();
         assert.equal(existsSync(dirname(dead.closed)), false);
