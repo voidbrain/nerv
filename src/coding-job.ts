@@ -688,6 +688,22 @@ function readJobFile(path: string, max: number, singleLink = false): { data: Buf
   }
 }
 
+/**
+ * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; no longer
+ * than a file name can be.
+ */
+const isBranchRef = (ref: string) =>
+  Buffer.byteLength(ref) <= 255 &&
+  /^refs\/heads\/[^\u0000-\u0020\u007f~^:?*[\\]+$/.test(ref) &&
+  !/\.\.|@\{|\.$/.test(ref) &&
+  !ref.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'));
+
+/** A name the job wrote, for a message: printable and short. */
+const shownRef = (ref: string) => {
+  const text = [...ref.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '?')];
+  return text.length > 100 ? `${text.slice(0, 100).join('')}…` : text.join('');
+};
+
 /** B-493-T11: the commit ID `packed-refs` records for `ref`, or `''` when the file or the ref is not there. */
 function packedRef(gitDir: string, ref: string): string {
   const file = join(gitDir, 'packed-refs');
@@ -821,8 +837,8 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       };
       plain(gitDir);
       let head = id(join(gitDir, 'HEAD'));
-      const match = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
-      const ref = match && !match.split('/').some((s) => !s || s === '.' || s === '..') ? match : undefined;
+      const named = head.startsWith('ref: ') ? head.slice('ref: '.length) : undefined;
+      const ref = named && isBranchRef(named) ? named : undefined;
       if (ref) {
         const loose = join(gitDir, ref);
         head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
@@ -830,25 +846,29 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
         throw new Error(
           ref && !head
-            ? `The job's HEAD names ${ref}, which is in neither refs/heads nor packed-refs; its commits were not taken.`
-            : `The job's ${ref ?? 'HEAD'} does not hold a commit ID; its commits were not taken.`,
+            ? `The job's HEAD names ${shownRef(ref)}, which is in neither refs/heads nor packed-refs; its commits were not taken.`
+            : named !== undefined && !ref
+              ? `The job's HEAD names ${shownRef(named)}, which is not a branch name NERV can read; its commits were not taken.`
+              : `The job's ${ref ? shownRef(ref) : 'HEAD'} does not hold a commit ID; its commits were not taken.`,
         );
       const objects = join(gitDir, 'objects');
       const packs = lstatSync(packDir, { throwIfNoEntry: false });
       if (packs && !packs.isDirectory())
         throw new Error(`${packDir} is not a folder; NERV takes nothing from the job's Git folder.`);
       // Not mtime: git updates an existing pack's time whenever a job writes an object the pack already holds.
-      const newPacks = (packs ? readdirSync(packDir) : []).filter((name) => {
+      const newPack = (packs ? readdirSync(packDir) : []).find((name) => {
+        // Git's own names only: what an interrupted repack left (tmp_pack_*) or an index of packs holds no commit.
+        if (!/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) return false;
         const was = startPacks.get(name);
         const now = lstatSync(join(packDir, name));
         return !was || !now.isFile() || now.ino !== was.ino || now.size !== was.size;
       });
-      if (newPacks.length) {
-        const shown = newPacks.find((n) => n.endsWith('.pack')) ?? newPacks[0]!;
+      // B-493-T12: a job with no commit loses nothing, and a loose commit is taken; `takeJobCommits` then checks that every
+      // object it needs came with it, so one that needs the pack is refused there.
+      if (newPack && head !== start && !existsSync(join(objects, head.slice(0, 2), head.slice(2))))
         throw new Error(
-          `The job's commits were not taken because they are in a pack (${join(packDir, shown)}); the files stay in the worktree.`,
+          `The job's commits were not taken because they are in a pack (${join(packDir, newPack)}); the files stay in the worktree.`,
         );
-      }
       const toCopy: { dir: string; from: string; to: string }[] = [];
       let plannedBytes = 0;
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
@@ -1056,8 +1076,17 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     throw new Error(
       `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
     );
-  const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
-  await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  let head: string;
+  try {
+    head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
+    await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  } catch (e) {
+    const { stderr, message } = e as Error & { stderr?: string };
+    throw new Error(
+      `The job's commits were not taken: Git cannot read all they need (${(stderr || message).trim().split('\n')[0]}). An object can be missing when the job left it only in a pack.`,
+      { cause: e },
+    );
+  }
   const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);

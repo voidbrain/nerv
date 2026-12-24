@@ -437,7 +437,6 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
         (e: Error) => {
           assert.match(e.message, said);
           assert.match(e.message, /commits were not taken/);
-          // eslint-disable-next-line no-control-regex
           assert.doesNotMatch(e.message, /[\u0000-\u001f\u007f\u202e]/);
           return true;
         },
