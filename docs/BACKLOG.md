@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1304.75 h agent + 30.75 h owner across 900 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1305.25 h agent + 30.75 h owner across 901 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3704,7 +3704,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 21.5 h | `bricks:F-058-T02`, `bricks:B-112-T01`, `bricks:B-112-T02`, `bricks:B-112-T03`, `bricks:B-112-T04` | [F-174-T32](#f-174-t32), [F-174-T39](#f-174-t39) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 22 h | `bricks:F-058-T02`, `bricks:B-112-T01`, `bricks:B-112-T02`, `bricks:B-112-T03`, `bricks:B-112-T04` | [F-174-T32](#f-174-t32), [F-174-T39](#f-174-t39) | 🤖 | — | — |
 
 💻 **→** Next: F-216-T06 — A finished job keeps its actions after a restart or an update (Implemented; verification pending).
 
@@ -3727,6 +3727,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-216-t10"></a>F-216-T10 — One coding job on a page of its own, /coding/jobs/&lt;id&gt;, its result on top | — | 0 h | 0 h | Implemented; verification pending | [F-216-T04](#f-216-t04), [F-216-T08](#f-216-t08) | [F-216-T11](#f-216-t11), [F-216-T15](#f-216-t15) | coding-agents | [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded |
 | 🟢 Small | <a id="f-216-t11"></a>F-216-T11 — From the job list and page: start a job, ask for changes, try again, stop | — | 0 h | 0 h | Implemented; verification pending | [F-216-T09](#f-216-t09), [F-216-T10](#f-216-t10) | [F-216-T20](#f-216-t20) | coding-agents | [PR #2549](https://github.com/voidbrain/nerv/pull/2549) implemented |
 | 🟡 Medium | <a id="f-216-t13"></a>F-216-T13 — Explain a coding job's change, one file or all of it, in plain words on a press | — | 0 h | 3 h | Implemented; verification pending | [F-216-T04](#f-216-t04) | [F-216-T18](#f-216-t18) | coding-agents | [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded; [PR #2654](https://github.com/voidbrain/nerv/pull/2654) tests |
+| 🟢 Small | <a id="f-216-t21"></a>F-216-T21 — The New job browser test waits for the press it counts | — | 0 h | 0.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #2669](https://github.com/voidbrain/nerv/pull/2669) the test waits for the press it counts |
 | 🟡 Medium | <a id="f-216-t05"></a>F-216-T05 — The River's running step opens its job; the Dashboard card becomes a summary | — | 0 h | 2 h | Planned | [F-216-T03](#f-216-t03), `bricks:F-058-T02` | — | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
 | 🟢 Small | <a id="f-216-t14"></a>F-216-T14 — Move monaco-editor to a release without the two dompurify notices | — | 0 h | 0.5 h | Planned | [F-216-T04](#f-216-t04) | — | coding-agents | — |
 | 🟡 Medium | <a id="f-216-t15"></a>F-216-T15 — A failure's place is a link to that line of the job's code | — | 0 h | 4 h | Planned | [F-216-T04](#f-216-t04), [F-216-T10](#f-216-t10) | — | coding-agents | — |
@@ -3734,7 +3735,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-216-t18"></a>F-216-T18 — Explain a change with a cloud model, when the owner allows it for code | — | 0 h | 3 h | Planned | [F-216-T13](#f-216-t13) | — | coding-agents | — |
 | 🟢 Small | <a id="f-216-t19"></a>F-216-T19 — Changes tab on a phone: a file's name on its own line, its note and numbers below | — | 0 h | 0.5 h | Planned | [F-216-T04](#f-216-t04) | — | coding-agents | — |
 | 🟢 Small | <a id="f-216-t20"></a>F-216-T20 — A refused action is still said when the job's panel is opened again | — | 0 h | 1 h | Planned | [F-216-T11](#f-216-t11) | — | coding-agents | [PR #2587](https://github.com/voidbrain/nerv/pull/2587) records this step only |
-| 🟣 Very large | **Total** | — | 0 h (0 of 20 steps recorded) | 21.5 h | 4 of 20 completed | | | | |
+| 🟣 Very large | **Total** | — | 0 h (0 of 21 steps recorded) | 22 h | 4 of 21 completed | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -3754,7 +3755,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-216-T01: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2261](https://github.com/voidbrain/nerv/pull/2261) opened by NERV; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: kept · F-216-T02: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2471](https://github.com/voidbrain/nerv/pull/2471) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-216-T03: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11; [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T04: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T05: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T06: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T08: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T09: [PR #2549](https://github.com/voidbrain/nerv/pull/2549) implemented · F-216-T10: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T11: [PR #2549](https://github.com/voidbrain/nerv/pull/2549) implemented · F-216-T13: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded; [PR #2654](https://github.com/voidbrain/nerv/pull/2654) tests · F-216-T16: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 · F-216-T20: [PR #2587](https://github.com/voidbrain/nerv/pull/2587) records this step only. — |
+| PR / evidence | Steps: F-216-T01: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2261](https://github.com/voidbrain/nerv/pull/2261) opened by NERV; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: kept · F-216-T02: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2471](https://github.com/voidbrain/nerv/pull/2471) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-216-T03: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11; [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T04: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T05: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T06: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T08: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T09: [PR #2549](https://github.com/voidbrain/nerv/pull/2549) implemented · F-216-T10: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded · F-216-T11: [PR #2549](https://github.com/voidbrain/nerv/pull/2549) implemented · F-216-T13: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded; [PR #2654](https://github.com/voidbrain/nerv/pull/2654) tests · F-216-T16: [PR #2514](https://github.com/voidbrain/nerv/pull/2514) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 · F-216-T20: [PR #2587](https://github.com/voidbrain/nerv/pull/2587) records this step only · F-216-T21: [PR #2669](https://github.com/voidbrain/nerv/pull/2669) the test waits for the press it counts. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
