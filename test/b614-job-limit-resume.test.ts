@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
 import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
+import type { CodingJobDeps } from '../src/coding-job-runner.ts';
 import { clearDrain, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
 import {
   computeHeadlessResumeFingerprint,
@@ -34,7 +35,9 @@ const git = (dir: string, ...args: string[]) =>
 
 /**
  * The stand-in: it writes down how it was started; its first run commits one file, leaves another uncommitted and stops
- * at the limit; a run with --resume commits what is left and finishes. `again`: the resumed run is limited too.
+ * at the limit; a run with --resume commits what is left and finishes. Files beside it change that: `again`, the resumed
+ * run is limited too; `package`, it asks for a package; `nocost`, the run of that number reports no cost; `third`, the
+ * run after a package is limited. A third run otherwise finishes.
  */
 const STAND_IN = `#!${process.execPath}
 const { appendFileSync, readFileSync, writeFileSync, existsSync } = require('node:fs');
@@ -45,19 +48,28 @@ appendFileSync(root + '/calls.jsonl', JSON.stringify({ args, cwd: process.cwd(),
 const git = (...a) => execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], { stdio: 'pipe' });
 const say = (o) => console.log(JSON.stringify({ type: 'result', session_id: '${SESSION}', usage: { input_tokens: 1, output_tokens: 1 }, ...o }));
 const resumed = args.includes('--resume');
+const nth = readFileSync(root + '/calls.jsonl', 'utf8').trim().split('\\n').length;
+const cost = (usd) => existsSync(root + '/nocost') && Number(readFileSync(root + '/nocost', 'utf8')) === nth ? {} : { total_cost_usd: usd };
+const limit = (session) => {
+  say({ session_id: session, is_error: true, result: 'Claude AI usage limit reached|' + readFileSync(root + '/reset', 'utf8'), ...cost(1.25) });
+  process.exit(1);
+};
+if (nth > 2) {
+  if (existsSync(root + '/third')) limit('sess-third');
+  say({ is_error: false, result: 'finished', ...cost(0.25) });
+  process.exit(0);
+}
 if (!resumed) {
   writeFileSync('done.txt', 'done\\n');
   git('add', 'done.txt');
   git('commit', '-qm', 'first half');
   writeFileSync('half.txt', 'half\\n');
 }
-if (!resumed || existsSync(root + '/again')) {
-  say({ is_error: true, result: 'Claude AI usage limit reached|' + readFileSync(root + '/reset', 'utf8'), total_cost_usd: 1.25 });
-  process.exit(1);
-}
+if (!resumed || existsSync(root + '/again')) limit('${SESSION}');
 git('add', '.');
 git('commit', '-qm', 'second half');
-say({ is_error: false, result: 'finished', total_cost_usd: 0.5 });
+const wants = '\\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"dates"}';
+say({ is_error: false, result: 'finished' + (existsSync(root + '/package') ? wants : ''), ...cost(0.5) });
 `;
 
 function setup() {
@@ -126,7 +138,19 @@ function setup() {
     assert.equal(res.limit?.sessionId, SESSION);
     return { jobId, worktree: res.worktreePath, branch: res.branch };
   };
-  return { root, home, repo, resetAt, open, close, calls, bare, execFn, notes, tick, limited };
+  /** The resumed run asks for a package, which the owner allows; the install is a stand-in too. */
+  const wantsPackage = (store: Store, allowed = true) => {
+    writeFileSync(join(root, 'package'), '');
+    if (allowed)
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ ...config, codingPackages: ['tiny-date@1.2.3'] }));
+    let installs = 0;
+    (store.codingJobs as unknown as { deps: CodingJobDeps }).deps.installPackage = async () => {
+      installs += 1;
+      return { ok: true, commit: git(repo, 'rev-parse', 'main') };
+    };
+    return () => installs;
+  };
+  return { root, home, repo, resetAt, open, close, calls, bare, execFn, notes, tick, limited, wantsPackage };
 }
 
 /** The coding-job lines in the inbox, newest first. */
@@ -319,6 +343,117 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     assert.equal(s.calls().filter((c) => c.args.includes('--resume')).length, 0);
   });
 
+  it('is not promised, nor run, when what it has cost is not known', async () => {
+    const s = setup();
+    const store = s.open();
+    writeFileSync(join(s.root, 'nocost'), '1');
+    await s.limited(store);
+    assert.match(
+      inbox(store)[0]!,
+      /^Needs attention: .*does not go on by itself: what it has cost so far is not known/,
+    );
+    await s.tick(store, s.resetAt + 1000);
+    assert.equal(s.calls().length, 1);
+    assert.deepEqual(s.notes, []);
+  });
+
+  describe('when the resumed run asks for a package', () => {
+    const value = (args: string[], name: string) => args[args.indexOf(name) + 1]!;
+
+    it('starts again told the whole task, with what both runs left of the spending limit', async () => {
+      const s = setup();
+      const store = s.open();
+      const installs = s.wantsPackage(store);
+      const job = await s.limited(store);
+      await s.tick(store, s.resetAt + 1000);
+      await laterRuns(store, job.jobId);
+      await laterRuns(store, job.jobId);
+      assert.equal(installs(), 1);
+      const [, , third, ...more] = s.calls();
+      assert.deepEqual(more, []);
+      assert.match(value(third!.args, '-p'), /^invented task\n[^]*NERV installed tiny-date@1\.2\.3/);
+      assert.doesNotMatch(value(third!.args, '-p'), /Continue the interrupted task/);
+      assert.equal(value(third!.args, '--max-budget-usd'), '1.25', '1.25 and 0.5 of 3 are used');
+    });
+
+    it('also after the owner approved the package', async () => {
+      const s = setup();
+      const store = s.open();
+      s.wantsPackage(store, false);
+      const job = await s.limited(store);
+      await s.tick(store, s.resetAt + 1000);
+      const [runId] = await laterRuns(store, job.jobId);
+      assert.equal(s.calls().length, 2);
+      await store.codingJobs!.approvePackage(
+        { runId: runId!, name: 'tiny-date', version: '1.2.3' },
+        store.ledger.openSortie('owner', 'x', 'trusted'),
+      );
+      await laterRuns(store, job.jobId);
+      assert.match(value(s.calls()[2]!.args, '-p'), /^invented task\n/);
+      assert.equal(value(s.calls()[2]!.args, '--max-budget-usd'), '1.25');
+    });
+
+    it('does not start again, and installs nothing, when its cost is not known or nothing is left', async () => {
+      for (const [what, why] of [
+        ['nocost', /what it has cost so far is not known/],
+        ['spent', /its spending limit is used up/],
+      ] as const) {
+        const s = setup();
+        const store = s.open();
+        const installs = s.wantsPackage(store);
+        const job = await s.limited(store);
+        if (what === 'nocost') writeFileSync(join(s.root, 'nocost'), '2');
+        else {
+          const config = JSON.parse(readFileSync(join(s.home, 'config.json'), 'utf8')) as object;
+          writeFileSync(
+            join(s.home, 'config.json'),
+            JSON.stringify({ ...config, apiCredit: { jobUsd: 1.5, dayUsd: 5 } }),
+          );
+        }
+        await s.tick(store, s.resetAt + 1000);
+        await laterRuns(store, job.jobId);
+        await laterRuns(store, job.jobId);
+        assert.deepEqual([what, s.calls().length, installs()], [what, 2, 0]);
+        assert.match(inbox(store)[0]!, why);
+      }
+    });
+
+    it('and that run is limited: it is the owner’s, not a new promise', async () => {
+      const s = setup();
+      const store = s.open();
+      s.wantsPackage(store);
+      writeFileSync(join(s.root, 'third'), '');
+      const job = await s.limited(store);
+      await s.tick(store, s.resetAt + 1000);
+      await laterRuns(store, job.jobId);
+      await laterRuns(store, job.jobId);
+      assert.match(inbox(store)[0]!, /^Needs attention: .*limit again/);
+      await s.tick(store, s.resetAt + 61_000);
+      assert.equal(s.calls().length, 3);
+    });
+  });
+
+  it('is stopped by the owner while it waits: it says so, and never goes on', async () => {
+    const s = setup();
+    const store = s.open();
+    const jobs = store.codingJobs!;
+    const job = await s.limited(store);
+    assert.equal(jobs.list()[0]!.goesOn, new Date(s.resetAt).toISOString(), 'its page can offer Stop');
+    assert.equal(store.codingRuns({ run: job.jobId }).runs[0]!.goesOn, new Date(s.resetAt).toISOString());
+    assert.throws(
+      () => jobs.stop(job.jobId, `${job.jobId}-c0000`),
+      /is not running/,
+      'a run that is not the one waiting',
+    );
+    assert.deepEqual(jobs.stop(job.jobId, job.jobId), { jobId: job.jobId, stopping: [], goesOn: false });
+    assert.equal(jobs.list()[0]!.goesOn, undefined);
+    assert.throws(() => jobs.stop(job.jobId), /is not running/);
+    await s.tick(store, s.resetAt + 1000);
+    await s.tick(store, s.resetAt + 48 * 3_600_000);
+    assert.equal(s.calls().length, 1);
+    assert.deepEqual(s.notes, [], 'he stopped it himself');
+  });
+
   it('is promised only where it can be kept: a job with steps and a codex job say at once what follows', async () => {
     const s = setup();
     const store = s.open();
@@ -373,6 +508,17 @@ describe('B-614 the plain claude --resume never runs for a coding job', { skip: 
     });
     const intent = store.sessionLimits.list()[0]!.intent;
     assert.equal((await adapter.executeResume(intent)).kind, 'failed');
+    // `nerv resume-intent tick --claude-code` names no folder: the program would start in the current one.
+    const here = process.cwd();
+    const bare = new ClaudeCodeResumeAdapter({
+      runner: async () => (asked++, { exitCode: 0, stdout: '{"is_error":false,"result":"ok"}', stderr: '' }),
+    });
+    process.chdir(worktree);
+    try {
+      assert.equal((await bare.executeResume(intent)).kind, 'failed');
+    } finally {
+      process.chdir(here);
+    }
     assert.equal(asked, 0);
   });
 

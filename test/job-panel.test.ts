@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { CodingJobSummary } from '../src/coding-job-output.ts';
 import type { JobAction } from '../src/job-events.ts';
-import { jobInFocus, jobLines, jobRows, mergeActions, openedJobs, timelineWords } from '../src/job-panel.ts';
+import { canStop, jobInFocus, jobLines, jobRows, mergeActions, openedJobs, timelineWords } from '../src/job-panel.ts';
 import { Store } from '../src/store.ts';
 
 const rome = { timeZone: 'Europe/Rome' };
@@ -219,5 +219,31 @@ test('the timeline’s Italian words say what Bricks counts: updates with what m
   assert.equal(
     words.summary(9, { failed: 2, waiting: 1, running: 1 }),
     '9 azioni, 2 non riuscite, 1 in attesa di te, 1 in corso',
+  );
+});
+
+test('B-614: a job that waits for its usage limit says when it goes on, and can be stopped', () => {
+  const now = Date.parse('2026-12-22T09:30:00.000Z');
+  const job: CodingJobSummary = {
+    jobId: 'job-1',
+    worktreeJob: 'job-1',
+    repoId: 'sample',
+    agent: 'claude',
+    model: null,
+    stepId: null,
+    started: '2026-12-22T09:12:00.000Z',
+    ended: '2026-12-22T09:21:00.000Z',
+    state: 'failed',
+  };
+  const waits = { ...job, goesOn: '2026-12-22T11:00:00.000Z' };
+  assert.match(jobLines(waits, now, 'en', rome).who, / · goes on after 12:00$/);
+  assert.match(jobLines(waits, now, 'it', rome).who, / · riprende dopo le 12:00$/);
+  assert.match(
+    jobLines({ ...waits, goesOn: '2026-12-23T11:00:00.000Z' }, now, 'it', rome).who,
+    / · riprende dopo il 23 \S+ alle 12:00$/,
+  );
+  assert.deepEqual(
+    [job, waits, { ...job, state: 'running' as const }, { ...waits, external: true as const }].map(canStop),
+    [false, true, true, false],
   );
 });

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { batchBrief } from '../src/batch-brief.ts';
+import { batchBrief, jobBrief } from '../src/batch-brief.ts';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { afterRunFailure } from '../src/queue-health.ts';
@@ -37,15 +37,15 @@ function setup() {
     join(home, 'config.json'),
     JSON.stringify({ port: 4317, codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }] }),
   );
-  const ran: { agent: string; resume: string | undefined; worktree: string }[] = [];
+  const ran: { agent: string; resume: string | undefined; worktree: string; prompt: string }[] = [];
   let resetAt = Date.now() - 1000;
   const open = () => {
     const store = new Store(join(home, 'nerv.db'), undefined, { home });
     stores.push(store);
     store.codingAgentRunner =
       (agent, _model, options): CodingJobAgentRunner =>
-      async (worktree) => {
-        ran.push({ agent, resume: options?.resume, worktree });
+      async (worktree, prompt) => {
+        ran.push({ agent, resume: options?.resume, worktree, prompt });
         const out = { testSummary: 'invented', tokens: 1, costUsd: 0.5 };
         return options?.resume || agent !== 'claude'
           ? { ...out, testPassed: true }
@@ -57,7 +57,7 @@ function setup() {
   store.forecastSettings().save({ queues: 1 });
   store.queues().freeze(1, [A1, A2]);
   /** The owner approves a card for the batch with every step on `runner`; returns how its steps start. */
-  const approve = (on: Store, runner: 'claude' | 'codex' = 'claude') => {
+  const approve = (on: Store, runner: 'claude' | 'codex' = 'claude', told: { note?: string; brief?: string } = {}) => {
     const q = on.queues();
     const b = q.current(1)!;
     const card: StartBatchCard = {
@@ -65,8 +65,14 @@ function setup() {
       batch: b.batch,
       frozen: b.frozen,
       template: QUEUE_PROMPT,
-      brief: batchBrief(b),
-      steps: [A1, A2].map((step) => ({ step, repo: 'alpha', runner, model: 'default' })),
+      brief: told.brief ?? batchBrief(b),
+      steps: [A1, A2].map((step) => ({
+        step,
+        repo: 'alpha',
+        runner,
+        model: 'default',
+        ...(told.note ? { note: told.note } : {}),
+      })),
     };
     const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
     const sortie = on.ledger.openSortie('owner', 'Q-01, batch 1', 'trusted');
@@ -166,6 +172,84 @@ describe('B-614 a queue’s job goes on after its usage limit', { skip: process.
       ],
     );
     assert.equal(next.sessionLimits.list()[0]!.intent.status, 'cancelled');
+  });
+
+  it('not when the card now tells its agent something else: a new job is told it, and the old one never goes on', async () => {
+    for (const what of ['note', 'brief'] as const) {
+      const s = setup();
+      const jobId = await s.limited(s.approve(s.store));
+      const next = s.open();
+      next.recoverQueues();
+      const batch = next.queues().current(1)!;
+      assert.notEqual(jobBrief(batch), batchBrief(batch));
+      const told = what === 'note' ? { note: 'Invented: leave a.txt alone.' } : { brief: jobBrief(batch) };
+      const out = s.approve(next, 'claude', told)(A1, false) as { jobId: string };
+      assert.notEqual(out.jobId, jobId, what);
+      await s.settle(next);
+      assert.deepEqual([s.ran.length, s.ran[1]!.resume], [2, undefined]);
+      assert.ok(s.ran[1]!.prompt.includes(Object.values(told)[0]!), 'the new session is told it');
+      assert.equal(next.sessionLimits.list()[0]!.intent.status, 'cancelled');
+    }
+  });
+
+  it('is the owner’s once he asks for changes on it, or stops it: the queue tries no old session', async () => {
+    for (const how of ['changes', 'stop'] as const) {
+      const s = setup();
+      const jobId = await s.limited(s.approve(s.store));
+      const jobs = s.store.codingJobs!;
+      if (how === 'changes') {
+        const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
+        const { runId } = jobs.followUp({ jobId, prompt: 'invented change' }, sortie);
+        await jobs.settled(runId);
+      } else jobs.stop(jobId, jobId);
+      assert.deepEqual(s.rows(), [[jobId, 'failed', 'cancelled']], how);
+      const b = s.store.queues().current(1)!;
+      assert.equal(
+        s.store.queues().grants.limitedJob(1, b.batch, { step: A1, runner: 'claude', model: 'default' }),
+        undefined,
+      );
+      assert.equal(s.store.sessionLimits.list()[0]!.intent.status, 'cancelled');
+    }
+  });
+
+  it('when NERV died just after its queue took it back: it waits again, and nothing false is said a day later', async () => {
+    const s = setup();
+    const start = s.approve(s.store);
+    const jobId = await s.limited(start);
+    // NERV ends between the queue's row and the start of the run.
+    s.store.codingJobs!.resumeLimited = () => {
+      throw Object.assign(new Error('invented end of the process'));
+    };
+    const { grants } = s.store.queues();
+    grants.reopenLimited(jobId, grants.get(1, 1)!.round, null);
+    assert.deepEqual(s.rows(), [[jobId, 'running', null]]);
+    const next = s.open();
+    next.recoverQueues();
+    assert.deepEqual(s.rows(next), [[jobId, 'failed', 'session-resume']]);
+    assert.deepEqual(s.approve(next)(A1), { state: 'running', jobId });
+    await s.settle(next);
+    assert.deepEqual(s.rows(next), [[jobId, 'ended', null]]);
+    assert.equal(s.ran[1]!.resume, 'sess-q1x');
+    await runSessionLimitTick(next.sessionLimits, next.resumeIntents, {
+      owner: 'test',
+      now: Date.now() + 48 * 3_600_000,
+      jobs: next.codingJobs!,
+      notify: (m) => assert.fail(m),
+    });
+  });
+
+  it('a step that starts in a new job drops every earlier session of it, whatever its row says', async () => {
+    const s = setup();
+    const jobId = await s.limited(s.approve(s.store));
+    // As a NERV without this fix left it.
+    s.store.db.prepare("UPDATE queue_jobs SET state = 'interrupted', cause = NULL WHERE job_id = ?").run(jobId);
+    const next = s.open();
+    next.recoverQueues();
+    const out = s.approve(next)(A1, false) as { jobId: string };
+    assert.notEqual(out.jobId, jobId);
+    await s.settle(next);
+    const old = next.sessionLimits.list().find((r) => r.job?.jobId === jobId)!;
+    assert.equal(old.intent.status, 'cancelled');
   });
 
   it('waits its turn when another job took the repository in the same moment', async () => {
