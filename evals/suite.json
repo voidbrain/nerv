@@ -291,6 +291,7 @@
         "test/steps-retry.browser.mjs",
         "test/workshop-stale.browser.mjs",
         "test/workshop-stale-summary.browser.mjs",
+        "test/workshop-refresh-press.browser.mjs",
         "test/workshop-loading.browser.mjs",
         "test/settings-panel.browser.mjs",
         "test/push-panel.browser.mjs",
@@ -314,7 +315,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 36
+      "minimumTests": 38
     },
     {
       "id": "browser-workshop-f",

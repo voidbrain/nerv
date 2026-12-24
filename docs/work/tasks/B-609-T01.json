@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-609-T01",
+  "parent": "B-609",
+  "title": "A press on Refresh during a read makes one more refresh after it",
+  "goal": "A press on Refresh during a read makes one more refresh after it",
+  "status": "implemented",
+  "acceptance": [
+    "test/workshop-refresh-press.browser.mjs: with one answer held open, a press during the first load and one during a refresh each make one more refresh after it, two presses make one, the button shows that the press was taken, and the line goes."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/workshop-status.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts",
+    "docs/STYLE-GUIDE.md",
+    "test/workshop-refresh-press.browser.mjs",
+    "evals/suite.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

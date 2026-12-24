@@ -206,7 +206,8 @@ function readSideHidden(): boolean {
             {{ age() === null ? t().liNoSnapshot : t().liAge + ': ' + age() + ' ' + t().liMinutes }} ·
             <a [href]="r.screen" target="_blank" rel="noopener">{{ t().liScreen }}</a> ·
           }
-          <button type="button" (click)="refresh()" [disabled]="reading() || graphReading()">{{ t().refresh }}</button>
+          <button type="button" (click)="refresh()">{{ t().refresh }}</button>
+          <span role="status">{{ again() ? t().wsRefreshAgain : '' }}</span>
         </span>
       }
 
@@ -1402,14 +1403,19 @@ export class LiveIndexCard implements OnInit {
     effect(() => {
       const age = this.age();
       const screen = this.ready()?.screen ?? null;
-      const busy = this.reading() || this.graphReading() || this.refreshing();
+      const busy = this.busy();
+      const again = this.again();
       const shown = !!this.graphView();
       if (!this.page()) return;
       this.status.age.set(age);
       this.status.screen.set(screen);
-      this.status.busy.set(busy);
       // F-196-T03: the spinner beside the snapshot time is for a refresh; the first load has its skeleton.
       this.status.refreshing.set(busy && shown);
+      this.status.again.set(again);
+    });
+    effect(() => {
+      if (!this.again() || this.busy() || this.orderReading()) return;
+      untracked(() => void this.refresh());
     });
     void this.read();
     const timer = setInterval(() => void this.refresh(false), READ_EVERY_MS);
@@ -1571,16 +1577,24 @@ export class LiveIndexCard implements OnInit {
 
   /** F-196-T03: a refresh running, for the header's spinner. */
   private readonly refreshing = signal(false);
+  private readonly busy = computed(() => this.reading() || this.graphReading() || this.refreshing());
+  /** B-609: Refresh was pressed while a read ran, whose answer may be older than the press: one more refresh follows. */
+  protected readonly again = signal(false);
 
   /**
    * Refresh reads every tab's data (F-196-T03); the periodic read (force false) never discards unsaved moves or a
    * waiting card, so the order is read on its tab, or when it shows the last good copy (F-196-T02).
    */
   protected async refresh(force = true): Promise<void> {
-    await this.read();
-    if (!this.page()) return;
+    if (this.busy() || this.orderReading()) {
+      if (force) this.again.set(true);
+      return;
+    }
+    this.again.set(false);
     this.refreshing.set(true);
     try {
+      await this.read();
+      if (!this.page()) return;
       await Promise.all([
         this.readGraph(),
         this.readAreas(),
