@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-614-T02",
+  "parent": "B-614",
+  "title": "After a restart of NERV a job's older Stop card still ends its wait for the usage limit",
+  "goal": "The owner's Stop is for the job, also when NERV was restarted while the card waited",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first (test/b614-job-limit-resume.test.ts): a first run asks for a package, the run after it is limited, NERV is restarted, and the first run's Stop card is approved while the job waits, or after it went on. Without the change: \"is not running\", and the job goes on.",
+    "The runs a waiting run goes on from are kept with its wait, in session_limit_targets (`goes_on_from`, additive); a database from before gets the column and reads as none.",
+    "A run the owner asked for since is still never stopped by an older card (the test of B-614-T01)."
+  ],
+  "dependsOn": [
+    "B-614-T01"
+  ],
+  "resources": [
+    "src/coding-job-runner.ts",
+    "src/session-limit-resume.ts",
+    "test/b614-job-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2662,
+      "train": 2666,
+      "commit": "7d4d45288077051adadd79a2ba55d5dc9727cb11"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Built 2026-12-24 in one go with the other gap the review of #2650 left. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2662,
+      "note": "recorded"
+    }
+  ]
+}

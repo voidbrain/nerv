@@ -44,6 +44,23 @@ describe('F-238-T08 the River’s return lines', () => {
     for (const over of [{ done: true }, { skipped: true }, { id: 'alpha:F-001-T01' }])
       assert.deepEqual(riverReturns([train([17])], [], [batch('q2-b1', [{ pr: 17, ...over }])], []), []);
   });
+  it('worked on where no drawn batch has it: outside the queues; not said while the queues or jobs are unread', () => {
+    const step = (busy: boolean) => [{ id: 'beta:F-003-T01', prs: [17], busy }];
+    const outside = { ...FIX, to: null, outside: true };
+    const sent = [{ ...own(17), sentBack: { reason: 'The menu closes too soon.' } }];
+    const back = { kind: 'sent-back', repo: 'beta', pr: 17, to: null, outside: true, reason: sent[0]!.sentBack.reason };
+    // a live claim on the PR's step
+    assert.deepEqual(riverReturns([train([17])], [], [], [], step(true)), [outside]);
+    assert.deepEqual(riverReturns([], sent, [], [], step(true)), [back]);
+    // an outside agent that names the PR, whose steps are not known
+    const agent = { repoId: 'beta', state: 'running', stepId: 'F-009-T09', pr: 17 };
+    assert.deepEqual(riverReturns([], sent, [], [agent], []), [back]);
+    assert.deepEqual(riverReturns([], sent, [], [agent]), []);
+    // nobody: said of a PR sent back, not of a failed train
+    assert.deepEqual(riverReturns([train([17])], [], [], [], step(false)), []);
+    // a batch that has it comes first
+    assert.deepEqual(riverReturns([train([17])], [], fixing, [agent], step(true)), [FIX]);
+  });
   it('a landed, running or not yet opened train goes nowhere', () => {
     for (const over of [{ landed: true }, { checks: 'running' as const }, { number: null }])
       assert.deepEqual(riverReturns([train([17], over)], [], fixing, []), []);

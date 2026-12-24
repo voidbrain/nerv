@@ -68,6 +68,8 @@ export interface AgentCommandInput {
   agySettings?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
+  /** B-614: the session a claude job goes on with after its usage limit. */
+  resume?: string;
 }
 
 export interface QueueMcpServer {
@@ -123,6 +125,7 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = {
 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
+  if (input.resume && kind !== 'claude') throw new Error(`setup: NERV resumes no ${kind} session.`);
   if (kind === 'claude') {
     // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
     // settings, and the job rules (who commits, which commands run) with the system prompt.
@@ -139,15 +142,18 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--append-system-prompt',
       jobSystemRules(input.worktree),
     );
-    // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
+    // F-185-T20: only the queue's server, and only its tools allowed.
     if (input.queueMcp)
-      args.push(
-        '--mcp-config',
-        JSON.stringify({ mcpServers: { [QUEUE_MCP]: { type: 'stdio', ...input.queueMcp } } }),
-        '--strict-mcp-config',
-        '--allowedTools',
-        `mcp__${QUEUE_MCP}__*`,
-      );
+      args.push('--mcp-config', JSON.stringify({ mcpServers: { [QUEUE_MCP]: { type: 'stdio', ...input.queueMcp } } }));
+    // B-614: strict in every job: none of the owner's own MCP servers, nor one of a .mcp.json the job wrote, which `-p`
+    // starts without asking and outside the sandbox (https://code.claude.com/docs/en/mcp#project-scope).
+    args.push('--strict-mcp-config');
+    if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
+    // B-614: a session that entered another worktree works there, and returns to it when it is resumed
+    // (https://code.claude.com/docs/en/worktrees#resume-without---worktree); its commits would miss the job's branch.
+    args.push('--disallowedTools', 'EnterWorktree');
+    // B-614: the job's own session after its usage limit, with everything above as in its first run.
+    if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));
     if (input.model) args.push('--model', input.model);
     return { file, args };
@@ -243,7 +249,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
             ],
           }
         : {}),
-      costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
+      costUsd: typeof j.total_cost_usd === 'number' && j.total_cost_usd >= 0 ? j.total_cost_usd : null,
       ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
@@ -339,6 +345,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-614: the session this run goes on with (claude only). */
+  resume?: string;
   /** B-493-T15: how agy is asked whether it is signed in; replaced in tests, whose agy is a script. */
   agySandbox?: AgySandbox;
   /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
@@ -538,6 +546,7 @@ export function createAgentRunner(
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
+        ...(options.resume ? { resume: options.resume } : {}),
       });
       const bin = agy ?? options.bin ?? command.file;
       const child = spawn(...notedStart(note, bin, command.args), {
@@ -584,7 +593,7 @@ export function createAgentRunner(
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
-        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
+        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, () => endedAt).finally(() => {
           child.stdout?.destroy();
           child.stderr?.destroy();
         });
@@ -639,6 +648,7 @@ export function createAgentRunner(
                 testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                ...(r.costUsd === null ? { costUnknown: true as const } : {}),
                 ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               };
@@ -674,6 +684,7 @@ export function createAgentRunner(
             testSummary: kept(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),
             ...(result.usage ? { usage: result.usage } : {}),
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }

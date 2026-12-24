@@ -134,6 +134,17 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
     assert.equal(alive(pid('child.pid')), false);
   });
 
+  it('B-614: at its time limit, a program in a group of its own whose parent has ended is ended too', async () => {
+    const between = `const own = require('node:child_process').spawn('/bin/sleep', ['300'], { detached: true, stdio: 'ignore' });
+      require('node:fs').writeFileSync('child.pid', String(own.pid)); setTimeout(() => process.exit(), 1500);`;
+    const { message, pid } = await told(`'${process.execPath}' -e "${between}" >/dev/null 2>&1\nsleep 300`, {
+      timeoutMs: 4000,
+    });
+    assert.match(message, /cut off at its time limit/);
+    assert.ok(pid('child.pid'));
+    assert.equal(alive(pid('child.pid')), false);
+  });
+
   it(
     'a program that ignores the first signal is ended, and the next session is resumed',
     { timeout: 30_000 },
