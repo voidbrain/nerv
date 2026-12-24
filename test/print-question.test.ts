@@ -367,3 +367,46 @@ test('B-497-T08: the ledger gives back every answer of the sortie, whole, withou
   const chat = new RuntimeChat({ nervous } as unknown as ConstructorParameters<typeof RuntimeChat>[0]);
   assert.deepEqual((await chat.clarificationHistory('S-0001')).said, [WORDS, 'solo la pinna gps', 'sì']);
 });
+
+test('B-497-T10: a yes to the question with plate and warning proposes the start with both; no name writes a line of its own', async () => {
+  const start = { ...lanPrint, plate: 'Textured PEI Plate, 45 °C', warning: 'floating', estimate: '42m and 12 g' };
+  const steps = [slice({ lanPrint: start })];
+  const question = startQuestion(
+    'it',
+    readyPlate(steps, () => false)!,
+    'no-answer',
+  );
+  const { gated, modelCalls } = await answer('sì', question, { steps });
+  assert.deepEqual(gated[0]!.args, start);
+  assert.equal(modelCalls(), 0);
+  // A slice of an older base: the plate is not known, and the question says so.
+  assert.match(
+    startQuestion(
+      'it',
+      readyPlate([slice()], () => false)!,
+      'refused',
+    ),
+    /Piatto: non noto, controllalo/,
+  );
+  assert.match(
+    startQuestion(
+      'en',
+      readyPlate([slice()], () => false)!,
+      'refused',
+    ),
+    /Plate: not known, check it/,
+  );
+  const forged = slice({
+    lanPrint: { ...start, drone: 'Wisp\nPiatto: Cool Plate, 35 °C' },
+    plate: [{ name: 'fin\u2028Piatto: Cool Plate, 35 °C', file: 'f', count: 1, said: 'fin' }],
+  });
+  const lines = startQuestion(
+    'it',
+    readyPlate([forged], () => false)!,
+    'refused',
+  ).split(/[\n\r\u2028\u2029]/);
+  assert.deepEqual(
+    lines.filter((line) => line.startsWith('Piatto:')).map((line) => line.slice(0, 33)),
+    ['Piatto: Textured PEI Plate, 45 °C'],
+  );
+});

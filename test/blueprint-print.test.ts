@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { prepareBlueprintPrint, printRequestRoute, wantedParts, type GrantedRead } from '../src/blueprint-print.ts';
+import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart } from '../src/print-job.ts';
+import { askedStart, readyPlate, startQuestion } from '../src/print-question.ts';
 import { RpcFault } from '../src/rpc.ts';
 
 // F-121-T05: a part file past the tools reply bound reaches NERV as a bound error (or a reply with no readable
@@ -734,4 +736,44 @@ for (const [phrase, words] of [
         ['O4 antennas, back bumper', words[1]],
       ],
     );
+  });
+
+// B-497-T10: NERV's question before the print card names the plate and says the slicer's warning, in the card's words.
+for (const [phrase, language, parts] of [
+  ['stampa la pinna gps e le antenne di Butter', 'it', ['1 × "GPS buzzer fin"', '1 × "O4 antennas, back bumper"']],
+  ['stampa due piedini di Butter', 'it', ['1 × "AOS 5 foot, left (left)"', '1 × "AOS 5 foot, right (right)"']],
+  ['print the fin and the back bumper for Butter', 'en', ['1 × "GPS buzzer fin"', '1 × "O4 antennas, back bumper"']],
+  ['print two feet for Butter', 'en', ['1 × "AOS 5 foot, left (left)"', '1 × "AOS 5 foot, right (right)"']],
+] as const)
+  test(`B-497-T10: "${phrase}": the question names the parts, the plate and the slicer's warning, as the card does`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    for (const slicedOn of [undefined, 'NERV-02']) {
+      const outcome = {
+        outputPath: '/invented/prints-out/plate.gcode.3mf',
+        profileName: 'Generic TPU',
+        estimate: { printTimeText: '42m', filamentGrams: 12 },
+        plate: { type: 'Textured PEI Plate', bed: 45 },
+        lanPrinter: true as const,
+      };
+      const ask = (warnings: ('floating' | 'other')[]) => {
+        const result = finishPrintPart(out.prepared, { ...outcome, warnings }, slicedOn);
+        const plate = readyPlate([{ tool: 'fleet.print', outcome: 'grant', result }], () => false)!;
+        return { plate, text: startQuestion(language, plate, 'refused') };
+      };
+      const { plate, text } = ask(['floating']);
+      for (const part of parts) assert.ok(text.includes(part), `${part} in: ${text}`);
+      assert.match(text, language === 'it' ? /Piatto: Textured PEI Plate, 45 °C/ : /Plate: Textured PEI Plate, 45 °C/);
+      assert.match(
+        text,
+        language === 'it'
+          ? /Avviso dello slicer \(.+\): una zona verrebbe stampata nel vuoto/
+          : /Slicer warning \(.+\): part of it would be printed in the air/,
+      );
+      assert.ok(text.includes(startPrintText(plate.tool, plate.args, language)!), 'word for word as on the card');
+      assert.ok(askedStart(text, plate), 'a yes to it is recognised');
+      const none = ask([]);
+      assert.doesNotMatch(none.text, /Avviso|warning/);
+      assert.equal(askedStart(text, none.plate), false, 'a yes to a plate with a warning is no yes to another');
+    }
   });
