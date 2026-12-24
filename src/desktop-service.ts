@@ -24,7 +24,7 @@ export const MAX_DESKTOP_RECORDING_SECONDS = 60;
 /** A replay never runs longer than this wall-clock time, however slow the per-event checks are. */
 export const DESKTOP_REPLAY_DEADLINE_MS = 90_000;
 const SAMPLE_MS = 20;
-const STATUS_CACHE_MS = 30_000;
+const STATUS_CACHE_MS = 5 * 60_000;
 const WINDOW_MARGIN_PX = 4;
 const MAX_EVENTS = 10_000;
 const MAX_COORDINATE = 20_000;
@@ -222,9 +222,18 @@ function readRecording(home: string, id: string): { recording: DesktopRecordingF
 export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const now = deps.now ?? (() => Date.now());
-  let cached: { at: number; status: DesktopControlStatus } | undefined;
-  const requirePermission = () => {
-    if (!deps.driver.checkAccessibilityPermission()) throw new Error(desktopNotAvailable(deps.executable));
+  let status: DesktopControlStatus = {
+    available: false,
+    detail: 'desktop control: being checked; run doctor again in a moment.',
+  };
+  let checkedAt = -Infinity;
+  const keep = (granted: boolean) => {
+    status = granted
+      ? { available: true, detail: `desktop control available: Accessibility is granted to ${deps.executable}.` }
+      : { available: false, detail: desktopNotAvailable(deps.executable) };
+  };
+  const requirePermission = async () => {
+    if (!(await deps.driver.checkAccessibilityPermission())) throw new Error(desktopNotAvailable(deps.executable));
   };
 
   const bind = (home: string, id: string): { bound: BoundDesktopReplay; recording: DesktopRecordingFile } => {
@@ -244,12 +253,14 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
 
   return {
     status() {
-      // Doctor may be polled; the permission check starts a helper process, so its answer is kept for a while.
-      if (cached && now() - cached.at < STATUS_CACHE_MS) return cached.status;
-      const status = deps.driver.checkAccessibilityPermission()
-        ? { available: true, detail: `desktop control available: Accessibility is granted to ${deps.executable}.` }
-        : { available: false, detail: desktopNotAvailable(deps.executable) };
-      cached = { at: now(), status };
+      // Doctor is polled and the check starts a helper process, which takes seconds on a busy Mac: the answer is the last
+      // known one, and a check that is due runs beside it (B-436-T09).
+      if (now() - checkedAt >= STATUS_CACHE_MS) {
+        checkedAt = now();
+        const granted = deps.driver.checkAccessibilityPermission();
+        if (typeof granted === 'boolean') keep(granted);
+        else granted.then(keep, () => keep(false));
+      }
       return status;
     },
 
@@ -261,7 +272,7 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
       }
       const path = desktopRecordingPath(home, id);
       if (existsSync(path)) throw new Error(`A desktop recording named "${id}" already exists; choose another name.`);
-      requirePermission();
+      await requirePermission();
       await sleep(DESKTOP_START_DELAY_MS);
       const displayBounds = await deps.driver.getDisplayBounds();
       const frontmostApp = await deps.driver.getFrontmostApp();
@@ -311,7 +322,7 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
       if (fields.some((k) => fresh[k] !== bound[k])) {
         throw new Error(`Desktop recording "${bound.id}" changed since the approval card; propose the replay again.`);
       }
-      requirePermission();
+      await requirePermission();
       await sleep(DESKTOP_START_DELAY_MS);
       const session = deps.openInputSession();
       try {

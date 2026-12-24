@@ -78,6 +78,8 @@ if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
+// B-436-T09: the first permission check runs now, beside the rest, so the first doctor has its answer.
+store.desktop.status();
 // F-185-T04: before any job begins, a coding job whose runner (a nervous process before this one) is gone becomes
 // uncertain, and the queue jobs and grants it ran under are interrupted (docs/design/F-185-T04.md, item 10).
 await step('recovering interrupted jobs');

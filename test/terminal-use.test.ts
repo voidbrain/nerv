@@ -91,12 +91,14 @@ test('readings of two accounts of one provider give no number, since none names 
   keep(3, reading('codex', -60, [['primary', 300, 0, 240]]));
   keep(4, reading('codex', -5, [['primary', 300, 12, 295]]));
   assert.equal(use('codex', readAllowances(store))!.used, 12);
-  // But a used window that still runs and the newest one unused: another account.
-  keep(3, reading('codex', -60, [['primary', 300, 95, 100]]));
-  keep(4, reading('codex', -5, [['primary', 300, 0, 295]]));
+  // But a used window that still runs and the newest one unused: another account. A reading is a file of its own, never
+  // written again (B-436-T09).
+  for (const n of [3, 4]) rmSync(join(store, 'allowances', `${String(n).padStart(64, '0')}.json`));
+  keep(5, reading('codex', -60, [['primary', 300, 95, 100]]));
+  keep(6, reading('codex', -5, [['primary', 300, 0, 295]]));
   assert.equal(use('codex', readAllowances(store)), undefined);
   keep(
-    3,
+    7,
     reading('claude', -30, [
       ['five_hour', 300, 80, 220],
       ['seven_day', 10080, 60, 900],
