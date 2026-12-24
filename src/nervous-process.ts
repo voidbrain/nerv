@@ -716,7 +716,12 @@ process.on('message', (value: unknown) => {
       case 'actions.preview':
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
-        return store.ledger.preview(params.sortieId as string, params.tool as string);
+        return {
+          ...store.ledger.preview(params.sortieId as string, params.tool as string),
+          ...(params.args
+            ? { plate: store.slicedPlate(params.tool as string, params.args as Record<string, unknown>) }
+            : {}),
+        };
       case 'coding.press':
         return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
