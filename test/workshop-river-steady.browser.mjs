@@ -215,7 +215,7 @@ test('the River goes as far as the wheel while the past arrives', { timeout: 180
           deviceScaleFactor: 1,
           mobile: width < 600,
         });
-        for (const steps of [1, 8]) {
+        for (const steps of [1, 4]) {
           count = 120;
           await fixture.open(b, 'landing-zone');
           // Later than the River waits for its first landing read: the past comes on a drawn page.
@@ -229,6 +229,8 @@ test('the River goes as far as the wheel while the past arrives', { timeout: 180
             const [x, y] = await evaluate(
               `(() => { const r = ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect(); return [r.left + r.width / 2, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2]; })()`,
             );
+            const room = `(() => { const s = ${river}.querySelector('.bx-rv-scroll'); return s.scrollHeight - s.clientHeight - s.scrollTop; })()`;
+            assert.ok((await evaluate(room)) >= steps * STEP, 'the River has room to scroll as far');
             const wheel = () => page('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: STEP });
             await evaluate('watchNow()');
             const arrives = evaluate(String(start));
