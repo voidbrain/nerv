@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readWindows } from '../src/terminal-layout.ts';
 import { freeCell, placed } from '../src/terminal-windows.ts';
 
 const at = (id: string, x: number, y: number, width: number, height: number) => ({
@@ -30,4 +31,18 @@ test('F-174-T03: places come back to their windows, within the area, and a windo
     ]),
     [at('a', 0, 0, 0.5, 1), { id: 'b', folder: 'relay/fix-1', x: 0, y: 0, width: 1, height: 0.5 }],
   );
+});
+
+test('F-174-T65: a window dropped half a pixel past the edge is kept inside, so the base takes it', () => {
+  const window = {
+    id: '00000000-0000-4000-8000-000000000001',
+    folder: 'home',
+    x: 0,
+    y: 0,
+    width: 0.5,
+    height: 0.5,
+  };
+  const [kept] = placed([window], [{ id: window.id, x: 0.5, y: 0.5, width: 0.502, height: 0.502 }]);
+  assert.deepEqual(kept, { ...window, x: 0.5, y: 0.5 });
+  assert.deepEqual(readWindows([kept]), [kept]);
 });

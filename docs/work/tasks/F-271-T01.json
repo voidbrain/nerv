@@ -4,10 +4,11 @@
   "parent": "F-271",
   "title": "Copy the changed files from v14.15.0 and move the stamp",
   "goal": "Copy the changed files from v14.15.0 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness matches v14.15.0, and a review is written as a new file in docs/agents/maintenance-reviews/.",
-    "2026-12-23, implemented: 14.14.0 -> 14.15.0. 21 copied files byte for byte; no adapted page and no line of AGENTS.md changes. Coordinator's running service reads both review places (coordinator:F-065, live since 2026-12-23). No script, workflow or guide here calls work:tasks without an ID."
+    "2026-12-23, implemented: 14.14.0 -> 14.15.0. 21 copied files byte for byte; no adapted page and no line of AGENTS.md changes. Coordinator's running service reads both review places (coordinator:F-065, live since 2026-12-23). No script, workflow or guide here calls work:tasks without an ID.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2548 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,6 +31,13 @@
       "pr": 2548,
       "train": 2567,
       "commit": "8ba96b55144e8653704edda225e948874b056162"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2585,
+      "train": 2612,
+      "commit": "703b657345f05d7002d61359d914049332244b2c"
     }
   ],
   "validation": [
@@ -50,6 +58,10 @@
     {
       "pr": 2548,
       "note": "recorded"
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [

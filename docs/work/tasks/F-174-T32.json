@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Compare two versions of a project: the server reads what differs, read-only",
   "goal": "NERV can say what differs between two branches, commits or folders of a project",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 about 23:15 in chat, on the picture of the complete Coding page: \"nice. can also maximize minimize? open new file explorer windows? browser in nerv too (useful)? open in terminal on a tree folder? a thing i always thinked would have been useful is to compare code of 2 different branches / commits. would be useful/possible?\"",
     "For an allowlisted repository, two sides, each a branch, a commit, a worktree with its changes not committed yet, or main. Main is origin/main as it was last fetched, with that date in the answer, since nothing is fetched here. The answer is the list of files with added and removed lines, renamed, new and deleted ones marked; secrets are hidden in file names too",
@@ -16,22 +16,36 @@
     "Limits, with the number in the answer: 500 files listed, 10 s for git, another 10 s for finding and reading the changed files of a worktree, 256 KB per side of a file. Past them the page is told what is missing; a binary file gives only its two sizes; a link is shown as a link and never followed",
     "Line endings: where core.autocrlf or an eol attribute makes the file on disk differ from the stored one only in its line endings, the lines are compared without them, so that not every line counts as changed; a file that differs in nothing else is listed as \"only line endings differ\"",
     "Only for the signed-in owner, with the same folder rule as the file viewer (F-174-T13); a file the viewer refuses is refused here, and the ledger keeps the sides, never the text",
-    "Failing tests first, on a small repository made in the test: both ways, a rename, a binary file, a worktree with an untracked file and with an ignored .env, each limit, a side called \"--output=x\", an origin/main older than the local main, a repository with its own diff command, hook, fsmonitor, clean filter and process filter, each of which would leave a file behind if it ran, and an LFS file on both kinds of side. Also: a worktree folder so large that the time limit is reached, which then says so, and a file whose line endings alone differ"
+    "Failing tests first, on a small repository made in the test: both ways, a rename, a binary file, a worktree with an untracked file and with an ignored .env, each limit, a side called \"--output=x\", an origin/main older than the local main, a repository with its own diff command, hook, fsmonitor, clean filter and process filter, each of which would leave a file behind if it ran, and an LFS file on both kinds of side. Also: a worktree folder so large that the time limit is reached, which then says so, and a file whose line endings alone differ",
+    "2026-12-23, implemented from the earlier session's branch feat/f-174-t32-compare, which was never pushed: src/version-compare.ts and its four GET routes, described in docs/design/F-174-T32.md. A file is asked for by its place in the list, as in a job's changes, so no path comes from the page. The two texts come from readFileTexts. The first full run of its tests found two faults, both fixed: a file that was not read had no valid size, and a used-up reading time failed the whole comparison instead of listing the rest as unread. Open: the file viewer's refusals apply here once F-174-T13 is built"
   ],
   "dependsOn": [
     "F-216-T04",
     "F-174-T13"
   ],
   "resources": [
+    "src/version-compare.ts",
+    "src/version-compare-routes.ts",
+    "src/file-texts.ts",
     "src/server.ts",
-    "src/rpc-schemas.ts",
-    "src/coding-job.ts",
-    "src/file-texts.ts"
+    "src/runtime.ts",
+    "docs/design/F-174-T32.md",
+    "test/version-compare.test.ts",
+    "test/version-compare-routes.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2575,
+      "train": 2614,
+      "commit": "bbc8ac27c9b36bddb0245cde0bd41c09cdb8205b"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -40,13 +54,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-23 at agent speed, after a review: filters, untracked files and the read from disk are this step's own. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 2.5
+    "agentHours": 0,
+    "estimateAgentHours": 2.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2575,
+      "note": "the server's part"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

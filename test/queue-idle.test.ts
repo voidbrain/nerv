@@ -48,8 +48,8 @@ describe('B-441-T01 queue health', () => {
     ['card', 'waits for your start card', /your card in the inbox/],
     [
       'approval-limit',
-      "the queue's end passed: nothing more starts",
-      /save the queue again, with more steps or no limit/,
+      'its jobs are used up: a Save in the River gives it new ones',
+      /once you save the queue in the River/,
     ],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
     ['disk', 'the disk is full', /disk has room/],

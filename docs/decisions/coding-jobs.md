@@ -62,8 +62,11 @@ too for an hour, longer than a job runs; after a crash it stays on its own day i
 day cannot be saved (a full disk), nothing more is sent until it can.
 
 The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
-threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. The lists are in
-src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. That holds for the
+fields and for the keys of each part inside them: a message, a block and its source, a tool, `tool_choice`, `thinking`, a
+context edit, `metadata`, `output_config` and `cache_control` (B-603-T03). A part of another shape than the API takes is
+refused too: one object in place of a list, or a `type` that is no text. Forwarded as they are: a tool's input, schema and
+examples, citations, an output format, and the values inside a context edit. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
 (2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
 - Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
   `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
