@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1259.5 h agent + 30.75 h owner across 846 open steps of 134 features and 163 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1260.5 h agent + 30.75 h owner across 847 open steps of 134 features and 163 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -2238,7 +2238,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-603-T01 — The most a paid request can cost is reserved before it is sent (Implemented; verification pending).
 
@@ -2250,12 +2250,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-603-t01"></a>B-603-T01 — The most a paid request can cost is reserved before it is sent | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #2593](https://github.com/voidbrain/nerv/pull/2593) |
-| 🟢 Small | <a id="b-603-t02"></a>B-603-T02 — Count the 10% surcharge of a US-only API workspace | — | 0 h | 0.5 h | Planned | coding-agents | — |
-| 🟢 Small | <a id="b-603-t03"></a>B-603-T03 — The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2613](https://github.com/voidbrain/nerv/pull/2613) |
-| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 1.5 h | 0 of 3 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-603-t01"></a>B-603-T01 — The most a paid request can cost is reserved before it is sent | — | 0 h | 0 h | Implemented; verification pending | — | — | coding-agents | [PR #2593](https://github.com/voidbrain/nerv/pull/2593) |
+| 🟢 Small | <a id="b-603-t02"></a>B-603-T02 — Count the 10% surcharge of a US-only API workspace | — | 0 h | 0.5 h | Planned | — | — | coding-agents | — |
+| 🟢 Small | <a id="b-603-t03"></a>B-603-T03 — The paid proxy also refuses unknown keys inside a request's parts, and parts of another shape | — | 0 h | 1 h | Implemented; verification pending | — | [B-603-T04](#b-603-t04) | coding-agents | [PR #2613](https://github.com/voidbrain/nerv/pull/2613) |
+| 🟢 Small | <a id="b-603-t04"></a>B-603-T04 — The paid proxy refuses numbers no model takes, and repeats nothing it does not know | — | 0 h | 1 h | Implemented; verification pending | [B-603-T03](#b-603-t03) | — | coding-agents | [PR #2617](https://github.com/voidbrain/nerv/pull/2617) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2.5 h | 0 of 4 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -2264,7 +2265,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593) · B-603-T03: [PR #2613](https://github.com/voidbrain/nerv/pull/2613). — |
+| PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593) · B-603-T03: [PR #2613](https://github.com/voidbrain/nerv/pull/2613) · B-603-T04: [PR #2617](https://github.com/voidbrain/nerv/pull/2617). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
@@ -3822,12 +3823,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="b-493-t06"></a>B-493-T06 — agy jobs run with the deny list passed via --settings and a per-job sandbox self-check | 3 h | 0 h | 3 h | Implemented; verification pending | [F-232-T03](#f-232-t03) | [B-493-T07](#b-493-t07), [B-493-T09](#b-493-t09) | coding-agents | 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2379](https://github.com/voidbrain/nerv/pull/2379) recorded |
 | 🟡 Medium | <a id="b-493-t10"></a>B-493-T10 — A process an agy job left running, and a hard link, can still change what NERV takes from the lent Git folder | — | 0 h | 1.5 h | Planned | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 |
 | 🟢 Small | <a id="b-493-t11"></a>B-493-T11 — Packed refs in the lent Git folder lose a job's commits without a word | — | 0 h | 0 h | Implemented; verification pending | — | [B-493-T07](#b-493-t07), [B-493-T12](#b-493-t12) | coding-agents | 🤖 | [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded |
-| 🟢 Small | <a id="b-493-t12"></a>B-493-T12 — A repacked Git folder fails an agy job that has nothing to lose, and the message does not name an odd branch | — | 0 h | 0 h | Implemented; verification pending | [B-493-T11](#b-493-t11) | — | coding-agents | 🤖 | [PR #2603](https://github.com/voidbrain/nerv/pull/2603) |
+| 🟢 Small | <a id="b-493-t12"></a>B-493-T12 — A repacked Git folder fails an agy job that has nothing to lose, and the message does not name an odd branch | — | 0 h | 0 h | Implemented; verification pending | [B-493-T11](#b-493-t11) | — | coding-agents | 🤖 | [PR #2603](https://github.com/voidbrain/nerv/pull/2603); [PR #2379](https://github.com/voidbrain/nerv/pull/2379) the points of the review of #2603 |
 | 🟡 Medium | <a id="b-493-t13"></a>B-493-T13 — Giving an agy job's Git folder back does not block NERV | — | 0 h | 2 h | Planned | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | — |
 | 🟢 Small | <a id="b-493-t14"></a>B-493-T14 — A refused agy job leaves no objects behind, and a leftover temporary file refuses nothing | — | 0 h | 1 h | Planned | — | — | coding-agents | 🤖 | — |
-| 🟡 Medium | <a id="b-493-t06"></a>B-493-T06 — agy jobs run with the deny list passed via --settings and a per-job sandbox self-check | 3 h | 0 h | 3 h | Ready | [F-232-T03](#f-232-t03) | [B-493-T07](#b-493-t07), [B-493-T09](#b-493-t09) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
 | 🟢 Small | <a id="b-493-t09"></a>B-493-T09 — Fresh-context security review of the agy block-list route before agy jobs switch on | 1 h | 0 h | 1 h | Planned | [B-493-T06](#b-493-t06) | [B-493-T07](#b-493-t07) | coding-agents | ⏳ 🤖 | [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
 | 🟡 Medium | <a id="b-493-t07"></a>B-493-T07 — Switch agy jobs on behind the deny list and the sandbox self-check only | — | 0 h | 2 h | Planned | [B-493-T06](#b-493-t06), [B-493-T09](#b-493-t09), [B-493-T10](#b-493-t10), [B-493-T11](#b-493-t11), [B-493-T13](#b-493-t13) | [B-493-T08](#b-493-t08) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 |
 | 🟢 Small | <a id="b-493-t08"></a>B-493-T08 — Agent check: one small agy job end to end on the host under the deny list | — | 0 h | 1 h | Planned | [B-493-T07](#b-493-t07) | [B-493-T01](#b-493-t01) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
@@ -3852,7 +3853,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-493-T01: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) re-check 2026-12-21, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T02: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T03: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T04: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T05: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-493-T06: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T07: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 · B-493-T08: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T09: [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T10: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 · B-493-T11: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded · B-493-T12: [PR #2603](https://github.com/voidbrain/nerv/pull/2603). — |
+| PR / evidence | Steps: B-493-T01: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) re-check 2026-12-21, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T02: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T03: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T04: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T05: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-493-T06: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2379](https://github.com/voidbrain/nerv/pull/2379) recorded · B-493-T07: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 · B-493-T08: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T09: [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T10: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 · B-493-T11: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded · B-493-T12: [PR #2603](https://github.com/voidbrain/nerv/pull/2603); [PR #2379](https://github.com/voidbrain/nerv/pull/2379) the points of the review of #2603. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
