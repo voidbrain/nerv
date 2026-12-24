@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-444-T15",
+  "parent": "B-444",
+  "title": "Three lent Git folder tests and one PR worker test fail now and then by their own setup",
+  "goal": "These tests fail only when NERV's code is wrong",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-24, 'fatal: could not parse HEAD' (job 159074436810, 'allows more than one link on files outside a lent folder' and 'hands in an ordinary job commit'): the tests deleted the folder objects/ab, where they had put an invented object, with all that was in it. The number of the test's start commit depends on the second it is made, and about one in 256 begins with ab. In that run it was made at 00:42:35Z, which gives abf21518: the test deleted its own start commit. With that commit time both fail every time, and so does 'takes a commit whose branch is in packed-refs with loose objects'. They now remove only the invented object; 'hands in an ordinary job commit' always runs with that start commit (failing test first).",
+    "NERV's code is not involved: it deletes no object of a running job, and git's own maintenance is switched off in a lent folder (gc.auto 0, maintenance.auto false).",
+    "2026-12-24, B-436-T03 'the search for a step's other PRs runs in the worker' (same job): no time limit. The test wrote the invented answer of gh in two moments, first an empty file, and the fake gh read it in between: 'Unexpected end of JSON input' in the job's log. Shown by leaving the file empty on purpose. The answer now appears whole, by a rename."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/coding-job-lend.test.ts",
+    "test/pr-worker.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2600
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
