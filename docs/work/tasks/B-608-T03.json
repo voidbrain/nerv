@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-608-T03",
+  "parent": "B-608",
+  "title": "The Claude Code adapter reads a usage limit from a failed run only, by its result first",
+  "goal": "A session that has finished is never run again because of what it wrote",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first (test/b608-resume-stop.test.ts): a finished session whose answer speaks of a quota, a rate limit and a port in use is done, with and without a result to read; one stopped at its usage, session or weekly limit waits, by its result and by its words; a failed one whose result speaks of a quota but of no limit is not tried again.",
+    "`is_error` in the result and the exit code say whether it failed; exit code 0 is never a limit. In the text of a failed result only the words for a rate, usage, session, weekly or token limit count (saysLimit, shared with the other way to resume); without a result, the broader words in all it printed.",
+    "A result that reports an error with exit code 0 is told as failed; it was told as resumed.",
+    "2026-12-24, other places that read such words, looked at and not changed. In an agent's own answer: src/session-limit-resume.ts (sessionLimitNotice: it runs without --output-format json; a finished session is told as stopped at its limit again only when its answer starts with the words, since B-608-T04) and src/headless-resume.ts (only after an error exit; it changes the words of the notice). On a page or in a window: src/web-chat-resume-adapter.ts and src/desktop-editor-resume-adapter.ts (\"try again\" or \"rate limit\" anywhere in the text shown holds the resume back; nothing runs twice). On errors only, as it should be: src/coding-agents.ts (limitResetOf with is_error, codexLimitMessage on error events), src/queue-health.ts (classifyRunFailure, on the runner's error) and src/route-health.ts. A weekly limit is not known to limitResetOf and classifyRunFailure: a coding job stopped by one is told as crashed. The first would set its reset to five hours later, so it is not simply added there.",
+    "Not checked: the real Claude Code."
+  ],
+  "dependsOn": [
+    "B-608-T02"
+  ],
+  "resources": [
+    "src/claude-resume-adapter.ts",
+    "test/b608-resume-stop.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2630,
+      "train": 2639,
+      "commit": "e3d6d8dc73d5a7d05ef77367f5af978d0f2adbeb"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2630
+    }
+  ]
+}
