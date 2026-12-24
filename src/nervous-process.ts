@@ -134,6 +134,7 @@ const timer = setInterval(() => {
 // child process, so the scheduler keeps ticking meanwhile; one pass at a time.
 let resuming: Promise<void> | undefined;
 const stopResumes = new AbortController();
+const killResumes = new AbortController();
 const resumeLimited = () => {
   if (resuming) return;
   let started = false;
@@ -142,6 +143,9 @@ const resumeLimited = () => {
   resuming = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
     signal: stopResumes.signal,
+    force: killResumes.signal,
+    // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
+    lastLookMs: 1500,
     onStart: () => {
       started = true;
       say(true);
@@ -200,6 +204,13 @@ const planRunner = pieceRunner({
   model: pieceModel.ask,
 });
 process.on('message', (value: unknown) => {
+  // B-608-T04: NERV is stopping; the resumed session ends beside the rest, and at once when the owner asks again.
+  const resumes = value as { nerv?: unknown; now?: unknown } | null;
+  if (resumes?.nerv === 'stop-resumes') {
+    stopResumes.abort();
+    if (resumes.now === true) killResumes.abort();
+    return;
+  }
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) {
     process.exitCode = 1;
     stop();
@@ -794,8 +805,9 @@ function stop() {
   else end();
 }
 process.on('disconnect', stop);
-process.once('SIGTERM', stop);
-process.once('SIGINT', stop);
+process.on('SIGTERM', stop);
+// Ctrl-C in a terminal reaches this process too.
+process.on('SIGINT', () => (stopped ? killResumes.abort() : stop()));
 watch.done();
 process.send?.(READY);
 // F-193-T13: under the test runner only, a test's Runtime has a prepared plan run.

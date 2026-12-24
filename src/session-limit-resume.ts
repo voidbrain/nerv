@@ -14,6 +14,7 @@ import {
   type ResumeIntent,
   type ResumeIntentStore,
 } from './resume-intent.ts';
+import { endLeftOver, isRunning, listProcesses, SLOW_PS_MS } from './process-tree.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -64,6 +65,8 @@ interface TargetRow {
 const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_MS = 7 * DEFAULT_WINDOW_MS;
+/** How long what a killed NERV left running has to end by itself. */
+const LEFT_GRACE_MS = 1000;
 /** Inbox notices say this when the owner has to look: the run did not happen or did not finish. */
 export const NEEDS_ATTENTION = 'Needs attention';
 
@@ -171,7 +174,7 @@ export class SessionLimitResumes {
 
 export interface SessionLimitTickOptions extends Pick<
   HeadlessResumeOptions,
-  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'onStart'
+  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'force' | 'lastLookMs' | 'onStart'
 > {
   owner: string;
   now?: number;
@@ -202,6 +205,50 @@ export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeT
 }
 
 /**
+ * B-608-T04: what a NERV that was killed left running of a resumed session is ended, each process known by its number
+ * and its start time, never by the number alone; the lease is given back, so that the owner is told now. A run whose own
+ * process still runs (`nerv headless-resume` in a terminal) is left alone.
+ */
+async function endLeftRuns(
+  intents: ResumeIntentStore,
+  options: SessionLimitTickOptions,
+  now: number,
+  targets: ReadonlyMap<string, HeadlessResumeTarget>,
+): Promise<void> {
+  const runs = intents.runs();
+  const table = runs.length && process.platform !== 'win32' ? await listProcesses(undefined, SLOW_PS_MS) : null;
+  // Without the process table nothing is known: the next pass looks again.
+  if (!table) return;
+  for (const { intentId, pid, processes, owner } of runs) {
+    const [ownerPid, ownerStarted] = owner;
+    const inHand =
+      ownerStarted === null ? table.some((e) => e.pid === ownerPid) : isRunning(table, [ownerPid, ownerStarted]);
+    if (inHand && ownerPid !== process.pid) continue;
+    const ours = table.filter((e) => processes.some((p) => p[0] === e.pid && isRunning([e], p)));
+    const ended =
+      ours.length === 0 ||
+      (await endLeftOver(
+        pid,
+        ours.map((e) => [e.pid, e.started] as const),
+        LEFT_GRACE_MS,
+      ));
+    if (intents.get(intentId)?.status === 'leased') {
+      const reason = ours.length
+        ? 'worked on after NERV had been killed, and was ended when NERV started again'
+        : 'NERV stopped while it ran, so it may or may not have finished';
+      const intent = intents.recordAttemptOutcome(
+        intentId,
+        { kind: 'failed', reason, retryable: false, detail: { ran: true } },
+        now,
+      );
+      // One of the session limits is told with the others, once; one resumed by hand here.
+      if (!targets.has(intentId)) options.notify(sessionLimitNotice(intent, undefined), 'important');
+    }
+    if (ended) intents.clearRun(intentId);
+  }
+}
+
+/**
  * One pass of the live binding: resumes every recorded session whose reset time has passed, once, through the headless
  * adapter with its identity recheck (worktree, branch, session), then tells the owner each outcome exactly once,
  * including a resume a restart cut off (its single attempt is spent, so it expires instead of running again).
@@ -213,6 +260,7 @@ export async function runSessionLimitTick(
 ): Promise<ResumeEngineTickResult> {
   const now = options.now ?? Date.now();
   const targets = resumes.targets();
+  await endLeftRuns(intents, options, now, targets);
   const timeoutMs = options.timeoutMs ?? 300_000;
   // A resume a restart cut off has spent its one attempt: it may or may not have run, so the owner decides, never a rerun.
   for (const { intent } of resumes.list())
@@ -235,7 +283,10 @@ export async function runSessionLimitTick(
       now,
       timeoutMs,
       ...(options.stopGraceMs !== undefined ? { stopGraceMs: options.stopGraceMs } : {}),
+      runs: intents,
       ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.force ? { force: options.force } : {}),
+      ...(options.lastLookMs !== undefined ? { lastLookMs: options.lastLookMs } : {}),
       ...(options.onStart ? { onStart: options.onStart } : {}),
       ...(options.execFn ? { execFn: options.execFn } : {}),
       ...(options.getBranch ? { getBranch: options.getBranch } : {}),

@@ -1,11 +1,12 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { endAgent } from './process-tree.ts';
+import { DescendantTracker, endAgent, endWithin, type KnownProcess, SLOW_PS_MS } from './process-tree.ts';
 import type {
   ResumeAttemptOutcome,
   ResumeAvailabilityCheck,
   ResumeEngineDeps,
   ResumeIntent,
+  ResumeIntentStore,
   ResumeJobIdentity,
 } from './resume-intent.ts';
 
@@ -37,8 +38,14 @@ export interface HeadlessResumeOptions {
   stopGraceMs?: number;
   /** NERV is stopping: the running session is ended too. */
   signal?: AbortSignal;
+  /** Asked a second time: what still runs is killed at once. */
+  force?: AbortSignal;
+  /** How long the last look at the process table may take when NERV stops; 10 seconds. */
+  lastLookMs?: number;
   /** The program has started. */
   onStart?: () => void;
+  /** B-608-T04: where a running program is written down, for a NERV that starts after a crash. */
+  runs?: Pick<ResumeIntentStore, 'noteRun' | 'clearRun'>;
   checkAvailability?: (intent: ResumeIntent) => Promise<ResumeAvailabilityCheck> | ResumeAvailabilityCheck;
   getBranch?: (repoPath: string) => string | null;
   sessionExists?: (target: HeadlessResumeTarget) => boolean;
@@ -50,8 +57,11 @@ const DEFAULT_PROMPT = 'Continue the interrupted task from the last checkpoint.'
 const DEFAULT_TIMEOUT_MS = 300_000;
 /** How long a stopped session and what it started have to end by themselves. */
 const STOP_GRACE_MS = 5000;
-/** The same while NERV stops, which waits for it (src/process-client.ts). */
-const ABORT_GRACE_MS = 1000;
+/**
+ * The same while NERV stops. macOS kills the service 5 seconds after its signal, and the end is written down and told
+ * after this and one last look at the process table (`lastLookMs`).
+ */
+const ABORT_GRACE_MS = 1500;
 const MAX_OUTPUT = 4 << 20;
 
 const duration = (ms: number): string => {
@@ -90,7 +100,7 @@ export class ResumeRunError extends Error {
   }
 }
 
-const AT_LIMIT = /\b(usage|session) limit\b/i;
+const AT_LIMIT = /\b(usage|session|weekly) limit\b/i;
 /** The program's own words that its usage limit is reached (F-090-T14). */
 export const saysLimit = (text: string): boolean => AT_LIMIT.test(text);
 
@@ -116,12 +126,39 @@ export interface ProgramEnd {
 export const badEnd = ({ stopped, by, code }: Pick<ProgramEnd, 'stopped' | 'by' | 'code'>): string | null =>
   stopped ?? (by ? `ended by the signal ${by}` : code === 0 ? null : `ended with exit code ${code}`);
 
-/** The signal of a command that resumes sessions: Ctrl-C does not reach their process groups, so it ends them. */
-export function stopWithCommand(): AbortSignal {
-  const stopping = new AbortController();
-  for (const by of ['SIGINT', 'SIGTERM'] as const) process.once(by, () => stopping.abort());
-  return stopping.signal;
+/**
+ * For a command that resumes sessions: Ctrl-C does not reach their process groups, so the first one ends them, and a
+ * second one kills them at once and then ends the command.
+ */
+export function stopWithCommand(): { signal: AbortSignal; force: AbortSignal } {
+  const [stopping, force] = [new AbortController(), new AbortController()];
+  const stop = () => {
+    if (!stopping.signal.aborted) {
+      console.error('Stopping: a resumed session has 2 seconds to end. Press Ctrl-C again to end it at once.');
+      return stopping.abort();
+    }
+    force.abort();
+    setTimeout(() => process.exit(130), 1000).unref();
+  };
+  for (const by of ['SIGINT', 'SIGTERM'] as const) process.on(by, stop);
+  return { signal: stopping.signal, force: force.signal };
 }
+
+/** What a run needs to be stopped and to be found again: `onProcesses` gets null once nothing of it is left. */
+export interface RunOptions extends Pick<
+  HeadlessResumeOptions,
+  'stopGraceMs' | 'signal' | 'force' | 'lastLookMs' | 'onStart'
+> {
+  onProcesses?: (pid: number, processes: readonly KnownProcess[] | null, self?: KnownProcess) => void;
+}
+
+/** Writes the program that resumes `intentId` down in `runs` as long as it runs. */
+export const noteIn =
+  (runs: HeadlessResumeOptions['runs'], intentId: string): NonNullable<RunOptions['onProcesses']> =>
+  (pid, processes, self) => {
+    if (processes === null) runs?.clearRun(intentId);
+    else runs?.noteRun({ intentId, pid, processes, owner: self ?? [process.pid, null] });
+  };
 
 /**
  * Runs a coding agent for a resume; rejects with a ResumeRunError when it cannot start.
@@ -134,7 +171,7 @@ export function runProgram(
   args: readonly string[],
   cwd: string | undefined,
   timeoutMs: number,
-  { stopGraceMs = STOP_GRACE_MS, signal, onStart }: Pick<HeadlessResumeOptions, 'stopGraceMs' | 'signal' | 'onStart'>,
+  { stopGraceMs = STOP_GRACE_MS, signal, force, lastLookMs, onStart, onProcesses }: RunOptions,
 ): Promise<ProgramEnd> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new ResumeRunError('NERV was stopping', false));
@@ -145,29 +182,74 @@ export function runProgram(
     } catch (err) {
       return reject(startFailure(bin, err));
     }
-    if (child.pid !== undefined) onStart?.();
+    const { pid } = child;
+    if (pid !== undefined) onStart?.();
     let stdout = '';
     let stderr = '';
     let stopped: string | undefined;
-    let ended: Promise<void> = Promise.resolve();
     let endedAt: number | undefined;
-    const stop = (why: string, graceMs = stopGraceMs) => {
+    // The run goes on when it cannot be written down.
+    const note: NonNullable<typeof onProcesses> = (...run) => {
+      try {
+        onProcesses?.(...run);
+      } catch {
+        console.error('A resumed session could not be written down.');
+      }
+    };
+    let tracker: DescendantTracker | undefined;
+    if (pid !== undefined && !windows) {
+      note(pid, []);
+      const runs = () => child.exitCode === null && child.signalCode === null;
+      const group = {
+        get endedAt() {
+          return endedAt;
+        },
+      };
+      const onChange = (processes: KnownProcess[], self: KnownProcess) => note(pid, processes, self);
+      tracker = new DescendantTracker(pid, '/bin/ps', runs, {
+        intervalMs: 1000,
+        psTimeoutMs: SLOW_PS_MS,
+        group,
+        onChange,
+      });
+    }
+    let settle: () => void = () => {};
+    const ended = new Promise<void>((done) => (settle = done));
+    // What NERV cannot find may still hold the output: that is let go, so that the resume ends.
+    const letGo = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      settle();
+    };
+    const stop = (why: string) => {
       if (stopped !== undefined) return;
       stopped = why;
-      if (windows) child.kill();
-      else
-        // What NERV cannot find may still hold the output: that is let go, so that the resume ends.
-        ended = endAgent(child, graceMs, undefined, endedAt).finally(() => {
-          child.stdout?.destroy();
-          child.stderr?.destroy();
-        });
+      if (windows) {
+        child.kill();
+        settle();
+      } else void endAgent(child, stopGraceMs, undefined, endedAt).then(letGo, letGo);
     };
     const timer = setTimeout(() => stop(`cut off at its time limit of ${duration(timeoutMs)}`), timeoutMs);
-    const onAbort = () => stop('stopped, because NERV was stopping', Math.min(stopGraceMs, ABORT_GRACE_MS));
+    /** Something of it may be left: it stays written down for the next start. */
+    let left = false;
+    // Also while it is being ended at its time limit, which can take longer than NERV has.
+    const onAbort = () => {
+      if (!tracker) return stop('stopped, because NERV was stopping');
+      stopped ??= 'stopped, because NERV was stopping';
+      void endWithin(child, tracker, Math.min(stopGraceMs, ABORT_GRACE_MS), force, lastLookMs).then((all) => {
+        left = !all;
+        letGo();
+        if (all) return;
+        // It may be held, and then does not end now.
+        child.unref();
+        finish(child.exitCode, child.signalCode);
+      }, letGo);
+    };
     signal?.addEventListener('abort', onAbort, { once: true });
     const done = () => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
+      tracker?.stop();
     };
     child.stdout?.setEncoding('utf8').on('data', (d: string) => {
       if (stopped !== undefined) return;
@@ -181,12 +263,14 @@ export function runProgram(
       done();
       reject(startFailure(bin, err));
     });
-    child.once('close', (code, by) => {
+    const finish = (code: number | null, by: NodeJS.Signals | null) => {
       done();
-      void ended.then(
-        () => resolve({ stdout, stderr, code, by, ...(stopped !== undefined ? { stopped } : {}) }),
-        reject,
-      );
+      if (pid !== undefined && !left) note(pid, null);
+      resolve({ stdout, stderr, code, by, ...(stopped !== undefined ? { stopped } : {}) });
+    };
+    child.once('close', (code, by) => {
+      if (stopped === undefined) finish(code, by);
+      else void ended.then(() => finish(code, by));
     });
   });
 }
@@ -223,7 +307,7 @@ export function verifyHeadlessResumeIdentity(
  */
 export async function executeHeadlessResume(
   target: HeadlessResumeTarget,
-  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'onStart'> = {},
+  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs'> & RunOptions = {},
 ): Promise<ResumeAttemptOutcome> {
   if (target.agent !== 'claude') {
     return {
@@ -249,6 +333,7 @@ export async function executeHeadlessResume(
       },
     };
   } catch (err) {
+    if (err instanceof ResumeRunError && !err.ran && options.signal?.aborted) return { kind: 'not-started' };
     // Another error's message may quote the command, so only what is known of it is told.
     const { message, ran } =
       err instanceof ResumeRunError
@@ -270,6 +355,7 @@ export function createHeadlessResumeDeps(
     now: options.now,
     // Once NERV stops, the sessions still waiting keep their one attempt.
     accepts: (intent) => targets.has(intent.id) && !options.signal?.aborted,
+    stopping: () => options.signal?.aborted === true,
     checkAvailability: options.checkAvailability ?? (() => ({ available: true })),
     verifyIdentity: (intent) => {
       const target = targets.get(intent.id);
@@ -281,7 +367,7 @@ export function createHeadlessResumeDeps(
       if (!target) {
         return { kind: 'failed', reason: `Missing headless resume target for intent ${intent.id}`, retryable: false };
       }
-      return executeHeadlessResume(target, options);
+      return executeHeadlessResume(target, { ...options, onProcesses: noteIn(options.runs, intent.id) });
     },
     notifyOutcome: options.notifyOutcome,
   };

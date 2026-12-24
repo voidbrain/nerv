@@ -628,7 +628,7 @@ export async function tryRunCliCommand(
       } else if (sub === 'tick') {
         const owner = ctx.flag('--owner') ?? 'cli';
         const deps = args.includes('--claude-code')
-          ? new ClaudeCodeResumeAdapter({ signal: stopWithCommand() }).toEngineDeps(owner)
+          ? new ClaudeCodeResumeAdapter({ runs: store.resumeIntents, ...stopWithCommand() }).toEngineDeps(owner)
           : args.includes('--web-chat')
             ? createWebChatResumeDeps({
                 owner,

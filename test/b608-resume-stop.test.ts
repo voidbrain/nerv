@@ -13,6 +13,14 @@ import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { readScrolls } from '../src/config.ts';
 import { createHeadlessResumeDeps } from '../src/headless-resume.ts';
 import { ProcessClient } from '../src/process-client.ts';
+import {
+  DescendantTracker,
+  endLeftOver,
+  endWithin,
+  isRunning,
+  type KnownProcess,
+  listProcesses,
+} from '../src/process-tree.ts';
 import { runResumeEngineTick } from '../src/resume-intent.ts';
 import { NEEDS_ATTENTION, runSessionLimitTick, type SessionLimitTickOptions } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
@@ -324,7 +332,11 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
       try {
         const { processes } = db.db.prepare('SELECT processes FROM resume_runs').get() as { processes: string };
         const other = (JSON.parse(processes) as [number, number][]).map(([n, started]) => [n, started - 60_000]);
-        assert.equal(other.length, 2);
+        for (const name of ['main.pid', 'child.pid'])
+          assert.ok(
+            other.some(([n]) => n === pid(name)),
+            name,
+          );
         db.db.prepare('UPDATE resume_runs SET processes=?').run(JSON.stringify(other));
       } finally {
         db.close();
@@ -335,6 +347,53 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
       assert.equal(messages.length, 1);
     },
   );
+
+  // On a busy Mac the process table can take longer than NERV has: a program that is killed then takes with it the only
+  // way to find what it started, so it is held instead, and the next start finds and ends all of it.
+  it('B-608-T04 when the process table does not come in time, nothing is lost for the next start', async () => {
+    const { bin, repoPath, pid } = setup(null);
+    writeFileSync(join(bin, 'agent.mjs'), STUBBORN);
+    const slow = join(bin, 'ps');
+    writeFileSync(slow, `#!/bin/sh\n[ -f '${bin}/busy' ] && exec sleep 5\nexec /bin/ps "$@"\n`, { mode: 0o755 });
+    writeFileSync(join(bin, 'wait.mjs'), `setTimeout(() => import('./agent.mjs'), 1000);`);
+    const child = spawn(process.execPath, [join(bin, 'wait.mjs')], { cwd: repoPath, detached: true, stdio: 'ignore' });
+    pids.push(child.pid!);
+    let known: readonly KnownProcess[] = [];
+    const tracker = new DescendantTracker(
+      child.pid!,
+      slow,
+      () => child.exitCode === null && child.signalCode === null,
+      {
+        intervalMs: 60_000,
+        group: { endedAt: undefined },
+        onChange: (processes) => (known = processes),
+      },
+    );
+    await tracker.sample();
+    writeFileSync(join(bin, 'busy'), '');
+    await until('the stand-in runs', () => pid('main.pid') > 0 && pid('child.pid') > 0);
+    assert.deepEqual(
+      known.map(([n]) => n),
+      [child.pid],
+      'its child is not known',
+    );
+    const started = Date.now();
+    assert.equal(await endWithin(child, tracker, 300, undefined, 300), false);
+    assert.ok(Date.now() - started < 2000);
+    tracker.stop();
+    const state = () => execFileSync('/bin/ps', ['-o', 'state=', '-p', String(child.pid)], { encoding: 'utf8' });
+    assert.match(state(), /^T/, 'it is held');
+    const table = (await listProcesses())!.filter((e) => known.some((k) => isRunning([e], k)));
+    assert.equal(
+      await endLeftOver(
+        child.pid!,
+        table.map((e) => [e.pid, e.started] as const),
+        300,
+      ),
+      true,
+    );
+    await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 2000);
+  });
 
   it('NERV waits for its process while that ends a resumed session, and only then', async () => {
     const dir = tempDir('nerv-b608-slow-');
@@ -573,7 +632,7 @@ describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: proce
 
   for (const when of ['while claude says its version', 'just after it'])
     it(`B-608-T04 stopped ${when}, the session waits as before`, async () => {
-      const { home, repoPath } = setup(VERSION.replace('then', 'then touch asked; sleep 0.5;') + CHILD);
+      const { home, repoPath } = setup(VERSION.replace('then', 'then sleep 0.5;') + CHILD);
       const store = open(home);
       try {
         intent(store, 'intent-3');

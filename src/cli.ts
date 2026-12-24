@@ -989,6 +989,8 @@ try {
         close = () => {
           if (stopped) return;
           stopped = true;
+          // First: macOS kills the service 5 seconds after its signal, and the session would work on (B-608-T04).
+          runtime.nervous.stopResumes();
           updates?.stop();
           clearInterval(updaterReport);
           stopIdleWatch?.();
@@ -1277,8 +1279,16 @@ try {
           // F-016-T20: while this base is the active main, each committed batch goes to the named standby.
           lease.shipper(leaseLink, { log: (line) => console.log(line) }).start();
         }
-        process.once('SIGINT', close);
-        process.once('SIGTERM', close);
+        const onSignal = () => {
+          if (!stopped) {
+            console.log('NERV is stopping. Press Ctrl-C again to end it at once.');
+            return close();
+          }
+          runtime.nervous.stopResumes(true);
+          setTimeout(() => process.exit(130), 500);
+        };
+        process.on('SIGINT', onSignal);
+        process.on('SIGTERM', onSignal);
         break;
       }
       case 'quarantine': {
@@ -1314,7 +1324,11 @@ try {
         try {
           const res = await runResumeEngineTick(
             store.resumeIntents,
-            createHeadlessResumeDeps(new Map(entries), { owner: 'cli', signal: stopWithCommand() }),
+            createHeadlessResumeDeps(new Map(entries), {
+              owner: 'cli',
+              runs: store.resumeIntents,
+              ...stopWithCommand(),
+            }),
           );
           console.log(JSON.stringify(res, null, 2));
         } finally {
