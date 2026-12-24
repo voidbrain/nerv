@@ -39,14 +39,14 @@ process.stderr.write(${JSON.stringify(out.stderr ?? '')});
 process.exitCode = ${out.exit ?? 0};
 `;
   if (kind === 'antigravity') {
-    // It answers NERV's sandbox self-check first (B-493-T06); only macOS can tell what a job left running (B-493-T10).
+    // It answers NERV's sandbox self-check first (B-493-T06), and leaves nothing running (B-493-T10).
     const [agy, home] = [fakeAgy({ job }), fakeHome()];
     dirs.push(agy.dir, home);
     return createAgentRunner(kind, {
       bin: agy.bin,
       timeoutMs: 30_000,
       env: { PATH: process.env.PATH ?? '', HOME: home },
-      ...(process.platform === 'darwin' ? {} : { endLeftovers: async () => [] }),
+      endLeftovers: async () => [],
     });
   }
   const dir = mkdtempSync(join(tmpdir(), 'nerv-secret-agent-'));

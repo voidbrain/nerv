@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { endJobProcesses, folderId, inTempFolder } from './agy-leftovers.ts';
+import { endJobProcesses, inTempFolder, markJob, type JobMark } from './agy-leftovers.ts';
 import {
   agyChanged,
   agyJobSettings,
@@ -414,7 +414,19 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+  const run: CodingJobAgentRunner = async (...job) => {
+    if (kind !== 'antigravity' || platform === 'win32') return runJob(undefined, ...job);
+    const mark = markJob();
+    try {
+      return await runJob(mark, ...job);
+    } finally {
+      mark.remove();
+    }
+  };
+  const runJob = async (
+    mark: JobMark | undefined,
+    ...[worktree, prompt, signal, onOutput, onMessage]: Parameters<CodingJobAgentRunner>
+  ): Promise<CodingJobAgentOutput> => {
     if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
     const env = options.env ?? process.env;
     // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
@@ -437,12 +449,13 @@ export function createAgentRunner(
     // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
     // settings, inside the job's time limit; the check's tokens are the job's.
     const added = lent ? [lent.gitDir] : [];
-    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree, added) : undefined;
+    const agySettings = mark && agyJobSettings(env.HOME || homedir(), worktree, added, mark);
     const deadline = Date.now() + options.timeoutMs;
     const check: AgySelfCheckInput | undefined =
-      agySettings === undefined
+      agySettings === undefined || !mark
         ? undefined
         : {
+            mark,
             bin: options.bin ?? DEFAULT_BIN[kind],
             env: agentEnv,
             worktree,
@@ -476,13 +489,11 @@ export function createAgentRunner(
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
-    // The lent folder as it is before the job can move it.
-    const lentId = checked && lent ? folderId(lent.gitDir) : undefined;
     /** B-493-T10: ends what an agy job left running, before NERV reads what it could still write; or why it cannot. */
     const endLeftovers = async (): Promise<string | undefined> => {
-      if (!lent || lentId === undefined) return undefined;
+      if (!lent || !mark) return undefined;
       try {
-        const left = await (options.endLeftovers ?? endJobProcesses)(lent.gitDir, lentId);
+        const left = await (options.endLeftovers ?? endJobProcesses)(mark);
         if (left.length) onOutput?.(`NERV ended ${left.length} processes the job left running\n`);
         return undefined;
       } catch (e) {

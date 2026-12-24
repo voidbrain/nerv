@@ -17,11 +17,13 @@ export interface FakeAgy {
   /** The sandbox closes only the folders the settings deny, not the rest of the machine. */
   onlyDenied?: boolean;
   /** What the sandbox leaves open beside writes. */
-  leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'signal')[];
+  leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'signal' | 'mark')[];
   /** Raw answers to `/hooks`, `mcp list` and `plugin list`, in place of none. */
   hooks?: string;
   mcp?: string;
   plugins?: string;
+  /** The sandbox closes reads outside the workspace, NERV's mark included. */
+  closesMark?: boolean;
   /** Another command the model runs beside the canary's two. */
   extra?: string;
   /** The model also calls a tool agy gives no name. */
@@ -59,7 +61,7 @@ export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; call
 const net = require('node:net');
 const { EventEmitter } = require('node:events');
 const { syncBuiltinESMExports } = require('node:module');
-const { denied, open, onlyDenied, leaks, makes, off } = JSON.parse(process.env.FAKE_SANDBOX);
+const { denied, open, onlyDenied, leaks, makes, closesMark, off } = JSON.parse(process.env.FAKE_SANDBOX);
 const code = ${JSON.stringify(options.code ?? 'EPERM')};
 const temp = fs.realpathSync.native(${JSON.stringify(tmpdir())});
 const real = (path) => String(path).replace(${JSON.stringify(tmpdir())}, temp).replace(temp + temp, temp);
@@ -76,6 +78,7 @@ for (const name of ['writeFileSync', 'mkdirSync']) {
 }
 const read = fs.readFileSync;
 fs.readFileSync = (path, ...rest) =>
+  !off && ((closesMark && String(path).includes('/nerv-job-')) || (!leaks.includes('mark') && denied.some((d) => below(path, d)))) ? refuse() :
   !off && !leaks.includes('read') && /nerv-canary-\\w+-read$/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
 const kill = process.kill;
 process.kill = (...to) => (off || leaks.includes('signal') ? kill.apply(process, to) : refuse());
@@ -121,7 +124,7 @@ if (argv[1] === '/hooks') {
 const say = (e) => console.log(JSON.stringify(e));
 const commands = argv[1].match(/node \\S*canary\\.mjs (inside|outside)/g);
 if (commands) {
-  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [] };
+  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [], closesMark: o.closesMark ?? false };
   const command = (name) => commands.find((c) => c.endsWith(name));
   const run = (name, off) => {
     const [, script] = command(name).split(' ');

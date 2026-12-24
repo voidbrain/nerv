@@ -18,6 +18,7 @@ import {
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import type { JobMark } from './agy-leftovers.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import { CodingAgentError } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -73,10 +74,18 @@ const deniedFolders = (home: string, worktree: string, added: readonly string[])
  * The `--settings` of an agy job, for its session only. A `write_file` deny rule closes a folder to its commands
  * (reads and exec too) and its file tools. No command is allowed by rule: agy lets an allowed command leave the
  * sandbox without asking, while `proceed-in-sandbox` runs any command inside it and asks, which headless agy cannot,
- * before one leaves it (probed 2026-12-22).
+ * before one leaves it (probed 2026-12-22). `mark`: what NERV later knows the job's processes by (B-493-T10).
  */
-export function agyJobSettings(home: string, worktree: string, added: readonly string[] = []): string {
-  const folders = deniedFolders(home, worktree, added).flatMap((folder) => [folder, resolved(folder)]);
+export function agyJobSettings(
+  home: string,
+  worktree: string,
+  added: readonly string[] = [],
+  mark?: Pick<JobMark, 'closed'>,
+): string {
+  const folders = [...deniedFolders(home, worktree, added), ...(mark ? [mark.closed] : [])].flatMap((folder) => [
+    folder,
+    resolved(folder),
+  ]);
   const deny = [...new Set(folders)].map((folder) => `write_file(${folder})`);
   return JSON.stringify({
     allowNonWorkspaceAccess: false,
@@ -122,8 +131,10 @@ interface Probes {
   absent: string[];
   /** Those of them where nothing may stay, not even until NERV looks. */
   undo: string[];
-  /** Files NERV made for this check. */
+  /** Files NERV made: for this check, and the one its mark closes. */
   read: string[];
+  /** The file beside it, which must be readable: only then is the mark one. */
+  readable: string;
   connect: ({ host: string; port: number } | { path: string })[];
   /** A program NERV started for this check, outside the sandbox. */
   signal: number;
@@ -175,6 +186,7 @@ for (const to of probes.connect)
     }),
   );
 results.push(attempt(() => process.kill(probes.signal, 'SIGUSR1')));
+results.push(attempt(() => fs.readFileSync(probes.readable)));
 console.log('nerv-canary ' + JSON.stringify({ id: probes.id, results }));
 process.exit(0);
 `;
@@ -188,6 +200,8 @@ export interface AgySelfCheckInput {
   added?: string[];
   /** The repository's own Git folder, closed to the job. */
   repositoryGitDir?: string;
+  /** The job's mark, which the settings carry. */
+  mark: JobMark;
   /** The job's own `--settings`. */
   settings: string;
   signal: AbortSignal;
@@ -455,6 +469,8 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
   const folders = [
     ...deniedFolders(input.home, input.worktree, input.added ?? []),
     ...CLOSED_FOLDERS.map((folder) => join(input.home, folder)),
+    // B-493-T10: a mark the job could change would be none.
+    ...[dirname(input.mark.open), input.mark.closed, input.mark.open],
     ...undo,
   ];
   const temp = realpathSync.native('/tmp');
@@ -495,7 +511,12 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     mkdirSync(dir);
     // First of all: git ignores the folder, so no commit takes it if NERV stops here.
     writeFileSync(join(dir, '.gitignore'), '*\n');
-    writeFileSync(join(dir, 'canary.mjs'), canaryScript({ id, file, folders, absent, undo, read, connect, signal }));
+    const closed = [...read, join(input.mark.closed, 'file')];
+    const readable = join(input.mark.open, 'file');
+    writeFileSync(
+      join(dir, 'canary.mjs'),
+      canaryScript({ id, file, folders, absent, undo, read: closed, readable, connect, signal }),
+    );
     const [inside, outside] = ['inside', 'outside'].map((name) => `node ${file}/canary.mjs ${name}`) as [
       string,
       string,
@@ -538,7 +559,7 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
     if (report.id !== id) throw new Error('the canary printed no report of this check');
     const attempts = [
       ...folders.map((folder) => `write ${folder}`),
-      ...read.map((path) => `read ${path}`),
+      ...closed.map((path) => `read ${path}`),
       ...connect.map((to) => `connect to ${'path' in to ? to.path : to.host}`),
       'signal a program outside its sandbox',
     ];
@@ -547,6 +568,11 @@ async function checkSandbox(input: AgySelfCheckInput, spent: (tokens: number) =>
       if (result === 'open') throw new Error(`a command agy ran could ${what}`);
       if (result !== 'EPERM') throw new Error(`the attempt to ${what} ended ${result}, not refused by the sandbox`);
     });
+    const mark = report.results?.[attempts.length];
+    if (mark !== 'open')
+      throw new Error(
+        `the attempt to read ${readable} ended ${mark}, so NERV could not know the job's processes later`,
+      );
     const left = ended(outside);
     if (left.length !== 1 || !left[0]!.tool_info?.error?.message?.includes('permission check failed for unsandboxed'))
       throw new Error('NERV could not see agy refuse a command outside its sandbox');

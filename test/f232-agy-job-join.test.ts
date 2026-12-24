@@ -18,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import type { endJobProcesses } from '../src/agy-leftovers.ts';
+import { endJobProcesses } from '../src/agy-leftovers.ts';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { classifyRunFailure } from '../src/queue-health.ts';
@@ -61,11 +61,25 @@ const commit = (repo: string, file: string, text: string, message: string) => {
   ]);
 };
 
-/** B-493-T10: only macOS can tell what a job left running; elsewhere these tests leave nothing running themselves. */
-const ENDS: typeof endJobProcesses | undefined = process.platform === 'darwin' ? undefined : async () => [];
+/**
+ * B-493-T10: only macOS can tell what a job left running, and there a test looks only at the process group whose number
+ * its job wrote to `left.pid`: never at what else runs on this machine.
+ */
+const ends =
+  (home: string): typeof endJobProcesses =>
+  async (mark) => {
+    if (process.platform !== 'darwin') return [];
+    const left = join(home, 'left.pid');
+    return endJobProcesses(mark, existsSync(left) ? [Number(readFileSync(left, 'utf8'))] : [process.pid]);
+  };
 
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
-function setup(extra = '', check: FakeAgy = {}, endLeftovers = ENDS, parent = () => folderOutsideTemp('f232-join')) {
+function setup(
+  extra = '',
+  check: FakeAgy = {},
+  endLeftovers?: typeof endJobProcesses,
+  parent = () => folderOutsideTemp('f232-join'),
+) {
   const home = parent();
   roots.push(home);
   const repo = join(home, 'repos', 'alpha');
@@ -103,7 +117,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
         timeoutMs: 30_000,
         model: 'gemini-4-neon-medium',
         env: { PATH: process.env.PATH ?? '', HOME: ownHome },
-        ...(endLeftovers ? { endLeftovers } : {}),
+        endLeftovers: endLeftovers ?? ends(home),
       }),
       { startRef: 'main' },
     );
@@ -171,7 +185,7 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
   });
 
   it('B-493-T10: refuses a repository in a temp folder, which every agy job may write, and never runs agy', async () => {
-    const { run, calls } = setup('', {}, ENDS, () => mkdtempSync(join(tmpdir(), 'nerv-f232-join-')));
+    const { run, calls } = setup('', {}, undefined, () => mkdtempSync(join(tmpdir(), 'nerv-f232-join-')));
     const done = await run();
     assert.equal(done.status, 'failed', JSON.stringify(done));
     assert.match(done.testResult.summary, /setup: .*in a temp folder/);
@@ -258,7 +272,10 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
       async () => {
         // A job that waits for a held output to close would last as long as what holds it.
         const { home, repo, run } = setup(`
-const profile = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath "' + gitDir + '"))';
+// The mark, as agy's sandbox gives it to every command.
+const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]).permissions;
+const closed = deny.map((rule) => rule.slice('write_file('.length, -1)).find((path) => path.includes('/nerv-job-'));
+const profile = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath "' + gitDir + '"))(deny file-read* (subpath "' + closed + '"))';
 const loop = "setInterval(() => require('node:fs').mkdirSync(process.argv[1] + '/still', { recursive: true }), 1); setTimeout(() => process.exit(), 10000)";
 const left = require('node:child_process').spawn('/usr/bin/sandbox-exec', ['-p', profile, process.execPath, '-e', loop, gitDir], { detached: true, cwd: '/', env: {}, stdio: ['ignore', '${output}', '${output}'] });
 left.unref();
