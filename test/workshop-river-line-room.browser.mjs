@@ -90,3 +90,55 @@ for (const [language, noRoom, waits, through] of /** @type {const} */ ([
       fixture.close();
     }
   });
+
+for (const [language, waits, other] of /** @type {const} */ ([
+  ['en', 'waits on', 'other'],
+  ['it', 'aspetta', 'altr'],
+]))
+  test(
+    `F-238-T14: a card that counts what it waits on names it all on hover and press (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        later: false,
+        // Seven queues (steps 60 and 61 have their own night); every later step needs one of each batch before it.
+        batches: [21, 31, 41, 51, 71].map((from) => Array.from({ length: 9 }, (_, i) => id(from + i))),
+        dependsOn: Object.fromEntries(
+          Array.from({ length: 21 }, (_, i) => 80 + i).map((n) => [
+            id(n),
+            [11, 21, 31, 41, 51, 62, 71, 80, 90].filter((k) => k + 9 < n).map(id),
+          ]),
+        ),
+      });
+      try {
+        await browser(async (b) => {
+          const { evaluate, until, page } = b;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1400,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await fixture.open(b);
+          await until(`${RIVER}.querySelectorAll('[data-batch-id]').length > 7`, 15000);
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          const notes = `[...${RIVER}.querySelectorAll('.bx-bb-note')]`;
+          const counted = `${notes}.filter((n) => /\\+ \\d+ ${other}/.test(n.querySelector('button').textContent))`;
+          await until(`${counted}.length > 0`, 10000);
+          const whole = await evaluate(`${counted}[0].title`);
+          assert.ok(whole.startsWith(waits), whole);
+          assert.doesNotMatch(whole, /\+ \d+/);
+          for (const q of [2, 3, 4, 5, 6, 7]) assert.ok(whole.includes(`Q-0${q}·1`), whole);
+          await evaluate(`${counted}[0].querySelector('button').click()`);
+          await until(
+            `${counted}[0].querySelector('bx-popover').textContent.trim() === ${JSON.stringify(whole)}`,
+            5000,
+          );
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );

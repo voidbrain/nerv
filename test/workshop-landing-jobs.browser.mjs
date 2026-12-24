@@ -1,7 +1,7 @@
 // @ts-check
 // F-191-T13, F-238-T04: a train in flight names its failed CI job, a link to its run, on the landing board, and in
-// its panel its expected merge time (its start plus the measured landing time, F-170-T24); its other jobs and reruns
-// come back to the panel with F-238-T10; the PR of NERV's own landing waits on
+// its panel its expected merge time (its start plus the measured landing time, F-170-T24); F-238-T10: the panel names
+// every CI job with its state in words, and the reruns; the PR of NERV's own landing waits on
 // its repository's lander card; the home Agenda card has one line per train in flight, and the line opens the Workshop's
 // river at the landing board. Italian and English; axe clean. In Chrome (run `npm run build`
 // first). Neutral invented data.
@@ -23,12 +23,30 @@ const WORDS = {
     agenda: 'Train #101',
     nerv: 'NERV landing',
     progress: 'In progress',
+    jobs: [
+      'CI jobs',
+      'unit · passed',
+      'build · running',
+      'lint · queued',
+      'pages · cancelled with no runner',
+      '2 reruns',
+    ],
+    failed: /^browser \(it\).*· failed$/,
   },
   it: {
     expected: 'merge previsto',
     agenda: 'Treno #101',
     nerv: 'Atterraggio NERV',
     progress: 'In corso',
+    jobs: [
+      'Job della CI',
+      'unit · superato',
+      'build · in corso',
+      'lint · in coda',
+      'pages · annullato senza runner',
+      '2 rilanci',
+    ],
+    failed: /^browser \(it\).*· fallito$/,
   },
 };
 
@@ -108,6 +126,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 merged: false,
               })),
               reruns: 2,
+              jobs: [
+                { name: 'unit', state: 'passed', url: '' },
+                { name: 'browser (it)', state: 'failed', url: RUN },
+                { name: 'build', state: 'running', url: '' },
+                { name: 'lint', state: 'queued', url: '' },
+                { name: 'pages', state: 'cancelled', url: '' },
+              ],
             },
           ],
         }),
@@ -187,6 +212,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(facts, /Merge \S/);
           assert.ok(!facts.includes(w.expected), `the panel does not repeat merge: ${facts}`);
           assert.doesNotMatch(facts, /merge\s+merge/i);
+          for (const said of w.jobs) assert.ok(facts.includes(said), `${said}: ${facts}`);
+          const failed = await evaluate(
+            `(() => { const a = [...document.querySelectorAll(${JSON.stringify(panel + ' a')})].find((x) => x.textContent.startsWith('browser (it)')); return a && [a.href, a.closest('li').textContent.replace(/\\s+/g, ' ').trim()]; })()`,
+          );
+          assert.equal(failed?.[0], RUN, 'the failed job opens its run from the panel');
+          assert.match(failed[1], w.failed);
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun(panel)), { violations: [], undecided: [] }, 'panel axe');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
