@@ -316,7 +316,7 @@ async function preparePlate(
       return details.get(part)!;
     };
     // The plate: each part once, in the order asked, with its copies.
-    const plate: { part: PartFile; copies: number }[] = [];
+    const plate: { part: PartFile; copies: number; said: string }[] = [];
     for (const item of wantedParts(partWords, one)) {
       const said = item.words.join(' ');
       const picked = await pickParts(printed, item, detail, lang);
@@ -356,7 +356,7 @@ async function preparePlate(
               ? `${italianName(part)} di ${who} è nella richiesta più di una volta. Quanti pezzi ne stampo?`
               : `${label(part)} of ${who} is in the request more than once. How many should I print?`,
           );
-        plate.push({ part, copies });
+        plate.push({ part, copies, said });
       }
     }
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
@@ -422,6 +422,7 @@ async function preparePlate(
         ...(wanted ? { colour: wanted } : {}),
         externalSpool,
         label: { parts: what, drone: who },
+        named: plate.map((p) => ({ name: label(p.part), said: p.said })),
       },
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };

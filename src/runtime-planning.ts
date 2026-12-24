@@ -49,8 +49,18 @@ import {
   printerControlWords,
   printerName,
 } from './printer-control.ts';
+import {
+  askedStart,
+  judgeRefused,
+  readyPlate,
+  startChoice,
+  startQuestion,
+  startReply,
+  startSent,
+  startedReply,
+} from './print-question.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
-import { withContext } from './comms-view.ts';
+import { withContext, withoutPage } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -174,6 +184,8 @@ export class RuntimePlanning {
           .then((c) => (typeof c === 'string' && Number.isFinite(Date.parse(c)) ? c : new Date().toISOString()))
           .catch(() => new Date().toISOString());
     const fromPage = withContext(message, followup?.about ?? '');
+    // B-497-T08: the owner's own words for the judges: earlier ones only while he answers a question about them.
+    const ownWords = [message, ...(followup?.answering ? context.map((t) => withoutPage(t.request)).reverse() : [])];
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -213,6 +225,8 @@ export class RuntimePlanning {
         durationMs !== undefined ? stepModel : undefined,
         durationMs !== undefined ? roundTokens : undefined,
       );
+    // B-497-T09: a print of this request was sent to the printer, or may have been: it can be running now.
+    const maybeStarted = () => steps.some((s) => startSent(s, (x) => x.reason === GATE_UNKNOWN));
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
@@ -235,7 +249,8 @@ export class RuntimePlanning {
       // A blank error gets the fixed reason, so the reply never ends in ": ".
       const said = status === 'failed' && !reply && !proactive;
       const why = error?.trim();
-      if (said)
+      if (said && maybeStarted()) reply = startedReply(lang());
+      else if (said)
         reply = (
           lang() === 'it'
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
@@ -317,6 +332,59 @@ export class RuntimePlanning {
       const { outcome = 'invalid', reason, error, result } = r;
       await record(sortieId, steps, { tool: 'printer.status', args: {}, outcome, reason, error, result }, r.actionId);
       if (line) return finish('done', line);
+    }
+    // B-497-T09: NERV's own question about a plate that is ready: no model writes it, or takes the yes or no.
+    const plateReady = () => (proactive || alone ? undefined : readyPlate(steps, (s) => s.reason === GATE_UNKNOWN));
+    const askStart = async (why: 'refused' | 'no-answer' | 'offline'): Promise<ChatReply | undefined> => {
+      const plate = plateReady();
+      if (!plate) return undefined;
+      const text = startQuestion(lang(), plate, why, maybeStarted());
+      const question = (await this.host.nervous
+        .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
+        .catch(() => undefined)) as { text: string; expires: string } | undefined;
+      // Another question already waits in this conversation: the owner still learns that the plate is ready.
+      if (!question) return finish('done', startReply(lang(), plate, 'closed', maybeStarted()));
+      return { sortieId, reply: question.text, question, steps, waiting };
+    };
+    const asked = followup?.answering ? plateReady() : undefined;
+    const choice = asked && askedStart(context.at(-1)?.reply, asked) ? startChoice(message) : undefined;
+    if (asked && choice === 'no') return finish('done', startReply(lang(), asked, 'no'));
+    if (asked && choice === 'yes') {
+      const { tool, args, base } = asked;
+      if (base) {
+        const offers = await this.host.remoteOffers().catch(() => [] as RemoteOffer[]);
+        if (!offers.some((o) => o.base === base && o.tools.includes('printer.start')))
+          return (await askStart('offline'))!;
+      }
+      // The same gate as ever: the judges see the question and the yes, and the owner's card decides.
+      const r: ActReply | { outcome: 'invalid'; reason: string } = await this.host
+        .gate(sortieId, { request: message, tool, args, ownWords, earlier: context.slice(-3) })
+        .catch((e: unknown) => ({ outcome: 'invalid' as const, reason: gateFailure(e, false) }));
+      const { outcome, reason } = r;
+      const said = outcome === 'approval' ? `Waiting for the owner's approval; NOT done yet. ${reason}`.trim() : reason;
+      const error = 'error' in r ? r.error : undefined;
+      const result = 'result' in r ? r.result : undefined;
+      await record(
+        sortieId,
+        steps,
+        {
+          tool,
+          args,
+          outcome,
+          ...(said ? { reason: said } : {}),
+          ...(result !== undefined ? { result } : {}),
+          ...(error ? { error } : {}),
+        },
+        'actionId' in r ? r.actionId : undefined,
+      );
+      if ('approvalId' in r && r.approvalId) {
+        waiting.push(...(r.approvalIds ?? [r.approvalId]).map((approvalId) => ({ approvalId, tool, reason })));
+        return finish('done', waitingReply(lang(), tool, args));
+      }
+      if (outcome === 'reject') return finish('done', startReply(lang(), asked, 'again'));
+      if (reason === GATE_UNKNOWN) return finish('done', unknownReply(lang(), tool, args));
+      if (outcome === 'invalid') return finish('done', startReply(lang(), asked, 'closed'));
+      return finish('done', doneReply(lang(), ranSteps()));
     }
     // F-087-T16: "riprendi la stampa": the state first, then the owner's card (as printer.start), then the printer's
     // own answer: no model proposes the action or writes the reply.
@@ -627,6 +695,9 @@ export class RuntimePlanning {
       // B-175: after an isolation refusal only a reply is taken; anything else ends with the result itself.
       if (isolationNote && (out.error || !out.plan || !('reply' in out.plan))) return finish('done', answeredReply());
       if (out.error) {
+        // B-497-T09: the slice is done: the owner is asked, instead of losing it with the model's answer.
+        const plate = await askStart('no-answer');
+        if (plate) return plate;
         // F-155-T03: a call that gave up before any answer is the measurable timeout: re-ask this step once on cloud.
         if ((out.error === 'Brain unavailable.' || /timed out/i.test(out.error)) && (await cloudFallback('timeout')))
           continue;
@@ -740,6 +811,7 @@ export class RuntimePlanning {
                   request: fromPage,
                   tool: t,
                   args: a,
+                  ownWords,
                   ...(context.length ? { earlier: context.slice(-3) } : {}),
                 })
                 .catch(() => ({ outcome: 'reject' as const, reason: 'Gate error' }));
@@ -1013,6 +1085,7 @@ export class RuntimePlanning {
           request: fromPage,
           tool,
           args,
+          ownWords,
           ...(context.length ? { earlier: context.slice(-3) } : {}),
         })
         .catch((e: unknown) => ({
@@ -1057,6 +1130,11 @@ export class RuntimePlanning {
       // gate as grant, approval or a decision ends its chain, so a later failure may ask the cloud once again.
       if (r.outcome === 'invalid' && r.reason === GATE_MALFORMED) await cloudFallback('schema-rejected');
       else if (r.outcome !== 'invalid') fallbackUsed = false;
+      // B-497-T09: a judge refused the start of a plate NERV sliced: NERV asks the owner itself, with the parts named.
+      if (!('blocked' in r && r.blocked) && judgeRefused(steps.at(-1)!)) {
+        const question = await askStart('refused');
+        if (question) return question;
+      }
       // B-175 (owner decision 2026-11-26): an isolation refusal does not depend on the arguments, so a retry never
       // runs; the service's reply says what happened and how to start a clean conversation.
       if (
@@ -1096,6 +1174,8 @@ export class RuntimePlanning {
         );
       }
     }
+    const plate = await askStart('no-answer');
+    if (plate) return plate;
     // At the step limit, what did run is reported as done rather than "could not finish".
     if (ranSteps().length) return finish('done', doneReply(lang(), ranSteps()));
     const unsure = steps.find((s) => s.reason === GATE_UNKNOWN);

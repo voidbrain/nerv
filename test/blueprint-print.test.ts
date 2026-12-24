@@ -496,6 +496,7 @@ for (const phrase of [
   });
 }
 
+
 // B-615 (owner 2026-12-24, "italian phrase had understanding problems"): the bumper words, "the new one" and words that
 // only describe the part. [part ids, in the order asked]
 const FIN = 'gps-buzzer-fin';
@@ -717,3 +718,22 @@ test('B-615: "stampa la pinna gps e le antenne di Butter" (owner 2026-12-24) is 
   assert.equal(out.prepared.request.copies ?? 1, 1);
   assert.deepEqual(out.prepared.request.others, [{ ...smokeFile(BACK), copies: 1 }]);
 });
+
+// B-497-T08 (owner 2026-12-24): the plate for the judges, part by part, each with the words that named it.
+for (const [phrase, words] of [
+  ['stampa la pinna gps e le antenne di Smoke', ['pinna gps', 'antenne']],
+  ['stampa il GPS buzzer fin e il back bumper di Smoke', ['gps buzzer fin', 'back bumper']],
+  ['stampa la pinna e il retro di Smoke', ['pinna', 'retro']],
+] as const)
+  test(`B-497-T08: "${phrase}" says which words named which part`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    assert.deepEqual(
+      out.prepared.named?.map(({ name, said }) => [name, said.toLowerCase()]),
+      [
+        ['GPS buzzer fin', words[0]],
+        ['O4 antennas, back bumper', words[1]],
+      ],
+    );
+  });
+
