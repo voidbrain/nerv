@@ -16,6 +16,7 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const SAVED = { en: 'Settings saved.', it: 'Impostazioni salvate.' };
 const ZONE = { en: 'Time zone', it: 'Fuso orario' };
 const UPDATES = { en: 'Updates', it: 'Aggiornamenti' };
+const AUTOMATIC = { en: 'Automatic', it: 'Automatici' };
 /** F-130-T48: what leaves the form, is cut, or stands on two rows; `extra`: the time drawn that much wider, as on Linux. */
 const FIT = (/** @type {number} */ extra) => `(() => {
   const form = document.querySelector('nerv-settings-panel form'), field = (n) => form.querySelector('[data-field=' + n + ']');
@@ -25,11 +26,15 @@ const FIT = (/** @type {number} */ extra) => `(() => {
   const out = [...form.querySelectorAll('.grid *')].filter((e) => box(e).right > box(form).right + 0.5).map((e) => (e.dataset.field ?? e.textContent.trim()) + ' outside');
   for (const n of ['briefAt', ...(form.closest('.eva-old') ? ['mode'] : [])]) {
     const alone = field(n).cloneNode(true);
+    alone.value = field(n).value;
     alone.style.cssText = 'position:absolute;flex:none;width:max-content;max-width:none';
     field(n).after(alone);
     if (box(field(n)).width < box(alone).width - 0.5) out.push(n + ' cut');
     alone.remove();
   }
+  for (const n of ['checkHour', 'applyHour', 'quietFrom', 'quietUntil']) if (field(n).scrollWidth > field(n).clientWidth) out.push(n + ' cut');
+  const devices = box(document.querySelector('nerv-settings-panel [data-testid=st-devices]'));
+  if (devices.left > box(form).left + 1) out.push(...[...form.querySelectorAll('.grid *')].filter((e) => box(e).right > devices.left).map((e) => (e.dataset.field ?? e.textContent.trim()) + ' over the devices'));
   if (Math.abs(mid('briefEnabled') - mid('briefAt')) > 1.5) out.push('the brief on two rows');
   if (box(field('quietFrom').parentElement).height > box(field('quietFrom')).height * 1.5) out.push('the quiet hours on two rows');
   wider.remove();
@@ -107,6 +112,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`window.cut = ''; ${panel}.querySelector('[data-testid="st-read"]').click()`);
           await until(`${field('briefAt')}?.value === '07:30' && !${field('checkHour')}.disabled`, 10000);
           assert.deepEqual(await evaluate(`[${field('mode')}.value, ${field('checkHour')}.value]`), ['notify', '6']);
+          // F-130-T48: the switch says what is automatic: its row's label is part of its name.
+          const { result: box } = await page('Runtime.evaluate', { expression: field('enabled') });
+          const { nodes } = await page('Accessibility.getPartialAXTree', {
+            objectId: box.objectId,
+            fetchRelatives: false,
+          });
+          assert.equal(nodes[0].name.value, `${UPDATES[language]} ${AUTOMATIC[language]}`);
           // F-130-T38: the zone and the Telegram freshness can be changed; a wrong zone is said and saves nothing.
           assert.deepEqual(await evaluate(`[${field('timeZone')}.value, ${field('channelFreshSeconds')}.value]`), [
             'Europe/Rome',
@@ -273,7 +285,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
             assert.deepEqual(found, []);
           };
-          await fits('Simple', [320, 390, 1280, 1440]);
+          // The widths on both sides of each limit where a label goes above its box, and the ones that were cut before.
+          await fits('Simple', [320, 390, 416, 428, 1112, 1136, 1280, 1440]);
           await evaluate(
             `localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify({ theme: 'eva', mode: 'dark', accent: 'orange' }))})`,
           );
@@ -281,7 +294,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('.eva-old') && ${status} === ${JSON.stringify(w.unread)}`, 30000);
           await evaluate(`window.cut = ''; ${panel}.querySelector('[data-testid="st-read"]').click()`);
           await until(`!${field('checkHour')}.disabled`, 10000);
-          await fits('Eva', [320, 600, 1100, 1280, 1366, 1440]);
+          await fits('Eva', [320, 390, 512, 600, 636, 648, 1100, 1260, 1280, 1366, 1390, 1440]);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
