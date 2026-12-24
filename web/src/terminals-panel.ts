@@ -257,7 +257,7 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
       white-space: nowrap;
     }
     .says bx-meter {
-      flex: 0 1 180px;
+      flex: 0 1 96px;
     }
     .moved {
       color: var(--warn);

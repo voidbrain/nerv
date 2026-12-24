@@ -134,7 +134,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           deviceScaleFactor: 1,
           mobile: false,
         });
-        await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
+        const tabs = `document.querySelectorAll('nerv-terminals-panel [role="tab"]')`;
+        await until(`${tabs}.length === 2`, 10000);
+        await evaluate(`${tabs}[1].click()`);
         await until(`[...document.querySelectorAll('.says')].some((x) => x.checkVisibility())`, 10000);
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
