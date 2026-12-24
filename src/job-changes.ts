@@ -24,6 +24,13 @@ export function viewOf(kept: string | null, views: readonly FileView[]): FileVie
 type Side = FileComparison['before'];
 type Missing = Extract<Side, { missing: string }>;
 
+/** A name with its unseen signs written out, as the code view does: one that turns the text round shows another name. */
+export const plainName = (name: string): string =>
+  name.replace(
+    /[\p{Cc}\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu,
+    (sign) => `[U+${sign.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`,
+  );
+
 function size(bytes: number, language: DateLanguage): string {
   const [n, unit] = bytes < 1024 ? [bytes, 'B'] : bytes < 1024 ** 2 ? [bytes / 1024, 'KB'] : [bytes / 1024 ** 2, 'MB'];
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: unit === 'MB' ? 1 : 0 }).format(n)} ${unit}`;

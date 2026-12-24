@@ -51,8 +51,12 @@ export class ComparePanel {
   protected close(): void {
     this.opener.open.set(false);
     this.drawn(() => {
-      this.opener.button?.focus({ preventScroll: true });
       scrollTo(0, this.opener.from);
+      this.opener.released(() => {
+        // Not when the owner opened it again or went on elsewhere meanwhile.
+        if (!this.opener.open() && document.activeElement === document.body)
+          this.opener.button?.focus({ preventScroll: true });
+      });
     });
   }
 

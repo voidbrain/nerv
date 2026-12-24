@@ -1,7 +1,7 @@
 // @ts-check
 // F-174-T33: Compare on /coding in Chrome (run `npm run build` first), in English and Italian: a worktree against main
 // as last fetched, the files that differ, one opened to its two texts, other versions found by typing, a commit by its
-// number, and each state in words: reading, no difference, too large, not read, gone, busy, too slow, changed meanwhile;
+// number, and each state in words: reading, no difference, too large, not read, gone, busy, too slow, changed meanwhile, always changing;
 // 1440 and 390 px, axe clean; its place below the jobs and a terminal, clear of the chat button, and its own button on
 // the first screen. The comparison is the real one, on an invented repository. With COMPARE_SHOTS=<folder> it keeps a
 // picture of each, to lay beside the owner's coding-selection-compare-1440.png.
@@ -67,6 +67,9 @@ const WORDS = {
       'Not read in the time or size NERV allows: 7 files. Their lines are not counted.',
     ],
     moved: 'These versions changed meanwhile: NERV compared them again.',
+    restless: 'This folder keeps changing, so NERV stopped. Compare again when it is still.',
+    failed: 'This file cannot be read now.',
+    lost: 'src/new.ts is no longer among the files that differ.',
     sides: 'This project’s versions cannot be read now.',
     noProjects: 'No project to compare: NERV has no coding projects set up.',
   },
@@ -109,6 +112,9 @@ const WORDS = {
       'Non letti nel tempo o nella dimensione che NERV concede: 7 file. Le loro righe non sono contate.',
     ],
     moved: 'Queste versioni sono cambiate nel frattempo: NERV le ha confrontate di nuovo.',
+    restless: 'Questa cartella continua a cambiare, quindi NERV si è fermato. Confronta di nuovo quando è ferma.',
+    failed: 'Questo file non si legge ora.',
+    lost: 'src/new.ts non è più tra i file diversi.',
     sides: 'Le versioni di questo progetto non si leggono ora.',
     noProjects: 'Nessun progetto da confrontare: NERV non ha progetti di codice configurati.',
   },
@@ -180,19 +186,23 @@ function project(root) {
 }
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`two versions of a project are compared on the Coding page (${language})`, { timeout: 240000 }, async () => {
+  test(`two versions of a project are compared on the Coding page (${language})`, { timeout: 360000 }, async () => {
     const W = WORDS[language];
     const root = mkdtempSync(join(tmpdir(), 'nerv-compare-web-'));
     const web = join(root, 'web');
     cpSync(resolve('dist/web/browser'), web, { recursive: true });
     const { lane, start, allowed } = project(root);
     const store = new Store(join(root, 'nerv.db'), undefined, { home: root });
+    let entries = 0;
     const real = compareApi(
       () => [allowed, { ...allowed, id: 'bricks' }],
-      async () => async () => undefined,
+      async () => {
+        entries++;
+        return async () => undefined;
+      },
     );
     // What the service does for a moment instead: refuse, wait, or give another answer.
-    /** @type {{ projects?: string[], sides?: boolean, status?: 404 | 503 | 504, wait?: Promise<void>, over?: object }} */
+    /** @type {{ projects?: string[], sides?: boolean, status?: 404 | 503 | 504, wait?: Promise<void>, over?: object, writing?: boolean, file?: 404, texts?: object }} */
     const gate = {};
     let asked = 0;
     /** @type {import('../src/version-compare-routes.ts').CompareApi} */
@@ -203,12 +213,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         if (gate.sides) throw new CompareError(409, 'invented');
         return real.sides(repo);
       },
-      versions: async (repo, request) => {
+      versions: async (repo, request, after) => {
         asked++;
         const { status, over, wait } = gate;
         await wait;
         if (status) throw new CompareError(status, 'invented');
-        return { ...(await real.versions(repo, request)), ...over };
+        const comparison = { ...(await real.versions(repo, request, after)), ...over };
+        // A job that writes all the time.
+        if (gate.writing) write(lane, { 'src/new.ts': `export const fresh = ${asked + 1000};\n` });
+        return comparison;
+      },
+      file: async (repo, request) => {
+        if (gate.file) throw new CompareError(gate.file, 'invented');
+        return { ...(await real.file(repo, request)), ...gate.texts };
       },
     };
     Object.assign(store, {
@@ -500,8 +517,102 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await shot('limits');
           delete gate.over;
           write(lane, { 'src/new.ts': `export const fresh = ${width};\n` });
+          // The pressed file opens, not the first; its row keeps the focus. The second comparison is not an entry of its own.
+          const opened = `document.querySelector('${rows}.on .path')?.textContent`;
+          const focused = `document.activeElement.querySelector?.('.path')?.textContent`;
+          const due = `(${code}).includes('dayIn')`;
+          await evaluate(`document.querySelectorAll('${rows}')[${place('src/reminders/due.ts')}].focus()`);
+          [asked, entries] = [0, 0];
           await file('src/reminders/due.ts');
-          await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.moved)})`, 15000);
+          await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.moved)}) && ${due}`, 30000);
+          assert.deepEqual([await evaluate(opened), await evaluate(focused)], Array(2).fill('src/reminders/due.ts'));
+          assert.deepEqual([asked, entries], [1, 0], 'one comparison more, and no entry');
+
+          // A folder that never stops changing: one try by itself, then words and a button, which tries once more.
+          gate.writing = true;
+          write(lane, { 'src/new.ts': `export const fresh = ${width + 1};\n` });
+          asked = 0;
+          await file('config/keys.txt');
+          await noted(W.restless);
+          await new Promise((done) => setTimeout(done, 1500));
+          assert.equal(asked, 1, 'it stopped');
+          await fits('a folder that keeps changing');
+          await shot('restless');
+          await press(`${at('vc-then')} button`);
+          await until(`${focused} === 'config/keys.txt'`, 5000);
+          await noted(W.restless);
+          assert.equal(asked, 2, 'one more');
+          delete gate.writing;
+          await press(`${at('vc-then')} button`);
+          await until(`${text('nerv-compare-view nerv-file-view .note')} === ${JSON.stringify(W.secret)}`, 15000);
+          assert.equal(await evaluate(opened), 'config/keys.txt');
+          assert.ok(asked <= 3, `${asked} comparisons`);
+
+          // The pressed file no longer differs: that is said, and no other opens in its place.
+          rmSync(join(lane, 'src/new.ts'));
+          await file('src/new.ts');
+          await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.lost)})`, 15000);
+          assert.equal(await evaluate(opened), undefined);
+          write(lane, { 'src/new.ts': 'export const fresh = 1;\n' });
+
+          // A file of a version that is gone: the versions can be read again from there.
+          gate.file = 404;
+          await file('config/keys.txt');
+          await noted(W.failed);
+          delete gate.file;
+          await press(`${at('vc-then')} button`);
+          await until(`${texts(rows)}.length === 9`, 15000);
+
+          // 20,000 changed lines: the editor compares them in its worker, so the page does not stand still for those seconds.
+          const many = (word) => ({
+            text: Array.from({ length: 20000 }, (_, i) => word + i * 7).join('\n'),
+            hidden: false,
+          });
+          gate.texts = { before: many('n'), after: many('o') };
+          await evaluate(
+            `(() => { let was = performance.now(); window.longest = 0; window.beat = setInterval(() => { const now = performance.now(); window.longest = Math.max(window.longest, now - was); was = now; }, 20); })()`,
+          );
+          await file('config/keys.txt');
+          await until(`!!document.querySelector('nerv-compare-view .line-insert')`, 30000);
+          const longest = await evaluate(`(clearInterval(window.beat), Math.round(window.longest))`);
+          assert.ok(longest < 3500, `the page stood still for ${longest} ms`);
+          delete gate.texts;
+
+          // A mark that turns the text round is written out in a name. Windows and git differ on such names on disk.
+          if (process.platform !== 'win32') {
+            const turned = 'src/invoice\u202etxt.exe';
+            const afresh = async () => {
+              for (let i = 0; i < 2; i++) await press(`${at('vc-swap')} button`);
+            };
+            write(lane, { [turned]: 'x\n' });
+            await afresh();
+            await until(`${texts(rows)}.some((f) => f.startsWith('src/invoice[U+202E]txt.exe'))`, 15000);
+            rmSync(join(lane, turned));
+            await afresh();
+            await until(`${texts(rows)}.length === 9`, 15000);
+          }
+
+          // Enter held on Close closes, and the key's repeats do not open it again; the button gets the focus after.
+          await evaluate(`document.querySelector('${at('vc-close')} button').focus()`);
+          const enter = (type, autoRepeat = false) =>
+            page('Input.dispatchKeyEvent', {
+              type,
+              autoRepeat,
+              ...(type === 'keyDown' && { text: '\r' }),
+              key: 'Enter',
+              code: 'Enter',
+              windowsVirtualKeyCode: 13,
+            });
+          await enter('keyDown');
+          for (let i = 0; i < 12; i++) {
+            await new Promise((done) => setTimeout(done, 40));
+            await enter('keyDown', true);
+            assert.equal(await evaluate(`!!document.querySelector('nerv-compare-view')`), false, `closed, repeat ${i}`);
+          }
+          await enter('keyUp');
+          await until(`!!document.activeElement.closest('[data-testid="vc-open"]')`, 5000);
+          await press('[data-testid="vc-open"] button');
+          await until(`${texts(rows)}.length === 9`, 15000);
 
           // Close gives the focus back to the button; a base with no project says so.
           await press(`${at('vc-close')} button`);

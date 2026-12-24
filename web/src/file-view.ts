@@ -2,13 +2,24 @@ import { Component, DestroyRef, ElementRef, computed, inject, input, signal } fr
 import { BxCodeView } from '@voidbrain/bricks/code-view';
 import { BxTabs } from '@voidbrain/bricks/components';
 import type { ChangedFile } from '../../src/file-texts.ts';
-import { fileViews, viewHeight, viewOf, type ShownTexts } from '../../src/job-changes.ts';
+import { fileViews, plainName, viewHeight, viewOf, type ShownTexts } from '../../src/job-changes.ts';
 import { Language } from './language.ts';
 
 /** The owner's chosen view, the same for every file on this device. */
 const VIEW_KEY = 'nerv.code.view';
 /** Two texts beside each other need this much room, in px. */
 const WIDE = 800;
+
+// Comparing two texts can take the editor its limit of 5 s: in a worker, so that the page goes on meanwhile. The path is
+// relative because Angular's build only takes such a one.
+Object.assign(globalThis, {
+  MonacoEnvironment: {
+    getWorker: () =>
+      new Worker(new URL('../../node_modules/monaco-editor/esm/vs/editor/editor.worker.js', import.meta.url), {
+        type: 'module',
+      }),
+  },
+});
 
 /**
  * F-216-T04, F-174-T33: a changed file's two texts in 🧱 Bricks' code view, loaded with the first one: beside each other,
@@ -32,13 +43,13 @@ const WIDE = 800;
       <div role="tabpanel" [id]="viewId()" [attr.aria-labelledby]="bar.tabId(view())">
         @switch (view()) {
           @case ('original') {
-            <bx-code-view [label]="f.path + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcOriginal" [fileName]="f.from ?? f.path" [code]="s.before" [style.block-size.px]="height()" />
           }
           @case ('modified') {
-            <bx-code-view [label]="f.path + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name() + ', ' + t().jcModified" [fileName]="f.path" [code]="s.after" [style.block-size.px]="height()" />
           }
           @default {
-            <bx-code-view [label]="f.path" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [style.block-size.px]="height()" />
+            <bx-code-view [label]="name()" [fileName]="f.path" [original]="s.before" [code]="s.after" [diffLayout]="view() === 'side' ? 'side-by-side' : 'inline'" [style.block-size.px]="height()" />
           }
         }
       </div>
@@ -98,6 +109,7 @@ export class FileView {
   readonly note = input('');
 
   protected readonly t = inject(Language).t;
+  protected readonly name = computed(() => plainName(this.file().path));
   /** Null until the first measure: the editor is not made for a width it does not have. */
   protected readonly wide = signal<boolean | null>(null);
   private readonly kept = signal(localStorage.getItem(VIEW_KEY));

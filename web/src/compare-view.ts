@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, inject, output, signal } from '@angular/core';
 import { BxButton, BxCombobox, BxIconButton, BxInput, BxSelect, BxSpinner } from '@voidbrain/bricks/components';
 import { commitSide, compareFailure, firstSides, sideOptions, sumNotes, textNote } from '../../src/compare-view.ts';
-import { shownTexts, type ShownTexts } from '../../src/job-changes.ts';
+import { plainName, shownTexts, type ShownTexts } from '../../src/job-changes.ts';
 import { projectName } from '../../src/running-agents.ts';
 import type { CompareSides, CompareWay, FileComparison, VersionComparison } from '../../src/version-compare.ts';
 import { ChangedFileLine } from './changed-file.ts';
@@ -38,6 +38,11 @@ const PROJECT_KEY = 'nerv.compare.project';
     <ng-template #opened>
       @if (note(); as words) {
         <p class="say" role="status" data-testid="vc-note">{{ words }}</p>
+        @if (then(); as next) {
+          <div class="bar last">
+            <bx-button size="sm" variant="secondary" data-testid="vc-then" (pressed)="next === 'sides' ? readSides(false) : follow()">{{ next === 'sides' ? t().vcReload : t().vcCompareAgain }}</bx-button>
+          </div>
+        }
       } @else if (file(); as f) {
         @if (texts(); as s) {
           <nerv-file-view viewId="vc-code" [file]="f" [texts]="s" [note]="textNote(f, s, lang())" />
@@ -280,11 +285,17 @@ export class CompareView {
   private readonly moved = signal(false);
   protected readonly place = signal<number | null>(null);
   protected readonly note = signal('');
+  /** What to do about the note: read the versions again, or compare them again. */
+  protected readonly then = signal<'' | 'sides' | 'versions'>('');
+  /** The open file that no longer differs after a comparison made again. */
+  private readonly lost = signal('');
   protected readonly texts = signal<ShownTexts | null>(null);
   protected readonly beside = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private running = false;
-  /** The comparison on its way is made again because a side changed. */
-  private afterMove = false;
+  /** The list whose side changed: the comparison on its way follows it. One follows by itself, then the owner asks. */
+  private after = '';
+  private followed = false;
   private gone = false;
 
   protected readonly file = computed(() => this.comparison()?.files[this.place() ?? -1]);
@@ -303,6 +314,7 @@ export class CompareView {
     return [
       ...(c ? sumNotes(c, this.way(), this.lang()) : []),
       ...(this.moved() ? [t.vcMoved] : []),
+      ...(this.lost() ? [t.vcLost.replace('{file}', () => plainName(this.lost()))] : []),
       ...(hidden ? [t.vcHidden.replace('{n}', this.number(hidden))] : []),
     ];
   });
@@ -319,7 +331,7 @@ export class CompareView {
   ]);
 
   constructor() {
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const host = this.host;
     const sized = new ResizeObserver(() => this.beside.set(host.clientWidth >= BESIDE));
     sized.observe(host);
     inject(DestroyRef).onDestroy(() => {
@@ -425,12 +437,16 @@ export class CompareView {
     this.failed.set(null);
     this.comparison.set(null);
     this.moved.set(false);
+    this.lost.set('');
+    this.after = '';
+    this.followed = false;
     this.show(null);
   }
 
   private show(place: number | null): void {
     this.place.set(place);
     this.note.set('');
+    this.then.set('');
     this.texts.set(null);
   }
 
@@ -443,15 +459,24 @@ export class CompareView {
     }).toString();
   }
 
-  /** Compares what is chosen now; `moved`: because a side changed while its list was shown. */
-  private compare(moved = false): void {
+  /** Compares what is chosen now. */
+  protected compare(): void {
     this.clear();
-    this.afterMove = moved;
+    this.reading.set('versions');
+    void this.run();
+  }
+
+  /** The same after the owner's press, and once: the open file stays open, its row gets the focus of the button that goes. */
+  protected follow(): void {
+    this.after = this.comparison()!.list;
+    this.show(this.place());
+    this.host.querySelector<HTMLElement>('.file.on')?.focus();
     this.reading.set('versions');
     void this.run();
   }
 
   protected toggle(place: number): void {
+    this.followed = false;
     this.show(this.place() === place && !this.beside() ? null : place);
     void this.run();
   }
@@ -470,23 +495,33 @@ export class CompareView {
   }
 
   private async readVersions(): Promise<void> {
-    const query = this.query();
+    const [query, after] = [this.query(), this.after];
     let answer: VersionComparison | number;
     try {
-      answer = (await this.session.request(`coding/compare?${query}`)) as VersionComparison;
+      answer = (await this.session.request(
+        `coding/compare?${query}${after && `&after=${after}`}`,
+      )) as VersionComparison;
     } catch (e) {
       answer = e instanceof RequestError ? e.status : 0;
     }
     // Another choice came meanwhile: that one is asked for next.
-    if (this.reading() !== 'versions' || query !== this.query()) return;
+    if (this.reading() !== 'versions' || query !== this.query() || after !== this.after) return;
     this.reading.set('');
+    // The file that is open now, which may be another than the one whose reading found the change.
+    const open = after ? this.file() : undefined;
+    this.clear();
     if (typeof answer === 'number') {
       this.failed.set(answer);
       return;
     }
     this.comparison.set(answer);
-    this.moved.set(this.afterMove);
-    if (this.beside() && answer.files.length)
+    this.moved.set(!!after);
+    if (open) {
+      this.followed = true;
+      const place = answer.files.findIndex((file) => file.path === open.path);
+      if (place < 0) this.lost.set(open.path);
+      else this.show(place);
+    } else if (!after && this.beside() && answer.files.length)
       this.show(
         Math.max(
           0,
@@ -508,8 +543,16 @@ export class CompareView {
       else this.texts.set(texts);
     } catch (e) {
       if (!current()) return;
-      if (e instanceof RequestError && e.status === 409) this.compare(true);
-      else this.note.set(this.t().vcFileFailed);
+      const status = e instanceof RequestError ? e.status : 0;
+      if (status === 409 && !this.followed) {
+        // The list stays while the versions are compared once more, so the file and the focus on it are kept.
+        this.after = comparison.list;
+        this.reading.set('versions');
+        return;
+      }
+      this.note.set(status === 409 ? this.t().vcRestless : this.t().vcFileFailed);
+      if (status === 409) this.then.set('versions');
+      else if (status === 404) this.then.set('sides');
     }
   }
 }

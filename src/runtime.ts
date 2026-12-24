@@ -2028,15 +2028,16 @@ export class Runtime implements StoreApi {
     const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
   }
-  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. */
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. One, as it knows what it recorded. */
+  private readonly comparisons = compareApi(
+    () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+    async (title) => {
+      const sortieId = await this.nervous.call('sorties.open', { title });
+      return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+    },
+  );
   compare() {
-    return compareApi(
-      () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
-      async (title) => {
-        const sortieId = await this.nervous.call('sorties.open', { title });
-        return (status) => this.nervous.call('sorties.finish', { sortieId, status });
-      },
-    );
+    return this.comparisons;
   }
   async codingJobChanges(jobId: string) {
     const job = this.codingJob(jobId);

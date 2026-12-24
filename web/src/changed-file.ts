@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { BxIcon } from '@voidbrain/bricks/components';
-import { sizeWords } from '../../src/job-changes.ts';
+import { plainName, sizeWords } from '../../src/job-changes.ts';
 import type { ChangedFile } from '../../src/file-texts.ts';
 import type { ComparedFile } from '../../src/version-compare.ts';
 import { Language } from './language.ts';
@@ -18,7 +18,7 @@ import { Language } from './language.ts';
         <bx-icon [name]="open() ? 'chevron-down' : 'chevron-right'" />
       }
       <span class="what">
-        <span class="path">{{ file().path }}</span>
+        <span class="path">{{ plainName(file().path) }}</span>
         @if (word()) {
           <span class="word">{{ word() }}</span>
         }
@@ -92,6 +92,7 @@ export class ChangedFileLine {
   /** The file opens under its row; else it is shown beside the list. */
   readonly folds = input(true);
   readonly pressed = output<void>();
+  protected readonly plainName = plainName;
   private readonly language = inject(Language);
 
   protected number(n = 0): string {
@@ -105,7 +106,7 @@ export class ChangedFileLine {
     const state = {
       added: compared.untracked ? t.vcUntracked : t.jcNew,
       deleted: t.jcDeleted,
-      renamed: `${t.jcFrom} ${f.from}`,
+      renamed: `${t.jcFrom} ${plainName(f.from ?? '')}`,
       modified: '',
     }[f.state];
     const turned = f.turned && { program: t.jcProgram, plain: t.jcPlain, link: t.jcLink, file: t.jcNoLink }[f.turned];

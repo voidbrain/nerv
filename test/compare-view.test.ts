@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { commitSide, compareFailure, firstSides, sideOptions, sumNotes, textNote } from '../src/compare-view.ts';
-import { missingWords, shownTexts } from '../src/job-changes.ts';
+import { missingWords, plainName, shownTexts } from '../src/job-changes.ts';
 import type { VersionComparison } from '../src/version-compare.ts';
 
 const sides = {
@@ -164,4 +164,10 @@ test('one file’s answer is its two texts, or the reason there is none', () => 
     shownTexts({ before: { text: 'a', hidden: false }, after: { missing: 'binary', size: 90 } }, 'en'),
     'A binary file (90 B): there is no text to compare.',
   );
+});
+
+test('a sign in a name that is not seen, or turns the text round, is written out', () => {
+  assert.equal(plainName('invoice\u202etxt.exe'), 'invoice[U+202E]txt.exe');
+  assert.equal(plainName('a\nb\u200f\u2066'), 'a[U+000A]b[U+200F][U+2066]');
+  assert.equal(plainName('src/perché naïve.ts'), 'src/perché naïve.ts');
 });
