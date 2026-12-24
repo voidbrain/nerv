@@ -25,6 +25,10 @@ const share = (n: number): number => Math.min(1, Math.max(0, n));
 export function placed(windows: readonly SavedWindow[], places: readonly (Place & { id: string })[]): SavedWindow[] {
   return windows.map((w) => {
     const p = places.find(({ id }) => id === w.id);
-    return p ? { ...w, x: share(p.x), y: share(p.y), width: share(p.width), height: share(p.height) } : w;
+    if (!p) return w;
+    const x = share(p.x);
+    const y = share(p.y);
+    // Bricks lets a dropped window stand up to half a pixel past the edge; the base refuses one outside the area.
+    return { ...w, x, y, width: Math.min(share(p.width), 1 - x), height: Math.min(share(p.height), 1 - y) };
   });
 }

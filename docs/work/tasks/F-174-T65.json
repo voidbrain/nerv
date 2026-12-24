@@ -8,7 +8,8 @@
   "acceptance": [
     "Security review of #2589, 2026-12-24: PUT /api/terminals/layout refused each number above 1, but not a window whose x + width or y + height is above 1. Such a layout is refused now, whole, with 400",
     "A sum that is above 1 only by rounding (0.7 + 0.1 + 0.2) is not refused: up to 0.001 of the area is let through, the tolerance of src/terminal-windows.ts",
-    "Test first, in test/terminals.test.ts"
+    "The page trims a window that Bricks reports up to half a pixel past the edge, so its own layout is never refused",
+    "Tests first, in test/terminals.test.ts and test/terminal-windows.test.ts"
   ],
   "dependsOn": [
     "F-174-T03"
@@ -17,6 +18,7 @@
     "src/terminal-layout.ts",
     "src/terminal-windows.ts",
     "test/terminals.test.ts",
+    "test/terminal-windows.test.ts",
     "docs/work/tasks/F-174-T65.json"
   ],
   "capabilities": [
