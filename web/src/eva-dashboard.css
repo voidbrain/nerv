@@ -313,7 +313,7 @@
     gap: 0 8px;
   }
   & nerv-settings-panel .nerv-panel .grid {
-    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    grid-template-columns: fit-content(45%) minmax(min-content, 1fr);
   }
   & nerv-settings-panel .nerv-panel label {
     color: inherit;

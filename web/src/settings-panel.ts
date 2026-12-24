@@ -292,10 +292,11 @@ const ANSWER_MS = 20_000;
     label {
       margin: 0;
     }
+    /* Never narrower than its time, which some systems draw wider: the label beside it gives way. */
     input[type='time'] {
-      flex: 1;
-      min-width: 0;
+      flex: 1 0 auto;
       width: auto;
+      max-width: none;
     }
     input[type='number'] {
       width: 4em;
