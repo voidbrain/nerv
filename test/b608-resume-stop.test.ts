@@ -8,7 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { promisify } from 'node:util';
+import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { readScrolls } from '../src/config.ts';
+import { createHeadlessResumeDeps } from '../src/headless-resume.ts';
+import { runResumeEngineTick } from '../src/resume-intent.ts';
 import { NEEDS_ATTENTION, runSessionLimitTick, type SessionLimitTickOptions } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
 
@@ -222,5 +225,116 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
         cli.kill('SIGKILL');
       }
     });
+  });
+
+  it('a session that was still waiting when NERV was stopped is not spent', async () => {
+    const { home, repoPath, pid } = setup(CHILD);
+    const store = open(home);
+    try {
+      const made = ['sess-0005', 'sess-0006'].map((id) => record(store, repoPath, id));
+      const stopping = new AbortController();
+      const pass = runResumeEngineTick(
+        store.resumeIntents,
+        createHeadlessResumeDeps(new Map(made.map((m) => [m.intent.id, m.target])), {
+          owner: 'test',
+          now: RESET + 1,
+          stopGraceMs: 500,
+          signal: stopping.signal,
+        }),
+      );
+      await until('the first runs', () => pid('child.pid') > 0);
+      stopping.abort();
+      await pass;
+      assert.deepEqual(made.map((m) => store.resumeIntents.get(m.intent.id)!.status).sort(), ['failed', 'pending']);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+// B-608-T02: the other way to resume one, by hand: `nerv resume-intent tick --claude-code` (F-012-T03).
+describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: process.platform === 'win32' }, () => {
+  const VERSION = 'if [ "$1" = --version ]; then echo 2.1.0; exit 0; fi\n';
+  const intent = (store: Store, id: string) =>
+    store.resumeIntents.create({
+      id,
+      targetKind: 'cli-job',
+      targetId: 'sess-0007',
+      targetFingerprint: 'invented',
+      permissionScope: {
+        allowedAction: 'resume-named-job',
+        targetId: 'sess-0007',
+        allowSecurityPrompts: false,
+        allowLimitBypass: false,
+        modelOverrideBlocked: true,
+        grantedBy: 'owner',
+      },
+      resetAt: Date.now() - 1000,
+      expiresAt: Date.now() + 3_600_000,
+    });
+  /** One pass over one intent through the adapter's own runner; the intent after it. */
+  const pass = async (script: string) => {
+    const { home, repoPath, pid } = setup(VERSION + script);
+    const store = open(home);
+    try {
+      intent(store, 'intent-1');
+      const adapter = new ClaudeCodeResumeAdapter({
+        timeoutMs: 1000,
+        stopGraceMs: 500,
+        resolveTarget: () => ({ cwd: repoPath, resumePrompt: PRIVATE }),
+      });
+      const late = setTimeout(() => pid('main.pid') && process.kill(pid('main.pid'), 'SIGKILL'), 10_000);
+      const started = Date.now();
+      const result = await runResumeEngineTick(store.resumeIntents, adapter.toEngineDeps('test'));
+      clearTimeout(late);
+      assert.ok(Date.now() - started < 9000, 'the pass ends soon after the limit');
+      for (const secret of [PRIVATE, TOKEN])
+        assert.ok(!JSON.stringify(result).includes(secret), JSON.stringify(result));
+      return { after: store.resumeIntents.get('intent-1')!, pid };
+    } finally {
+      store.close();
+    }
+  };
+
+  it('at its time limit it ends with what it started, and never runs again, whatever it had written', async () => {
+    const { after, pid } = await pass(`echo 'The quota test failed, try again'\n${CHILD}`);
+    assert.equal(alive(pid('child.pid')), false);
+    assert.equal(after.status, 'failed');
+    assert.match(after.lastError!, /cut off at its time limit of 1 second\b/);
+    assert.equal(after.outcome?.ran, true);
+  });
+
+  it('one that ignores the first signal is ended', { timeout: 30_000 }, async () => {
+    const { after, pid } = await pass(`trap '' TERM\necho $$ > main.pid\nwhile :; do sleep 0.1; done`);
+    assert.equal(alive(pid('main.pid')), false);
+    assert.match(after.lastError!, /cut off at its time limit/);
+  });
+
+  it('an error exit and a signal from elsewhere are told by code and name, without the output', async () => {
+    assert.match((await pass(`echo 'error ${TOKEN}' >&2\nexit 3`)).after.lastError!, /ended with exit code 3$/);
+    const { after } = await pass(`echo 'try again ${TOKEN}' >&2\nkill -KILL $$`);
+    assert.equal(after.status, 'failed');
+    assert.match(after.lastError!, /ended by the signal SIGKILL$/);
+  });
+
+  it('Ctrl-C on the command ends the session and what it started', async () => {
+    const { home, repoPath, pid } = setup(VERSION + CHILD);
+    const store = open(home, 'nerv.sqlite');
+    intent(store, 'intent-2');
+    store.close();
+    const cli = spawn(process.execPath, [CLI, 'resume-intent', 'tick', '--claude-code'], {
+      cwd: repoPath,
+      env: { ...process.env, NERV_HOME: home },
+      stdio: 'ignore',
+    });
+    const ended = new Promise((done) => cli.once('exit', done));
+    try {
+      await until('the stand-in runs', () => pid('child.pid') > 0);
+      cli.kill('SIGINT');
+      await ended;
+      assert.equal(alive(pid('child.pid')), false);
+    } finally {
+      cli.kill('SIGKILL');
+    }
   });
 });
