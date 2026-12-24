@@ -1603,6 +1603,38 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     assert.deepEqual(goesOn(), [undefined, undefined], 'it ends with the window');
   });
 
+  // Review of #2546: the limit renewed early, and the press for the window before opened the next one.
+  for (const [name, next] of [
+    ['a later reset', '2030-01-08T14:30:00.000Z'],
+    ['no reset', null],
+  ] as const)
+    it(`a press does not open the window after an early renewal (${name}), and the health says it no more`, async () => {
+      const allowances = [at(95)];
+      const h = await started(allowances);
+      h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+      assert.deepEqual(h.supervisor.health()[0]!.goesOn, [{ provider: 'claude', until: reset }]);
+      h.advance(30 * 60_000);
+      const read = '2030-01-08T09:30:00.000Z';
+      allowances[0] = {
+        provider: 'claude',
+        observedAt: read,
+        buckets: [{ bucket: 'five_hour', usedPercent: 92, windowMinutes: 300, resetsAt: next }],
+      };
+      await h.supervisor.tick();
+      assert.equal(h.starts.length, 0);
+      assert.deepEqual(h.status(1).causes, ['window']);
+      assert.equal(h.supervisor.health()[0]!.goesOn, undefined);
+    });
+
+  it('a reading with no five-hour window stops nothing, and NERV says so once', async () => {
+    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: '2030-01-12T09:00:00.000Z' };
+    const h = await started([{ ...at(95), buckets: [week] }]);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used/);
+  });
+
   it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {
     const h = await started([]);
     assert.equal(h.starts.length, 1);

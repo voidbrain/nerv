@@ -24,7 +24,7 @@ for (const [language, words] of /** @type {const} */ ([
       on: 'Q-01 goes on past 90% of Claude’s 5-hour limit until ',
       back: 'Q-01: stop at 90% again',
       cost: 'Past 100% this can cost money, if paid extra use is on in your Claude account: NERV cannot see that.',
-      refused: 'Q-02: NERV did not take the change: Claude is not at 90%',
+      refused: 'Q-02: nothing holds it at 90% now, so nothing changed.',
     },
   ],
   [
@@ -36,7 +36,7 @@ for (const [language, words] of /** @type {const} */ ([
       on: 'Q-01 va avanti oltre il 90% del limite di 5 ore di Claude fino alle ',
       back: 'Q-01: fermati di nuovo al 90%',
       cost: 'Oltre il 100% può costare denaro, se nel tuo account Claude è attivo l’uso extra a pagamento: NERV non può vederlo.',
-      refused: 'Q-02: NERV non ha preso il cambio: Claude is not at 90%',
+      refused: 'Q-02: ora niente la ferma al 90%, quindi non è cambiato niente.',
     },
   ],
 ])) {
@@ -88,7 +88,8 @@ for (const [language, words] of /** @type {const} */ ([
           }),
         );
       use(93);
-      const goes = (/** @type {number} */ q) => store.queues().grants.goesOn(q, 'claude', new Date());
+      const goes = (/** @type {number} */ q) =>
+        store.queues().grants.goesOn(q, 'claude', { percent: 93, until: ends, read }, new Date());
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         queueControls: () => [],

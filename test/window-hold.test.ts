@@ -67,7 +67,8 @@ describe('F-268-T07 the rule', () => {
 
   it('counts the five-hour window only, and only this provider’s', () => {
     const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: iso(NOW + 48 * HOUR) };
-    assert.deepEqual(windowUse('codex', [reading([week], iso(NOW), 'codex')], NOW), { state: 'free' });
+    // Review of #2546: it counted as free and nothing was said.
+    assert.deepEqual(windowUse('codex', [reading([week], iso(NOW), 'codex')], NOW), { state: 'unread' });
     assert.deepEqual(windowUse('codex', [reading([session(95, until)])], NOW), { state: 'unread' });
   });
 
@@ -95,6 +96,7 @@ describe('F-268-T07 Go on anyway', () => {
   let kept: string | undefined;
   const at = Date.now();
   const until = iso(at + 3 * HOUR);
+  const HOLD = { percent: 93, until, read: iso(at) };
   const read = (percent: number) =>
     writeFileSync(
       join(dir, 'allowances', 'a'.repeat(64) + '.json'),
@@ -125,12 +127,16 @@ describe('F-268-T07 Go on anyway', () => {
   it('is written in the Ledger, holds until the window renews, is said once and can be taken back', () => {
     read(93);
     store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'phone');
-    assert.equal(store.queues().grants.goesOn(2, 'claude', new Date(at)), false, 'only the queue pressed');
-    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), true);
-    assert.equal(store.queues().grants.goesOn(1, 'codex', new Date(at)), false);
-    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(until)), false, 'the next window has its own 90%');
+    assert.equal(store.queues().grants.goesOn(2, 'claude', HOLD, new Date(at)), false, 'only the queue pressed');
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), true);
+    assert.equal(store.queues().grants.goesOn(1, 'codex', HOLD, new Date(at)), false);
+    assert.equal(
+      store.queues().grants.goesOn(1, 'claude', HOLD, new Date(until)),
+      false,
+      'the next window has its own 90%',
+    );
     store.saveQueueGoOn({ queue: 1, provider: 'claude', on: false }, 'page');
-    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), false);
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), false);
     assert.deepEqual(rows(), [
       { args: { queue: 1, provider: 'claude', until }, decision: 'approve', source: 'owner-setting:phone' },
       { args: { queue: 1, provider: 'claude', until: null }, decision: 'approve', source: 'owner-setting:page' },
@@ -140,6 +146,42 @@ describe('F-268-T07 Go on anyway', () => {
     // The inbox lists the oldest first.
     assert.match(told[0]!, /Q-01 goes on.*Claude.*until/);
     assert.match(told[1]!, /Q-01 stops again at 90% of Claude’s 5-hour limit/);
+  });
+
+  // Review of #2546: only the press's end was checked, so it opened the window that began early too.
+  it('counts only for the window it was pressed for, a few minutes apart at most', () => {
+    read(93);
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page');
+    const { grants } = store.queues();
+    const goes = (end: number) => grants.goesOn(1, 'claude', { ...HOLD, until: iso(end) }, new Date(at));
+    const end = at + 3 * HOUR;
+    assert.deepEqual([end - HOUR, end, end + 60_000, end + 6 * 60_000, end + HOUR].map(goes), [
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('a removed queue or one whose agent changes loses the press; the others keep theirs', () => {
+    read(93);
+    const run = (runner: 'claude' | 'codex') => ({ runner, model: 'default', start: 'now' as const });
+    const save = (runs: ReturnType<typeof run>[]) =>
+      store.saveQueueSetting({ queues: runs.length, runs, seen: store.forecastSettings().get(), save: [] }, 'page');
+    const goes = () => [1, 2, 3].map((q) => store.queues().grants.goesOn(q, 'claude', HOLD, new Date(at)));
+    save([run('claude'), run('claude'), run('claude')]);
+    for (const queue of [1, 2, 3]) store.saveQueueGoOn({ queue, provider: 'claude', on: true }, 'page');
+    assert.deepEqual(goes(), [true, true, true]);
+    save([run('claude'), run('codex')]);
+    save([run('claude'), run('claude'), run('claude')]);
+    assert.deepEqual(goes(), [true, false, false]);
+  });
+
+  it('a queue that is not on takes no press', () => {
+    read(93);
+    assert.throws(() => store.saveQueueGoOn({ queue: 8, provider: 'claude', on: true }, 'page'), /Q-08 is not on/);
+    assert.deepEqual(rows(), []);
   });
 
   it('crosses to the process that holds the Ledger, and so does its refusal', async () => {
@@ -155,7 +197,7 @@ describe('F-268-T07 Go on anyway', () => {
         provider: 'claude',
         until,
       });
-      assert.equal(runtime.queues().grants.goesOn(1, 'claude', new Date(at)), true);
+      assert.equal(runtime.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), true);
       read(50);
       await assert.rejects(
         runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
@@ -195,7 +237,7 @@ describe('F-268-T07 Go on anyway', () => {
     const { approvalId } = store.ledger.propose(sortie, { tool: 'queue.go_on', args, stage: 'production' });
     for (const source of ['telegram', 'peer:NERV-01', 'api', 'cli', 'grant:invented'])
       assert.throws(() => store.decide(approvalId!, 'approve', source), /page or the phone/);
-    assert.equal(store.queues().grants.goesOn(1, 'claude', new Date(at)), false);
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), false);
   });
 
   it('the route takes a page session, never the admin token, and the queues move at once', async () => {
