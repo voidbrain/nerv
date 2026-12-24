@@ -91,6 +91,10 @@ test('readings of two accounts of one provider give no number, since none names 
   keep(3, reading('codex', -60, [['primary', 300, 0, 240]]));
   keep(4, reading('codex', -5, [['primary', 300, 12, 295]]));
   assert.equal(use('codex', readAllowances(store))!.used, 12);
+  // But a used window that still runs and the newest one unused: another account.
+  keep(3, reading('codex', -60, [['primary', 300, 95, 100]]));
+  keep(4, reading('codex', -5, [['primary', 300, 0, 295]]));
+  assert.equal(use('codex', readAllowances(store)), undefined);
   keep(
     3,
     reading('claude', -30, [
