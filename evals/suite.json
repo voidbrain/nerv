@@ -488,14 +488,16 @@
       "id": "browser-workshop-m",
       "files": [
         "test/workshop-river-line-reasons.browser.mjs",
-        "test/workshop-dep-status.browser.mjs"
+        "test/workshop-dep-status.browser.mjs",
+        "test/compare-window.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
+        "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 7
+      "minimumTests": 9
     },
     {
       "id": "browser-workshop-n",
@@ -680,14 +682,13 @@
     {
       "id": "browser-workshop-u",
       "files": [
-        "test/jobs-list.browser.mjs",
-        "test/compare-window.browser.mjs"
+        "test/jobs-list.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "accessibility"
       ],
-      "minimumTests": 4
+      "minimumTests": 2
     },
     {
       "id": "script-plans",

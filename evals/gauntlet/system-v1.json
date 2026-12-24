@@ -595,6 +595,7 @@
         "web/",
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
+        "test/compare-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -971,7 +972,6 @@
         "shared/",
         "web/",
         "test/jobs-list.browser.mjs",
-        "test/compare-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

@@ -14,7 +14,8 @@
     "No difference, a limit reached, a binary file and a branch that is gone each say so in words. A file that is in the list although both texts look the same differs only in a hidden secret, and says that",
     "Read-only: no merge, copy or revert from here",
     "The list and the file view are the parts of the Changes tab (F-216-T04), used again and not copied; what is missing in them is built in Bricks first",
-    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture of the build beside the approved drawing"
+    "Failing tests first, across the page and the API; Italian and English; keyboard, axe clean, 390 px; a picture of the build beside the approved drawing",
+    "2026-12-24, a known limit: the ledger leaves out a comparison that follows a recorded one by itself (`after`). A caller that is signed in and sends `after` each time could so leave out every second comparison, though the two versions are already named in the entry before"
   ],
   "dependsOn": [
     "F-174-T32",

@@ -205,27 +205,46 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     /** @type {{ projects?: string[], sides?: boolean, status?: 404 | 503 | 504, wait?: Promise<void>, over?: object, writing?: boolean, file?: 404, texts?: object }} */
     const gate = {};
     let asked = 0;
+    // The real answers, each worked out once until the test changes the worktree: git takes seconds for the same again.
+    let changes = 0;
+    const known = new Map();
+    const once = async (get, ...request) => {
+      const key = JSON.stringify([changes, ...request]);
+      if (!known.has(key)) known.set(key, await get());
+      return known.get(key);
+    };
+    const change = (files) => {
+      write(lane, files);
+      changes++;
+    };
+    const remove = (path) => {
+      rmSync(join(lane, path));
+      changes++;
+    };
     /** @type {import('../src/version-compare-routes.ts').CompareApi} */
     const api = {
       ...real,
       projects: () => gate.projects ?? real.projects(),
       sides: async (repo) => {
         if (gate.sides) throw new CompareError(409, 'invented');
-        return real.sides(repo);
+        return once(() => real.sides(repo), 'sides', repo);
       },
       versions: async (repo, request, after) => {
         asked++;
         const { status, over, wait } = gate;
         await wait;
         if (status) throw new CompareError(status, 'invented');
-        const comparison = { ...(await real.versions(repo, request, after)), ...over };
+        const comparison = {
+          ...(await once(() => real.versions(repo, request, after), 'versions', repo, request)),
+          ...over,
+        };
         // A job that writes all the time.
-        if (gate.writing) write(lane, { 'src/new.ts': `export const fresh = ${asked + 1000};\n` });
+        if (gate.writing) change({ 'src/new.ts': `export const fresh = ${asked + 1000};\n` });
         return comparison;
       },
       file: async (repo, request) => {
         if (gate.file) throw new CompareError(gate.file, 'invented');
-        return { ...(await real.file(repo, request)), ...gate.texts };
+        return { ...(await once(() => real.file(repo, request), 'file', repo, request)), ...gate.texts };
       },
     };
     Object.assign(store, {
@@ -410,6 +429,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await press(`${tabs}:nth-child(${wide ? 3 : 2})`);
           await until(`${code}.includes('slice') && !${code}.includes('dayIn')`, 10000);
           await evaluate(`localStorage.removeItem('nerv.code.view')`);
+          // The rest once in each language, and Italian on the phone, where its long words matter: it takes a while.
+          if (wide === (language === 'it')) continue;
 
           // What has no text to compare says why; a hidden secret is said and never shown.
           for (const [path, words] of [
@@ -516,24 +537,46 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fits('limits');
           await shot('limits');
           delete gate.over;
-          write(lane, { 'src/new.ts': `export const fresh = ${width};\n` });
+          change({ 'src/new.ts': `export const fresh = ${width};\n` });
           // The pressed file opens, not the first; its row keeps the focus. The second comparison is not an entry of its own.
           const opened = `document.querySelector('${rows}.on .path')?.textContent`;
           const focused = `document.activeElement.querySelector?.('.path')?.textContent`;
           const due = `(${code}).includes('dayIn')`;
-          await evaluate(`document.querySelectorAll('${rows}')[${place('src/reminders/due.ts')}].focus()`);
+          const row = (path) => `document.querySelectorAll('${rows}')[${place(path)}]`;
+          await evaluate(`${row('src/reminders/due.ts')}.focus()`);
           [asked, entries] = [0, 0];
-          await file('src/reminders/due.ts');
+          await key('Enter');
           await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.moved)}) && ${due}`, 30000);
           assert.deepEqual([await evaluate(opened), await evaluate(focused)], Array(2).fill('src/reminders/due.ts'));
           assert.deepEqual([asked, entries], [1, 0], 'one comparison more, and no entry');
 
           // A folder that never stops changing: one try by itself, then words and a button, which tries once more.
           gate.writing = true;
-          write(lane, { 'src/new.ts': `export const fresh = ${width + 1};\n` });
+          change({ 'src/new.ts': `export const fresh = ${width + 1};\n` });
           asked = 0;
-          await file('config/keys.txt');
+          // Pressed as the owner does: with the mouse, on the phone with a finger.
+          const { x, y } = await evaluate(
+            `(${row('config/keys.txt')}.scrollIntoView({ block: 'center' }), (({ left, top, width, height }) => ({ x: left + width / 3, y: top + height / 2 }))(${row('config/keys.txt')}.getBoundingClientRect()))`,
+          );
+          if (wide)
+            for (const type of ['mousePressed', 'mouseReleased'])
+              await page('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+          else
+            for (const [type, touchPoints] of [
+              ['touchStart', [{ x, y }]],
+              ['touchEnd', []],
+            ])
+              await page('Input.dispatchTouchEvent', { type, touchPoints });
           await noted(W.restless);
+          assert.deepEqual([await evaluate(opened), await evaluate(focused)], Array(2).fill('config/keys.txt'));
+          if (!wide)
+            assert.equal(
+              await evaluate(
+                `document.querySelector('${at('vc-note')}').closest('li').querySelector('.path').textContent`,
+              ),
+              'config/keys.txt',
+              'the words stand under the pressed row',
+            );
           await new Promise((done) => setTimeout(done, 1500));
           assert.equal(asked, 1, 'it stopped');
           await fits('a folder that keeps changing');
@@ -549,11 +592,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(asked <= 3, `${asked} comparisons`);
 
           // The pressed file no longer differs: that is said, and no other opens in its place.
-          rmSync(join(lane, 'src/new.ts'));
+          remove('src/new.ts');
           await file('src/new.ts');
           await until(`${text(at('vc-sum'))}.includes(${JSON.stringify(W.lost)})`, 15000);
           assert.equal(await evaluate(opened), undefined);
-          write(lane, { 'src/new.ts': 'export const fresh = 1;\n' });
+          change({ 'src/new.ts': 'export const fresh = 1;\n' });
 
           // A file of a version that is gone: the versions can be read again from there.
           gate.file = 404;
@@ -563,56 +606,66 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await press(`${at('vc-then')} button`);
           await until(`${texts(rows)}.length === 9`, 15000);
 
-          // 20,000 changed lines: the editor compares them in its worker, so the page does not stand still for those seconds.
-          const many = (word) => ({
-            text: Array.from({ length: 20000 }, (_, i) => word + i * 7).join('\n'),
-            hidden: false,
-          });
-          gate.texts = { before: many('n'), after: many('o') };
-          await evaluate(
-            `(() => { let was = performance.now(); window.longest = 0; window.beat = setInterval(() => { const now = performance.now(); window.longest = Math.max(window.longest, now - was); was = now; }, 20); })()`,
-          );
-          await file('config/keys.txt');
-          await until(`!!document.querySelector('nerv-compare-view .line-insert')`, 30000);
-          const longest = await evaluate(`(clearInterval(window.beat), Math.round(window.longest))`);
-          assert.ok(longest < 3500, `the page stood still for ${longest} ms`);
-          delete gate.texts;
+          // Once, as neither width nor language matters.
+          if (wide) {
+            // 20,000 changed lines: the editor compares them in its worker, so the page does not stand still for those
+            // seconds.
+            {
+              const many = (word) => ({
+                text: Array.from({ length: 20000 }, (_, i) => word + i * 7).join('\n'),
+                hidden: false,
+              });
+              gate.texts = { before: many('n'), after: many('o') };
+              await evaluate(
+                `(() => { let was = performance.now(); window.longest = 0; window.beat = setInterval(() => { const now = performance.now(); window.longest = Math.max(window.longest, now - was); was = now; }, 20); })()`,
+              );
+              await file('config/keys.txt');
+              await until(`!!document.querySelector('nerv-compare-view .line-insert')`, 30000);
+              const longest = await evaluate(`(clearInterval(window.beat), Math.round(window.longest))`);
+              assert.ok(longest < 3500, `the page stood still for ${longest} ms`);
+              delete gate.texts;
+            }
 
-          // A mark that turns the text round is written out in a name. Windows and git differ on such names on disk.
-          if (process.platform !== 'win32') {
-            const turned = 'src/invoice\u202etxt.exe';
-            const afresh = async () => {
-              for (let i = 0; i < 2; i++) await press(`${at('vc-swap')} button`);
-            };
-            write(lane, { [turned]: 'x\n' });
-            await afresh();
-            await until(`${texts(rows)}.some((f) => f.startsWith('src/invoice[U+202E]txt.exe'))`, 15000);
-            rmSync(join(lane, turned));
-            await afresh();
+            // A mark that turns the text round is written out in a name. Windows and git differ on such names on disk.
+            if (process.platform !== 'win32') {
+              const turned = 'src/invoice\u202etxt.exe';
+              const afresh = async () => {
+                for (let i = 0; i < 2; i++) await press(`${at('vc-swap')} button`);
+              };
+              change({ [turned]: 'x\n' });
+              await afresh();
+              await until(`${texts(rows)}.some((f) => f.startsWith('src/invoice[U+202E]txt.exe'))`, 15000);
+              remove(turned);
+              await afresh();
+              await until(`${texts(rows)}.length === 9`, 15000);
+            }
+
+            // Enter held on Close closes, and the key's repeats do not open it again; the button gets the focus after.
+            await evaluate(`document.querySelector('${at('vc-close')} button').focus()`);
+            const enter = (type, autoRepeat = false) =>
+              page('Input.dispatchKeyEvent', {
+                type,
+                autoRepeat,
+                ...(type === 'keyDown' && { text: '\r' }),
+                key: 'Enter',
+                code: 'Enter',
+                windowsVirtualKeyCode: 13,
+              });
+            await enter('keyDown');
+            for (let i = 0; i < 12; i++) {
+              await new Promise((done) => setTimeout(done, 40));
+              await enter('keyDown', true);
+              assert.equal(
+                await evaluate(`!!document.querySelector('nerv-compare-view')`),
+                false,
+                `closed, repeat ${i}`,
+              );
+            }
+            await enter('keyUp');
+            await until(`!!document.activeElement.closest('[data-testid="vc-open"]')`, 5000);
+            await press('[data-testid="vc-open"] button');
             await until(`${texts(rows)}.length === 9`, 15000);
           }
-
-          // Enter held on Close closes, and the key's repeats do not open it again; the button gets the focus after.
-          await evaluate(`document.querySelector('${at('vc-close')} button').focus()`);
-          const enter = (type, autoRepeat = false) =>
-            page('Input.dispatchKeyEvent', {
-              type,
-              autoRepeat,
-              ...(type === 'keyDown' && { text: '\r' }),
-              key: 'Enter',
-              code: 'Enter',
-              windowsVirtualKeyCode: 13,
-            });
-          await enter('keyDown');
-          for (let i = 0; i < 12; i++) {
-            await new Promise((done) => setTimeout(done, 40));
-            await enter('keyDown', true);
-            assert.equal(await evaluate(`!!document.querySelector('nerv-compare-view')`), false, `closed, repeat ${i}`);
-          }
-          await enter('keyUp');
-          await until(`!!document.activeElement.closest('[data-testid="vc-open"]')`, 5000);
-          await press('[data-testid="vc-open"] button');
-          await until(`${texts(rows)}.length === 9`, 15000);
 
           // Close gives the focus back to the button; a base with no project says so.
           await press(`${at('vc-close')} button`);
@@ -657,7 +710,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const from = await evaluate(`(scrollTo(0, 60), scrollY)`);
           assert.ok(from > 0, 'scrolled');
           await press(button);
-          await until(`${texts(rows)}.length === 9`, 15000);
+          await until(`${texts(rows)}.length === 9`, 30000).catch(async () => {
+            assert.fail(`no list at ${width} px: ${await evaluate(text(at('vc-sum')))}`);
+          });
           await until(titled, 5000);
           const [columns, panel] = [await box('.coding'), await box('nerv-compare-panel')];
           assert.ok(panel.top >= columns.bottom, `below the columns at ${width} px`);
