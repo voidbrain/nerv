@@ -40,9 +40,9 @@ describe('B-604 the Save line', () => {
     assert.deepEqual(lines(wait, 'en'), [
       {
         save: [
-          { queue: 1, grant: 'g1' },
-          { queue: 2, grant: 'g2' },
-          { queue: 3, grant: 'g3' },
+          { queue: 1, grant: 'g1', agent: 'claude' },
+          { queue: 2, grant: 'g2', agent: 'claude' },
+          { queue: 3, grant: 'g3', agent: 'claude' },
         ],
         used: false,
         words:
@@ -132,6 +132,9 @@ describe('B-604 the Save line', () => {
   it("a queue with no run of its own is paid when NERV's own agent for queues is", () => {
     const words = (agent: QueueRun['runner']) =>
       lines({ 1: 'needs-save' }, 'en', { queues: 1 }, new Set(), { dayUsd: 5 }, agent)[0]!.words;
+    const agent = (health?: QueueRun['runner']) =>
+      lines({ 1: 'needs-save' }, 'en', { queues: 1 }, new Set(), { dayUsd: 5 }, health)[0]!.save[0]!.agent;
+    assert.deepEqual([agent('codex'), agent()], ['codex', null], 'the press names the agent the line was drawn with');
     assert.match(words('claude-sdk'), /at most \$5\.00 a day/);
     assert.doesNotMatch(words('claude'), /\$/);
   });
@@ -139,7 +142,7 @@ describe('B-604 the Save line', () => {
   it('a queue whose Save was pressed leaves its line until NERV reads it with another approval', () => {
     const wait = { 1: 'needs-save', 3: 'needs-save' };
     const left = lines(wait, 'en', settings, new Set([saveKey({ queue: 3, grant: 'g3' })]));
-    assert.deepEqual(left[0]!.save, [{ queue: 1, grant: 'g1' }]);
+    assert.deepEqual(left[0]!.save, [{ queue: 1, grant: 'g1', agent: 'claude' }]);
     assert.equal(lines(wait, 'en', settings, new Set([saveKey({ queue: 3, grant: 'g2' })]))[0]!.save.length, 2);
   });
 

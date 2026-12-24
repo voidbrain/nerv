@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-608",
+  "kind": "bug",
+  "title": "A resumed coding session outlives its time limit, and its notice is wrong and shows the prompt",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}
