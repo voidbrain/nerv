@@ -1,4 +1,4 @@
-import { effect, inject, Service, signal, untracked } from '@angular/core';
+import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { failureLine } from '../../src/comms-view.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
@@ -29,8 +29,9 @@ const recognition = () => {
 
 /**
  * F-130-T34: speaking to NERV in the chat with Misato. The browser hears the words, POST /api/voice/draft reads them and
- * they wait for the owner's yes; the answer is a line of the conversation (misato-chat.ts). F-083-T08: a cooking
- * command runs with no yes. Read replies aloud speaks each answer given while it is on.
+ * they wait for the owner's yes; the answer is a line of the conversation (misato-chat.ts). F-083-T08, B-605: a whole
+ * command of this conversation's open cooking session runs with no yes. Read replies aloud speaks each answer given
+ * while it is on, never while the microphone is open.
  */
 @Service()
 export class Voice {
@@ -47,8 +48,22 @@ export class Voice {
   readonly unheard = signal<'' | 'blocked' | 'nothing'>('');
   readonly aloud = signal(false);
   readonly speaking = signal(false);
+  private readonly locale = computed(() => (this.language.lang() === 'it' ? 'it-IT' : 'en-US'));
+  private readonly voices = signal<readonly SpeechSynthesisVoice[]>(window.speechSynthesis?.getVoices() ?? []);
+  /** A voice of this computer for the language: one of the browser's others may read the reply on its maker's servers. */
+  private readonly ownVoice = computed(() => {
+    const own = this.voices().filter((v) => v.localService && v.lang.slice(0, 2) === this.locale().slice(0, 2));
+    return own.find((v) => v.lang.replace('_', '-') === this.locale()) ?? own[0];
+  });
+  /** Reading aloud may leave the computer: said once the browser has told its voices, or when the owner turns it on. */
+  readonly voiceIsOnline = computed(
+    () => !!window.speechSynthesis && !this.ownVoice() && (this.voices().length > 0 || this.aloud()),
+  );
 
   constructor() {
+    window.speechSynthesis?.addEventListener('voiceschanged', () =>
+      this.voices.set(window.speechSynthesis.getVoices()),
+    );
     effect(() => {
       const answer = this.chat.answered();
       if (answer) untracked(() => this.aloud() && void this.speak(answer.text));
@@ -58,14 +73,21 @@ export class Voice {
   listen(): void {
     const Listener = recognition();
     if (!Listener || this.listening()) return;
+    // B-605: the microphone must not hear NERV's own "ready, next step".
+    this.stop();
     const ear = (this.ear = new Listener());
-    ear.lang = this.language.lang() === 'it' ? 'it-IT' : 'en-US';
+    ear.lang = this.locale();
     ear.interimResults = false;
     this.draft.set(null);
     this.unheard.set('');
     this.listening.set(true);
+    let taken = false;
     ear.onresult = (ev) => {
-      if (this.ear === ear) void this.heard(ear, ev.results[0]?.[0]?.transcript.trim() ?? '');
+      // One result a press: some browsers give the same one twice, and "next" would move two steps.
+      if (this.ear !== ear || taken) return;
+      taken = true;
+      this.listening.set(false);
+      void this.heard(ear, ev.results[0]?.[0]?.transcript.trim() ?? '');
     };
     ear.onerror = (ev) => {
       if (this.ear !== ear) return;
@@ -105,7 +127,7 @@ export class Voice {
     try {
       const { draft } = (await this.session.request('voice/draft', {
         method: 'POST',
-        body: JSON.stringify({ transcript, language: this.language.lang() }),
+        body: JSON.stringify({ transcript, language: this.language.lang(), conversation: this.chat.here() }),
       })) as { draft: Draft };
       if (this.ear !== ear) return;
       this.draft.set(draft);
@@ -152,11 +174,12 @@ export class Voice {
         method: 'POST',
         body: JSON.stringify({ text, language: this.language.lang() }),
       })) as { speech: { text: string; locale: string; rate: number } };
-      if (!speech.text || !this.aloud()) return;
+      if (!speech.text || !this.aloud() || this.listening()) return;
       window.speechSynthesis.cancel();
       const words = new SpeechSynthesisUtterance(speech.text);
       words.lang = speech.locale;
       words.rate = speech.rate;
+      words.voice = this.ownVoice() ?? null;
       words.onend = words.onerror = () => this.speaking.set(false);
       this.speaking.set(true);
       window.speechSynthesis.speak(words);

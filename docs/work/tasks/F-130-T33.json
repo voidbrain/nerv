@@ -13,7 +13,8 @@
     "2026-12-23, implemented on branch feat/f-130-home: the page side-by-side with the drawing in Simple, dark, orange: docs/design/F-130/home-built-1440.png beside docs/design/F-130/home-1440.png and docs/design/F-130/home-built-390.png beside docs/design/F-130/home-390.png (drawing left, page right). Differences: Show all (4) when more than three reminders wait, the state line says what the test service has (a process down), no base switcher because the test has one base, the card names each detail (Title, When). Tests: test/home-page.browser.mjs, test/home-view.test.ts, test/page-theme.browser.mjs",
     "2026-12-23, review of 5223a82b answered: a second press never decides the card that moved up (web/src/approvals.ts, the Dashboard's cards too); a card quotes the request it comes from in place of \"You asked for it in the chat\", says when it cannot be undone, sets each value beside its name, and its time left moves; a card that had expired says so when it is pressed; a language choice is not undone by a status asked before it",
     "2026-12-23, the review's small points: Home says \"This cannot be undone.\" by the card's own answer (no tool undoes it), and on the Dashboard too a card that ran out cannot be approved, by button, swipe or key",
-    "2026-12-23, with B-599 (#2545): which press decides a card on Home is SteadyCards', as on the Dashboard; the shared lock ends with the refreshed list or after five seconds. Test: test/double-press-home.browser.mjs"
+    "2026-12-23, with B-599 (#2545): which press decides a card on Home is SteadyCards', as on the Dashboard; the shared lock ends with the refreshed list or after five seconds. Test: test/double-press-home.browser.mjs",
+    "2026-12-24, the second review answered: Health shows how old each credential is and which was refused, with the old Doctor view's hints beside what is wrong; every tool that can ask for a yes has a plain name; after a decision the focus goes to the card that took the place, or to the empty list; the old page's unused texts are gone; docs/design/F-130/home-built-390.png is new"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,9 @@
     "docs/design/ui-families.md",
     "docs/design/F-130/**",
     "docs/work/records/F-130.md",
-    "generated:backlog-views"
+    "generated:backlog-views",
+    "src/health-view.ts",
+    "web/src/health-panel.ts"
   ],
   "capabilities": [
     "bounded-edit",

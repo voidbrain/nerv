@@ -32,6 +32,8 @@ const FAKE = `
       this.onend?.();
     }
   };
+  // The browser's own class takes only the browser's own voices.
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   Object.defineProperty(window, 'speechSynthesis', { value: {
     speak: (u) => { window.__spoken.push(u.lang + ' ' + u.text); window.__utterance = u; },
     getVoices: () => window.__voices,
@@ -264,7 +266,8 @@ test(
         };
         const waits = `!!${card('nerv-home-chat .heard .yes')}`;
         const yes = press('nerv-home-chat .heard .yes');
-        const said = (/** @type {string} */ words) => until(`${SAID}.some((l) => l.includes(${JSON.stringify(words)}))`);
+        const said = (/** @type {string} */ words) =>
+          until(`${SAID}.some((l) => l.includes(${JSON.stringify(words)}))`);
         await evaluate(press('nerv-home-chat .aloud'));
 
         // Nothing cooks: the command waits. A recipe is started with a yes.

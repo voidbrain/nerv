@@ -187,7 +187,10 @@ test('F-130-T33: Health says how old each credential is, which was refused, and 
   assert.equal(en.text, 'telegram refused on 1 Jan 2030 · admin 3 days · telegram 1 day · cloud not set');
   assert.match(en.hint!, /nerv credentials list/);
   const it = row(refused, 'credentials', 'it')!;
-  assert.match(it.text, /^telegram rifiutata il 1 gen 2030 · admin 3 giorni · telegram 1 giorno · cloud non impostata$/);
+  assert.match(
+    it.text,
+    /^telegram rifiutata il 1 gen 2030 · admin 3 giorni · telegram 1 giorno · cloud non impostata$/,
+  );
   assert.match(it.hint!, /nerv credentials list/);
 
   // The other hints the old Doctor view gave, only where something is wrong.

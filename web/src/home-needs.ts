@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { afterNextRender, Component, computed, ElementRef, inject, Injector, input } from '@angular/core';
 import { BxBadge, BxButton, BxCard, BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { askWords, expiryLine } from '../../src/home-view.ts';
 import { needCards, type NeedCard, type SingleCard } from '../../src/needs-view.ts';
@@ -20,7 +20,7 @@ import { SteadyCards } from './steady-cards.ts';
     <bx-card [heading]="t().needsYou" [headingLevel]="2">
       <span bx-card-meta class="muted">{{ cards().length }}</span>
       @for (c of cards(); track c.id) {
-        <article class="ask" [attr.data-card]="c.id">
+        <article class="ask" tabindex="-1" [attr.data-card]="c.id">
           @if (c.kind === 'single') {
             @let ask = words(c);
             <p class="row">
@@ -90,7 +90,7 @@ import { SteadyCards } from './steady-cards.ts';
           }
         </article>
       } @empty {
-        <p class="muted">{{ t().hmNothing }}</p>
+        <p class="muted none" tabindex="-1">{{ t().hmNothing }}</p>
       }
       <p role="status" class="bad">{{ approvals.note()?.text ?? '' }}</p>
     </bx-card>
@@ -126,6 +126,11 @@ import { SteadyCards } from './steady-cards.ts';
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;
+    }
+    .ask:focus-visible,
+    .none:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .ask + .ask {
       margin-top: 8px;
@@ -198,6 +203,8 @@ import { SteadyCards } from './steady-cards.ts';
 export class HomeNeeds {
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   /** The page's clock: the time left moves with it. */
   readonly now = input.required<Date>();
   protected readonly approvals = inject(Approvals);
@@ -226,6 +233,25 @@ export class HomeNeeds {
   }
   protected decide(...[ids, decision]: Parameters<Approvals['decide']>): void {
     const card = this.cards().find((c) => (c.kind === 'memory' ? c.ids : [c.id]).includes(ids[0]!));
-    if (!this.busy() && this.steady.takes(card?.id)) void this.approvals.decide(ids, decision);
+    if (this.busy() || !this.steady.takes(card?.id)) return;
+    const place = this.cards().indexOf(card!);
+    const pressed = document.activeElement;
+    void this.approvals
+      .decide(ids, decision)
+      .then(() => afterNextRender(() => this.refocus(pressed, place), { injector: this.injector }));
+  }
+
+  /**
+   * The pressed button rested or went with its card: the focus returns to it, or goes to the card now in its place, or to
+   * the empty list. To the card itself, not its Approve, so that a key still down decides nothing. Whoever moved on
+   * meanwhile, to write in the chat, keeps the place.
+   */
+  private refocus(pressed: Element | null, place: number): void {
+    const now = document.activeElement;
+    if (now && now !== document.body && !this.host.contains(now)) return;
+    const cards = this.host.querySelectorAll<HTMLElement>('[data-card]');
+    const next = cards[Math.min(place, cards.length - 1)] ?? this.host.querySelector<HTMLElement>('.none');
+    const button = pressed instanceof HTMLElement && this.host.contains(pressed) ? pressed : null;
+    (button ?? next)?.focus();
   }
 }

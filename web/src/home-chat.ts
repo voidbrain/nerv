@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked } from '@angular/core';
 import { BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxToggle } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker, type CommsWho } from '../../src/comms-view.ts';
@@ -64,9 +64,9 @@ interface Tick {
             }
             <p class="acts">
               @if (!d.refused) {
-                <bx-button class="yes" size="sm" variant="primary" (pressed)="voice.confirm()">{{ t().voYes }}</bx-button>
+                <bx-button class="yes" size="sm" variant="primary" (pressed)="answer(true)">{{ t().voYes }}</bx-button>
               }
-              <bx-button class="no" size="sm" variant="secondary" (pressed)="voice.draft.set(null)">{{ t().voNo }}</bx-button>
+              <bx-button class="no" size="sm" variant="secondary" (pressed)="answer(false)">{{ t().voNo }}</bx-button>
             </p>
           </div>
         }
@@ -100,6 +100,9 @@ interface Tick {
         </p>
         @if (voice.canListen) {
           <p class="muted">{{ t().voMaker }}</p>
+        }
+        @if (voice.voiceIsOnline()) {
+          <p class="muted" role="status">{{ t().voOnline }}</p>
         }
       </div>
     </bx-card>
@@ -196,6 +199,7 @@ interface Tick {
 })
 export class HomeChat {
   private readonly session = inject(Session);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
   protected readonly chat = inject(MisatoChat);
@@ -262,6 +266,13 @@ export class HomeChat {
 
   protected send(text: string): void {
     void this.chat.send(text).then(() => this.feed.refresh());
+  }
+
+  /** The owner's answer to the heard words. Their buttons go, so the focus returns to Speak, for the next request. */
+  protected answer(yes: boolean): void {
+    this.host.querySelector<HTMLElement>('.speak button')?.focus();
+    if (yes) void this.voice.confirm();
+    else this.voice.draft.set(null);
   }
 
   private mark(itemId: string, done: boolean): void {

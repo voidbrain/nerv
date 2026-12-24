@@ -53,6 +53,8 @@ export class MisatoChat {
   /** What was said in this tab, in the order it was said. */
   readonly said = signal<readonly Said[]>([]);
   private readonly conversation = signal('');
+  /** This tab's conversation, for what is asked about words not sent yet (voice.ts). */
+  readonly here = this.conversation.asReadonly();
   private readonly waiting = signal<readonly string[]>([]);
   readonly pending = computed(() => this.waiting().includes(this.conversation()));
   /** The floating chat's lines: this conversation's, without the progress the chat shows on a line of its own. */
