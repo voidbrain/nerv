@@ -53,13 +53,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok((await evaluate(text(`${li} bx-file-tree`))).includes('src'));
         await fits('the list');
         // The editor's files are those the build names as such for the service worker (tools/lazy-editor.mjs): a size
-        // does not tell them apart, the workspace's own largest script is as large as some of them.
+        // does not tell them apart, the workspace's own largest script is as large as some of them. Its stylesheet and
+        // its icon font go by their names too.
         const { assetGroups } = await (await fetch(origin + '/ngsw.json')).json();
         /** @type {string[]} */
         const editorFiles = assetGroups.find((/** @type {{ name: string }} */ g) => g.name === 'editor').urls;
-        assert.ok(editorFiles.length > 0, 'the build names the files of the editor');
+        const sizes = await Promise.all(
+          editorFiles
+            .filter((u) => u.endsWith('.js'))
+            .map(async (u) => (await (await fetch(origin + u)).arrayBuffer()).byteLength),
+        );
+        assert.ok(sizes.reduce((sum, size) => sum + size, 0) > 3_000_000, 'the build names the bulk of the editor');
         const ofEditor = (/** @type {string[]} */ urls) =>
-          urls.filter((u) => u.startsWith(origin) && editorFiles.includes(new URL(u).pathname));
+          urls.filter(
+            (u) => u.startsWith(origin) && (editorFiles.includes(new URL(u).pathname) || /monaco|\.ttf/.test(u)),
+          );
         const editor = () => ofEditor(network.map((r) => r.url)).length;
         if (wide) assert.equal(editor(), 0, 'nothing of the editor before a file opens');
         // The service worker fetches the workspace ahead of time, without the editor.
