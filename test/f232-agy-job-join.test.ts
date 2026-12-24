@@ -18,10 +18,12 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import type { endJobProcesses } from '../src/agy-leftovers.ts';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { classifyRunFailure } from '../src/queue-health.ts';
 import { fakeAgy, fakeHome, type FakeAgy } from './fixtures/fake-agy.ts';
+import { folderOutsideTemp } from './fixtures/outside-temp.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -59,9 +61,12 @@ const commit = (repo: string, file: string, text: string, message: string) => {
   ]);
 };
 
+/** B-493-T10: only macOS can tell what a job left running; elsewhere these tests leave nothing running themselves. */
+const ENDS: typeof endJobProcesses | undefined = process.platform === 'darwin' ? undefined : async () => [];
+
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
-function setup(extra = '', check: FakeAgy = {}) {
-  const home = mkdtempSync(join(tmpdir(), 'nerv-f232-join-'));
+function setup(extra = '', check: FakeAgy = {}, endLeftovers = ENDS, parent = () => folderOutsideTemp('f232-join')) {
+  const home = parent();
   roots.push(home);
   const repo = join(home, 'repos', 'alpha');
   mkdirSync(repo, { recursive: true });
@@ -98,6 +103,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
         timeoutMs: 30_000,
         model: 'gemini-4-neon-medium',
         env: { PATH: process.env.PATH ?? '', HOME: ownHome },
+        ...(endLeftovers ? { endLeftovers } : {}),
       }),
       { startRef: 'main' },
     );
@@ -162,6 +168,15 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
       execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
       'a',
     );
+  });
+
+  it('B-493-T10: refuses a repository in a temp folder, which every agy job may write, and never runs agy', async () => {
+    const { run, calls } = setup('', {}, ENDS, () => mkdtempSync(join(tmpdir(), 'nerv-f232-join-')));
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /setup: .*in a temp folder/);
+    assert.throws(calls, /ENOENT/);
+    assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
   });
 
   it('B-493-T06: keeps agy from hooks and plugins a job would plant in its Git folder, during the job and after it', async () => {
@@ -231,6 +246,54 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     const { run, status } = setup();
     assert.equal((await run()).status, 'completed');
     assert.deepEqual(status(), { folder: true, git: '' });
+  });
+
+  for (const [how, output] of [
+    ['and holds its output open', 'inherit'],
+    ['with no output', 'ignore'],
+  ] as const)
+    it(
+      `B-493-T10: ends what the job left running in a session of its own ${how}, then takes its commit`,
+      { skip: process.platform === 'darwin' ? false : 'macOS sandbox-exec' },
+      async () => {
+        // A job that waits for a held output to close would last as long as what holds it.
+        const { home, repo, run } = setup(`
+const profile = '(version 1)(allow default)(deny file-write*)(allow file-write* (subpath "' + gitDir + '"))';
+const loop = "setInterval(() => require('node:fs').mkdirSync(process.argv[1] + '/still', { recursive: true }), 1); setTimeout(() => process.exit(), 10000)";
+const left = require('node:child_process').spawn('/usr/bin/sandbox-exec', ['-p', profile, process.execPath, '-e', loop, gitDir], { detached: true, cwd: '/', env: {}, stdio: ['ignore', '${output}', '${output}'] });
+left.unref();
+fs.writeFileSync('__HOME__/left.pid', String(left.pid));
+while (!fs.existsSync(gitDir + '/still'));`);
+        const done = await run();
+        const group = -Number(readFileSync(join(home, 'left.pid'), 'utf8'));
+        try {
+          assert.throws(() => process.kill(group, 0), /ESRCH/);
+        } finally {
+          try {
+            process.kill(group, 'SIGKILL');
+          } catch {
+            /* nothing left of it */
+          }
+        }
+        assert.equal(done.status, 'completed', JSON.stringify(done));
+        assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
+        assert.equal(
+          execFileSync('git', ['-C', repo, 'log', '-1', '--format=%s', done.branch], { encoding: 'utf8' }).trim(),
+          'F-001-T01: bump a.txt',
+        );
+      },
+    );
+
+  it('B-493-T10: takes nothing from a job when NERV cannot tell what it left running', async () => {
+    const { repo, run } = setup('', {}, async () => {
+      throw new Error('NERV cannot tell whether the job left a process running');
+    });
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /cannot tell whether the job left a process running/);
+    assert.equal(done.spend.tokens, 4310);
+    const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+    assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
   });
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.
