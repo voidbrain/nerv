@@ -195,8 +195,11 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       await until(`${INBOX}[0] === 'Add a reminder: waits for your yes'`);
       await evaluate(AXE_SOURCE);
       assert.deepEqual(await evaluate(axeRun('nerv-home')), NO_FINDINGS, 'axe with cards');
+      // The focus goes to a card, never to its Approve, and to the empty list at the end: not to the top of the page.
+      await evaluate(`${card('[data-card]:nth-of-type(2) .approve button')}.focus()`);
       await evaluate(press('[data-card]:nth-of-type(2) .approve'));
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 1`);
+      await until(`document.activeElement?.matches('nerv-home-needs [data-card]')`);
       assert.deepEqual(
         store.list().map((/** @type {any} */ r) => r.title),
         ['Neutral reminder'],
@@ -205,8 +208,10 @@ test('F-130-T33: Needs you shows what is asked in plain words and decides it', {
       await until(`${INBOX}.includes('Add a reminder: asked for your yes')`);
       await until(READY);
       await new Promise((done) => setTimeout(done, 1000)); // B-599: a card that has just moved takes no press
+      await evaluate(`${card('[data-card] .reject button')}.focus()`);
       await evaluate(press('[data-card] .reject'));
       await until(`document.querySelectorAll('nerv-home-needs [data-card]').length === 0`);
+      await until(`document.activeElement?.matches('nerv-home-needs .none')`);
       assert.equal((await store.approvals(20)).length, 0);
       assert.match(await evaluate(`${card('nerv-home-needs')}.textContent`), /Nothing waits for you/);
       assert.deepEqual(errors, [], 'no page errors');
@@ -236,8 +241,11 @@ test('F-130-T33: a second press never decides the card that moved up', { timeout
       assert.equal(store.list().length, 1, 'one card approved, not the one that took its place');
       // After a moment the next card can be decided (B-599: SteadyCards).
       await new Promise((done) => setTimeout(done, 1000));
-      await evaluate(top);
-      await until(`${count} === 1`);
+      // Whoever writes meanwhile keeps the place.
+      await evaluate(`${top}; ${card('nerv-home-chat textarea, nerv-home-chat bx-composer input')}.focus()`);
+      await until(`${count} === 1 && ${READY}`);
+      await new Promise((done) => setTimeout(done, 300));
+      assert.ok(await evaluate(`!!document.activeElement?.closest('bx-composer')`), 'the focus stays in the chat');
       assert.equal(store.list().length, 2);
       assert.deepEqual(errors, [], 'no page errors');
     });

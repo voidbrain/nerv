@@ -1,16 +1,21 @@
 // @ts-check
 // F-130-T34: speaking to NERV in Home's chat, in Chrome with an invented microphone (run `npm run build` first): the
 // heard words wait for a yes, a cooking command runs with none (F-083-T08), a refused one cannot be confirmed, a double
-// tap acts once (F-087-T16), the reply is a line of the chat and is read aloud when asked. Neutral invented data.
+// tap acts once (F-087-T16), the reply is a line of the chat and is read aloud when asked. B-605: only a whole command of
+// this chat's open cooking session needs no yes, and Speak silences the voice. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { card, homeService, press, SAID } from './fixtures/home.mjs';
+import { cookingPackManifest } from '../src/cooking-pack.ts';
 
-/** The microphone hears window.__say, or fails with window.__micError; what is read aloud goes to window.__spoken. */
+/**
+ * The microphone hears window.__say, or fails with window.__micError; what is read aloud goes to window.__spoken, in the
+ * voice picked from window.__voices.
+ */
 const FAKE = `
-  window.__spoken = []; window.__stopped = 0;
+  window.__spoken = []; window.__stopped = 0; window.__voices = [];
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start() {
       if (window.__micThrows) throw new Error('Neutral start failure');
@@ -29,8 +34,12 @@ const FAKE = `
   };
   Object.defineProperty(window, 'speechSynthesis', { value: {
     speak: (u) => { window.__spoken.push(u.lang + ' ' + u.text); window.__utterance = u; },
+    getVoices: () => window.__voices,
+    addEventListener: (type, heard) => { window.__voicesChanged = heard; },
     cancel: () => { window.__stopped++; },
   } });`;
+
+const ON_SPEAK = `!!document.activeElement?.closest('nerv-home-chat .speak')`;
 
 test('F-130-T34: speaking in the chat asks first, answers in the chat and reads aloud', { timeout: 180000 }, () =>
   homeService(async ({ store, origin, code }) => {
@@ -44,6 +53,7 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
       asked.push({ message, conversation, requestId: options?.requestId });
       return { sortieId: '', reply: `Done: ${message}`, steps: [], waiting: [] };
     };
+    store.handsFree = (/** @type {string} */ message) => message === 'next step';
     await browser(async ({ page, evaluate, until, errors }) => {
       await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
       await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
@@ -68,13 +78,25 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
       assert.match(String(asked[0]?.requestId), /^[a-zA-Z0-9_-]{8,64}$/);
       assert.ok(asked[0]?.conversation, 'the voice request belongs to the chat');
       assert.equal(await evaluate(`!!${card('nerv-home-chat .heard')}`), false);
+      assert.equal(await evaluate(ON_SPEAK), true, 'after the yes the focus is on Speak');
       assert.deepEqual(await evaluate(`window.__spoken`), [], 'silent until asked');
+
+      // A voice that comes from the network is said before anything is read; the computer's own is preferred.
+      const online = `${card('nerv-home-chat')}.textContent.includes('no voice of its own')`;
+      const voices = (/** @type {object[]} */ list) =>
+        evaluate(`window.__voices = ${JSON.stringify(list)}; window.__voicesChanged()`);
+      const far = { name: 'Far', lang: 'en-US', localService: false };
+      await voices([far, { name: 'Vicina', lang: 'it-IT', localService: true }]);
+      await until(online);
+      await voices([far, { name: 'Near', lang: 'en-GB', localService: true }]);
+      await until(`!${online}`);
 
       // Read replies aloud, for a cooking command, which needs no yes; it can be stopped.
       await evaluate(press('nerv-home-chat .aloud'));
       await say('next step');
       await until(`window.__spoken.length === 1`);
       assert.equal(await evaluate(`window.__spoken[0]`), 'en-US Done: next step');
+      assert.equal(await evaluate(`window.__utterance.voice?.name`), 'Near');
       assert.equal(asked.length, 2);
       await evaluate(press('nerv-home-chat .stop'));
       await until(`!${card('nerv-home-chat .stop')} && window.__stopped > 0`);
@@ -84,7 +106,7 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
       await until(`!!${card('nerv-home-chat .heard')}`);
       assert.equal(await evaluate(`!!${card('nerv-home-chat .heard .yes')}`), false, 'a refused request has no yes');
       await evaluate(press('nerv-home-chat .heard .no'));
-      await until(`!${card('nerv-home-chat .heard')}`);
+      await until(`!${card('nerv-home-chat .heard')} && ${ON_SPEAK}`);
       assert.equal(asked.length, 2);
 
       // The microphone refused, and the service failing: each said in the chat.
@@ -141,7 +163,8 @@ test(
   'F-130-T34: the microphone can be stopped, goes off with the page, and a failed start says so',
   { timeout: 180000 },
   () =>
-    homeService(async ({ origin, code }) => {
+    homeService(async ({ store, origin, code }) => {
+      store.handsFree = (/** @type {string} */ message) => message === 'next step';
       await browser(async ({ page, evaluate, until, errors, network }) => {
         await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
         await page('Network.enable');
@@ -196,6 +219,93 @@ test(
         await evaluate(`window.__micThrows = true`);
         await evaluate(press('nerv-home-chat .speak'));
         await until(`${button} === 'Speak' && ${card('nerv-home-chat')}.textContent.includes('I heard nothing')`);
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
+);
+
+test(
+  'F-130-T34, B-605: cooking by voice needs no yes in the chat that cooks, takes one result a press, and never hears NERV',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, code }) => {
+      const body = 'Ingredients:\n- 200 g oat flour\n\nSteps:\n1. Whisk the flour.\n2. Rest it.\n3. Bake.';
+      /** @type {string[]} */
+      const asked = [];
+      store.handsFree = (/** @type {string} */ message, conversation = 'cli') =>
+        cookingPackManifest.handsFree?.(message, conversation);
+      store.chat = async (/** @type {string} */ message, /** @type {string} */ conversation) => {
+        asked.push(message);
+        const reply = await cookingPackManifest.handleChatMessage?.(
+          message,
+          conversation,
+          /** @type {any} */ ({ findDocument: async () => ({ title: 'Oat Cake', body }) }),
+        );
+        return { sortieId: '', reply: reply ?? `Done: ${message}`, steps: [], waiting: [] };
+      };
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `window.__micOpen = true; { const send = window.fetch; window.fetch = async (...a) => {
+            const answer = await send(...a);
+            if (String(a[0]).includes('/api/voice/speak') && window.__hold) await new Promise((go) => (window.__letGo = go));
+            return answer; }; }`,
+        });
+        await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+        await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+        const speak = press('nerv-home-chat .speak');
+        /** Presses Speak and says it, `times` over in the one press; the browser can give a result twice. */
+        const say = async (/** @type {string} */ words, times = 1) => {
+          await evaluate(speak);
+          await until(`!!${card('nerv-home-chat .listening')}`);
+          await evaluate(
+            `{ const heard = window.__ear.onresult; for (let n = 0; n < ${times}; n++) heard?.({ results: [[{ transcript: ${JSON.stringify(words)} }]] }); window.__ear.onend?.(); }`,
+          );
+        };
+        const waits = `!!${card('nerv-home-chat .heard .yes')}`;
+        const yes = press('nerv-home-chat .heard .yes');
+        const said = (/** @type {string} */ words) => until(`${SAID}.some((l) => l.includes(${JSON.stringify(words)}))`);
+        await evaluate(press('nerv-home-chat .aloud'));
+
+        // Nothing cooks: the command waits. A recipe is started with a yes.
+        await say('next step');
+        await until(waits);
+        await evaluate(press('nerv-home-chat .heard .no'));
+        await say('cook the oat cake');
+        await until(waits);
+        assert.deepEqual(asked, []);
+        await evaluate(yes);
+        await until(`window.__spoken.length === 1`);
+
+        // While it cooks a whole command runs at once, and a result given twice moves one step.
+        await say('first step');
+        await said('Step 1/3: Whisk the flour.');
+        await say('next step', 2);
+        await said('Step 2/3: Rest it.');
+        await new Promise((done) => setTimeout(done, 500));
+        assert.deepEqual(asked, ['cook the oat cake', 'first step', 'next step'], 'one result a press');
+        await until(`window.__spoken.length === 3`);
+
+        // Speak silences NERV before it listens. A sentence with a cooking word in it still waits for the yes.
+        const stopped = await evaluate(`window.__stopped`);
+        await evaluate(speak);
+        assert.ok((await evaluate(`window.__stopped`)) > stopped, 'Speak stops the voice');
+        await until(`!${card('nerv-home-chat .stop')}`);
+        await evaluate(speak);
+        await until(`!${card('nerv-home-chat .listening')}`);
+        await say('Delete the shopping list when you are ready');
+        await until(waits);
+        assert.equal(asked.length, 3, 'nothing is sent before the yes');
+
+        // An answer that comes while the microphone is open is not read into it.
+        await evaluate(`window.__hold = true; window.__letGo = undefined`);
+        await evaluate(yes);
+        await until(`!!window.__letGo`);
+        await evaluate(speak);
+        await until(`!!${card('nerv-home-chat .listening')}`);
+        await evaluate(`window.__letGo()`);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.equal(await evaluate(`window.__spoken.length`), 3, 'silent while it listens');
         assert.deepEqual(errors, [], 'no page errors');
       });
     }),

@@ -10,6 +10,7 @@ import {
   stateLine,
 } from '../src/home-view.ts';
 import type { ApprovalRow } from '../src/dashboard-view.ts';
+import { builtinTools } from '../src/executors.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
 
 const NOW = new Date('2030-12-23T08:41:00Z');
@@ -41,6 +42,15 @@ test('F-130-T33: the state line says it in words, with the reason when something
   assert.deepEqual([look.title, look.detail, look.tone], ['Needs a look', 'one · two', 'warn']);
   assert.equal(stateLine('issue', [], 'en').tone, 'danger');
   assert.equal(stateLine('unknown', [], 'en').title, 'Checking');
+});
+
+test('F-130-T33: every tool that can ask for a yes has a plain name, in English and Italian', () => {
+  for (const { name: tool, effect } of builtinTools) {
+    if (effect === 'read') continue;
+    const [en, it] = (['en', 'it'] as const).map((language) => askWords(row({ tool }), language).title);
+    for (const title of [en!, it!]) assert.doesNotMatch(title, /[._]/, tool);
+    assert.notEqual(en, it, tool);
+  }
 });
 
 test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {
