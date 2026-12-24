@@ -35,7 +35,7 @@ interface Answer {
   max: number;
   folders: { id: string; label: string; readOnly?: true }[];
   mainMoved: string[];
-  terminals: { id: string; folder: string; label: string; started: string }[];
+  terminals: TerminalList['terminals'];
   devices: { id: string }[];
   windows: SavedWindow[];
   agents: TerminalList['agents'];
@@ -938,3 +938,67 @@ test(
     );
   },
 );
+
+test('F-174-T05: a title that changes all the time reaches the page a few times a second, the last one always', async (t) => {
+  const b = await base(t, { hasProgram: () => true });
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text } = await joined(b, id);
+  const lines = () => text.flatMap((x) => (JSON.parse(x) as { says?: { line?: string } }).says?.line ?? []);
+  const started = Date.now();
+  for (let i = 1; i <= 100; i++) {
+    b.host.say({ type: 'data', id, data: Buffer.from(`\x1b]2;Step ${i}\x07`) });
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  await until(() => lines().at(-1) === 'Step 100');
+  const most = Math.ceil((Date.now() - started) / 250) + 1;
+  assert.ok(lines().length > 1 && lines().length <= most, `${lines().length} of at most ${most}`);
+});
+
+test('F-174-T05: the window hears that its agent has ended when the shell is in front again', async (t) => {
+  const b = await base(t, { hasProgram: () => true, env: { SHELL: '/bin/sh', HOME: '/tmp', PATH: '/usr/bin' } });
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text } = await joined(b, id);
+  const last = () =>
+    text.flatMap((x) => (JSON.parse(x) as { says?: { state: string; line?: string } }).says ?? []).at(-1);
+  b.host.say({ type: 'front', id, name: 'claude' });
+  b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07') });
+  await until(() => last()?.line === 'Sort the list');
+  b.host.say({ type: 'front', id, name: 'sh' });
+  await until(() => last()?.state === 'ended');
+  assert.deepEqual(last(), { state: 'ended' });
+});
+
+test("F-174-T05: an agent's window hears its state and line when they change; a plain shell says none", async (t) => {
+  let now = Date.parse('2026-12-24T10:00:00Z');
+  const b = await base(t, { hasProgram: () => true, clock: () => now });
+  const shell = await b.open();
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text, out, client } = await joined(b, id);
+  const says = () => text.filter((x) => x.includes('says')).map((x) => (JSON.parse(x) as { says: unknown }).says);
+  await until(() => says().length === 1);
+  const opened = now;
+  assert.deepEqual(says(), [{ state: 'quiet', since: opened }]);
+  b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07...') });
+  await until(() => says().length === 2);
+  assert.deepEqual(says()[1], { state: 'working', line: 'Sort the list' });
+  for (let i = 0; i < 5; i++) b.host.say({ type: 'data', id, data: Buffer.from('.') });
+  await until(() => out().endsWith('........'));
+  now += 4000;
+  const quiet = { state: 'quiet', since: opened, line: 'Sort the list' };
+  await until(() => says().length === 3);
+  assert.deepEqual(says()[2], quiet, 'told once it is quiet, and only the change');
+  const list = (await b.call('GET', '/api/terminals', b.session)).body.terminals;
+  assert.deepEqual(list.find((x) => x.id === id)?.says, quiet);
+  assert.equal(list.find((x) => x.id === shell)?.says, undefined);
+  b.host.say({ type: 'data', id, data: Buffer.from('Go on?\x07') });
+  await until(() => says().length === 4);
+  assert.deepEqual(says()[3], { state: 'waiting', line: 'Sort the list' });
+  now += 1000;
+  client.send(Buffer.from('y'));
+  await until(() => says().length === 5);
+  assert.equal((says()[4] as { state: string }).state, 'working', 'answered: it no longer waits');
+  const plain = await joined(b, shell);
+  b.host.say({ type: 'data', id: shell, data: Buffer.from('\x1b]2;secret title\x07') });
+  await until(() => plain.out().includes('secret'));
+  assert.ok(!plain.text.some((x) => x.includes('says')));
+});

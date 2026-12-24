@@ -12,7 +12,7 @@ import {
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { PasteMode } from '../../src/terminal-paste.ts';
-import type { DropAnswer } from '../../src/terminal-view.ts';
+import type { AgentSays, DropAnswer } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 
@@ -31,6 +31,7 @@ const MAX_DROPPED = 20;
   imports: [BxButton, BxTerminal],
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
+    <ng-content />
     @if (!running() || lost()) {
       <div class="bar" role="status" data-testid="tm-state">
         <span>{{ running() ? t().tmLost : ended() || t().tmEnded }}</span>
@@ -118,6 +119,8 @@ export class TerminalWindow {
   readonly reopen = output<void>();
   /** The connection ended, whatever the reason: the list may have changed. */
   readonly dropped = output<void>();
+  /** F-174-T05: the agent's state or line changed. */
+  readonly says = output<AgentSays>();
   /** The base does not type the agent's command: the owner typed first, or, with the command, the shell showed no prompt. */
   readonly notTyped = output<string | undefined>();
 
@@ -203,7 +206,12 @@ export class TerminalWindow {
         void write(output);
         return;
       }
-      const said = JSON.parse(data) as { live: true } | { typed: false; line?: string } | { exit: number | null };
+      const said = JSON.parse(data) as
+        { live: true } | { says: AgentSays } | { typed: false; line?: string } | { exit: number | null };
+      if ('says' in said) {
+        this.says.emit(said.says);
+        return;
+      }
       if ('typed' in said) {
         this.notTyped.emit(said.line);
         return;

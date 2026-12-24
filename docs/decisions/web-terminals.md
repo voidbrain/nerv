@@ -197,6 +197,19 @@ The drop never presses Enter: it pastes, quoted for the owner's shell, and the o
 | The Coordinator panel (coordinator:F-026-T06) | Superseded by F-174-T05 and the agents panel (F-174-T07) |
 | Saved workspace | Saved layouts per device (section 4) |
 
+**How an agent's window knows** (F-174-T05). The base reads only the terminal's output, in memory, and the terminal host
+names the program in front. *Working*: the agent wrote by itself in the last 3 seconds; the answer to a key or a resize
+does not count. *Waiting for you*: it gave a sign, which is a terminal bell, a notification sequence (OSC 9, 99 or 777)
+or a title that says so, and since then the owner did not answer and it wrote nothing new. *Quiet*, with the time from
+the first minute on: neither. Silence does not say whether it thinks, runs a long command, is done or asks without a
+sign. When the shell is in front again the agent has ended, and the window is a plain terminal. The line is the window
+title the agent sets, redacted and cut to 120 characters; an agent that sets none shows no line. A page hears of a
+change at most about three times a second, and always of the last one. The bar is the shortest window of its provider
+that still holds, from the header's reading and with its age from 15 minutes on, or the limit once one is reached.
+Readings do not record their account: when two of one provider contradict each other (a window with two resets), the
+terminal shows no bar. Two accounts whose windows never overlapped are not noticed. No real agent was run to build this;
+which signs each agent really gives is the owner's check, F-174-T06.
+
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).
 
