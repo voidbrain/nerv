@@ -93,15 +93,16 @@ async function runUpdateGitOnce(
       err = gitTimeoutMessage(args, timeoutMs);
       done(1);
     }, timeoutMs);
-    child.stdout.on('data', (d: Buffer) => {
-      if (out.length < 4096) out += d.toString('utf8');
-    });
-    child.stderr.on('data', (d: Buffer) => {
-      if (err.length < 4096) err += d.toString('utf8');
-    });
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
     child.on('error', (e) => {
       err = e.message;
       done(1);
+    });
+    child.stdout?.on('data', (d: Buffer) => {
+      if (out.length < 4096) out += d.toString('utf8');
+    });
+    child.stderr?.on('data', (d: Buffer) => {
+      if (err.length < 4096) err += d.toString('utf8');
     });
     child.on('close', (code) => done(code ?? 1));
   });

@@ -24,7 +24,7 @@ const failure = () => Object.assign(new Error('spawn x EMFILE'), { code: 'EMFILE
 const given: ChildProcess[] = [];
 beforeEach(() => {
   const give = () => {
-    // As Node does it: no streams, no pid, and the error on the next tick (seen with Node 26 on macOS).
+    // As Node does it: no streams, no pid, and the error on the next tick (seen with Node 24 and 26 on macOS).
     const one = new (ChildProcess as unknown as new () => ChildProcess)();
     process.nextTick(() => Object.assign(one, { exitCode: -24 }).emit('error', failure()));
     given.push(one);
