@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-087-T22",
+  "parent": "F-087",
+  "title": "The print card shows a picture of the plate, so the owner sees that it is empty",
+  "goal": "The owner sees the plate before saying yes to a print",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"add the three missing print points\", after a print of their own file was started by hand on the A1. The A1's LAN camera answered with one picture in a few seconds, and it showed an empty plate and which plate it was",
+    "A fresh picture from the printer's camera, with its time, on the approval card, on the page and in Telegram. No picture: the card says so and asks the owner to look; the print is not blocked for that",
+    "The owner judges the picture. No model decides that a plate is empty, and nothing is approved because of a picture",
+    "The camera is read as F-087-T09 reads it (one reader for both), through the certificate-checked connection. The picture may show the owner's room: it stays on their bases, is deleted after a short set time, and goes to Telegram only if the owner allows pictures of the printer there (ask once)",
+    "Failing tests first with a stand-in camera: picture, no answer, a broken or too large frame. Alt text, Italian and English, 390 px"
+  ],
+  "dependsOn": [
+    "F-087-T09"
+  ],
+  "resources": [
+    "src/print-job.ts",
+    "src/printer-lan.ts",
+    "web/src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2643,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
