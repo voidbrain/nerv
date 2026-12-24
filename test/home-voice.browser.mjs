@@ -42,6 +42,15 @@ const FAKE = `
     cancel: () => { window.__stopped++; },
   } });`;
 
+/** How wide the hint in the message box is, and the room it has. */
+const HINT = `(() => {
+  const input = document.querySelector('nerv-home-chat bx-composer input');
+  const style = getComputedStyle(input);
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = style.font;
+  return [Math.ceil(pen.measureText(input.placeholder).width), input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)];
+})()`;
+
 const ON_SPEAK = `!!document.activeElement?.closest('nerv-home-chat .speak')`;
 
 test('F-130-T34: speaking in the chat asks first, answers in the chat and reads aloud', { timeout: 180000 }, () =>
@@ -364,7 +373,7 @@ test(
           source: FAKE + `window.__voices = [{ lang: 'xx', localService: false, name: 'Neutral far voice' }];`,
         });
         for (const lang of ['en', 'it'])
-          for (const width of [320, 360, 390, 1440]) {
+          for (const width of [320, 360, 390, 481, 1440]) {
             const name = `${lang} at ${width}`;
             await page('Emulation.setDeviceMetricsOverride', {
               width,
@@ -379,6 +388,8 @@ test(
               `(() => { const s = ${card('nerv-language-control select')}; s.value = '${lang}'; s.dispatchEvent(new Event('change')); })()`,
             );
             await until(`document.documentElement.lang === '${lang}'`);
+            const [hint, room] = await evaluate(HINT);
+            assert.ok(hint <= room, `${name}: the hint in the message box is ${hint} px wide, and has ${room}`);
             await evaluate(`window.__say = ${JSON.stringify(long)}`);
             await evaluate(press('nerv-home-chat .speak'));
             await until(`!!${card('nerv-home-chat .heard .yes')}`);
