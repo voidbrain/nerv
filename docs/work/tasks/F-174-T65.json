@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-174-T65",
+  "parent": "F-174",
+  "title": "A saved terminal window that ends outside the area is refused",
+  "goal": "The base keeps only window places that lie inside the area",
+  "status": "implemented",
+  "acceptance": [
+    "Security review of #2589, 2026-12-24: PUT /api/terminals/layout refused each number above 1, but not a window whose x + width or y + height is above 1. Such a layout is refused now, whole, with 400",
+    "A sum that is above 1 only by rounding (0.7 + 0.1 + 0.2) is not refused: up to 0.001 of the area is let through, the tolerance of src/terminal-windows.ts",
+    "Test first, in test/terminals.test.ts"
+  ],
+  "dependsOn": [
+    "F-174-T03"
+  ],
+  "resources": [
+    "src/terminal-layout.ts",
+    "src/terminal-windows.ts",
+    "test/terminals.test.ts",
+    "docs/work/tasks/F-174-T65.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24 with its test. No actual measured.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

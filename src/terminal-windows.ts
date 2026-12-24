@@ -3,7 +3,8 @@ import type { SavedWindow } from './terminal-view.ts';
 
 export type Place = Pick<SavedWindow, 'x' | 'y' | 'width' | 'height'>;
 
-const HAIR = 0.001;
+/** Places are shares of the area; sums of them may be off by this much. */
+export const HAIR = 0.001;
 const overlap = (a: Place, b: Place): boolean =>
   a.x < b.x + b.width - HAIR &&
   b.x < a.x + a.width - HAIR &&
