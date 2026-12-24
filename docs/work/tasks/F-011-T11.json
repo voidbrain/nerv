@@ -34,7 +34,7 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [{ "pr": 2679, "note": "allowances and credit for a panel" }],
   "areas": [
     "companion-and-phone"
   ]
