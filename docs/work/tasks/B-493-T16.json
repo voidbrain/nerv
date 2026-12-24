@@ -34,7 +34,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2616,
+      "note": "the step"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
