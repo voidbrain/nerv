@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { card, homeService, press, SAID } from './fixtures/home.mjs';
+import { card, hold, homeService, press, SAID } from './fixtures/home.mjs';
 import { cookingPackManifest } from '../src/cooking-pack.ts';
 
 /**
@@ -15,9 +15,10 @@ import { cookingPackManifest } from '../src/cooking-pack.ts';
  * voice picked from window.__voices.
  */
 const FAKE = `
-  window.__spoken = []; window.__stopped = 0; window.__voices = [];
+  window.__spoken = []; window.__stopped = 0; window.__voices = []; window.__starts = 0;
   window.webkitSpeechRecognition = window.SpeechRecognition = class {
     start() {
+      window.__starts++;
       if (window.__micThrows) throw new Error('Neutral start failure');
       window.__micLang = this.lang;
       if (window.__micOpen) return void (window.__ear = this);
@@ -312,4 +313,41 @@ test(
         assert.deepEqual(errors, [], 'no page errors');
       });
     }),
+);
+
+test('F-130-T34: a key held down on the yes sends once and does not open the microphone', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    let asked = 0;
+    store.chat = async () => (asked++, { sortieId: '', reply: 'Done.', steps: [], waiting: [] });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+      let starts = 0;
+      let yes = 0;
+      for (const key of /** @type {const} */ (['Enter', ' ']))
+        for (const answer of ['.yes', '.no']) {
+          await evaluate(`window.__say = 'Remind me to water the plants'`);
+          await evaluate(press('nerv-home-chat .speak'));
+          starts++;
+          await until(`!!${card(`nerv-home-chat .heard ${answer} button`)}`);
+          await evaluate(`${card(`nerv-home-chat .heard ${answer} button`)}.focus()`);
+          const what = `${answer} with ${JSON.stringify(key)}`;
+          await hold(page, key, 1200, async () => {
+            assert.equal(await evaluate(ON_SPEAK), false, `${what}: Speak has no focus while the key is down`);
+          });
+          await until(`${ON_SPEAK} && !${card('nerv-home-chat .heard')}`);
+          await new Promise((done) => setTimeout(done, 300));
+          assert.equal(await evaluate(`window.__starts`), starts, `${what}: the microphone stays closed`);
+          if (answer === '.yes') yes++;
+          assert.equal(asked, yes, `${what}: sent once`);
+        }
+      // Held on Speak itself: it listens, and does not stop and start again.
+      await evaluate(`window.__micOpen = true; ${card('nerv-home-chat .speak button')}.focus()`);
+      await hold(page, 'Enter', 1200);
+      assert.equal(await evaluate(`window.__starts`), starts + 1, 'one press of Speak');
+      assert.equal(await evaluate(`!!${card('nerv-home-chat .listening')}`), true);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
 );

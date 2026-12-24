@@ -53,6 +53,22 @@ test('F-130-T33: every tool that can ask for a yes has a plain name, in English 
   }
 });
 
+test('F-130-T33: a name says what the tool does, no more and no less', () => {
+  const names = (tool: string) => (['en', 'it'] as const).map((language) => askWords(row({ tool }), language).title);
+  assert.deepEqual(names('settings.schedule'), [
+    'Change when the daily brief and the nightly memory run start',
+    'Cambia l’ora del riepilogo quotidiano e del riordino notturno dei ricordi',
+  ]);
+  assert.deepEqual(names('fleet.chat'), [
+    'Update the drones, their parts or the spares',
+    'Aggiorna i droni, i loro pezzi o i ricambi',
+  ]);
+  assert.deepEqual(names('desktop.record'), [
+    'Record the mouse on the computer',
+    'Registra il mouse sul computer',
+  ]);
+});
+
 test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {
   const save = askWords(row({}), 'en');
   assert.equal(save.title, 'Save a document');

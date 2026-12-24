@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { card, homeService, press, SAID } from './fixtures/home.mjs';
+import { card, hold, homeService, press, SAID } from './fixtures/home.mjs';
 
 const NO_FINDINGS = { violations: [], undecided: [] };
 const inDays = (/** @type {number} */ days, hour = 9) => {
@@ -247,6 +247,52 @@ test('F-130-T33: a second press never decides the card that moved up', { timeout
       await new Promise((done) => setTimeout(done, 300));
       assert.ok(await evaluate(`!!document.activeElement?.closest('bx-composer')`), 'the focus stays in the chat');
       assert.equal(store.list().length, 2);
+      assert.deepEqual(errors, [], 'no page errors');
+    });
+  }),
+);
+
+test('F-130-T33: a key held down approves once and adds one reminder', { timeout: 180000 }, () =>
+  homeService(async ({ store, origin, code }) => {
+    store.runAction(store.ledger.openSortie('misato', 'Neutral errand', 'trusted'), {
+      tool: 'reminders.add',
+      args: { title: 'One', due: '2099-01-01T08:00:00Z' },
+      stage: 'prototype',
+    });
+    await browser(async ({ page, evaluate, until, errors }) => {
+      // What is sent is counted; a decision fails, and a new reminder takes its time.
+      await page('Page.addScriptToEvaluateOnNewDocument', {
+        source: `{ const send = window.fetch; window.__sent = { approvals: 0, reminders: 0 };
+          window.fetch = async (...a) => {
+            const what = a[1]?.method === 'POST' && /api\\/(approvals|reminders)/.exec(String(a[0]?.url ?? a[0]))?.[1];
+            if (!what) return send(...a);
+            window.__sent[what]++;
+            if (what === 'approvals') return new Response('{"error":"Neutral failure"}', { status: 500 });
+            await new Promise((go) => setTimeout(go, 500));
+            return send(...a);
+          }; }`,
+      });
+      await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+      await until(READY, 30000);
+      let sent = 0;
+      for (const key of /** @type {const} */ (['Enter', ' ']))
+        for (const button of ['.approve button', '.reject button']) {
+          await new Promise((done) => setTimeout(done, 1000)); // B-599: a card that has just moved takes no press
+          await evaluate(`${card('[data-card] ' + button)}.focus()`);
+          await hold(page, key, 2500);
+          await until(`${READY} && ${card('nerv-home-needs')}.textContent.includes('Neutral failure')`);
+          const what = `${button} with ${JSON.stringify(key)}`;
+          assert.equal(await evaluate(`window.__sent.approvals`), ++sent, `${what} is sent once`);
+          await until(`document.activeElement?.matches('nerv-home-needs [data-card]')`);
+        }
+
+      await evaluate(press('nerv-reminders .new'));
+      await until(`document.activeElement?.matches('nerv-reminders .add input[type=text]')`);
+      await evaluate(fill('nerv-reminders .add input[type=text]', 'Buy stamps'));
+      await evaluate(fill('nerv-reminders .add input[type=datetime-local]', local(inDays(2))));
+      await hold(page, 'Enter', 1500);
+      await until(`${TITLES}.includes('Buy stamps')`);
+      assert.equal(await evaluate(`window.__sent.reminders`), 1, 'one reminder');
       assert.deepEqual(errors, [], 'no page errors');
     });
   }),

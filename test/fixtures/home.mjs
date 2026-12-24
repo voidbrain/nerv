@@ -46,3 +46,23 @@ export const press = (/** @type {string} */ selector) =>
   `(() => { const e = document.querySelector('nerv-home ${selector}'); (e.matches('button') ? e : e.querySelector('button')).click(); })()`;
 /** What the chat shows, a line each: "you: …". */
 export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')].map((m) => m.dataset.who + ': ' + m.textContent.replace(/\\s+/g, ' ').trim())`;
+
+const KEYS = { Enter: { code: 'Enter', text: '\r', vk: 13 }, ' ': { code: 'Space', text: ' ', vk: 32 } };
+/**
+ * Holds Enter or Space down on what has the focus, repeating as a keyboard does, and lets it go.
+ * @param {(method: string, params?: object) => Promise<any>} page
+ * @param {'Enter' | ' '} key
+ * @param {number} ms
+ * @param {() => Promise<void>} [stillDown]
+ */
+export async function hold(page, key, ms, stillDown) {
+  const { code, text, vk } = KEYS[key];
+  const event = { key, code, windowsVirtualKeyCode: vk };
+  const end = performance.now() + ms;
+  for (let autoRepeat = false; performance.now() < end; autoRepeat = true) {
+    await page('Input.dispatchKeyEvent', { type: 'keyDown', ...event, text, autoRepeat });
+    await new Promise((done) => setTimeout(done, 40));
+  }
+  await stillDown?.();
+  await page('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
+}
