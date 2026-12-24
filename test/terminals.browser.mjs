@@ -416,6 +416,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await start(4), line);
         await until(`${text('tm-note')} === ${JSON.stringify(words.pressEnter)}`, 5000);
         assert.ok((await titles()).includes('Codex · relay · fix-1'));
+        // The command stands drawn first: the emulator replaces the row's elements, and axe cannot place a replaced one.
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].some((x) => x.textContent.includes('ready> codex'))`,
+          5000,
+        );
         assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe, launch buttons');
         await page('Input.dispatchKeyEvent', {
           type: 'keyDown',
