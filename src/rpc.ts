@@ -22,9 +22,12 @@ export type RpcResponse =
   | { jsonrpc: '2.0'; id: string | number | null; error: RpcError };
 export class RpcFault extends Error {
   readonly code: number;
-  constructor(code: number, message: string) {
+  /** B-436-T10: on a timeout, the answer that may still come. */
+  readonly late?: Promise<unknown>;
+  constructor(code: number, message: string, late?: Promise<unknown>) {
     super(message);
     this.code = code;
+    if (late) this.late = late;
   }
 }
 /** B-424: an owner action whose gate call outlived the bus timeout; it may still finish in its sortie, so follow that. */

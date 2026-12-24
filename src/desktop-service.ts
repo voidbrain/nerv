@@ -24,7 +24,10 @@ export const MAX_DESKTOP_RECORDING_SECONDS = 60;
 /** A replay never runs longer than this wall-clock time, however slow the per-event checks are. */
 export const DESKTOP_REPLAY_DEADLINE_MS = 90_000;
 const SAMPLE_MS = 20;
-const STATUS_CACHE_MS = 30_000;
+/** Doctor asks again after this: under the 30 s at which an open page reads it, so each read brings the next one's answer. */
+const CHECK_AGAIN_MS = 20_000;
+/** An answer older than this says its age. */
+const OLD_ANSWER_MS = 60_000;
 const WINDOW_MARGIN_PX = 4;
 const MAX_EVENTS = 10_000;
 const MAX_COORDINATE = 20_000;
@@ -222,9 +225,22 @@ function readRecording(home: string, id: string): { recording: DesktopRecordingF
 export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const now = deps.now ?? (() => Date.now());
-  let cached: { at: number; status: DesktopControlStatus } | undefined;
-  const requirePermission = () => {
-    if (!deps.driver.checkAccessibilityPermission()) throw new Error(desktopNotAvailable(deps.executable));
+  let known: { granted: boolean; at: number } | undefined;
+  let checking: Promise<boolean> | undefined;
+  const keep = (granted: boolean) => {
+    checking = undefined;
+    known = { granted, at: now() };
+    return granted;
+  };
+  /** One check at a time: whoever asks while one runs gets its answer. */
+  const check = (): boolean | Promise<boolean> => {
+    if (checking) return checking;
+    const answer = deps.driver.checkAccessibilityPermission();
+    if (typeof answer === 'boolean') return keep(answer);
+    return (checking = answer.then(keep, () => keep(false)));
+  };
+  const requirePermission = async () => {
+    if (!(await check())) throw new Error(desktopNotAvailable(deps.executable));
   };
 
   const bind = (home: string, id: string): { bound: BoundDesktopReplay; recording: DesktopRecordingFile } => {
@@ -244,13 +260,22 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
 
   return {
     status() {
-      // Doctor may be polled; the permission check starts a helper process, so its answer is kept for a while.
-      if (cached && now() - cached.at < STATUS_CACHE_MS) return cached.status;
-      const status = deps.driver.checkAccessibilityPermission()
-        ? { available: true, detail: `desktop control available: Accessibility is granted to ${deps.executable}.` }
-        : { available: false, detail: desktopNotAvailable(deps.executable) };
-      cached = { at: now(), status };
-      return status;
+      // Doctor is polled and the check starts a helper process, which takes seconds on a busy Mac: the answer is the last
+      // known one, with its age when it is old, and a check that is due runs beside it (B-436-T09).
+      if (!known || now() - known.at >= CHECK_AGAIN_MS) void check();
+      if (!known) return { available: false, detail: 'desktop control: being checked; run doctor again in a moment.' };
+      const minutes = Math.floor((now() - known.at) / 60_000);
+      const age = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
+      return {
+        available: known.granted,
+        detail:
+          (known.granted
+            ? `desktop control available: Accessibility is granted to ${deps.executable}.`
+            : desktopNotAvailable(deps.executable)) +
+          (now() - known.at >= OLD_ANSWER_MS
+            ? ` Checked ${age} ago; being checked again, run doctor again in a moment.`
+            : ''),
+      };
     },
 
     async record(home, request) {
@@ -261,7 +286,7 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
       }
       const path = desktopRecordingPath(home, id);
       if (existsSync(path)) throw new Error(`A desktop recording named "${id}" already exists; choose another name.`);
-      requirePermission();
+      await requirePermission();
       await sleep(DESKTOP_START_DELAY_MS);
       const displayBounds = await deps.driver.getDisplayBounds();
       const frontmostApp = await deps.driver.getFrontmostApp();
@@ -311,7 +336,7 @@ export function createDesktopControl(deps: DesktopControlDeps): DesktopControl {
       if (fields.some((k) => fresh[k] !== bound[k])) {
         throw new Error(`Desktop recording "${bound.id}" changed since the approval card; propose the replay again.`);
       }
-      requirePermission();
+      await requirePermission();
       await sleep(DESKTOP_START_DELAY_MS);
       const session = deps.openInputSession();
       try {

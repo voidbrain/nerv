@@ -4,7 +4,7 @@
  * reads the newest per provider and turns each window into what a ring shows: the share used, the share an even pace
  * would have used by now, and a tone. Plain TypeScript, no framework.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { underTestRunner } from './slicer.ts';
@@ -257,23 +257,34 @@ const otherAccount = (newest: AllowanceSnapshot, older: AllowanceSnapshot): bool
     return Math.abs(Date.parse(b.resetsAt) - Date.parse(same.resetsAt)) > SAME_RESET_MS;
   });
 
+/** B-436-T09: the readings already read, by file with its time and size: the store holds over a thousand. */
+const readings = new Map<string, Map<string, { was: string; snap: AllowanceSnapshot | null }>>();
+
 /** The newest snapshot per provider in the store's `allowances` folder; unreadable files are skipped. */
 export function readAllowances(store: string): AllowanceSnapshot[] {
   const dir = join(store, 'allowances');
   const all: AllowanceSnapshot[] = [];
   const newest = new Map<string, AllowanceSnapshot>();
+  const known = readings.get(dir);
+  const current = new Map<string, { was: string; snap: AllowanceSnapshot | null }>();
   for (const name of readdirSync(dir)) {
     if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
-    let snap: AllowanceSnapshot | null;
+    const file = join(dir, name);
+    let read = known?.get(name);
     try {
-      snap = readSnapshot(JSON.parse(readFileSync(join(dir, name), 'utf8')));
+      const { mtimeMs, size } = statSync(file);
+      const was = `${mtimeMs} ${size}`;
+      if (read?.was !== was) read = { was, snap: readSnapshot(JSON.parse(readFileSync(file, 'utf8'))) };
     } catch {
       continue;
     }
+    current.set(name, read);
+    const { snap } = read;
     if (snap) all.push(snap);
     const seen = snap && newest.get(snap.provider);
     if (snap && (!seen || Date.parse(snap.observedAt) > Date.parse(seen.observedAt))) newest.set(snap.provider, snap);
   }
+  readings.set(dir, current);
   return [...newest.values()]
     .map((s) => (all.some((x) => x.provider === s.provider && otherAccount(s, x)) ? { ...s, mixed: true as const } : s))
     .sort((a, b) => a.provider.localeCompare(b.provider));
