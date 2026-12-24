@@ -569,11 +569,8 @@
       "id": "browser-workshop-p",
       "files": [
         "test/river-queue-health.browser.mjs",
-        "test/workshop-river-batch-menu.browser.mjs",
         "test/workshop-river-queue-phone.browser.mjs",
-        "test/updater-status.browser.mjs",
         "test/workshop-river-budget.browser.mjs",
-        "test/workshop-project-filter.browser.mjs",
         "test/workshop-page.browser.mjs"
       ],
       "families": [
@@ -582,7 +579,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 21
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-x",
@@ -626,15 +623,19 @@
         "test/models-panel.browser.mjs",
         "test/language-control.browser.mjs",
         "test/control-theme.browser.mjs",
-        "test/workshop-category-filter.browser.mjs"
+        "test/workshop-category-filter.browser.mjs",
+        "test/workshop-river-batch-menu.browser.mjs",
+        "test/updater-status.browser.mjs",
+        "test/workshop-project-filter.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "coding-jobs",
         "dashboard-operator",
-        "accessibility"
+        "accessibility",
+        "workshop-river"
       ],
-      "minimumTests": 19
+      "minimumTests": 26
     },
     {
       "id": "browser-workshop-q",
