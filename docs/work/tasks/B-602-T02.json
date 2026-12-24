@@ -41,7 +41,12 @@
     "estimateAgentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2598,
+      "note": "fix"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
