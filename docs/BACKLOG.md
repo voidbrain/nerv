@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 18 | 10 | 97 | 102 |
+| **This week** | 18 | 10 | 98 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 133 | 165 |
+| **Open** | 133 | 166 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1183 h agent + 30 h owner across 808 open steps of 133 features and 164 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1189 h agent + 30 h owner across 814 open steps of 133 features and 165 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1177,6 +1177,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-605"></a>[🐞 B-605](#top)
+
+**A spoken sentence with a cooking word in it is sent without the owner's yes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-605-T01 — Only a whole command of the open cooking session skips the yes; Speak stops the reading aloud (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-24 in the review of Home (F-130-T34), live since F-083-T08 (2026-12-15): `src/voice.ts` took any spoken sentence with "back", "ready", "timer", "repeat", "cook", "avanti" or "pronto" in it as a cooking command, also with no cooking session open, so the page sent it to the chat without the owner's yes. The approval cards of what changes something outside stayed. Speak did not stop the reading aloud either: the microphone could hear NERV's own "ready, next step". |
+| **Reproduce** | On the simple page press Speak and say "Delete the shopping list when you are ready", "Cancel my dentist event and write back to Anna" or "Vai avanti e cancella la mail di Anna": test/voice.test.ts, "B-605". |
+| **Check** | Spoken words skip the yes only while a cooking session is open in that conversation and the whole sentence is one of its commands; the service decides it, when the words are drafted and again when they are sent. Speak silences the voice first, and nothing is read aloud while the microphone is open. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-605-t01"></a>B-605-T01 — Only a whole command of the open cooking session skips the yes; Speak stops the reading aloud | — | 0 h | 0 h | Implemented; verification pending | voice | [PR #2602](https://github.com/voidbrain/nerv/pull/2602) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-605.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-605-T01: [PR #2602](https://github.com/voidbrain/nerv/pull/2602) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
@@ -3665,7 +3706,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 8.75 h | [F-232-T03](#f-232-t03) | [F-232-T01](#f-232-t01) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 11.75 h | [F-232-T03](#f-232-t03) | [F-232-T01](#f-232-t01) | 🤖 | — | — |
 
 💻 **→** Next: B-493-T06 — agy jobs run with the deny list passed via --settings and a per-job sandbox self-check (Ready).
 
@@ -3681,12 +3722,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="b-493-t06"></a>B-493-T06 — agy jobs run with the deny list passed via --settings and a per-job sandbox self-check | 3 h | 0 h | 3 h | Ready | — | [B-493-T07](#b-493-t07), [B-493-T09](#b-493-t09) | coding-agents | 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
 | 🟡 Medium | <a id="b-493-t10"></a>B-493-T10 — A process an agy job left running, and a hard link, can still change what NERV takes from the lent Git folder | — | 0 h | 1.5 h | Planned | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 |
-| 🟢 Small | <a id="b-493-t11"></a>B-493-T11 — Packed refs in the lent Git folder lose a job's commits without a word | — | 0 h | 0 h | Implemented; verification pending | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded |
+| 🟢 Small | <a id="b-493-t11"></a>B-493-T11 — Packed refs in the lent Git folder lose a job's commits without a word | — | 0 h | 0 h | Implemented; verification pending | — | [B-493-T07](#b-493-t07), [B-493-T12](#b-493-t12) | coding-agents | 🤖 | [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded |
+| 🟢 Small | <a id="b-493-t12"></a>B-493-T12 — A repacked Git folder fails an agy job that has nothing to lose, and the message does not name an odd branch | — | 0 h | 0 h | Implemented; verification pending | [B-493-T11](#b-493-t11) | — | coding-agents | 🤖 | [PR #2603](https://github.com/voidbrain/nerv/pull/2603) |
+| 🟡 Medium | <a id="b-493-t13"></a>B-493-T13 — Giving an agy job's Git folder back does not block NERV | — | 0 h | 2 h | Planned | — | [B-493-T07](#b-493-t07) | coding-agents | 🤖 | — |
+| 🟢 Small | <a id="b-493-t14"></a>B-493-T14 — A refused agy job leaves no objects behind, and a leftover temporary file refuses nothing | — | 0 h | 1 h | Planned | — | — | coding-agents | 🤖 | — |
 | 🟢 Small | <a id="b-493-t09"></a>B-493-T09 — Fresh-context security review of the agy block-list route before agy jobs switch on | 1 h | 0 h | 1 h | Planned | [B-493-T06](#b-493-t06), [F-232-T03](#f-232-t03) | [B-493-T07](#b-493-t07) | coding-agents | ⏳ 🤖 | [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
-| 🟡 Medium | <a id="b-493-t07"></a>B-493-T07 — Switch agy jobs on behind the deny list and the sandbox self-check only | — | 0 h | 2 h | Planned | [B-493-T06](#b-493-t06), [B-493-T09](#b-493-t09), [B-493-T10](#b-493-t10), [B-493-T11](#b-493-t11) | [B-493-T08](#b-493-t08) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 |
+| 🟡 Medium | <a id="b-493-t07"></a>B-493-T07 — Switch agy jobs on behind the deny list and the sandbox self-check only | — | 0 h | 2 h | Planned | [B-493-T06](#b-493-t06), [B-493-T09](#b-493-t09), [B-493-T10](#b-493-t10), [B-493-T11](#b-493-t11), [B-493-T13](#b-493-t13) | [B-493-T08](#b-493-t08) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 |
 | 🟢 Small | <a id="b-493-t08"></a>B-493-T08 — Agent check: one small agy job end to end on the host under the deny list | — | 0 h | 1 h | Planned | [B-493-T07](#b-493-t07) | [B-493-T01](#b-493-t01) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
 | 🟢 Small | <a id="b-493-t01"></a>B-493-T01 — Find whether agy's sandbox can deny ~/.cache and ~/Library/Caches to a job | 2.25 h | 0 h | 0.25 h | Planned | [B-493-T08](#b-493-t08) | [F-232-T01](#f-232-t01) | coding-agents | ⏳ 🤖 | [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) re-check 2026-12-21, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded |
-| 🟣 Very large | **Total** | 6.25 h (3 of 11 steps) | 0 h (0 of 11 steps recorded) | 8.75 h | 4 of 11 completed | | | | | |
+| 🟣 Very large | **Total** | 6.25 h (3 of 14 steps) | 0 h (0 of 14 steps recorded) | 11.75 h | 4 of 14 completed | | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -3706,7 +3750,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-493-T01: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) re-check 2026-12-21, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T02: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T03: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T04: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T05: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-493-T06: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T07: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 · B-493-T08: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T09: [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T10: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 · B-493-T11: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded. — |
+| PR / evidence | Steps: B-493-T01: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) re-check 2026-12-21, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T02: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T03: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T04: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR · B-493-T05: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-493-T06: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T07: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) now waits on B-493-T10 and B-493-T11 · B-493-T08: [PR #2223](https://github.com/voidbrain/nerv/pull/2223) records PR; [PR #2340](https://github.com/voidbrain/nerv/pull/2340) canary acceptance, records PR; [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T09: [PR #2354](https://github.com/voidbrain/nerv/pull/2354) recorded · B-493-T10: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2590](https://github.com/voidbrain/nerv/pull/2590) points 2 and 3 · B-493-T11: [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded; [PR #2580](https://github.com/voidbrain/nerv/pull/2580) recorded · B-493-T12: [PR #2603](https://github.com/voidbrain/nerv/pull/2603). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -5879,56 +5923,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-586"></a>[🐞 B-586](#top)
-
-**A child process that ends early can stop NERV: a write to it has no error handler**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-586-T01 — A child process that ends early costs one piece of work, never NERV (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Found 2026-12-23 in the review of NERV#2514: when NERV takes a coding job's objects (src/coding-job.ts, takeJobCommits), it writes their names to `git pack-objects` and pipes the pack to `git index-pack` with no error handler. A Git that ends before it read them makes the write fail (EPIPE), an error nobody listens for, which stops NERV. The same gap: a request to an MCP server that closed its input (src/mcp.ts), and an answer to a script plan that closed its input (src/eva-runner.ts) |
-| **Reproduce** | End a coding job that made more objects than a pipe holds the names of (about 1,600) with a `git` whose pack-objects exits at once: the write raises an uncaught EPIPE |
-| **Check** | test/b586-child-input.test.ts: the job's result says NERV could not take its objects, the call fails, the plan ends; NERV goes on in each case |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-586-t01"></a>B-586-T01 — A child process that ends early costs one piece of work, never NERV | — | 0 h | 0 h | Implemented; verification pending | — | [B-586-T02](#b-586-t02) | coding-agents | [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented |
-| 🟢 Small | <a id="b-586-t02"></a>B-586-T02 — A Git that cannot start fails the coding job, never NERV | — | 0 h | 0 h | Implemented; verification pending | [B-586-T01](#b-586-t01) | [B-586-T03](#b-586-t03) | coding-agents | [PR #2584](https://github.com/voidbrain/nerv/pull/2584) |
-| 🟢 Small | <a id="b-586-t03"></a>B-586-T03 — With no file number left, a child process that cannot start costs one piece of work, never NERV | — | 0 h | 0 h | Ready | [B-586-T02](#b-586-t02) | — | coding-agents | — |
-| 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-586.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-586-T01: [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented · B-586-T02: [PR #2584](https://github.com/voidbrain/nerv/pull/2584). — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-23 |
-| Verification | Pending |
-| Reviewed | 2026-12-23 |
-
-</details>
-
----
-
 ### <a id="b-591"></a>[🐞 B-591](#top)
 
 **A stopped or timed-out coding agent that ignores SIGTERM runs on**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-591-T01 — A stop ends an agent that ignores SIGTERM, with what it started (Implemented; verification pending).
 
@@ -5936,14 +5937,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | Found 2026-12-23 in the security review of the agy route (B-493-T09), there since F-090-T06 for every agent that runs as a program (claude, codex, opencode, agy): a cancel or the time limit sends SIGTERM to the agent's process group once (src/coding-agents.ts). An agent, or a command it started, that ignores the signal runs on, and the job stays running until it ends by itself. |
 | **Reproduce** | Cancel a job whose agent ignores SIGTERM: test/coding-agents.test.ts, "B-591" |
-| **Check** | Five seconds after the stop nothing is left of the agent's process group, nor of the commands it started in groups of their own, and the job has ended as cancelled or timed out |
+| **Check** | Five seconds after the stop nothing that NERV can find is left: the agent's process group and the commands it started in groups of their own, found by their parent. The job has ended as cancelled or timed out |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-591-t01"></a>B-591-T01 — A stop ends an agent that ignores SIGTERM, with what it started | — | 0 h | 0 h | Implemented; verification pending | coding-agents | [PR #2586](https://github.com/voidbrain/nerv/pull/2586) |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+| 🟢 Small | <a id="b-591-t02"></a>B-591-T02 — A stopped agent's tokens are counted | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8058,6 +8060,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-583-T01: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded · B-583-T02: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### <a id="b-586"></a>[🐞 B-586](#top)
+
+**A child process that ends early can stop NERV: a write to it has no error handler**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-586-T01 — A child process that ends early costs one piece of work, never NERV (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-23 in the review of NERV#2514: when NERV takes a coding job's objects (src/coding-job.ts, takeJobCommits), it writes their names to `git pack-objects` and pipes the pack to `git index-pack` with no error handler. A Git that ends before it read them makes the write fail (EPIPE), an error nobody listens for, which stops NERV. The same gap: a request to an MCP server that closed its input (src/mcp.ts), and an answer to a script plan that closed its input (src/eva-runner.ts) |
+| **Reproduce** | End a coding job that made more objects than a pipe holds the names of (about 1,600) with a `git` whose pack-objects exits at once: the write raises an uncaught EPIPE |
+| **Check** | test/b586-child-input.test.ts: the job's result says NERV could not take its objects, the call fails, the plan ends; NERV goes on in each case |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-586-t01"></a>B-586-T01 — A child process that ends early costs one piece of work, never NERV | — | 0 h | 0 h | Implemented; verification pending | — | [B-586-T02](#b-586-t02) | coding-agents | [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented |
+| 🟢 Small | <a id="b-586-t02"></a>B-586-T02 — A Git that cannot start fails the coding job, never NERV | — | 0 h | 0 h | Implemented; verification pending | [B-586-T01](#b-586-t01) | [B-586-T03](#b-586-t03) | coding-agents | [PR #2584](https://github.com/voidbrain/nerv/pull/2584) |
+| 🟢 Small | <a id="b-586-t03"></a>B-586-T03 — With no file number left, a child process that cannot start costs one piece of work, never NERV | — | 0 h | 0 h | Implemented; verification pending | [B-586-T02](#b-586-t02) | — | coding-agents | [PR #2601](https://github.com/voidbrain/nerv/pull/2601) |
+| 🟡 Medium | <a id="b-586-t04"></a>B-586-T04 — The tools process is tried again after a failed start, and nerv engines start says when the program is missing | — | 0 h | 2 h | Planned | — | — | coding-agents | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-586.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-586-T01: [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented · B-586-T02: [PR #2584](https://github.com/voidbrain/nerv/pull/2584) · B-586-T03: [PR #2601](https://github.com/voidbrain/nerv/pull/2601). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |

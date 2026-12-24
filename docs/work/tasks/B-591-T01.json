@@ -10,7 +10,8 @@
     "2026-12-23 (review of B-493-T09), tests first: a command in a process group of its own, as Claude Code runs each, gets the stop too and is ended after the five seconds; what the agent started has the full five seconds, although the agent has ended.",
     "2026-12-23: a number is signalled only while its start time is the noted one (`src/process-tree.ts`, taken from the EVA runner), and the agent's group only while the agent runs.",
     "2026-12-23: the index.lock of a killed commit is in the job's run folder, which NERV deletes with the job's end; the next Git command works (test). NERV removes none by itself.",
-    "2026-12-24, tests first (test/b591-process-tree.test.ts, an invented process table): a number another program got is never signalled, neither the agent's own nor one it had started; nothing is signalled on a table that cannot be read; a stopped job ends although a program NERV cannot find holds its output open. On macOS 213 of 213 in 12 files (coding agents, coding jobs, EVA) on Node 24.19 and 26.15."
+    "2026-12-24, tests first (test/b591-process-tree.test.ts, an invented process table): a number another program got is never signalled, neither the agent's own nor one it had started; nothing is signalled on a table that cannot be read; a stopped job ends although a program NERV cannot find holds its output open. On macOS 213 of 213 in 12 files (coding agents, coding jobs, EVA) on Node 24.19 and 26.15.",
+    "2026-12-24, corrected after the review: not everything is ended. What is still left, and that the result does not say so, is in B-493-T10."
   ],
   "dependsOn": [],
   "resources": [

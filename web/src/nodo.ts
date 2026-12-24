@@ -124,6 +124,8 @@ export class Nodo {
       void this.preparePttDraft();
       return;
     }
+    // B-605: the microphone would hear NERV's own voice.
+    this.stopSpeaking();
     const rec = new Rec();
     rec.lang = this.language() === 'it' ? 'it-IT' : 'en-US';
     rec.interimResults = false;
@@ -157,7 +159,7 @@ export class Nodo {
     if (!res?.draft) return;
     this.pttRequest = crypto.randomUUID();
     this.pttDraft.set(res.draft);
-    // F-083-T08: a spoken cooking-session command runs hands-free, with no confirmation tap.
+    // F-083-T08: a spoken command of the open cooking session runs hands-free: the service says so and checks it again.
     if (heard && res.draft.confirmationRequired === false && !res.draft.refused) await this.confirmPttDraft(false);
   }
   /** Names the draft's request: a second tap on Confirm is the same request, so it acts once. */
@@ -205,7 +207,7 @@ export class Nodo {
       method: 'POST',
       body: JSON.stringify({ text, ...(language ? { language } : {}) }),
     })) as { speech?: { text: string; locale: string; rate: number } };
-    if (!res?.speech?.text) return;
+    if (!res?.speech?.text || this.pttListening()) return;
     synth.cancel();
     const utt = new SpeechSynthesisUtterance(res.speech.text);
     utt.lang = res.speech.locale;
