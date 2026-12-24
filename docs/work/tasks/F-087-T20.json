@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-087-T20",
+  "parent": "F-087",
+  "title": "Print the owner's own file from chat: \"stampa questo file in PLA\"",
+  "goal": "The owner prints any model file of their own from chat, not only a drone's part",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"yes, add 'print my own file from chat', but dont need to hurry. make it generic. for now you will handle it\". Low priority: after the open print fixes (B-497-T08, B-613). Today fleet.print finds only parts of a drone or a model, so any other file has to be sliced by hand",
+    "Generic: any STL or 3MF the owner attaches or names, any material and slicer profile the slicing base has, one or several parts and copies on one plate; nothing about drones, one designer or one printer model in the code",
+    "Owner 2026-12-24 in chat: \"i think blueprint had a space for non proj prints\". Looked up that day: Blueprints has the parts library that every blueprint shares, its files folder, and one design that is no drone, but no place for prints that belong to no design; NERV's own prints folder (src/print-library.ts) serves only parts tied to a drone or model. Recommended: a file the owner prints is kept once in Blueprints as a part of no blueprint, with a name and its source and licence, so it can be asked for again by name; a one-time print keeps nothing. Blueprints' side becomes a step of its own there before this one is built",
+    "The request may say material, supports, infill, walls, copies and scale in plain words, Italian or English; what is not said comes from the profile, and the card shows it. A 3MF's own settings are shown as the designer's advice and never applied unasked: they may be for another printer",
+    "The file is untrusted: size and unpacked size limited, no path of its own, no script or G-code from it, its texts never an instruction to a model. The names it holds are cleaned before they are shown. A file that is already G-code is refused",
+    "The same way as a drone's part: checked for size and overhangs, sliced for the named plate (B-613), then the owner's card with parts, material, plate, bed temperature, time, grams and the slicer's warnings; one approval, one print, bound to the sliced file's hash",
+    "What does not fit the bed is said with its measures; several plates give one card each. A file with several plates asks which",
+    "Failing tests first, on the page and on a phone, with stand-ins for slicer and printer; one join test over two bases. Then one real print of a small part, checked by the owner"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/print-job.ts",
+    "src/slicer.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2632,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
