@@ -11,6 +11,7 @@ import {
   type PrintPartReply,
 } from './print-job.ts';
 import type { ProcessClient } from './process-client.ts';
+import { knownColour } from './print-colour.ts';
 
 /**
  * F-121-T05: "print Smoke's left foot" through 🚁 FPVBuddy and 🏗️ Blueprints. FPVBuddy's `get_drone` names the
@@ -146,16 +147,16 @@ const ALIASES: Record<string, string> = {
 const BUMPER = /\bparaurti\b/gu;
 /** The bumper in front holds the camera; a foot "anteriore" is not that. */
 const FRONT_BUMPER = /\b(?:bumper\s+anterior[ei]|front\s+bumpers?)\b/gu;
-/** B-615: "la pinna nuova", "the latest version": the blueprint's version is the newest one, so these say nothing more. */
-const NEWEST = new Set(
-  'nuovo nuova nuovi nuove ultimo ultima ultimi ultime aggiornato aggiornata new newest latest last updated'.split(' '),
-);
-const VERSION = new Set(['versione', 'version']);
-/** B-615: these ask for something else than the part on file ("la pinna vecchia", "without the bed", "versione 2"). */
-const OTHER_ONE =
-  /^(?:vecchi[oae]?|precedent[ei]|original[ei]?|prim[oa]|old|older|previous|first|altr[oaie]|other|another|senza|without|non|not|no|versione?|.*\d.*)$/u;
-/** B-615: what follows describes the part: "la pinna con il letto per il gps". */
-const DESCRIBES = new Set(['con', 'col', 'per', 'che', 'with', 'for', 'that']);
+/**
+ * B-615: the only words NERV ignores, besides a colour: the drone's blueprint version is the newest one, so "la pinna
+ * nuova" and "the latest version" say nothing more. Any other word no part has is asked back: it may leave a part out,
+ * name another drone or an older part, or make it another object ("everything except the fin", "fin cover").
+ */
+const NEW = new Set(['nuovo', 'nuova', 'nuovi', 'nuove', 'new', 'newest', 'latest']);
+const NEW_VERSION =
+  /(?<=\s)(?:(?:ultima|nuova)\s+versione|versione\s+nuova|(?:latest|newest|new)\s+version)(?=\s)/gu;
+/** The owner's words for the fin (2026-12-24): only the part that holds the GPS has this bed. */
+const GPS_BED = /(?:^|\s)(?:con\s+il\s+letto\s+per\s+il\s+gps|with\s+the\s+(?:bed\s+for\s+the\s+gps|gps\s+bed))(?=\s|$)/gu;
 const ARM_GUARD = /\barm\s+guards?\b/gu;
 /** "entrambi", "tutti e due", "both": the left and the right part. */
 const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
@@ -180,6 +181,7 @@ const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
 const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
+const OF = new Set('di del dei della dello delle degli of per for'.split(' '));
 /** Slicer input in order of preference; Blueprints may also keep drawings and photos beside it. */
 const PRINTABLE = ['.3mf', '.stl', '.obj', '.step'];
 const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase().trim();
@@ -198,16 +200,19 @@ interface Wanted {
   pair?: boolean;
   /** B-481-T01: the piece began with an article ("la pinna", "i piedini"): it does not take the count before it. */
   article?: 'one' | 'unset';
+  /** B-615: the words right after "di", "for" and the like: a colour there may be a drone's name. */
+  of?: string[];
 }
 
 /**
  * F-121-T06: "piedino sx e uno dx" → foot left 1, foot right 1. A piece with no part words takes the nearest one's
- * words, and with no count and no article the count before it; `one`: the phrase began with "un"/"a", the first piece's
- * count.
+ * words, and with no count and no article the count before it; a piece with its own part words does not (B-615), so "due
+ * piedini e pinna" is one fin. `one`: the phrase began with "un"/"a", the first piece's count.
  */
 export function wantedParts(text: string, one = false): Wanted[] {
   const pieces = fold(text)
     .replace(ELIDED, '$1la ')
+    .replace(GPS_BED, ' gps ')
     .replace(PAIR, ' @pair ')
     .replace(BOTH, ' @both ')
     .split(AND)
@@ -215,7 +220,10 @@ export function wantedParts(text: string, one = false): Wanted[] {
     .filter(Boolean);
   const wanted = pieces.map((piece): Wanted => {
     const item: Wanted = { words: [] };
+    let before = '';
     for (const word of piece.split(/\s+/u)) {
+      if (OF.has(before)) (item.of ??= []).push(word);
+      before = word;
       const count = /^\d{1,3}$/u.test(word) ? Number(word) : NUMBER_WORDS[word];
       if (word === '@both') item.side = 'both';
       else if (word === '@pair') Object.assign(item, { side: 'both', pair: true });
@@ -228,19 +236,25 @@ export function wantedParts(text: string, one = false): Wanted[] {
   });
   if (one && wanted[0] && wanted[0].count === undefined) wanted[0].count = 1;
   wanted.forEach((item, i) => {
-    if (!item.words.length)
+    const own = item.words.length > 0;
+    if (!own)
       item.words = [...wanted.slice(0, i).reverse(), ...wanted.slice(i + 1)].find((w) => w.words.length)?.words ?? [];
     if (item.count === undefined && i > 0) {
       const before = wanted[i - 1]!.count;
-      if (!item.article) item.count = before;
-      else if (item.article === 'one' && before !== undefined) item.count = 1;
+      if (!own && !item.article) item.count = before;
+      else if (before !== undefined && (item.article ? item.article === 'one' : !item.words.some(plural)))
+        item.count = 1;
     }
   });
   return wanted;
 }
 
+const LEADING_DIGIT = /^(\s*(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+)(\d{1,3})\s+/iu;
+
 export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): Promise<Preparation> {
-  const parsed = parsePrintPartPhrase(phrase);
+  // B-615: "2 piedini e la pinna": the digit counts the feet, as "due" does, not the whole plate.
+  const digit = LEADING_DIGIT.exec(phrase);
+  const parsed = parsePrintPartPhrase(digit ? phrase.replace(LEADING_DIGIT, '$1') : phrase);
   if (!parsed) {
     return {
       reply: {
@@ -265,7 +279,8 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       if (/not found/i.test((e as Error).message)) continue;
       return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
     }
-    return preparePlate(drone, attempt.part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));
+    const part = digit ? `${digit[2]} ${attempt.part}` : attempt.part;
+    return preparePlate(drone, part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));
   }
   const named = parsed.target ?? parsed.words;
   return ask(
@@ -317,6 +332,16 @@ async function preparePlate(
               : `"${said}" matches several printed parts of ${who}: ${picked}. Which one?`,
         );
       }
+      if (!Array.isArray(picked)) {
+        const { unknown, could } = picked;
+        const names = could.map((p) => (it ? italianName(p) : p.name)).join(it ? ' o ' : ' or ');
+        const words = `"${unknown.join('", "')}"`;
+        return ask(
+          it
+            ? `Intendi ${names} di ${who}? Non conosco ${words}. Non ho preparato niente.`
+            : `Do you mean ${names} of ${who}? I do not know ${words}. Nothing was prepared.`,
+        );
+      }
       for (const part of picked) {
         const copies =
           item.count === undefined && count === undefined
@@ -324,9 +349,14 @@ async function preparePlate(
               ? 1
               : part.qty
             : (item.count ?? 1) * (count ?? 1);
-        const same = plate.find((p) => p.part.part === part.part);
-        if (same) same.copies += copies;
-        else plate.push({ part, copies });
+        // B-615: "la pinna con il letto per il gps e il buzzer" is one fin, "la pinna nuova, due copie" two: NERV asks.
+        if (plate.some((p) => p.part.part === part.part))
+          return ask(
+            it
+              ? `${italianName(part)} di ${who} è nella richiesta più di una volta. Quanti pezzi ne stampo?`
+              : `${label(part)} of ${who} is in the request more than once. How many should I print?`,
+          );
+        plate.push({ part, copies });
       }
     }
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
@@ -435,45 +465,60 @@ const described = (parts: PartFile[], lang: 'it' | 'en') =>
     )
     .join(', ');
 
-/** The printed parts one wanted item names: its words, else their aliases; 'none', or the several it could be. */
+/** B-615: words no part has, beside words that name a part: what the owner may mean. */
+interface NotKnown {
+  unknown: string[];
+  could: PrintedPart[];
+}
+
+/**
+ * The printed parts one wanted item names: its words, else their aliases; 'none', the several it could be, or the words
+ * NERV does not know.
+ */
 async function pickParts(
   printed: PrintedPart[],
   item: Wanted,
   detail: (part: string) => Promise<PartFile>,
   lang: 'it' | 'en',
-): Promise<PartFile[] | 'none' | string> {
+): Promise<PartFile[] | NotKnown | 'none' | string> {
   const position = item.words.find((w) => /^m[1-4]$/.test(w));
-  const newest = item.words.some((w) => NEWEST.has(w));
-  let words = item.words
-    .filter((w) => w !== position && !NEWEST.has(w) && !(newest && VERSION.has(w)))
-    .join(' ')
-    .replace(BUMPER, printed.some((p) => partTerms(p).includes('bumper')) ? 'bumper' : 'paraurti')
-    .replace(FRONT_BUMPER, 'camera bumper')
-    .split(' ')
-    .filter(Boolean);
-  // "la nuova di Smoke" names no part.
-  if (!words.length && item.words.some((w) => w !== position)) return 'none';
   const matching = (named: string[]) =>
     printed.filter((p) => {
       const have = partTerms(p);
       return named.every((w) => have.includes(stem(w))) && (!position || p.positions.includes(position));
     });
+  const bumper = printed.some((p) => partTerms(p).includes('bumper')) ? 'bumper' : 'paraurti';
+  const partWordsOf = (said: string[]) =>
+    said.join(' ').replace(BUMPER, bumper).replace(FRONT_BUMPER, 'camera bumper').split(' ').filter(Boolean);
+  const aliased = (named: string[]) =>
+    named
+      .join(' ')
+      .replace(ARM_GUARD, 'foot')
+      .split(' ')
+      .filter(Boolean)
+      .map((w) => (matching([w]).length ? w : (ALIASES[w] ?? w)));
+  const said = item.words.filter((w) => w !== position);
+  let words = partWordsOf(said);
   let candidates = matching(words);
+  if (!candidates.length) candidates = matching(aliased(words));
   if (!candidates.length) {
-    const aliased = words.join(' ').replace(ARM_GUARD, 'foot').split(/\s+/u).filter(Boolean);
-    candidates = matching(aliased.map((w) => ALIASES[w] ?? w));
+    words = partWordsOf(
+      ` ${said.join(' ')} `
+        .replace(NEW_VERSION, ' ')
+        .split(' ')
+        .filter((w) => w && !NEW.has(w) && (knownColour(w) === undefined || item.of?.includes(w))),
+    );
+    // "la nuova di Smoke" names no part.
+    if (!words.length) return 'none';
+    candidates = matching(words);
+    if (!candidates.length) candidates = matching(aliased(words));
   }
   if (!candidates.length) {
-    // B-615: the words no part has only describe it, if the thing asked for is a part ("la pinna verde", not "il
-    // supporto gps"): in Italian it comes first, in English last. Every word that some part has must still fit.
-    const part = (w: string) => [w, ALIASES[w]].find((x) => x !== undefined && matching([x]).length > 0);
-    const end = words.findIndex((w) => DESCRIBES.has(w));
-    const thing = end < 0 ? words : words.slice(0, end);
-    const head = lang === 'it' ? thing[0] : thing.at(-1);
-    if (head && part(head) && !words.some((w) => !part(w) && OTHER_ONE.test(w))) {
-      words = words.filter(part);
-      candidates = matching(words.map((w) => part(w)!));
-    }
+    const named = aliased(words);
+    const unknown = named.filter((w) => !matching([w]).length);
+    const known = named.filter((w) => !unknown.includes(w));
+    const could = unknown.length && known.length ? matching(known) : [];
+    return could.length ? { unknown, could } : 'none';
   }
   const details: PartFile[] = [];
   for (const c of candidates.slice(0, 8)) details.push(await detail(c.part));

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-616",
+  "kind": "bug",
+  "title": "Two Gauntlet tests with a fake model fail now and then on a loaded Mac, with no reason shown",
+  "priority": "P3",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}
