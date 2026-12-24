@@ -2,6 +2,7 @@ import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
 import { readModelLists } from './model-discovery.ts';
+import { onStopSignal } from './stop-signals.ts';
 import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
@@ -132,19 +133,34 @@ const timer = setInterval(() => {
 }, 250);
 // F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
 // child process, so the scheduler keeps ticking meanwhile; one pass at a time.
-let resuming = false;
+let resuming: Promise<void> | undefined;
+const stopResumes = new AbortController();
+const killResumes = new AbortController();
 const resumeLimited = () => {
   if (resuming) return;
-  resuming = true;
-  void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+  let started = false;
+  // B-608: said to the coordinator, which gives this process time to end the session before it kills it.
+  const say = (on: boolean) => process.connected && process.send?.({ nerv: 'resuming', on });
+  resuming = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
+    signal: stopResumes.signal,
+    force: killResumes.signal,
+    // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
+    lastLookMs: 1500,
+    holdUnseen: true,
+    onStart: () => {
+      started = true;
+      say(true);
+    },
     notify: (message, level) =>
       store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
         .id,
   })
+    .then(() => undefined)
     .catch(() => console.error('Session-limit resume pass failed.'))
     .finally(() => {
-      resuming = false;
+      resuming = undefined;
+      if (started && !stopResumes.signal.aborted) say(false);
     });
 };
 const resumeTimer = setInterval(resumeLimited, 60_000);
@@ -190,6 +206,13 @@ const planRunner = pieceRunner({
   model: pieceModel.ask,
 });
 process.on('message', (value: unknown) => {
+  // B-608-T04: NERV is stopping; the resumed session ends beside the rest, and at once when the owner asks again.
+  const resumes = value as { nerv?: unknown; now?: unknown } | null;
+  if (resumes?.nerv === 'stop-resumes') {
+    stopResumes.abort();
+    if (resumes.now === true) killResumes.abort();
+    return;
+  }
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) {
     process.exitCode = 1;
     stop();
@@ -693,7 +716,12 @@ process.on('message', (value: unknown) => {
       case 'actions.preview':
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
-        return store.ledger.preview(params.sortieId as string, params.tool as string);
+        return {
+          ...store.ledger.preview(params.sortieId as string, params.tool as string),
+          ...(params.args
+            ? { plate: store.slicedPlate(params.tool as string, params.args as Record<string, unknown>) }
+            : {}),
+        };
       case 'coding.press':
         return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
@@ -773,13 +801,23 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  stopResumes.abort();
   prPoller.stop();
-  store.close();
-  if (process.connected) process.disconnect();
+  const end = () => {
+    store.close();
+    if (process.connected) process.disconnect();
+  };
+  // B-608: a session being resumed is ended first, and how it ended is kept and told.
+  if (resuming) void resuming.finally(end);
+  else end();
 }
 process.on('disconnect', stop);
-process.once('SIGTERM', stop);
-process.once('SIGINT', stop);
+process.on('SIGTERM', stop);
+// Ctrl-C in a terminal reaches this process too.
+process.on(
+  'SIGINT',
+  onStopSignal(stop, () => killResumes.abort()),
+);
 watch.done();
 process.send?.(READY);
 // F-193-T13: under the test runner only, a test's Runtime has a prepared plan run.

@@ -1195,6 +1195,8 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+      // B-497-T08: only for a print start, to find the slice it names.
+      args: { type: 'object', maxProperties: 50 },
     },
     additionalProperties: false,
   },
@@ -1257,7 +1259,7 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
-  // F-174-T03: places and folder names only; the page's list was checked before (src/terminal-layout.ts).
+  // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path; the page's list was checked before (src/terminal-layout.ts).
   'terminal.layout': {
     type: 'object',
     required: ['device'],

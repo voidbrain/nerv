@@ -20,7 +20,8 @@ test('B-607: a held Enter and two quick clicks act once on the Dashboard', { tim
       await page('Page.addScriptToEvaluateOnNewDocument', {
         source: `{ const send = window.fetch; window.sent = [];
           window.fetch = async (...a) => { const m = a[1]?.method;
-            if (m && m !== 'GET') { window.sent.push(m + ' ' + a[0]); await new Promise((d) => setTimeout(d, 200)); }
+            if (m && m !== 'GET') { window.sent.push(m + ' ' + a[0]);
+              if (window.hang) { window.hang = false; await new Promise(() => {}); } await new Promise((d) => setTimeout(d, 200)); }
             return send(...a); }; }`,
       });
       await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
@@ -58,6 +59,38 @@ test('B-607: a held Enter and two quick clicks act once on the Dashboard', { tim
       await evaluate(`${pair}.click(); ${pair}.click()`);
       await rest();
       assert.equal(await sent('device/codes'), 2, 'two quick clicks ask for one code more');
+
+      // B-607-T02: a heading that folds opens once.
+      await evaluate(`{ const s = document.querySelector('nerv-settings-panel details.advanced summary');
+        window.folds = 0; s.addEventListener('click', () => window.folds++); s.focus(); }`);
+      await hold(page, 'Enter', 800);
+      assert.deepEqual(
+        await evaluate(`[window.folds, document.querySelector('nerv-settings-panel details.advanced').open]`),
+        [1, true],
+      );
+
+      // B-607-T02: a press that never gets an answer counts again after 30 s, and the page says so.
+      const said = `(document.querySelector('[data-testid="change-resent"]')?.textContent ?? '').trim()`;
+      await evaluate(`window.hang = true; ${pair}.click(); ${pair}.click()`);
+      await rest();
+      assert.deepEqual([await sent('device/codes'), await evaluate(said)], [3, '']);
+      await evaluate(`{ const now = Date.now; Date.now = () => now() + 31000; ${pair}.click(); }`);
+      await until(`${said} !== ''`, 5000);
+      assert.equal(
+        await evaluate(said),
+        'NERV did not answer the first time, so your change was sent again. Check the result: it may have counted twice.',
+      );
+      assert.equal(await sent('device/codes'), 4);
+      // A button outside the page is pressed by nobody: its change stands for one the page sends by itself.
+      const reload = `document.querySelector('[data-testid="st-reload"]')`;
+      await evaluate(
+        `{ const b = ${reload}, next = b.nextSibling, home = b.parentNode; b.remove(); b.click(); home.insertBefore(b, next); }`,
+      );
+      await until(`!${reload}.disabled`, 5000);
+      assert.deepEqual([await sent('models/reload'), (await evaluate(said)) !== ''], [1, true]);
+      await evaluate(`${reload}.click()`);
+      await until(`${said} === ''`, 5000);
+      assert.equal(await sent('models/reload'), 2);
 
       // Writing and sliding keep the repeat.
       await evaluate(`{ const box = document.createElement('div');
