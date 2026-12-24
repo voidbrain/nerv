@@ -433,7 +433,8 @@ export class TerminalsPanel {
     try {
       await this.session.request('terminals/layout', {
         method: 'PUT',
-        body: JSON.stringify({ windows: this.windows() }),
+        // Each at its own place, trimmed: a layout kept from before F-174-T65 may end a hair outside the area.
+        body: JSON.stringify({ windows: placed(this.windows(), this.windows()) }),
       });
     } catch (e) {
       this.failed(e);

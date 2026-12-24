@@ -305,6 +305,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ['relay/fix-1', 0.5],
           ],
         );
+        // A layout from before F-174-T65 may end a hair outside the area: the next save trims it instead of being refused.
+        saveTerminalLayout(
+          store.db,
+          'dashboard',
+          kept().map((w) => ({ ...w, height: 0.502 })),
+        );
         const answered = answers();
         await signIn();
         await until(`${windows}.length === 2`, 30000);
@@ -341,6 +347,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-reopen');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
+        for (let i = 0; i < 60 && kept()[1]?.height !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(
+          kept().map((w) => [w.y, w.height]),
+          [
+            [0, 0.502],
+            [0.5, 0.5],
+          ],
+          'the old layout is saved again, inside the area',
+        );
         assert.deepEqual(await places(), stacked);
         assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, two windows');
 
@@ -427,12 +442,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
         const line = 'codex --no-daemon --sandbox danger-full-access';
         const commands = () => asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
+        /** The command typed since the click; the emulator's answers to what a program asks come before or after it. */
         const start = async (n) => {
+          const before = commands().length;
+          const command = () =>
+            commands()
+              .slice(before)
+              .find((c) => c.startsWith('codex'));
           await evaluate(`${agent('codex')}.click()`);
           await until(`${windows}.length === ${n}`, 10000);
-          for (let i = 0; i < 100 && !commands().at(-1)?.startsWith(line); i++)
-            await new Promise((done) => setTimeout(done, 50));
-          return commands().at(-1);
+          for (let i = 0; i < 100 && !command(); i++) await new Promise((done) => setTimeout(done, 50));
+          return command();
         };
         assert.equal(await start(4), line);
         await until(`${text('tm-note')} === ${JSON.stringify(words.pressEnter)}`, 5000);
