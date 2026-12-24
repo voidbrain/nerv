@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-273-T18",
+  "parent": "F-273",
+  "title": "Security review of the later part: moves, High, paid use, Ridiculous",
+  "goal": "The part that spends money and moves work is read again before code",
+  "status": "planned",
+  "acceptance": [
+    "A fresh context on a strong model, not the page's author, reads docs/decisions/usage-levels.md and the steps T08 to T10, T12, T14 to T16; verdict on the PR",
+    "It tries the attacks of F-273-T02 again on the corrected rules: many requests at once from several processes, a restored copy, a copied home, a changed clock, an unpriced tool or service, a move to a looser sandbox, a level read as a permission",
+    "Each finding is answered in the page or in an acceptance line before the step it touches starts"
+  ],
+  "dependsOn": [
+    "F-273-T02"
+  ],
+  "resources": [
+    "docs/decisions/usage-levels.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
