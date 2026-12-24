@@ -29,6 +29,15 @@
     "regression-design"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2647,
+      "train": 2652,
+      "commit": "4bd1d403929ded15335ab2da6baf5a0121ccc214"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
