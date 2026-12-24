@@ -89,10 +89,15 @@ for (const language of /** @type {const} */ (['en', 'it']))
       const button = `document.querySelector('[data-testid="ws-refresh"]')`;
       const taken = `${button}.hasAttribute('data-again') && document.querySelector('[data-testid="ws-again"]').textContent.trim() === ${JSON.stringify(TAKEN[language])}`;
       const reading = `!!document.querySelector('.ws-status bx-spinner')`;
-      /** Waits until the service was asked `n` times, and a moment more for a read too many. */
+      /** Waits until the service was asked `n` times: the page can show what it waits for before it has asked for all. */
+      const arrived = async (/** @type {'graph' | 'merged'} */ read, /** @type {number} */ n) => {
+        for (let i = 0; i < 100 && reads[read] < n; i++) await new Promise((done) => setTimeout(done, 100));
+        assert.ok(reads[read] >= n, `${read} read ${reads[read]} times, not ${n}`);
+      };
+      /** The same, and a moment more for a read too many. */
       const asked = async (/** @type {'graph' | 'merged'} */ read, /** @type {number} */ n) => {
-        for (let i = 0; i < 50 && reads[read] < n; i++) await new Promise((done) => setTimeout(done, 100));
-        await new Promise((done) => setTimeout(done, 500));
+        await arrived(read, n);
+        await new Promise((done) => setTimeout(done, 900));
         assert.equal(reads[read], n, `${read} read ${n} times`);
       };
       try {
@@ -105,11 +110,24 @@ for (const language of /** @type {const} */ (['en', 'it']))
             })
           ).json();
 
+          // In Italian the merged PRs are asked 400 ms late, as on a slow machine.
+          if (language === 'it')
+            await page('Page.addScriptToEvaluateOnNewDocument', {
+              source: `{
+                const ask = window.fetch.bind(window);
+                window.fetch = async (url, init) => {
+                  if (String(url).includes('live-index/merged')) await new Promise((done) => setTimeout(done, 400));
+                  return ask(url, init);
+                };
+              }`,
+            });
+
           // The first load, its graph held open: the press is kept until it is answered.
           hold('graph');
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="ws-refresh"]')`, 30000);
-          for (let i = 0; i < 100 && !reads.graph; i++) await new Promise((done) => setTimeout(done, 100));
+          await arrived('graph', 1);
+          await arrived('merged', 1);
           await press();
           await until(taken, 5000);
           const [graphs, merged] = [reads.graph, reads.merged];
@@ -121,9 +139,10 @@ for (const language of /** @type {const} */ (['en', 'it']))
           // The Coordinator goes away; one read of the refresh that finds out is still running when it is back.
           up = false;
           hold('merged');
+          const before = reads.merged + 1;
           await press();
           await until(`${stale} && ${reading}`, 10000);
-          const before = reads.merged;
+          await arrived('merged', before);
           up = true;
           assert.equal(await evaluate(taken), false, 'nothing taken yet');
           await press();

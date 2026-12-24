@@ -62,6 +62,8 @@ export const spread = (ms: number, random = Math.random()): number => ms * (1 + 
 
 /** B-436-T07: tries once a read was late: about a minute (5 s each and the pauses), 90 s where the service asks twice. */
 const MAX_LATE_READS = 5;
+/** B-609: how long each further try of a read that has a time limit may take. */
+const RETRY_LIMIT_MS = 2 * 60_000;
 
 export class Session {
   readonly token = signal('');
@@ -222,8 +224,8 @@ export class Session {
       await this.deps.shown?.();
       if (reads !== this.waitingReads) throw refused;
       try {
-        // A time limit of the caller's was for the first try and has passed.
-        return await this.send(path, { ...init, signal: null });
+        // A time limit of the caller's was for the first try and has passed: each further one has its own (B-609).
+        return await this.send(path, { ...init, signal: init.signal ? AbortSignal.timeout(RETRY_LIMIT_MS) : null });
       } catch (e) {
         if (!(e instanceof RequestError) || !e.waits) throw e;
         // Once one was late the process may be stuck, and its queue full because of it: a full queue counts too.
