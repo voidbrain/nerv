@@ -1154,8 +1154,6 @@ export const messages = {
     rvControlsUnread: 'NERV non riesce a leggere quali code sono in pausa o ferme. Riprova ogni 30 secondi.',
     rvHealthApproval: 'aspetta la tua approvazione',
     rvHealthApprovalMany: 'aspettano la tua approvazione',
-    rvNeedsSave: '{queues} aspetta un tuo Salva: premilo una volta e da lì in poi lavora senza carte.',
-    rvNeedsSaveMany: '{queues} aspettano un tuo Salva: premilo una volta e da lì in poi lavorano senza carte.',
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
     rvQueuesRefused: 'NERV non ha salvato le code: {why}',
@@ -3030,8 +3028,6 @@ export const messages = {
     rvControlsUnread: 'NERV cannot read which queues are paused or stopped. It tries again every 30 seconds.',
     rvHealthApproval: 'waits for your approval',
     rvHealthApprovalMany: 'wait for your approval',
-    rvNeedsSave: '{queues} waits for your Save: press it once, and from then on it works with no cards.',
-    rvNeedsSaveMany: '{queues} wait for your Save: press it once, and from then on they work with no cards.',
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
     rvQueuesRefused: 'NERV did not save the queues: {why}',

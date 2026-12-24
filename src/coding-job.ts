@@ -78,15 +78,20 @@ export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux b
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
   readonly spend: CodingJobResult['spend'];
-  constructor(message: string, spend: CodingJobResult['spend']) {
+  /** B-493-T06: what the agent of a finished run answered: kept apart, since NERV reads the cause from the message. */
+  readonly answer: string | undefined;
+  constructor(message: string, spend: CodingJobResult['spend'], answer?: string) {
     super(message);
     this.spend = spend;
+    this.answer = answer;
   }
 }
 
-/** `error` with another message, keeping what the agent spent. */
+/** `error` with another message, keeping what the agent spent and answered. */
 function withMessage(error: unknown, message: string): Error {
-  return error instanceof CodingAgentError ? new CodingAgentError(message, error.spend) : new Error(message);
+  return error instanceof CodingAgentError
+    ? new CodingAgentError(message, error.spend, error.answer)
+    : new Error(message);
 }
 
 export interface CodingJobResult {
@@ -429,7 +434,7 @@ function noCommondir(repoPath: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEn
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
-function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
+export function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
   const count = Number(env.GIT_CONFIG_COUNT) || 0;
   const config = Object.entries(entries).flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${count + i}`, key],
@@ -619,7 +624,7 @@ const O_PATH = 0x200000;
  * name. Linux has no such flag, so each folder is opened from the one before it (`/proc/self/fd`). Never waits on a FIFO.
  * Elsewhere (Windows, where no coding agent runs) the open is a plain one.
  */
-function openNoLinks(path: string): number {
+export function openNoLinks(path: string): number {
   const read = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
   if (process.platform === 'darwin') return openSync(path, read | O_NOFOLLOW_ANY);
   if (process.platform !== 'linux') return openSync(path, read | (constants.O_NOFOLLOW ?? 0));
@@ -689,13 +694,14 @@ function readJobFile(path: string, max: number, singleLink = false): { data: Buf
 }
 
 /**
- * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; no longer
- * than a file name can be.
+ * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; at most
+ * 255 bytes with `refs/heads/`, so 244 for the name. One that was no UTF-8 text is refused: read as text it could be
+ * another branch's.
  */
 const isBranchRef = (ref: string) =>
   Buffer.byteLength(ref) <= 255 &&
   /^refs\/heads\/[^\u0000-\u0020\u007f~^:?*[\\]+$/.test(ref) &&
-  !/\.\.|@\{|\.$/.test(ref) &&
+  !/\.\.|@\{|\.$|\ufffd/.test(ref) &&
   !ref.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'));
 
 /** A name the job wrote, for a message: printable and short. */
@@ -765,10 +771,13 @@ export async function detachJobHeadAsync(worktreePath: string): Promise<void> {
  * it for the run. The repository's own Git folder (hooks, refs, objects) is neither read nor written by the job. NERV
  * never runs git in that folder after the run, since the job wrote its config and hooks: `giveBack` reads its HEAD and
  * loose objects as files, puts them in the job's run folder (`openJobRun`) for `adoptJobCommits` (B-392), with its index,
- * then deletes the folder and points the worktree's `.git` file at the run folder again. B-493-T05: a process the job left
- * running can still write the folder, so each file is opened with no link followed anywhere in its path (`openNoLinks`).
+ * then deletes the folder and points the worktree's `.git` file at the run folder again. `giveBack(false)` takes nothing
+ * and only does the last two (B-493-T06). B-493-T05: a process the job left running can still write the folder, so each
+ * file is opened with no link followed anywhere in its path (`openNoLinks`).
  */
-export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: string; giveBack: () => void }> {
+export async function lendJobGitFolder(
+  worktreePath: string,
+): Promise<{ gitDir: string; giveBack: (take?: boolean) => void }> {
   if (process.platform === 'win32')
     throw new Error('No Git folder is lent on Windows: a link in it could be followed.');
   // B-436-T05: every git call here is a child process the nervous event loop does not wait for.
@@ -816,13 +825,17 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   );
   pointGitFile(worktree, gitDir);
   let given = false;
-  const giveBack = () => {
+  const giveBack = (take = true) => {
     if (given) return;
     given = true;
     const id = (p: string) =>
-      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES, true).data.toString('utf8').trim() : '';
-    let failed: unknown;
-    try {
+      // Only what git cuts off, too: a no-break space at the end is part of a branch name (review of #2603).
+      lstatSync(p, { throwIfNoEntry: false })
+        ? readJobFile(p, MAX_HEAD_BYTES, true)
+            .data.toString('utf8')
+            .replace(/[ \t\r\n]+$/, '')
+        : '';
+    const takeWork = () => {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
       // refs) or anything but plain folders and files (a FIFO would block the read) fails the run before any read.
       const plain = (dir: string): void => {
@@ -841,7 +854,9 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       const ref = named && isBranchRef(named) ? named : undefined;
       if (ref) {
         const loose = join(gitDir, ref);
-        head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
+        // As git reads it: a folder there, which a deleted branch can leave, is no branch.
+        const found = lstatSync(loose, { throwIfNoEntry: false });
+        head = found && !found.isDirectory() ? id(loose) : packedRef(gitDir, ref);
       }
       if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
         throw new Error(
@@ -892,6 +907,10 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       }
       if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run, true);
       if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
+    };
+    let failed: unknown;
+    try {
+      if (take) takeWork();
     } catch (e) {
       failed = e;
     }
@@ -1091,9 +1110,15 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
     await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   } catch (e) {
-    const { stderr, message } = e as Error & { stderr?: string };
+    const { stderr, message, killed, signal } = e as Error & { stderr?: string; killed?: boolean; signal?: string };
+    const said = stderr?.trim().split('\n')[0] ?? '';
+    const why = killed
+      ? `Git did not end in ${ADOPT_TIMEOUT_MS / 60_000} minutes`
+      : said || (signal ? `Git was ended by ${signal}` : message.split('\n')[0]);
+    const missing =
+      !killed && /missing|bad object|bad tree|unable to read|could not (parse|read)|needed a single/i.test(said);
     throw new Error(
-      `The job's commits were not taken: Git cannot read all they need (${(stderr || message).trim().split('\n')[0]}). An object can be missing when the job left it only in a pack.`,
+      `The job's commits were not taken: Git could not check that all they need is there (${why}).${missing ? ' An object can be missing when the job left it only in a pack.' : ''}`,
       { cause: e },
     );
   }
@@ -2100,6 +2125,7 @@ export async function runCodingJobInWorktree(
       };
     }
     const why = err instanceof Error ? err.message : String(err);
+    const answer = err instanceof CodingAgentError && err.answer ? ` The agent's answer: ${err.answer}` : '';
     const diffSummary = await summarizeWorktreeDiff(worktreePath);
     const leftover = commitsRefused
       ? undefined
@@ -2112,7 +2138,7 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: `${why}.${leftover ? ` ${leftover}` : ''}`,
+        summary: `${why}.${leftover ? ` ${leftover}` : ''}${answer}`,
       },
       ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,

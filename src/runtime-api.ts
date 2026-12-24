@@ -574,6 +574,8 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-174-T32: compares two versions of a project; it only reads. */
+  compare?(): import('./version-compare-routes.ts').CompareApi;
   /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
   codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
   codingJobFile?(

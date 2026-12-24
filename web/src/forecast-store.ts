@@ -1,3 +1,4 @@
+import type { PressedSave } from '../../src/queue-setting.ts';
 import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
@@ -173,35 +174,37 @@ export class ForecastStore {
   }
 
   /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
-  private saving: Promise<void> = Promise.resolve();
+  private saving: Promise<unknown> = Promise.resolve();
   private newest = 0;
   /** Counts the refused Saves of the queues: a save made before one is not sent after it, on settings nobody saw. */
   private refusals = 0;
 
-  private put(next: Partial<ForecastSettings>, save: readonly number[] = []): Promise<void> {
+  private put(next: Partial<ForecastSettings>, save: readonly PressedSave[] = []): Promise<boolean> {
     this.saved.set(next);
     const mine = ++this.newest;
     const refusals = this.refusals;
-    this.saving = this.saving.then(() => this.send(next, mine, save, refusals));
-    return this.saving;
+    const sent = this.saving.then(() => this.send(next, mine, save, refusals));
+    this.saving = sent;
+    return sent;
   }
 
-  /** F-268-T03: the owner's Save of queues in which nothing changed; from then on they work with no card. */
-  saveQueues(queues: readonly number[]): Promise<void> {
-    return this.put(this.saved(), queues);
+  /** F-268-T03: the owner's Save of queues in which nothing changed; from then on they work with no card. False: refused. */
+  saveQueues(save: readonly PressedSave[]): Promise<boolean> {
+    return this.put(this.saved(), save);
   }
 
+  /** Whether the service took the queues. */
   private async send(
     next: Partial<ForecastSettings>,
     mine: number,
-    save: readonly number[],
+    save: readonly PressedSave[],
     refusals: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     // F-170-T15: the night queues are the queue state's, not the settings'.
     const { nights, queues, runs, ...others } = next;
     if (refusals !== this.refusals || !(await this.sendQueues(queues, runs, save))) {
       if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
-      return;
+      return false;
     }
     const { queues: _queues, runs: _runs, ...kept } = this.served;
     try {
@@ -216,6 +219,7 @@ export class ForecastStore {
     } catch {
       this.unsaved.set(true);
     }
+    return true;
   }
 
   /**
@@ -225,7 +229,7 @@ export class ForecastStore {
   private async sendQueues(
     queues: number | undefined,
     runs: ForecastSettings['runs'],
-    save: readonly number[],
+    save: readonly PressedSave[],
   ): Promise<boolean> {
     const seen = { queues: this.served.queues, runs: this.served.runs };
     if (!save.length && sameValue({ queues, runs }, seen)) return true;

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "id": "B-604-T01",
+  "parent": "B-604",
+  "title": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
+  "goal": "While a queue starts nothing, its reason never asks to mark unfinished work done, and the owner reads before a Save how many jobs it allows.",
+  "status": "implemented",
+  "acceptance": [
+    "A step with work left that cannot start is named as blocked, with what blocks it when the work graph names it; only a step with no open work is asked to be marked done or skipped (test/queue-old-batch.test.ts).",
+    "A queue with its jobs used up says so, and that a Save in the River gives it new ones; the River has that Save, on a line of its own, so that a Save meant for other queues never renews it.",
+    "The Save line names each queue it approves with its number of jobs, until when its run lasts, or that it has no job limit (test/queue-save-line.test.ts; test/queue-needs-save.browser.mjs at 1440 and 390 px, English and Italian).",
+    "A press approves a queue once, for the state its line showed: it names the queue's latest approval, checked with the write; a second press after the job started, an old shared line and a second page or phone save nothing (409), and the page says so and reads its line again (test/queue-old-batch.test.ts; test/queue-save-press.browser.mjs with the real supervisor's passes).",
+    "For a queue on the paid API the line gives the queue's own total cap, if it has one, which the press approves, and says once the daily limit that all queues and lanes share, which is NERV's setting and not part of the press; not read, it is \"not known\". Other queues show no money (test/queue-save-line.test.ts; test/queue-needs-save.browser.mjs)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-hold.ts",
+    "src/queue-idle.ts",
+    "src/queue-save-line.ts",
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/queue-old-batch.test.ts",
+    "test/queue-save-line.test.ts",
+    "test/queue-needs-save.browser.mjs",
+    "src/queue-setting.ts",
+    "src/store.ts",
+    "web/src/forecast-store.ts",
+    "test/queue-save-press.browser.mjs",
+    "test/queue-owner-setting.test.ts",
+    "test/queue-standing-grant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2609,
+      "train": 2614,
+      "commit": "b1550bfe195bf7ca6e8e5f9c94b058fda71b6dd7"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0,
+    "estimateAgentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2609,
+      "note": "fix"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
