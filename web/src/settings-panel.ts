@@ -63,8 +63,8 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
               <option value="notify" [selected]="draft().mode === 'notify'">{{ t().stNotify }}</option>
             </select>
             @for (row of hours(); track row[0].key) {
-              <span>{{ row.length > 1 ? t().stQuiet : t()[row[0].label] }}</span>
-              <span class="hour">
+              <span [class.pair]="row.length > 1">{{ row.length > 1 ? t().stQuiet : t()[row[0].label] }}</span>
+              <span class="hour" [class.pair]="row.length > 1">
                 @for (f of row; track f.key) {
                 <input
                   type="number"
@@ -270,6 +270,15 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
       border-radius: 4px;
       padding: 2px 6px;
       font: inherit;
+    }
+    /* The page's own fields stand under their labels and fill the row (styles.css). */
+    input {
+      margin-top: 0;
+    }
+    input[type='time'] {
+      flex: 1;
+      min-width: 0;
+      width: auto;
     }
     input[type='number'] {
       width: 4em;

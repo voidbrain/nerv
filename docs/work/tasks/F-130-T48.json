@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-130-T48",
+  "parent": "F-130",
+  "title": "Settings on /full: each label level with its box, the brief on one row, and quiet hours on one row under Eva",
+  "goal": "The Settings column reads row by row",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"yes settings\", to tidy the column seen in the pictures of F-130-T38",
+    "Each label stands level with its box, and the Daily brief's checkbox beside its time, on a wide page and at 390 px",
+    "Under Eva the two quiet hours share a row; where the column is too narrow for the label as well, the label stands above them; a long label wraps instead of squeezing the boxes",
+    "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
+  ],
+  "dependsOn": [
+    "F-130-T38"
+  ],
+  "resources": [
+    "web/src/settings-panel.ts",
+    "web/src/eva-dashboard.css",
+    "docs/STYLE-GUIDE.md",
+    "test/settings-panel.browser.mjs",
+    "test/eva-old-look.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
