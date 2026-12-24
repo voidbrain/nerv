@@ -1,7 +1,8 @@
 // @ts-check
-// F-174-T02: the terminals on the Coding page, in Chrome (run `npm run build` first) with a stand-in terminal host, so
-// it runs without node-pty: open one, type, see its output, reload and see it again, close it; the reasons shown while
-// terminals are off; English and Italian, axe clean, no sideways scroll at 390 px. Invented text only.
+// F-174-T02, F-174-T03: the terminals on the Coding page, in Chrome (run `npm run build` first) with a stand-in terminal
+// host, so it runs without node-pty: open two, type, arrange their windows, reload and see both again in their places;
+// one whose shell ended stays, closed, and opens again; tabs on a phone; the reasons shown while terminals are off;
+// English and Italian, axe clean, no sideways scroll at 390 px. Invented text only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
 import { Terminals } from '../src/terminals.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
@@ -17,14 +19,41 @@ const WORDS = {
   en: {
     noGuard: "Terminals are off on this base: the protection of NERV's own folders works only on macOS.",
     readOnly: 'relay · read-only',
+    missing: 'not installed: brew install opencode',
+    worktree: 'only in a worktree',
+    pressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
+    noPrompt:
+      'The shell did not say that it was ready, so the command was not typed in. You can type it yourself: codex --no-daemon --sandbox danger-full-access',
+    notTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     noPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     ended: 'The terminal ended. Exit code: 0',
+    titles: ['Terminal · Home folder', 'Terminal · relay · fix-1'],
+    second: 'Terminal 2 · Home folder',
+    inJob: 'Open in a terminal · Relay F-900-T02',
+    jobTitle: 'Terminal · relay · job-t02',
+    count: '2 of 8 terminals',
+    open: 'open',
+    closed: 'closed',
   },
   it: {
     noGuard: 'I terminali non sono attivi su questa base: la protezione delle cartelle di NERV funziona solo su macOS.',
     readOnly: 'relay · sola lettura',
+    missing: 'non installato: brew install opencode',
+    worktree: 'solo in un worktree',
+    pressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
+    noPrompt:
+      'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu: codex --no-daemon --sandbox danger-full-access',
+    notTyped:
+      'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     noPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     ended: 'Il terminale è finito. Codice di uscita: 0',
+    titles: ['Terminale · Cartella personale', 'Terminale · relay · fix-1'],
+    second: 'Terminale 2 · Cartella personale',
+    inJob: 'Apri in un terminale · Relay F-900-T02',
+    jobTitle: 'Terminale · relay · job-t02',
+    count: '2 di 8 terminali',
+    open: 'aperto',
+    closed: 'chiuso',
   },
 };
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -35,37 +64,72 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const home = mkdtempSync(join(tmpdir(), 'nerv-terminals-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:', undefined, { home });
-    Object.assign(store, { codingJobList: async () => [] });
+    const job = (id, over = {}) => ({
+      jobId: id,
+      worktreeJob: id,
+      repoId: 'relay',
+      agent: 'claude',
+      model: null,
+      stepId: `F-900-${id.toUpperCase()}`,
+      started: '2026-12-23T08:00:00.000Z',
+      state: 'completed',
+      ...over,
+    });
+    /** @type {ReturnType<typeof job>[]} */
+    const jobs = [];
+    Object.assign(store, { codingJobList: async () => jobs });
     /** @type {import('../src/terminals.ts').HostRequest[]} */
     const asked = [];
+    /** @type {(e: import('../src/terminals.ts').HostEvent) => void} */
+    let say = () => {};
     let guarded = false;
     let installed = false;
+    /** A shell that says nothing yet, so no command is typed. */
+    let silent = false;
+    let typeByMs = 10_000;
     const terminals = new Terminals({
       folders: () => [
         { id: 'relay', label: 'relay', path: home, readOnly: true },
         { id: 'home', label: '~', path: home },
-        { id: 'relay/fix-1', label: 'relay · fix-1', path: home },
+        { id: 'relay/fix-1', label: 'relay · fix-1', path: home, repo: '/invented/relay' },
+        // The worktree of the job "t02", there while the job is listed; the job "t01" has none any more.
+        ...(jobs.length
+          ? [{ id: 'relay/job-t02', label: 'relay · job-t02', path: home, repo: '/invented/relay' }]
+          : []),
       ],
+      codex: (_tree, _repo, command = []) => command,
+      commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
+      hasProgram: (name) => name !== 'opencode',
       record: { open: async () => 'sortie', close: async () => {} },
+      layouts: {
+        read: async (device) => readTerminalLayout(store.db, device),
+        save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+      },
       mains: { mains: async () => new Map(), moved: async () => ['relay'] },
       get guard() {
         return guarded ? (/** @type {string[]} */ command) => command : undefined;
       },
       installed: () => installed,
-      startHost: (hear) => ({
-        send: (m) => {
-          asked.push(m);
-          const { id } = m;
-          queueMicrotask(() => {
-            if (m.type === 'open') {
-              hear({ type: 'opened', id });
-              hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
-            } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
-            else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
-          });
-        },
-        stop: async () => hear({ type: 'gone' }),
-      }),
+      get typeByMs() {
+        return typeByMs;
+      },
+      startHost: (hear) => {
+        say = hear;
+        return {
+          send: (m) => {
+            asked.push(m);
+            const { id } = m;
+            queueMicrotask(() => {
+              if (m.type === 'open') {
+                hear({ type: 'opened', id });
+                if (!silent) hear({ type: 'data', id, data: Buffer.from('\x1b[?2004h\x1b[cready> ') });
+              } else if (m.type === 'input') hear({ type: 'data', id, data: Buffer.from(m.data) });
+              else if (m.type === 'close') hear({ type: 'exit', id, code: 0 });
+            });
+          },
+          stop: async () => hear({ type: 'gone' }),
+        };
+      },
     });
     const token = 'k'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', terminals });
@@ -90,6 +154,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const e = document.querySelector('[data-testid="${id}"]'); (e.querySelector('button') ?? e).click(); })()`,
           );
         const screen = `(document.querySelector('[data-testid="tm-screen"] .xterm-rows')?.textContent ?? '')`;
+        let marks = 0;
+        /**
+         * Until every terminal shown has drawn all of its output: a mark sent last stands on its screen. While one draws,
+         * its emulator replaces its rows, and axe cannot decide the contrast of a row that is gone (it names it ":root").
+         */
+        const drawn = async () => {
+          const mark = `[drawn ${++marks}]`;
+          for (const { id } of (await terminals.list()).terminals)
+            say({ type: 'data', id, data: Buffer.from(`\r\n${mark}`) });
+          await until(
+            `(() => {
+              const shown = [...document.querySelectorAll('nerv-terminals-panel .xterm-rows')].filter((x) => x.checkVisibility());
+              return shown.length > 0 && shown.every((x) => x.textContent.includes(${JSON.stringify(mark)}));
+            })()`,
+            30000,
+          );
+        };
+        const axePanel = async () => {
+          await drawn();
+          return evaluate(axeRun('nerv-terminals-panel', measured));
+        };
 
         await signIn();
         await until(`${text('tm-off')} === ${JSON.stringify(words.noGuard)}`, 30000);
@@ -128,58 +213,322 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
         })()`);
         for (let i = 0; i < 100 && typed() < before + 100000; i++) await new Promise((done) => setTimeout(done, 50));
-        const marks = '\x1b[200~\x1b[201~'.length;
-        for (let i = 0; i < 20 && typed() < before + 100000 + marks; i++)
+        const pasteMarks = '\x1b[200~\x1b[201~'.length;
+        for (let i = 0; i < 20 && typed() < before + 100000 + pasteMarks; i++)
           await new Promise((done) => setTimeout(done, 50));
-        assert.equal(typed() - before, 100000 + marks, 'the whole paste, between the marks the shell asked for');
+        assert.equal(typed() - before, 100000 + pasteMarks, 'the whole paste, between the marks the shell asked for');
         const answers = () => asked.filter((m) => m.type === 'input' && String(m.data).startsWith('\x1b[?')).length;
         assert.equal(answers(), 1, 'the emulator answers what the program asked at its start');
 
         await evaluate(AXE_SOURCE);
-        // xterm lays its cursor layer over the rows, so axe cannot decide their contrast: it is measured below.
-        const measured = { '.xterm-rows': 'measured with textContrast below' };
-        assert.deepEqual(await evaluate(axeRun('nerv-terminals-panel', measured)), NO_FINDINGS, 'axe');
+        // xterm lays its cursor layer over the rows, and the active window's frame lies over its title bar, so axe cannot
+        // decide their contrast: it is measured below.
+        const measured = {
+          '.xterm-rows': 'measured with textContrast below',
+          '.xterm-accessibility': 'the transparent copy of the rows for screen readers',
+          '.bx-wl-title': 'measured with textContrast below',
+        };
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe');
         assert.deepEqual(
-          await evaluate(textContrast('nerv-terminals-panel .xterm-rows')),
+          await evaluate(textContrast('nerv-terminals-panel :is(.xterm-rows, .bx-wl-title)')),
           [],
           'terminal text contrast',
         );
 
-        // A reload: the terminal is still there with its last output.
-        await signIn();
-        await until(`document.querySelectorAll('[data-testid="tm-list"] li').length === 1`, 30000);
-        await evaluate(`document.querySelector('[data-testid="tm-list"] li button').click()`);
-        await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
-        await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
-        assert.equal(answers(), 1, 'the question in the replay is not answered again');
+        // A second one: both side by side, and the new window is the marked one that gets the typing.
+        const windows = `[...document.querySelectorAll('.bx-wl-window')]`;
+        const pick = (folder) =>
+          evaluate(`(() => {
+            const e = document.querySelector('[data-testid="tm-folder"] select');
+            e.value = ${JSON.stringify(folder)};
+            e.dispatchEvent(new Event('change', { bubbles: true }));
+          })()`);
+        const titles = () => evaluate(`${windows}.map((w) => w.getAttribute('aria-label'))`);
+        /** Each window's place as shares of the area, rounded. */
+        const places = () =>
+          evaluate(
+            `${windows}.map((w) => ['left', 'top', 'width', 'height'].map((k) => Math.round(parseFloat(w.style[k]))))`,
+          );
+        const inside = `document.activeElement?.closest('[data-testid="tm-screen"]')?.closest('.bx-wl-window')?.getAttribute('aria-label')`;
+        assert.deepEqual(await titles(), [words.titles[0]]);
+        assert.deepEqual(await places(), [[0, 0, 100, 100]]);
+        await pick('relay/fix-1');
+        await press('tm-open');
+        await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
+        assert.deepEqual(await titles(), words.titles);
+        assert.deepEqual(await places(), [
+          [0, 0, 50, 100],
+          [50, 0, 50, 100],
+        ]);
+        assert.equal(await evaluate(text('tm-count')), words.count);
+        assert.equal(
+          await evaluate(`document.querySelector('.bx-wl-window[aria-current="true"]').getAttribute('aria-label')`),
+          words.titles[1],
+          'the active window is marked',
+        );
+        assert.ok(
+          await evaluate(`(() => {
+            const at = (s) => document.querySelector(s).getBoundingClientRect();
+            return innerWidth < 1100 || at('nerv-coding-jobs-card').right <= at('nerv-terminals-panel').left;
+          })()`),
+          'the jobs stand left of the windows where there is room',
+        );
 
-        // A job's page has no terminals; back on the list they are there, with their last output.
+        // Shift+Escape leaves the terminal for its window's frame, and the program does not get it.
+        const inputs = () => asked.filter((m) => m.type === 'input').length;
+        const sent = inputs();
+        for (const type of ['rawKeyDown', 'keyUp'])
+          await page('Input.dispatchKeyEvent', {
+            type,
+            key: 'Escape',
+            code: 'Escape',
+            windowsVirtualKeyCode: 27,
+            modifiers: 8,
+          });
+        await until(`document.activeElement?.matches('.bx-wl-window')`, 5000);
+        assert.equal(inputs(), sent, 'the program saw no Escape');
+
+        // One above the other; the base keeps it, and a reload brings both back there.
+        await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
+        const stacked = [
+          [0, 0, 100, 50],
+          [0, 50, 100, 50],
+        ];
+        await until(`${windows}[0].style.width === '100%'`, 5000);
+        assert.deepEqual(await places(), stacked);
+        const kept = () => readTerminalLayout(store.db, 'dashboard');
+        for (let i = 0; i < 60 && kept()[1]?.y !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(
+          kept().map((w) => [w.folder, w.y]),
+          [
+            ['home', 0],
+            ['relay/fix-1', 0.5],
+          ],
+        );
+        // A layout from before F-174-T65 may end a hair outside the area: the next save trims it instead of being refused.
+        saveTerminalLayout(
+          store.db,
+          'dashboard',
+          kept().map((w) => ({ ...w, height: 0.502 })),
+        );
+        const answered = answers();
+        await signIn();
+        await until(`${windows}.length === 2`, 30000);
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
+          30000,
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await places(), stacked);
+        assert.equal(await evaluate(`!!document.activeElement?.closest('.xterm')`), false, 'a reload takes no focus');
+        assert.equal(answers(), answered, 'the questions in the replay are not answered again');
+
+        // A job's page has no terminals; back on the list both windows are there again, with their last output.
         const goTo = (address) =>
           evaluate(`history.pushState(null, '', '${address}'); dispatchEvent(new PopStateEvent('popstate'))`);
         await goTo('/coding/jobs/job-1');
         await until(`!!document.querySelector('nerv-job-page')`, 10000);
         assert.equal(await evaluate(`!!document.querySelector('nerv-terminals-panel')`), false);
         await goTo('/coding');
-        await until(`document.querySelectorAll('[data-testid="tm-list"] li').length === 1`, 10000);
-        await evaluate(`document.querySelector('[data-testid="tm-list"] li button').click()`);
-        await until(`${screen}.includes('ready>') || ${screen}.includes('xxx')`, 30000);
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].filter((x) => /ready>|xxx/.test(x.textContent)).length === 2`,
+          30000,
+        );
+        assert.deepEqual(await places(), stacked);
+        assert.equal(answers(), answered, 'the questions in the replay are not answered again');
         assert.equal(asked.filter((m) => m.type === 'close').length, 0, 'leaving the list closes no terminal');
+
+        // A shell that ends keeps its window, closed; it opens again in the same place and folder.
+        const badges = `[...document.querySelectorAll('[data-testid="tm-badge"]')].map((b) => b.textContent.trim()).join()`;
+        say({ type: 'exit', id: kept()[1].id, code: 0 });
+        await until(`${badges} === ${JSON.stringify([words.open, words.closed].join())}`, 10000);
+        assert.ok((await evaluate(text('tm-state'))).startsWith(words.ended));
+        await until(`(${text('tm-moved')} ?? '').includes('relay')`, 10000);
+        await press('tm-reopen');
+        await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
+        await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
+        for (let i = 0; i < 60 && kept()[1]?.height !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(
+          kept().map((w) => [w.y, w.height]),
+          [
+            [0, 0.502],
+            [0.5, 0.5],
+          ],
+          'the old layout is saved again, inside the area',
+        );
+        assert.deepEqual(await places(), stacked);
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, two windows');
+
+        // What the guard stops: one short line, the rest behind More.
+        const rest = `document.getElementById('tm-guard-more')`;
+        assert.equal(await evaluate(`${rest}.checkVisibility()`), false);
+        await press('tm-more');
+        await until(`${rest}.checkVisibility() && ${rest}.textContent.includes('sudo')`, 5000);
+        await press('tm-more');
+        await until(`!${rest}.checkVisibility()`, 5000);
+
+        // The last window ends above the chat button, also at the end of a page that scrolls.
+        for (const height of [900, 600]) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          await evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
+          await until(
+            `(() => {
+              scrollTo(0, document.documentElement.scrollHeight);
+              const end = Math.max(...${windows}.map((w) => w.getBoundingClientRect().bottom));
+              return end <= document.querySelector('.bx-chat-fab').getBoundingClientRect().top;
+            })()`,
+            5000,
+          );
+        }
+        assert.deepEqual(await evaluate(textContrast('nerv-terminals-panel .bx-wl-title')), [], 'title bar contrast');
+
+        // A phone: one window at a time under tabs, and a new one comes to the front.
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
           deviceScaleFactor: 1,
           mobile: true,
         });
-        await new Promise((done) => setTimeout(done, 300));
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 2`, 10000);
+        await pick('home');
+        const shown = `document.querySelector('[data-testid="tm-open"]').checkVisibility()`;
+        assert.equal(await evaluate(shown), false, 'the launch buttons stand behind the plus');
+        await press('tm-plus');
+        await until(shown, 5000);
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, plus open');
+        await press('tm-open');
+        await until(`!${shown}`, 5000);
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 3`, 10000);
+        assert.equal(
+          await evaluate(`document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].textContent.trim()`),
+          words.second,
+          'two terminals in one folder have two names',
+        );
+        await until(
+          `document.querySelectorAll('nerv-terminals-panel [role="tab"]')[2].getAttribute('aria-selected') === 'true'`,
+          10000,
+        );
+        await until(
+          `[...document.querySelectorAll('[data-testid="tm-screen"]')].some((x) => x.checkVisibility() && x.textContent.includes('ready>'))`,
+          30000,
+        );
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe at 390 px');
 
-        await press('tm-close');
-        await until(`${text('tm-note')} === ${JSON.stringify(words.ended)}`, 10000);
-        await until(`!document.querySelector('[data-testid="tm-list"]')`, 10000);
-        await until(`(${text('tm-moved')} ?? '').includes('relay')`, 10000);
+        // An agent's button: its command is typed in and waits for Enter, once; Codex only in a worktree; a missing one says how.
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const agent = (id) => `document.querySelector('nerv-terminals-panel [data-agent="${id}"] button')`;
+        const why = (id) =>
+          `(document.querySelector('nerv-terminals-panel [data-why="${id}"]')?.textContent ?? '').trim()`;
+        await until(`${agent('opencode')}.checkVisibility()`, 5000);
+        assert.equal(await evaluate(`${agent('opencode')}.disabled`), true);
+        assert.equal(await evaluate(why('opencode')), words.missing);
+        assert.equal(await evaluate(`${agent('codex')}.disabled`), true);
+        assert.equal(await evaluate(why('codex')), words.worktree);
+        await pick('relay/fix-1');
+        await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
+        const line = 'codex --no-daemon --sandbox danger-full-access';
+        const commands = () => asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
+        /** The command typed since the click; the emulator's answers to what a program asks come before or after it. */
+        const start = async (n) => {
+          const before = commands().length;
+          const command = () =>
+            commands()
+              .slice(before)
+              .find((c) => c.startsWith('codex'));
+          await evaluate(`${agent('codex')}.click()`);
+          await until(`${windows}.length === ${n}`, 10000);
+          for (let i = 0; i < 100 && !command(); i++) await new Promise((done) => setTimeout(done, 50));
+          return command();
+        };
+        assert.equal(await start(4), line);
+        await until(`${text('tm-note')} === ${JSON.stringify(words.pressEnter)}`, 5000);
+        assert.ok((await titles()).includes('Codex · relay · fix-1'));
+        await until(
+          `[...document.querySelectorAll('.xterm-rows')].some((x) => x.textContent.includes('ready> codex'))`,
+          5000,
+        );
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, launch buttons');
+        await page('Input.dispatchKeyEvent', {
+          type: 'keyDown',
+          key: 'Enter',
+          code: 'Enter',
+          windowsVirtualKeyCode: 13,
+          text: '\r',
+        });
+        for (let i = 0; i < 100 && !usedCommands(store.db).length; i++)
+          await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(usedCommands(store.db), [line]);
+        assert.equal(await start(5), line + '\r', 'from the second time it starts by itself');
+        assert.ok((await titles()).includes('Codex 2 · relay · fix-1'));
+
+        // Typing before the command: it is not typed in, and the note says so instead of "press Enter".
+        const early = commands().length;
+        silent = true;
+        await evaluate(`${agent('codex')}.click()`);
+        await until(`${windows}.length === 6`, 10000);
+        const noted = `${text('tm-note')} === ${JSON.stringify(words.notTyped)}`;
+        for (let i = 0; i < 50 && !(await evaluate(noted)); i++) {
+          await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'x', code: 'KeyX', text: 'x' });
+          await new Promise((done) => setTimeout(done, 100));
+        }
+        assert.equal(await evaluate(text('tm-note')), words.notTyped);
+        await new Promise((done) => setTimeout(done, 400));
+        assert.ok(!commands().slice(early).join('').includes('codex'), 'no command joins it');
+        const closeLast = async () => {
+          await evaluate(`${windows}.at(-1).querySelector('[data-testid="tm-close"] button').click()`);
+          await until(`${windows}.length === 5`, 10000);
+        };
+        await closeLast();
+        // A shell that never shows a prompt: no command either, and the note has it for the owner to type.
+        typeByMs = 3000;
+        await evaluate(`${agent('codex')}.click()`);
+        await until(`${text('tm-note')} === ${JSON.stringify(words.noPrompt)}`, 10000);
+        assert.deepEqual(await axePanel(), NO_FINDINGS, 'axe, no prompt');
+        silent = false;
+        typeByMs = 10_000;
+        await closeLast();
+
+        // A job whose worktree is there opens in a terminal, also one that began after the page was loaded.
+        const inJob = `[...document.querySelectorAll('[data-testid="cj-terminal"]')]`;
+        assert.equal(await evaluate(`${inJob}.length`), 0);
+        jobs.push(job('t01'), job('t02', { state: 'running' }));
+        await until(`${inJob}.length === 1`, 20000);
+        assert.equal(await evaluate(`${inJob}[0].closest('[data-job]').dataset.job`), 't02');
+        assert.equal(await evaluate(`${inJob}[0].querySelector('button').getAttribute('aria-label')`), words.inJob);
+        assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, 'axe, a job');
+        const opened = asked.filter((m) => m.type === 'open').length;
+        await evaluate(`${inJob}[0].querySelector('button').click()`);
+        await until(`${inside} === ${JSON.stringify(words.jobTitle)}`, 10000);
+        assert.equal(asked.filter((m) => m.type === 'open').length, opened + 1, 'one terminal');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 390,
+          height: 844,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === 6`, 10000);
+
+        for (let n = 5; n >= 0; n--) {
+          await press('tm-close');
+          await until(`document.querySelectorAll('nerv-terminals-panel [role="tab"]').length === ${n}`, 10000);
+        }
+        await until(`!!document.querySelector('[data-testid="tm-none"]')`, 10000);
+        for (let i = 0; i < 60 && kept().length; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.deepEqual(kept(), [], 'closed windows are forgotten');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

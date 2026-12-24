@@ -31,8 +31,8 @@ with a random token of its own that works only while the job runs and is revoked
 SDK and its CLI get only `ANTHROPIC_BASE_URL` and that token. The proxy forwards `POST /v1/messages` and
 `/v1/messages/count_tokens` only, for Sonnet 5.5 and Haiku 5.5 only, swaps in the real key, counts the job's tokens
 and cost from the replies (Sonnet $2/$10, cache reads $0.10, Haiku $0.10/$0.50 and $0.50/$2.50 above 100K input
-tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and refuses the job's
-requests once that cost reaches its budget. The credit covers the Agent SDK but not the Claude
+tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and
+sends a request only when the most it can cost still fits in the job's budget (B-603, below). The credit covers the Agent SDK but not the Claude
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count (`api_credit_spend.counted_usd`, `settled = 1`). A job with no result (cancel,
@@ -44,15 +44,50 @@ job keeps the reservation unless the proxy counted more, marked unsettled with t
 B-383).
 The job's detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and whether the
 reservation settled to it or stays unsettled. A running job's row names its process (`holder`), so a refusal names
-spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
-it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
-cut before its last event counts only the output tokens reported so far.
+spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full.
+
+B-603 (2026-12-24): before a paid request is sent, the proxy reserves the most it can cost, beside what the job spent and
+what its running requests may still cost. That is its largest answer (`max_tokens`) and its whole input written to the
+cache, a token for each byte. When this does not fit, or the request holds a picture, a file or a tool given by its name, the proxy asks the API
+for its token count, which is free, and adds 5% and 2,000 tokens. What does not fit is not sent, and the job ends with
+the reason. The answer settles the reservation to its cost; one without a whole count (cut short, no usage, no reply)
+keeps all of it, an error of the API none. The CLI may ask for answers of a
+quarter of the job's budget at most (8,000 to 64,000 tokens): its own 128,000 would reserve $1.28 on Sonnet for each
+request.
+
+The day's cap holds because each job reserves its whole budget in it when it starts, in one database transaction with the
+day's total, so two processes never both take what is left. A request counts on the day it ends: with the first one after
+midnight the rest of the job's budget moves to the new day, if there is room. A reservation from another day counts today
+too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
+day cannot be saved (a full disk), nothing more is sent until it can.
+
+The proxy sends only what it knows and can price, and refuses the rest (review of #2593): with message
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. That holds for the
+fields and for the keys of each part inside them: a message, a block and its source, a tool, `tool_choice`, `thinking`, a
+context edit, `metadata`, `output_config` and `cache_control` (B-603-T03). A part of another shape than the API takes is
+refused too: one object in place of a list, or a `type` that is no text. So is a number the API does not take (B-603-T04):
+`max_tokens` and `budget_tokens` are whole numbers from 0 to 128,000, the limits of a context edit and `max_characters`
+whole numbers of 0 or more, `temperature` is from 0 to 1, and a cache's `ttl` is `5m` or `1h`. JSON reads `1e999` as
+infinite: as `max_tokens` it was reserved as no answer at all and sent as `null`. An infinite number anywhere is refused.
+Otherwise forwarded as they are: a tool's input, schema and examples, citations, and an output format. The refusal names
+the place and nothing of what it does not know, because that could be a secret or words of a prompt. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+(2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
+- Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
+  `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
+- Beta headers: `claude-code-20250219`, `interleaved-thinking-2025-05-14`, `context-management-2025-06-27`,
+  `per-turn-control-2026-07-01`, `mid-conversation-tool-changes-2026-07-01`, `thinking-token-count-2026-05-13`,
+  `effort-2025-11-24`, `thinking-display-updates-2026-08-18`, and after a long prompt or a refusal
+  `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
+
+An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
+priced". The reason names the place only ("an unknown key in
+messages"); the CLI's own request to a stand-in API shows the rest. Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+(test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
 servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never
-the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. The proxy
-forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
-code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
+the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. It
+cannot ask for the API's server tools, whose fees the token count does not include (B-603). The proxy forwards only `content-type`,
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
 when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
 sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
@@ -233,7 +268,7 @@ looks for the rest:
 - **Ended**: agy's own process group and every process NERV saw start below agy, four times a second from agy's own start
   (`DescendantTracker`), once agy has exited. Each is checked by its number and start time just before the signal.
 - **Looked for**: whatever else of the job runs is still in agy's sandbox, which it cannot leave. Each job's sandbox carries
-  a mark: before the job NERV makes `/Users/Shared/nerv-job-<random>` with two folders of random names, and the job's deny
+  a mark: before the job NERV makes `/Users/Shared/nerv-job-<NERV's number>-<random>` with two folders of random names, and the job's deny
   list names one of them. NERV asks macOS (`sandbox_check`, a system call without public documentation, through
   `osascript`) which processes may read the one and not the other.
 - **The mark never ends a process.** Two versions that did could be turned against the owner's other programs (reviews of
@@ -241,10 +276,15 @@ looks for the rest:
   every process with a sandbox shows once the closed folder is gone. A wrong mark now costs a refused job and nothing else.
 - **Something still runs**: NERV takes nothing from the job, and its error names each program and its number, for the owner
   to decide. NERV has no button that ends it. The worktree gets no lent Git folder again until a new look finds nothing of
-  that run (a note in the worktree's folder below the repository's `.git/worktrees`), because such a process could write in
-  the next one at the same path.
-- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; after 3 s what was
-  found last is named. Before and after each look a process of NERV's own with the mark must show it, and one with another
+  that run, because such a process could write in the next one at the same path. The note that says so is in the
+  worktree's folder below the repository's `.git/worktrees`. NERV writes it before agy first starts and takes it away
+  after a look that finds nothing, so it also holds when NERV is killed in the middle of a job.
+- **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
+  runs. The job of another NERV that still runs is left to that one. The marks of a NERV that is gone are removed then,
+  and before each agy job, except one placed in the last two minutes: a look after a crash may be using it.
+- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; what is still
+  found after 3 s is named. A process that is gone shows no mark and counts as over: programs start and end all the time on
+  a busy Mac, and once kept every look from its end (review of #2607). The looks may take 30 s; usually it is 1 to 4 s. Before and after each look a process of NERV's own with the mark must show it, and one with another
   sandbox must be able to read both folders. Otherwise, and on another system or an Intel Mac, NERV says that it could not
   check, and that counts as something running.
 - **Seen before each job**: the self-check's script must be refused the one folder, may read the other, and cannot write

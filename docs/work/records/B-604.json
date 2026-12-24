@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-604",
+  "kind": "bug",
+  "title": "What a queue says while it starts nothing: a blocked step, used-up jobs, and what a Save approves",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

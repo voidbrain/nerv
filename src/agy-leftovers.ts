@@ -9,11 +9,13 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { jobGitDirs } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
@@ -34,11 +36,9 @@ export interface JobMark {
   open: string;
 }
 
-/** Outside the home folder, which agy's sandbox closes to reads, and the temp folders, which it lets a job write. */
+/** The first part of its folder's name holds the number of the NERV that made it. Outside the home folder, which agy's sandbox closes to reads, and the temp folders, which it lets a job write. */
 const MARKS = process.platform === 'darwin' ? '/Users/Shared' : '/var/tmp';
-const MARK = /^nerv-job-\w{6}$/;
-/** Longer than a job can take: what is older is of a NERV that was killed. */
-const LEFT_AFTER_MS = 24 * 3_600_000;
+const MARK = /^nerv-job-(\d+)-\w{6}$/;
 
 type PlacedMark = JobMark & { remove: () => void };
 
@@ -47,16 +47,35 @@ function placeMark(closed: string, open: string): PlacedMark {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     writeFileSync(join(folder, 'file'), '');
   }
+  utimesSync(dirname(closed), new Date(), new Date());
   return { closed, open, remove: () => rmSync(dirname(closed), { recursive: true, force: true }) };
 }
 
-export function markJob(): PlacedMark {
+/** Whether the NERV that made a mark's folder still runs. */
+function ofLiveNerv(folder: string): boolean {
+  try {
+    process.kill(Number(MARK.exec(folder)![1]), 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/** Longer than a look takes, which places the mark of a NERV that is gone again. */
+const IN_USE_MS = 120_000;
+
+/** Removes the marks of a NERV that was killed, at NERV's start and before a job, but none that a look may be using. */
+export function clearMarks(): void {
   for (const name of readdirSync(MARKS).filter((n) => MARK.test(n))) {
     const found = lstatSync(join(MARKS, name), { throwIfNoEntry: false });
-    if (found?.isDirectory() && found.uid === process.getuid?.() && Date.now() - found.mtimeMs > LEFT_AFTER_MS)
-      rmSync(join(MARKS, name), { recursive: true, force: true });
+    if (!found?.isDirectory() || found.uid !== process.getuid?.() || Date.now() - found.mtimeMs < IN_USE_MS) continue;
+    if (!ofLiveNerv(name)) rmSync(join(MARKS, name), { recursive: true, force: true });
   }
-  const dir = realpathSync(mkdtempSync(join(MARKS, 'nerv-job-')));
+}
+
+export function markJob(): PlacedMark {
+  clearMarks();
+  const dir = realpathSync(mkdtempSync(join(MARKS, `nerv-job-${process.pid}-`)));
   const name = () => join(dir, randomBytes(8).toString('hex'));
   return placeMark(name(), name());
 }
@@ -69,14 +88,18 @@ export function inTempFolder(path: string): boolean {
   );
 }
 
-/** How long it looks at most, how often in a row it must find none, and the pause between those looks. */
-const LOOK = { forMs: 3000, quiet: 10, pauseUs: 50_000 };
+/**
+ * How often in a row it must find none and the pause between those looks, how long it waits for a found one to end, and
+ * how long it looks at most: at a load of 90 a look can take a second.
+ */
+const LOOK = { quiet: 10, pauseUs: 50_000, foundMs: 3000, forMs: 30_000 };
 
 /**
- * Lists the processes and asks about them in one script, so that a job's process that keeps moving on to a new child is
- * met in the milliseconds it lives. It sends no signal. `sandbox_check` takes the path as a variable argument, which
- * Apple silicon passes on the stack: after eight others, so five are fillers. It says "refused" for a process that is
- * gone, too: a look in which one was gone before it could be asked finds nothing out, and is made again.
+ * Lists the processes and asks about them in one script, the new ones first, so that a job's process that keeps moving
+ * on to a new child is met in the milliseconds it lives. It sends no signal. `sandbox_check` takes the path as a variable argument, which
+ * Apple silicon passes on the stack: after eight others, so five are fillers. It says "refused" for
+ * every path of a process that is gone, which so does not show the mark: programs that start and end all the time, as on
+ * a busy Mac, keep no look from its end.
  */
 const FIND = `ObjC.import('Foundation');
 ObjC.bindFunction('proc_listallpids', ['int', ['void *', 'int']]);
@@ -112,7 +135,7 @@ function run([closed, open, control, bystander, only]) {
     return numbers(n);
   };
   const refused = (pid, path) => $.sandbox_check(pid, 'file-read-data', 1, 0, 0, 0, 0, 0, path) !== 0;
-  // The first again at the end: a number that was free when first asked about is another program's by the second.
+  // The first again at the end: one that is gone, or a number another program got meanwhile, does not show it.
   const marked = (pid) => refused(pid, closed) && !refused(pid, open) && refused(pid, closed);
   const name = (pid) => {
     const n = $.proc_name(pid, data.mutableBytes, 64);
@@ -125,24 +148,25 @@ function run([closed, open, control, bystander, only]) {
     if (!marked(own[0])) throw Error('its control does not show the mark');
     if (refused(own[1], closed) || refused(own[1], open)) throw Error('a process of its own outside the job cannot read the mark');
   };
-  const end = Date.now() + ${LOOK.forMs};
+  const start = Date.now();
   let before = new Set();
   let found = [];
   let quiet = 0;
-  while (Date.now() < end) {
+  while (Date.now() - start < ${LOOK.forMs}) {
     checkMark();
     const pids = list().filter((pid) => pid > 0 && !own.includes(pid));
-    const now = pids.filter(marked).map((pid) => ({ pid, name: name(pid) }));
-    const unsure = pids.filter((pid) => !before.has(pid) && refused(pid, closed));
+    const newFirst = [...pids.filter((pid) => !before.has(pid)), ...pids.filter((pid) => before.has(pid))];
+    const now = newFirst.filter(marked).map((pid) => ({ pid, name: name(pid) }));
     checkMark();
     before = new Set(pids);
-    if (now.length) found = now;
-    const listed = unsure.length ? new Set(list()) : before;
-    quiet = now.length || unsure.some((pid) => !listed.has(pid)) ? 0 : quiet + 1;
-    if (quiet === ${LOOK.quiet}) return '[]';
-    if (quiet) $.usleep(${LOOK.pauseUs});
+    if (now.length) {
+      found = now;
+      quiet = 0;
+      if (Date.now() - start > ${LOOK.foundMs}) break;
+    } else if (++quiet === ${LOOK.quiet}) return '[]';
+    else $.usleep(${LOOK.pauseUs});
   }
-  if (!found.length) throw Error('processes came and went too fast');
+  if (!found.length) throw Error('this Mac was too busy to finish looking');
   return JSON.stringify(found);
 }`;
 
@@ -158,7 +182,7 @@ export interface LeftProcess {
 
 /**
  * The processes whose sandbox carries the job's mark: none, after ten looks in a row that found none, or those still
- * there after 3 s. It ends nothing. Two processes of NERV's own are asked before and after each look: one with the mark
+ * there after 3 s (30 s at most). It ends nothing. Two processes of NERV's own are asked before and after each look: one with the mark
  * must show it, one with a sandbox of another kind must not. Otherwise this is an error and never "nothing is running". That
  * agy's sandbox carries the mark is seen by the self-check before the job. `groups`, for tests: the only process groups
  * it looks at.
@@ -215,26 +239,82 @@ export async function stillRunning(mark: JobMark, find = findJobProcesses): Prom
 }
 
 /** Where NERV notes, in its own folder of the worktree, that the job's Git folder stays closed. */
-const noteOf = (worktree: string) => join(jobGitDirs(worktree).admin, 'nerv-job-runs.json');
+const NOTE = 'nerv-job-runs.json';
+const noteOf = (worktree: string) => join(jobGitDirs(worktree).admin, NOTE);
 
-/** Keeps the job's Git folder closed: a process with this mark can still write at its path. */
+/**
+ * Before agy starts: keeps the job's Git folder closed to a later job until a look finds nothing of this one, also when
+ * NERV is killed meanwhile. A process with this mark can write at the folder's path.
+ */
 export function closeLentFolder(worktree: string, { closed, open }: JobMark): void {
-  writeFileSync(noteOf(worktree), JSON.stringify({ closed, open }));
+  const note = noteOf(worktree);
+  writeFileSync(`${note}.tmp`, JSON.stringify({ closed, open }));
+  renameSync(`${note}.tmp`, note);
+}
+
+/** After the job: why nothing may be taken from it. The note goes with a look that finds nothing. */
+export async function leftOfJob(worktree: string, mark: JobMark, find?: typeof findJobProcesses) {
+  const why = await stillRunning(mark, find);
+  if (!why)
+    try {
+      rmSync(noteOf(worktree), { force: true });
+    } catch {
+      // It stays: the next job looks once more.
+    }
+  return why;
+}
+
+/** Looks for what the job of an open note left, with its mark placed again; the note goes when that is nothing. */
+async function lookFor(note: string, find?: typeof findJobProcesses): Promise<string | undefined> {
+  const { closed, open } = JSON.parse(readFileSync(note, 'utf8')) as JobMark;
+  if (![closed, open].every((path) => /^\/[\w/]+\/nerv-job-\d+-\w{6}\/[0-9a-f]{16}$/.test(path)))
+    throw new Error(`${note} names no mark of NERV's`);
+  const mark = placeMark(closed, open);
+  try {
+    const why = await stillRunning(mark, find);
+    if (!why) rmSync(note, { force: true });
+    return why;
+  } finally {
+    mark.remove();
+  }
 }
 
 /** Throws while a run before this one keeps the folder closed; opens it once nothing of that run is left. */
 export async function openLentFolder(worktree: string, find = findJobProcesses): Promise<void> {
   const note = noteOf(worktree);
-  if (!existsSync(note)) return;
-  const { closed, open } = JSON.parse(readFileSync(note, 'utf8')) as JobMark;
-  if (![closed, open].every((path) => /^\/[\w/]+\/nerv-job-\w{6}\/[0-9a-f]{16}$/.test(path)))
-    throw new Error(`${note} names no mark of NERV's`);
-  const mark = placeMark(closed, open);
-  try {
-    const why = await stillRunning(mark, find);
-    if (why) throw new Error(why);
-    rmSync(note);
-  } finally {
-    mark.remove();
+  const why = existsSync(note) ? await lookFor(note, find) : undefined;
+  if (why) throw new Error(why);
+}
+
+/**
+ * At NERV's start: looks again for what the jobs left that a NERV did not end, and tells the owner what still runs. The
+ * job of another NERV that runs is that one's own.
+ */
+export async function lookAgain(
+  repositories: readonly string[],
+  tell: (line: string) => void,
+  find = findJobProcesses,
+): Promise<void> {
+  clearMarks();
+  for (const repository of repositories) {
+    const jobs = join(repository, '.git', 'worktrees');
+    for (const job of existsSync(jobs) ? readdirSync(jobs) : []) {
+      const note = join(jobs, job, NOTE);
+      try {
+        if (!existsSync(note)) continue;
+        const { closed } = JSON.parse(readFileSync(note, 'utf8')) as JobMark;
+        const maker = basename(dirname(closed));
+        if (MARK.test(maker) && ofLiveNerv(maker)) continue;
+        const why = await lookFor(note, find);
+        if (why)
+          tell(
+            `Antigravity's ${job} in ${basename(repository)} was cut off: ${why}. No Antigravity or opencode job starts in its worktree until then.`,
+          );
+      } catch (e) {
+        tell(
+          `NERV could not look for what Antigravity's ${job} in ${basename(repository)} left: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
+    }
   }
 }

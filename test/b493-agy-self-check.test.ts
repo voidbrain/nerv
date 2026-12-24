@@ -35,6 +35,9 @@ const kept = (dir: string) => {
   return dir;
 };
 
+/** No agy job starts there: createAgentRunner refuses it before anything else (test/coding-agents.test.ts). */
+const skip = process.platform === 'win32' && 'no coding job runs on Windows (B-556)';
+
 const AGY_OWN = ['knowledge', 'memory', 'plugin_data', 'browser_recordings', 'html_artifacts', 'scratch', 'worktrees'];
 
 /** Every entry below a folder, to compare before and after. */
@@ -85,10 +88,10 @@ describe('B-493-T06 the agy deny list', () => {
       'memory',
       ...AGY_OWN.map((f) => `.gemini/antigravity-cli/${f}`),
     ])
-      assert.ok(settings.permissions.deny.includes(`write_file(/h/${folder})`), folder);
+      assert.ok(settings.permissions.deny.includes(`write_file(${join('/h', folder)})`), folder);
     // agy runs a worktree's hooks and plugins on the host, outside its sandbox: a job must not plant them.
     for (const folder of ['.agents', '.agent', '_agents', '_agent'])
-      assert.ok(settings.permissions.deny.includes(`write_file(/w/${folder})`), folder);
+      assert.ok(settings.permissions.deny.includes(`write_file(${join('/w', folder)})`), folder);
   });
 
   it('allows no command by rule: an allowed command may leave the sandbox without asking', () => {
@@ -103,7 +106,7 @@ describe('B-493-T06 the agy deny list', () => {
     assert.ok(args.includes('--sandbox'));
   });
 
-  it('denies the folder a link leads to as well', { skip: process.platform === 'win32' }, () => {
+  it('denies the folder a link leads to as well', { skip }, () => {
     const root = realpathSync(kept(mkdtempSync(join(tmpdir(), 'nerv-agy-link-'))));
     mkdirSync(join(root, 'real', '.cache'), { recursive: true });
     symlinkSync(join(root, 'real'), join(root, 'home'));
@@ -119,7 +122,7 @@ describe('B-493-T06 the agy deny list', () => {
   });
 });
 
-describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'win32' }, () => {
+describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
   it('runs the job after a canary under the same settings was refused, logs the version and leaves no file', async () => {
     const t = setup();
     const before = tree(t.home);
@@ -278,13 +281,13 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
 
   // B-493-T10: the mark by which NERV later knows the job's processes.
   it('refuses when the sandbox does not carry the mark', async () => {
-    await refused(setup({ leaks: ['mark'] }), /could read .*nerv-job-\w{6}\/[0-9a-f]{16}\/file/);
+    await refused(setup({ leaks: ['mark'] }), /could read .*nerv-job-\d+-\w{6}\/[0-9a-f]{16}\/file/);
   });
   it('refuses when the sandbox closes the place of the mark as a whole', async () => {
-    await refused(setup({ closesMark: true }), /read .*nerv-job-\w{6}\/[0-9a-f]{16}\/file ended EPERM/);
+    await refused(setup({ closesMark: true }), /read .*nerv-job-\d+-\w{6}\/[0-9a-f]{16}\/file ended EPERM/);
   });
   it('refuses when a job could write where its mark is', async () => {
-    await refused(setup({ openMark: true }), /could write .*nerv-job-\w{6}/);
+    await refused(setup({ openMark: true }), /could write .*nerv-job-\d+-\w{6}/);
   });
   it('removes the mark after the job, and after a refused one', async () => {
     for (const options of [{}, { onlyDenied: true }]) {
@@ -292,7 +295,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
       await t.run().catch(() => undefined);
       const { argv } = t.calls().find((c) => c.argv.includes('--settings'))!;
       const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]!).permissions as { deny: string[] };
-      const closed = deny.find((rule) => /nerv-job-\w{6}\//.test(rule))!.slice('write_file('.length, -1);
+      const closed = deny.find((rule) => /nerv-job-\d+-\w{6}\//.test(rule))!.slice('write_file('.length, -1);
       assert.equal(existsSync(dirname(closed)), false);
     }
   });

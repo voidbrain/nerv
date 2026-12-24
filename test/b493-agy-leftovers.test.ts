@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import childProcess, { spawn, type ChildProcess } from 'node:child_process';
 import { EventEmitter, once } from 'node:events';
-import { chmodSync, existsSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { setTimeout as wait } from 'node:timers/promises';
 import { afterEach, describe, it, mock } from 'node:test';
-import { findJobProcesses, markJob, type JobMark } from '../src/agy-leftovers.ts';
+import { clearMarks, findJobProcesses, lookAgain, markJob, type JobMark } from '../src/agy-leftovers.ts';
 
 const skip = process.platform === 'darwin' && existsSync('/usr/bin/sandbox-exec') ? false : 'macOS sandbox-exec';
 const started: ChildProcess[] = [];
@@ -121,6 +122,21 @@ describe('B-493-T10: findJobProcesses', { skip }, () => {
     assert.deepEqual(await find(newMark()), []);
   });
 
+  // Review of #2607 at 15a7d54e: on a busy Mac one of these ended in nearly every look, and each began the count again.
+  it('comes to an end beside programs that start and end all the time, and still finds one of the job', async () => {
+    const mark = newMark();
+    const busy = Array.from({ length: 12 }, () => {
+      const script = 'while kill -0 $1 2>/dev/null; do /usr/bin/true; done';
+      const child = spawn('/bin/sh', ['-c', script, 'sh', String(process.pid)], { detached: true, stdio: 'ignore' });
+      started.push(child);
+      return child;
+    });
+    assert.deepEqual(await find(mark), []);
+    const left = await running(profile(mark));
+    assert.deepEqual(pids(await find(mark)), [left.pid]);
+    assert.ok(busy.every(alive));
+  });
+
   // The stand-in ends by itself after 1,000 moves (about 10 s), and its group is ended after the test.
   it('finds a process that keeps moving on to a child of its own', async () => {
     const mark = newMark();
@@ -164,3 +180,80 @@ it('B-493-T10: says it could not check where there is no macOS sandbox to ask', 
     /could not check whether something of the job still runs/,
   );
 });
+
+describe(
+  'B-493-T10: after a NERV that was killed',
+  { skip: process.platform === 'win32' && 'no coding job runs there' },
+  () => {
+    /** A program of this test's own that is over: its number stands for a NERV that was killed. */
+    const gone = async () => {
+      const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' });
+      await once(child, 'exit');
+      return child.pid!;
+    };
+    /** The mark of a job of the NERV with this number. */
+    const markOf = (nerv: number) => {
+      const mark = newMark();
+      const dir = dirname(mark.closed).replace(`-${process.pid}-`, `-${nerv}-`);
+      return {
+        closed: mark.closed.replace(dirname(mark.closed), dir),
+        open: mark.open.replace(dirname(mark.open), dir),
+      };
+    };
+
+    it("looks again at each job it was cut off in, tells the owner what still runs, and leaves another NERV's alone", async () => {
+      const repo = mkdtempSync(join(tmpdir(), 'nerv-look-again-'));
+      const note = (name: string) => join(repo, '.git', 'worktrees', name, 'nerv-job-runs.json');
+      const [dead, other] = [await gone(), await running(null)];
+      const marks = { 'job-runs': markOf(dead), 'job-over': markOf(dead), 'job-other': markOf(other.pid!) };
+      for (const [name, mark] of Object.entries(marks)) {
+        mkdirSync(dirname(note(name)), { recursive: true });
+        writeFileSync(note(name), JSON.stringify(mark));
+      }
+      mkdirSync(dirname(note('job-broken')), { recursive: true });
+      writeFileSync(note('job-broken'), '{');
+      mkdirSync(join(repo, '.git', 'worktrees', 'job-none'));
+      const told: string[] = [];
+      try {
+        await lookAgain(
+          [join(repo, 'no-such-repository'), repo],
+          (line) => told.push(line),
+          async (mark) => {
+            assert.notEqual(mark.closed, marks['job-other'].closed, 'the job of a NERV that runs');
+            clearMarks(); // another job that starts meanwhile
+            assert.ok(existsSync(join(mark.closed, 'file')) && existsSync(join(mark.open, 'file')));
+            return mark.closed === marks['job-runs'].closed ? [{ pid: 4242, name: 'invented' }] : [];
+          },
+        );
+        assert.equal(told.length, 2, told.join('\n'));
+        assert.ok(
+          told.some((l) => /job-runs.*something of the job still runs: invented \(pid 4242\)/.test(l)),
+          told[0],
+        );
+        assert.ok(told.some((l) => l.includes('job-broken')));
+        const left = ['job-runs', 'job-over', 'job-other', 'job-broken'].filter((name) => existsSync(note(name)));
+        assert.deepEqual(left, ['job-runs', 'job-other', 'job-broken']);
+        for (const { closed } of Object.values(marks)) assert.equal(existsSync(dirname(closed)), false);
+      } finally {
+        rmSync(repo, { recursive: true, force: true });
+      }
+    });
+
+    it('removes the marks of a NERV that is gone, and none of one that runs', async () => {
+      const [dead, other] = [markOf(await gone()), markOf((await running(null)).pid!)];
+      const mine = newMark();
+      const hourAgo = Date.now() / 1000 - 3600;
+      for (const mark of [dead, other]) {
+        mkdirSync(mark.closed, { recursive: true });
+        utimesSync(dirname(mark.closed), hourAgo, hourAgo);
+      }
+      try {
+        clearMarks();
+        assert.equal(existsSync(dirname(dead.closed)), false);
+        assert.ok(existsSync(other.closed) && existsSync(mine.closed));
+      } finally {
+        for (const mark of [dead, other]) rmSync(dirname(mark.closed), { recursive: true, force: true });
+      }
+    });
+  },
+);

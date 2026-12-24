@@ -4,13 +4,13 @@ import { redactDiff, redactFile } from './coding-job-output.ts';
 import { repositoryGitEnvAsync, SUBMODULES_TOO } from './coding-job.ts';
 
 /** F-216-T04: the most of one file the page gets, in bytes. */
-const MAX_TEXT = 256 * 1024;
+export const MAX_TEXT = 256 * 1024;
 
 /** One side of a file: its text with secrets hidden, or why there is none. */
 export type FileText =
   { text: string; hidden: boolean } | { missing: 'absent' | 'binary' | 'large' | 'link' | 'name'; size?: number };
 
-/** A file at a commit. `commit` is a full hash: the caller resolves a branch first. */
+/** A file at a commit or a tree. `commit` is a full hash: the caller resolves a branch first. */
 export interface FileAt {
   commit: string;
   path: string;
@@ -34,8 +34,11 @@ export interface ChangedFile {
   after?: number;
 }
 
+/** Runs git with these arguments and this input, and gives what it wrote. */
+export type RunGit = (args: string[], input?: string) => Promise<Buffer>;
+
 /** Git on a repository's objects, its config not followed where a job could have written it (B-390). */
-export async function repositoryGit(repoPath: string): Promise<(args: string[], input?: string) => Promise<Buffer>> {
+export async function repositoryGit(repoPath: string): Promise<RunGit> {
   // A path is taken as it is written, not as a pattern.
   const env = { ...(await repositoryGitEnvAsync(repoPath)), GIT_LITERAL_PATHSPECS: '1' };
   const run = promisify(execFile);
@@ -53,7 +56,7 @@ const LINK = '120000';
 const PROGRAM = '100755';
 
 /** What a file's kind became, from Git's modes of a file that was there before and is there now. */
-function turnedTo(before: string, after: string): ChangedFile['turned'] {
+export function turnedTo(before: string, after: string): ChangedFile['turned'] {
   if (before === after) return undefined;
   if (after === LINK) return 'link';
   if (before === LINK) return 'file';
@@ -134,14 +137,15 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
 
 /**
  * F-216-T04: a file's two texts from the commits of a repository, never from its working files. Git reads its objects
- * only, so no filter, hook or other program the repository names runs.
+ * only, so no filter, hook or other program the repository names runs. F-174-T32 gives its own `git` and two trees.
  */
 export async function readFileTexts(
   repoPath: string,
   before: FileAt,
   after: FileAt,
+  own?: RunGit,
 ): Promise<{ before: FileText; after: FileText }> {
-  const git = await repositoryGit(repoPath);
+  const git = own ?? (await repositoryGit(repoPath));
   const read = async ({ commit, path }: FileAt): Promise<FileText> => {
     if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(commit)) throw new Error('A file is read at a full commit hash.');
     if (path.startsWith('/') || path.endsWith('/') || path.split('/').includes('..'))

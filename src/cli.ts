@@ -21,6 +21,7 @@ import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
+import { lookAgain } from './agy-leftovers.ts';
 import { startAgyUsage } from './agy-usage.ts';
 import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
 import {
@@ -842,9 +843,17 @@ try {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
             },
+            layouts: {
+              read: (device) => runtime.terminalLayout(device),
+              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
+            },
+            commands: {
+              used: () => runtime.terminalCommandsUsed(),
+              use: (line) => runtime.terminalCommandUsed(line),
+            },
             startHost: startTerminalHost,
             installed: terminalPackageInstalled,
-            ...(guard && { guard: guard.shell, mains: guard }),
+            ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
           });
           server = makeServer(runtime, () => readToken(home), {
             terminals,
@@ -973,6 +982,12 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
+        if (process.platform === 'darwin' && !underTestRunner())
+          void lookAgain(
+            (readConfig(home).codingRepos ?? []).map((r) => r.localPath),
+            (line) => void runtime.notice(line, { level: 'important' }).catch(() => {}),
+          ).catch((e) => console.error(`Antigravity jobs not looked for: ${e instanceof Error ? e.message : 'error'}`));
         // B-439-T09: Antigravity's limits for the rings and the queues; only macOS can keep agy from opening a browser,
         // and a test never runs the agy of this machine.
         const stopAgyUsage = process.platform === 'darwin' && !underTestRunner() ? startAgyUsage(home) : undefined;

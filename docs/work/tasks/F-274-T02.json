@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-274-T02",
+  "parent": "F-274",
+  "title": "Speed and run-out time per subscription and window",
+  "goal": "NERV can say when a subscription would run out at the current speed",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, on invented readings: share used per hour lately, the time it reaches the level's limit, before or after the reset, and the share left unused at the reset, for the five-hour and the weekly window of each subscription",
+    "It extends the forecast's allowance (F-170-T01, F-170-T25) with the current speed; the Timeline and the balance use the same number",
+    "The provider's share already holds everyone's use, the coordinator's agents and the owner's own sessions too; a reset, a gap or an old reading gives unknown, not a wrong time"
+  ],
+  "dependsOn": [
+    "F-274-T01",
+    "F-272-T02"
+  ],
+  "resources": [
+    "src/usage-allowance.ts",
+    "src/forecast.ts",
+    "test/usage-run-out.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
