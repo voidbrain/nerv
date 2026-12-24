@@ -2,7 +2,8 @@
 // restart, and one row a run for the history. Across the runner, the store and the HTTP API; every secret is invented.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -155,7 +156,7 @@ describe('F-216-T06: a finished job keeps its actions after a restart', () => {
 
     const again = open(path);
     try {
-      assert.deepEqual(await jobsOf(again.store), [{ ...entry, past: true }]);
+      assert.deepEqual(await jobsOf(again.store), [entry]);
       assert.deepEqual(await streamOf(again.store, jobId), seen);
       assert.match(seen.words, /running with \[redacted\]\nperché/);
       assert.ok(seen.ended);
@@ -318,10 +319,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     const again = open(path);
     try {
       const { runs } = await runsOf(again.store);
-      assert.deepEqual(
-        runs,
-        before.runs.map((r) => ({ ...r, past: true })),
-      );
+      assert.deepEqual(runs, before.runs);
       assert.deepEqual(
         runs.map((r) => [r.jobId, r.result]),
         [
@@ -457,6 +455,54 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
+  it('F-216-T11: a failed or stopped job can be tried again: what it was started with, on its own page only', async () => {
+    const path = newDb();
+    let stop = () => {};
+    const s = open(path, async (_w, _say, signal) => {
+      stop();
+      if (signal.aborted) return {};
+      throw new Error('broke');
+    });
+    const one = async (store: Store, id: string) => (await runsOf(store, `?run=${id}`)).runs[0]!;
+    const failed = await s.ran({ model: 'opus', stepId: 'F-001-T01', prompt: 'Sort the list.' });
+    const again = { repoId: 'sample', agent: 'claude', model: 'opus', stepId: 'F-001-T01', prompt: 'Sort the list.' };
+    assert.deepEqual((await one(s.store, failed)).retry, again);
+    assert.ok(!(await runsOf(s.store)).runs.some((r) => r.retry), 'not in the list');
+    // The page shows the whole text a press sends: with the note the step has now.
+    s.store.stepNotes().save({ ref: 'sample:F-001-T01', text: 'By name first.' });
+    const noted = (await one(s.store, failed)).retry!;
+    assert.match(noted.prompt, /^Sort the list\.\n\nThe owner's note on this step \(.*\): By name first\.$/);
+    const sent = await s.store.pressJob({ press: randomUUID(), from: 'dashboard', again: failed });
+    const { args } = s.store.db.prepare('SELECT args FROM actions WHERE sortie_id=?').get(sent.sortieId) as {
+      args: string;
+    };
+    assert.deepEqual(JSON.parse(args), noted);
+    await s.store.codingJobs!.settled(sent.started!);
+    s.store.stepNotes().drop('sample:F-001-T01');
+    // A run that was asked for changes tries the whole job again, not the change alone.
+    const sortie = s.store.ledger.openSortie('owner', 'x', 'trusted');
+    const { runId } = s.store.codingJobs!.followUp({ jobId: failed, prompt: 'Only the names.' }, sortie);
+    await s.store.codingJobs!.settled(runId);
+    assert.deepEqual((await one(s.store, runId)).retry, again);
+    const steps = await s.ran({ prompt: 'Two parts.', steps: ['First.', 'Then.'] });
+    assert.deepEqual((await one(s.store, steps)).retry?.steps, ['First.', 'Then.']);
+    // Never a secret, nor more than one request holds: then the job cannot be tried again.
+    for (const prompt of ['Use ghp_inventedINVENTED0123456789ABCD.', 'x'.repeat(8000)])
+      assert.equal((await one(s.store, await s.ran({ prompt }))).retry, undefined);
+    assert.ok(!holds(path, 'ghp_invented'));
+    stop = () => void s.store.codingJobs!.stop(s.store.codingJobs!.list()[0]!.jobId);
+    assert.equal((await one(s.store, await s.ran())).retry?.prompt, 'p');
+    s.store.close();
+    // Also after a restart; a finished job has nothing to try again.
+    const later = open(path);
+    try {
+      assert.deepEqual((await one(later.store, failed)).retry, again);
+      assert.equal((await one(later.store, await later.ran())).retry, undefined);
+    } finally {
+      later.store.close();
+    }
+  });
+
   it('Stop names its run: the page of an ended run never stops the follow-up that runs now', async () => {
     let waiting = false;
     const s = open(newDb(), async (_w, _say, signal) => {
@@ -570,22 +616,6 @@ describe('F-216-T08: one row a run, with what it came to', () => {
     }
   });
 
-  it('a job from before this start says so, for what NERV cannot do with it now', async () => {
-    const path = newDb();
-    const first = open(path);
-    await first.ran();
-    assert.equal((await jobsOf(first.store))[0]!.past, undefined);
-    assert.equal((await runsOf(first.store)).runs[0]!.past, undefined);
-    first.store.close();
-    const again = open(path);
-    try {
-      assert.equal((await jobsOf(again.store))[0]!.past, true);
-      assert.equal((await runsOf(again.store)).runs[0]!.past, true);
-    } finally {
-      again.store.close();
-    }
-  });
-
   it('a follow-up is a run of the first job, with its PR; one that adds nothing has no changes', async () => {
     const work: string[][] = [['f1.txt'], []];
     const s = open(newDb(), async (w) => {
@@ -611,7 +641,7 @@ describe('F-216-T08: one row a run, with what it came to', () => {
       );
       // A page of one job reads that run alone; one NERV does not know gives none.
       assert.deepEqual((await runsOf(s.store, `?run=${jobId}`)).runs, [runs[1]]);
-      assert.deepEqual(await runsOf(s.store, '?run=job-ffffffff'), { runs: [] });
+      assert.deepEqual((await runsOf(s.store, '?run=job-ffffffff')).runs, []);
     } finally {
       s.store.close();
     }
@@ -705,6 +735,41 @@ describe('F-216-T08: jobs from before the history', () => {
   });
 });
 
+describe('F-216-T09: the titles of the jobs from before the history', () => {
+  it("an older job has its step's title when the repository still holds the step, and is found by it", async () => {
+    const steps = join(root, 'steps');
+    mkdirSync(join(steps, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(join(steps, 'docs/work/tasks/F-100-T02.json'), JSON.stringify({ title: `Sort by day ${SECRET}` }));
+    const path = newDb();
+    const old = new Store(path);
+    old.db.exec('DROP TABLE coding_runs; DROP TABLE coding_run_logs; DROP TABLE coding_run_actions');
+    const at = '2026-12-01T10:00:00.000Z';
+    const eva = old.db.prepare(
+      "INSERT INTO eva_jobs VALUES(?, 's', ?, 'claude:sonnet', 'completed', ?, ?, 'Good', 999999, 'gone')",
+    );
+    eva.run('coding-f-100-t02-0123abcd', 'coding:sample', at, at);
+    eva.run('coding-f-100-t03-0123abcd', 'coding:sample', at, at);
+    eva.run('coding-f-100-t02-89abcdef', 'coding:elsewhere', at, at);
+    old.close();
+    const { store } = open(path, undefined, steps);
+    try {
+      store.recoverQueues();
+      const { runs } = await runsOf(store);
+      assert.deepEqual(Object.fromEntries(runs.map((r) => [r.jobId, r.title])), {
+        'f-100-t02-0123abcd': 'Sort by day [redacted]',
+        'f-100-t03-0123abcd': undefined,
+        'f-100-t02-89abcdef': undefined,
+      });
+      assert.deepEqual(
+        (await runsOf(store, '?q=sort')).runs.map((r) => r.jobId),
+        ['f-100-t02-0123abcd'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('F-216-T08: one read gives a page of runs', () => {
   const filled = () => {
     const store = new Store(newDb());
@@ -758,6 +823,34 @@ describe('F-216-T08: one read gives a page of runs', () => {
         before = page.next;
       } while (before);
       assert.deepEqual(seen, ['e-3', 'e-2', 'e-1', 'd-1', 'c-1', 'b-1', 'a-1']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('the first page says how many runs its questions find, how many of them run, and what there is to choose', async () => {
+    const { store, history } = filled();
+    try {
+      const all = (await runsOf(store)).of!;
+      assert.equal(all.total, 4);
+      const one = history.page({ q: 'a-1' });
+      assert.deepEqual([one.runs.length, one.of!.total, one.of!.running], [1, 1, 0]);
+      // The choices are those of every run, whatever is chosen now.
+      assert.deepEqual([one.of!.projects, one.of!.agents], [all.projects, all.agents]);
+      assert.ok(all.projects.length > 1 && all.agents.length > 1);
+      history.begin({
+        jobId: 'e-1',
+        worktreeJob: 'e-1',
+        repoId: 'sample',
+        agent: 'claude',
+        model: null,
+        stepId: null,
+        started: '2026-12-22T10:00:00.000Z',
+        state: 'running',
+      });
+      const page = await runsOf(store, '?limit=2');
+      assert.deepEqual([page.runs.length, page.of!.total, page.of!.running], [2, 5, 1]);
+      assert.equal((await runsOf(store, `?before=${encodeURIComponent(page.next!)}`)).of, undefined);
     } finally {
       store.close();
     }

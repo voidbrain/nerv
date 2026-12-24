@@ -12,6 +12,8 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from './terminal-layout.ts';
+import type { SavedWindow } from './terminal-view.ts';
 import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
@@ -251,6 +253,11 @@ process.on('message', (value: unknown) => {
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
+      case 'queue.saveSetting':
+        return store.saveQueueSetting(
+          params.setting as import('./queue-setting.ts').QueueSetting,
+          params.by as 'page' | 'phone',
+        );
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return store.queueLandGreen(params.repo as string).catch((e: unknown) => {
@@ -687,6 +694,8 @@ process.on('message', (value: unknown) => {
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
         return store.ledger.preview(params.sortieId as string, params.tool as string);
+      case 'coding.press':
+        return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
         return store.pausePrinter(params as unknown as PauseAsk);
       case 'printer.resume':
@@ -695,6 +704,16 @@ process.on('message', (value: unknown) => {
         return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
       case 'terminal.closed':
         recordTerminalClosed(store.ledger, params as unknown as TerminalEnd);
+        return {};
+      case 'terminal.layout':
+        return readTerminalLayout(store.db, params.device as string);
+      case 'terminal.saveLayout':
+        saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
+        return {};
+      case 'terminal.usedCommands':
+        return usedCommands(store.db);
+      case 'terminal.useCommand':
+        useCommand(store.db, params.line as string);
         return {};
       case 'actions.act':
         store.ledger.setExternal(external());

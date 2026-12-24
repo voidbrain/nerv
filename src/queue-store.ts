@@ -181,6 +181,9 @@ export interface QueueControlRow {
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
 export const REPORT_MAX = 8000;
 
+/** B-602: why a queue limited to N jobs that started them all freezes nothing more. */
+export const JOBS_USED_UP = "the queue's jobs are used up: nothing frozen until the owner saves it again.";
+
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
 
@@ -211,7 +214,8 @@ export class QueueStore {
   private readonly db: DatabaseSync;
   /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
   readonly grants: QueueGrants;
-  constructor(db: DatabaseSync) {
+  /** `base`: this base's id, read when a grant is checked (F-268-T03: a queue saved on another base starts nothing here). */
+  constructor(db: DatabaseSync, base: () => string | null = () => null) {
     this.db = db;
     db.exec(
       'CREATE TABLE IF NOT EXISTS queue_batches(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, ' +
@@ -258,7 +262,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
         "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
-    this.grants = new QueueGrants(db);
+    this.grants = new QueueGrants(db, base);
   }
 
   /** F-164-T93: every controlled queue, by number. */
@@ -282,16 +286,12 @@ export class QueueStore {
     checkQueue(queue);
     if (control === null) return void this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
     if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
-    transaction(this.db, () => {
-      // F-185-T34: a Pause or Stop ends the queue's grant at once; Resume asks for a new one.
-      this.grants.endStanding(queue, control === 'stopped' ? 'the queue was stopped' : 'the queue was paused', now);
-      this.db
-        .prepare(
-          'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
-            "control = excluded.control, since = excluded.since WHERE control = 'paused'",
-        )
-        .run(queue, control, now.toISOString());
-    });
+    this.db
+      .prepare(
+        'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
+          "control = excluded.control, since = excluded.since WHERE control = 'paused'",
+      )
+      .run(queue, control, now.toISOString());
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -301,8 +301,6 @@ export class QueueStore {
         this.db
           .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
           .run(queue, now.toISOString());
-        // F-185-T34: Pause all ends every queue's grant.
-        this.grants.endStanding(queue, 'the queue was paused', now);
       }
     });
   }
@@ -783,13 +781,17 @@ export class QueueStore {
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     verify = false,
+    /** B-602: the jobs the queue may still start (jobsLeft); a batch holds no more steps. Null: no limit. */
+    limit: number | null = null,
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
     const last = this.current(queue);
     this.refuseUnclosed(queue, last);
+    if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
+    const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
     if (verify) {
-      const steps = this.verifyPlan(nodes, shipped, openPrs);
+      const steps = this.verifyPlan(nodes, shipped, openPrs).slice(0, size);
       if (!steps.length)
         return {
           frozen: false,
@@ -805,7 +807,17 @@ export class QueueStore {
       const batch = this.freeze(queue, steps, now, { briefs });
       return { frozen: true, batch, note: `batch ${batch.batch} frozen: ${steps.length} steps to verify and close.` };
     }
-    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
+    const { steps, carry, notes, reasons } = this.plan(
+      queue,
+      last,
+      nodes,
+      now,
+      unreleased,
+      named,
+      openPrs,
+      undoable,
+      size,
+    );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
       this.stuck(queue, reasons(), now);
@@ -978,6 +990,7 @@ export class QueueStore {
     named: readonly string[],
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
+    size = BATCH_SIZE,
   ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
@@ -1012,7 +1025,7 @@ export class QueueStore {
     const kept: string[] = [];
     let namedHours = 0;
     for (const id of first.steps) {
-      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > budget + 1e-9)) continue;
+      if (kept.length && (kept.length >= size || namedHours + hoursOf(id) > budget + 1e-9)) continue;
       kept.push(id);
       namedHours += hoursOf(id);
     }
@@ -1057,6 +1070,9 @@ export class QueueStore {
       } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    // B-602: the queue's limit leaves room for fewer steps than it would carry: the rest wait for another freeze.
+    for (const s of carry.splice(Math.max(0, size - first.steps.length)))
+      notes.push(`${s} not carried: the queue's limit leaves no room for it`);
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
@@ -1067,7 +1083,7 @@ export class QueueStore {
         ? []
         : freezeBatch(open, {
             taken,
-            size: BATCH_SIZE - lead.length,
+            size: size - lead.length,
             hours: budget - carried,
             ratio,
             unreleased: new Set(unreleased.keys()),

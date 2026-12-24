@@ -4,13 +4,17 @@
   "parent": "B-586",
   "title": "A child process that ends early costs one piece of work, never NERV",
   "goal": "Each child process NERV writes to has an error handler on its input",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A test first, failing without the change, for each: Git ending before it read a job's object names, index-pack ending while pack-objects still writes (which must not wait for it), an MCP server and a script plan that close their input."
+    "A test first, failing without the change, for each: Git ending before it read a job's object names, index-pack ending while pack-objects still writes (which must not wait for it), an MCP server and a script plan that close their input.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2521 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "src/mcp.ts",
+    "src/eva-runner.ts",
+    "test/b586-child-input.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -23,6 +27,13 @@
       "pr": 2521,
       "train": 2535,
       "commit": "bf4f499fb31ee90508046382244c964dae01c027"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2585,
+      "train": 2612,
+      "commit": "703b657345f05d7002d61359d914049332244b2c"
     }
   ],
   "validation": [
@@ -43,6 +54,10 @@
     {
       "pr": 2521,
       "note": "implemented"
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [

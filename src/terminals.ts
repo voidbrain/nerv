@@ -8,9 +8,12 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
+import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
+import { readWindows } from './terminal-layout.ts';
+import { PasteMode } from './terminal-paste.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type { SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
 export const MAX_TERMINALS = 8;
 export const TICKET_MS = 30_000;
@@ -21,6 +24,25 @@ const MAX_VIEWERS = 8;
 /** A page that reads slower than the shell writes: the shell waits above this. */
 const MAX_BEHIND = 1024 * 1024;
 const CHECK_SESSION_MS = 10_000;
+/** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
+const QUIET_MS = 150;
+const TYPE_BY_MS = 10_000;
+/**
+ * What the page's emulator (xterm 6.0.0) answers by itself, each in a frame of its own and in no other form: focus, its
+ * kind, that it is well, the cursor's place, a mode, a colour, a setting. Anything else is the owner's.
+ */
+const EMULATOR_ANSWER = new RegExp(
+  `^\\x1b(?:${[
+    '\\[[IO]',
+    '\\[\\?1;2c',
+    '\\[>0;276;0c',
+    '\\[0n',
+    '\\[\\??\\d{1,5};\\d{1,5}R',
+    '\\[\\??\\d{1,5};[0-4]\\$y',
+    '\\](?:4;\\d{1,3}|1[0-2]);rgb:[0-9a-f]{4}/[0-9a-f]{4}/[0-9a-f]{4}\\x1b\\\\',
+    'P(?:0\\$r|1\\$r(?:[01]"q|61;1"p|\\d{1,5};\\d{1,5}r|0m|[1-6] q))\\x1b\\\\',
+  ].join('|')})$`,
+);
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -29,6 +51,8 @@ export interface TerminalFolder {
   path: string;
   /** F-174-T29: the guard refuses writes here. */
   readOnly?: true;
+  /** The primary checkout of the repository whose worktree this is. */
+  repo?: string;
 }
 export type HostRequest =
   | {
@@ -72,6 +96,10 @@ interface Entry extends TerminalView {
   bytesOut: number;
   viewers: Set<WebSocket>;
   mains: ReadonlyMap<string, string>;
+  /** The agent's command, until it is typed; `enter` when the owner ran it before. */
+  toType?: { line: string; enter: boolean; shell: PasteMode; quiet?: NodeJS.Timeout; end?: NodeJS.Timeout };
+  /** The command typed that waits for the owner's Enter. */
+  waits?: string;
 }
 
 export class TerminalRefused extends Error {
@@ -131,7 +159,7 @@ export function terminalFolders(options: {
     for (const name of readdirSync(trees).sort()) {
       const path = join(trees, name);
       if (!WORKTREE.test(name) || !allowed(path) || !isWorktreeOf(path, primary)) continue;
-      out.push({ id: `${repo.id}/${name}`, label: `${repo.id} · ${name}`, path });
+      out.push({ id: `${repo.id}/${name}`, label: `${repo.id} · ${name}`, path, repo: primary });
     }
   }
   const installs = [...new Set(options.installs.flatMap((p) => real(p) ?? []))];
@@ -175,14 +203,27 @@ export class Terminals {
   private readonly deps: {
     folders: () => TerminalFolder[];
     record: { open(x: TerminalOpening): Promise<string>; close(x: TerminalEnd): Promise<void> };
+    /** F-174-T03: where each device last had its windows; none is kept without it. */
+    layouts?: {
+      read(device: string): Promise<SavedWindow[]>;
+      save(device: string, windows: SavedWindow[]): Promise<void>;
+    };
     startHost: StartHost;
     /** Wraps the shell's command so that nothing in it writes to a protected folder; without one every terminal is refused. */
     guard?: (command: string[]) => string[];
+    /** F-174-T12: the tighter guard of Codex's window; without it Codex does not open. */
+    codex?: Guard['codex'];
+    /** The launch buttons' commands the owner has run once; without it every one waits for Enter. */
+    commands?: { used(): Promise<string[]>; use(line: string): Promise<void> };
+    /** Whether an agent's program is on this base. */
+    hasProgram?: (name: string) => boolean;
     /** F-174-T29: where `main` of the primary checkouts points, and which of them moved during a terminal. */
     mains?: Pick<Guard, 'mains' | 'moved'>;
     /** Whether node-pty is there; it is an optional package. */
     installed?: () => boolean;
     clock?: () => number;
+    /** How long an agent's command waits for the shell's prompt. */
+    typeByMs?: number;
     env?: NodeJS.ProcessEnv;
   };
 
@@ -199,6 +240,10 @@ export class Terminals {
     return this.deps.installed?.() === false ? 'no-package' : null;
   }
 
+  private has(agent: TerminalAgent): boolean {
+    return (this.deps.hasProgram ?? hasProgram)(agent.program);
+  }
+
   /** Waits for the terminals that just ended, so what they moved is in it. */
   async list(): Promise<TerminalList> {
     await Promise.all(this.closing);
@@ -206,29 +251,59 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started }) => ({ id, folder, label, started })),
-      folders: this.deps.folders().map(({ id, label, readOnly }) => ({ id, label, ...(readOnly && { readOnly }) })),
+        .map(({ id, folder, label, started, agent }) => ({ id, folder, label, started, ...(agent && { agent }) })),
+      folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
+        id,
+        label,
+        ...(readOnly && { readOnly }),
+        ...(repo && { worktree: true }),
+      })),
+      agents: TERMINAL_AGENTS.map((a) => ({
+        id: a.id,
+        name: a.name,
+        install: this.has(a) ? null : a.install,
+        ...(a.id === 'codex' && { worktreeOnly: true }),
+      })),
       mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
     };
   }
 
-  /** Opens a terminal for the signed-in owner; resolves once its shell runs. */
-  async open(input: Record<string, unknown>, device: string): Promise<{ id: string }> {
-    const { folder, cols = 80, rows = 24 } = input;
-    if (Object.keys(input).some((k) => !['folder', 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
+  /** F-174-T03: `device` is a paired device's id, or `dashboard`. */
+  async layout(device: string): Promise<{ windows: SavedWindow[] }> {
+    return { windows: (await this.deps.layouts?.read(device)) ?? [] };
+  }
+  async saveLayout(device: string, input: Record<string, unknown>): Promise<void> {
+    const windows = Object.keys(input).join() === 'windows' ? readWindows(input.windows) : undefined;
+    if (!windows) throw new TerminalRefused(400, 'Send each window once, with its folder and its place.');
+    await this.deps.layouts?.save(device, windows);
+  }
+
+  /** Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell runs. */
+  async open(input: Record<string, unknown>, device: string): Promise<{ id: string; waits: boolean }> {
+    const { folder, agent: agentId, cols = 80, rows = 24 } = input;
+    if (Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
     const { guard } = this.deps;
     if (!guard || this.off()) throw new TerminalRefused(503, `Terminals are off on this base (${this.off()}).`);
     const place = this.deps.folders().find((f) => f.id === folder);
     if (!place) throw new TerminalRefused(400, 'No terminal opens in that folder.');
+    const agent = TERMINAL_AGENTS.find((a) => a.id === agentId);
+    if ('agent' in input && !agent) throw new TerminalRefused(400, 'No such agent.');
+    if (agent && !this.has(agent)) throw new TerminalRefused(409, `${agent.name} is not installed: ${agent.install}`);
+    const { repo } = place;
+    const { codex } = this.deps;
+    if (agent?.id === 'codex' && !codex) throw new TerminalRefused(503, 'Codex opens only inside its own guard.');
+    if (agent?.id === 'codex' && !repo)
+      throw new TerminalRefused(400, 'Codex opens only in a worktree of a listed repository.');
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
     const env = terminalEnv(this.deps.env ?? process.env);
     let command: string[];
     try {
-      command = guard([loginShell(env), '-l']);
+      const shell = [loginShell(env), '-l'];
+      command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : guard(shell);
     } catch {
       throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
     }
@@ -240,6 +315,7 @@ export class Terminals {
       id,
       folder: place.id,
       label: place.label,
+      ...(agent && { agent: agent.id }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -257,7 +333,12 @@ export class Terminals {
     this.entries.set(id, entry);
     try {
       if (this.deps.mains) entry.mains = await this.deps.mains.mains();
-      entry.sortieId = await this.deps.record.open({ folder: place.path, label: place.label, device });
+      if (agent) {
+        const used = (await this.deps.commands?.used()) ?? [];
+        entry.toType = { line: agent.line, enter: used.includes(agent.line), shell: new PasteMode() };
+      }
+      const label = agent ? `${agent.name} · ${place.label}` : place.label;
+      entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
     } catch (e) {
       this.entries.delete(id);
       throw new TerminalRefused(403, e instanceof Error ? e.message : 'The terminal was refused.');
@@ -266,6 +347,8 @@ export class Terminals {
       this.ended(entry, null);
       throw new TerminalRefused(503, 'NERV is stopping.');
     }
+    // Told to the page: the command stands there until the owner presses Enter.
+    const waits = entry.toType?.enter === false;
     this.host ??= this.deps.startHost((e) => this.heard(e));
     this.host.send({
       type: 'open',
@@ -277,7 +360,7 @@ export class Terminals {
       rows: rows as number,
     });
     await running;
-    return { id };
+    return { id, waits };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
@@ -338,6 +421,7 @@ export class Terminals {
       if (binary) {
         const bytes = Buffer.isBuffer(data) ? data : Buffer.concat([data].flat() as Buffer[]);
         entry.bytesIn += bytes.length;
+        this.pressed(entry, bytes);
         this.host?.send({ type: 'input', id, data: bytes });
         return;
       }
@@ -353,6 +437,59 @@ export class Terminals {
     if (entry.joined) live();
     entry.joined = true;
     entry.viewers.add(client);
+  }
+
+  /**
+   * Types the agent's command at the shell's prompt: when it asks for paste marks and is quiet. An ordinary question of
+   * a start-up file asks for none, so it does not get the command as its answer. Known limit: one that does ask for them
+   * (zsh's `vared`, or after a program that left mode 2004 on) still gets it, and Enter on it then counts as a run.
+   */
+  private typeSoon(entry: Entry, output: Buffer): void {
+    const { toType } = entry;
+    if (!toType) return;
+    toType.shell.see(output);
+    clearTimeout(toType.quiet);
+    if (toType.shell.asked) toType.quiet = setTimeout(() => this.typeNow(entry), QUIET_MS);
+  }
+
+  private typeNow(entry: Entry): void {
+    const toType = this.untype(entry);
+    if (!toType) return;
+    if (!toType.enter) entry.waits = toType.line;
+    this.host?.send({ type: 'input', id: entry.id, data: Buffer.from(toType.line + (toType.enter ? '\r' : '')) });
+  }
+
+  /** The command is typed from here on, or never. */
+  private untype(entry: Entry): Entry['toType'] {
+    const { toType } = entry;
+    entry.toType = undefined;
+    clearTimeout(toType?.quiet);
+    clearTimeout(toType?.end);
+    return toType;
+  }
+
+  /** Tells the page that no command comes; with the command when the shell showed no prompt, for the owner to type. */
+  private notTyped(entry: Entry, line?: string): void {
+    for (const client of entry.viewers) client.send(JSON.stringify({ typed: false, line }));
+  }
+
+  /**
+   * The owner's Enter on an unchanged command: from now on its button runs it. What they type before the command stands
+   * there cancels it, so the two never join in one line, and the page hears it.
+   */
+  private pressed(entry: Entry, bytes: Buffer): void {
+    if (!(entry.toType || entry.waits) || EMULATOR_ANSWER.test(bytes.toString('latin1'))) return;
+    if (entry.toType) {
+      this.untype(entry);
+      this.notTyped(entry);
+      return;
+    }
+    const line = entry.waits!;
+    entry.waits = undefined;
+    if (bytes.toString() !== '\r') return;
+    void this.deps.commands
+      ?.use(line)
+      .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
   }
 
   close(id: string): void {
@@ -379,6 +516,12 @@ export class Terminals {
     if (!entry) return;
     if (event.type === 'opened') {
       entry.open = true;
+      if (entry.toType)
+        entry.toType.end = setTimeout(() => {
+          // A prompt that never keeps still, with a clock say, gets the command now.
+          if (entry.toType?.shell.asked) this.typeNow(entry);
+          else this.notTyped(entry, this.untype(entry)?.line);
+        }, this.deps.typeByMs ?? TYPE_BY_MS);
       entry.opened.done();
     } else if (event.type === 'failed') this.ended(entry, null, event.error);
     else if (event.type === 'exit') this.ended(entry, event.code);
@@ -386,6 +529,7 @@ export class Terminals {
   }
 
   private show(entry: Entry, data: Buffer): void {
+    this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     entry.kept.push(data);
     entry.keptBytes += data.length;
@@ -418,6 +562,7 @@ export class Terminals {
   private ended(entry: Entry, exitCode: number | null, error?: string): void {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
+    this.untype(entry);
     entry.opened.fail(new TerminalRefused(503, error ?? 'The terminal ended.'));
     for (const client of entry.viewers) {
       client.send(JSON.stringify({ exit: exitCode }));

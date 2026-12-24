@@ -81,6 +81,7 @@ import {
   RpcFault,
   SLOW,
 } from './rpc.ts';
+import { killChild } from './kill-child.ts';
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -208,7 +209,8 @@ export class ProcessClient {
       this.pending.clear();
     };
     this.child.once('exit', fail);
-    this.child.once('error', fail);
+    // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
+    this.child.on('error', fail);
     this.child.once('disconnect', fail);
   }
   async call(
@@ -381,7 +383,7 @@ export class ProcessClient {
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
       const timer = setTimeout(() => {
-        this.child.kill('SIGKILL');
+        killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
       }, 2000);
       this.child.once('exit', () => {
@@ -389,7 +391,7 @@ export class ProcessClient {
         clearTimeout(last);
         resolve();
       });
-      this.child.kill('SIGTERM');
+      killChild(this.child, 'SIGTERM');
     });
   }
 }

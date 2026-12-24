@@ -43,10 +43,21 @@ export class LedgerApprovals {
     return (
       this.host.db
         .prepare(
-          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires,rowid LIMIT ? OFFSET ?',
+          `SELECT a.id,a.card,a.expires,a.decision,x.created FROM approvals a JOIN actions x ON x.id=a.action_id
+           WHERE a.decision IS NULL AND a.expires>? ORDER BY a.expires,a.rowid LIMIT ? OFFSET ?`,
         )
-        .all(iso(now), limit, offset) as { id: string; card: string; expires: string; decision: null }[]
-    ).map((r) => ({ ...r, card: JSON.parse(r.card) as Card }));
+        .all(iso(now), limit, offset) as {
+        id: string;
+        card: string;
+        expires: string;
+        decision: null;
+        created: string;
+      }[]
+    ).map((r) => {
+      const card = JSON.parse(r.card) as Card;
+      const tool = card.tool === 'kaji.run' ? String(card.args.tool) : card.tool;
+      return { ...r, card, undo: this.host.tools.get(tool)?.inverse ?? null };
+    });
   }
   /** F-042: open clarification questions currently waiting for the owner's answer. */
   waitingQuestions(now = new Date(), limit = 10): { sortieId: string; title: string; text: string; expires: string }[] {
@@ -86,8 +97,8 @@ export class LedgerApprovals {
   /**
    * F-249-T03 (owner 2026-12-23): cards held in quiet hours have the time they were given from `until`, when they are
    * sent; one that still has an hour then is not moved. The time is read from the request, so asking again adds none.
-   * Three keep their own end: one a job's lease fixed, one that moves a machine, here or on another base (its moment
-   * passes), and the night card (it is for the night only).
+   * Two keep their own end: one a job's lease fixed, and one that moves a machine, here or on another base (its moment
+   * passes).
    */
   hold(ids: string[], until: Date, now = new Date()): void {
     this.host.tx(() => {
@@ -108,7 +119,6 @@ export class LedgerApprovals {
         const keeps =
           card.fixedEnd ||
           there === 'physical' ||
-          tool === 'queue.allow_night' ||
           Date.parse(row.expires) >= until.getTime() + Math.min(time, 3_600_000);
         const expires = keeps ? row.expires : iso(until, time);
         this.host.db

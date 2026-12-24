@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
 import { shippedSteps } from './queues.ts';
+import { killChild } from './kill-child.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -582,19 +583,30 @@ function closedJobRun(worktreePath: string): string {
  * Copies one Git folder's index into another by renaming (`replaceAdminFile`). It keeps the file's time: git compares it
  * with a tracked file's to see an edit of the same size made in the second the index was written.
  */
-function copyIndex(from: string, to: string): void {
-  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES);
+function copyIndex(from: string, to: string, singleLink = false): void {
+  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES, singleLink);
   replaceAdminFile(to, 'index', data);
   utimesSync(join(to, 'index'), atime, mtime);
 }
 
 /**
- * The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory, and
- * copies of one object, so it does not fill the disk.
+ * The most NERV reads of a job's HEAD (a commit ID), packed-refs (some 15,000 refs in a single-job folder that starts
+ * with none) and index (some 500,000 files), so none fills its memory, and copies of one object or of all a run's
+ * objects together, so they do not fill the disk.
  */
 const MAX_HEAD_BYTES = 1024;
+const MAX_PACKED_REFS_BYTES = 1024 * 1024;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 const MAX_OBJECT_BYTES = 1024 * 1024 * 1024;
+const MAX_TOTAL_OBJECT_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** What a file takes of the disk at least: many tiny ones count too. */
+const onDisk = (size: number) => Math.max(1, Math.ceil(size / 4096)) * 4096;
+
+const hardLinkError = (path: string) =>
+  new Error(`${path} has more than one link; NERV takes no hard link from the job's Git folder.`);
+const tooManyObjectBytes = () =>
+  new Error(`The job's objects are larger than ${MAX_TOTAL_OBJECT_BYTES} bytes together.`);
 
 /** macOS: an open fails when any part of the path is a link (sys/fcntl.h; Node names no constant for it). */
 const O_NOFOLLOW_ANY = 0x20000000;
@@ -631,12 +643,15 @@ function openNoLinks(path: string): number {
  * Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. It stops
  * at the size checked on the open file, so a file that keeps growing cannot hold NERV.
  */
-function copyJobFile(from: string, to: string): void {
+function copyJobFile(from: string, to: string, copied = 0): number {
   const source = openNoLinks(from);
   try {
     const stat = fstatSync(source);
     if (!stat.isFile()) throw new Error(`${from} is not a regular file.`);
+    if (stat.nlink > 1) throw hardLinkError(from);
     if (stat.size > MAX_OBJECT_BYTES) throw new Error(`${from} is larger than ${MAX_OBJECT_BYTES} bytes.`);
+    const total = copied + onDisk(stat.size);
+    if (total > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
     const target = openSync(to, 'wx', 0o444);
     try {
       const piece = Buffer.alloc(1024 * 1024);
@@ -646,6 +661,7 @@ function copyJobFile(from: string, to: string): void {
     } finally {
       closeSync(target);
     }
+    return total;
   } finally {
     closeSync(source);
   }
@@ -655,12 +671,13 @@ function copyJobFile(from: string, to: string): void {
  * A file the job could have replaced, read without following a link or waiting on a FIFO, and never past `max` bytes:
  * checked on the open file before the read, which stops at the size checked even if the file grows meanwhile.
  */
-function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mtime: Date } {
+function readJobFile(path: string, max: number, singleLink = false): { data: Buffer; atime: Date; mtime: Date } {
   const fd = openNoLinks(path);
   try {
     const stat = fstatSync(fd);
     const { size, atime, mtime } = stat;
     if (!stat.isFile()) throw new Error(`${path} is not a regular file.`);
+    if (singleLink && stat.nlink > 1) throw hardLinkError(path);
     if (size > max) throw new Error(`${path} is larger than ${max} bytes.`);
     const data = Buffer.alloc(size);
     let read = 0;
@@ -669,6 +686,38 @@ function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mt
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; no longer
+ * than a file name can be.
+ */
+const isBranchRef = (ref: string) =>
+  Buffer.byteLength(ref) <= 255 &&
+  /^refs\/heads\/[^\u0000-\u0020\u007f~^:?*[\\]+$/.test(ref) &&
+  !/\.\.|@\{|\.$/.test(ref) &&
+  !ref.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'));
+
+/** A name the job wrote, for a message: printable and short. */
+const shownRef = (ref: string) => {
+  const text = [...ref.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '?')];
+  return text.length > 100 ? `${text.slice(0, 100).join('')}…` : text.join('');
+};
+
+/** B-493-T11: the commit ID `packed-refs` records for `ref`, or `''` when the file or the ref is not there. */
+function packedRef(gitDir: string, ref: string): string {
+  const file = join(gitDir, 'packed-refs');
+  if (!lstatSync(file, { throwIfNoEntry: false })) return '';
+  let found = '';
+  for (const line of readJobFile(file, MAX_PACKED_REFS_BYTES, true).data.toString('utf8').split('\n')) {
+    if (!line || line.startsWith('#') || line.startsWith('^')) continue;
+    const space = line.indexOf(' ');
+    if (space > 0 && line.slice(space + 1) === ref) {
+      if (found) return 'invalid';
+      found = line.slice(0, space);
+    }
+  }
+  return found;
 }
 
 /**
@@ -758,13 +807,20 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   await own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
   await own('update-ref', '--no-deref', 'HEAD', start);
   await own('read-tree', start);
+  const packDir = join(gitDir, 'objects', 'pack');
+  const startPacks = new Map(
+    (existsSync(packDir) ? readdirSync(packDir) : []).map((name) => {
+      const { ino, size } = lstatSync(join(packDir, name));
+      return [name, { ino, size }];
+    }),
+  );
   pointGitFile(worktree, gitDir);
   let given = false;
   const giveBack = () => {
     if (given) return;
     given = true;
     const id = (p: string) =>
-      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES).data.toString('utf8').trim() : '';
+      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES, true).data.toString('utf8').trim() : '';
     let failed: unknown;
     try {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
@@ -781,24 +837,61 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       };
       plain(gitDir);
       let head = id(join(gitDir, 'HEAD'));
-      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
-      if (ref && !ref.split('/').includes('..')) head = id(join(gitDir, ref));
+      const named = head.startsWith('ref: ') ? head.slice('ref: '.length) : undefined;
+      const ref = named && isBranchRef(named) ? named : undefined;
+      if (ref) {
+        const loose = join(gitDir, ref);
+        head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
+      }
+      if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+        throw new Error(
+          ref && !head
+            ? `The job's HEAD names ${shownRef(ref)}, which is in neither refs/heads nor packed-refs; its commits were not taken.`
+            : named !== undefined && !ref
+              ? `The job's HEAD names ${shownRef(named)}, which is not a branch name NERV can read; its commits were not taken.`
+              : `The job's ${ref ? shownRef(ref) : 'HEAD'} does not hold a commit ID; its commits were not taken.`,
+        );
       const objects = join(gitDir, 'objects');
+      const packs = lstatSync(packDir, { throwIfNoEntry: false });
+      if (packs && !packs.isDirectory())
+        throw new Error(`${packDir} is not a folder; NERV takes nothing from the job's Git folder.`);
+      // Not mtime: git updates an existing pack's time whenever a job writes an object the pack already holds.
+      const newPack = (packs ? readdirSync(packDir) : []).find((name) => {
+        // Git's own names only: what an interrupted repack left (tmp_pack_*) or an index of packs holds no commit.
+        if (!/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) return false;
+        const was = startPacks.get(name);
+        const now = lstatSync(join(packDir, name));
+        return !was || !now.isFile() || now.ino !== was.ino || now.size !== was.size;
+      });
+      // B-493-T12: a job with no commit loses nothing, and a loose commit is taken; `takeJobCommits` then checks that every
+      // object it needs came with it, so one that needs the pack is refused there.
+      if (newPack && head !== start && !existsSync(join(objects, head.slice(0, 2), head.slice(2))))
+        throw new Error(
+          `The job's commits were not taken because they are in a pack (${join(packDir, newPack)}); the files stay in the worktree.`,
+        );
+      const toCopy: { dir: string; from: string; to: string }[] = [];
+      let plannedBytes = 0;
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
-        mkdirSync(join(run, 'objects', dir), { recursive: true });
         for (const name of readdirSync(join(objects, dir))) {
+          if (!/^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name)) continue;
+          const from = join(objects, dir, name);
           const to = join(run, 'objects', dir, name);
-          if (
-            /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
-            lstatSync(join(objects, dir, name)).isFile() &&
-            !existsSync(to)
-          )
-            copyJobFile(join(objects, dir, name), to);
+          const stat = lstatSync(from);
+          if (!stat.isFile() || existsSync(to)) continue;
+          if (stat.nlink > 1) throw hardLinkError(from);
+          plannedBytes += onDisk(stat.size);
+          if (plannedBytes > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
+          toCopy.push({ dir, from, to });
         }
       }
-      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
-      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run);
+      let copiedBytes = 0;
+      for (const { dir, from, to } of toCopy) {
+        mkdirSync(join(run, 'objects', dir), { recursive: true });
+        copiedBytes = copyJobFile(from, to, copiedBytes);
+      }
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run, true);
+      if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
     } catch (e) {
       failed = e;
     }
@@ -930,12 +1023,30 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: ADOPT_TIMEOUT_MS,
     });
-    const index = spawn('git', ['index-pack', '--stdin'], {
-      cwd: repoPath,
-      env: repoEnv,
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: ADOPT_TIMEOUT_MS,
-    });
+    const failed = `NERV could not take the job's objects from ${own}.`;
+    // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
+    pack.on('error', () => undefined);
+    const startIndex = () =>
+      spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'pipe'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+    let index: ReturnType<typeof startIndex>;
+    try {
+      index = startIndex();
+    } catch (e) {
+      // B-586-T03: some failures are thrown at once; pack-objects would wait for its names for ever.
+      killChild(pack);
+      throw new Error(failed, { cause: e });
+    }
+    index.on('error', () => undefined);
+    if (pack.pid === undefined || index.pid === undefined) {
+      killChild(pack);
+      killChild(index);
+      throw new Error(failed);
+    }
     // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Once index-pack
     // ended, pack-objects would wait to write for ever, so its output is closed too.
     index.stdin.on('error', () => undefined).on('close', () => pack.stdout.destroy());
@@ -943,7 +1054,7 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     pack.stdin.on('error', () => undefined).end(ids.join('\n') + '\n');
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
-    if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+    if (packed !== 0 || indexed !== 0) throw new Error(failed);
   }
   for (const file of packs) {
     // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
@@ -957,10 +1068,13 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
         stdio: ['pipe', 'ignore', 'ignore'],
         timeout: ADOPT_TIMEOUT_MS,
       });
+      const failed = `NERV could not take the job's objects from the pack ${file}.`;
+      index.on('error', () => undefined);
+      if (index.pid === undefined) throw new Error(failed);
       createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
       index.stdin.on('error', () => undefined);
       const code = await new Promise<number | null>((r) => index.on('close', r));
-      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+      if (code !== 0) throw new Error(failed);
     } finally {
       closeSync(fd);
     }
@@ -972,8 +1086,17 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     throw new Error(
       `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
     );
-  const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
-  await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  let head: string;
+  try {
+    head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
+    await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  } catch (e) {
+    const { stderr, message } = e as Error & { stderr?: string };
+    throw new Error(
+      `The job's commits were not taken: Git cannot read all they need (${(stderr || message).trim().split('\n')[0]}). An object can be missing when the job left it only in a pack.`,
+      { cause: e },
+    );
+  }
   const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
