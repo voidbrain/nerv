@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "F-087-T21",
+  "parent": "F-087",
+  "title": "A print starts from the AMS spool that holds the material",
+  "goal": "The start takes the filament from the AMS or the external spool, whichever holds what the plate needs",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"add the three missing print points\", after a print of their own file was started by hand on the A1. src/printer-lan.ts knows only the external spool: use_ams is false and ams_mapping is empty, so a plate for PLA was refused while PLA sat in the first AMS spool and the external spool was set to TPU",
+    "Before the card the printer's own report is read: the external spool and every AMS spool, with material and colour. One spool matches: it is taken. Several match: the colour asked for decides, else the owner is asked once. None matches: nothing is sent, and the reply says what each spool holds",
+    "The card names the spool (\"AMS spool 1, green PLA\"). The start checks the same spool again just before sending; if it changed, nothing is sent. The approval is bound to that spool",
+    "Shown that day with a copy of the program: use_ams true and ams_mapping [0] printed from AMS spool 1; the report gave tray 0 of unit 0 as spool 1. An external spool that is only set on the screen, with filament of another kind perhaps still in the print head, is said on the card when the report cannot tell",
+    "A plate for one filament only, as today. Failing tests first with a stand-in printer: external, AMS, both, none, a spool changed between card and start. Then one real print, checked by the owner"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/printer-lan.ts",
+    "src/print-job.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2643,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
