@@ -251,9 +251,9 @@ const SAME_RESET_MS = 10 * 60_000;
 const otherAccount = (newest: AllowanceSnapshot, older: AllowanceSnapshot): boolean =>
   older.buckets.some((b) => {
     const same = newest.buckets.find((x) => x.bucket === b.bucket);
-    // An unused window has no reset of its own yet.
-    if (!b.usedPercent || !same?.usedPercent) return false;
-    if (!b.resetsAt || !same.resetsAt || Date.parse(b.resetsAt) <= Date.parse(newest.observedAt)) return false;
+    // A window unused at that time had no reset of its own yet.
+    if (!b.usedPercent) return false;
+    if (!b.resetsAt || !same?.resetsAt || Date.parse(b.resetsAt) <= Date.parse(newest.observedAt)) return false;
     return Math.abs(Date.parse(b.resetsAt) - Date.parse(same.resetsAt)) > SAME_RESET_MS;
   });
 

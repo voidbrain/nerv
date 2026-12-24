@@ -30,6 +30,7 @@ const ASKS = {
   'a notification with a title': '\x1b]777;notify;Claude Code;Waiting\x1b\\',
   "kitty's notification": '\x1b]99;i=1;Done\x1b\\',
   'a title that says it waits': '\x1b]2;Waiting for your input\x07',
+  'a title that needs an answer': '\x1b]2;Needs your approval \u2014 nerv\x07',
   'a title that wants an action': '\x1b]0;\u270b Action Required (nerv)\x07',
 };
 for (const [what, sign] of Object.entries(ASKS))
@@ -53,6 +54,14 @@ test('what only looks like a sign is none', () => {
     'a title about what an app needs': '\x1b]2;Explain why the app needs your location\x07',
     'the end of an endless title': `\x1b]2;${'y'.repeat(20_000)}\x07`,
   };
+  for (const title of [
+    'Action Required label is cut',
+    'Action required: rename the label',
+    'Waiting for input tests',
+    'Waiting for your approval page is slow',
+    'Need your help text reworded',
+  ])
+    Object.assign(none, { [title]: `\x1b]2;${title}\x07` });
   for (const [what, output] of Object.entries(none))
     for (const size of [output.length, 1000, 1]) {
       const s = new AgentStatus(0);
