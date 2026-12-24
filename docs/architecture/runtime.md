@@ -33,7 +33,7 @@ During serve, A owns SQLite/ticker/inbox in an isolated child, B provides model 
 - `src/eva-runner.ts`: sandbox `sandbox-exec`, `bwrap`; environment read `HOME`, `PATH`
 - `src/coding-job-runner.ts`: sandbox none named; environment read none by name
 - `src/step-runner.ts`: sandbox none named; environment read none by name
-- `src/claude-sdk-runner.ts`: sandbox `jobSandbox`; environment read `HOME`; takes the whole process environment; sets for the job `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; token passed to the job `ANTHROPIC_API_KEY`
+- `src/claude-sdk-runner.ts`: sandbox `jobSandbox`; environment read `HOME`; takes the whole process environment; sets for the job `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`, `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`; tokens passed to the job `ANTHROPIC_API_KEY`, `CLAUDE_CODE_MAX_OUTPUT_TOKENS`
 
 <!-- runtime-map:end -->
 
