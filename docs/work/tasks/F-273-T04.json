@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-273-T04",
+  "parent": "F-273",
+  "title": "Design picture: the level switch beside the usage rings, and a queue's own level",
+  "goal": "The owner sees the switch before it is built",
+  "status": "planned",
+  "acceptance": [
+    "The switch beside the header's rings (F-170-T06) in all four levels, with what the level allows in one line each, the confirmation of a raise, and for Ridiculous the time left and the money used of its 20 dollars; a queue and a job with a level of their own; English and Italian, 1440 and 390 px, light and dark",
+    "Built from Bricks parts; a missing part is a step in Bricks, named here. The pictures stay out of Git; the owner's yes is written in this step"
+  ],
+  "dependsOn": [
+    "F-273-T01"
+  ],
+  "resources": [
+    "docs/design/F-273.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
