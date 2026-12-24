@@ -2,12 +2,13 @@
   "version": 1,
   "id": "B-606-T01",
   "parent": "B-606",
-  "title": "The browser helper closes Chrome's pipe, and the exit guard names a pipe left open",
-  "goal": "No browser test file waits for a process that outlives Chrome",
+  "title": "The browser helper closes Chrome's pipe, and the exit guard names what it hid",
+  "goal": "No browser test file waits for a process that outlives Chrome, and the guard names what holds a file",
   "status": "implemented",
   "acceptance": [
-    "Tests first, with a stand-in for Chrome that leaves a process behind (`test/held-pipe.test.ts`): a file that uses the browser helper ends; a file that leaves such a pipe open is still ended as failed, and the guard says that a pipe holds it",
-    "On a Mac the guard names the program at the other end, its pid and, for a process of Chrome's, its type; never a path. On Linux and Windows it names the pipe only",
+    "Tests first, with a stand-in for Chrome that leaves a process behind (`test/held-pipe.test.ts`): a file that uses the browser helper ends; a file that leaves such a pipe open is still ended as failed, and the guard says that a pipe holds it; a single timer left open is named too",
+    "The browser helper waits up to 3 s for the pipe to close; Chrome's own processes need up to about 0.6 s. When it does not close, the helper says that a process outlived Chrome and goes on; the test does not fail for it",
+    "On a Mac the guard and the helper name the program at the other end, its pid and, for a process of Chrome's, its type; never a path. On Linux and Windows they name the pipe only",
     "The guard's time limit and what it fails stay as they are"
   ],
   "dependsOn": [],
