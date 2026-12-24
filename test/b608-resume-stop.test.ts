@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import { promisify } from 'node:util';
 import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { readScrolls } from '../src/config.ts';
@@ -22,7 +22,12 @@ import {
   listProcesses,
 } from '../src/process-tree.ts';
 import { runResumeEngineTick } from '../src/resume-intent.ts';
-import { NEEDS_ATTENTION, runSessionLimitTick, type SessionLimitTickOptions } from '../src/session-limit-resume.ts';
+import {
+  NEEDS_ATTENTION,
+  runSessionLimitTick,
+  sessionLimitNotice,
+  type SessionLimitTickOptions,
+} from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
 
 const CLI = join(import.meta.dirname, '../src/cli.ts');
@@ -395,6 +400,48 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
     await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 2000);
   });
 
+  it('B-608-T04 an old look at the process table: what was frozen is killed, although it is too old by then', async () => {
+    const { bin, repoPath, pid } = setup(null);
+    writeFileSync(join(bin, 'agent.mjs'), STUBBORN);
+    const slow = join(bin, 'ps');
+    writeFileSync(slow, `#!/bin/sh\n[ -f '${bin}/busy' ] && exec sleep 5\nexec /bin/ps "$@"\n`, { mode: 0o755 });
+    const child = spawn(process.execPath, [join(bin, 'agent.mjs')], { cwd: repoPath, detached: true, stdio: 'ignore' });
+    pids.push(child.pid!);
+    await until('the stand-in runs', () => pid('main.pid') > 0 && pid('child.pid') > 0);
+    const tracker = new DescendantTracker(
+      child.pid!,
+      slow,
+      () => child.exitCode === null && child.signalCode === null,
+      {
+        intervalMs: 60_000,
+        group: { endedAt: undefined },
+      },
+    );
+    await tracker.sample();
+    writeFileSync(join(bin, 'busy'), '');
+    const now = Date.now.bind(Date);
+    let later = 25_000;
+    const clock = mock.method(Date, 'now', () => now() + later);
+    const jump = setTimeout(() => (later = 40_000), 600);
+    try {
+      assert.equal(await endWithin(child, tracker, 300, undefined, 800, false), false);
+    } finally {
+      clearTimeout(jump);
+      clock.mock.restore();
+      tracker.stop();
+    }
+    await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 2000);
+  });
+
+  it('B-608-T04 a finished session that only writes about a limit is told with its answer', () => {
+    const told = (output: string) =>
+      sessionLimitNotice({ targetId: 'sess-0014', status: 'resumed', outcome: { output } } as never, undefined);
+    for (const answer of ['Fixed the page that says "You\'ve hit your limit".', 'The weekly limit card is done.'])
+      assert.ok(told(answer).includes(answer) && !told(answer).startsWith(NEEDS_ATTENTION), told(answer));
+    for (const words of ["You've hit your limit · resets 3pm", 'Claude AI usage limit reached|1733212800'])
+      assert.match(told(words), /hit its limit again/);
+  });
+
   for (const who of ['the service', 'a command'])
     it(`B-608-T04 the process table does not come in time: ${who} ${who === 'a command' ? 'ends' : 'holds'} the program, and says so`, async () => {
       const { home, bin, repoPath, pid } = setup(`exec '${process.execPath}' "$(dirname "$0")/agent.mjs"`);
@@ -690,6 +737,12 @@ describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: proce
     [
       'failed, and its result speaks of a quota but of no limit: it is not tried again',
       `${result({ is_error: true, result: 'The quota page is half written, try again' })}\nexit 1`,
+      'failed',
+      /exit code 1$/,
+    ],
+    [
+      'succeeded by its result though the exit is not clean, and speaks of a limit: it is not tried again',
+      `${result({ is_error: false, result: 'The weekly limit card is done' })}\nexit 1`,
       'failed',
       /exit code 1$/,
     ],
