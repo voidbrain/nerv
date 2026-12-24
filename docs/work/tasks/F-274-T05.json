@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-274-T05",
+  "parent": "F-274",
+  "title": "The queues follow the number, and no running job is stopped",
+  "goal": "The balance works on the real queues",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: one fewer means one queue takes no new step after its running one; one more lets a waiting queue go on. A queue the owner paused is never woken by the balance",
+    "The queue that waits is the one whose next work comes last in the backlog's order; its setting, run and approval stay as they are (B-479), and no card is asked",
+    "Each change is in the Ledger with its reason. Off, or with an error, the number is the owner's saved one inside the level's maximum"
+  ],
+  "dependsOn": [
+    "F-274-T03",
+    "F-274-T04",
+    "F-273-T07"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-balance.ts",
+    "test/queue-balance-supervisor.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
