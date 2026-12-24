@@ -470,6 +470,18 @@ export const messages = {
     tmNotTyped:
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     tmNoPrompt: 'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu:',
+    tmDropNone:
+      'Non trovo {name}. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania e in Download.',
+    tmDropPartial: 'Non ho trovato {name}: ci sono troppi file e la ricerca si è fermata prima della fine.',
+    tmDropPick: 'Quale di questi è {name}?',
+    tmDropPickPartial:
+      'Quale di questi è {name}? Potrebbero essercene altri: la ricerca si è fermata prima della fine.',
+    tmDropNo: 'Nessuno di questi',
+    tmDropUnsafe:
+      'Un percorso contiene caratteri che nel terminale potrebbero agire come tasti, quindi non è stato incollato.',
+    tmDropNoPaste:
+      'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
+    tmDropFolder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
     tmMore: 'Altro',
     tmGuardMore:
       'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere o leggere un’altra app.',
@@ -2353,6 +2365,15 @@ export const messages = {
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
     tmNotTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     tmNoPrompt: 'The shell did not say that it was ready, so the command was not typed in. You can type it yourself:',
+    tmDropNone:
+      "{name} was not found. NERV looks in this terminal's folder, the repositories, the Desktop and Downloads.",
+    tmDropPartial: '{name} was not found: there are too many files, and the search stopped before the end.',
+    tmDropPick: 'Which of these is {name}?',
+    tmDropPickPartial: 'Which of these is {name}? There may be more: the search stopped before the end.',
+    tmDropNo: 'None of these',
+    tmDropUnsafe: 'A path has characters that could act as keys in a terminal, so it was not pasted.',
+    tmDropNoPaste: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
+    tmDropFolder: 'Only the path of a file is pasted here, not of a folder.',
     tmMore: 'More',
     tmGuardMore:
       "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write or read.",

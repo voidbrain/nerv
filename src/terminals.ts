@@ -9,11 +9,12 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
+import { dropRoots, findDropped, quotePath, readDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { readWindows } from './terminal-layout.ts';
 import { PasteMode } from './terminal-paste.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
 export const MAX_TERMINALS = 8;
 export const TICKET_MS = 30_000;
@@ -490,6 +491,24 @@ export class Terminals {
     void this.deps.commands
       ?.use(line)
       .catch((e: unknown) => console.error(`Terminal command not kept: ${e instanceof Error ? e.message : String(e)}`));
+  }
+
+  /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
+  async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
+    const entry = this.entries.get(id);
+    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    const file = readDropped(input);
+    if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
+    const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
+    const folders = this.deps.folders();
+    const home = folders.find((f) => f.id === 'home')?.path;
+    const { paths, partial } = await findDropped(file, dropRoots(folders, entry));
+    const found = paths.flatMap((path) => {
+      const quoted = quotePath(path, shell);
+      const label = home && inside(path, home) ? `~${path.slice(home.length)}` : path;
+      return quoted === undefined ? [] : [{ label, text: `${quoted} ` }];
+    });
+    return { found, partial, unsafe: found.length < paths.length };
   }
 
   close(id: string): void {
