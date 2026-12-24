@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { MAX_TEXT, redactDiff, redactFile } from './coding-job-output.ts';
-import { repositoryGitEnvAsync } from './coding-job.ts';
+import { repositoryGitEnvAsync, SUBMODULES_TOO } from './coding-job.ts';
 
 export { MAX_TEXT };
 
@@ -75,7 +75,7 @@ const STATES: Record<string, ChangedFile['state']> = { A: 'added', D: 'deleted',
 /** F-216-T04: the files that differ between two commits, in Git's order. Names are as they are: hide them for a page. */
 export async function readChangedFiles(repoPath: string, before: string, after: string): Promise<ChangedFile[]> {
   const git = await repositoryGit(repoPath);
-  const same = ['-M', '--no-color', '--no-ext-diff', '--no-textconv', before, after, '--'];
+  const same = [...SUBMODULES_TOO, '-M', '--no-color', '--no-ext-diff', '--no-textconv', before, after, '--'];
   const parts = (await git(['diff', '--raw', '--no-abbrev', '--numstat', '-z', ...same])).toString().split('\0');
   const files: ChangedFile[] = [];
   const ids: string[] = [];

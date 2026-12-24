@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-609",
+  "kind": "bug",
+  "title": "Refresh pressed while the Workshop is still reading is lost",
+  "priority": "P2",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

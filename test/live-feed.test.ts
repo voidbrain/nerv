@@ -444,6 +444,34 @@ test('B-436-T06: a read that meets a full service queue waits and tries again by
   assert.equal(session.waiting(), false, 'the line goes away once it is answered');
 });
 
+test('B-609: a read with a time limit that waits for a full queue has one on each try, so it ends', async (t) => {
+  const limits: number[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    limits.push(ms);
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(new DOMException('late', 'TimeoutError')), 5);
+    return limit.signal;
+  });
+  const tries: (AbortSignal | null | undefined)[] = [];
+  const session = new Session(
+    deps({
+      pause: async () => {},
+      fetch: async (_input, init) => {
+        if (tries.push(init?.signal) % 2) return Response.json({ error: 'full', waiting: true }, { status: 503 });
+        if (!init?.signal) return Response.json({ answered: true });
+        return new Promise((_done, fail) =>
+          init.signal!.addEventListener('abort', () => fail(init.signal!.reason as Error)),
+        );
+      },
+    }),
+  );
+  await assert.rejects(session.request('live-index/merged', { signal: new AbortController().signal }), RequestError);
+  assert.deepEqual(limits, [2 * 60_000]);
+  // A read without one waits as long as it takes.
+  assert.deepEqual(await session.request('approvals'), { answered: true });
+  assert.equal(limits.length, 1);
+});
+
 test('B-436-T06: the same read asked again while it waits joins it', async () => {
   const { session, asked } = await busySession(2);
   const first = session.request('modules');
