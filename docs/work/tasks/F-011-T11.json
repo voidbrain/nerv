@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-011-T11",
+  "parent": "F-011",
+  "title": "A paired panel shows the coding agents' allowances",
+  "goal": "The owner sees on the Mosaico how much of the session and the week each agent has used",
+  "status": "planned",
+  "acceptance": [
+    "GET /api/panel carries up to three agents with the shortest two windows each: used, even pace, over, seconds to the reset; a stale reading is left out and an unknown share is null",
+    "The Claude API credit in config.json, summed: left, total and days to the first end, or null (owner, 2026-12-25)",
+    "The same reading as the header's usage rings, from one function"
+  ],
+  "dependsOn": [
+    "F-011-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

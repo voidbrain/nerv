@@ -20,6 +20,8 @@ import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { StoreApi } from './runtime-api.ts';
 import { body } from './server.ts';
+import { workUsageStore, type UsageView } from './usage-allowance.ts';
+import { panelCredit, panelUsage, readUsage } from './usage-read.ts';
 
 const TITLE = 60;
 const TEXT = 240;
@@ -36,6 +38,8 @@ export interface PanelOptions {
   /** NERV's data home: its path never leaves in an answer. */
   home: string;
   onAttack?: (detail: string) => void;
+  /** The work-usage store with the agents' allowances. */
+  usageStore?: string;
   /** The panel waits 20 seconds at most for an answer. */
   waitMs?: number;
 }
@@ -131,6 +135,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   const asking = new Set<string>();
   let last: { at: number; approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> } | undefined;
 
+  let usage: { at: number; view: UsageView | null } | undefined;
+
   /** Counts one more; true once `who` is over the limit of this minute. */
   const over = (who: string, kind: keyof typeof LIMITS): boolean => {
     const now = Date.now();
@@ -162,7 +168,24 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       if (!last) throw e;
     }
     // NERV keeps no reading of the printer: it reads it only when asked, through the gate.
-    return { v: 1, approvals: last.approvals, queues: last.queues, printer: null, ageMs: Date.now() - last.at };
+    // F-011-T11: without a reading the panel says so; the rest of the status still counts.
+    // The store holds over a thousand files and a panel asks every 10 seconds: read once a minute, as the header does.
+    if (!usage || Date.now() - usage.at >= MINUTE)
+      usage = {
+        at: Date.now(),
+        view: await readUsage(store, options.usageStore ?? workUsageStore()).catch(() => null),
+      };
+    const agents = usage.view ? panelUsage(usage.view, Date.now()) : [];
+    const credit = usage.view ? panelCredit(usage.view, Date.now()) : null;
+    return {
+      v: 1,
+      approvals: last.approvals,
+      queues: last.queues,
+      printer: null,
+      usage: agents,
+      credit,
+      ageMs: Date.now() - last.at,
+    };
   };
 
   const recorded = async ({ id, card }: Approval, decision: 'approve' | 'reject', source: string) => {
