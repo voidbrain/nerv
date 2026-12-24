@@ -25,6 +25,7 @@ import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './co
 import {
   JobOutput,
   outputPart,
+  wentOn,
   type CodingJobRetry,
   type CodingJobSummary,
   type OutputRead,
@@ -893,7 +894,7 @@ export class CodingJobs {
             const line =
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
+              `${wentOn(runId) ? 'up to ' : ''}${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
             const done = res.status === 'completed' && res.testResult.passed;
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };

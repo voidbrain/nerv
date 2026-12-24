@@ -2,7 +2,7 @@
  * F-216-T03: a coding job as its panel says it, pure parts: each stored action as a row of 🧱 Bricks' action timeline,
  * what a row opens to, and the header's lines, in both languages. No framework, no I/O.
  */
-import type { CodingJobSummary } from './coding-job-output.ts';
+import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import type { JobAction, JobActionsRead } from './job-events.ts';
 
@@ -46,6 +46,7 @@ const WORDS = {
     local: 'local model',
     credit: 'API credit',
     tokens: (n: number) => (n === 1 ? 'token' : 'tokens'),
+    upTo: 'up to',
   },
   it: {
     passed: (n: number) => (n === 1 ? '1 superato' : `${n} superati`),
@@ -60,6 +61,7 @@ const WORDS = {
     local: 'modello locale',
     credit: 'credito API',
     tokens: () => 'token',
+    upTo: 'fino a',
   },
 } as const;
 
@@ -167,6 +169,10 @@ export const shortCount = (n: number): string => (n < 1000 ? String(n) : `${Math
 export const tokenCount = (n: number, language: DateLanguage): string =>
   `${shortCount(n)} ${WORDS[language].tokens(n)}`;
 
+/** B-614: what an ended run used, in words; "up to" when its count may include the run before (`wentOn`). */
+export const usedWords = (run: CodingJobSummary, count: string, language: DateLanguage): string =>
+  run.spend?.tokens && wentOn(run.jobId) ? `${WORDS[language].upTo} ${count}` : count;
+
 /** F-250-T01: how the chat with Misato names a job: its step, or the job itself. */
 export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
   job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
@@ -194,7 +200,7 @@ export function jobLines(
   const on = job.goesOn ? formatDate(job.goesOn, language, { now: new Date(now), ...options }) : undefined;
   const goesOn = on ? words.goesOn(on.short === today ? '' : on.short, on.time) : '';
   const used = job.spend?.tokens || job.tokensSoFar;
-  const count = used ? tokenCount(used, language) : '';
+  const count = used ? usedWords(job, tokenCount(used, language), language) : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
   const paid = job.external ? undefined : paidBy(job);
   const account =

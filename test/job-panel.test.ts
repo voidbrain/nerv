@@ -235,6 +235,13 @@ test('B-614: a job that waits for its usage limit says when it goes on, and can 
     ended: '2026-12-22T09:21:00.000Z',
     state: 'failed',
   };
+  const resumed = { ...job, jobId: 'job-1-l0a1b', spend: { tokens: 96_000, costUsd: 1 } };
+  assert.equal(jobLines(resumed, now, 'en', rome).cost, 'Claude subscription · up to 96k tokens');
+  assert.equal(
+    jobLines({ ...resumed, spend: undefined, tokensSoFar: 9000 } as CodingJobSummary, now, 'en', rome).cost,
+    'Claude subscription · 9k tokens',
+    'what it streamed itself is its own',
+  );
   const waits = { ...job, goesOn: '2026-12-22T11:00:00.000Z' };
   assert.match(jobLines(waits, now, 'en', rome).who, / · goes on after 12:00$/);
   assert.match(jobLines(waits, now, 'it', rome).who, / · riprende dopo le 12:00$/);

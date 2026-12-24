@@ -82,6 +82,10 @@ test('what NERV does not know is said, never a zero or an empty tile', () => {
   assert.deepEqual([old[1]![1], old[2]![1], old[4]![1]], ['not kept', 'not kept', 'not kept']);
   assert.deepEqual(facts({ filesChanged: 0, lines: { added: 0, removed: 0 } })[2], ['Files changed', '0', '']);
   // NERV hands no agent a key: codex runs on its own account, opencode on a model of this computer.
+  // B-614: a run that went on after a usage limit: claude may count the run before in.
+  const resumed = { jobId: 'f-900-t02-ab12cd34-l0a1b' };
+  assert.deepEqual(facts(resumed)[4], ['Cost', 'Subscription', 'up to 96k tokens · Claude']);
+  assert.deepEqual(facts(resumed, 'it')[4], ['Costo', 'Abbonamento', 'fino a 96k token · Claude']);
   assert.deepEqual(facts({ agent: 'codex' })[4], ['Cost', 'Subscription', '96k tokens · Codex']);
   assert.deepEqual(facts({ agent: 'opencode' })[4], ['Cost', 'Local model', '96k tokens']);
   assert.deepEqual(facts({ agent: 'opencode' }, 'it')[4], ['Costo', 'Modello locale', '96k token']);

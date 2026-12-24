@@ -97,6 +97,11 @@ test('how each agent is paid: an account, a model of this computer, or API credi
 test('a phone card says in one line what is known, and leaves out the rest', () => {
   const card = (over: Partial<CodingRun>, language: 'en' | 'it' = 'en') => jobCells(run(over), language, rome).known;
   assert.equal(card({}), '#9001 open · 41k tokens · subscription');
+  // B-614: claude may count the run before in.
+  assert.equal(
+    card({ jobId: 'job-1-l0a1b', spend: { tokens: 41_000, costUsd: 0 } }),
+    '#9001 open · up to 41k tokens · subscription',
+  );
   assert.equal(card({}, 'it'), '#9001 aperta · 41k token · abbonamento');
   assert.equal(card({ ...none, ...ended, agent: 'someone' }), '');
   assert.equal(card({ ...none, ...ended, older: true }), '');

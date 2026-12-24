@@ -44,6 +44,13 @@ export interface CodingJobSummary {
   leftover?: string;
 }
 
+/**
+ * B-614: whether a run went on in its job's session after a usage limit (`CodingJobs.resumeLimited` names it so). Since
+ * Claude Code 2.1.277 what it reports as used includes the run before; an older one counts it alone: a number that is
+ * at most right.
+ */
+export const wentOn = (runId: string): boolean => /-l[0-9a-f]{4}$/.test(runId);
+
 export interface CodingJobRetry {
   repoId: string;
   agent: string;
