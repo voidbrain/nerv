@@ -76,6 +76,30 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `(() => { const f = ${field(name)}; f.value = '${value}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
             );
           const apply = () => evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          // F-130-T48: each label stands level with its box, and the brief's switch beside its time, on a wide page and a phone.
+          for (const width of [1440, 390]) {
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 900,
+              deviceScaleFactor: 1,
+              mobile: false,
+            });
+            assert.deepEqual(
+              await evaluate(`(() => {
+                const mid = (e) => { const r = e.getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+                const fields = [...${panel}.querySelectorAll('.grid [data-field]')];
+                const off = fields.filter((f) => {
+                  const cell = f.closest('.grid > *');
+                  const label = cell.previousElementSibling;
+                  return label.textContent && Math.abs(mid(label) - mid(f)) > 1.5;
+                });
+                return off.map((f) => f.dataset.field);
+              })()`),
+              [],
+              `level at ${width} px`,
+            );
+          }
+          await page('Emulation.clearDeviceMetricsOverride');
           await type('channelFreshSeconds', '3600');
           assert.ok(
             await evaluate(

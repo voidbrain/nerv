@@ -147,7 +147,7 @@ const WORDS = `(async () => {
   };
 })()`;
 
-/** F-130-T38: the fields of Settings that leave their column, the two new ones if cut, and rows that these move. */
+/** F-130-T38: the fields of Settings that leave their column, the two new ones if cut, rows that these move, and (F-130-T48) pairs on two rows. */
 const SETTINGS_FIT = `(() => {
   const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
   const field = (name) => form.querySelector('[data-field=' + name + ']');
@@ -164,6 +164,8 @@ const SETTINGS_FIT = `(() => {
   own.forEach((e) => (e.style.display = 'none'));
   if (places() !== before) out.push('the rows above moved');
   own.forEach((e) => (e.style.display = ''));
+  const mid = (name) => { const r = field(name).getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+  for (const [a, b] of [['quietFrom', 'quietUntil'], ['briefEnabled', 'briefAt']]) if (Math.abs(mid(a) - mid(b)) > 1.5) out.push(a + ' above ' + b);
   return out;
 })()`;
 
