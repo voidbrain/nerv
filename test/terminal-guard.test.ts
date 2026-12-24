@@ -240,7 +240,9 @@ test('a Codex server that runs outside the guard is out of reach; another socket
   t.after(() => server.kill());
   await once(server.stdout, 'data');
   const ask = (name: string) => `cd ${folder} && /usr/bin/nc -w 5 -U ${name} </dev/null`;
-  assert.equal(spawnSync('/bin/sh', ['-c', ask('app-server-control.sock')], { encoding: 'utf8' }).stdout, 'outside');
+  // Without the guard. The folder is the working folder, not text of the script (B-305-T04), here and below.
+  const free = '/usr/bin/nc -w 5 -U app-server-control.sock </dev/null';
+  assert.equal(spawnSync('/bin/sh', ['-c', free], { cwd: folder, encoding: 'utf8' }).stdout, 'outside');
   for (const who of [p.sh, p.codex]) {
     assert.equal(who(ask('other.sock')).stdout, 'outside');
     const refused = who(ask('app-server-control.sock'));
@@ -260,7 +262,8 @@ test("Codex's second socket is out of reach too", mac, async (t) => {
   t.after(() => server.kill());
   await once(server.stdout, 'data');
   const ask = `cd ${p.at('codex/ipc')} && /usr/bin/nc -w 5 -U ipc.sock </dev/null`;
-  assert.equal(spawnSync('/bin/sh', ['-c', ask], { encoding: 'utf8' }).stdout, 'outside');
+  const free = '/usr/bin/nc -w 5 -U ipc.sock </dev/null';
+  assert.equal(spawnSync('/bin/sh', ['-c', free], { cwd: p.at('codex/ipc'), encoding: 'utf8' }).stdout, 'outside');
   for (const who of [p.sh, p.codex]) assert.equal(who(ask).stdout, '');
 });
 
@@ -325,7 +328,8 @@ for (const file of SERVICE_FILES)
     } else writeFileSync(path, 'outside');
     const read = (x: string) =>
       `cd '${dirname(x)}' && { cat ${basename(x)}; /usr/bin/nc -w 2 -U ${basename(x)} </dev/null; }`;
-    assert.match(spawnSync('/bin/sh', ['-c', read(path)], { encoding: 'utf8' }).stdout, /outside/);
+    const free = `{ cat ${basename(file)}; /usr/bin/nc -w 2 -U ${basename(file)} </dev/null; }`;
+    assert.match(spawnSync('/bin/sh', ['-c', free], { cwd: folder, encoding: 'utf8' }).stdout, /outside/);
     for (const [who, run] of [['shell', p.sh] as const, ['codex', p.codex] as const]) {
       const to = (x: string) => join(elsewhere, `${who}-${x}`);
       const ways = [
@@ -421,7 +425,8 @@ test("Claude's background service gets no work from a terminal, and none starts 
   t.after(() => server.kill());
   await once(server.stdout, 'data');
   const ask = `cd ${sockets} && /usr/bin/nc -w 5 -U control.sock </dev/null`;
-  assert.equal(spawnSync('/bin/sh', ['-c', ask], { encoding: 'utf8' }).stdout, 'outside');
+  const free = '/usr/bin/nc -w 5 -U control.sock </dev/null';
+  assert.equal(spawnSync('/bin/sh', ['-c', free], { cwd: sockets, encoding: 'utf8' }).stdout, 'outside');
   const folder = p.at('claude/daemon');
   for (const who of [p.sh, p.codex]) {
     assert.equal(who(ask).stdout, '');
