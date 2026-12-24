@@ -1,5 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -35,7 +36,7 @@ interface Answer {
   max: number;
   folders: { id: string; label: string; readOnly?: true }[];
   mainMoved: string[];
-  terminals: { id: string; folder: string; label: string; started: string }[];
+  terminals: TerminalList['terminals'];
   devices: { id: string }[];
   windows: SavedWindow[];
   agents: TerminalList['agents'];
@@ -130,7 +131,7 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
       client.on('error', (e) => (/Unexpected server response/.test(e.message) ? undefined : fail(e)));
       t.after(() => client.terminate());
     });
-  return { home, store, host, terminals, attacks, at, call, session, open, ticket, connect };
+  return { home, store, host, terminals, attacks, server, at, call, session, open, ticket, connect };
 }
 const until = async (ok: () => boolean) => {
   const end = Date.now() + 5000;
@@ -574,6 +575,31 @@ test('F-174-T03: each device keeps its own window layout, until it is removed', 
   assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
 });
 
+test('F-174-T13: a layout that arrives while its device is removed is not kept', async (t) => {
+  const b = await base(t);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const phone = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  const { devices } = (await b.call('GET', '/api/devices', b.session)).body;
+  const text = JSON.stringify({ windows: [LEFT] });
+  const arrived = once(b.server, 'request');
+  const save = request(`http://${b.at}${LAYOUT}`, {
+    method: 'PUT',
+    headers: { 'authorization': `Bearer ${phone}`, 'content-type': 'application/json', 'content-length': text.length },
+  });
+  const status = new Promise((done, fail) => {
+    save.once('response', (r) => done(r.resume().statusCode));
+    save.once('error', fail);
+  });
+  save.write(text.slice(0, 5));
+  await arrived;
+  // One more answer, so the first request surely waits for the rest of its text.
+  await b.call('GET', LAYOUT, b.session);
+  assert.equal((await b.call('DELETE', `/api/devices/${devices[0]!.id}`, b.session)).status, 200);
+  save.end(text.slice(5));
+  assert.equal(await status, 403);
+  assert.deepEqual(b.store.db.prepare('SELECT device FROM terminal_layouts').all(), []);
+});
+
 test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
   const b = await base(t);
   const outside = [
@@ -594,6 +620,28 @@ test('F-174-T65: a window that ends outside the area is refused, a rounding erro
   assert.ok(hair.x + hair.width > 1);
   assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [hair] })).status, 200);
   assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [hair]);
+});
+
+test('F-174-T13: the Files window and a file keep their place too, and nothing else passes for one', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = { id: '00000000-0000-4000-8000-000000000001', folder: 'files', show: 'files', ...at };
+  const file = { id: '00000000-0000-4000-8000-000000000002', folder: 'home', show: 'file', path: 'a/b.txt', ...at };
+  const put = async (...windows: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows })).status;
+  assert.equal(await put(files, file), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [files, file]);
+  for (const odd of [
+    { ...files, show: 'all' },
+    { ...files, path: 'a' },
+    { ...files, agent: 'claude' },
+    { ...file, path: '' },
+    { ...file, path: 7 },
+    { ...file, path: 'x'.repeat(4097) },
+    { ...file, show: undefined },
+  ])
+    assert.equal(await put(odd), 400, JSON.stringify(odd).slice(0, 200));
+  const { path: _path, ...none } = file;
+  assert.equal(await put(none), 400);
 });
 
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
@@ -938,3 +986,67 @@ test(
     );
   },
 );
+
+test('F-174-T05: a title that changes all the time reaches the page a few times a second, the last one always', async (t) => {
+  const b = await base(t, { hasProgram: () => true });
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text } = await joined(b, id);
+  const lines = () => text.flatMap((x) => (JSON.parse(x) as { says?: { line?: string } }).says?.line ?? []);
+  const started = Date.now();
+  for (let i = 1; i <= 100; i++) {
+    b.host.say({ type: 'data', id, data: Buffer.from(`\x1b]2;Step ${i}\x07`) });
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  await until(() => lines().at(-1) === 'Step 100');
+  const most = Math.ceil((Date.now() - started) / 250) + 1;
+  assert.ok(lines().length > 1 && lines().length <= most, `${lines().length} of at most ${most}`);
+});
+
+test('F-174-T05: the window hears that its agent has ended when the shell is in front again', async (t) => {
+  const b = await base(t, { hasProgram: () => true, env: { SHELL: '/bin/sh', HOME: '/tmp', PATH: '/usr/bin' } });
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text } = await joined(b, id);
+  const last = () =>
+    text.flatMap((x) => (JSON.parse(x) as { says?: { state: string; line?: string } }).says ?? []).at(-1);
+  b.host.say({ type: 'front', id, name: 'claude' });
+  b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07') });
+  await until(() => last()?.line === 'Sort the list');
+  b.host.say({ type: 'front', id, name: 'sh' });
+  await until(() => last()?.state === 'ended');
+  assert.deepEqual(last(), { state: 'ended' });
+});
+
+test("F-174-T05: an agent's window hears its state and line when they change; a plain shell says none", async (t) => {
+  let now = Date.parse('2026-12-24T10:00:00Z');
+  const b = await base(t, { hasProgram: () => true, clock: () => now });
+  const shell = await b.open();
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text, out, client } = await joined(b, id);
+  const says = () => text.filter((x) => x.includes('says')).map((x) => (JSON.parse(x) as { says: unknown }).says);
+  await until(() => says().length === 1);
+  const opened = now;
+  assert.deepEqual(says(), [{ state: 'quiet', since: opened }]);
+  b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07...') });
+  await until(() => says().length === 2);
+  assert.deepEqual(says()[1], { state: 'working', line: 'Sort the list' });
+  for (let i = 0; i < 5; i++) b.host.say({ type: 'data', id, data: Buffer.from('.') });
+  await until(() => out().endsWith('........'));
+  now += 4000;
+  const quiet = { state: 'quiet', since: opened, line: 'Sort the list' };
+  await until(() => says().length === 3);
+  assert.deepEqual(says()[2], quiet, 'told once it is quiet, and only the change');
+  const list = (await b.call('GET', '/api/terminals', b.session)).body.terminals;
+  assert.deepEqual(list.find((x) => x.id === id)?.says, quiet);
+  assert.equal(list.find((x) => x.id === shell)?.says, undefined);
+  b.host.say({ type: 'data', id, data: Buffer.from('Go on?\x07') });
+  await until(() => says().length === 4);
+  assert.deepEqual(says()[3], { state: 'waiting', line: 'Sort the list' });
+  now += 1000;
+  client.send(Buffer.from('y'));
+  await until(() => says().length === 5);
+  assert.equal((says()[4] as { state: string }).state, 'working', 'answered: it no longer waits');
+  const plain = await joined(b, shell);
+  b.host.say({ type: 'data', id: shell, data: Buffer.from('\x1b]2;secret title\x07') });
+  await until(() => plain.out().includes('secret'));
+  assert.ok(!plain.text.some((x) => x.includes('says')));
+});

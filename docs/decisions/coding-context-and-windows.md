@@ -86,7 +86,7 @@ without hooks, submodules or installs. Any other web address goes to the browser
 
 | Dropped on | What happens |
 |---|---|
-| A folder of the tree | Copied there; an existing name asks (F-174-T13) |
+| A folder of the tree | Copied there; an existing name asks (F-174-T67) |
 | A terminal | The path is pasted, not run (F-174-T04) |
 | The editor area | Opened read-only, nothing copied (answer 5) |
 | The empty area or Open… | Asks: copy it to a folder, or only look at it |
