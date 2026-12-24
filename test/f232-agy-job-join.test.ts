@@ -432,6 +432,18 @@ left.kill('SIGKILL');`);
     },
   );
 
+  it('B-493-T10: every agy the job starts, the question about its sign-in too, is in the note before it runs', async () => {
+    const { home, run, agy } = setup(
+      "fs.copyFileSync('__HOME__/repos/alpha/.git/worktrees/job-f001/nerv-job-runs.json', '__HOME__/note');",
+    );
+    assert.equal((await run()).status, 'completed');
+    const asked = readFileSync(agy.calls, 'utf8').split('\n');
+    const upToJob = asked.findIndex((call) => call.includes('Bump a.txt')) + 1;
+    assert.ok(upToJob > 5, 'the self-check asks agy several times first');
+    const [, ...runs] = readFileSync(join(home, 'note'), 'utf8').trimEnd().split('\n');
+    assert.equal(runs.length, upToJob);
+  });
+
   // Review of #2607 at 86704910: agy itself is outside its sandbox, so no mark shows it while it runs no command.
   it(
     'B-493-T10: a NERV killed while agy waits for its model: the owner is told, and no agent starts there beside it',
