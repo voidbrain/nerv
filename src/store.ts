@@ -1806,6 +1806,10 @@ export class Store {
     const proposal = await this.prepareProposal({ ...action, stage: 'production' });
     return this.sortiesController.pressJob(proposal, press, from);
   }
+  /** B-497-T08, B-613: the slice a print start names (StoreSorties.slicedStart). */
+  slicedStart(tool: string, args: Record<string, unknown>): ReturnType<StoreSorties['slicedStart']> {
+    return this.sortiesController.slicedStart(tool, args);
+  }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
   async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {
     if (ask.from === undefined)

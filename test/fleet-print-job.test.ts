@@ -17,12 +17,14 @@ const PROFILES = [
     machineProfile: 'test-machine.json',
     materialProfile: 'test-tpu.json',
     processProfile: 'p.json',
+    plateType: 'Textured PEI Plate',
   },
   {
     name: 'Test PLA 0.4',
     machineProfile: 'test-machine.json',
     materialProfile: 'test-pla.json',
     processProfile: 'p.json',
+    plateType: 'Textured PEI Plate',
   },
 ];
 const FOOT = cubeStl('foot');

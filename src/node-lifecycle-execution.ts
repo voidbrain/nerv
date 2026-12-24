@@ -716,8 +716,13 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
  * command on another folder, such as a test's temporary home, never reads the service journal (B-365, B-273: an
  * unresolved live update failed every local CLI test). The folder is compared by identity, so a symlink or another
  * case of ~/.nerv stays fenced; `actsOnService` keeps the fence for the legacy `nerv service` actions, which drive the
- * one OS service whatever folder they are given. */
-export async function guardLocalService(home: string, managedStart = false, actsOnService = false): Promise<void> {
+ * one OS service whatever folder they are given. `passes` lets the command through that resolves what is held (B-488). */
+export async function guardLocalService(
+  home: string,
+  managedStart = false,
+  actsOnService = false,
+  passes?: (host: ServiceHost) => boolean,
+): Promise<void> {
   const serviceHome = resolve(join(homedir(), '.nerv'));
   if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
   const own = sameFolder(home, serviceHome);
@@ -728,6 +733,7 @@ export async function guardLocalService(home: string, managedStart = false, acts
       : process.platform === 'linux'
         ? linuxServiceHost(serviceHome)
         : macServiceHost(serviceHome);
+  if (passes?.(host)) return;
   await assertServiceStartup(host, managedStart && own);
 }
 function sameFolder(a: string, b: string): boolean {

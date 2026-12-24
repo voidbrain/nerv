@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { validatePrintPath, type FleetStore, type ModelPrintedPart } from './fleet.ts';
 import { printLibraryRoot, resolvePrintFile } from './print-library.ts';
 import {
+  duration,
   readSlicerProfiles,
   resolveAllowedSlicerProfile,
   sliceModelWithProfile,
@@ -28,6 +29,8 @@ import {
 } from './slicer.ts';
 import { readConfig } from './config.ts';
 import { knownColour } from './print-colour.ts';
+import { flat } from './outside-text.ts';
+import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -119,7 +122,15 @@ export interface PrintPartReply {
     parts?: string;
     drone?: string;
     sha256?: string;
+    /** B-613: "Textured PEI Plate, 45 °C": the plate it was sliced for and its bed temperature. */
+    plate?: string;
+    /** B-613-T02: what the slicer warned of, as `SliceWarning` words joined with ", "; the card says it in plain words. */
+    warning?: string;
+    /** B-613: "1h 24m 10s and 12.35 g", as the slicer gave them. */
+    estimate?: string;
   };
+  /** B-497-T08: the parts on that plate, one by one, for the judges; never an argument of a tool. */
+  plate?: NamedPart[];
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -461,15 +472,18 @@ function seconds(text: string): number | undefined {
   return parts.reduce((sum, [, value, u]) => sum + Number(value) * unit[u!.toLowerCase()]!, 0);
 }
 
-function duration(total: number): string {
-  const d = Math.floor(total / 86400);
-  const h = Math.floor((total % 86400) / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  return [d && `${d}d`, h && `${h}h`, m && `${m}m`, s && `${s}s`].filter(Boolean).join(' ') || '0s';
-}
-
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * B-497-T08: one part of a sliced plate as NERV resolved it: a list, because a name can hold a comma ("O4 antennas,
+ * back bumper"). `said`: the words of the print phrase that named it.
+ */
+export interface NamedPart {
+  name: string;
+  file: string;
+  count: number;
+  said: string;
+}
 
 /** A resolved, read and hashed print request, before any slicer runs. */
 export interface PreparedPrint {
@@ -484,6 +498,8 @@ export interface PreparedPrint {
   check?: string;
   /** B-497-T01: the parts on the plate ("AOS 5 foot (left) x1 and …") and the drone, as printer.start names them. */
   label?: { parts: string; drone: string };
+  /** B-497-T08: the same parts one by one, in the request's order (`part`, then `others`). */
+  named?: Pick<NamedPart, 'name' | 'said'>[];
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -491,6 +507,10 @@ export interface SlicedPlate {
   outputPath: string;
   profileName: string;
   estimate: SliceResult['estimate'];
+  /** B-613: a base that names it also takes it as a printer.start label; an older one does neither. */
+  plate?: SlicePlate;
+  /** B-613-T02: comes with `plate`, from the same version on. */
+  warnings?: SliceWarning[];
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
 }
@@ -590,8 +610,11 @@ export function finishPrintPart(
   /** B-497-T05: false when the slicing base's printer.start predates the colour. */
   colours = true,
 ): PrintPartReply {
-  const { plan, request } = prepared;
-  const filament = `${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`;
+  const { request } = prepared;
+  // B-613: names from FPVBuddy, Blueprints or a file: one line each, so none writes a line of its own on a card.
+  const plan = flat(prepared.plan, 2000);
+  const label = prepared.label && { parts: flat(prepared.label.parts, 900), drone: flat(prepared.label.drone, 120) };
+  const filament = flat(`${prepared.material}${prepared.colour ? `, ${prepared.colour}` : ''}`, 100);
   if (outcome instanceof Error) {
     // F-121-T06: Bambu Studio cannot arrange the models on the bed (CLI_OBJECT_ARRANGE_FAILED, -21, or objects left
     // partly outside the plate).
@@ -625,6 +648,8 @@ export function finishPrintPart(
           .filter(Boolean)
           .join(' and ')} for all ${prints}`
       : '';
+  const plate = outcome.plate && plateLabel(outcome.plate);
+  const warnings = outcome.warnings ?? [];
   const handoff: Record<string, string | number> = {
     gcode3mfPath: outcome.outputPath,
     profileName: outcome.profileName,
@@ -633,6 +658,7 @@ export function finishPrintPart(
     amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${filament})`,
     sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
+    ...(plate ? { plateType: plate } : {}),
   };
   const where = slicedOn ? ` on ${slicedOn}` : '';
   // F-087-T08: the printer starts from the external spool only, one print per approval.
@@ -644,14 +670,27 @@ export function finishPrintPart(
           gcode3mfPath: outcome.outputPath,
           material,
           ...(colour ? { colour } : {}),
+          ...(labels && plate ? { plate } : {}),
+          ...(labels && plate && warnings.length ? { warning: warnings.join(', ') } : {}),
+          ...(labels && plate && time !== undefined ? { estimate: perPrint } : {}),
           ...(labels
             ? {
-                ...prepared.label,
+                ...label,
                 sha256: [request.part, ...(request.others ?? [])].map((part) => part.sha256).join(', '),
               }
             : {}),
         }
       : undefined;
+  const files = [{ ...request.part, copies: request.copies ?? 1 }, ...(request.others ?? [])];
+  const named =
+    prepared.named?.length === files.length
+      ? prepared.named.map((part, i) => ({
+          ...part,
+          name: flat(part.name, 200),
+          file: files[i]!.file,
+          count: files[i]!.copies,
+        }))
+      : [];
   const card = lanPrint
     ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`
     : slicedOn
@@ -664,8 +703,15 @@ export function finishPrintPart(
     estimate,
     handoff,
     ...(lanPrint ? { lanPrint } : {}),
+    ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ', plate not known, check it before you approve'}.${prepared.check ? ` ${prepared.check}` : ''}${warningLines(
+      warnings,
+      label?.parts,
+      'en',
+    )
+      .map((line) => ` ${line}`)
+      .join('')} ${card}`,
   };
 }
 
@@ -690,6 +736,8 @@ export function printPartByChat(
     outputPath: result.outputPath,
     profileName: result.profile.name,
     estimate: result.estimate,
+    plate: result.plate,
+    warnings: result.warnings,
     ...(lanPrinter ? { lanPrinter: true as const } : {}),
   });
 }
