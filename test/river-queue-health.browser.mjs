@@ -344,3 +344,112 @@ for (const [language, words] of /** @type {const} */ ([
     }
   });
 }
+
+// B-612, "no hidden queues": with one queue left of five, Q-02 is stopped and holds steps, Q-03's work is done and its PR
+// open, Q-04 is paused, and Q-05's batch is closed with its PR open. Each keeps its lane and says why; the queue set for
+// later comes after them under one name, and Q-02's head names the agent its batch ran with, not the later one's.
+for (const [language, words] of /** @type {const} */ ([
+  [
+    'en',
+    {
+      stopped: 'Q-02 antigravity · over the number you set: stopped, holds 10 steps',
+      landing: 'Q-03 over the number you set: landing 1 PR',
+      paused: 'Q-04 over the number you set: paused, holds 2 steps',
+      closed: 'Q-05 over the number you set: landing 1 PR',
+      menu: ['Stack', 'Resume', 'Stop', 'Ask Misato'],
+      stoppedMenu: ['Stack', 'Resume', 'Ask Misato'],
+    },
+  ],
+  [
+    'it',
+    {
+      stopped: 'Q-02 antigravity · oltre il numero che hai scelto: fermata, tiene 10 passi',
+      landing: 'Q-03 oltre il numero che hai scelto: 1 PR sta atterrando',
+      paused: 'Q-04 oltre il numero che hai scelto: in pausa, tiene 2 passi',
+      closed: 'Q-05 oltre il numero che hai scelto: 1 PR sta atterrando',
+      menu: ['Impila', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
+      stoppedMenu: ['Impila', 'Riprendi', 'Chiedi a Misato'],
+    },
+  ],
+])) {
+  test(`a queue above the number stays while it holds or lands something (${language})`, { timeout: 180000 }, async () => {
+    const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
+    const pr = (/** @type {number} */ number) => ({
+      repo: 'alpha',
+      number,
+      status: 'pending',
+      checks: { passed: 1, total: 3 },
+      failed: [],
+      mergedAt: null,
+      train: null,
+    });
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      batches: [[id(31), id(32)], [id(41), id(42)], [id(51)]],
+      implemented: [31, 32, 51],
+      prs: [pr(300), pr(500)],
+      setup: (store) => {
+        const queues = store.queues();
+        queues.start(2, id(11), 'antigravity');
+        queues.end(2);
+        queues.setControl(2, 'stopped');
+        for (const step of [31, 32]) queues.done(3, id(step), 300);
+        queues.setControl(4, 'paused');
+        queues.done(5, id(51), 500);
+        queues.sweep(5, 'done', 'invented');
+        const s = store.forecastSettings().get();
+        store
+          .forecastSettings()
+          .save({ ...s, queues: 1, runs: (s.runs ?? []).filter((r, i) => i === 0 || r.start !== 'now') });
+      },
+    });
+    try {
+      await browser(async (b) => {
+        const { page, evaluate, until, errors } = b;
+        await fixture.open(b);
+        const river = `document.querySelector('[data-testid="wg-river"]')`;
+        const clean = (/** @type {string} */ el) => `(${el}).textContent.replace(/[\\s\\u00a0]+/g, ' ').trim()`;
+        const heads = `[...${river}.querySelectorAll('.bx-rv-head')].map((e) => ${clean('e')})`;
+        await until(`${heads}.some((h) => h.includes(${JSON.stringify(words.landing.slice(5))}))`, 15000);
+        const said = /** @type {string[]} */ (await evaluate(heads));
+        for (const [i, w] of [words.stopped, words.landing, words.paused, words.closed].entries())
+          assert.ok(said[i + 1]?.startsWith(w.slice(0, 4)) && said[i + 1]?.includes(w.slice(5)), `${w}: ${said}`);
+        // The later queue is Q-06 on its head and in the plan's Run block.
+        assert.equal(said.length, 6);
+        assert.match(said[5] ?? '', /^Q-06/);
+        const run = await evaluate(clean(`${river}.querySelector('nerv-run-block')`));
+        assert.match(run, /Q-06/);
+        assert.doesNotMatch(run, /Q-0[2-5]/);
+        // The closed batch's own band stands on its lane.
+        await fixture.openPast(b);
+        await until(`!!${river}.querySelector('bx-batch-band[data-batch-id="q5-p1"]')`, 10000);
+
+        const items = `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
+        const more = (/** @type {number} */ i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-more')[${i}]`;
+        await evaluate(`${more(3)}.click()`);
+        await until(`${items}.length > 0`, 5000);
+        assert.deepEqual(await evaluate(items), words.menu);
+        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await until(`${items}.length === 0`, 5000);
+        await evaluate(`${more(1)}.click()`);
+        await until(`${items}.length > 0`, 5000);
+        assert.deepEqual(await evaluate(items), words.stoppedMenu);
+        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+        await until(`${items}.length === 0`, 5000);
+        await evaluate(AXE_SOURCE);
+        const axe = axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' });
+        assert.deepEqual(await evaluate(axe), NO_FINDINGS);
+
+        // On a phone a queue with no batch drawn is said in the line above the River.
+        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        const line = `${river}.querySelector('[data-testid="rv-phone-states"]')`;
+        await until(`!!${line} && ${clean(line)} === ${JSON.stringify(words.closed.replace(' ', ': '))}`, 10000);
+        assert.deepEqual(await evaluate(axe), NO_FINDINGS, 'axe at 390 px');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}

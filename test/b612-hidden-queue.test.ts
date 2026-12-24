@@ -5,11 +5,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { riverPlan } from '../src/batch-river.ts';
+import * as river from '../src/batch-river.ts';
+import { riverPast, riverPlan } from '../src/batch-river.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
+import { DEFAULT_QUEUE_RUNNER, queueControls, runRows, type QueueRun } from '../src/queue-runs.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { Store } from '../src/store.ts';
 
@@ -139,5 +140,67 @@ describe('B-612 a lower number of queues leaves nothing hidden that goes on', ()
       plan.some((b) => b.queue === 2),
       'its job runs and it holds its steps, but no column shows it',
     );
+  });
+
+  it('a stopped queue above the number keeps its lane while it holds open steps; its skipped ones are free', () => {
+    const plan = riverPlan(nodes, {
+      queues: 1,
+      controls: [{ queue: 2, control: 'stopped' }],
+      current: new Map([
+        [
+          2,
+          [
+            { step: STEPS[0]!, state: 'open' },
+            { step: STEPS[1]!, state: 'skipped' },
+          ],
+        ],
+      ]),
+    });
+    assert.deepEqual(
+      plan.map((b) => [b.queue, b.steps.map((s) => s.id)]),
+      [
+        [1, [STEPS[1]]],
+        [2, [STEPS[0]]],
+      ],
+    );
+  });
+
+  it('a queue whose PR is still landing is known until the PR is merged or closed', () => {
+    const batch = (pr: number | null) => [{ queue: 2, steps: [{ step: STEPS[0]!, state: 'done' as const, pr }] }];
+    const read = (status: string) => [{ repo: 'alpha', number: 7, status }] as never;
+    const none = new Map<string, WorkGraphNode>();
+    for (const status of ['green', 'pending', 'draft', 'failed', 'conflict', 'behind', 'fork'])
+      assert.deepEqual([...river.landingPrs(batch(7), read(status), none)], [[2, 1]], status);
+    for (const status of ['merged', 'closed'])
+      assert.deepEqual([...river.landingPrs(batch(7), read(status), none)], [], status);
+    assert.deepEqual([...river.landingPrs(batch(null), read('green'), none)], []);
+    // One PR for two steps, or in two batches, counts once.
+    assert.deepEqual([...river.landingPrs([...batch(7), ...batch(7)], read('green'), none)], [[2, 1]]);
+    // The Landing zone did not say: the graph's own open PR does.
+    const known = new Map([[STEPS[0]!, { ...nodes[0]!, prs: [{ number: 7, state: 'open', ci: null }] }]]);
+    assert.deepEqual([...river.landingPrs(batch(7), null, known)], [[2, 1]]);
+    assert.deepEqual([...river.landingPrs(batch(7), null, none)], []);
+  });
+
+  it('its finished batches stay in the past while it has a lane', () => {
+    const past = [{ queue: 2, batch: 3, ended: '2026-12-06T10:00:00Z', steps: [] }];
+    assert.deepEqual(riverPast(past, [], 1), []);
+    assert.deepEqual(
+      riverPast(past, [], 1, [2]).map((b) => b.id),
+      ['q2-p3'],
+    );
+  });
+
+  it('a queue set for later is numbered after it, and its menu offers Resume and Stop only', () => {
+    const now = Date.parse('2026-12-06T10:00:00Z');
+    const later: QueueRun = { runner: 'claude', model: 'default', start: now + 3_600_000 };
+    const settings = { queues: 1, runs: [later] };
+    assert.equal(runRows(settings, now)[1]!.agents[0]!.queue, 2);
+    assert.equal(runRows(settings, now, 2)[1]!.agents[0]!.queue, 3);
+    const above = (controls: { queue: number; control: 'paused' | 'stopped' }[]) =>
+      queueControls(settings, 2, now, controls, true);
+    assert.deepEqual(above([]), { later: false, models: [], control: null, stop: true, above: true });
+    assert.equal(above([{ queue: 2, control: 'paused' }]).stop, true);
+    assert.equal(above([{ queue: 2, control: 'stopped' }]).stop, false);
   });
 });
