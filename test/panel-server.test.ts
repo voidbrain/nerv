@@ -1,0 +1,455 @@
+// F-011-T08: the panel link across its join: a real TLS listener and client, NERV's own Store, invented data.
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { request } from 'node:https';
+import { homedir, tmpdir } from 'node:os';
+import type { AddressInfo, Server } from 'node:net';
+import { join } from 'node:path';
+import type { TLSSocket } from 'node:tls';
+import { appsApi } from '../src/apps-api.ts';
+import { AppRunner } from '../src/apps-launchd.ts';
+import { appsPlace } from '../src/apps.ts';
+import { readConfig } from '../src/config.ts';
+import { initializeNativeTLS, NativeAuth } from '../src/native-auth.ts';
+import { makePanelServer, panelAddress } from '../src/panel-server.ts';
+import { methodSchemas } from '../src/rpc-schemas.ts';
+import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers are read field by field
+type Json = Record<string, any>;
+type Answer = { status: number; value: Json; protocol: string | null };
+const ROOT = 'r'.repeat(32);
+
+async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs = 200) {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-panel-'));
+  const tls = initializeNativeTLS(home);
+  const auth = new NativeAuth(home);
+  const store = new Store(':memory:');
+  const attacks: string[] = [];
+  const server = makePanelServer(Object.assign(store as unknown as StoreApi, extra), {
+    auth,
+    tls,
+    home,
+    settings: () => ({ language: 'en', timeZone: 'Europe/Rome' }),
+    onAttack: (detail) => attacks.push(detail),
+    waitMs,
+  });
+  const native = makeServer(store, ROOT, {
+    tls,
+    native: { auth, fingerprint: tls.fingerprint, port: 4319, webPort: 4317, panelPort: 4320 },
+  });
+  for (const s of [server, native]) await new Promise<void>((done) => s.listen(0, '127.0.0.1', done));
+  t.after(async () => {
+    for (const s of [server, native]) {
+      s.closeAllConnections();
+      await new Promise((done) => s.close(done));
+    }
+    auth.close();
+    store.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  const call = (
+    path: string,
+    o: { method?: string; token?: string; json?: unknown; raw?: string; headers?: object; to?: Server } = {},
+  ) =>
+    new Promise<Answer>((resolve, reject) => {
+      const payload = o.raw ?? (o.json === undefined ? undefined : JSON.stringify(o.json));
+      const req = request(
+        {
+          hostname: '127.0.0.1',
+          port: ((o.to ?? server).address() as AddressInfo).port,
+          path,
+          method: o.method ?? (payload === undefined ? 'GET' : 'POST'),
+          ca: tls.cert,
+          agent: false,
+          ...(o.to ? {} : { maxVersion: 'TLSv1.2' as const }),
+          headers: { ...(o.token ? { Authorization: `Bearer ${o.token}` } : {}), ...o.headers },
+        },
+        (res) => {
+          const protocol = (res.socket as TLSSocket).getProtocol();
+          let data = '';
+          res.on('data', (v) => (data += v));
+          res.on('end', () => resolve({ status: res.statusCode!, value: JSON.parse(data), protocol }));
+        },
+      );
+      req.on('error', reject);
+      req.end(payload);
+    });
+  const pair = async (scopes: string[] = ['read', 'decide', 'ask'], label = 'Panel') => {
+    const made = await call('/api/pairing/claim', { json: { ticket: auth.issuePanel(label, scopes).ticket } });
+    assert.equal(made.status, 201);
+    return made.value as { token: string; clientId: string; scopes: string[] };
+  };
+  const card = (tool: string, args: Record<string, unknown>, trust: 'trusted' | 'tainted' = 'trusted') => {
+    const sortie = store.ledger.openSortie('panel-test', 'Invented request', trust);
+    const asked = store.runAction(sortie, { tool, args, stage: 'prototype' });
+    assert.ok(asked.approvalId, JSON.stringify(asked));
+    return asked.approvalId;
+  };
+  const cards = async (token: string) => (await call('/api/panel/approvals', { token })).value.cards as Json[];
+  const reminders = () => (store.db.prepare('SELECT count(*) AS n FROM reminders').get() as { n: number }).n;
+  return { home, auth, store, attacks, reminders, native, call, pair, card, cards };
+}
+const reminder = (title = 'Water the plants') => ({ title, due: '2099-01-01T00:00:00Z' });
+
+test('a panel pairs once, reads the status over TLS 1.2, and approves the card it showed', async (t) => {
+  const p = await panelLink(t, {
+    queueHealth: () =>
+      ['working', 'waiting', 'idle', 'paused', 'stopped'].map((state) => ({ state })) as ReturnType<
+        NonNullable<StoreApi['queueHealth']>
+      >,
+  });
+  const { ticket } = p.auth.issuePanel('Panel', ['decide']);
+  const claimed = await p.call('/api/pairing/claim', { json: { ticket } });
+  assert.equal(claimed.status, 201);
+  assert.equal(claimed.protocol, 'TLSv1.2');
+  assert.deepEqual(claimed.value.scopes, ['read', 'decide']);
+  assert.equal((await p.call('/api/pairing/claim', { json: { ticket } })).status, 400);
+  const { token, clientId } = claimed.value as { token: string; clientId: string };
+  const id = p.card('reminders.add', reminder());
+  const status = await p.call('/api/panel', { token });
+  assert.equal(status.status, 200);
+  const { ageMs, ...rest } = status.value;
+  assert.ok(ageMs >= 0 && ageMs < 5000);
+  assert.deepEqual(rest, { v: 1, approvals: 1, queues: { running: 1, waiting: 2, stopped: 2 }, printer: null });
+  const [shown] = await p.cards(token);
+  assert.deepEqual(Object.keys(shown!), ['id', 'version', 'title', 'text', 'canDecide', 'expiresInS']);
+  assert.equal(shown!.id, id);
+  assert.equal(shown!.canDecide, true);
+  assert.match(shown!.text, /Water the plants/);
+  assert.ok(shown!.version.length <= 64 && shown!.expiresInS > 0);
+  const path = `/api/panel/approvals/${id}`;
+  const json = { version: shown!.version, decision: 'approve' };
+  assert.deepEqual((await p.call(path, { token, json })).value, { ok: true });
+  assert.equal(p.reminders(), 1);
+  assert.equal((await p.call(path, { token, json })).status, 409);
+  assert.equal(p.reminders(), 1);
+  const row = p.store.db.prepare('SELECT source FROM approvals WHERE id=?').get(id) as { source: string };
+  assert.equal(row.source, `panel:${clientId}`);
+  assert.match(row.source, new RegExp(methodSchemas['approvals.decide'].properties.source.pattern));
+  assert.equal((await p.call('/api/panel/ask', { token, json: { question: 'Hello?' } })).status, 403);
+});
+
+test('a card that changed, expired, or was not shown is never decided', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const id = p.card('reminders.add', reminder());
+  const [shown] = await p.cards(token);
+  const send = (json: unknown) => p.call(`/api/panel/approvals/${id}`, { token, json });
+  assert.equal((await send({ version: '0'.repeat(64), decision: 'approve' })).status, 409);
+  for (const json of [
+    { decision: 'approve' },
+    { version: shown!.version, decision: 'edit' },
+    { version: shown!.version, decision: 'approve', useSuggestedFix: true },
+  ])
+    assert.equal((await send(json)).status, 400);
+  const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+  p.store.db
+    .prepare('UPDATE approvals SET card=? WHERE id=?')
+    .run(JSON.stringify({ ...JSON.parse(row.card), args: reminder('Something else') }), id);
+  assert.equal((await send({ version: shown!.version, decision: 'approve' })).status, 409);
+  const [changed] = await p.cards(token);
+  p.store.db.prepare('UPDATE approvals SET expires=? WHERE id=?').run('2000-01-01T00:00:00.000Z', id);
+  assert.equal((await send({ version: changed!.version, decision: 'approve' })).status, 409);
+  assert.equal(p.reminders(), 0);
+});
+
+test('a decision that races another, or whose action is slow, is told as the ledger has it', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const real = p.store.decide.bind(p.store);
+  const never = new Promise<never>(() => undefined);
+  const during: Record<string, (id: string, ...rest: unknown[]) => unknown> = {
+    changed: (id, ...rest) => {
+      const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+      const card = JSON.stringify({ ...JSON.parse(row.card), heldUntil: '2098-01-01T00:00:00.000Z' });
+      p.store.db.prepare('UPDATE approvals SET card=? WHERE id=?').run(card, id);
+      return (real as (...a: unknown[]) => unknown)(id, ...rest);
+    },
+    rejectedElsewhere: (id) => (real(id, 'reject', 'dashboard'), never),
+    approvedElsewhere: (id) => (real(id, 'approve', 'dashboard'), never),
+    slow: (id, ...rest) => ((real as (...a: unknown[]) => unknown)(id, ...rest), never),
+    stuck: () => never,
+  };
+  const status: Record<string, number> = {};
+  for (const [name, decide] of Object.entries(during)) {
+    const id = p.card('reminders.add', reminder(name));
+    const shown = (await p.cards(token)).find((c) => c.id === id)!;
+    p.store.decide = decide as unknown as typeof p.store.decide;
+    const json = { version: shown.version, decision: 'approve' };
+    status[name] = (await p.call(`/api/panel/approvals/${id}`, { token, json })).status;
+    p.store.decide = real;
+  }
+  assert.deepEqual(status, { changed: 409, rejectedElsewhere: 409, approvedElsewhere: 409, slow: 200, stuck: 503 });
+});
+
+test('high-risk, cut and secret-bearing cards are readable and decided only in the dashboard', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const secret = 'ghp_' + 'a1B2'.repeat(10);
+  p.card('reminders.add', reminder('Long '.repeat(80)));
+  p.card('reminders.add', reminder(`Key ${secret}`));
+  p.card('reminders.add', reminder('Turned \u202Earound'));
+  p.card('reminders.add', reminder('Escaped \u001b[8m'));
+  p.card('reminders.add', reminder(`Read ${p.home}/config.json`));
+  // Each reason alone, on a card that could otherwise be decided.
+  for (const change of [
+    { pattern: 'blue' },
+    { effect: 'physical' },
+    { effect: 'irreversible' },
+    { outside: 'Text from outside is in the request.' },
+    { tool: 'reminders.cancel' },
+    { tool: 'kaji.run' },
+    { tool: 'someserver.write' },
+  ]) {
+    const id = p.card('reminders.add', reminder());
+    const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+    p.store.db
+      .prepare('UPDATE approvals SET card=? WHERE id=?')
+      .run(JSON.stringify({ ...JSON.parse(row.card), ...change }), id);
+  }
+  const cards: Json[] = [];
+  // Five at a time, as the panel gets them.
+  for (let page = 0; page < 3; page++) {
+    const shown = await p.cards(token);
+    cards.push(...shown);
+    for (const c of shown) p.store.db.prepare("UPDATE approvals SET decision='edit' WHERE id=?").run(`${c.id}`);
+  }
+  assert.equal(cards.length, 12);
+  p.store.db.prepare("UPDATE approvals SET decision=NULL WHERE decision='edit'").run();
+  for (const c of cards) {
+    // A new key each time: ten decisions a minute is a panel's limit.
+    const { token } = await p.pair(['decide'], 'Fresh');
+    assert.equal(c.canDecide, false, c.text);
+    assert.ok(c.title.length <= 60 && c.text.length <= 240 && !/[\n\u202E]/.test(c.text));
+    for (const decision of ['approve', 'reject'])
+      assert.equal(
+        (await p.call(`/api/panel/approvals/${c.id}`, { token, json: { version: c.version, decision } })).status,
+        403,
+      );
+  }
+  assert.ok(!JSON.stringify(cards).includes(secret));
+  assert.equal(p.store.approvals(20).length, 12);
+  assert.ok(!JSON.stringify(cards).includes(p.home));
+});
+
+test('each kind of key opens only its own listener, and a panel only its own routes', async (t) => {
+  const p = await panelLink(t);
+  const { token, clientId } = await p.pair();
+  const companion = p.auth.claim(p.auth.issue('Mac').ticket).token;
+  assert.equal((await p.call('/api/panel', { token: companion })).status, 401);
+  assert.equal((await p.call('/api/panel', { token: ROOT })).status, 401);
+  assert.equal((await p.call('/api/panel')).status, 401);
+  assert.equal((await p.call('/api/status', { token, to: p.native })).status, 401);
+  const ticket = p.auth.issuePanel('Other', ['read']).ticket;
+  assert.equal((await p.call('/api/pairing/claim', { json: { ticket }, to: p.native })).status, 400);
+  const mac = p.auth.issue('Mac 2').ticket;
+  assert.equal((await p.call('/api/pairing/claim', { json: { ticket: mac } })).status, 400);
+  for (const path of ['/', '/api/status', '/api/approvals', '/api/clients', '/api/panel?x=1', '/api/panel/'])
+    assert.equal((await p.call(path, { token })).status, 403, path);
+  assert.equal((await p.call('/api/panel', { token, headers: { Origin: 'https://example.com' } })).status, 403);
+  const reader = await p.pair(['read'], 'Reader');
+  const id = p.card('reminders.add', reminder());
+  const [shown] = await p.cards(reader.token);
+  assert.equal(shown!.canDecide, false);
+  const json = { version: shown!.version, decision: 'approve' };
+  assert.equal((await p.call(`/api/panel/approvals/${id}`, { token: reader.token, json })).status, 403);
+  // Withdrawn by the existing revoke, over the existing listener.
+  const listed = (await p.call('/api/clients', { token: ROOT, to: p.native })).value as unknown as { id: string }[];
+  assert.ok(listed.some((c) => c.id === clientId));
+  const gone = await p.call(`/api/clients/${clientId}`, { method: 'DELETE', token: ROOT, to: p.native });
+  assert.equal(gone.status, 200);
+  assert.equal((await p.call('/api/panel', { token })).status, 401);
+});
+
+test('only the admin makes a panel invitation, and only with known scopes', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const ask = (json: unknown, key?: string) =>
+    p.call('/api/pairing/panel-tickets', { json, to: p.native, ...(key ? { token: key } : {}) });
+  assert.equal((await ask({ label: 'A', scopes: ['read'] })).status, 401);
+  assert.equal((await ask({ label: 'A', scopes: ['read'] }, token)).status, 401);
+  assert.equal((await ask({ label: 'A', scopes: ['admin'] }, ROOT)).status, 400);
+  assert.equal((await ask({ label: '', scopes: ['read'] }, ROOT)).status, 400);
+  const made = await ask({ label: 'A', scopes: ['ask'] }, ROOT);
+  assert.equal(made.status, 201);
+  assert.deepEqual([made.value.port, made.value.scopes], [4320, ['read', 'ask']]);
+});
+
+test('oversized, slow-to-guess and too frequent requests are refused', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const id = p.card('reminders.add', reminder());
+  const path = `/api/panel/approvals/${id}`;
+  const big = JSON.stringify({ version: 'x'.repeat(2000), decision: 'approve' });
+  assert.equal((await p.call(path, { token, raw: big, headers: { 'Content-Length': big.length } })).status, 413);
+  // Without a length the reading stops at the limit: an error or a closed connection, never a decision.
+  await p.call(path, { token, raw: big, headers: { 'Transfer-Encoding': 'chunked' } }).then(
+    (r) => assert.equal(r.status, 400),
+    () => undefined,
+  );
+  assert.equal((await p.call(path, { token, raw: 'no' })).status, 400);
+  assert.equal(p.store.approvals(5).length, 1);
+  for (let i = 0; i < 10; i++) assert.equal((await p.call('/api/panel', { token: 'f'.repeat(64) })).status, 401);
+  assert.deepEqual(p.attacks, []);
+  assert.equal((await p.call('/api/panel', { token: 'f'.repeat(64) })).status, 429);
+  assert.equal(p.attacks.length, 1);
+  // Past the limit not even a good ticket is looked at; it stays good.
+  const { ticket } = p.auth.issuePanel('Other', ['read']);
+  assert.equal((await p.call('/api/pairing/claim', { json: { ticket } })).status, 429);
+  assert.ok(p.auth.claimPanel(ticket));
+  // A paired panel at the same address goes on, up to its own limit.
+  let last = 0;
+  for (let i = 0; i < 61; i++) last = (await p.call('/api/panel', { token })).status;
+  assert.equal(last, 429);
+});
+
+test('one question at a time, with a short plain answer or a 503', async (t) => {
+  const asked: unknown[][] = [];
+  let reply: Promise<ChatReply> = Promise.resolve({
+    sortieId: 's',
+    reply: `Two\nqueues run in ${homedir()}/x. ` + 'More. '.repeat(100),
+    steps: [],
+    waiting: [],
+  });
+  const p = await panelLink(t, {
+    chat: (...a) => {
+      asked.push(a);
+      return reply;
+    },
+  });
+  const { token, clientId } = await p.pair();
+  const ask = (question: unknown) => p.call('/api/panel/ask', { token, json: { question } });
+  const said = await ask('What runs?');
+  assert.equal(said.status, 200);
+  assert.ok(said.value.answer.startsWith('Two queues run in ~/x.') && said.value.answer.length <= 300);
+  const [message, conversation, options] = asked[0]!;
+  assert.equal(message, 'What runs?');
+  assert.ok(clientId.replaceAll('-', '').startsWith((conversation as string).slice('panel:'.length)));
+  assert.equal((options as { quoted: boolean }).quoted, true);
+  for (const bad of ['', '/log full', 'x'.repeat(201)]) assert.equal((await ask(bad)).status, 400);
+  assert.equal(asked.length, 1);
+  reply = new Promise(() => undefined);
+  const [a, b] = await Promise.all([ask('First?'), ask('Second?')]);
+  assert.deepEqual([a.status, b.status].sort(), [429, 503]);
+});
+
+test('a busy NERV answers with its last reading and its age', async (t) => {
+  let busy = false;
+  const p = await panelLink(t, {
+    queueHealth: () => {
+      if (busy) throw new Error(`Busy in ${homedir()}`);
+      return [];
+    },
+  });
+  const { token } = await p.pair();
+  busy = true;
+  const none = await p.call('/api/panel', { token });
+  assert.equal(none.status, 503);
+  assert.ok(!JSON.stringify(none.value).includes(homedir()));
+  busy = false;
+  assert.equal((await p.call('/api/panel', { token })).status, 200);
+  busy = true;
+  await new Promise((done) => setTimeout(done, 30));
+  const old = await p.call('/api/panel', { token });
+  assert.equal(old.status, 200);
+  assert.ok(old.value.ageMs >= 25);
+});
+
+test('panel keys end after 30 days, a new one for the name replaces the old, and credentials from before stay', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-panel-keys-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  // The file as the version before panels left it.
+  const before = new DatabaseSync(join(home, 'native-auth.sqlite'));
+  before.exec(
+    "PRAGMA user_version=1;CREATE TABLE identity(id TEXT NOT NULL);INSERT INTO identity VALUES('old');CREATE TABLE tickets(hash TEXT PRIMARY KEY,label TEXT NOT NULL,expires INTEGER NOT NULL);CREATE TABLE clients(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);INSERT INTO clients VALUES('mac','h','Mac',9999999999999,0);",
+  );
+  before.close();
+  const auth = new NativeAuth(home);
+  try {
+    assert.equal(auth.runtimeId, 'old');
+    const first = auth.claimPanel(auth.issuePanel('Panel', ['read'], 1000).ticket, 2000);
+    assert.throws(() => auth.claimPanel(auth.issuePanel('Late', ['read'], 1000).ticket, 121_001));
+    assert.ok(auth.panel(first.token, first.expiresAt - 1));
+    assert.equal(auth.panel(first.token, first.expiresAt), undefined);
+    const second = auth.claimPanel(auth.issuePanel('Panel', ['read', 'ask'], 3000).ticket, 4000);
+    assert.equal(auth.panel(first.token, 5000), undefined);
+    assert.deepEqual(auth.panel(second.token, 5000)?.scopes, ['read', 'ask']);
+    assert.equal(auth.authenticate(second.token, 5000), false);
+    assert.equal(auth.clients().length, 2);
+    const version = new DatabaseSync(join(home, 'native-auth.sqlite'), { readOnly: true });
+    // An earlier version refuses a higher number: after a rolled back update NERV would not start.
+    assert.deepEqual({ ...version.prepare('PRAGMA user_version').get() }, { user_version: 1 });
+    version.close();
+  } finally {
+    auth.close();
+  }
+});
+
+test('the panel setting is off by default and refuses what is not a free port', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-panel-config-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const read = (extra: object) => {
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome', ...extra }),
+    );
+    return readConfig(home).panel;
+  };
+  assert.equal(read({}), undefined);
+  assert.deepEqual(read({ panel: { port: 4320 } }), { port: 4320 });
+  for (const panel of [null, true, {}, { port: '4320' }, { port: 80 }, { port: 4317 }, { port: 4319 }, { port: 70000 }])
+    assert.throws(() => read({ panel }), /Invalid panel/, JSON.stringify(panel));
+  assert.throws(() => read({ panel: { port: 4320, host: '0.0.0.0' } }), /Invalid panel/);
+});
+
+test('the listener hangs up on an address outside the home network', () => {
+  for (const a of ['127.0.0.1', '10.0.0.7', '172.20.10.3', '192.168.4.9']) assert.equal(panelAddress(a), true, a);
+  for (const a of ['', '8.8.8.8', '100.64.0.1', '172.32.0.1', '192.0.2.4', '::1'])
+    assert.equal(panelAddress(a), false, a);
+});
+
+test('a panel with a page of its own is listed for the owner until it is withdrawn; a wrong page is ignored', async (t) => {
+  const p = await panelLink(t);
+  const claim = async (label: string, extra: object) => {
+    const { ticket } = p.auth.issuePanel(label, ['read']);
+    return p.call('/api/pairing/claim', { json: { ticket, ...extra } });
+  };
+  const runner = new AppRunner(appsPlace(p.home));
+  const web = makeServer(p.store, ROOT, { apps: appsApi(runner, 'linux', () => p.auth.panelPages()) });
+  await new Promise<void>((done) => web.listen(0, '127.0.0.1', done));
+  t.after(() => (web.closeAllConnections(), new Promise((done) => web.close(done))));
+  const panels = async (token = ROOT) => {
+    const answer = await fetch(`http://127.0.0.1:${(web.address() as AddressInfo).port}/api/apps`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return answer.status === 200 ? ((await answer.json()) as { panels?: unknown }).panels : answer.status;
+  };
+  assert.deepEqual(await panels(), []);
+  const wrong: object[] = [
+    { name: 'mosaico-1' },
+    { page: 'http://mosaico-1.local/nerv' },
+    { name: 'mosaico-1', page: 'http://mosaico-2.local/nerv' },
+    { name: 'mosaico-1', page: 'https://mosaico-1.local/nerv' },
+    { name: 'mosaico-1', page: 'http://mosaico-1.local/nerv?x' },
+    { name: 'a@example.com/', page: 'http://a@example.com/.local/nerv' },
+    { name: '<b>', page: 'http://<b>.local/nerv' },
+    { name: '-a', page: 'http://-a.local/nerv' },
+    { name: 'a'.repeat(41), page: `http://${'a'.repeat(41)}.local/nerv` },
+    { name: ['mosaico-1'], page: 'http://mosaico-1.local/nerv' },
+  ];
+  for (const extra of wrong) assert.equal((await claim('Wrong', extra)).status, 201, JSON.stringify(extra));
+  assert.deepEqual(await panels(), []);
+  const { value } = await claim('Kitchen', { name: 'mosaico-1', page: 'http://mosaico-1.local/nerv' });
+  const listed = { id: value.clientId, name: 'Kitchen', host: 'mosaico-1', address: 'http://mosaico-1.local/nerv' };
+  assert.deepEqual(await panels(), [listed]);
+  assert.equal(await panels(value.token), 401);
+  assert.deepEqual(p.auth.panelPages(value.expiresAt), []);
+  assert.equal((await claim('Other', { extra: 1 })).status, 400);
+  p.auth.revoke(value.clientId);
+  assert.deepEqual(await panels(), []);
+});

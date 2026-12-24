@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { MAX_SPEAR_HAPPENED, type EventKind, type EventPayloads, type Happened } from './events.ts';
 import type { Tool } from './policy.ts';
@@ -20,6 +21,12 @@ export interface LedgerApprovalHost {
   ): void;
   issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string;
 }
+
+/** F-011-T08: a card as it was shown: any change to it or to its end is another version. */
+export const cardVersion = (a: Pick<Approval, 'id' | 'card' | 'expires'>): string =>
+  createHash('sha256')
+    .update(JSON.stringify([a.id, a.card, a.expires]))
+    .digest('hex');
 
 /** The executor's check said no: the grant was not used for this call. */
 export class GrantDenied extends Error {

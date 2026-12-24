@@ -429,12 +429,10 @@ process.on('message', (value: unknown) => {
         return store.registerBattery(params as unknown as import('./batteries.ts').RegisterBatteryInput);
       case 'approvals.decide':
         return settledOutcome(
-          store.decide(
-            params.id as string,
-            params.decision as 'approve' | 'reject' | 'edit',
-            params.source as string,
-            params.useSuggestedFix === true ? { useSuggestedFix: true } : undefined,
-          ),
+          store.decide(params.id as string, params.decision as 'approve' | 'reject' | 'edit', params.source as string, {
+            ...(params.useSuggestedFix === true ? { useSuggestedFix: true } : {}),
+            ...(typeof params.version === 'string' ? { version: params.version } : {}),
+          }),
         );
       case 'events.page':
         return store.events(

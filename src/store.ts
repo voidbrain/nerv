@@ -133,7 +133,8 @@ import type { HistoryPage } from './history.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
+import { LEDGER_SCHEMA, Ledger, type Card, type Decision, type Proposal } from './ledger.ts';
+import { cardVersion } from './ledger-approvals.ts';
 import { ORCHESTRATION_SCHEMA, OrchestrationStore, upgradeOrchestrationSchema } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import type { PeerApproval } from './peer-approval.ts';
@@ -1724,7 +1725,20 @@ export class Store {
   releaseWorker(id: string, reason: string, confirmedStopped: boolean): void {
     this.sortiesController.releaseWorker(id, reason, confirmedStopped);
   }
-  decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
+  decide(
+    id: string,
+    decision: Decision,
+    source = 'api',
+    options?: { useSuggestedFix?: boolean; version?: string },
+  ): DecideResult {
+    // F-011-T08: only the waiting card the owner was shown. Nothing else runs between this and the decision.
+    if (options?.version !== undefined) {
+      const row = this.db
+        .prepare('SELECT id,card,expires FROM approvals WHERE id=? AND decision IS NULL AND expires>?')
+        .get(id, new Date().toISOString()) as { id: string; card: string; expires: string } | undefined;
+      if (!row || cardVersion({ ...row, card: JSON.parse(row.card) as Card }) !== options.version)
+        throw new Error('This card changed, expired or was decided.');
+    }
     if (!this.workerJobs.approval(id))
       try {
         this.assertActiveCoordinator();

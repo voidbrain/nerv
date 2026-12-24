@@ -4,6 +4,7 @@ import { mkdirSync, existsSync, writeFileSync, readFileSync, chmodSync, rmSync }
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { request } from 'node:https';
+import type { PanelLink } from './app-row.ts';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface Invitation {
   version: 1;
@@ -13,6 +14,32 @@ export interface Invitation {
   webPort: number;
   fingerprint: string;
   expiresAt: number;
+}
+/** What a panel may do, chosen by the owner when the invitation is made. */
+export const PANEL_SCOPES = ['read', 'decide', 'ask'] as const;
+export type PanelScope = (typeof PANEL_SCOPES)[number];
+export interface PanelClient {
+  id: string;
+  label: string;
+  scopes: PanelScope[];
+}
+/**
+ * The host name of a panel that has a web page of its own, as it says so when it pairs: only `http://<name>.local/nerv`
+ * with that same name, so what NERV later links to is an address on the home network and nothing else.
+ */
+export function panelHost(name: unknown, page: unknown): string | null {
+  return typeof name === 'string' &&
+    /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}[A-Za-z0-9])?$/.test(name) &&
+    page === panelPage(name)
+    ? name
+    : null;
+}
+const panelPage = (host: string) => `http://${host}.local/nerv`;
+/** `read` always, once each and in a fixed order; anything unknown is refused. */
+function panelScopes(value: unknown): PanelScope[] {
+  if (!Array.isArray(value) || value.some((v) => !PANEL_SCOPES.includes(v as PanelScope)))
+    throw new Error('Panel scopes are read, decide and ask.');
+  return PANEL_SCOPES.filter((s) => s === 'read' || value.includes(s));
 }
 export class NativeAuth {
   private db: DatabaseSync;
@@ -31,6 +58,11 @@ export class NativeAuth {
     }
     this.db.exec(
       `PRAGMA busy_timeout=2000;PRAGMA user_version=1;CREATE TABLE IF NOT EXISTS identity(id TEXT NOT NULL);CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,label TEXT NOT NULL,expires INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS clients(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);`,
+    );
+    // F-011-T08: panels have their own tables, so a panel's key is never a companion's, here or in an earlier version. The
+    // schema version stays 1: an earlier version refuses a higher one and could not start after an update is rolled back.
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS panel_tickets(hash TEXT PRIMARY KEY,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL);CREATE TABLE IF NOT EXISTS panels(id TEXT PRIMARY KEY,hash TEXT UNIQUE NOT NULL,label TEXT NOT NULL,scopes TEXT NOT NULL,expires INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0,host TEXT);',
     );
     this.db.prepare('INSERT INTO identity SELECT ? WHERE NOT EXISTS(SELECT 1 FROM identity)').run(randomUUID());
     this.runtimeId = (this.db.prepare('SELECT id FROM identity').get() as { id: string }).id;
@@ -88,11 +120,72 @@ export class NativeAuth {
     if (!/^[a-f0-9]{64}$/.test(token)) return false;
     return !!this.db.prepare('SELECT id FROM clients WHERE hash=? AND expires>? AND revoked=0').get(hash(token), now);
   }
+  /** F-011-T08: an invitation for a panel; its scopes are fixed here and the panel cannot ask for others. */
+  issuePanel(label: unknown, scopes: unknown, now = Date.now()) {
+    if (typeof label !== 'string' || !label.trim() || label.length > 60)
+      throw new Error('Client label must contain 1–60 characters.');
+    const granted = panelScopes(scopes);
+    this.db.prepare('DELETE FROM panel_tickets WHERE expires<=?').run(now);
+    if ((this.db.prepare('SELECT count(*) AS n FROM panel_tickets').get() as { n: number }).n >= 8)
+      throw new Error('Too many pending invitations.');
+    const ticket = randomBytes(32).toString('hex'),
+      expiresAt = now + 120000;
+    this.db
+      .prepare('INSERT INTO panel_tickets VALUES(?,?,?,?)')
+      .run(hash(ticket), label.trim(), granted.join(' '), expiresAt);
+    return { ticket, expiresAt, scopes: granted };
+  }
+  /** The owner's new invitation for a name replaces the panel that had it: its earlier key ends here. */
+  claimPanel(ticket: unknown, now = Date.now(), host: string | null = null) {
+    if (typeof ticket !== 'string' || !/^[a-f0-9]{64}$/.test(ticket)) throw new Error('Invalid or expired invitation.');
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const row = this.db
+        .prepare('SELECT label,scopes FROM panel_tickets WHERE hash=? AND expires>?')
+        .get(hash(ticket), now) as { label: string; scopes: string } | undefined;
+      if (!row) throw new Error('Invalid or expired invitation.');
+      this.db.prepare('DELETE FROM panel_tickets WHERE hash=?').run(hash(ticket));
+      this.db.prepare('DELETE FROM panels WHERE expires<=? OR revoked=1 OR label=?').run(now, row.label);
+      if ((this.db.prepare('SELECT count(*) AS n FROM panels').get() as { n: number }).n >= 8)
+        throw new Error('Too many paired panels.');
+      const clientId = randomUUID(),
+        token = randomBytes(32).toString('hex'),
+        expiresAt = now + 30 * 86400000;
+      this.db
+        .prepare('INSERT INTO panels(id,hash,label,scopes,expires,host) VALUES(?,?,?,?,?,?)')
+        .run(clientId, hash(token), row.label, row.scopes, expiresAt, host);
+      this.db.exec('COMMIT');
+      return { clientId, token, expiresAt, runtimeId: this.runtimeId, scopes: row.scopes.split(' ') as PanelScope[] };
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  panel(token: string, now = Date.now()): PanelClient | undefined {
+    if (!/^[a-f0-9]{64}$/.test(token)) return undefined;
+    const row = this.db
+      .prepare('SELECT id,label,scopes FROM panels WHERE hash=? AND expires>? AND revoked=0')
+      .get(hash(token), now) as { id: string; label: string; scopes: string } | undefined;
+    return row && { ...row, scopes: row.scopes.split(' ') as PanelScope[] };
+  }
+  /** The paired panels that have a web page, for the Apps page; a withdrawn or ended one is not among them. */
+  panelPages(now = Date.now()): PanelLink[] {
+    const rows = this.db
+      .prepare('SELECT id,label,host FROM panels WHERE host IS NOT NULL AND expires>? AND revoked=0 ORDER BY label')
+      .all(now) as { id: string; label: string; host: string }[];
+    return rows.map((r) => ({ id: r.id, name: r.label, host: r.host, address: panelPage(r.host) }));
+  }
   clients() {
-    return this.db.prepare('SELECT id,label,expires,revoked FROM clients ORDER BY expires').all();
+    const panels = this.db.prepare('SELECT id,label,expires,revoked,scopes FROM panels ORDER BY expires').all();
+    return [
+      ...this.db.prepare('SELECT id,label,expires,revoked FROM clients ORDER BY expires').all(),
+      ...panels.map((p) => ({ ...p, kind: 'panel', scopes: String(p.scopes).split(' ') })),
+    ];
   }
   revoke(id: string) {
-    return Number(this.db.prepare('UPDATE clients SET revoked=1 WHERE id=?').run(id).changes) > 0;
+    return ['clients', 'panels'].some(
+      (table) => Number(this.db.prepare(`UPDATE ${table} SET revoked=1 WHERE id=?`).run(id).changes) > 0,
+    );
   }
   close() {
     this.db.close();
