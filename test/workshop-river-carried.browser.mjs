@@ -56,8 +56,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       await browser(async (b) => {
         const { evaluate, until } = b;
         await fixture.open(b);
-        // F-238-T04: the older past shows once the reader scrolls up to it.
-        await fixture.openPast(b);
         // Stacked, the carried step's card in queue A's running batch says from where and why.
         const now = `${river}.querySelector('[data-batch-id="q1-b1"]')`;
         await until(`!!${now}`, 10000);
