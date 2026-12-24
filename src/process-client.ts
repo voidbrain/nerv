@@ -82,6 +82,9 @@ import {
   SLOW,
 } from './rpc.ts';
 import { killChild } from './kill-child.ts';
+/** How long a child has to end after SIGTERM; and more, while it ends a resumed coding session (B-608). */
+const END_MS = 2000;
+const RESUME_END_MS = 6000;
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -101,6 +104,8 @@ export class ProcessClient {
      after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
   private readonly ready: Promise<boolean>;
   private isReady = false;
+  /** B-608: a resumed coding session runs in the child, which must end it before it ends itself. */
+  private resuming = false;
   private readonly startupMs: number;
   /** B-126-T02: when the child was started, and the last of its error output, to say why it never became ready. */
   private readonly startedAt = Date.now();
@@ -159,6 +164,11 @@ export class ProcessClient {
       const step = (value as { nerv?: unknown; step?: unknown }).step;
       if ((value as { nerv?: unknown }).nerv === 'starting' && typeof step === 'string') {
         this.lastStep = { step: step.slice(0, 80), atMs: Date.now() - this.startedAt };
+        return;
+      }
+      const resume = value as { nerv?: unknown; on?: unknown };
+      if (resume.nerv === 'resuming') {
+        this.resuming = resume.on === true;
         return;
       }
       const auth = value as { nerv?: unknown; credential?: unknown; ok?: unknown };
@@ -377,15 +387,23 @@ export class ProcessClient {
       : 'no start-up step reported';
     return `${state}; ${step}; last error output: ${output}${output.endsWith('.') ? '' : '.'}`;
   }
-  /** SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever). */
+  /**
+   * SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever).
+   * B-608: SIGKILL after 8 s while a resumed session runs: to end it takes one second and a few reads of the process
+   * table, up to 4 s in all on a busy Mac; killed before, the session would work on. The service manager allows 20 s.
+   */
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
-      const timer = setTimeout(() => {
+      const kill = () => {
         killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
-      }, 2000);
+      };
+      let timer = setTimeout(() => {
+        if (this.resuming) timer = setTimeout(kill, RESUME_END_MS);
+        else kill();
+      }, END_MS);
       this.child.once('exit', () => {
         clearTimeout(timer);
         clearTimeout(last);

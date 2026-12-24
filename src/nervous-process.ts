@@ -132,21 +132,29 @@ const timer = setInterval(() => {
 }, 250);
 // F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
 // child process, so the scheduler keeps ticking meanwhile; one pass at a time.
-let resuming = false;
+let resuming: Promise<void> | undefined;
 const stopResumes = new AbortController();
 const resumeLimited = () => {
   if (resuming) return;
-  resuming = true;
-  void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+  let started = false;
+  // B-608: said to the coordinator, which gives this process time to end the session before it kills it.
+  const say = (on: boolean) => process.connected && process.send?.({ nerv: 'resuming', on });
+  resuming = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
     signal: stopResumes.signal,
+    onStart: () => {
+      started = true;
+      say(true);
+    },
     notify: (message, level) =>
       store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
         .id,
   })
+    .then(() => undefined)
     .catch(() => console.error('Session-limit resume pass failed.'))
     .finally(() => {
-      resuming = false;
+      resuming = undefined;
+      if (started && !stopResumes.signal.aborted) say(false);
     });
 };
 const resumeTimer = setInterval(resumeLimited, 60_000);
@@ -777,8 +785,13 @@ function stop() {
   clearInterval(resumeTimer);
   stopResumes.abort();
   prPoller.stop();
-  store.close();
-  if (process.connected) process.disconnect();
+  const end = () => {
+    store.close();
+    if (process.connected) process.disconnect();
+  };
+  // B-608: a session being resumed is ended first, and how it ended is kept and told.
+  if (resuming) void resuming.finally(end);
+  else end();
 }
 process.on('disconnect', stop);
 process.once('SIGTERM', stop);

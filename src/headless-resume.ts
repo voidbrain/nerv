@@ -37,6 +37,8 @@ export interface HeadlessResumeOptions {
   stopGraceMs?: number;
   /** NERV is stopping: the running session is ended too. */
   signal?: AbortSignal;
+  /** The program has started. */
+  onStart?: () => void;
   checkAvailability?: (intent: ResumeIntent) => Promise<ResumeAvailabilityCheck> | ResumeAvailabilityCheck;
   getBranch?: (repoPath: string) => string | null;
   sessionExists?: (target: HeadlessResumeTarget) => boolean;
@@ -48,7 +50,7 @@ const DEFAULT_PROMPT = 'Continue the interrupted task from the last checkpoint.'
 const DEFAULT_TIMEOUT_MS = 300_000;
 /** How long a stopped session and what it started have to end by themselves. */
 const STOP_GRACE_MS = 5000;
-/** The same while NERV stops: it is itself killed two seconds after the signal (src/process-client.ts). */
+/** The same while NERV stops, which waits for it (src/process-client.ts). */
 const ABORT_GRACE_MS = 1000;
 const MAX_OUTPUT = 4 << 20;
 
@@ -132,7 +134,7 @@ export function runProgram(
   args: readonly string[],
   cwd: string | undefined,
   timeoutMs: number,
-  { stopGraceMs = STOP_GRACE_MS, signal }: Pick<HeadlessResumeOptions, 'stopGraceMs' | 'signal'>,
+  { stopGraceMs = STOP_GRACE_MS, signal, onStart }: Pick<HeadlessResumeOptions, 'stopGraceMs' | 'signal' | 'onStart'>,
 ): Promise<ProgramEnd> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new ResumeRunError('NERV was stopping', false));
@@ -143,6 +145,7 @@ export function runProgram(
     } catch (err) {
       return reject(startFailure(bin, err));
     }
+    if (child.pid !== undefined) onStart?.();
     let stdout = '';
     let stderr = '';
     let stopped: string | undefined;
@@ -220,7 +223,7 @@ export function verifyHeadlessResumeIdentity(
  */
 export async function executeHeadlessResume(
   target: HeadlessResumeTarget,
-  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs' | 'stopGraceMs' | 'signal'> = {},
+  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'onStart'> = {},
 ): Promise<ResumeAttemptOutcome> {
   if (target.agent !== 'claude') {
     return {

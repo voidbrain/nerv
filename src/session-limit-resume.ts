@@ -171,7 +171,7 @@ export class SessionLimitResumes {
 
 export interface SessionLimitTickOptions extends Pick<
   HeadlessResumeOptions,
-  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal'
+  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'onStart'
 > {
   owner: string;
   now?: number;
@@ -236,6 +236,7 @@ export async function runSessionLimitTick(
       timeoutMs,
       ...(options.stopGraceMs !== undefined ? { stopGraceMs: options.stopGraceMs } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.onStart ? { onStart: options.onStart } : {}),
       ...(options.execFn ? { execFn: options.execFn } : {}),
       ...(options.getBranch ? { getBranch: options.getBranch } : {}),
       ...(options.sessionExists ? { sessionExists: options.sessionExists } : {}),
