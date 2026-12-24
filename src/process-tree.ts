@@ -243,8 +243,8 @@ export class DescendantTracker {
  * B-591: stops an agent (`child`, the leader of a process group) with what it started, also a command in a group of its
  * own, as Claude Code runs each: SIGTERM, then `graceMs` for all of them to end, then SIGKILL for what is left. What
  * they started is noted before the first signal, because a process whose parent has ended can no longer be told by it;
- * one that had lost its parent before that and is in a group of its own is not found. `endedAt`: when the agent ended, if
- * it had before the stop.
+ * one that had lost its parent before that and is in a group of its own is not found. `endedAt`: when the agent ended, from
+ * its `exit` event, once it has; a time taken after a slow reading could make another program's process count as its own.
  *
  * B-614-T03: the agent can start a process between that note and the signal. So its group is read again once it has
  * ended; one it started then in a group of its own is found only while the agent still runs (B-493-T10).
@@ -258,13 +258,14 @@ export async function endAgent(
   const pid = child.pid;
   if (pid === undefined) return;
   const runs = () => child.exitCode === null && child.signalCode === null;
-  const group = { endedAt: endedAt() };
+  const group = {
+    get endedAt() {
+      return endedAt();
+    },
+  };
   const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group });
   /** All it left, read now that it has ended; null: no table read. */
-  const left = async () => {
-    group.endedAt ??= Date.now();
-    return (await tracker.sample()) === null ? null : tracker.lastSeen();
-  };
+  const left = async () => ((await tracker.sample()) === null ? null : tracker.lastSeen());
   await tracker.sample();
   // The group by its number only while the agent runs: afterwards it can be another program's.
   const others = (await tracker.running(true)) ?? [];
