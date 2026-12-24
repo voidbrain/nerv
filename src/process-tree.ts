@@ -148,7 +148,11 @@ export class DescendantTracker {
       const inGroup = (e: ProcessEntry) =>
         this.group !== undefined &&
         e.pgid === this.rootPid &&
-        (held || (this.group.endedAt !== undefined && Date.parse(e.started) <= this.group.endedAt));
+        (held ||
+          // Another program with the job's number leads a group of its own by that number.
+          ((own || root === undefined) &&
+            this.group.endedAt !== undefined &&
+            Date.parse(e.started) <= this.group.endedAt));
       for (let grew = true; grew;) {
         grew = false;
         for (const e of table)
@@ -241,6 +245,9 @@ export class DescendantTracker {
  * they started is noted before the first signal, because a process whose parent has ended can no longer be told by it;
  * one that had lost its parent before that and is in a group of its own is not found. `endedAt`: when the agent ended, if
  * it had before the stop.
+ *
+ * B-614-T03: the agent can start a process between that note and the signal. So its group is read again once it has
+ * ended; one it started then in a group of its own is found only while the agent still runs (B-493-T10).
  */
 export async function endAgent(
   child: ChildProcess,
@@ -251,14 +258,20 @@ export async function endAgent(
   const pid = child.pid;
   if (pid === undefined) return;
   const runs = () => child.exitCode === null && child.signalCode === null;
-  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group: { endedAt } });
+  const group = { endedAt };
+  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group });
+  /** All it left, read now that it has ended; null: no table read. */
+  const left = async () => {
+    group.endedAt ??= Date.now();
+    return (await tracker.sample()) === null ? null : tracker.lastSeen();
+  };
   await tracker.sample();
   // The group by its number only while the agent runs: afterwards it can be another program's.
   const others = (await tracker.running(true)) ?? [];
   if (runs()) signal([-pid, ...others], 'SIGTERM');
-  else signal((await tracker.running()) ?? [], 'SIGTERM');
+  else signal((await left()) ?? [], 'SIGTERM');
   for (const until = Date.now() + graceMs; Date.now() < until;) {
-    if (!runs() && (await tracker.running())?.length === 0) break;
+    if (!runs() && (await left())?.length === 0) break;
     await new Promise((done) => setTimeout(done, 100));
   }
   if (runs()) signal([-pid], 'SIGKILL');

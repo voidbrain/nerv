@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-614-T03",
+  "parent": "B-614",
+  "title": "A stop also ends a process the agent starts just before the signal",
+  "goal": "After a stop nothing of the agent's group stays behind, also what came between NERV's last look and SIGTERM",
+  "status": "implemented",
+  "acceptance": [
+    "Found in the review of #2650: a child that starts between the last look at the process table and SIGTERM, and ignores SIGTERM, stayed behind (2 of 24 with a table that takes half a second). It holds for every agent that runs as a program, and for a resumed session at its time limit.",
+    "Failing tests first (test/b591-process-tree.test.ts): one with real stand-in processes, which the test starts and ends itself by their numbers, and a `ps` that lets the child come just after the last look; one with an invented table.",
+    "Once the agent has ended, NERV reads its process group again before it decides that all are gone. A process counts only when it had started by then and no other program has the agent's number; nothing else is signalled (the tests of B-591-T01, unchanged).",
+    "Not closed: a process that comes in that moment in a group of its own, from an agent that ends at once, has nothing that leads back to the agent. That is an open point of B-493-T10."
+  ],
+  "dependsOn": [
+    "B-591-T01"
+  ],
+  "resources": [
+    "src/process-tree.ts",
+    "test/b591-process-tree.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h remaining",
+    "basis": "Built 2026-12-24 in one go with the other gap the review of #2650 left. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

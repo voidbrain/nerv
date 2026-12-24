@@ -133,7 +133,7 @@ describe(
         );
     });
 
-    it("B-614: what the agent's group got after the last look is ended, never what came there once the agent was gone", async () => {
+    it("B-614: what the agent's group got after the last look is ended", async () => {
       const m = machine([[AGENT, 1, AGENT, EARLY]]);
       m.onFirstSignal(() => {
         m.agent.exitCode = 0;
@@ -146,14 +146,16 @@ describe(
       assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
       assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
       assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
+    });
 
-      const later = machine([[AGENT, 1, AGENT, EARLY]]);
-      later.onFirstSignal(() => {
-        later.agent.exitCode = 0;
-        later.table([[FOREIGN, 1, AGENT, 'Thu Dec  1 10:00:00 2095']]);
+    it("B-614: what came to the agent's group once the agent was gone is another program's", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[FOREIGN, 1, AGENT, 'Thu Dec  1 10:00:00 2095']]);
       });
-      await endAgent(later.child, 300, later.ps);
-      assert.deepEqual(later.sent, [[-AGENT, 'SIGTERM']]);
+      await endAgent(m.child, 300, m.ps);
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
     });
 
     it('an agent that never started is not signalled', async () => {
@@ -174,7 +176,10 @@ describe('B-614: a stop with real stand-in processes', { skip: process.platform 
       chmodSync(file(name), 0o755);
       return file(name);
     };
-    const child = script('child', `trap '' TERM\necho $$ > '${file('new')}'\nmv '${file('new')}' '${file('pid')}'\nexec sleep 30`);
+    const child = script(
+      'child',
+      `trap '' TERM\necho $$ > '${file('new')}'\nmv '${file('new')}' '${file('pid')}'\nexec sleep 30`,
+    );
     const agent = script('agent', `while [ ! -e '${file('go')}' ]; do sleep 0.05; done\n'${child}' &\nwait`);
     // The second look, the last one before the signal, is as it was before the child came.
     const ps = script(

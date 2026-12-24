@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS session_limit_targets (
   files TEXT,
   spent_usd REAL,
   run_id TEXT,
-  told TEXT
+  told TEXT,
+  goes_on_from TEXT
 );
 `;
 
@@ -56,6 +57,7 @@ const JOB_COLUMNS = {
   spent_usd: 'REAL',
   run_id: 'TEXT',
   told: 'TEXT',
+  goes_on_from: 'TEXT',
 };
 export function openSessionLimits(db: DatabaseSync): void {
   db.exec(SESSION_LIMIT_SCHEMA);
@@ -71,6 +73,8 @@ export interface LimitedJob {
   jobId: string;
   /** The run that was limited. */
   runId: string;
+  /** B-614-T02: the runs before it that it went on from without anyone asking: a Stop of one of them is for it too. */
+  goesOnFrom?: readonly string[];
   /** What that run was told (`promptHash`): a newer approval that says something else starts a new session. */
   told: string;
   /** The sortie of the approval it was started on. */
@@ -119,10 +123,13 @@ interface TargetRow {
   spent_usd: number | null;
   run_id: string | null;
   told: string | null;
+  goes_on_from: string | null;
 }
 
 /** B-614: a prompt, to compare with another; its text stays out of the table. */
 export const promptHash = (prompt: string): string => createHash('sha256').update(prompt.trim()).digest('hex');
+
+const runIds = (kept: string | null): string[] => (kept ? (JSON.parse(kept) as string[]) : []);
 
 const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -192,7 +199,7 @@ export class SessionLimitResumes {
     });
     this.db
       .prepare(
-        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt,job_id,sortie_id,by_queue,head,files,spent_usd,run_id,told) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt,job_id,sortie_id,by_queue,head,files,spent_usd,run_id,told,goes_on_from) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       )
       .run(
         intent.id,
@@ -209,6 +216,7 @@ export class SessionLimitResumes {
         job?.spentUsd ?? null,
         job?.runId ?? null,
         job?.told ?? null,
+        job?.goesOnFrom ? JSON.stringify(job.goesOnFrom) : null,
       );
     return { intent, target, ...(job ? { job } : {}) };
   }
@@ -261,13 +269,15 @@ export class SessionLimitResumes {
   }
 
   /** B-614: the job that waits to go on after the limit of this run, or of any run of this job. */
-  waiting(id: string): (Pick<LimitedJob, 'jobId' | 'runId'> & { resetAt: string }) | undefined {
+  waiting(id: string): { jobId: string; runId: string; goesOnFrom: string[]; resetAt: string } | undefined {
     const r = this.db
       .prepare(
-        "SELECT t.job_id AS jobId, t.run_id AS runId, i.reset_at AS resetAt FROM session_limit_targets t JOIN resume_intents i ON i.id = t.intent_id WHERE i.status = 'pending' AND t.job_id IS NOT NULL AND ? IN (t.job_id, t.run_id) LIMIT 1",
+        "SELECT t.job_id AS jobId, t.run_id AS runId, t.goes_on_from AS earlier, i.reset_at AS resetAt FROM session_limit_targets t JOIN resume_intents i ON i.id = t.intent_id WHERE i.status = 'pending' AND t.job_id IS NOT NULL AND ? IN (t.job_id, t.run_id) LIMIT 1",
       )
-      .get(id) as { jobId: string; runId: string; resetAt: number } | undefined;
-    return r && { jobId: r.jobId, runId: r.runId, resetAt: new Date(r.resetAt).toISOString() };
+      .get(id) as { jobId: string; runId: string; earlier: string | null; resetAt: number } | undefined;
+    return (
+      r && { jobId: r.jobId, runId: r.runId, goesOnFrom: runIds(r.earlier), resetAt: new Date(r.resetAt).toISOString() }
+    );
   }
 
   /** B-614: what the job's newest limited run was told (`promptHash`), also when it waits no more. */
@@ -310,6 +320,7 @@ export class SessionLimitResumes {
                 job: {
                   jobId: r.job_id,
                   runId: r.run_id ?? r.job_id,
+                  goesOnFrom: runIds(r.goes_on_from),
                   told: r.told ?? '',
                   sortieId: r.sortie_id!,
                   byQueue: r.by_queue === 1,
