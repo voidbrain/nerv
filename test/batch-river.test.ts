@@ -1069,7 +1069,7 @@ test('B-435-T02: a store batch runs while its job, claim or agent runs, between 
 
 // B-505-T04: QueueStore.next leaves every open and skipped step of another queue's batch out of its freeze, also one of
 // a queue above the count; so the River plans none of them in another queue.
-test("B-505-T04: a drained queue's steps are in no other queue's next batch, and stand in no batch", () => {
+test("B-505-T04, B-612: a drained queue's steps are in no other queue's next batch, and stand on its own lane", () => {
   const nodes = Array.from({ length: 6 }, (_, i) => node('S0' + (i + 1), { placement: i + 1 }));
   Object.assign(nodes[5]!, { dependsOn: ['alpha:S04'], state: 'locked' });
   const current = new Map([
@@ -1088,9 +1088,14 @@ test("B-505-T04: a drained queue's steps are in no other queue's next batch, and
     plan.map((b) => [b.id, steps(b)]),
     [
       ['q1-b1', ['S01']],
+      ['q2-b1', ['S02', 'S03', 'S04']],
       ['q1-b2', ['S05']],
     ],
     'the step that needs S04 waits too: nothing says when a drained queue ends',
+  );
+  assert.ok(
+    plan.find((b) => b.id === 'q2-b1')!.steps.every((x) => !x.next),
+    'a drained queue starts no next step',
   );
   // With the count raised again, the queue has its own batch back.
   assert.deepEqual(steps(riverPlan(nodes, { queues: 2, current }).find((b) => b.id === 'q2-b1')!), [
@@ -1134,11 +1139,13 @@ test('B-505-T04, B-505-T03: the pool says which queue holds a step, and gives no
     [1, [{ step: 'alpha:S01', state: 'open' }]],
     [2, [{ step: 'alpha:S02', state: 'open' }]],
   ]);
-  const plan = riverPlan(nodes, { queues: 1, rounds: 1, current });
+  // B-612: a queue above the count keeps its steps on its own lane; a stopped one has none.
+  const controls: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
+  const plan = riverPlan(nodes, { queues: 2, controls, rounds: 1, current });
   const items = nodes.map((n, i) => ({ id: n.id, start: now + i * H, end: now + (i + 1) * H }));
-  const held = heldElsewhere(current, 1, []);
+  const held = heldElsewhere(current, 2, controls);
   assert.deepEqual([...held], [['alpha:S02', 2]]);
-  // Q-01 is Stuck, Q-02 above the count.
+  // Q-01 is Stuck, Q-02 stopped.
   const noEnd = noEndSteps(nodes, plan, new Set([1]), held);
   assert.deepEqual(
     [...noEnd],
