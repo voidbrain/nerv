@@ -3,7 +3,8 @@
 // ref into the Git folder it is given, which must be the job's own, and a link planted there fails the run. Queue steps
 // on antigravity do not start yet (B-493 blocks them: test/queue-runs.test.ts). Invented repository and text only.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   chmodSync,
   existsSync,
@@ -132,7 +133,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
       .filter((c) => c.argv.length > 2);
   /** While the self-check ran: whether its folder was in the worktree, and what git listed there. */
   const status = () => JSON.parse(readFileSync(`${agy.calls}.status`, 'utf8')) as { folder: boolean; git: string };
-  return { home, repo, run, runner, ran, calls, status };
+  return { home, repo, agy, ownHome, run, runner, ran, calls, status };
 }
 
 describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
@@ -335,6 +336,66 @@ execFileSync('/bin/sleep', ['1.5']);`);
       runs = false;
       assert.equal((await again()).testPassed, true);
     });
+
+  // Review of #2607 at 15a7d54e: agy, in a session of its own, goes on without NERV.
+  it(
+    'B-493-T10: a NERV killed in the middle of a job leaves a note, and no agy starts there while the old one runs',
+    { skip: process.platform === 'darwin' ? false : 'macOS sandbox-exec' },
+    async () => {
+      const { home, repo, agy, ownHome, runner, calls } = setup(`
+const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]).permissions;
+const closed = deny.map((rule) => rule.slice('write_file('.length, -1)).find((path) => path.includes('/nerv-job-'));
+const profile = '(version 1)(allow default)(deny file-read* (subpath "' + closed + '"))';
+const left = require('node:child_process').spawn('/usr/bin/sandbox-exec', ['-p', profile, '/bin/sleep', '120'], { detached: true, stdio: 'ignore' });
+fs.writeFileSync('__HOME__/agy.pid', String(process.pid));
+fs.writeFileSync('__HOME__/left.tmp', String(left.pid));
+fs.renameSync('__HOME__/left.tmp', '__HOME__/left.pid');
+if (!fs.existsSync('__HOME__/once')) { fs.writeFileSync('__HOME__/once', ''); execFileSync('/bin/sleep', ['120']); }
+left.kill('SIGKILL');`);
+      const worktree = join(home, 'repos', 'alpha.worktrees', 'job-f001');
+      const src = (name: string) => JSON.stringify(new URL(`../src/${name}`, import.meta.url).href);
+      const nerv = spawn(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `import { createAgentRunner } from ${src('coding-agents.ts')};
+import { runCodingJobInWorktree } from ${src('coding-job.ts')};
+const [bin, home, repo] = process.argv.slice(1);
+const runner = createAgentRunner('antigravity', { bin, timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
+await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
+          agy.bin,
+          ownHome,
+          repo,
+        ],
+        { stdio: 'ignore' },
+      );
+      const left = join(home, 'left.pid');
+      try {
+        while (!existsSync(left) && nerv.exitCode === null) await new Promise((r) => setTimeout(r, 50));
+        assert.equal(nerv.exitCode, null, 'the job runs');
+        nerv.kill('SIGKILL');
+        await once(nerv, 'exit');
+        const before = calls().length;
+        const again = () => runner(worktree, 'go on', new AbortController().signal);
+        await assert.rejects(again(), /something of the job still runs: sleep \(pid \d+\)/);
+        assert.equal(calls().length, before, 'agy was not started');
+        for (const file of ['left.pid', 'agy.pid'])
+          process.kill(-Number(readFileSync(join(home, file), 'utf8')), 'SIGKILL');
+        assert.equal((await again()).testPassed, true);
+        const note = join(repo, '.git', 'worktrees', 'job-f001', 'nerv-job-runs.json');
+        assert.equal(existsSync(note), false, 'a clean look takes the note away');
+      } finally {
+        nerv.kill('SIGKILL');
+        for (const file of ['left.pid', 'agy.pid'])
+          try {
+            process.kill(-Number(readFileSync(join(home, file), 'utf8')), 'SIGKILL');
+          } catch {
+            /* nothing left of it */
+          }
+      }
+    },
+  );
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.
   for (const [what, plant] of [
