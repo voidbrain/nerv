@@ -110,75 +110,71 @@ for (const language of /** @type {const} */ (['en', 'it']))
     }
   });
 
-test(
-  "the fourth queue and the past's button fit at 1440 px, and the week keeps to its days",
-  { timeout: 180000 },
-  async () => {
-    const beta = (/** @type {number} */ n) => `beta:F-002-T0${n}`;
-    for (const language of /** @type {const} */ (['en', 'it'])) {
-      const fixture = await riverMock({
-        language,
-        clock: CLOCK,
-        repos: [
-          { id: 'alpha', emoji: '📡', label: 'Alpha' },
-          { id: 'beta', emoji: '🧱', label: 'Beta' },
-        ],
-        later: false,
-        batches: [
-          [beta(1), beta(2)],
-          [beta(3), beta(4)],
-        ],
-        // A failed train whose PR the last batch fixes: its line back widens the gaps between the queues.
-        trains: (at) => [
-          {
-            repo: 'beta',
-            number: 12,
-            members: [17],
-            checks: 'failed',
-            failed: [{ name: 'browser 3', url: '' }],
-            landed: false,
-            mergedAt: null,
-            startedAt: at(12),
-            prs: [{ number: 17, title: 'Invented 17', checks: 'failed', merged: false }],
-          },
-        ],
-        setup: (store) => store.queues().progress(4, beta(3), { state: 'open', pr: 17 }),
-      });
-      try {
-        await browser(async (b) => {
-          const { evaluate, until, page } = b;
-          await page('Emulation.setDeviceMetricsOverride', {
-            width: 1440,
-            height: 1036,
-            deviceScaleFactor: 1,
-            mobile: false,
-          });
-          await fixture.open(b);
-          await until(
-            `${river}.querySelectorAll('.bx-rv-head').length === 4 && !!document.querySelector('nerv-plan-column .bx-cal-chip') && !!${river}.querySelector('.bx-rv-return')`,
-            15000,
-          );
-          await settle();
-          assert.equal(
-            await evaluate(
-              `(() => { const s = ${river}.querySelector('.bx-rv-scroll'); return s.scrollWidth - s.clientWidth; })()`,
-            ),
-            0,
-            'no sideways scroll',
-          );
-          const days = await evaluate(
-            `[...document.querySelectorAll('nerv-plan-column .bx-cal-day')].map((d) => { const r = d.getBoundingClientRect(); return [r.left, r.right, ...[...d.querySelectorAll('.bx-cal-chip')].map((c) => c.getBoundingClientRect().right)]; })`,
-          );
-          assert.equal(days.length, 7);
-          for (const [n, [, ...rights]] of days.slice(0, -1).entries())
-            assert.ok(
-              Math.max(...rights) <= days[n + 1][0] + 0.5,
-              `day ${n + 1} runs into the next: ${JSON.stringify(days)}`,
-            );
+test('the fourth queue fits at 1440 px, and the week keeps to its days', { timeout: 180000 }, async () => {
+  const beta = (/** @type {number} */ n) => `beta:F-002-T0${n}`;
+  for (const language of /** @type {const} */ (['en', 'it'])) {
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      repos: [
+        { id: 'alpha', emoji: '📡', label: 'Alpha' },
+        { id: 'beta', emoji: '🧱', label: 'Beta' },
+      ],
+      later: false,
+      batches: [
+        [beta(1), beta(2)],
+        [beta(3), beta(4)],
+      ],
+      // A failed train whose PR the last batch fixes: its line back widens the gaps between the queues.
+      trains: (at) => [
+        {
+          repo: 'beta',
+          number: 12,
+          members: [17],
+          checks: 'failed',
+          failed: [{ name: 'browser 3', url: '' }],
+          landed: false,
+          mergedAt: null,
+          startedAt: at(12),
+          prs: [{ number: 17, title: 'Invented 17', checks: 'failed', merged: false }],
+        },
+      ],
+      setup: (store) => store.queues().progress(4, beta(3), { state: 'open', pr: 17 }),
+    });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until, page } = b;
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 1440,
+          height: 1036,
+          deviceScaleFactor: 1,
+          mobile: false,
         });
-      } finally {
-        fixture.close();
-      }
+        await fixture.open(b);
+        await until(
+          `${river}.querySelectorAll('.bx-rv-head').length === 4 && !!document.querySelector('nerv-plan-column .bx-cal-chip') && !!${river}.querySelector('.bx-rv-return')`,
+          15000,
+        );
+        await settle();
+        assert.equal(
+          await evaluate(
+            `(() => { const s = ${river}.querySelector('.bx-rv-scroll'); return s.scrollWidth - s.clientWidth; })()`,
+          ),
+          0,
+          'no sideways scroll',
+        );
+        const days = await evaluate(
+          `[...document.querySelectorAll('nerv-plan-column .bx-cal-day')].map((d) => { const r = d.getBoundingClientRect(); return [r.left, r.right, ...[...d.querySelectorAll('.bx-cal-chip')].map((c) => c.getBoundingClientRect().right)]; })`,
+        );
+        assert.equal(days.length, 7);
+        for (const [n, [, ...rights]] of days.slice(0, -1).entries())
+          assert.ok(
+            Math.max(...rights) <= days[n + 1][0] + 0.5,
+            `day ${n + 1} runs into the next: ${JSON.stringify(days)}`,
+          );
+      });
+    } finally {
+      fixture.close();
     }
-  },
-);
+  }
+});

@@ -4,10 +4,11 @@
   "parent": "F-238",
   "title": "A River card's whole waiting reason on hover, also when its two lines show a count",
   "goal": "No batch a card waits on is known only to the count",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the review of #2506: when a card's two lines count some batches ('Q-05·1 + 4 others through Q-02·2'), hovering or pressing the text shows the same short words, because Bricks takes both from one text. The missing names are then only in a line's reason, and nowhere if that line has no room",
-    "The card keeps its two lines; hover, keyboard and a tap show every batch by name, in Italian and English, by a second text on the batch that Bricks shows there (bricks:B-106-T07, not on Bricks' main yet, so no formal dependency until it is). A failing test first, with a line that has no room"
+    "The card keeps its two lines; hover, keyboard and a tap show every batch by name, in Italian and English, by a second text on the batch that Bricks shows there (bricks:B-106-T07, not on Bricks' main yet, so no formal dependency until it is). A failing test first, with a line that has no room",
+    "2026-12-23, Implemented: the card keeps its two lines, and its hover and the popover a press or Enter opens name every batch (waitsNote's whole text as the batch's noteFull). test/river-reasons.test.ts and test/workshop-river-line-room.browser.mjs, committed failing first, en and it. On 🧱 Bricks:B-106-T07. The card's own button opens it with a mouse, a key or a tap; only the mouse was tried."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,15 +35,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
     "reviewed": "2026-12-23",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2506,
+      "note": "recorded"
+    },
+    {
+      "pr": 2573,
       "note": "recorded"
     }
   ],
