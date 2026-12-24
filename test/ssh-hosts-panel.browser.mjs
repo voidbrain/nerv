@@ -14,13 +14,21 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { add: 'Add a host', saved: 'Host saved.', removed: 'Host removed.', count: '3 / 8 saved', via: 'through' },
+  en: {
+    add: 'Add a host',
+    saved: 'Host saved.',
+    removed: 'Host removed.',
+    count: '3 / 8 saved',
+    via: 'through',
+    off: 'From a phone you see the SSH hosts only while terminals are on for this base.',
+  },
   it: {
     add: 'Aggiungi un host',
     saved: 'Host salvato.',
     removed: 'Host rimosso.',
     count: '3 / 8 salvati',
     via: 'attraverso',
+    off: 'Da un telefono gli host SSH si vedono solo se i terminali sono attivi su questa base.',
   },
 };
 const CONFIG = `Host workbench
@@ -158,6 +166,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${panel}.querySelector('li[data-host="printer-room"] button').click()`);
         await until(`${at('sh-status')}.textContent === ${JSON.stringify(words.removed)}`, 10000);
         assert.equal(store.sshHosts().list().length, 2);
+
+        // What the server answers a phone while terminals are off (test/ssh-hosts.test.ts).
+        await evaluate(`(() => {
+          const real = window.fetch;
+          window.fetch = (input, init) =>
+            String(input?.url ?? input).includes('/api/ssh-')
+              ? Promise.resolve(new Response('{"error":"refused"}', { status: 403, headers: { 'content-type': 'application/json' } }))
+              : real(input, init);
+        })()`);
+        await evaluate(`${at('sh-add')}.querySelector('button').click()`);
+        await until(`${panel}.textContent.includes(${JSON.stringify(words.off)})`, 10000);
+        assert.equal(await evaluate(`${panel}.querySelectorAll('li[data-host]').length`), 0, 'and no host stays');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

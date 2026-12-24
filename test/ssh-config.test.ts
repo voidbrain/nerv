@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { readSshConfig, SSH_CONFIG_LIMITS, sshAlias } from '../src/ssh-config.ts';
+import { readSshConfig, readSshConfigApart, SSH_CONFIG_LIMITS, sshAlias } from '../src/ssh-config.ts';
 
 let root = '';
 let ssh = '';
@@ -183,6 +183,18 @@ describe('Include', () => {
     }
   });
 
+  it('has one limit for the config and all it includes together', () => {
+    const half = `Host half\n${'#'.repeat(SSH_CONFIG_LIMITS.bytes / 2)}\n`;
+    for (const name of ['a.conf', 'b.conf', 'c.conf']) put(name, half.replace('half', name[0]!));
+    const r = read('Include a.conf b.conf c.conf\nHost last\n');
+    assert.deepEqual(
+      r.hosts.map((h) => h.alias),
+      ['a', 'last'],
+      'the second does not fit any more',
+    );
+    assert.deepEqual(r.notes, ['limit']);
+  });
+
   it('offers at most the limit of hosts', () => {
     const r = read(Array.from({ length: SSH_CONFIG_LIMITS.hosts + 1 }, (_, i) => `Host h${i}`).join('\n'));
     assert.equal(r.hosts.length, SSH_CONFIG_LIMITS.hosts);
@@ -205,5 +217,33 @@ describe('a config that cannot be read', () => {
     put('id_invented', 'Host leaked\n');
     symlinkSync(join(ssh, 'id_invented'), join(ssh, 'config'));
     assert.deepEqual(read(), { state: 'unreadable', hosts: [], notes: [] });
+  });
+});
+
+describe('the reading in a thread of its own', () => {
+  it('gives the same answer', async () => {
+    const r = read('Host lab\n HostName 192.0.2.10\n');
+    assert.deepEqual(await readSshConfigApart(join(ssh, 'config')), r);
+  });
+
+  it('a config made to be slow holds neither the service nor the owner', async () => {
+    // Each of these names is held against each of the patterns.
+    const many = Array.from({ length: 400 }, (_, i) => `${'a'.repeat(60)}${i}`).join(' ');
+    const lines = Array.from({ length: 1500 }, (_, i) => `Host ${'*a'.repeat(30)}*b${i}\n Port 22`).join('\n');
+    put('config', `Host ${many}\n${lines}\n`);
+    let longest = 0;
+    let last = performance.now();
+    const beat = setInterval(() => {
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+    }, 5);
+    const started = performance.now();
+    const answers = await Promise.all([1, 2].map(() => readSshConfigApart(join(ssh, 'config'), 300)));
+    clearInterval(beat);
+    assert.equal(answers[0], answers[1], 'one read for both');
+    assert.deepEqual(answers[0], { state: 'unreadable', hosts: [], notes: ['limit'] });
+    assert.ok(performance.now() - started < 3000);
+    assert.ok(longest < 250, `the service stood still for ${Math.round(longest)} ms`);
   });
 });

@@ -12,6 +12,7 @@ import { REPLICATED_COORDINATOR_TABLES } from '../src/coordinator-snapshot.ts';
 import { makeServer } from '../src/server.ts';
 import { SshHostRefused, SshHostStore } from '../src/ssh-hosts.ts';
 import { Store } from '../src/store.ts';
+import { Terminals } from '../src/terminals.ts';
 
 const refused = (run: () => unknown, code: string) =>
   assert.throws(run, (e) => e instanceof SshHostRefused && e.code === code, code);
@@ -73,12 +74,21 @@ describe('the SSH hosts over HTTP', () => {
   let store: Store;
   let server: ReturnType<typeof makeServer>;
   let attacks: string[] = [];
-  const start = async (sshConfig?: string) => {
+  let session = '';
+  const start = async (sshConfig?: string, terminals?: Terminals) => {
     store = new Store(':memory:', undefined, { home: root });
-    server = makeServer(store, token, { ...(sshConfig ? { sshConfig } : {}), onAttack: (d) => void attacks.push(d) });
+    server = makeServer(store, token, {
+      ...(sshConfig ? { sshConfig } : {}),
+      ...(terminals ? { terminals } : {}),
+      onAttack: (d) => void attacks.push(d),
+    });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const { code } = (await call('session/codes', { method: 'POST' }, token)).body;
+    session = String(
+      (await call('session/exchange', { method: 'POST', body: JSON.stringify({ code }) }, '')).body.token,
+    );
   };
-  const call = async (path: string, init: RequestInit = {}, bearer = token) => {
+  const call = async (path: string, init: RequestInit = {}, bearer = session) => {
     const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/${path}`, {
       ...init,
       headers: { ...(bearer ? { authorization: `Bearer ${bearer}` } : {}), 'content-type': 'application/json' },
@@ -122,7 +132,7 @@ describe('the SSH hosts over HTTP', () => {
       assert.deepEqual(await remove('lab'), { status: 200, body: { hosts: [] } });
       assert.equal((await remove('lab')).status, 404);
       assert.doesNotMatch(said.join('\n'), /192\.0\.2\.10|tester|lab/i);
-      assert.deepEqual((await call('sorties')).body, [], 'no ledger entry');
+      assert.deepEqual((await call('sorties', {}, token)).body, [], 'no ledger entry');
     } finally {
       for (const s of spies) s.mock.restore();
     }
@@ -134,6 +144,46 @@ describe('the SSH hosts over HTTP', () => {
     for (const bearer of ['', 'x'.repeat(32)])
       for (const path of ['ssh-config', 'ssh-hosts'])
         assert.deepEqual(await call(path, {}, bearer), { status: 401, body: { error: 'Authentication required.' } });
+  });
+
+  it('not for the admin token, which programs hold', async () => {
+    await start(config);
+    await post({ alias: 'lab', label: 'Lab' });
+    const body = JSON.stringify({ alias: 'lab', label: 'Again' });
+    for (const [path, init] of [
+      ['ssh-config', {}],
+      ['ssh-hosts', {}],
+      ['ssh-hosts', { method: 'POST', body }],
+      ['ssh-hosts', { method: 'DELETE', body }],
+    ] as const) {
+      const r = await call(path, init, token);
+      assert.equal(r.status, 403, `${'method' in init ? init.method : 'GET'} ${path}`);
+      assert.doesNotMatch(JSON.stringify(r.body), /lab|192\.0\.2/i);
+    }
+    assert.equal(store.sshHosts().list().length, 1);
+  });
+
+  it('a paired phone only while terminals open on this base; the dashboard always', async () => {
+    let installed = true;
+    const terminals = new Terminals({
+      folders: () => [],
+      record: { open: async () => '', close: async () => {} },
+      startHost: () => ({ send: () => {}, stop: async () => {} }),
+      guard: (command) => command,
+      installed: () => installed,
+    });
+    await start(config, terminals);
+    const { code } = (await call('device/codes', { method: 'POST' })).body;
+    const pair = { method: 'POST', body: JSON.stringify({ code, name: 'Phone' }) };
+    const phone = String((await call('device/pair', pair, '')).body.token);
+    const seen = async (bearer: string) =>
+      Promise.all(['ssh-config', 'ssh-hosts'].map(async (path) => (await call(path, {}, bearer)).status));
+    assert.deepEqual(await seen(phone), [200, 200]);
+    installed = false;
+    assert.deepEqual(await seen(phone), [403, 403]);
+    const body = JSON.stringify({ alias: 'lab', label: 'Lab' });
+    assert.equal((await call('ssh-hosts', { method: 'POST', body }, phone)).status, 403);
+    assert.deepEqual(await seen(session), [200, 200]);
   });
 
   it('a refusal names the reason, never the host or the path', async () => {
