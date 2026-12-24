@@ -7,10 +7,11 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"yes settings\", to tidy the column seen in the pictures of F-130-T38",
-    "Each label stands level with its box, and the Daily brief's checkbox beside its time, on a wide page and at 390 px; in a narrow column (a phone in Simple, Eva's on a wide page) the brief's label stands above, as the quiet hours' does, and the checkbox and time stay on one row",
+    "Each label stands level with its box, on a wide page and at 390 px, except where it stands above: the quiet hours' and the brief's in a form up to 25em wide (340 px, so a phone too) in Simple and 30em (300 px) under Eva; Updates under Eva up to 17em (170 px, pages of about 1201 to 1370 px); Eva's time zone and Telegram's freshness always. The brief's checkbox and time stay on one row, with the time drawn up to 40 px wider",
     "The two quiet hours share a row, in Simple as under Eva; where the column is too narrow for the label as well, the label stands above them; a long label wraps instead of squeezing the boxes",
     "\"Updates\" stands once, as the first row's label",
-    "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form, also where the system draws the time wider (Linux); in Simple the Automatic row stands as close as the others",
+    "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form or covers the paired devices: measured on a Mac with the time drawn 0, 18, 40 and 60 px wider, which stands in for Linux; on Linux itself only test/settings-panel.browser.mjs checks it, in CI, with 0, 18 and 40 px more than Linux draws; in Simple the Automatic row stands as close as the others",
+    "The Automatic switch's name says what it switches: \"Updates Automatic\"",
     "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
   ],
   "dependsOn": [

@@ -58,8 +58,8 @@ const ANSWER_MS = 20_000;
       <div class="cols">
         <form #form class="block" data-testid="st-form" (submit)="$event.preventDefault(); save(form)" (input)="edit(form)" (change)="edit(form)">
           <div class="grid">
-            <span>{{ t().stUpdates }}</span>
-            <label><input type="checkbox" data-field="enabled" [checked]="draft().enabled" [disabled]="off()" /> {{ t().stAutomatic }}</label>
+            <span id="st-updates">{{ t().stUpdates }}</span>
+            <label id="st-automatic"><input type="checkbox" data-field="enabled" aria-labelledby="st-updates st-automatic" [checked]="draft().enabled" [disabled]="off()" /> {{ t().stAutomatic }}</label>
             <span></span>
             <select data-field="mode" [attr.aria-label]="t().stMode" [disabled]="off()">
               <option value="apply" [selected]="draft().mode === 'apply'">{{ t().stApply }}</option>
