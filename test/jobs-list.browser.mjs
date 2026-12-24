@@ -258,6 +258,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     /** What the owner pressed; its answer comes when the test says so. */
     const pressed = /** @type {any[]} */ ([]);
     let answer = (/** @type {object} */ _reply) => {};
+    /** The page says "starting" before its press is here: wait for the press, up to 10 s. */
+    const arrived = async (/** @type {number} */ count) => {
+      for (const end = Date.now() + 10000; pressed.length < count && Date.now() < end;)
+        await new Promise((resolve) => setTimeout(resolve, 25));
+    };
     Object.assign(store, {
       pressJob: async (/** @type {any} */ { press, from, ...ask }) => {
         // As on a slow machine: the page says "starting" well before the press is here.
@@ -484,6 +489,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const b = document.querySelector('[data-testid="jf-send"] button'); b.click(); b.click(); })()`,
           );
           await until(`${note} === ${JSON.stringify(W.starting)} && ${off} === true`, 10000);
+          await arrived(before + 1);
           assert.equal(pressed.length, before + 1, 'a double press is sent once');
           const [first, from, ask] = pressed.at(-1);
           assert.equal(from, 'dashboard');
@@ -494,6 +500,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await check('new-job-refused', 'nerv-job-form');
           await click('jf-send');
           await until(`${note} === ${JSON.stringify(W.starting)}`, 10000);
+          await arrived(before + 2);
+          assert.equal(pressed.length, before + 2, 'the second click of the double press never came, not late either');
           assert.notEqual(pressed.at(-1)[0], first, 'a new press after an answer');
           answer({ sortieId: 's', started: running });
           await until(`location.pathname === '/coding/jobs/${running}'`, 10000);
