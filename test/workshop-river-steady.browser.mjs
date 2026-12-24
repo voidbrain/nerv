@@ -185,3 +185,70 @@ test(
     }
   },
 );
+
+// B-535-T01 (review of #2573): the reader scrolls at the very moment the past arrives, late on a drawn page and again on
+// a refresh. The river goes as far as the wheel says and never further, at any painted frame. Chrome here; WebKit, which
+// threw the reader up, has its own tests in 🧱 Bricks (B-096-T03, e2e/river-past-scroll.spec.ts).
+test('the River goes as far as the wheel while the past arrives', { timeout: 180000 }, async () => {
+  const STEP = 25;
+  let count = 120;
+  const fixture = await riverMock({
+    language: 'en',
+    clock: CLOCK,
+    trains: (at) => Array.from({ length: count }, (_, i) => landed(101 + i, at((count - i) * 60))),
+  });
+  try {
+    await browser(async (b) => {
+      const { evaluate, until, page } = b;
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: GATE });
+      const river = `document.querySelector('[data-testid="wg-river"]')`;
+      const rows = `${river}.querySelectorAll('.bx-rv-past-row').length`;
+      const settle = () => new Promise((done) => setTimeout(done, 900));
+      const wrong = [];
+      for (const [width, height] of [
+        [1440, 1036],
+        [390, 844],
+      ]) {
+        await page('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: width < 600,
+        });
+        for (const steps of [1, 8]) {
+          count = 120;
+          await fixture.open(b, 'landing-zone');
+          // Later than the River waits for its first landing read: the past comes on a drawn page.
+          await new Promise((done) => setTimeout(done, 1500));
+          assert.equal(await evaluate(rows), 0);
+          for (const [arrival, start, now] of [
+            ['first load', 'letGo()', 120],
+            ['refresh', 'refresh()', 121],
+          ]) {
+            count = Number(now);
+            const [x, y] = await evaluate(
+              `(() => { const r = ${river}.querySelector('.bx-rv-scroll').getBoundingClientRect(); return [r.left + r.width / 2, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2]; })()`,
+            );
+            const wheel = () => page('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: STEP });
+            await evaluate('watchNow()');
+            const arrives = evaluate(String(start));
+            for (let i = 0; i < steps; i++) await wheel();
+            await arrives;
+            await until(`${rows} === ${now}`, 15000);
+            await settle();
+            const tops = await evaluate('stopNow()');
+            const far = steps * STEP;
+            const up = Math.max(...tops) - tops[0];
+            const down = tops[0] - Math.min(...tops);
+            const end = tops[0] - tops.at(-1);
+            if (up > 1 || down > far + 1 || Math.abs(end - far) > 1)
+              wrong.push({ width, steps, arrival, up, down, end });
+          }
+        }
+      }
+      assert.deepEqual(wrong, []);
+    });
+  } finally {
+    fixture.close();
+  }
+});
