@@ -26,6 +26,8 @@ const PRICES: Record<
 /** A cache write costs 1.25 times the input rate (5-minute cache) and 2 times for the 1-hour cache. */
 const CACHE_WRITE = 1.25;
 const CACHE_WRITE_1H = 2;
+/** A US-only workspace bills 1.1 times every token rate; reserved up front, as only the answer names the region. */
+const US_ONLY = 1.1;
 const PATHS = new Set(['/v1/messages', '/v1/messages/count_tokens']);
 const MAX_BODY = 32 * 1024 * 1024;
 /** The only request headers passed to the API; the key is added by the proxy. */
@@ -37,6 +39,7 @@ export interface Usage {
   cache_read_input_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_creation?: { ephemeral_1h_input_tokens?: number };
+  inference_geo?: string | null;
 }
 
 /** Zero or more, and read without losing a digit. */
@@ -55,13 +58,14 @@ export function costOf(model: string, u: Usage): { tokens: number; costUsd: numb
   const long = p.longInput !== undefined && input + read + written > 100_000;
   const inRate = long ? p.longInput! : p.input;
   const outRate = long ? p.longOutput! : p.output;
+  const geo = (u.inference_geo ?? 'global') === 'global' ? 1 : US_ONLY;
   const usd =
     input * inRate +
     output * outRate +
     read * (long ? p.cacheRead * (p.longInput! / p.input) : p.cacheRead) +
     (written - written1h) * inRate * CACHE_WRITE +
     written1h * inRate * CACHE_WRITE_1H;
-  return { tokens: input + output + read + written, costUsd: usd / 1e6 };
+  return { tokens: input + output + read + written, costUsd: (usd * geo) / 1e6 };
 }
 
 type Body = Record<string, unknown> & { model: string };
@@ -275,6 +279,7 @@ function mostCost(body: Body, text: string, input: number): number {
     cache_creation_input_tokens: input,
     ...(/"ttl":"1h"/.test(text) ? { cache_creation: { ephemeral_1h_input_tokens: input } } : {}),
     output_tokens: output,
+    inference_geo: 'us',
   }).costUsd;
 }
 

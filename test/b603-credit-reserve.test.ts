@@ -87,7 +87,7 @@ describe('B-603: a job never spends more than its budget', () => {
     const grant = await proxy.grant(1);
     const res = await ask(grant);
     assert.equal(res.status, 400);
-    assert.match(await res.text(), /may cost up to \$1\.0\d.*\$1\.00 is left of the job's API-credit cap of \$1\.00/);
+    assert.match(await res.text(), /may cost up to \$1\.1\d.*\$1\.00 is left of the job's API-credit cap of \$1\.00/);
     assert.equal(paid.length, 0);
     assert.deepEqual(grant.usage().costUsd, 0);
   });
@@ -448,7 +448,7 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
   it('B-603-T04: sends the largest and the smallest answer a model allows, and reserves each', async () => {
     const { proxy, paid } = await setup();
     // 128,000 answer tokens cost $1.28; the rest is the prompt.
-    assert.equal((await send(await proxy.grant(1.3), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 200);
+    assert.equal((await send(await proxy.grant(1.43), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 200);
     assert.equal((await send(await proxy.grant(1.2), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 400);
     // 0 only writes the cache: no answer is reserved.
     assert.equal((await send(await proxy.grant(0.1), JSON.stringify({ ...SMALL, max_tokens: 0 }))).status, 200);
@@ -769,7 +769,7 @@ describe('B-603: the day never spends more than its cap', () => {
       })();
     for (const query of [job(twice, true), thrown]) {
       const out = await run(proxy, spend, caps, query);
-      assert.match(out.testSummary, /Stopped: .*may cost up to \$1\.0\d.*\$0\.46 is left/);
+      assert.match(out.testSummary, /Stopped: .*may cost up to \$1\.1\d.*\$0\.46 is left/);
       assert.equal(out.testPassed, false);
       assert.equal(out.reachedLimit, true);
       assert.equal(out.costUsd, COST);
