@@ -19,8 +19,7 @@
     "web/src/i18n.ts",
     "test/b612-hidden-queue.test.ts",
     "test/batch-river.test.ts",
-    "test/river-queue-health.browser.mjs",
-    "evals/suite.json"
+    "test/river-queue-health.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
