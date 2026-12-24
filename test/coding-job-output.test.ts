@@ -716,7 +716,13 @@ describe('F-174-T13 more secrets in files', () => {
   });
 
   it('takes no time over a long text made to be slow', () => {
-    for (const piece of [`eyJ${'a'.repeat(12)}-`, 'password: a ', 'password:"', 'client-key-data: ', 'SecretAccessKey=']) {
+    for (const piece of [
+      `eyJ${'a'.repeat(12)}-`,
+      'password: a ',
+      'password:"',
+      'client-key-data: ',
+      'SecretAccessKey=',
+    ]) {
       const started = performance.now();
       redactFile(piece.repeat(Math.ceil((256 * 1024) / piece.length)));
       assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);

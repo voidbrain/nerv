@@ -1,12 +1,14 @@
 /**
  * F-174-T13: the folders and files the Coding page shows, read-only. What may be shown is decided here, on the real path
  * with every link resolved, never on the page:
- * - in a repository or a worktree everything but `.git` and `.env` files;
+ * - in a repository or a worktree everything but what git and tools keep keys in (CLOSED_NAME);
  * - elsewhere under the owner's home nothing hidden (a name with a dot in front: keys, NERV's data, the sign-ins of
  *   agents and tools) and nothing in a `Library`, where macOS keeps browser profiles and keys;
- * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are.
+ * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are;
+ * - in no place a file whose name says that it holds keys or passwords (`holdsKeys`).
+ * What is closed is left out of its folder, and asking for it is refused.
  */
-import { constants, type Dirent, type Stats } from 'node:fs';
+import { constants, type Dir, type Dirent, type Stats } from 'node:fs';
 import { open, opendir, readlink, realpath, stat, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage } from 'node:http';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
@@ -65,6 +67,22 @@ const names = (path: string, folder: string): string[] =>
   relative(folder.toLowerCase(), path.toLowerCase()).split(sep).filter(Boolean);
 const closed = (parts: string[]): boolean => parts.some((n) => n.startsWith('.') || n === 'library');
 
+/** Files and folders that git and tools keep sign-ins and keys in; `names` gives them in small letters. */
+const CLOSED_NAME =
+  /^(?:\.(?:npmrc|netrc|git-credentials|pypirc|aws|ssh|gnupg|kube)(?:[.~ ].*)?|\.env.*|.*\.env|.*\.tfstate.*|.*\.git)$/;
+const CODE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kts?|swift|c|cc|cpp|h|hpp|cs|php|scala|dart|vue|svelte|html|s?css)$/;
+/** What a copy of a file has after its name. */
+const COPY = /(?:~|[. ](?:bak|backup|old|orig|save|copy|\d+))+$/;
+/** A key, a store of passwords or a list of them by its name. Code may be called so: that opens. */
+function holdsKeys(path: string): boolean {
+  const name = basename(path).toLowerCase().replace(COPY, '');
+  if (CODE.test(name)) return false;
+  return (
+    (/^id_(?:(?:rsa|dsa|ecdsa|ed25519).*|[^.]*)$/.test(name) && !name.endsWith('.pub')) ||
+    /\.(?:pem|key|p12|pfx|ppk|kdbx|jwk)$|^credentials|(?:password|bitwarden).*\.(?:csv|json)$/.test(name)
+  );
+}
+
 interface Known {
   home: string;
   projects: string[];
@@ -91,11 +109,16 @@ async function known(roots: FileRoots, place: string): Promise<Known> {
   };
 }
 
+/** The repository or worktree a path is in, the innermost one. */
+const projectOf = (path: string, k: Known): string | undefined =>
+  k.projects.filter((p) => inside(path, p)).sort((a, b) => b.length - a.length)[0];
+
 function shown(path: string, k: Known): boolean {
   if (k.denied.some((d) => inside(path, d))) return false;
-  const project = k.projects.filter((p) => inside(path, p)).sort((a, b) => b.length - a.length)[0];
-  if (project) return !names(path, project).some((n) => n === '.git' || n.startsWith('.env'));
-  return inside(path, k.home) && !closed(names(path, k.home));
+  const project = projectOf(path, k);
+  if (!project && !inside(path, k.home)) return false;
+  const parts = names(path, project ?? k.home);
+  return !parts.some((n) => CLOSED_NAME.test(n)) && (!!project || !closed(parts));
 }
 
 /** The top of the tree. Nothing is read here: a look at Desktop alone can make macOS ask the owner. */
@@ -116,38 +139,45 @@ function placePath(roots: FileRoots, place: string): string {
 }
 
 /** The real path of what the page asks for, when it may be shown. */
-async function resolved(roots: FileRoots, { place, path }: Asked): Promise<{ path: string; k: Known }> {
+async function resolved(
+  roots: FileRoots,
+  { place, path }: Asked,
+  what: 'folder' | 'file',
+): Promise<{ path: string; k: Known }> {
   const k = await known(roots, place);
+  const may = (p: string) => shown(p, k) && !(what === 'file' && holdsKeys(p));
   const at = join(await realpath(placePath(roots, place)), path);
   // Before it is looked for: whether something closed is there is not told either.
-  if (!shown(at, k)) throw new FilesRefused('not-shown');
+  if (!may(at)) throw new FilesRefused('not-shown');
   const found = await realpath(at);
-  if (!shown(found, k)) throw new FilesRefused('not-shown');
+  if (!may(found)) throw new FilesRefused('not-shown');
   return { path: found, k };
 }
 
 /** One folder's entries, folders first. What is not shown is left out. */
 export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
-  const { path, k } = await resolved(roots, asked);
+  const { path, k } = await resolved(roots, asked, 'folder');
   const found: Dirent[] = [];
   let more = false;
-  for await (const e of await opendir(path)) {
+  for await (const e of await openFolder(path)) {
     if (!shown(join(path, e.name), k)) continue;
     if ((more = found.length === MAX_LISTED)) break;
     found.push(e);
   }
-  // A folder swapped for a link meanwhile would have listed another one.
+  // Where a folder can only be listed by its path, one swapped for a link meanwhile would have listed another.
   if ((await realpath(path)) !== path) throw new FilesRefused('gone');
   // A link shows as what it leads to, when that may be shown itself.
   const target = async (e: Dirent): Promise<Dirent | Stats | undefined> => {
     if (!e.isSymbolicLink()) return e;
     const to = await realpath(join(path, e.name));
-    return shown(to, k) ? stat(to) : undefined;
+    if (!shown(to, k)) return undefined;
+    const info = await stat(to);
+    return info.isFile() && holdsKeys(to) ? undefined : info;
   };
   const kinds = await Promise.all(found.map((e) => within(LINK_MS, target(e)).catch(() => undefined)));
   const entries = found.flatMap(({ name }, i) => {
     const kind = kinds[i]?.isDirectory() ? ('folder' as const) : kinds[i]?.isFile() ? ('file' as const) : undefined;
-    return kind ? [{ name, kind }] : [];
+    return kind && !(kind === 'file' && holdsKeys(name)) ? [{ name, kind }] : [];
   });
   const order = new Intl.Collator('en', { numeric: true });
   entries.sort((a, b) => (a.kind === b.kind ? order.compare(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
@@ -163,15 +193,33 @@ async function openReal(path: string): Promise<FileHandle> {
   throw new FilesRefused('gone');
 }
 
+/**
+ * Opens a folder to list it by its number, not by its path: whatever is put in its place meanwhile, even for a moment,
+ * is not what gets listed. A disk that knows no such numbers is listed by the path, which is checked again afterwards.
+ */
+async function openFolder(path: string): Promise<Dir> {
+  if (process.platform === 'win32') return opendir(path);
+  const folder = await openReal(path);
+  try {
+    const { dev, ino } = await folder.stat({ bigint: true });
+    const byNumber = process.platform === 'linux' ? `/proc/self/fd/${folder.fd}` : `/.vol/${dev}/${ino}`;
+    return await opendir(byNumber).catch(() => opendir(path));
+  } finally {
+    await folder.close();
+  }
+}
+
 /** A file's text with its secrets hidden, or why there is none. */
 export async function readShownFile(roots: FileRoots, asked: Asked): Promise<FileRead> {
-  const { path } = await resolved(roots, asked);
+  const { path, k } = await resolved(roots, asked, 'file');
   const name = basename(path);
   if (!(await stat(path)).isFile()) return { name, missing: 'binary' };
   const file = await openReal(path);
   try {
     const info = await file.stat();
     if (!info.isFile()) return { name, missing: 'binary' };
+    // The same file may have a name in a closed folder too; in a repository package managers link files so.
+    if (info.nlink > 1 && !projectOf(path, k)) throw new FilesRefused('not-shown');
     const { size } = info;
     if (size > MAX_TEXT) return { name, missing: 'large', size };
     const bytes = Buffer.alloc(size);

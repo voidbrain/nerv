@@ -518,19 +518,23 @@ export function makeServer(
     const ownSignIn = () => {
       if (root || !admin) return undefined;
       const device = devices.list().find((d) => d.id === devices.idOf(bearer));
+      // A device removed while its request was on the way is no dashboard.
+      if (!device && !sessions.has(bearer)) return undefined;
       return { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
     };
-    // F-174-T24, T13: a phone sees the hosts and files only where it may open a terminal and could read them there anyway.
-    const seesThisMac = (who: ReturnType<typeof ownSignIn>) =>
-      who !== undefined && (who.deviceId === 'dashboard' || options.terminals?.off() === null);
+    const terminalsOn = options.terminals?.off() === null;
+    // F-174-T24: a phone sees the hosts only where it may open a terminal and could read them there anyway.
+    const seesHosts = (who: ReturnType<typeof ownSignIn>) =>
+      who !== undefined && (who.deviceId === 'dashboard' || terminalsOn);
     try {
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
-        await handleTerminalRoute(options.terminals, req, path, ownSignIn(), body, reply);
-      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesThisMac(ownSignIn())) {
+        await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
+      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesHosts(ownSignIn())) {
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
-        if (!seesThisMac(ownSignIn()))
-          reply(403, { error: 'Files open only from the dashboard, or from a paired phone while terminals are on.' });
+        // F-174-T13: the same for every sign-in, as the terminals' own page is.
+        if (!ownSignIn() || !terminalsOn)
+          reply(403, { error: 'Files open only from the dashboard or a paired phone, while terminals are on.' });
         else await handleFilesRoute(options.files(), req, path, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
