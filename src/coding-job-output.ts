@@ -94,6 +94,8 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b((?:password|passwd|passphrase)\s{0,20}[=:]\s{0,20}")[^"\n]+(")/gi,
   /\b((?:password|passwd|passphrase)\s{0,20}[=:]\s{0,20}')[^'\n]+(')/gi,
   /^([ \t]*(?:[-*] )?(?:password|passwd|passphrase)[ \t]{0,20}:[ \t]{0,20})[^\s()[\]{}<>|&?"'`=;]+(?: [^\s()[\]{}<>|&?"'`=;]+)+$/gim,
+  // F-174-T13: DB_PASS as an env file or YAML has it; `const MAX_PASS = 3` is code.
+  /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_PASS[ \t]*=[ \t]*|_PASS(?:=|:[ \t]+)))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,

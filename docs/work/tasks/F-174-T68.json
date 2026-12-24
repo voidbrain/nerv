@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-174-T68",
+  "parent": "F-174",
+  "title": "At its start the base deletes the terminal layouts of devices that are no longer paired",
+  "goal": "At its start the base deletes the terminal layouts of devices that are no longer paired",
+  "status": "planned",
+  "acceptance": [
+    "Coordinator 2026-12-24, from the review of F-174-T13: a device that lapses after 90 days without use, or ends with a new admin token, leaves its saved layout behind (terminal_layouts); a layout holds folder names and the path of an open file. Revoking a device already deletes it",
+    "At start the base deletes every layout whose device is neither `dashboard` nor in the list of paired devices; one of a device still paired stays",
+    "A test that fails without it: one lapsed device, one paired, the dashboard"
+  ],
+  "dependsOn": [
+    "F-174-T13"
+  ],
+  "resources": [
+    "src/terminal-layout.ts",
+    "src/device-book.ts",
+    "src/server.ts",
+    "src/nervous-process.ts",
+    "src/runtime.ts",
+    "test/terminals.test.ts"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

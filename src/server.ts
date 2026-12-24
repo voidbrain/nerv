@@ -522,10 +522,10 @@ export function makeServer(
       if (!device && !sessions.has(bearer)) return undefined;
       return { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
     };
-    const terminalsOn = options.terminals?.off() === null;
+    const terminalsOn = () => options.terminals?.off() === null;
     // F-174-T24: a phone sees the hosts only where it may open a terminal and could read them there anyway.
     const seesHosts = (who: ReturnType<typeof ownSignIn>) =>
-      who !== undefined && (who.deviceId === 'dashboard' || terminalsOn);
+      who !== undefined && (who.deviceId === 'dashboard' || terminalsOn());
     try {
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
@@ -533,9 +533,8 @@ export function makeServer(
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
       } else if (!options.native && options.files && /^\/api\/files(\/|$)/.test(path)) {
         // F-174-T13: the same for every sign-in, as the terminals' own page is.
-        if (!ownSignIn() || !terminalsOn)
-          reply(403, { error: 'Files open only from the dashboard or a paired phone, while terminals are on.' });
-        else await handleFilesRoute(options.files(), req, path, body, reply);
+        const may = () => ownSignIn() !== undefined && terminalsOn();
+        await handleFilesRoute(options.files(), req, path, may, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')

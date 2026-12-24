@@ -19,8 +19,8 @@ export interface DropRoot {
   path: string;
   /** Only the files directly in it. */
   flat?: true;
-  /** Searched after the others. */
-  later?: true;
+  /** Searched after the others, those with a higher number last. */
+  later?: 1 | 2;
 }
 
 /** More than this is no choice for a person. */
@@ -51,18 +51,18 @@ const closed = (name: string): boolean => name.startsWith('.') || name === 'node
 const isClosed = (path: string): boolean => path.split(sep).some((part) => part !== '' && closed(part));
 
 /**
- * The terminal's own folder, Desktop and Downloads, then Documents, which can be large, and the listed repositories; of
- * the home folder only the files in it.
+ * The terminal's own folder, Desktop and Downloads, then the listed repositories, and last Documents, which can be
+ * large; of the home folder only the files in it.
  */
 export function dropRoots(folders: readonly TerminalFolder[], own: { path: string }): DropRoot[] {
   const home = folders.find((f) => f.id === 'home')?.path;
   return [
     { path: own.path, ...(own.path === home && { flat: true as const }) },
     ...(home ? ['Desktop', 'Downloads'].map((name) => ({ path: join(home, name) })) : []),
-    ...(home ? [{ path: join(home, 'Documents'), later: true as const }] : []),
     ...folders
       .filter((f) => f.readOnly && !f.id.startsWith('install/'))
-      .map(({ path }) => ({ path, later: true as const })),
+      .map(({ path }) => ({ path, later: 1 as const })),
+    ...(home ? [{ path: join(home, 'Documents'), later: 2 as const }] : []),
   ];
 }
 
@@ -78,8 +78,8 @@ export interface DropSearch {
 
 /**
  * Looks near each top first, follows no link and enters no closed folder. The folders are searched side by side, so one
- * that does not answer takes no time from the others; Documents and the repositories after the terminal's folder,
- * Desktop and Downloads. A read that is held holds a thread, so the service runs this in a process of its own (`searchDropped`).
+ * that does not answer takes no time from the others; the repositories after the terminal's folder, Desktop and
+ * Downloads, and Documents last. A read that is held holds a thread, so the service runs this in a process of its own (`searchDropped`).
  */
 export async function findDropped(
   file: DroppedFile,
@@ -152,7 +152,7 @@ export async function findDropped(
   };
 
   if (!closed(name))
-    for (const group of [roots.filter((r) => !r.later), roots.filter((r) => r.later)]) {
+    for (const group of [undefined, 1, 2].map((when) => roots.filter((r) => r.later === when))) {
       const looked = Promise.all(group.map(look));
       await within(end - Date.now(), looked).catch(() => (partial = true));
       if (partial) break;

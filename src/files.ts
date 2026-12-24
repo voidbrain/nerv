@@ -1,7 +1,7 @@
 /**
  * F-174-T13: the folders and files the Coding page shows, read-only. What may be shown is decided here, on the real path
  * with every link resolved, never on the page:
- * - in a repository or a worktree everything but what git and tools keep keys in (CLOSED_NAME);
+ * - in a repository or a worktree everything but what git and tools keep keys in (`keepsSignIns`);
  * - elsewhere under the owner's home nothing hidden (a name with a dot in front: keys, NERV's data, the sign-ins of
  *   agents and tools) and nothing in a `Library`, where macOS keeps browser profiles and keys;
  * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are;
@@ -39,6 +39,7 @@ const CHILD_FLAG = '--nerv-files';
 const O_NOFOLLOW_ANY = 0x20000000;
 const WHY = {
   'not-shown': [403, 'NERV does not show this.'],
+  off: [403, 'Files open only from the dashboard or a paired phone, while terminals are on.'],
   unread: [503, 'This could not be read.'],
   silent: [504, 'This does not answer.'],
   gone: [404, 'It is not there.'],
@@ -67,10 +68,21 @@ const names = (path: string, folder: string): string[] =>
   relative(folder.toLowerCase(), path.toLowerCase()).split(sep).filter(Boolean);
 const closed = (parts: string[]): boolean => parts.some((n) => n.startsWith('.') || n === 'library');
 
-/** Files and folders that git and tools keep sign-ins and keys in; `names` gives them in small letters. */
-const CLOSED_NAME =
-  /^(?:\.(?:npmrc|netrc|git-credentials|pypirc|aws|ssh|gnupg|kube)(?:[.~ ].*)?|\.env.*|.*\.env|.*\.tfstate.*|.*\.git)$/;
 const CODE = /\.(?:[cm]?[jt]sx?|py|rb|go|rs|java|kts?|swift|c|cc|cpp|h|hpp|cs|php|scala|dart|vue|svelte|html|s?css)$/;
+/** Files and folders that git and tools keep sign-ins and keys in, a copy or a variant of one too (.npmrc-ci). */
+const SIGN_INS = [
+  /^\.(?:npmrc|netrc|git-credentials|pypirc|pgpass|htpasswd)(?:[^a-z0-9].*)?$/,
+  /^\.(?:aws|ssh|gnupg|kube)(?:[.~ ].*)?$/,
+  /^\.env|\.tfstate|\.git$/,
+];
+/** `parts` as `names` gives them, in small letters. */
+const keepsSignIns = (parts: string[]): boolean =>
+  parts.some(
+    (n, i) =>
+      SIGN_INS.some((name) => name.test(n)) ||
+      (/\.env(?:[^a-z0-9].*)?$/.test(n) && !CODE.test(n)) ||
+      (n.startsWith('config.json') && parts[i - 1] === '.docker'),
+  );
 /** What a copy of a file has after its name. */
 const COPY = /(?:~|[. ](?:bak|backup|old|orig|save|copy|\d+))+$/;
 /** A key, a store of passwords or a list of them by its name. Code may be called so: that opens. */
@@ -79,7 +91,8 @@ function holdsKeys(path: string): boolean {
   if (CODE.test(name)) return false;
   return (
     (/^id_(?:(?:rsa|dsa|ecdsa|ed25519).*|[^.]*)$/.test(name) && !name.endsWith('.pub')) ||
-    /\.(?:pem|key|p12|pfx|ppk|kdbx|jwk)$|^credentials|(?:password|bitwarden).*\.(?:csv|json)$/.test(name)
+    /\.(?:pem|key|p12|pfx|ppk|kdbx|jwk)$|^credentials/.test(name) ||
+    /(?:password|bitwarden|lastpass|accesskeys|^logins).*\.(?:csv|json)$/.test(name)
   );
 }
 
@@ -118,7 +131,7 @@ function shown(path: string, k: Known): boolean {
   const project = projectOf(path, k);
   if (!project && !inside(path, k.home)) return false;
   const parts = names(path, project ?? k.home);
-  return !parts.some((n) => CLOSED_NAME.test(n)) && (!!project || !closed(parts));
+  return !keepsSignIns(parts) && (!!project || !closed(parts));
 }
 
 /** The top of the tree. Nothing is read here: a look at Desktop alone can make macOS ask the owner. */
@@ -304,20 +317,30 @@ export async function filesApart(
   return result;
 }
 
-/** `/api/files`: the places; `/list` and `/read` take theirs in the body, since addresses of refused requests are kept. */
+/**
+ * `/api/files`: the places; `/list` and `/read` take theirs in the body, since addresses of refused requests are kept.
+ * `may` is asked again once the request has fully arrived: the sign-in or the terminals may have ended meanwhile.
+ */
 export async function handleFilesRoute(
   roots: FileRoots,
   req: IncomingMessage,
   path: string,
+  may: () => boolean,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
+  const input = async () => {
+    const value = await readBody(req);
+    if (!may()) throw new FilesRefused('off');
+    return value;
+  };
   try {
+    if (!may()) throw new FilesRefused('off');
     if (path === '/api/files' && req.method === 'GET') reply(200, { places: filePlaces(roots) });
     else if (path === '/api/files/list' && req.method === 'POST')
-      reply(200, await filesApart('list', roots, await readBody(req)));
+      reply(200, await filesApart('list', roots, await input()));
     else if (path === '/api/files/read' && req.method === 'POST')
-      reply(200, await filesApart('read', roots, await readBody(req)));
+      reply(200, await filesApart('read', roots, await input()));
     else reply(404, { error: 'Unknown operation.' });
   } catch (e) {
     if (!(e instanceof FilesRefused)) throw e;
