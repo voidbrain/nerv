@@ -32,7 +32,7 @@ Test-Path "C:\Program Files\Bambu Studio\resources\cert\printer.cer"
 Expected: `True` four times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` (or `Get-ChildItem "$bbl\process" -Filter "0.20mm Standard*"`) and use the file it lists for the A1 in the next command; for a `False` on the fourth, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository). NERV runs `bambu-studio` from PATH, else `C:\Program Files\Bambu Studio\bambu-studio.exe`; Bambu Studio installed elsewhere needs `slicerBin` (its absolute path) next to `accept` in 2c.
 
 ```powershell
-# 2b. Add the "Generic TPU" entry (keeps the entries already there).
+# 2b. Add the "Generic TPU" entry (keeps the entries already there). plateType is the plate on the printer: NERV slices for it and refuses an entry without one (B-613).
 $f = "$env:USERPROFILE\.nerv\slicer-profiles.json"
 $list = @(); if (Test-Path $f) { $list = @(Get-Content $f -Raw | ConvertFrom-Json) }
 $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]@{
@@ -40,6 +40,7 @@ $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]
   machineProfile = "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
   materialProfile = "$bbl\filament\Generic TPU @BBL A1.json"
   processProfile = "$bbl\process\0.20mm Standard @BBL A1.json"
+  plateType = "Textured PEI Plate"
 }
 [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $list -Depth 5))
 

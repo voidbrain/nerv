@@ -56,6 +56,8 @@ import {
   noEndSteps,
   laneStatus,
   laneRuns,
+  heldSteps,
+  landingPrs,
   servedLanes,
   waitReason,
   tickState,
@@ -428,6 +430,7 @@ function storedFlag(key: string): boolean {
           }
           <nerv-run-block
             [queues]="settings().queues"
+            [last]="lastLane()"
             [work]="runWork()"
             [running]="running()"
             [today]="today"
@@ -903,7 +906,7 @@ export class RiverView {
   /** F-241-T08: whether the last read of the queue state answered. */
   private readonly keptRead = signal(false);
   /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
-  private readonly storeBatches = signal<readonly CarryBatch[]>([]);
+  private readonly storeBatches = signal<readonly (CarryBatch & { runner: string | null })[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-435-T02: each queue's latest store batch once its sweep closed it: drawn in the past, never on its lane. */
@@ -1123,6 +1126,7 @@ export class RiverView {
             queue: b.queue,
             batch: b.batch,
             steps: b.steps,
+            runner: b.agent?.runner ?? null,
           })),
         );
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
@@ -1507,7 +1511,7 @@ export class RiverView {
     const t = this.t();
     const lang = this.lang.lang() === 'it' ? 'it' : 'en';
     return runLine(
-      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now),
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now, this.lastLane()),
       {
         now: t.rvRunNow,
         nowOne: t.rvRunNowOne,
@@ -1594,11 +1598,8 @@ export class RiverView {
       frozen: this.frozenAt(),
       numbers: this.numbers(),
       closed: this.closedLanes(),
-      heldSkips: heldSkipSteps(
-        this.skipMarks(),
-        new Map(this.nodes().map((n) => [n.id, n])),
-        new Set(this.metDone().keys()),
-      ),
+      landing: new Set(this.landingAbove().keys()),
+      heldSkips: heldSkipSteps(this.skipMarks(), this.byId(), new Set(this.metDone().keys())),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -1657,24 +1658,46 @@ export class RiverView {
    * The queue names, which bx-river also uses as its phone tabs' ids: a non-breaking space keeps those ids valid
    * until 🧱 bricks:B-014 is released.
    */
-  private namesFor(queues: number): string[] {
-    return Array.from({ length: queues }, (_, i) => this.queueName(i + 1));
+  private namesFor(queues: readonly number[]): string[] {
+    return queues.map((q) => this.queueName(q));
+  }
+  /**
+   * B-612: the PRs still landing of each queue above the number, from its latest batch and those of the last day; a night
+   * queue has its own place, whatever the number.
+   */
+  private readonly landingAbove = computed(() => {
+    const kept = [...this.kept()].map(([queue, steps]) => ({ queue, steps }));
+    const all = landingPrs([...kept, ...this.closedKept(), ...this.pastKept()], this.prLandings(), this.byId());
+    const nights = new Set((this.store.saved().nights ?? []).map((n) => n.queue));
+    return new Map([...all].filter(([queue]) => queue > this.lanes() && !nights.has(queue)));
+  });
+  private readonly byId = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
+  /** `count` queues, then those above that number that still hold steps or land PRs (B-612). */
+  private lanesFor(count: number, plan: readonly RiverPlanBatch[]): number[] {
+    const above = new Set([...plan.map((b) => b.queue), ...this.landingAbove().keys()].filter((q) => q > count));
+    return [...Array.from({ length: count }, (_, i) => i + 1), ...[...above].sort((a, b) => a - b)];
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
     return this.t().rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
   }
   /**
-   * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
-   * B-368: a running batch names the runner that actually ran it instead. B-520: the saved queues only, so a what-if's
+   * Each queue's runner, from the Run block's first row (src/queue-runs.ts), the queues in parallel; B-368: a running
+   * batch names the runner that actually ran it instead, and so does the latest batch of a queue above the number
+   * (B-612), which has no run of its own any more. B-520: the saved queues only, so a what-if's
    * added queue moves no runner to another queue.
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
-        .flatMap((r) => r.agents)
-        .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+        a.run ? [[a.queue, a.run.runner as string] as const] : [],
+      ),
     );
+    for (const b of this.storeBatches().filter((x) => x.queue > this.lanes())) {
+      const steps = b.steps.map((s) => s.step);
+      const ran = batchRunner(steps, this.jobs(), b.runner);
+      if (ran) set.set(b.queue, ran);
+    }
     for (const b of this.plan().filter((x) => x.zone === 'running')) {
       const ran = batchRunner(
         b.steps.map((s) => s.id),
@@ -1685,30 +1708,41 @@ export class RiverView {
     }
     return set;
   });
-  /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
-  protected readonly queueNames = computed(() => this.namesFor(this.lanes() + this.extra()));
+  /** The queues of the saved number and those above it that still hold steps or land PRs. */
+  private readonly savedLanes = computed(() => this.lanesFor(this.lanes(), this.plan()));
+  /** The number of queues drawn: the saved one, and the agents a what-if adds. */
+  private readonly drawnCount = computed(() => this.lanes() + this.extra());
+  /** The queues the river draws: those, and the agents a what-if adds now (F-181-T21). */
+  private readonly drawnLanes = computed(() =>
+    this.lanesFor(this.drawnCount(), this.whatIfPlan()?.plan ?? this.plan()),
+  );
+  /** The highest queue drawn: the queues set for later are numbered after it, on every line that names them (B-612). */
+  protected readonly lastLane = computed(() => Math.max(this.lanes(), ...this.drawnLanes()));
+  protected readonly queueNames = computed(() => this.namesFor(this.drawnLanes()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
-  protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
-  private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
+  protected readonly riverQueues = computed(() => this.riverQueuesFor(this.drawnLanes()));
+  private riverQueuesFor(lanes: readonly number[]): (string | RiverQueue)[] {
     const runners = this.runners();
     const health = this.health();
+    const last = Math.max(0, ...lanes);
     return [
-      ...names.map((name, i) => {
+      ...lanes.map((queue) => {
+        const name = this.queueName(queue);
         // B-441-T06: the runner, then the queue's health ("claude · stuck since 12:54").
-        const h = health.get(i + 1);
+        const h = health.get(queue);
         // B-520: a queue the what-if adds has no runner yet: its head says new.
-        if (i >= this.lanes()) return { name, number: i + 1, meta: this.t().rvWhatIfNew };
-        const state = this.queueState(i + 1);
-        const meta = [
-          ...(runners.has(i + 1) ? [runners.get(i + 1)!] : []),
-          ...(state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : []),
-        ].join(' · ');
+        if (!this.savedLanes().includes(queue)) return { name, number: queue, meta: this.t().rvWhatIfNew };
+        const state = this.queueState(queue, this.drawnCount());
+        const runner = runners.has(queue) ? [runners.get(queue)!] : [];
+        const now = state ? [state] : h ? [queueHealthHead(h, this.t(), (iso) => this.eta(Date.parse(iso)))] : [];
+        // B-612: above the number the reason comes first, for a narrow head is cut at its end; its tooltip has it all.
+        const meta = (queue > this.drawnCount() ? [...now, ...runner] : [...runner, ...now]).join(' · ');
         // The colour of the lines that wait for its batches goes by the queue's own number.
-        return { name, number: i + 1, ...(meta ? { meta } : {}) };
+        return { name, number: queue, ...(meta ? { meta } : {}) };
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
-        name: this.queueName(names.length + i + 1),
-        number: names.length + i + 1,
+        name: this.queueName(last + i + 1),
+        number: last + i + 1,
         // F-185-T26: the steps the owner named for it, before it starts.
         start: [
           this.t().qfStarts.replace('{when}', this.when(r.start as number)),
@@ -1766,10 +1800,11 @@ export class RiverView {
     plan: readonly RiverPlanBatch[],
     times: ReadonlyMap<string, RiverStepTime>,
     through: ReturnType<typeof waitsThrough> | null,
+    count: number,
   ): { note?: string } {
     const t = this.t();
     const land = this.landings().get(b.id);
-    const state = this.phoneState(b, plan);
+    const state = this.phoneState(b, plan, count);
     if (land) return { note: [...(state ? [state] : []), this.landingNote(land)].join(' · ') };
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
@@ -1785,7 +1820,7 @@ export class RiverView {
       const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at =
-        next && !this.noEnd().has(b.queue)
+        next && !this.noEndFor(count).has(b.queue)
           ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start)
           : undefined;
       // F-238-T07 (compact-1440.png): the IDs without their project, which each step's tick names in full.
@@ -1815,14 +1850,14 @@ export class RiverView {
   }
   protected readonly batches = computed(() => [
     ...this.pastBands(),
-    ...this.toBatches(this.whatIfPlan()?.plan ?? this.plan()),
+    ...this.toBatches(this.whatIfPlan()?.plan ?? this.plan(), this.drawnCount()),
   ]);
   /**
    * F-181-T31: the store's finished batches in the past, each under the landed train that carried its PRs (🧱 Bricks
    * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
    */
   private readonly pastList = computed(() =>
-    riverPast([...this.pastKept(), ...this.closedKept()], this.landing(), this.lanes()),
+    riverPast([...this.pastKept(), ...this.closedKept()], this.landing(), this.lanes(), this.savedLanes()),
   );
   /**
    * F-185-T19: the links between a skipped step and the next batch of its queue that took it, among the past and
@@ -1871,14 +1906,14 @@ export class RiverView {
   private readonly pastBands = computed((): RiverBatch[] => {
     const repos = this.repos();
     const areas = this.areas();
-    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    const byId = this.byId();
     const carries = this.carries();
     const landings = this.landings();
     const details = this.tickDetails();
     return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueName(b.queue)}·${b.batch}`,
-      queue: this.queueNames()[b.queue - 1]!,
+      queue: this.queueName(b.queue),
       zone: 'past' as const,
       done: b.done,
       total: b.total,
@@ -1912,19 +1947,25 @@ export class RiverView {
   private readonly runEnds = computed(
     () =>
       new Map(
-        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
-          .flatMap((r) => r.agents)
-          .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+          a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [],
+        ),
       ),
   );
   /**
-   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A what-if
-   * draws a queue above the count only as one that runs again, so there a drain is left out.
+   * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A queue above
+   * `count` (B-612) is one, whatever its health says yet: the plan as it is goes by the saved number, a what-if's by its
+   * own.
    */
-  private readonly noEnd = computed(() =>
-    unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain' || this.extra() === 0)),
-  );
-  private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
+  private noEndFor(count: number): ReadonlySet<number> {
+    return new Set([
+      ...unknownWaitQueues([...this.health().values()].filter((h) => h.noEnd !== 'drain')),
+      ...this.savedLanes().filter((queue) => queue > count),
+    ]);
+  }
+  /** The bands of a plan of `count` queues. */
+  private toBatches(plan: readonly RiverPlanBatch[], count: number): RiverBatch[] {
+    const noEnd = this.noEndFor(count);
     // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
     // B-505-T01: each batch's PRs land after its steps, by the repository's measured landing hours (F-170-T24/T31); a
     // queue held by the PR limit or a repository lock starts once the first train in flight lands.
@@ -1941,7 +1982,7 @@ export class RiverView {
     const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds(), {
       landing: landingHours,
       holds,
-      unknown: this.noEnd(),
+      unknown: noEnd,
     });
     const t = this.t();
     const repos = this.repos();
@@ -1968,11 +2009,11 @@ export class RiverView {
           : {
               start,
               // B-505-T02: with no known end to its queue's wait, it keeps its place on the rail and says no time or day.
-              ...(b.zone === 'running' || this.noEnd().has(b.queue) ? {} : { time: this.clock(start) }),
-              ...(this.noEnd().has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
+              ...(b.zone === 'running' || noEnd.has(b.queue) ? {} : { time: this.clock(start) }),
+              ...(noEnd.has(b.queue) ? {} : { day: dayLabel(isoDay(start), this.language()) }),
             }),
-        ...this.note(b, plan, times.steps, through),
-        queue: this.queueNames()[b.queue - 1]!,
+        ...this.note(b, plan, times.steps, through, count),
+        queue: this.queueName(b.queue),
         zone: b.zone,
         done: b.done,
         total: b.steps.length,
@@ -1992,7 +2033,7 @@ export class RiverView {
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
           const face = s.owner ? this.ownerWords(s.ownerKind) : null;
-          const end = this.noEnd().has(b.queue)
+          const end = noEnd.has(b.queue)
             ? undefined
             : (times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end);
           const name = refName(repos, s.id);
@@ -2052,19 +2093,24 @@ export class RiverView {
         dependsOn: b.dependsOn,
         // F-238-T11: why each line that ends here is there.
         needReasons: needReasons(b, this.label(b), stepOf, t),
-        ...this.startWhy(b, plan, start),
+        ...this.startWhy(b, plan, start, count),
       };
     });
   }
   /** F-238-T11: a batch starts when the one before it in its queue ends, or once what holds the queue is over. */
-  private startWhy(b: RiverPlanBatch, plan: readonly RiverPlanBatch[], start: number | null): { startReason?: string } {
+  private startWhy(
+    b: RiverPlanBatch,
+    plan: readonly RiverPlanBatch[],
+    start: number | null,
+    count: number,
+  ): { startReason?: string } {
     const before = plan.filter((x) => x.queue === b.queue && x.round < b.round).at(-1);
     if (!before) return {};
     const health = this.health().get(b.queue);
     const wait = this.prWaits().get(b.queue);
     const paused = this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused');
     const hold =
-      this.queueState(b.queue) ??
+      this.queueState(b.queue, count) ??
       (paused ? this.t().rvQueuePaused : null) ??
       (health ? queueHealthWait(health) : null) ??
       (wait ? this.prWaitWords(wait) : null);
@@ -2147,28 +2193,32 @@ export class RiverView {
     const later = !this.queueNames().includes(name);
     const queue = this.queueNumber(name);
     const settings = this.runSettings();
-    const preview = !later && queue > settings.queues;
-    const run =
-      runRows(settings, this.now)
-        .flatMap((r) => r.agents)
-        .find((a) => a.queue === queue)?.run ?? null;
+    // B-612: a queue above the number that is still here; any other one there is a what-if's preview.
+    const above = !later && queue > settings.queues && this.savedLanes().includes(queue);
+    const preview = !later && queue > settings.queues && !above;
+    const run = above
+      ? null
+      : (runRows(settings, this.now)
+          .flatMap((r) => r.agents)
+          .find((a) => a.queue === queue)?.run ?? null);
     this.queueMenu()?.openAt(
       name,
       later ? 'later' : this.queueOpen(name) ? 'stacked' : 'folded',
       x,
       y,
-      preview ? null : this.menuControls(settings, queue),
+      preview ? null : this.menuControls(settings, queue, above),
       run?.model ?? 'default',
       run?.runner ?? 'claude',
     );
   }
   /**
-   * F-185-T24: a queue's number from its head's name: the queues in parallel (a what-if's preview queues after them),
-   * then those set for later, numbered as if no preview were drawn.
+   * F-185-T24: a queue's number from its head's name; those set for later come after the queues in parallel, numbered as
+   * if neither a preview nor a queue above the number (B-612) were drawn.
    */
   private queueNumber(name: string): number {
     const i = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === name);
-    return i < this.queueNames().length ? i + 1 : i + 1 - this.extra();
+    const drawn = this.drawnLanes();
+    return drawn[i] ?? this.lanes() + i + 1 - drawn.length;
   }
   /** The saved settings with the queues in parallel the river draws (a what-if's extra agents left out). */
   private runSettings() {
@@ -2216,48 +2266,71 @@ export class RiverView {
   }
   private readonly healthReads: ReturnType<typeof setTimeout>[] = [];
   /** B-545: a queue's controls for its menu, a Pause, Stop or Resume on its way shown as done. */
-  private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number): MenuControls {
+  private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number, above: boolean): MenuControls {
     const pending = this.store.pending();
     const controls = [...pending].reduce<readonly QueueControlState[]>((all, [q, action]) => {
       const control = CONTROL_AFTER[action];
       return [...all.filter((c) => c.queue !== q), ...(control ? [{ queue: q, control }] : [])];
     }, this.store.controls());
     return {
-      ...queueControls(settings, queue, this.now, controls),
+      ...queueControls(settings, queue, this.now, controls, above),
       known: this.store.controlsRead() === true || pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
   }
-  /** B-545: the queue's change on its way, or that it waits for the owner's approval; null when neither. */
-  private queueState(queue: number, many = false): string | null {
+  /** B-545: the queue's change on its way, that it is above the number, or that it waits for approval; null when none. */
+  private queueState(queue: number, count: number, many = false): string | null {
     const t = this.t();
     const action = this.store.pending().get(queue);
     if (action)
       return many
         ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
         : this.workingWords(action);
+    const over = this.overNumber(queue, count);
+    if (over) return over;
     if (!this.health().get(queue)?.causes.includes('card')) return null;
     return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
+  /**
+   * B-612: why a queue above the number is still here: its job runs, its batch holds open steps, or its PRs land; and
+   * whether it is stopped or paused.
+   */
+  private overNumber(queue: number, count: number): string | null {
+    if (queue <= count || !this.savedLanes().includes(queue)) return null;
+    const t = this.t();
+    const control = this.store.controls().find((c) => c.queue === queue)?.control;
+    const steps = heldSteps(this.kept().get(queue) ?? [], this.byId());
+    const prs = this.landingAbove().get(queue) ?? 0;
+    // A Stop ends the job, so a stopped queue finishes none.
+    const why =
+      control !== 'stopped' && this.runs().has(`q${queue}-b1`)
+        ? t.rvOverJob
+        : steps
+          ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
+          : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
+    const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
+    return t.rvOver.replace('{why}', words.join(', '));
+  }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
-  private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): string | null {
+  private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[], count: number): string | null {
     if (!this.river()?.narrow()) return null;
     const own = plan.filter((x) => x.queue === b.queue);
-    return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue) : null;
+    return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue, count) : null;
   }
   /** B-545-T02: on a phone, the queues with no batch drawn, whose state no card says: "Q-03, Q-04: wait for your approval". */
   protected readonly phoneStates = computed(() => {
     if (!this.river()?.narrow()) return '';
     const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
     const same = new Map<string, number[]>();
-    this.queueNames().forEach((_, i) => {
+    for (const queue of this.drawnLanes()) {
       // A queue the what-if adds is new: its head says so.
-      const state = i >= this.lanes() || drawn.has(i + 1) ? null : this.queueState(i + 1);
-      if (state) same.set(state, [...(same.get(state) ?? []), i + 1]);
-    });
+      const state =
+        !this.savedLanes().includes(queue) || drawn.has(queue) ? null : this.queueState(queue, this.drawnCount());
+      if (state) same.set(state, [...(same.get(state) ?? []), queue]);
+    }
     return [...same]
       .map(([state, queues]) => {
-        const words = queues.length > 1 ? this.queueState(queues[0]!, true) : state;
+        const words = queues.length > 1 ? this.queueState(queues[0]!, this.drawnCount(), true) : state;
         return `${queues.map((q) => this.queueName(q)).join(', ')}: ${words}`;
       })
       .join(' · ');
@@ -2290,7 +2363,7 @@ export class RiverView {
     if (!s.at) return t.rvMissing.replace('{q}', s.query);
     const queue = this.plan().find((b) => b.id === s.at!.batch)?.queue;
     const start =
-      queue !== undefined && this.noEnd().has(queue)
+      queue !== undefined && this.noEndFor(this.lanes()).has(queue)
         ? null
         : (this.forecast().items.find((i) => i.id === s.at!.step)?.start ?? null);
     const n = s.at.batches === 1 ? t.rvBatchOne : t.rvBatches.replace('{n}', String(s.at.batches));
@@ -2339,7 +2412,7 @@ export class RiverView {
   }
   /** B-505-T03: the steps with no day, for they wait on a queue whose wait has no known end, each with that queue. */
   private noEndIn(plan: readonly RiverPlanBatch[], queues: number) {
-    return noEndSteps(this.nodes(), plan, this.noEnd(), this.heldFor(queues));
+    return noEndSteps(this.nodes(), plan, this.noEndFor(queues), this.heldFor(queues));
   }
   /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
   protected readonly groupBy = signal<RiverGroupBy>('day');
@@ -2375,14 +2448,14 @@ export class RiverView {
   protected openPoolStep(id: string): void {
     this.stepOpen.emit(this.stepIds().get(id) ?? id);
   }
-  protected readonly pool = computed(() => this.toPool(this.whatIfPlan()?.pool ?? this.poolPlan()));
+  protected readonly pool = computed(() => this.toPool(this.whatIfPlan()?.pool ?? this.poolPlan(), this.drawnCount()));
   /** B-435-T03: a collapsed group hides its milestones (🧱 Bricks draws them under it; see the class comment). */
   protected readonly milestones = computed(() => {
     const p = this.whatIfPlan()?.pool ?? this.poolPlan();
     const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.groupBy()).map((m) => m.id));
     return this.pool().milestones.filter((m) => shown.has(m.id));
   });
-  private toPool(p: ReturnType<typeof riverPool>) {
+  private toPool(p: ReturnType<typeof riverPool>, count: number) {
     const t = this.t();
     const repos = this.repos();
     const lang = this.language();
@@ -2403,8 +2476,8 @@ export class RiverView {
                   : g.bucket === 'all'
                     ? t.rvPoolAll
                     : t.rvPoolLater;
-    const byId = new Map(this.nodes().map((n) => [n.id, n]));
-    const held = this.heldFor(this.lanes() + this.extra());
+    const byId = this.byId();
+    const held = this.heldFor(count);
     // B-505-T03, B-505-T04: why a step or a milestone has no day: its queue holds it or runs it, or it waits on that queue.
     const noDay = (queue: number, step?: string) =>
       (step === undefined || !held.has(step)
@@ -2477,7 +2550,7 @@ export class RiverView {
     if (this.extra() === 0) return null;
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
-    const plan = this.planFor(this.lanes() + this.extra(), fc);
+    const plan = this.planFor(this.drawnCount(), fc);
     const pool = riverPool(
       this.nodes(),
       plan,
@@ -2485,7 +2558,7 @@ export class RiverView {
       this.now,
       this.positions().parked ?? [],
       this.groupBy(),
-      this.noEndIn(plan, this.lanes() + this.extra()),
+      this.noEndIn(plan, this.drawnCount()),
     );
     return { fc, plan, pool };
   });
@@ -2500,16 +2573,17 @@ export class RiverView {
     const lang = this.language();
     const repos = this.repos();
     // B-520: a batch moves by the start its band shows, which a queue with a running batch counts from now (riverTimes).
-    const baseBatches = this.toBatches(this.plan());
+    const baseBatches = this.toBatches(this.plan(), this.lanes());
     const side = (
       plan: readonly RiverPlanBatch[],
       bands: readonly RiverBatch[],
       pool: ReturnType<typeof riverPool>,
       fc: Forecast,
+      count: number,
     ): WhatIfSide => {
       const ends = new Map(fc.items.map((i) => [i.id, i.end]));
       // B-505-T03: a queue with no known end has no start to compare, nor has what waits on it.
-      const unknown = this.noEnd();
+      const unknown = this.noEndFor(count);
       const starts = new Map(bands.map((b) => [b.id, b.start ?? null]));
       return {
         batches: plan.map((b) => ({
@@ -2524,10 +2598,10 @@ export class RiverView {
       };
     };
     const moves = whatIfMoves(
-      side(this.plan(), baseBatches, this.poolPlan(), this.forecast()),
-      side(w.plan, this.batches(), w.pool, w.fc),
+      side(this.plan(), baseBatches, this.poolPlan(), this.forecast(), this.lanes()),
+      side(w.plan, this.batches(), w.pool, w.fc, this.drawnCount()),
     );
-    const shown = this.toPool(w.pool);
+    const shown = this.toPool(w.pool, this.drawnCount());
     const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
     const at = (ms: number) => {
       const d = formatDate(new Date(ms).toISOString(), lang);
@@ -2556,8 +2630,8 @@ export class RiverView {
         ? [`${milestone.get(first.id)}, ${t.rvWhatIfWas.replace('{day}', day(first.was))}`]
         : []),
     ].join(' · ');
-    const base = this.namesFor(this.lanes());
-    const basePool = this.toPool(this.poolPlan());
+    const base = this.namesFor(this.savedLanes());
+    const basePool = this.toPool(this.poolPlan(), this.lanes());
     return {
       changes,
       whatIf: {
@@ -2577,7 +2651,7 @@ export class RiverView {
   });
   /** F-181-T21: Apply: the what-if's queues become Queues in parallel, the Timeline's one setting. */
   protected applyWhatIf(): void {
-    const queues = this.lanes() + this.extra();
+    const queues = this.drawnCount();
     this.discardWhatIf();
     this.store.keep({ ...this.store.saved(), queues });
   }
@@ -2588,7 +2662,7 @@ export class RiverView {
   }
   protected readonly picked = computed(() => {
     const b = this.plan().find((x) => x.id === this.selected());
-    return b ? batchGroup(this.noEnd().has(b.queue) ? { ...b, start: null } : b) : null;
+    return b ? batchGroup(this.noEndFor(this.lanes()).has(b.queue) ? { ...b, start: null } : b) : null;
   });
   protected readonly nowLabel = computed(() => `${this.t().rvNow} ${this.nowTime()}`);
   /** F-181-T33: the time rail's words beside the running bands (🧱 Bricks 0.32.0, F-033-T20). */

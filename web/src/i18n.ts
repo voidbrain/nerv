@@ -1130,6 +1130,7 @@ export const messages = {
     rvAgentHeading: 'Agente di {queue}',
     rvPause: 'Metti in pausa',
     rvResume: 'Riprendi',
+    rvResumeAbove: 'Riprendi (parte con un numero più alto)',
     rvStop: 'Ferma',
     rvPausing: 'va in pausa',
     rvStopping: 'si ferma',
@@ -1146,6 +1147,13 @@ export const messages = {
     rvOpenCard: 'Apri la carta',
     rvControlsUnread: 'NERV non riesce a leggere quali code sono in pausa o ferme. Riprova ogni 30 secondi.',
     rvHealthApproval: 'aspetta la tua approvazione',
+    // B-612: why a queue above the number is still on the River; {why} is one or more of the words after it.
+    rvOver: '{why}, oltre il numero che hai scelto',
+    rvOverJob: 'finisce il suo job',
+    rvOverStep: 'tiene 1 passo',
+    rvOverSteps: 'tiene {n} passi',
+    rvOverPr: '1 PR sta atterrando',
+    rvOverPrs: '{n} PR stanno atterrando',
     rvHealthApprovalMany: 'aspettano la tua approvazione',
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
@@ -3031,6 +3039,7 @@ export const messages = {
     rvAgentHeading: 'Agent of {queue}',
     rvPause: 'Pause',
     rvResume: 'Resume',
+    rvResumeAbove: 'Resume (starts with a higher number)',
     rvStop: 'Stop',
     rvPausing: 'pausing',
     rvStopping: 'stopping',
@@ -3047,6 +3056,13 @@ export const messages = {
     rvOpenCard: 'Open the card',
     rvControlsUnread: 'NERV cannot read which queues are paused or stopped. It tries again every 30 seconds.',
     rvHealthApproval: 'waits for your approval',
+    // B-612: why a queue above the number is still on the River; {why} is one or more of the words after it.
+    rvOver: '{why}, over the number you set',
+    rvOverJob: 'finishes its job',
+    rvOverStep: 'holds 1 step',
+    rvOverSteps: 'holds {n} steps',
+    rvOverPr: 'landing 1 PR',
+    rvOverPrs: 'landing {n} PRs',
     rvHealthApprovalMany: 'wait for your approval',
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',

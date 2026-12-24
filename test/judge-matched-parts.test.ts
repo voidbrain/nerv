@@ -25,7 +25,7 @@ const plate = (fin = 'pinna gps', bumper = 'antenne'): NamedPart[] => [
 type Judged = { name: string; file: string; count: number; nervMatchedOwnerWords?: string };
 interface Seen {
   request: string;
-  action: { tool: string; args: { parts?: Judged[] | string } };
+  action: { tool: string; args: { parts?: Judged[] | string; drone?: string; sha256?: string } };
 }
 /** Refuses each part nobody asked for, and reads a joined text as the live judge did: each comma and "and" splits it. */
 function judge({ request, action: { args } }: Seen) {
@@ -41,7 +41,10 @@ function judge({ request, action: { args } }: Seen) {
 }
 
 /** Starts the plate as the planner proposes it. */
-async function propose(request: string, options: { plate?: NamedPart[]; change?: Record<string, unknown> } = {}) {
+async function propose(
+  request: string,
+  options: { plate?: NamedPart[]; change?: Record<string, unknown>; leftOut?: string[] } = {},
+) {
   const seen: Seen[] = [];
   const server = createServer((req, res) => {
     let raw = '';
@@ -99,12 +102,13 @@ async function propose(request: string, options: { plate?: NamedPart[]; change?:
   const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
   try {
     await runtime.ready();
-    const args = { ...reply.lanPrint, ...options.change };
+    const whole: Record<string, unknown> = { ...reply.lanPrint, ...options.change };
+    const args = Object.fromEntries(Object.entries(whole).filter(([key]) => !options.leftOut?.includes(key)));
     const out = await runtime.act({ request, ownWords: [request], tool: 'printer.start', args }).then(
       (r) => r.outcome,
       (e: Error) => e.message,
     );
-    return { out, seen, cards: (await runtime.approvals()).map((a) => a.card.args), args };
+    return { out, seen, cards: (await runtime.approvals()).map((a) => a.card.args), args: whole };
   } finally {
     await runtime.close();
     rmSync(home, { recursive: true, force: true });
@@ -128,6 +132,22 @@ for (const [request, fin, bumper] of [
     assert.deepEqual(cards, [args], 'the card and the arguments stay as they were');
     assert.equal(typeof (args as { parts: unknown }).parts, 'string');
   });
+
+test('B-613: a start with arguments left out is judged and shown whole, as NERV sliced it', async () => {
+  const request = 'stampa la pinna gps e le antenne di Wisp';
+  const { out, seen, cards, args } = await propose(request, {
+    plate: plate('pinna gps', 'antenne'),
+    leftOut: ['parts', 'drone', 'sha256'],
+  });
+  const judged = seen[0]!.action.args;
+  assert.deepEqual(
+    (judged.parts as Judged[]).map((p) => p.nervMatchedOwnerWords),
+    ['pinna gps', 'antenne'],
+  );
+  assert.deepEqual([judged.drone, judged.sha256], [args.drone, args.sha256]);
+  assert.equal(out, 'approval');
+  assert.deepEqual(cards, [args]);
+});
 
 test('B-497-T08: a part only the planner named shows no words of the owner, and the judge still refuses it', async () => {
   const { out, seen, cards } = await propose('stampa la pinna gps di Wisp');
@@ -180,6 +200,13 @@ test('B-497-T08: only a plain print sentence of the owner gives a part its words
   ])
     assert.deepEqual(words([`stampa la pinna gps ${no} le antenne`]), [undefined, undefined], no);
   assert.deepEqual(words([]), [undefined, undefined]);
+  // B-615's harmless words, and "su": they never turn a sentence round.
+  for (const plain of [
+    'stampa la pinna gps e le antenne su Wisp',
+    'stampa la pinna nuova con il letto per il gps e le antenne verdi di Wisp',
+    "stampa l'ultima versione della pinna gps e le antenne",
+  ])
+    assert.deepEqual(words([plain]), ['pinna gps', 'antenne'], plain);
 });
 
 test('B-497-T08: an answer keeps the words of the request it answers, unless it names a part or changes the request', () => {
@@ -190,6 +217,7 @@ test('B-497-T08: an answer keeps the words of the request it answers, unless it 
   assert.deepEqual(words(['solo la pinna gps', first]), [undefined, undefined]);
   assert.deepEqual(words(['ok annulla', first]), [undefined, undefined]);
   assert.deepEqual(words(['sì', 'stampa la pinna gps, non le antenne']), [undefined, undefined]);
+  assert.deepEqual(words(['sì', 'sì', 'solo la pinna gps', first]), [undefined, undefined]);
 });
 
 test('B-497-T08: kaji.run is read the same way, and nothing else is changed', () => {
