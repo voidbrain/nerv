@@ -100,24 +100,46 @@ const startFailure = (bin: string, err: unknown): ResumeRunError => {
   );
 };
 
+/** How a program ended: its exit code, or the signal that ended it; `stopped`: why NERV did. */
+export interface ProgramEnd {
+  readonly stdout: string;
+  /** Its last part. */
+  readonly stderr: string;
+  readonly code: number | null;
+  readonly by: NodeJS.Signals | null;
+  readonly stopped?: string;
+}
+
+/** What is told of an end that is no success, in fixed words; null for a success. */
+export const badEnd = ({ stopped, by, code }: Pick<ProgramEnd, 'stopped' | 'by' | 'code'>): string | null =>
+  stopped ?? (by ? `ended by the signal ${by}` : code === 0 ? null : `ended with exit code ${code}`);
+
+/** The signal of a command that resumes sessions: Ctrl-C does not reach their process groups, so it ends them. */
+export function stopWithCommand(): AbortSignal {
+  const stopping = new AbortController();
+  for (const by of ['SIGINT', 'SIGTERM'] as const) process.once(by, () => stopping.abort());
+  return stopping.signal;
+}
+
 /**
+ * Runs a coding agent for a resume; rejects with a ResumeRunError when it cannot start.
  * Asynchronous, so a long resume never blocks the process that runs it (the scheduler during `serve`, F-090-T04). The
  * program leads a process group of its own, so that a stop ends it with everything it started, also when it ignores the
  * first signal (B-608, as coding jobs do since B-591).
  */
-function runHeadless(
+export function runProgram(
   bin: string,
-  args: string[],
-  cwd: string,
+  args: readonly string[],
+  cwd: string | undefined,
   timeoutMs: number,
   { stopGraceMs = STOP_GRACE_MS, signal }: Pick<HeadlessResumeOptions, 'stopGraceMs' | 'signal'>,
-): Promise<HeadlessResumeExecResult> {
+): Promise<ProgramEnd> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new ResumeRunError('NERV was stopping', false));
     const windows = process.platform === 'win32';
     let child: ChildProcess;
     try {
-      child = spawn(bin, args, { cwd, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
+      child = spawn(bin, [...args], { cwd, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (err) {
       return reject(startFailure(bin, err));
     }
@@ -158,15 +180,20 @@ function runHeadless(
     });
     child.once('close', (code, by) => {
       done();
-      void ended.then(() => {
-        if (stopped !== undefined) return reject(new ResumeRunError(stopped, true));
-        if (code === 0) return resolve({ stdout });
-        const how = by ? `by the signal ${by}` : `with exit code ${code}`;
-        const limited = saysLimit(stdout) || saysLimit(stderr);
-        reject(new ResumeRunError(limited ? `ended at its usage limit again (${how})` : `ended ${how}`, true));
-      }, reject);
+      void ended.then(
+        () => resolve({ stdout, stderr, code, by, ...(stopped !== undefined ? { stopped } : {}) }),
+        reject,
+      );
     });
   });
+}
+
+async function runHeadless(...run: Parameters<typeof runProgram>): Promise<HeadlessResumeExecResult> {
+  const end = await runProgram(...run);
+  const bad = badEnd(end);
+  if (bad === null) return { stdout: end.stdout };
+  const limited = end.stopped === undefined && (saysLimit(end.stdout) || saysLimit(end.stderr));
+  throw new ResumeRunError(limited ? `ended at its usage limit again (${bad.replace('ended ', '')})` : bad, true);
 }
 
 /**
@@ -238,7 +265,8 @@ export function createHeadlessResumeDeps(
   return {
     owner: options.owner,
     now: options.now,
-    accepts: (intent) => targets.has(intent.id),
+    // Once NERV stops, the sessions still waiting keep their one attempt.
+    accepts: (intent) => targets.has(intent.id) && !options.signal?.aborted,
     checkAvailability: options.checkAvailability ?? (() => ({ available: true })),
     verifyIdentity: (intent) => {
       const target = targets.get(intent.id);

@@ -19,7 +19,7 @@ import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
-import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
+import { createHeadlessResumeDeps, stopWithCommand, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
 import { startAgyUsage } from './agy-usage.ts';
 import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
@@ -1311,13 +1311,10 @@ try {
         if (!args[0]) throw new Error('Usage: nerv headless-resume <targets.json>');
         const entries = JSON.parse(readFileSync(resolve(args[0]), 'utf8')) as Array<[string, HeadlessResumeTarget]>;
         const store = new Store(databasePath(home), readScrolls(home), { home });
-        // B-608: the session runs in a process group of its own, which Ctrl-C does not reach.
-        const stopping = new AbortController();
-        for (const by of ['SIGINT', 'SIGTERM'] as const) process.once(by, () => stopping.abort());
         try {
           const res = await runResumeEngineTick(
             store.resumeIntents,
-            createHeadlessResumeDeps(new Map(entries), { owner: 'cli', signal: stopping.signal }),
+            createHeadlessResumeDeps(new Map(entries), { owner: 'cli', signal: stopWithCommand() }),
           );
           console.log(JSON.stringify(res, null, 2));
         } finally {
