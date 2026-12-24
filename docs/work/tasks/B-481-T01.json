@@ -4,13 +4,17 @@
   "parent": "B-481",
   "title": "Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts",
   "goal": "Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side (owner-confirmed 2026-12-20); (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, and the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count) (owner-confirmed 2026-12-20); (d) 'due coppie di piedini e la pinna di smoke' prepares two pairs (two left, two right) and one fin; (e) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side counts single parts, split left and right (an odd count asks which side: owner-confirmed 2026-12-20); the pair meaning comes only from coppia/coppie (owner named) and paio/paia (owner-confirmed 2026-12-20). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. Owner 2026-12-20: \"due piedini\" is clearly: two feets, plural, 2; two pairs of feet is \"due coppie di piedini\"."
+    "A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side (owner-confirmed 2026-12-20); (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, and the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count) (owner-confirmed 2026-12-20); (d) 'due coppie di piedini e la pinna di smoke' prepares two pairs (two left, two right) and one fin; (e) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side counts single parts, split left and right (an odd count asks which side: owner-confirmed 2026-12-20); the pair meaning comes only from coppia/coppie (owner named) and paio/paia (owner-confirmed 2026-12-20). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. Owner 2026-12-20: \"due piedini\" is clearly: two feets, plural, 2; two pairs of feet is \"due coppie di piedini\".",
+    "2026-12-22, review of #2415 (CHANGES), fixed: any article stops the count. A singular one (il, lo, la, l') means 1; a plural one or 'the' leaves the count unset. Failing tests first: 'quattro pinne e i piedini', 'print two feet and the fin', 'tre pinne e i piedini' and their Italian and English mirrors."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/blueprint-print.ts",
+    "test/blueprint-print.test.ts",
+    "docs/work/records/B-481.md",
+    "docs/work/tasks/B-481-T01.json"
   ],
   "capabilities": [
     "bounded-edit"
@@ -24,16 +28,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 hours",
     "basis": "Estimated 2026-12-20 at agent speed. Not a measurement.",
     "reviewed": "2026-12-20",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2162,
       "note": "recorded"
+    },
+    {
+      "pr": 2415,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
