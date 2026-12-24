@@ -139,7 +139,7 @@ describe('F-268-T07 Go on anyway', () => {
     assert.equal(told.length, 2);
     // The inbox lists the oldest first.
     assert.match(told[0]!, /Q-01 goes on.*Claude.*until/);
-    assert.match(told[1]!, /Q-01 stops again at 90% of the Claude window/);
+    assert.match(told[1]!, /Q-01 stops again at 90% of Claude’s 5-hour limit/);
   });
 
   it('crosses to the process that holds the Ledger, and so does its refusal', async () => {
@@ -159,7 +159,7 @@ describe('F-268-T07 Go on anyway', () => {
       read(50);
       await assert.rejects(
         runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
-        (e) => e instanceof RpcFault && e.code === SETTING_CHANGED && /not at 90%/.test(e.message),
+        (e) => e instanceof RpcFault && e.code === SETTING_CHANGED && /not at 90% of its 5-hour limit/.test(e.message),
       );
     } finally {
       await runtime.close();
@@ -173,7 +173,10 @@ describe('F-268-T07 Go on anyway', () => {
 
   it('a window under 90% has nothing to lift', () => {
     read(50);
-    assert.throws(() => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), /not at 90%/);
+    assert.throws(
+      () => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
+      /not at 90% of its 5-hour limit/,
+    );
     assert.deepEqual(rows(), []);
   });
 

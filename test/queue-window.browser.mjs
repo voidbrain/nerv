@@ -18,10 +18,10 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      held: 'Q-01, Q-02: 93% of the Claude window is used (read at ',
-      heldOne: 'Q-02: 93% of the Claude window is used',
+      held: /93% of Claude’s 5-hour limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d\./,
+      heldOne: /93% of Claude’s 5-hour limit is used \(read at \d\d:\d\d\)\. Q-02 goes on at /,
       press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
-      on: 'Q-01 goes on past 90% of the Claude window until ',
+      on: 'Q-01 goes on past 90% of Claude’s 5-hour limit until ',
       back: 'Q-01: stop at 90% again',
       cost: 'Past 100% this can cost money, if paid extra use is on in your Claude account: NERV cannot see that.',
       refused: 'Q-02: NERV did not take the change: Claude is not at 90%',
@@ -30,10 +30,10 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'it',
     {
-      held: 'Q-01, Q-02: è usato il 93% della finestra di Claude (letto alle ',
-      heldOne: 'Q-02: è usato il 93% della finestra di Claude',
+      held: /È usato il 93% del limite di 5 ore di Claude \(letto alle \d\d:\d\d\)\. Q-01 e Q-02 ripartono alle \d\d:\d\d\./,
+      heldOne: /È usato il 93% del limite di 5 ore di Claude \(letto alle \d\d:\d\d\)\. Q-02 riparte alle /,
       press: ['Q-01: vai avanti lo stesso', 'Q-02: vai avanti lo stesso'],
-      on: 'Q-01 va avanti oltre il 90% della finestra di Claude fino alle ',
+      on: 'Q-01 va avanti oltre il 90% del limite di 5 ore di Claude fino alle ',
       back: 'Q-01: fermati di nuovo al 90%',
       cost: 'Oltre il 100% può costare denaro, se nel tuo account Claude è attivo l’uso extra a pagamento: NERV non può vederlo.',
       refused: 'Q-02: NERV non ha preso il cambio: Claude is not at 90%',
@@ -151,6 +151,11 @@ for (const [language, words] of /** @type {const} */ ([
                 ),
                 `inside the screen, ${state}, at ${width}`,
               );
+              const gap = await evaluate(`(() => {
+              const [a, b] = [...document.querySelectorAll('[data-testid="rv-window"] button')].map((e) => e.getBoundingClientRect());
+              return Math.max(b.left - a.right, b.top - a.bottom);
+            })()`);
+              assert.ok(gap >= 8, `a gap between the buttons, ${state}, at ${width}: ${gap}`);
               if (process.env.NERV_SHOTS) {
                 const { data } = await page('Page.captureScreenshot', { format: 'png' });
                 writeFileSync(
@@ -160,18 +165,18 @@ for (const [language, words] of /** @type {const} */ ([
               }
             }
           };
-          await until(`${text('rv-window')}.includes(${JSON.stringify(words.held)})`, 15000);
+          await until(`${words.held}.test(${text('rv-window')})`, 15000);
           assert.deepEqual(await evaluate(buttons), words.press);
           await drawn('held');
           await press(words.press[0]);
           await until(`${text('rv-window')}.includes(${JSON.stringify(words.on)})`, 15000);
-          assert.ok((await evaluate(text('rv-window'))).includes(words.heldOne), 'the other queue still waits');
+          assert.match(await evaluate(text('rv-window')), words.heldOne, 'the other queue still waits');
           assert.equal(await evaluate(`document.querySelectorAll('[data-testid="rv-window"]').length`), 1);
           assert.deepEqual([goes(1), goes(2)], [true, false]);
           assert.deepEqual(await evaluate(buttons), [words.press[1], words.back]);
           await drawn('goes-on');
           await press(words.back);
-          await until(`${text('rv-window')}.includes(${JSON.stringify(words.held)})`, 15000);
+          await until(`${words.held}.test(${text('rv-window')})`, 15000);
           assert.deepEqual([goes(1), goes(2)], [false, false]);
           // The window renewed since the page read it: the press changes nothing, and the page says why.
           use(10);

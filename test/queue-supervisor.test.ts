@@ -1537,7 +1537,7 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'waiting');
-    assert.equal(h.status(1).wait, '90% of the Claude window is used (read at 09:00): it goes on at 13:00');
+    assert.equal(h.status(1).wait, '90% of Claude’s 5-hour limit is used (read at 09:00): it goes on at 13:00');
     assert.deepEqual(h.status(1).causes, ['window']);
     h.advance(3 * 3_600_000);
     await h.supervisor.tick();
@@ -1558,7 +1558,10 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
 
   it('says it in Italian', async () => {
     const h = await started([at(96)], 'claude', 'it');
-    assert.equal(h.status(1).wait, 'è usato il 96% della finestra di Claude (letto alle 09:00): riparte alle 13:00');
+    assert.equal(
+      h.status(1).wait,
+      'è usato il 96% del limite di 5 ore di Claude (letto alle 09:00): riparte alle 13:00',
+    );
   });
 
   it('a queue on another subscription, or on the API key, starts', async () => {
@@ -1604,7 +1607,7 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
     const h = await started([]);
     assert.equal(h.starts.length, 1);
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /cannot read how much of the Claude window is used.*queues keep running/s);
+    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used.*queues keep running/s);
     h.queues.progress(1, A1, { state: 'done', pr: 7 });
     h.endJob('job-1');
     const again = new QueueSupervisor(h.deps);
