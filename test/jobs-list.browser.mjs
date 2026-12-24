@@ -262,6 +262,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const arrived = async (/** @type {number} */ count) => {
       for (const end = Date.now() + 10000; pressed.length < count && Date.now() < end;)
         await new Promise((resolve) => setTimeout(resolve, 25));
+      assert.ok(pressed.length >= count, 'the press reaches the server');
     };
     Object.assign(store, {
       pressJob: async (/** @type {any} */ { press, from, ...ask }) => {
@@ -498,13 +499,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           answer({ sortieId: 's', failure: explainActionFailure('NERV is draining for an update') });
           await until(`${note} === ${JSON.stringify(W.draining)}`, 10000);
           await check('new-job-refused', 'nerv-job-form');
+          assert.equal(pressed.length, before + 1, 'the second click of the double press did not come late either');
           await click('jf-send');
           await until(`${note} === ${JSON.stringify(W.starting)}`, 10000);
           await arrived(before + 2);
-          assert.equal(pressed.length, before + 2, 'the second click of the double press never came, not late either');
           assert.notEqual(pressed.at(-1)[0], first, 'a new press after an answer');
           answer({ sortieId: 's', started: running });
           await until(`location.pathname === '/coding/jobs/${running}'`, 10000);
+          assert.equal(pressed.length, before + 2, 'two answers, two presses: nothing came late');
           await evaluate('history.back()');
           await until(`${counts} === ${JSON.stringify(W.counts)}`, 20000);
         }
