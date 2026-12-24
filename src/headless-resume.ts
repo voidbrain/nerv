@@ -1,5 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { onStopSignal } from './stop-signals.ts';
 import { DescendantTracker, endAgent, endWithin, type KnownProcess, SLOW_PS_MS } from './process-tree.ts';
 import type {
@@ -80,6 +81,21 @@ const duration = (ms: number): string => {
 export function computeHeadlessResumeFingerprint(target: HeadlessResumeTarget): string {
   return `${target.agent}:${target.repoPath}:${target.branch}:${target.sessionId}`;
 }
+
+/**
+ * B-614: whether a folder is, or is in, a coding job's worktree (`<repo>.worktrees/job-<id>`). A session is never resumed
+ * there by its command alone: it would run without the job's sandbox and limits, on settings the job may have written.
+ */
+export function inJobWorktree(path: string): boolean {
+  const within = (p: string) => /\.worktrees[\\/]job-[^\\/]+([\\/]|$)/i.test(p);
+  try {
+    return within(resolve(path)) || within(realpathSync.native(path));
+  } catch {
+    return within(resolve(path));
+  }
+}
+export const JOB_WORKTREE_REFUSED =
+  'the folder is a coding job’s worktree, where only the job itself goes on; ask for changes on its page';
 
 function defaultGetBranch(repoPath: string): string | null {
   if (!existsSync(repoPath)) return null;
@@ -345,6 +361,7 @@ export async function executeHeadlessResume(
       retryable: false,
     };
   }
+  if (inJobWorktree(target.repoPath)) return { kind: 'failed', reason: JOB_WORKTREE_REFUSED, retryable: false };
   const args = ['-p', '--resume', target.sessionId, target.prompt?.trim() || DEFAULT_PROMPT];
   const execFn: HeadlessExecFn =
     options.execFn ?? ((bin, args, cwd, timeoutMs) => runHeadless(bin, args, cwd, timeoutMs, options));

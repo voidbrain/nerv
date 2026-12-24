@@ -3,7 +3,8 @@ import type { KnownProcess } from './process-tree.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
-export type ResumeTargetKind = 'web-chat' | 'vscode-claude' | 'cli-job' | 'worker-job';
+/** `coding-job`: only the coding jobs themselves go on with one (`CodingJobs.resumeLimited`); the engine never runs it. */
+export type ResumeTargetKind = 'web-chat' | 'vscode-claude' | 'cli-job' | 'worker-job' | 'coding-job';
 export type ResumeIntentStatus = 'pending' | 'leased' | 'resumed' | 'cancelled' | 'expired' | 'failed';
 
 export interface ResumePermissionScope {
@@ -491,6 +492,8 @@ export async function runResumeEngineTick(
   const processed: ResumeIntent[] = [];
 
   for (const intent of due) {
+    // B-614: a coding job goes on only as a run of its own, with its sandbox and limits, whoever runs this engine.
+    if (intent.targetKind === 'coding-job') continue;
     if (deps.accepts && !deps.accepts(intent)) continue;
     const leased = store.claimLease(intent.id, deps.owner, leaseMs, now);
     if (!leased) continue;

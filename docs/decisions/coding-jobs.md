@@ -17,7 +17,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --strict-mcp-config --disallowedTools EnterWorktree --max-budget-usd <limit> [--model M]` (B-375, B-385, B-614) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
 | Antigravity (F-232-T01; not started by any job before B-493-T07) | `agy -p <job rules + prompt> --output-format stream-json --disable-slash-commands --no-server --sandbox --mode accept-edits --settings <file tools in the workspace, the deny list, no allowed command> [--model M]`, after a sandbox self-check (B-493-T06, below); the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
@@ -122,7 +122,8 @@ fails before the agent starts, never from a stale branch. The push and `gh pr cr
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
 and the same sandbox block), with an empty `--setting-sources=` (`settingSources: []` in the SDK) so no settings file loads: neither the
 worktree's `.claude/` settings nor the owner's own, whose hooks ran in the job session and one failed it (B-385). A hook
-that fails blocks the command.
+that fails blocks the command. Both start no MCP server but NERV's own for a queue job (`--strict-mcp-config`), and no job
+has the tool to enter another worktree (B-614).
 
 1. **The command list** (`src/job-commands.ts`) decides every Bash call before the permission rules: a command off the
    list is denied even when an allow rule would allow it (no settings file loads since B-385), and one on the list runs

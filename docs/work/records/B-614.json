@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-614",
+  "kind": "bug",
+  "title": "No coding job goes on after its usage limit: NERV promises it, then says \"Needs attention\"",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

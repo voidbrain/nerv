@@ -36,11 +36,20 @@ export interface CodingJobSummary {
   pr?: number;
   /** F-216-T11: its folder is gone, so it cannot be asked for changes. */
   noFolder?: true;
+  /** B-614: it waits for its usage limit: it goes on by itself, once, after this time (ISO), unless the owner stops it. */
+  goesOn?: string;
   /** F-216-T11: what a failed or stopped job was started with (`coding.start_job`); only the job's page has it. */
   retry?: CodingJobRetry;
   /** F-216-T08: what NERV did with the work a failed run left; only the job's page has it. */
   leftover?: string;
 }
+
+/**
+ * B-614: whether a run went on in its job's session after a usage limit (`CodingJobs.resumeLimited` names it so). Since
+ * Claude Code 2.1.277 what it reports as used includes the run before; an older one counts it alone: a number that is
+ * at most right.
+ */
+export const wentOn = (runId: string): boolean => /-l[0-9a-f]{4}$/.test(runId);
 
 export interface CodingJobRetry {
   repoId: string;
