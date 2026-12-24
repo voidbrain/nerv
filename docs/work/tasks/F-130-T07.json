@@ -4,15 +4,16 @@
   "parent": "F-130",
   "title": "Sephirot sortie flow, MAGI and timeline",
   "goal": "The sortie flow diagram (stages, MAGI vote, timeline) renders in the workspace from real stages and timings",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Stage nodes, edges, MAGI result and timeline match live.js for the same sortie; no simulated stages in live mode",
     "A test from a recorded sortie fixture to the rendered stages",
     "Owner 2026-12-04 in chat (F-164-T47): the Sephirot is drawn with the shared Bricks graph component (bricks:F-017-T10, a fixed map layout), not its own lines",
-    "Owner 2026-12-04 (Bricks first, F-178): the timeline is bx-timeline",
+    "Owner 2026-12-04 (Bricks first, F-178): the timeline is bx-timeline (replaced by the owner on 2026-12-23: no separate timeline)",
     "Owner 2026-12-10 (carried from B-096 and B-112, superseded by the /full workspace): the flow keeps the old dashboard's routes: a sortie that stopped at Misato's apartment has an apartment → Debrief route in the decision colour and Entry Plug and EVA cages read as skipped; a route lights only when the sortie took it; with no sortie picked every route is drawn, the conditional ones dashed and dimmed; a test from a sortie fixture for each",
     "2026-12-15 (Queue R6): skipped, not started; waits on a Bricks part. bx-work-graph (Bricks 0.34.0) has the fixed map layout (F-017-T10), typed nodes and edges, lit lines (critical), dotted lines by kind (dashedKinds) and dimmed cards (highlight dim), and bx-timeline exists; it has no per-edge tone or dim, so the owner's 2026-12-10 routes cannot be drawn without local CSS into Bricks' encapsulated lines: the apartment → Debrief route in the decision colour (warn), a taken route in the ok colour, conditional routes dimmed as well as dashed, and an untaken route faded. Bricks need: a WorkGraphEdge tone (ok, warn/decision, dim/muted) from the theme tokens, with a non-colour cue, for the Sephirot; the step resumes once a Bricks release ships it.",
-    "2026-12-23: can start: bx-work-graph's edge tone (ok, decision, dim, faded; bricks:F-017-T29) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)"
+    "2026-12-23: can start: bx-work-graph's edge tone (ok, decision, dim, faded; bricks:F-017-T29) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)",
+    "2026-12-23, implemented on branch feat/f-130-t07-sephirot (the Bricks edge tones are there now): Simple draws the map with bx-work-graph, Eva the old page's own tree (owner, 2026-12-23: the same as the old one). The stages with their state and time are the timeline, as the old page's strip; the owner decided on 2026-12-23 that Simple opens on Map and that there is no separate timeline. Tests: test/sortie-flow.test.ts, test/sephirot.test.ts, test/pixel-mark.test.ts, test/sortie-flow.browser.mjs (the lines against the real boxes, 1440 and 390 px, axe and contrast in Eva dark and light, reduced motion)"
   ],
   "dependsOn": [
     "F-130-T06",
@@ -24,7 +25,8 @@
     "test/**",
     "web/public/dashboard/**",
     "docs/work/records/F-130.md",
-    "generated:backlog-views"
+    "generated:backlog-views",
+    "docs/work/records/F-178.md"
   ],
   "capabilities": [
     "bounded-edit",
@@ -35,6 +37,15 @@
     "svg"
   ],
   "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2543,
+      "train": 2595,
+      "commit": "4a7e2ec51f3f9c3260c1dab19b567087e9bf8840"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -64,6 +75,10 @@
     {
       "pr": 1794,
       "note": "Queue R6 skip, waits on a Bricks edge tone"
+    },
+    {
+      "pr": 2543,
+      "note": "recorded"
     }
   ]
 }

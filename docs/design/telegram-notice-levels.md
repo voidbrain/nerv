@@ -34,8 +34,8 @@ In the quiet hours (`watch.quietHours`), whatever `notices.telegramLevel` says:
   Telegram only, as the digest does; without Telegram it stays in the inbox. Then each card that still waits, with its
   buttons, and only the first with a sound. A card answered, void or replaced meanwhile is not sent.
 - **A held card's time** counts from the end of the quiet hours. One that still has an hour then, such as a 24-hour card,
-  is not moved. Three keep their own end: a card that moves a machine, here or on another base, one
-  a job's lease fixed, and the queues' night card, which is for the night only.
+  is not moved. Two keep their own end: a card that moves a machine, here or on another base, and one
+  a job's lease fixed.
 - **The automatic update** does not wait for a held card, nor for a run that only waits for held cards (F-249-T04). It
   still waits for every other open run: one whose turn is not over, that has a job running or ended uncertain, or an
   action let through (by the owner or the gate) that has no outcome yet. An action whose time was up or whose result was
