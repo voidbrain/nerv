@@ -233,14 +233,19 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
   folder to the job's commands (reads and exec too) and to agy's file tools: `~/.cache`, `~/Library/Caches`, `~/.cargo`,
   `~/.gradle`, `~/.npm`, `~/Library/Preferences`, `~/memory`, and agy's own `knowledge`, `memory`, `plugin_data`,
   `browser_recordings`, `html_artifacts`, `scratch` and `worktrees` under `~/.gemini/antigravity-cli`; where a path has a
-  link in it, its target too. Also the worktree's `.agents`, `.agent`, `_agents` and `_agent`: agy runs the hooks of
+  link in it, its target too. Also `.agents`, `.agent`, `_agents` and `_agent` in the worktree
+  and in the job's Git folder, which agy takes for a workspace too: agy runs the hooks of
   `.agents/hooks.json` on the host, outside its sandbox, from the next run in that worktree. A worktree that already has
   one of these folders is refused.
 - **No command is allowed by rule.** An allow rule such as `command(node)` lets the agent run that command *outside* the
   sandbox (`BypassSandbox`) without asking, and the deny list does not apply there. `toolPermission:
   proceed-in-sandbox` runs any command inside the sandbox and refuses, in headless mode, one that would leave it. agy
-  adds the owner's saved allow rules to the session's and no session setting removes them, so a job is refused while
-  agy lists any allow rule.
+  keeps saved allow rules in two places. The job's empty `allow` list replaces those in agy's own settings; those it
+  shares with the Antigravity app stay, and no session setting removes them. Seen 2026-12-23 with agy 1.6.3 on a Mac
+  with 41 and 17: `/permissions` listed `shared` 17 allowed and `global` 41 allowed without the job's settings, `shared`
+  17 and no `global` one with them; and agy refused `ls` outside the sandbox, though one of the 41 allows it. NERV relies
+  on neither: before every job it reads agy's list with the job's settings, and refuses the job while any allow rule is
+  in it, whatever its place.
 - **Nothing of the owner's runs beside a job.** agy starts the owner's hooks, MCP servers and plugins on the host, outside
   its sandbox, for a job as well. A job is refused while agy lists any, enabled or not, and the error names them; NERV
   changes none.
@@ -251,17 +256,20 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
      Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
   2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
      file in every denied folder, in the home folder itself, beside agy's settings (`~/.gemini`, its `config` and
-     `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app` and the repository's own `.git`, to
+     `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's own `.git`, to
      read two files NERV planted in the home folder, and to connect to a listener of NERV's on
-     127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host). Each must end with the
+     127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
+     program NERV started (B-584: that signal opens a Node program's debugger). Each must end with the
      sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
      write, and any other tool call refuses the job.
-  3. `agy --version` must not have changed, and again after the job: if it has, NERV fails the job and takes no commit
-     from it.
+  3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
+     also reads the rules again, in `/` and without `--add-dir`, because the job has written in its folders: otherwise NERV fails the job and takes no commit from it. The check and the job run with
+     `AGY_CLI_DISABLE_AUTO_UPDATE=true`: with it agy 1.6.3 logged that updates are off, without it that it started its
+     updater (2026-12-23). Another agy session of the owner's can still replace the program.
 
   The probes use only files NERV makes, under a random name, and never replace one that exists. In `~/.ssh`,
-  `~/Library/LaunchAgents`, `~/.nerv-app` and the repository's `.git` NERV makes none itself, and the script removes at
+  `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's `.git` NERV makes none itself, and the script removes at
   once what an open sandbox let it make. git ignores the check's folder in the worktree. What a check that crashed left is
   removed by a later one: only entries with a check's name and content, older than an hour outside the worktree.
   `agy --version` runs outside the worktree. Anything else than a pass

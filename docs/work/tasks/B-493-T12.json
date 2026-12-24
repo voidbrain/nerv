@@ -42,6 +42,10 @@
   "prs": [
     {
       "pr": 2603
+    },
+    {
+      "pr": 2379,
+      "note": "the points of the review of #2603"
     }
   ],
   "areas": [
