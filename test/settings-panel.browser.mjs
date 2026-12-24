@@ -157,7 +157,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             10000,
           );
           assert.deepEqual(schedule, { brief: 'off', timeZone: 'Europe/Lisbon', channelFreshSeconds: 120 });
-          assert.equal(saved, null, 'the update schedule was not touched');
+          assert.deepEqual([saved], [null], 'the update schedule was not touched');
           // A zone changed elsewhere meanwhile stays when only an hour is changed here, and the form shows it.
           schedule = { ...schedule, timeZone: 'Europe/Paris' };
           await type('checkHour', '7');
