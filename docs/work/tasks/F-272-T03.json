@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-272-T03",
+  "parent": "F-272",
+  "title": "Pause at 90% of the five-hour window: the work saved, a short handover note kept, the session recorded for its reset",
+  "goal": "A pause loses no work and another AI could go on from the note",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: `nerv session-limit` (F-090-T04) takes a pause with a note and takes the reset from the reading, not from the caller; the same pause recorded twice is one",
+    "The note follows docs/agents/task-context.md (`node tools/new.mjs handoff`): task IDs, branches, worktrees and heads, open PRs, running work, checks run and left, claims, limits, the owner's open questions, the next step. A note with a part missing is refused with its name, and so is one that names uncommitted work",
+    "One note for the coordinator session, which lists its agents' work; an agent saves, commits and reports to it instead of keeping a note of its own",
+    "The note stays on this machine in NERV's own data, never in Git, and is checked for secrets; Codex or Antigravity can go on from it without the first session's transcript"
+  ],
+  "dependsOn": [
+    "F-272-T02"
+  ],
+  "resources": [
+    "src/session-limit-resume.ts",
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
+    "tools/new.mjs",
+    "test/session-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

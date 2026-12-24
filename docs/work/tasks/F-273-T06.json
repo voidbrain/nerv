@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-273-T06",
+  "parent": "F-273",
+  "title": "One rule: from the level, the job and the readings to use this agent, wait, or ask, with the reason",
+  "goal": "Queues, keeper jobs and sessions ask one function, so they never disagree",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, a table over the four levels with invented readings: below and at 90% of each window, at 100%, no reading, another subscription with and without room, money left and used up, a strong job with only a weak model free",
+    "It joins what exists: the readings and holds of F-272-T02 and F-268-T07, runnersWithRoom (F-221-T02), the pay order and tiers of docs/design/F-248.md, the step's tier (F-185-T25). No second list of agents and no second 90%",
+    "A job no allowed model is strong enough for waits and names the tier it needs; it never steps down for a level",
+    "The answer has its reason in English and Italian; no reading is unknown, and unknown never leads to paid use"
+  ],
+  "dependsOn": [
+    "F-273-T05",
+    "F-272-T02",
+    "F-185-T25"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/window-hold.ts",
+    "src/queue-health.ts",
+    "test/usage-level.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

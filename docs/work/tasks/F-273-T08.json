@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-273-T08",
+  "parent": "F-273",
+  "title": "High: work moves to another allowed subscription with room, and shows it",
+  "goal": "A full window no longer stops work another subscription can do",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: at 90% of a window the next step goes to an allowed agent with room that offers its tier; with none it pauses (five hours) or asks (week); a running step is never moved",
+    "A session moves with the hand-over of F-272-T07, without its question; the queue goes back to its own agent when its window renews",
+    "Every move is on the River and in the Ledger: from, to, why; at most 5 queues run",
+    "On Low and Normal the same readings move nothing (the test of F-221-T02 stays unchanged)"
+  ],
+  "dependsOn": [
+    "F-273-T07",
+    "F-272-T07"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-health.ts",
+    "src/session-limit-resume.ts",
+    "test/usage-level-queues.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
