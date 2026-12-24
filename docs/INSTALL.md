@@ -55,6 +55,7 @@ An installed base runs `nerv` through a small generated launcher, not `npm link`
 - **Legacy 0.1 / Nodo data:** Existing `~/.nodo` directories and `NODO_*` env vars remain supported; `service install` replaces older `io.nodo.agent` / `nodo.service` units. Legacy checkout-local `.nodo` databases trigger migration guidance rather than silent overwrite.
 - **Database upgrades:** Schema upgrades are one-way; back up `nerv.sqlite` before updating if you may roll back.
 - **Frontend dev (`4318`) & Native companion (`4319`):** `npm run dev` proxies API calls to `4317` for Angular work; `npm run test:browser` runs Chrome/axe checks after build. For the macOS SwiftUI menu-bar preview, see [native/README.md](../native/README.md).
+- **A panel on the home Wi-Fi (`4320`, off by default):** run `nerv native-init` once, add `"panel": {"port": 4320}` to `config.json` in the data folder and restart the service. Then `nerv pair --panel Kitchen` prints a line for the panel, good for two minutes; add `--read-only` for one that only shows, and `--host ADDRESS` when this computer has more than one address. `nerv clients` lists panels and `nerv revoke ID` withdraws one. What it may do: [Panels](decisions/native-approvals.md#panels).
 
 ## Environment variables
 

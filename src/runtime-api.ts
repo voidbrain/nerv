@@ -492,8 +492,8 @@ export interface StoreApi {
   decide(
     id: string,
     decision: Decision,
-    source?: 'api' | 'dashboard' | 'cli' | 'telegram',
-    options?: { useSuggestedFix?: boolean },
+    source?: 'api' | 'dashboard' | 'cli' | 'telegram' | `panel:${string}`,
+    options?: { useSuggestedFix?: boolean; version?: string },
   ):
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;

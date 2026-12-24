@@ -375,9 +375,13 @@ export const HELP_GROUPS: HelpGroup[] = [
         about: 'Connect Gmail (read-only unless --compose)',
       },
       { name: 'native-init', about: 'Set up TLS for the native companion' },
-      { name: 'pair', args: '[label]', about: 'Pair a native companion' },
-      { name: 'clients', about: 'Paired companions' },
-      { name: 'revoke', args: 'CLIENT_ID', about: 'Unpair a companion' },
+      {
+        name: 'pair',
+        args: '[label] | --panel NAME [--read-only] [--host ADDRESS]',
+        about: 'Pair a native companion, or a panel on the home Wi-Fi',
+      },
+      { name: 'clients', about: 'Paired companions and panels' },
+      { name: 'revoke', args: 'CLIENT_ID', about: 'Unpair a companion or a panel' },
       { name: 'sessions', args: 'revoke', about: 'Sign out every dashboard session' },
       { name: 'devices', args: '[list] | revoke NAME|ID', about: 'Paired phones: list or revoke' },
       {
