@@ -47,11 +47,15 @@ export const press = (/** @type {string} */ selector) =>
 /** What the chat shows, a line each: "you: …". */
 export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')].map((m) => m.dataset.who + ': ' + m.textContent.replace(/\\s+/g, ' ').trim())`;
 
-const KEYS = { Enter: { code: 'Enter', text: '\r', vk: 13 }, ' ': { code: 'Space', text: ' ', vk: 32 } };
+const KEYS = {
+  Enter: { code: 'Enter', text: '\r', vk: 13 },
+  ' ': { code: 'Space', text: ' ', vk: 32 },
+  ArrowRight: { code: 'ArrowRight', text: '', vk: 39 },
+};
 /**
- * Holds Enter or Space down on what has the focus, repeating as a keyboard does, and lets it go.
+ * Holds a key down on what has the focus, repeating as a keyboard does, and lets it go.
  * @param {(method: string, params?: object) => Promise<any>} page
- * @param {'Enter' | ' '} key
+ * @param {'Enter' | ' ' | 'ArrowRight'} key
  * @param {number} ms
  * @param {() => Promise<void>} [stillDown]
  */
