@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-611-T01",
+  "parent": "B-611",
+  "title": "check:fast runs the three tests that guard the lists of test files",
+  "goal": "A new test file missing from a list is found before the push",
+  "status": "implemented",
+  "acceptance": [
+    "`npm run check:test-lists` runs test/typecheck-scope.test.ts, test/browser-suite-coverage.test.ts and test/macos-node-tests.test.mjs, and is a part of `check:fast`",
+    "It takes under 5 s (0.6 to 1.0 s on a Mac, 2026-12-24)",
+    "It fails for a forgotten file of each kind"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "package.json",
+    "docs/work/records/B-611.json",
+    "docs/work/records/B-611.md",
+    "docs/work/tasks/B-611-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24. No actual measured.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2620,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
