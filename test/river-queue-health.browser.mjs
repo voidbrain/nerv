@@ -13,7 +13,7 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { pinClock } from './fixtures/clock.mjs';
-import { riverMock } from './fixtures/river-mock.mjs';
+import { riverMock, stackAll } from './fixtures/river-mock.mjs';
 
 const CLOCK = pinClock();
 
@@ -352,7 +352,7 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      stopped: 'Q-02 antigravity · stopped, holds 10 steps, over the number you set',
+      stopped: 'Q-02 stopped, holds 10 steps, over the number you set · antigravity',
       landing: 'Q-03 landing 1 PR, over the number you set',
       paused: 'Q-04 paused, holds 2 steps, over the number you set',
       closed: 'Q-05 landing 1 PR, over the number you set',
@@ -363,7 +363,7 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'it',
     {
-      stopped: 'Q-02 antigravity · fermata, tiene 10 passi, oltre il numero che hai scelto',
+      stopped: 'Q-02 fermata, tiene 10 passi, oltre il numero che hai scelto · antigravity',
       landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
       paused: 'Q-04 in pausa, tiene 2 passi, oltre il numero che hai scelto',
       closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
@@ -478,3 +478,121 @@ for (const [language, words] of /** @type {const} */ ([
     },
   );
 }
+
+// B-612, third review of #2645: Side by side, the plan as it is goes by the saved number: a stopped or paused queue just
+// above it names no next step and no time there either, on its band, its cards, a phone, in the pool, the search and the
+// panel, and nothing is compared with a start it never had.
+const SPLIT = /** @type {const} */ ({
+  en: { waits: 'no day: waits on ', about: /batch(es)?, about /, over: 'over the number you set', next: / next/ },
+  it: {
+    waits: 'senza giorno: aspetta ',
+    about: /, verso /,
+    over: 'oltre il numero che hai scelto',
+    next: / poi| il prossimo/,
+  },
+});
+for (const language of /** @type {const} */ (['en', 'it']))
+  for (const { name, number, controls, step } of /** @type {const} */ ([
+    { name: 'two above it', number: 2, controls: { 3: 'stopped', 4: 'paused' }, step: 31 },
+    { name: 'a paused one whose job runs', number: 1, controls: { 2: 'paused' }, step: 11 },
+  ]))
+    test(
+      `Side by side promises no start above the saved number: ${name} (${language})`,
+      { timeout: 180000 },
+      async () => {
+        const words = SPLIT[language];
+        const queues = Object.keys(controls).map(Number);
+        const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
+        const fixture = await riverMock({
+          language,
+          clock: CLOCK,
+          later: false,
+          batches:
+            number === 2
+              ? [
+                  [id(31), id(32)],
+                  [id(41), id(42)],
+                ]
+              : [],
+          dependsOn: { 'alpha:F-001-T100': [id(step)] },
+          setup: (store) => {
+            for (const [queue, control] of Object.entries(controls)) store.queues().setControl(Number(queue), control);
+            const s = store.forecastSettings().get();
+            store.forecastSettings().save({ ...s, queues: number, runs: (s.runs ?? []).slice(0, number) });
+          },
+        });
+        try {
+          await browser(async (b) => {
+            const { page, evaluate, until, errors } = b;
+            await page('Emulation.setDeviceMetricsOverride', {
+              width: 1440,
+              height: 1000,
+              deviceScaleFactor: 1,
+              mobile: false,
+            });
+            await fixture.open(b);
+            await stackAll(b);
+            const view = `document.querySelector('[data-testid="wg-river"]')`;
+            await evaluate(`${view}.querySelector('[data-testid="rv-what-if"]').click()`);
+            const split = `${view}.querySelector('[data-whatif-action="split"]')`;
+            await until(`!!${split}`, 10000);
+            await evaluate(`${split}.click()`);
+            const plan = `${view}.querySelector('.bx-rv-side[data-side="plan"]')`;
+            const band = (/** @type {number} */ q) =>
+              `${plan}.querySelector('bx-batch-band[data-batch-id="q${q}-b1"]')`;
+            const text = (/** @type {number} */ q) =>
+              `[${band(q)}.textContent, ...[...${band(q)}.querySelectorAll('[aria-label], [title]')].map((x) => (x.getAttribute('aria-label') ?? '') + ' ' + (x.getAttribute('title') ?? ''))].join(' | ').replace(/\\s+/g, ' ')`;
+            for (const q of queues) {
+              await until(`!!${band(q)}`, 10000);
+              const said = /** @type {string} */ (await evaluate(text(q)));
+              assert.doesNotMatch(said, /~|\d{2}:\d{2}/, `Q-0${q} on the plan's side: ${said}`);
+              assert.doesNotMatch(said, words.next, `Q-0${q} on the plan's side`);
+            }
+            // A queue within the number still says its times there.
+            assert.match(await evaluate(text(1)), /~\d{2}:\d{2}/);
+            assert.ok(
+              (await evaluate(`${plan}.textContent.replace(/[\\s\\u00a0]+/g, ' ')`)).includes(
+                `${words.waits}Q-0${queues[0]}`,
+              ),
+              'what waits on it has no day',
+            );
+            // No change label on its band, on either side.
+            assert.deepEqual(
+              await evaluate(`[...${view}.querySelectorAll(${JSON.stringify(queues.map((q) => `bx-batch-band[data-batch-id="q${q}-b1"]`).join())})]
+              .flatMap((x) => [...x.parentElement.querySelectorAll('.bx-rv-change')].map((c) => c.textContent.trim()))`),
+              [],
+            );
+            // The search and the panel read the plan as it is.
+            await evaluate(
+              `(() => { const i = document.querySelector('[data-testid="rv-search"]'); i.value = 'F-001-T${step}'; i.form.requestSubmit(); })()`,
+            );
+            const found = `document.querySelector('[data-testid="rv-found"]').textContent`;
+            await until(`${found}.includes('F-001-T${step}')`, 5000);
+            assert.doesNotMatch(await evaluate(found), words.about);
+            const panel = `document.querySelector('[data-testid="rv-panel"]').textContent.replace(/\\s+/g, ' ')`;
+            await until(`${panel}.includes('Q-0${queues[0]}')`, 5000);
+            assert.doesNotMatch(await evaluate(panel), words.next);
+            await evaluate(AXE_SOURCE);
+            const axe = axeRun('[data-testid="wg-river"] bx-river', { 'bx-river': 'textContrast(nerv-river)' });
+            assert.deepEqual(await evaluate(axe), NO_FINDINGS);
+
+            await page('Emulation.setDeviceMetricsOverride', {
+              width: 390,
+              height: 844,
+              deviceScaleFactor: 1,
+              mobile: true,
+            });
+            for (const q of queues) {
+              const tab = `[...${plan}.querySelectorAll('[role="tab"]')].find((e) => e.textContent.trim() === 'Q-0${q}')`;
+              await until(`!!${tab}`, 10000);
+              await evaluate(`${tab}.click()`);
+              await until(`!!${band(q)} && ${text(q)}.includes(${JSON.stringify(words.over)})`, 10000);
+              assert.doesNotMatch(await evaluate(text(q)), /~|\d{2}:\d{2}/, `Q-0${q} on a phone`);
+            }
+            assert.deepEqual(errors, [], 'no page errors');
+          });
+        } finally {
+          fixture.close();
+        }
+      },
+    );
