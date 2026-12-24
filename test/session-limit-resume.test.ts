@@ -240,15 +240,20 @@ describe('F-090-T04 resume a coding session once after its limit resets', () => 
     ['is stopped', "trap 'kill $!; exit 143' TERM"],
     ['ends without an error when stopped', "trap 'kill $!; exit 0' TERM"],
   ] as const)
-    it(`a resume over its time limit that ${how} is told as work cut off, not as never resumed`, async () => {
-      const { told, status } = await cutOff(atStop);
-      assert.equal(status, 'failed');
-      assert.equal(told.length, 1);
-      assert.match(told[0]!, /^Needs attention: coding session sess-0009 on main in .* was resumed and then cut off/);
-      assert.match(told[0]!, /time limit of 2 seconds/);
-      assert.match(told[0]!, /uncommitted/);
-      assert.doesNotMatch(told[0]!, /not resumed|Private words/);
-    });
+    // The stand-in is a shell script with traps, which Windows cannot start.
+    it(
+      `a resume over its time limit that ${how} is told as work cut off, not as never resumed`,
+      { skip: process.platform === 'win32' },
+      async () => {
+        const { told, status } = await cutOff(atStop);
+        assert.equal(status, 'failed');
+        assert.equal(told.length, 1);
+        assert.match(told[0]!, /^Needs attention: coding session sess-0009 on main in .* was resumed and then cut off/);
+        assert.match(told[0]!, /time limit of 2 seconds/);
+        assert.match(told[0]!, /uncommitted/);
+        assert.doesNotMatch(told[0]!, /not resumed|Private words/);
+      },
+    );
 
   it(
     'serve: the scheduler process resumes or flags a recorded session without being asked',

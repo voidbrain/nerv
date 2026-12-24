@@ -1,6 +1,8 @@
 // B-608-T04: the service is stopped while it resumes a coding session. macOS kills a service 5 seconds after its signal
 // (launchd's default: NERV's definition names no other time), so this test does the same to a service of its own, with
 // an invented home and a stand-in named claude alone on PATH.
+// "-alone": npm run test:headless runs it after the other files. It takes about 37 s on Linux, and beside it
+// headless.integration.ts, at 17 to 29 s of its 30 s already, ran out of time (PR #2630).
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

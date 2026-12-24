@@ -7,14 +7,15 @@
   "status": "implemented",
   "acceptance": [
     "Review of 654052e8, 2026-12-24: launchd kills the service 5 seconds after its signal (NERV's definition names no other time, and installed services keep theirs), not 20. When the rest of the closing took 2.5 seconds, or on a busy Mac, the session's child worked on and nobody was told.",
-    "Failing tests first (test/b608-resume-stop.test.ts, test/b608-resume-serve.integration.ts), stand-ins only: a service killed 5 seconds after its signal with a request still open; a second Ctrl-C on `nerv serve`, `nerv headless-resume` and `nerv resume-intent tick`; a stop while claude says its version, just after it, and before a headless run; NERV's process killed while a session runs, with the session's program still there or gone; the same numbers with another start time.",
+    "Failing tests first (test/b608-resume-stop.test.ts, test/b608-resume-serve-alone.integration.ts), stand-ins only: a service killed 5 seconds after its signal with a request still open; a second Ctrl-C on `nerv serve`, `nerv headless-resume` and `nerv resume-intent tick`; a stop while claude says its version, just after it, and before a headless run; NERV's process killed while a session runs, with the session's program still there or gone; the same numbers with another start time.",
     "The session is ended first, beside the rest of the closing: SIGTERM at once, SIGKILL after 1.5 seconds, to its process group and to the processes last seen (the table is read every second while it runs), then one last look of 1.5 seconds at most. When the table could not be read at all since the signal, the program is held (SIGSTOP) and not killed, because what it started can only be found through it; the next start ends all of it. Its notice then says held, not stopped. A command in a terminal looks for 10 seconds and then kills what it knows, as no next start is certain there.",
     "A running session is written down on this base (`resume_runs`: its processes and NERV's own, each by number and start time). At its next start NERV ends what still runs of one whose NERV is gone, gives the lease back and tells the owner. Nothing is signalled by its number alone; a process that started after the last reading of the table and lost its parent is not found. The end and the telling of a session resumed by hand are one transaction.",
     "The first Ctrl-C says at once that NERV is stopping; a second one kills the session and ends the command. A session whose program had not started waits again, with its attempt. A second signal within a second is the same press: `npm start` passes on what the terminal has sent already.",
     "2026-12-24, as an invented launchd service (exit timeout 5), stopped while it resumed a stand-in that ignores the signal and has a child in a group of its own: at load 30, 4 of 4 stops left nothing. At load 50 to 125, 5 of 8 left something behind; the next start ended all of it within 6 to 23 seconds once the load was over, told the owner once and ran nothing again (8 of 8). While a load of 140 or more goes on, that takes longer than two and a half minutes.",
     "saysLimit has the words of the installed Claude Code 2.1.358, read in the program and not run: \"You've hit your limit\", the same with one word before limit, and \"You've reached your Fable limit\"; not the fast limit, the monthly spend limit or \"not your usage limit\". \"5-hour limit reached\" is no message there.",
     "From the work on Antigravity, 2026-12-24, for the two helpers that read start times: they are better read in UTC, and \"the table could not be read\" is not \"the process is gone\". How the two are joined is written in B-493-T15's record.",
-    "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start."
+    "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start.",
+    "2026-12-24, The first run of PR #2630 failed in test/headless.integration.ts (30 s limit) on Linux. Measured: 22 earlier runs without this change took 16.6 to 29.0 s there. On a Mac five stops took 0.8 to 1.9 s with this change and 0.9 to 2.0 s without; the five starts took 7 to 15 s on both and set the time. So it was the load of the new 37 s file beside it, not the stop: that file now runs alone after the others, and no limit was raised."
   ],
   "dependsOn": [
     "B-608-T03"
@@ -31,7 +32,7 @@
     "src/cli.ts",
     "src/cli-commands.ts",
     "test/b608-resume-stop.test.ts",
-    "test/b608-resume-serve.integration.ts"
+    "test/b608-resume-serve-alone.integration.ts"
   ],
   "capabilities": [
     "bounded-edit"
