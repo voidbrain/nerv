@@ -4,12 +4,16 @@
   "parent": "F-130",
   "title": "Voice inside Home's chat: speak, confirm, hear the reply",
   "goal": "Speaking to NERV works from the chat, with the same confirmation as before",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat approved the drawing with Speak beside Send and Read replies aloud under it. Speak listens, shows the words for a yes before anything runs, and the reply is a line of the chat; Read replies aloud speaks it and can be stopped",
     "Hands-free cooking stays (F-083-T08): a spoken cooking-session command runs with no confirmation tap; every other request keeps it; a refused draft cannot be confirmed",
     "A failed draft, confirm or spoken reply is said in the chat; the separate push-to-talk card is removed with its code",
-    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width"
+    "Tests committed failing first with a fake microphone; English and Italian; axe clean; phone width",
+    "2026-12-23, implemented on branch feat/f-130-home, in one PR with F-130-T33 (coordinator, 2026-12-23): Speak and Read replies aloud side-by-side with the drawing: docs/design/F-130/home-built-1440.png beside docs/design/F-130/home-1440.png. Tests with a fake microphone: test/home-voice.browser.mjs",
+    "2026-12-23, review of 5223a82b answered: the microphone and the reading aloud stop when the owner leaves Home, Speak becomes Stop while it listens, a microphone that does not start says so, and the page says that the browser may send the voice to its maker",
+    "2026-12-23, the review's small point: words still on their way to be read when the owner leaves the page, stops the microphone or speaks anew are dropped: they never wait there and a cooking command does not run",
+    "2026-12-24, with B-605: the chat names its conversation when the words are drafted too, so only a whole command of the cooking session open there runs with no yes; Speak silences the voice before it listens, nothing is read while it listens, and one press takes one result. A voice of the computer reads the replies; where the browser has none for the language, the page says that the text may go to its maker. After Yes, send the focus is on Speak"
   ],
   "dependsOn": [
     "F-130-T33"
@@ -31,6 +35,15 @@
     "regression-design"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2534,
+      "train": 2621,
+      "commit": "21df5af76888ee3b0315e4c7f5856f8798e3cc97"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -45,7 +58,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2534,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ],

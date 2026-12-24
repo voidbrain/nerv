@@ -168,10 +168,12 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
       {
         '/api/sorties': 1,
         '/api/approvals': 1,
+        // F-130-T33 (deliberate): the card is also a new message, and the history page now names the newest one.
+        '/api/dashboard/history': 1,
         [`/api/sorties/${opened}/events`]: 1,
         [`/api/sorties/${two}/events`]: 1,
       },
-      'a new approval card reads approvals, and sorties whose summary changed with their open traces, only',
+      'a new approval card reads approvals, the newest message, and sorties whose summary changed with their open traces, only',
     );
   } finally {
     feed.stop();
@@ -639,7 +641,7 @@ test('B-436-T06: the page says what waits, in English and Italian', () => {
   );
 });
 
-test("F-130-T01 review: a 401 on the simple page is the caller's to decide; Session keeps the token", async () => {
+test("F-130-T01 review: a 401 on a page is the caller's to decide; Session keeps the token", async () => {
   const session = new Session(deps({ fetch: reply(401, { error: 'Unauthorized' }) }));
   await session.signIn('a'.repeat(32));
   await assert.rejects(session.request('doctor'), (e) => e instanceof RequestError && e.status === 401);

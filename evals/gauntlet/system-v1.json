@@ -947,6 +947,8 @@
         "web/",
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
+        "test/double-press-home.browser.mjs",
+        "test/fixtures/double-press.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -972,6 +974,8 @@
         "src/",
         "shared/",
         "web/",
+        "test/home-voice.browser.mjs",
+        "test/fixtures/home.mjs",
         "test/jobs-list.browser.mjs",
         "test/fixtures/browser.mjs"
       ]

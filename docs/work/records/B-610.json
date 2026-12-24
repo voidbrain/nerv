@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-610",
+  "kind": "bug",
+  "title": "The test of the Workshop's top reads the header before its own answer is there",
+  "priority": "P3",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}
