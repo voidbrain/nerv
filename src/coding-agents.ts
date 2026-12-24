@@ -1,12 +1,24 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
+import {
+  agyChanged,
+  agyJobSettings,
+  agySandboxArgs,
+  agySelfCheck,
+  agyTokens,
+  type AgySelfCheckInput,
+} from './agy-self-check.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import {
+  CodingAgentError,
   gitCommandEnv,
+  jobGitDirs,
   lendJobGitFolder,
   NO_CODING_ON_WINDOWS,
   toolDirs,
+  type CodingJobAgentOutput,
   type CodingJobAgentRunner,
 } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
@@ -21,8 +33,8 @@ import { endAgent } from './process-tree.ts';
 export type CodingAgentKind = 'claude' | 'codex' | 'opencode' | 'antigravity';
 /**
  * F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. F-232-T01: the
- * agy adapter (`antigravity`) is not one yet: agy's sandbox lets job code write ~/.cache and ~/Library/Caches, where
- * the owner runs code from (B-493), so no job starts on it.
+ * agy adapter (`antigravity`) is not one yet: no job starts on it before the security review of its deny list and
+ * sandbox self-check (B-493-T07, B-493-T09).
  */
 export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
 export type CodingJobAgent = (typeof CODING_AGENTS)[number];
@@ -38,8 +50,10 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
-  /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
-  gitDir?: string;
+  /** F-232-T01: the job's own folders beside its worktree, which agy may write: its Git folder (`lendJobGitFolder`). */
+  added?: readonly string[];
+  /** B-493-T06: an agy run's `--settings`, the text its self-check ran with; default this user's home folder's. */
+  agySettings?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
 }
@@ -95,22 +109,6 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = {
   antigravity: 'agy',
 };
 
-/**
- * F-232-T01: the commands an agy job runs without asking, the ones the job rules name (B-375). Headless agy cannot ask:
- * any other command is refused, and the run says so (`denied_actions`). agy also merges the owner's own allow rules,
- * and matches a rule by the command's start only, so its `--sandbox` is the boundary: no network, writes only in the
- * workspace (the worktree and its Git folder) and the temp folder, no reads in the home folder.
- */
-const AGY_ALLOW = [
-  'npm test',
-  'npm run',
-  'npm ci --offline --ignore-scripts',
-  'node',
-  ...['status', 'diff', 'add', 'commit', 'log', 'show', 'restore', 'rm', 'mv', 'ls-files', 'rev-parse'].map(
-    (c) => `git ${c}`,
-  ),
-].map((c) => `command(${c})`);
-
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (kind === 'claude') {
@@ -160,19 +158,12 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
   }
   if (kind === 'antigravity') {
     // F-232-T01: print mode, stream-json; its sandbox and session-only settings (never saved): file tools inside the
-    // workspace (B-377), the job commands (B-375). agy has no system prompt flag: the job rules lead the prompt. The queue's
-    // MCP server is not passed: agy takes MCP servers only from its saved config.
-    const settings = { allowNonWorkspaceAccess: false, permissions: { allow: AGY_ALLOW } };
+    // workspace (B-377), the denied folders (B-493-T06). agy has no system prompt flag: the job rules lead the prompt.
+    // The queue's MCP server is not passed: agy takes MCP servers only from its saved config.
     // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
-    const args = [
-      '-p',
-      `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`,
-      '--output-format',
-      'stream-json',
-      '--sandbox',
-    ];
-    args.push('--mode', 'accept-edits', '--disable-slash-commands', '--settings', JSON.stringify(settings));
-    if (input.gitDir) args.push('--add-dir', input.gitDir);
+    const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
+    const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
+    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
@@ -298,7 +289,6 @@ function parseAgyStream(stdout: string): AgentResult {
     }
   }
   if (!result) throw new Error('agy printed no result event');
-  const usage = (result.usage ?? {}) as Record<string, unknown>;
   const denied = (Array.isArray(result.denied_actions) ? result.denied_actions : []) as Record<string, unknown>[];
   const ok = result.status === 'SUCCESS' && denied.length === 0;
   const notes = [
@@ -313,7 +303,7 @@ function parseAgyStream(stdout: string): AgentResult {
   return {
     ok,
     text: [response, ...notes].filter(Boolean).join('\n'),
-    tokens: num(usage.input_tokens) + num(usage.output_tokens) + num(usage.cache_read_tokens),
+    tokens: agyTokens(result.usage),
     costUsd: null,
     sessionId: typeof result.conversation_id === 'string' ? result.conversation_id : null,
   };
@@ -423,6 +413,11 @@ export function createAgentRunner(
 ): CodingJobAgentRunner {
   const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
     if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
+    const env = options.env ?? process.env;
+    // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
+    const agentEnv = scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME)));
+    // B-493-T06: agy stays the one that was checked while the job runs.
+    if (kind === 'antigravity') agentEnv.AGY_CLI_DISABLE_AUTO_UPDATE = 'true';
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -433,25 +428,68 @@ export function createAgentRunner(
     } catch (e) {
       throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
     }
-    return new Promise((resolve, reject) => {
+    // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
+    // settings, inside the job's time limit; the check's tokens are the job's.
+    const added = lent ? [lent.gitDir] : [];
+    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree, added) : undefined;
+    const deadline = Date.now() + options.timeoutMs;
+    const check: AgySelfCheckInput | undefined =
+      agySettings === undefined
+        ? undefined
+        : {
+            bin: options.bin ?? DEFAULT_BIN[kind],
+            env: agentEnv,
+            worktree,
+            home: env.HOME || homedir(),
+            settings: agySettings,
+            added,
+            ...(lent ? { repositoryGitDir: jobGitDirs(worktree).common } : {}),
+            signal,
+            timeoutMs: options.timeoutMs,
+            deadline,
+          };
+    /** Ends the loan of the job's own Git folder, and says why when it cannot; `take` false takes no commit from it. */
+    const giveBack = (take: boolean): Error | undefined => {
+      try {
+        lent?.giveBack(take);
+        return undefined;
+      } catch (e) {
+        return new Error(
+          `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
+        );
+      }
+    };
+    let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
+    if (check) {
+      try {
+        checked = await agySelfCheck(check);
+      } catch (e) {
+        const back = giveBack(false);
+        if (back && e instanceof CodingAgentError) throw new CodingAgentError(`${e.message}; ${back.message}`, e.spend);
+        throw e;
+      }
+      onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
+    }
+    /** Whether agy is still what was checked, asked of a stopped job too, whose time and signal are over. */
+    const changedAgy = async (): Promise<string | undefined> =>
+      check &&
+      checked &&
+      agyChanged({ ...check, signal: new AbortController().signal, deadline: Date.now() + 60_000 }, checked);
+    const ended = new Promise<CodingJobAgentOutput>((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
-        ...(lent ? { gitDir: lent.gitDir } : {}),
+        ...(agySettings === undefined ? {} : { agySettings }),
+        added,
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
       const bin = options.bin ?? command.file;
-      const env = options.env ?? process.env;
       const child = spawn(bin, command.args, {
         cwd: worktree,
-        // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
-        env: {
-          ...scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
-          ...(kind === 'claude' ? jobGitEnv(worktree) : {}),
-        },
+        env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
@@ -472,7 +510,7 @@ export function createAgentRunner(
         errors.append(d.toString());
         onOutput?.(d.toString());
       });
-      let ended: Promise<void> = Promise.resolve();
+      let stopping: Promise<void> = Promise.resolve();
       let endedAt: number | undefined;
       child.once('exit', () => (endedAt = Date.now()));
       const stop = (why: string) => {
@@ -480,26 +518,22 @@ export function createAgentRunner(
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
-        ended = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
+        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
           child.stdout?.destroy();
           child.stderr?.destroy();
         });
       };
-      const timer = setTimeout(() => stop(`timed out after ${options.timeoutMs} ms`), options.timeoutMs);
+      const timer = setTimeout(
+        () => stop(`timed out after ${options.timeoutMs} ms`),
+        Math.max(0, deadline - Date.now()),
+      );
       const onAbort = () => stop('cancelled');
       if (signal.aborted) onAbort();
       else signal.addEventListener('abort', onAbort, { once: true });
-      const done = () => {
+      const done = (take = true) => {
         clearTimeout(timer);
         signal.removeEventListener('abort', onAbort);
-        try {
-          lent?.giveBack();
-          return undefined;
-        } catch (e) {
-          return new Error(
-            `${kind}: NERV could not take back the job's own Git folder: ${e instanceof Error ? e.message : e}`,
-          );
-        }
+        return giveBack(take);
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
         const back = done();
@@ -510,43 +544,40 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
-      const closed = async (code: number | null) => {
-        await ended;
-        errors.end();
-        const read = claude?.end();
-        if (read) stdout = read.result || read.other || read.cut;
-        const back = done();
-        if (back) return reject(back);
-        if (stopped) return reject(new Error(`${kind} ${stopped}`));
+      /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
+      const outcome = (
+        code: number | null,
+        read: { result: string; other: string; cut: string } | undefined,
+      ): CodingJobAgentOutput => {
         // F-090-T14: Claude ends a limited run with an error code and its JSON; the limit is read before the code.
         if (kind === 'claude' && code !== 0) {
           try {
             const r = parseAgentOutput(kind, stdout);
             if (r.reachedLimit)
-              return resolve({
+              return {
                 testPassed: false,
                 testSummary: `Stopped: it reached its limit of $${(options.maxBudgetUsd ?? 0).toFixed(2)} (used $${(r.costUsd ?? 0).toFixed(2)}).`,
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.usage ? { usage: r.usage } : {}),
                 reachedLimit: true,
-              });
+              };
             if (r.limitResetAt !== undefined && r.sessionId)
-              return resolve({
+              return {
                 testPassed: false,
                 testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
                 ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
-              });
+              };
           } catch {
             /* not JSON: reported by the exit code below */
           }
         }
         // B-512-T01: a codex run over its usage limit fails with the limit named: the job's end reads cause quota.
         const codexLimit = kind === 'codex' && code !== 0 ? codexLimitMessage(stdout) : undefined;
-        if (codexLimit) return reject(new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`));
+        if (codexLimit) throw new Error(`codex exit ${code}: usage limit: ${kept(codexLimit)}`);
         if (code !== 0) {
           const said = errors.read(0).text.trim();
           // Without a result, claude's own words and stderr may each say why; a message cut in the middle says it last.
@@ -558,16 +589,16 @@ export function createAgentRunner(
                   .map((part) => kept(part, 300))
                   .join('\n') || kept(read.cut)
               : kept((stdout || said).trim());
-          return resolve({
+          return {
             testPassed: false,
             testSummary: `${kind} exit ${code}: ${why}`,
             tokens: 0,
             costUsd: 0,
-          });
+          };
         }
         try {
           const result = parseAgentOutput(kind, stdout);
-          resolve({
+          return {
             testPassed: result.ok,
             testSummary: kept(result.text),
             tokens: result.tokens,
@@ -576,21 +607,53 @@ export function createAgentRunner(
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
-          });
+          };
         } catch (err) {
           // A JSON error quotes the first characters of the output: too few to know a secret by.
           const why = err instanceof SyntaxError ? `not JSON: ${kept(stdout.trim())}` : String((err as Error).message);
-          resolve({
+          return {
             testPassed: false,
             testSummary: `${kind} output could not be read: ${why}`,
             tokens: 0,
             costUsd: 0,
-          });
+          };
         }
+      };
+      const closed = async (code: number | null) => {
+        clearTimeout(timer);
+        await stopping;
+        errors.end();
+        const read = claude?.end();
+        if (read) stdout = read.result || read.other || read.cut;
+        const changed = await changedAgy();
+        const back = done(!changed);
+        // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
+        const why = [
+          stopped && `${kind} ${stopped}`,
+          changed && `antigravity: ${changed}; NERV takes no commit from it, the job's files are in ${worktree}`,
+          back?.message,
+        ]
+          .filter(Boolean)
+          .join('; ');
+        if (stopped) return reject(new Error(why));
+        const out = outcome(code, read);
+        if (!why) return resolve(out);
+        // The run finished, so what it used and answered is kept though nothing is taken from it.
+        reject(new CodingAgentError(why, { tokens: out.tokens, costUsd: out.costUsd }, out.testSummary));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
     });
+    if (!checked) return ended;
+    const { tokens } = checked;
+    return ended.then(
+      (out) => ({ ...out, tokens: out.tokens + tokens }),
+      (e: unknown) => {
+        const run = e instanceof CodingAgentError ? e : undefined;
+        const spend = { tokens: tokens + (run?.spend.tokens ?? 0), costUsd: run?.spend.costUsd ?? 0 };
+        throw new CodingAgentError(e instanceof Error ? e.message : String(e), spend, run?.answer);
+      },
+    );
   };
   // B-556: asked before the job's worktree is made, so a refused job leaves none.
   run.refusal = () => (platform === 'win32' ? NO_CODING_ON_WINDOWS : undefined);

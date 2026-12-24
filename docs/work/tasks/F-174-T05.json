@@ -20,6 +20,11 @@
     "web/src/terminals-panel.ts",
     "web/src/terminal-window.ts",
     "web/src/i18n.ts",
+    "src/terminal-host.ts",
+    "src/usage-allowance.ts",
+    "web/src/terminal-use.ts",
+    "web/src/usage-reading.ts",
+    "test/terminal-use.test.ts",
     "test/terminal-status.test.ts",
     "test/terminal-status.browser.mjs",
     "test/terminals.test.ts",
@@ -61,6 +66,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 2623,
+      "note": "recorded"
     }
   ]
 }

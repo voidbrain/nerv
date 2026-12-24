@@ -72,7 +72,7 @@ export class StoreInbox {
     // F-173-T04: a coding job's line carries who acted; F-004-T11: a question carries its surface and answer.
     const rows = this.host.db
       .prepare(
-        'SELECT d.rowid AS sequence,d.*,a.actor AS actor,s.surface AS surfaceJson,s.answer AS answerJson FROM deliveries d LEFT JOIN delivery_actors a ON a.delivery_id=d.id LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
+        'SELECT d.rowid AS sequence,d.*,a.actor AS actor,s.surface AS surfaceJson,s.answer AS answerJson,p.id AS approvalId,p.expires,p.decision,x.tool FROM deliveries d LEFT JOIN delivery_actors a ON a.delivery_id=d.id LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id LEFT JOIN approval_deliveries n ON n.delivery_id=d.id LEFT JOIN approvals p ON p.id=n.approval_id LEFT JOIN actions x ON x.id=p.action_id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
       )
       .all(before || Number.MAX_SAFE_INTEGER, limit + 1) as unknown as (Omit<
       InboxEntry,
@@ -81,10 +81,17 @@ export class StoreInbox {
       actor: string | null;
       surfaceJson: string | null;
       answerJson: string | null;
+      approvalId: string | null;
+      expires: string | null;
+      decision: string | null;
+      tool: string | null;
     })[];
+    const now = new Date().toISOString();
     return historyPage(
-      rows.map(({ actor, ...row }) => {
+      rows.map(({ actor, approvalId, expires, decision, tool, ...row }) => {
         const entry = withSurface(row) as InboxEntry;
+        if (approvalId && expires && tool)
+          entry.approval = { id: approvalId, expires, pending: decision === null && expires > now, tool };
         const parsed = parseActor(actor);
         return parsed ? { ...entry, actor: parsed } : entry;
       }),
@@ -130,7 +137,13 @@ export class StoreInbox {
       due: string;
       delivered: string;
     }[];
-    return { delivered, brief, pending, reminders, recent };
+    // F-130-T33: the newest item of any kind, so a page that shows the inbox hears of it on the live feed.
+    const newest =
+      (
+        this.host.db.prepare('SELECT id FROM deliveries ORDER BY rowid DESC LIMIT 1').get() as
+          { id: string } | undefined
+      )?.id ?? null;
+    return { delivered, brief, pending, reminders, recent, newest };
   }
 
   /**

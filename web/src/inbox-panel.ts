@@ -1,122 +1,231 @@
 import {
   afterNextRender,
   Component,
+  computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   Injector,
-  input,
-  output,
   signal,
   untracked,
 } from '@angular/core';
-import { messages } from './i18n';
-import { keyed } from '../../src/dashboard-view.ts';
+import { BxButton, BxCard, BxListRow } from '@voidbrain/bricks/components';
 import { actorLine, type Actor } from '../../src/actor.ts';
+import { keyed } from '../../src/dashboard-view.ts';
+import { formatDate } from '../../src/dates.ts';
+import { approvalMessage, messageRow, messageWhen } from '../../src/home-view.ts';
+import { Language } from './language.ts';
+import { LiveFeed } from './live-feed.ts';
 import { SeenRows } from './seen-rows.ts';
 import { Session } from './session.ts';
 
-type Messages = { [K in keyof (typeof messages)['en']]: string };
 interface InboxItem {
   id: string;
+  sequence: number;
   message: string;
+  created: string;
   read_at?: string | null;
   /** F-173-T04: who acted, on a coding job's line. */
   actor?: Actor;
+  /** The card this message is about. */
+  approval?: { id: string; tool?: string };
 }
-interface Page<T> {
-  items: T[];
+interface Page {
+  items: InboxItem[];
   next: number | null;
 }
 
+/** How many messages show at a time, and how many of the newest are read to count the new ones. */
+const SHOWN = 3;
+const NEWEST = 20;
+
 /**
- * F-130-T17: the inbox of the simple page as its own component: its pages (/api/inbox/history) through the shared
- * Session of F-130-T01, rows keyed by id so an unchanged read leaves them in place, and B-149's read receipts: a row
- * seen for a second (SeenRows, B-597) is reported read once. `reload` re-reads the first page; `failed` gives
- * the page's alert its text ('' clears it).
+ * F-130-T17, F-130-T33: Messages on Home: the inbox (/api/inbox/history) three at a time, newest first, with Older and
+ * Newer; a new one arrives by the live feed while the newest show. Rows are keyed by id. B-149: a message seen
+ * for a second (SeenRows, B-597) is reported read once, so its Telegram copy is skipped; a long one when it is opened.
  */
 @Component({
   selector: 'nerv-inbox',
-  host: { style: 'display: contents' },
-  template: `<section class="panel inbox"><h3>{{t().inbox}}</h3>@for(item of inbox();track item.id){<p [attr.data-inbox-id]="item.id">{{item.message}}@if(item.actor){<small class="actor">{{t().actedBy}}: {{actor(item.actor)}}</small>}</p>}@empty{<p class="hint">{{t().inboxHint}}</p>}<div role="group" data-history="inbox" [attr.aria-label]="t().inboxPages"><button class="quiet" (click)="page(false)" [disabled]="before().length===1" [attr.aria-disabled]="paging()||busy()||before().length===1">{{t().previous}}</button><button class="quiet" (click)="page(true)" [disabled]="next()===null" [attr.aria-disabled]="paging()||busy()||next()===null">{{t().next}}</button></div><div role="status">{{paging()||busy()?t().loading:t().pageReady}}</div></section>`,
+  imports: [BxButton, BxCard, BxListRow],
+  template: `
+    <bx-card [heading]="t().hmMessages" [headingLevel]="2">
+      <span bx-card-meta class="acts">
+        @if (fresh(); as n) {
+          <span class="muted">{{ t().hmNewCount.replace('{n}', n) }}</span>
+        }
+        @if (before().length > 1) {
+          <bx-button class="newer" size="sm" variant="secondary" [disabled]="reading()" (pressed)="page(false)">{{ t().hmNewer }}</bx-button>
+        }
+        @if (next() !== null) {
+          <bx-button class="older" size="sm" variant="secondary" [disabled]="reading()" (pressed)="page(true)">{{ t().hmOlder }}</bx-button>
+        }
+      </span>
+      @if (failed()) {
+        <p role="alert" class="bad">{{ t().connectionError }}</p>
+      }
+      <div class="rows">
+        @for (item of items(); track item.id) {
+          @let row = short(item);
+          <div [attr.data-inbox-id]="item.id">
+            <bx-list-row [label]="row.text" [detail]="at(item)">
+              <span bx-list-row-trailing class="acts">
+                <time class="bx-sr-only" [attr.datetime]="item.created">{{ full(item.created) }}</time>
+                @if (row.more) {
+                  <bx-button size="sm" variant="ghost" [expanded]="open() === item.id" [ariaLabel]="(open() === item.id ? t().hmClose : t().hmRead) + ': ' + row.text" (pressed)="read(item)">{{
+                    open() === item.id ? t().hmClose : t().hmRead
+                  }}</bx-button>
+                }
+              </span>
+            </bx-list-row>
+            @if (open() === item.id) {
+              <p class="whole">{{ item.message }}</p>
+            }
+          </div>
+        } @empty {
+          <p class="muted">{{ reading() ? t().loading : t().hmNoMessages }}</p>
+        }
+      </div>
+    </bx-card>
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+    p {
+      margin: 0;
+      color: inherit;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: normal;
+    }
+    .bad {
+      color: var(--danger);
+      margin-bottom: 8px;
+    }
+    .rows {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+    }
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .whole {
+      padding: 8px 12px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+  `,
 })
 export class InboxPanel {
   private readonly session = inject(Session);
+  private readonly feed = inject(LiveFeed);
+  private readonly lang = inject(Language);
   private readonly injector = inject(Injector);
-  readonly t = input.required<Messages>();
-  readonly language = input.required<string>();
-  /** Changes when the page refreshes: the component re-reads its first page. */
-  readonly reload = input(0);
-  /** The page's own refresh runs: paging waits, as when one guard served the whole page. */
-  readonly busy = input(false);
-  readonly failed = output<string>();
-  actor(actor: Actor): string {
-    return actorLine(actor, this.language() === 'it' ? 'it' : 'en');
-  }
-  readonly inbox = signal<readonly InboxItem[]>([]);
-  readonly before = signal([0]);
-  readonly next = signal<number | null>(null);
-  readonly paging = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly t = this.lang.t;
+  protected readonly items = signal<readonly InboxItem[]>([]);
+  /** The cursors walked: the newest page, then one per Older. */
+  protected readonly before = signal<readonly number[]>([0]);
+  protected readonly next = signal<number | null>(null);
+  protected readonly reading = signal(false);
+  protected readonly failed = signal(false);
+  protected readonly open = signal('');
+  /** The messages that were unread when this visit first read them: they stay new while the page is open. */
+  private readonly unread = signal<ReadonlySet<string>>(new Set());
+  protected readonly fresh = computed(() => {
+    const n = this.unread().size;
+    return n >= NEWEST ? `${NEWEST}+` : n ? String(n) : '';
+  });
+  private readonly newest = computed(() => this.feed.history()?.newest);
   private revision = 0;
   /** B-149: the items already reported read, so each is reported once. */
-  private readonly readReported = new Set<string>();
-  private readonly rows = new SeenRows((id) => this.reportRead(id));
+  private readonly reported = new Set<string>();
+  private readonly rows = new SeenRows((id) => {
+    const item = this.items().find((i) => i.id === id);
+    if (item && (!this.short(item).more || this.open() === id)) this.report(item);
+  });
 
   constructor() {
     effect(() => {
-      this.reload();
-      untracked(() => void this.read([0]));
+      if (this.newest() !== undefined) untracked(() => this.before().length === 1 && void this.load([0]));
     });
     inject(DestroyRef).onDestroy(() => this.rows.destroy());
   }
 
-  private async read(before: number[]) {
+  /** A card's message names the card: "Open NERV" is for the phone, and the card stands on this page. */
+  protected short({ message, approval }: InboxItem) {
+    if (approval?.tool) {
+      const waiting = this.feed.approvals().some((a) => a.id === approval.id);
+      return { text: approvalMessage(approval.tool, waiting, this.lang.lang()), more: false };
+    }
+    return messageRow(message);
+  }
+  protected at(item: InboxItem): string {
+    const when = messageWhen(item.created, new Date(), this.lang.lang());
+    return item.actor ? `${when} · ${this.t().actedBy}: ${actorLine(item.actor, this.lang.lang())}` : when;
+  }
+  protected full(created: string): string {
+    return formatDate(created, this.lang.lang()).full;
+  }
+
+  private async load(before: readonly number[]): Promise<void> {
     const revision = ++this.revision;
-    this.paging.set(true);
+    const first = before.length === 1;
+    this.reading.set(true);
+    this.failed.set(false);
     try {
       const page = (await this.session.request(
-        'inbox/history' + (before.at(-1) ? '?before=' + before.at(-1) : ''),
-      )) as Page<InboxItem>;
+        `inbox/history?limit=${first ? NEWEST : SHOWN}` + (first ? '' : `&before=${before.at(-1)}`),
+      )) as Page;
       if (revision !== this.revision) return;
-      this.inbox.set(keyed(this.inbox(), page.items, (i) => i.id));
-      this.next.set(page.next);
+      const shown = page.items.slice(0, SHOWN);
+      const more = page.items.length > shown.length || page.next !== null;
+      this.items.set(keyed(this.items(), shown, (i) => i.id));
+      this.next.set(more ? shown.at(-1)!.sequence : null);
       this.before.set(before);
-      afterNextRender(() => this.rows.watch(document.querySelectorAll<HTMLElement>('.inbox [data-inbox-id]')), {
+      if (first)
+        this.unread.update((seen) => new Set([...seen, ...page.items.filter((i) => !i.read_at).map((i) => i.id)]));
+      afterNextRender(() => this.rows.watch(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-inbox-id]')), {
         injector: this.injector,
       });
     } catch {
-      if (revision === this.revision) this.failed.emit(this.t().connectionError);
+      if (revision === this.revision) this.failed.set(true);
     } finally {
-      if (revision === this.revision) this.paging.set(false);
+      if (revision === this.revision) this.reading.set(false);
     }
   }
 
-  async page(next: boolean) {
-    if (this.paging() || this.busy()) return;
-    const focused = document.activeElement;
-    const group = document.querySelector('[data-history=inbox]');
-    const restoreFocus = focused instanceof HTMLButtonElement && group?.contains(focused);
-    const stack = this.before();
+  protected async page(older: boolean): Promise<void> {
     const cursor = this.next();
-    if (next ? cursor === null : stack.length === 1) return;
-    this.failed.emit('');
-    await this.read(next ? [...stack, cursor!] : stack.slice(0, -1));
-    if (restoreFocus)
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body || document.activeElement === focused) {
-          const button = focused as HTMLButtonElement;
-          (button.disabled ? group?.querySelector<HTMLButtonElement>('button:not(:disabled)') : button)?.focus();
-        }
-      });
+    this.open.set('');
+    await this.load(older && cursor !== null ? [...this.before(), cursor] : this.before().slice(0, -1));
+    // The pressed button may be gone (the last page, the newest one): the other one takes the focus.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      this.host.nativeElement.querySelector<HTMLElement>('.older button, .newer button')?.focus();
+    });
   }
 
-  /** B-149: an inbox item the owner has seen (SeenRows) counts as read, so its Telegram fallback is skipped. */
-  private reportRead(id: string) {
-    const item = this.inbox().find((i) => i.id === id);
-    if (!item || item.read_at || this.readReported.has(id)) return;
-    this.readReported.add(id);
+  protected read(item: InboxItem): void {
+    this.open.update((id) => (id === item.id ? '' : item.id));
+    if (this.open()) this.report(item);
+  }
+
+  private report(item: InboxItem): void {
+    if (item.read_at || this.reported.has(item.id)) return;
+    this.reported.add(item.id);
     this.session
-      .request('inbox/' + encodeURIComponent(id) + '/read', { method: 'POST' })
-      .catch(() => this.readReported.delete(id));
+      .request('inbox/' + encodeURIComponent(item.id) + '/read', { method: 'POST' })
+      .catch(() => this.reported.delete(item.id));
   }
 }

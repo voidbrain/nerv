@@ -60,6 +60,8 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 |---|---|
 | What ended, reminders delivered, open a sortie, Mark as read, Hyuga's brief | There |
 | Health rows, Run doctor, the update and its progress | There |
+| The Doctor view of the simple page: the age of each credential, which was refused, and the hints | There, in Health |
+| Its raw diagnostics: the last Instrumentality run, prompt sizes, silent usage sources, desktop control, the MCP servers, the coordinator’s epoch and fence; the hint under Degraded | Step: F-130-T47 |
 | Update schedule, quiet hours, daily brief, Apply, Reload models, paired devices, Pair a device, Revoke | There |
 | Quiet hours on one row | There, under Eva |
 | Telegram fresh for, change the time zone, Sync Ratio 80% | Step: F-130-T38 |
