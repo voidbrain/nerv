@@ -1,4 +1,15 @@
-import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import {
   BxBadge,
   BxButton,
@@ -14,8 +25,10 @@ import {
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import { freeCell, placed } from '../../src/terminal-windows.ts';
+import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
+import { FileWindow } from './file-window.ts';
+import { FilesWindow, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -26,6 +39,9 @@ import { UsageReading } from './usage-reading.ts';
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 16;
 const SAVE_AFTER_MS = 1000;
+/** The two windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
+const FILES_ID = '00000000-0000-4000-8000-000000000001';
+const FILE_ID = '00000000-0000-4000-8000-000000000002';
 const CLOCK_EVERY_MS = 10_000;
 
 /**
@@ -45,6 +61,8 @@ const CLOCK_EVERY_MS = 10_000;
     BxWindow,
     BxWindowLayout,
     CompareButton,
+    FileWindow,
+    FilesWindow,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()' },
@@ -88,6 +106,7 @@ const CLOCK_EVERY_MS = 10_000;
             <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
               t().tmOne
             }}</bx-button>
+            <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
           </div>
         }
         <nerv-compare-button />
@@ -140,12 +159,12 @@ const CLOCK_EVERY_MS = 10_000;
                           s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
                         }}</bx-badge>
                       }
-                    } @else {
+                    } @else if (!w.show) {
                       <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
                         runs(w.id) ? t().tmStateOpen : t().tmStateClosed
                       }}</bx-badge>
                     }
-                    @if (readOnly(w.folder)) {
+                    @if (!w.show && readOnly(w.folder)) {
                       <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
                     }
                   </ng-template>
@@ -164,39 +183,45 @@ const CLOCK_EVERY_MS = 10_000;
                     [bxWindowState]="state"
                     [bxWindowActions]="actions"
                   >
-                    <nerv-terminal-window
-                      [terminal]="w.id"
-                      [label]="title(w)"
-                      [running]="runs(w.id)"
-                      [fresh]="fresh() === w.id"
-                      [busy]="busy() || full()"
-                      (size)="size = $event"
-                      (dropped)="refresh()"
-                      (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w)"
-                      (says)="hear(w.id, $event)"
-                    >
-                      @if (told(w.id); as s) {
-                        @let u = usage(w.agent);
-                        @if (s.line || u) {
-                          <div class="says">
-                            <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
-                            @if (u) {
-                              <bx-meter
-                                data-testid="tm-usage"
-                                [title]="u.title"
-                                [label]="u.label"
-                                [value]="u.used"
-                                [valueText]="u.text"
-                                [tone]="u.tone"
-                              />
-                              <!-- The meter says it to a screen reader. -->
-                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
-                            }
-                          </div>
+                    @if (w.show === 'files') {
+                      <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
+                    } @else if (w.show === 'file') {
+                      <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                    } @else {
+                      <nerv-terminal-window
+                        [terminal]="w.id"
+                        [label]="title(w)"
+                        [running]="runs(w.id)"
+                        [fresh]="fresh() === w.id"
+                        [busy]="busy() || full()"
+                        (size)="size = $event"
+                        (dropped)="refresh()"
+                        (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
+                        (reopen)="open(w.folder, w.agent, w)"
+                        (says)="hear(w.id, $event)"
+                      >
+                        @if (told(w.id); as s) {
+                          @let u = usage(w.agent);
+                          @if (s.line || u) {
+                            <div class="says">
+                              <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
+                              @if (u) {
+                                <bx-meter
+                                  data-testid="tm-usage"
+                                  [title]="u.title"
+                                  [label]="u.label"
+                                  [value]="u.used"
+                                  [valueText]="u.text"
+                                  [tone]="u.tone"
+                                />
+                                <!-- The meter says it to a screen reader. -->
+                                <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
+                              }
+                            </div>
+                          }
                         }
-                      }
-                    </nerv-terminal-window>
+                      </nerv-terminal-window>
+                    }
                   </ng-template>
                 }
               </bx-window-layout>
@@ -323,6 +348,7 @@ export class TerminalsPanel {
   protected readonly t = this.language.t;
   private readonly lang = this.language.lang;
   private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
   protected readonly presets = WINDOW_PRESETS;
   protected readonly presetWord = computed<Record<WindowPreset, string>>(() => ({
     one: this.t().tmPresetOne,
@@ -406,10 +432,17 @@ export class TerminalsPanel {
   }
   /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". */
   protected title(w: SavedWindow): string {
+    if (w.show === 'files') return this.t().fwTitle;
+    if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
     const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
     const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent);
     const n = same.findIndex((x) => x.id === w.id) + 1;
     return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${this.name(w.folder)}`;
+  }
+  /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
+  private place(id: string): string {
+    const own: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
+    return own[id] ?? this.name(id.replace(/^project:/, ''));
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
@@ -506,6 +539,28 @@ export class TerminalsPanel {
     }
   }
 
+  /** Shows the Files window, a new one or the one that is there. */
+  protected files(): void {
+    this.plus.set(false);
+    if (!this.windows().some((w) => w.id === FILES_ID)) this.put({ id: FILES_ID, show: 'files', folder: 'files' });
+    this.bring(FILES_ID);
+  }
+  protected readonly shownFile = computed<FileAt | null>(() => {
+    const w = this.windows().find((x) => x.id === FILE_ID);
+    return w?.path ? { place: w.folder, path: w.path } : null;
+  });
+  /** Shows a file of the tree in the one file window. */
+  protected file({ place, path }: FileAt): void {
+    if (this.windows().some((w) => w.id === FILE_ID))
+      this.change(this.windows().map((w) => (w.id === FILE_ID ? { ...w, folder: place, path } : w)));
+    else this.put({ id: FILE_ID, show: 'file', folder: place, path });
+    this.bring(FILE_ID);
+  }
+  /** A window that was only just added is drawn first. */
+  private bring(id: string): void {
+    afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
+  }
+
   protected async close(id: string): Promise<void> {
     if (this.runs(id)) {
       this.closing.add(id);
@@ -528,17 +583,24 @@ export class TerminalsPanel {
   }
 
   private add({ id, folder, agent }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(agent && { agent }) });
+  }
+  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'show' | 'path'>): void {
     let windows = this.windows();
     if (windows.length >= MAX_WINDOWS) {
-      const closed = windows.find((w) => !this.runs(w.id));
-      windows = windows.filter((w) => w !== closed);
+      const closed = windows.find((x) => !x.show && !this.runs(x.id)) ?? windows.find((x) => x.show);
+      windows = windows.filter((x) => x !== closed);
     }
-    const cell = freeCell(windows);
-    const next = [
-      ...windows,
-      { id, folder, ...(agent && { agent }), ...(cell ?? { x: 0, y: 0, width: 1, height: 1 }) },
-    ];
-    this.change(cell ? next : tiled(next, 'grid'));
+    if (w.show === 'files') {
+      this.change([...besideTree(windows), { ...w, ...TREE_PLACE }]);
+      return;
+    }
+    const tree = windows.some((x) => x.id === FILES_ID);
+    const cell = tree && windows.length === 1 ? undefined : freeCell(windows);
+    const beside = tree && !cell ? placeBesideTree(windows, FILES_ID) : undefined;
+    const place = beside?.place ?? cell;
+    const next = [...(beside?.windows ?? windows), { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
+    this.change(place ? next : tiled(next, 'grid'));
   }
   protected arrange(preset: WindowPreset): void {
     this.change(tiled(this.windows(), preset));

@@ -3,6 +3,7 @@ import { BxCodeView } from '@voidbrain/bricks/code-view';
 import { BxTabs } from '@voidbrain/bricks/components';
 import type { ChangedFile } from '../../src/file-texts.ts';
 import { fileViews, plainName, viewHeight, viewOf, type ShownTexts } from '../../src/job-changes.ts';
+import { CODE_THEME } from './code-theme.ts';
 import { Language } from './language.ts';
 
 /** The owner's chosen view, the same for every file on this device. */
@@ -55,20 +56,10 @@ Object.assign(globalThis, {
       </div>
     }
   `,
-  styles: `
+  styles: [
+    CODE_THEME,
+    `
     :host {
-      --bx-code-bg: var(--panel2);
-      --bx-code-fg: var(--text);
-      --bx-code-muted: var(--muted);
-      --bx-code-cursor: var(--accent);
-      /* The strongest tints on which every code colour stays readable (4.5:1) in each theme, mode and accent. */
-      --bx-code-keyword: color-mix(in srgb, var(--accent) 60%, var(--text));
-      --bx-code-string: color-mix(in srgb, var(--ok) 60%, var(--text));
-      --bx-code-type: color-mix(in srgb, var(--blue) 60%, var(--text));
-      --bx-code-number: color-mix(in srgb, var(--warn) 60%, var(--text));
-      --bx-code-comment: color-mix(in srgb, var(--muted) 60%, var(--text));
-      --bx-code-added: color-mix(in srgb, var(--ok) 15%, transparent);
-      --bx-code-removed: color-mix(in srgb, var(--danger) 15%, transparent);
       display: block;
       min-width: 0;
     }
@@ -94,11 +85,8 @@ Object.assign(globalThis, {
       border-block-end: 0;
       border-radius: 0;
     }
-    /* On Linux Monaco dims the number of an empty last line below what can be read; Bricks does not set it yet. */
-    bx-code-view ::ng-deep .monaco-editor .line-numbers.dimmed-line-number {
-      color: var(--bx-code-muted);
-    }
   `,
+  ],
 })
 export class FileView {
   readonly file = input.required<Pick<ChangedFile, 'path' | 'from' | 'state' | 'removed'>>();

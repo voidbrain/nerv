@@ -1,5 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -130,7 +131,7 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
       client.on('error', (e) => (/Unexpected server response/.test(e.message) ? undefined : fail(e)));
       t.after(() => client.terminate());
     });
-  return { home, store, host, terminals, attacks, at, call, session, open, ticket, connect };
+  return { home, store, host, terminals, attacks, server, at, call, session, open, ticket, connect };
 }
 const until = async (ok: () => boolean) => {
   const end = Date.now() + 5000;
@@ -574,6 +575,31 @@ test('F-174-T03: each device keeps its own window layout, until it is removed', 
   assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
 });
 
+test('F-174-T13: a layout that arrives while its device is removed is not kept', async (t) => {
+  const b = await base(t);
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const phone = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  const { devices } = (await b.call('GET', '/api/devices', b.session)).body;
+  const text = JSON.stringify({ windows: [LEFT] });
+  const arrived = once(b.server, 'request');
+  const save = request(`http://${b.at}${LAYOUT}`, {
+    method: 'PUT',
+    headers: { 'authorization': `Bearer ${phone}`, 'content-type': 'application/json', 'content-length': text.length },
+  });
+  const status = new Promise((done, fail) => {
+    save.once('response', (r) => done(r.resume().statusCode));
+    save.once('error', fail);
+  });
+  save.write(text.slice(0, 5));
+  await arrived;
+  // One more answer, so the first request surely waits for the rest of its text.
+  await b.call('GET', LAYOUT, b.session);
+  assert.equal((await b.call('DELETE', `/api/devices/${devices[0]!.id}`, b.session)).status, 200);
+  save.end(text.slice(5));
+  assert.equal(await status, 403);
+  assert.deepEqual(b.store.db.prepare('SELECT device FROM terminal_layouts').all(), []);
+});
+
 test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
   const b = await base(t);
   const outside = [
@@ -594,6 +620,28 @@ test('F-174-T65: a window that ends outside the area is refused, a rounding erro
   assert.ok(hair.x + hair.width > 1);
   assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [hair] })).status, 200);
   assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [hair]);
+});
+
+test('F-174-T13: the Files window and a file keep their place too, and nothing else passes for one', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = { id: '00000000-0000-4000-8000-000000000001', folder: 'files', show: 'files', ...at };
+  const file = { id: '00000000-0000-4000-8000-000000000002', folder: 'home', show: 'file', path: 'a/b.txt', ...at };
+  const put = async (...windows: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows })).status;
+  assert.equal(await put(files, file), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [files, file]);
+  for (const odd of [
+    { ...files, show: 'all' },
+    { ...files, path: 'a' },
+    { ...files, agent: 'claude' },
+    { ...file, path: '' },
+    { ...file, path: 7 },
+    { ...file, path: 'x'.repeat(4097) },
+    { ...file, show: undefined },
+  ])
+    assert.equal(await put(odd), 400, JSON.stringify(odd).slice(0, 200));
+  const { path: _path, ...none } = file;
+  assert.equal(await put(none), 400);
 });
 
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {

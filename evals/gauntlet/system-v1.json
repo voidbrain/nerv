@@ -408,6 +408,7 @@
         "shared/",
         "web/",
         "test/doctor-run.browser.mjs",
+        "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
