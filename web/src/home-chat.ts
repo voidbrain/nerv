@@ -26,9 +26,9 @@ interface Tick {
   selector: 'nerv-home-chat',
   imports: [BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxSurface, BxToggle],
   template: `
-    <bx-card heading="Misato" [headingLevel]="2" [fill]="true">
+    <bx-card heading="Misato" [headingLevel]="2" [stretch]="true">
       <bx-button bx-card-meta class="fresh" size="sm" variant="ghost" [attr.title]="t().cmNewWhat" (pressed)="chat.fresh()">{{ t().cmNew }}</bx-button>
-      <div bx-card-grow class="talk">
+      <div class="talk">
         <bx-message-log [label]="t().hmChatLog">
           @for (m of chat.lines(); track m.key) {
             <bx-message [who]="name(m)" [own]="m.who === 'you'" [tone]="tone(m)" [time]="time(m)" [datetime]="iso(m)" [attr.data-who]="m.who"
@@ -117,7 +117,6 @@ interface Tick {
     }
     bx-card {
       flex: 1;
-      min-height: 0;
     }
     p {
       margin: 0;
@@ -141,13 +140,12 @@ interface Tick {
       display: none;
     }
     .talk {
-      flex: 1;
-      min-height: 0;
+      flex: 1 0 auto;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    /* The log takes the height left and scrolls; Bricks declares these on :root, so they are set where it is used. */
+    /* The log takes the height left, 8rem at least, and scrolls; the card grows with all the rest. Bricks declares these on :root, so they are set where it is used. */
     bx-message-log {
       --bx-log-padding: 0;
       --bx-log-border: transparent;
@@ -189,11 +187,11 @@ interface Tick {
         --bx-font-size-md: var(--control-font);
       }
     }
-    /* On a phone the page scrolls, so the chat has a height of its own. */
+    /* On a phone the page scrolls, so the chat has a least height of its own. */
     @media (max-width: 700px) {
       :host {
         flex: none;
-        height: 30rem;
+        min-height: 30rem;
       }
     }
   `,

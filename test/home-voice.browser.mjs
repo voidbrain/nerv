@@ -353,7 +353,7 @@ test('F-130-T34: a key held down on the yes sends once and does not open the mic
 );
 
 test(
-  'F-130-T34: on a phone the chat holds a long question that waits, and a long talk scrolls',
+  'F-130-T34: the chat holds a long question that waits, and a long talk scrolls, on a phone and a wide page',
   { timeout: 180000 },
   () =>
     homeService(async ({ store, origin, code }) => {
@@ -364,13 +364,13 @@ test(
           source: FAKE + `window.__voices = [{ lang: 'xx', localService: false, name: 'Neutral far voice' }];`,
         });
         for (const lang of ['en', 'it'])
-          for (const width of [320, 360, 390]) {
+          for (const width of [320, 360, 390, 1440]) {
             const name = `${lang} at ${width}`;
             await page('Emulation.setDeviceMetricsOverride', {
               width,
               height: 740,
               deviceScaleFactor: 1,
-              mobile: true,
+              mobile: width < 700,
             });
             await page('Page.navigate', { url: 'about:blank' });
             await page('Page.navigate', { url: origin + '/#code=' + (await code()) });

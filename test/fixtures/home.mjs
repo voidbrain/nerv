@@ -49,7 +49,7 @@ export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')]
 
 /** The cards that cut off what is in them, or scroll inside; asked again with wider letters, as another system has. */
 export const TOO_SMALL = `(() => {
-  const small = (letters) => [...document.querySelectorAll('nerv-home .bx-card, nerv-home .bx-card-body')]
+  const small = (letters) => [...document.querySelectorAll('nerv-home .bx-card, nerv-home .bx-card-body, nerv-home .talk')]
     .filter((e) => e.scrollHeight > e.clientHeight)
     .map((e) => e.closest('bx-card').parentElement.tagName + ' ' + e.className + letters + ': ' + e.scrollHeight + ' in ' + e.clientHeight);
   const wide = document.head.appendChild(document.createElement('style'));
