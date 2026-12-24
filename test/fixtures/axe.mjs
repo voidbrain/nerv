@@ -11,6 +11,9 @@ const require = createRequire(import.meta.url);
 /** axe-core itself, to evaluate in the page once before `axeRun`. */
 export const AXE_SOURCE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
+/** Accepted on a whole-dashboard pass: Eva's Sephirot (F-130-T07) has text over SVG lines and seats, measured in its own test. */
+export const SEPHIROT_TEXT = { 'nerv-sephirot-tree': 'measured with textContrast in test/sortie-flow.browser.mjs' };
+
 /**
  * An expression for the page: axe on `context` (a selector; the whole document when omitted), once its CSS
  * transitions have finished, resolving to

@@ -302,12 +302,21 @@ export interface StoreApi {
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** F-268-T03: the owner's Save of the queues from a page or phone session, which is their approval. */
+  saveQueueSetting?(
+    setting: import('./queue-setting.ts').QueueSetting,
+    by: 'page' | 'phone',
+  ):
+    | { settings: Partial<import('./forecast.ts').ForecastSettings> }
+    | Promise<{ settings: Partial<import('./forecast.ts').ForecastSettings> }>;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
   /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
   queueSpend?(): { queue: number; usd: number }[];
+  /** F-268-T03: the API credit's limits in force (config apiCredit, else the default), for the Run panel. */
+  creditLimits?(): { jobUsd: number; dayUsd: number };
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',

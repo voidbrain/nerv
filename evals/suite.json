@@ -391,6 +391,7 @@
         "test/workshop-river-live.browser.mjs",
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
+        "test/sortie-flow.browser.mjs",
         "test/sortie-spear.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
@@ -406,7 +407,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 13
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-j",
@@ -421,7 +422,8 @@
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/queue-needs-save.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -468,6 +470,8 @@
       "files": [
         "test/workshop-river-landing-read.browser.mjs",
         "test/page-theme.browser.mjs",
+        "test/eva-old-look.browser.mjs",
+        "test/eva-columns.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/workshop-river-landing.browser.mjs"
       ],
@@ -477,7 +481,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "browser-workshop-m",

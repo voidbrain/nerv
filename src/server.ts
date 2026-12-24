@@ -47,7 +47,8 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
-import { ActionStillRunning, RpcFault } from './rpc.ts';
+import { parseQueueSetting } from './queue-setting.ts';
+import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
 import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
@@ -510,7 +511,10 @@ export function makeServer(
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
         const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
-        const who = root || !admin ? undefined : { bearer, device: device?.name ?? 'dashboard' };
+        const who =
+          root || !admin
+            ? undefined
+            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
         await handleTerminalRoute(options.terminals, req, path, who, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
@@ -899,13 +903,35 @@ export function makeServer(
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
         else if (req.method === 'PUT') {
-          const before = store.forecastSettings().get().queues;
-          const saved = store.forecastSettings().save(await body(req, 200000));
-          reply(200, saved);
-          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
-          // only a changed count asks again for a declined card (the page saves every setting at each change).
-          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
+          // F-268-T03: a whole saved page, maybe an old one, never changes a queue: only queue-setting does.
+          reply(200, store.forecastSettings().saveOthers(await body(req, 200000)));
+          void store.queuesSaved?.(false).catch(() => console.error('Queue supervisor tick failed.'));
         } else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/queue-setting') {
+        // F-268-T03: the owner's Save of the queues is their approval: a page or phone session, never the admin token.
+        if (req.method !== 'PUT') {
+          reply(405, { error: 'Method not allowed.' });
+          return;
+        }
+        if (root) {
+          reply(403, { error: 'Queues are saved on the page or the phone, not with the admin token.' });
+          return;
+        }
+        if (!store.saveQueueSetting) {
+          reply(404, { error: 'Queue settings unavailable.' });
+          return;
+        }
+        const setting = parseQueueSetting(await body(req, 40000));
+        try {
+          const { settings } = await store.saveQueueSetting(setting, sessions.has(bearer) ? 'page' : 'phone');
+          reply(200, settings);
+        } catch (e) {
+          if (!(e instanceof RpcFault) || e.code !== SETTING_CHANGED) throw e;
+          reply(409, { error: e.message });
+          return;
+        }
+        // F-185-T04: the supervisor starts or drains at once.
+        void store.queuesSaved?.(true).catch(() => console.error('Queue supervisor tick failed.'));
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.
         if (url.search) throw new Error('Unknown queues query.');
@@ -996,13 +1022,19 @@ export function makeServer(
           ),
         );
       } else if (path === '/api/queues/controls') {
-        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: owner session; the admin token
+        // only pauses and stops).
         if (url.search) throw new Error('Unknown queue controls query.');
         if (!store.queueControls || !store.queueControl) {
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        if (req.method === 'GET') reply(200, { controls: store.queueControls(), spend: store.queueSpend?.() ?? [] });
+        if (req.method === 'GET')
+          reply(200, {
+            controls: store.queueControls(),
+            spend: store.queueSpend?.() ?? [],
+            credit: store.creditLimits?.() ?? null,
+          });
         else if (req.method === 'POST') {
           const b = await body(req, 200);
           const action = b.action;
@@ -1012,10 +1044,18 @@ export function makeServer(
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
             throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          if (root && action === 'resume') {
+            reply(403, {
+              error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',
+            });
+            return;
+          }
           reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
-        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
+        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST). NERV freezes
+        // the same batch by itself, and a paused or unsaved queue still starts nothing, so the token gains nothing here.
         if (url.search) throw new Error('Unknown next batch query.');
         if (!store.queueNext) {
           reply(404, { error: 'Queue state unavailable.' });
@@ -1024,9 +1064,13 @@ export function makeServer(
         reply(200, await store.queueNext(Number(path.split('/')[3])));
       } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
         // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
-        // Confirm batch; every change needs the admin token or an owner session.
+        // Confirm batch; every change needs an owner session: on a saved queue they choose what starts with no card.
         if (!store.queues) {
           reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (root && req.method !== 'GET') {
+          reply(403, { error: 'Night queues are changed on the page or the phone, not with the admin token.' });
           return;
         }
         const queues = store.queues();
@@ -1470,6 +1514,7 @@ export function makeServer(
         const revoked = devices.revoke(id);
         // B-170: a revoked device gets no more pushes.
         if (revoked && store.forgetPushDevice) await store.forgetPushDevice(id);
+        if (revoked) await options.terminals?.saveLayout(id, { windows: [] });
         reply(revoked ? 200 : 404, { revoked });
       } else if (!options.native && root && req.method === 'POST' && path === '/api/session/revoke') {
         reply(200, { revoked: sessions.clear() });

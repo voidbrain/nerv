@@ -4,8 +4,8 @@ import { CompareView } from './compare-view.ts';
 import { Language } from './language.ts';
 
 /**
- * F-174-T33: Compare on the Coding page. Until its windows (F-174-T03) the comparison opens here, in the page's own
- * column; then `nerv-compare-view` is what a window holds.
+ * F-174-T33: Compare on the Coding page, below the jobs and the terminals and as wide as both: two texts side by side
+ * need the width.
  */
 @Component({
   selector: 'nerv-compare-panel',
@@ -27,7 +27,8 @@ import { Language } from './language.ts';
       --bx-focus: var(--accent);
       display: block;
       min-width: 0;
-      margin: 16px 0;
+      /* The last thing on the page: at its end the chat button (48px, 16px from the edge) stands below the last row. */
+      margin-bottom: 72px;
     }
     nerv-compare-view {
       margin-top: 8px;

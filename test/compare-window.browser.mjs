@@ -2,8 +2,9 @@
 // F-174-T33: Compare on /coding in Chrome (run `npm run build` first), in English and Italian: a worktree against main
 // as last fetched, the files that differ, one opened to its two texts, other versions found by typing, a commit by its
 // number, and each state in words: reading, no difference, too large, not read, gone, busy, too slow, changed meanwhile;
-// 1440 and 390 px, axe clean. The comparison is the real one, on an invented repository. With COMPARE_SHOTS=<folder> it
-// keeps a picture of each, to lay beside the owner's coding-selection-compare-1440.png.
+// 1440 and 390 px, axe clean; its place below the jobs and a terminal, clear of the chat button. The comparison is the
+// real one, on an invented repository. With COMPARE_SHOTS=<folder> it keeps a picture of each, to lay beside the owner's
+// coding-selection-compare-1440.png.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -12,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
+import { Terminals } from '../src/terminals.ts';
 import { compareApi } from '../src/version-compare-routes.ts';
 import { CompareError } from '../src/version-compare.ts';
 import { browser } from './fixtures/browser.mjs';
@@ -38,7 +41,7 @@ const WORDS = {
       'config/keys.txt +1 −1',
       'data/big.txt new · too large · 293 KB +20,000 −0',
       'docs/plan.md deleted +0 −1',
-      'local.cfg changed, but Git was told not to look at it · 13 B',
+      'local.cfg changed or deleted, but Git was told not to look at it · 13 B',
       'src/reminders/due.ts +2 −2',
       'src/reminders/list.ts was src/list.ts +0 −0',
       'assets/model.dat new, not in Git yet · contents not compared · 9 B',
@@ -79,7 +82,7 @@ const WORDS = {
       'config/keys.txt +1 −1',
       'data/big.txt nuovo · troppo grande · 293 KB +20.000 −0',
       'docs/plan.md cancellato +0 −1',
-      'local.cfg cambiato, ma Git ha l’ordine di non guardarlo · 13 B',
+      'local.cfg cambiato o cancellato, ma Git ha l’ordine di non guardarlo · 13 B',
       'src/reminders/due.ts +2 −2',
       'src/reminders/list.ts prima src/list.ts +0 −0',
       'assets/model.dat nuovo, non ancora in Git · contenuto non confrontato · 9 B',
@@ -213,8 +216,33 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       codingJobList: async () => [],
       liveIndexGraph: () => ({ state: 'ready', graph: { repos: [{ id: 'nerv', emoji: '𖣂', label: 'NERV' }] } }),
     });
+    // A stand-in for the terminals, so the page has both its columns; no shell runs.
+    const terminals = new Terminals({
+      folders: () => [{ id: 'home', label: '~', path: root }],
+      codex: (_tree, _repo, command = []) => command,
+      commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
+      hasProgram: () => true,
+      record: { open: async () => 'sortie', close: async () => {} },
+      layouts: {
+        read: async (device) => readTerminalLayout(store.db, device),
+        save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+      },
+      mains: { mains: async () => new Map(), moved: async () => [] },
+      guard: (command) => command,
+      installed: () => true,
+      startHost: (hear) => ({
+        send: ({ type, id }) =>
+          queueMicrotask(() => {
+            if (type === 'open') {
+              hear({ type: 'opened', id });
+              hear({ type: 'data', id, data: Buffer.from('ready> ') });
+            } else if (type === 'close') hear({ type: 'exit', id, code: 0 });
+          }),
+        stop: async () => hear({ type: 'gone' }),
+      }),
+    });
     const token = 'v'.repeat(32);
-    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome' });
+    const server = makeServer(store, token, { webRoot: web, language, timeZone: 'Europe/Rome', terminals });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
     const tidy = `.replace(/\\s+/g, ' ').trim()`;
@@ -227,15 +255,48 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const place = (path) => W.files.findIndex((f) => f.startsWith(path));
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
-        for (const width of [1440, 390]) {
-          const wide = width === 1440;
+        let width = 1440;
+        /** @param {number} to */
+        const size = async (to) => {
+          width = to;
+          const wide = to === 1440;
           await page('Emulation.setDeviceMetricsOverride', {
             width,
             height: wide ? 900 : 844,
             deviceScaleFactor: 2,
             mobile: !wide,
           });
-          const press = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
+        };
+        const press = (sel) => evaluate(`document.querySelector(${JSON.stringify(sel)}).click()`);
+        const shot = async (name) => {
+          if (!SHOTS) return;
+          mkdirSync(SHOTS, { recursive: true });
+          await new Promise((done) => setTimeout(done, 1200));
+          const { cssContentSize: size } = await page('Page.getLayoutMetrics');
+          const taken = await page('Page.captureScreenshot', {
+            format: 'png',
+            captureBeyondViewport: true,
+            clip: { x: 0, y: 0, width, height: size.height, scale: 1 },
+          });
+          writeFileSync(
+            join(SHOTS, `built-compare-${name}-${width}-${language}.png`),
+            Buffer.from(taken.data, 'base64'),
+          );
+        };
+        const signIn = async () => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
+          await until(`${text('[data-testid="vc-open"]')} === ${JSON.stringify(W.open)}`, 30000);
+        };
+        for (const to of [1440, 390]) {
+          const wide = to === 1440;
+          await size(to);
           const file = (path) => press(`${at('vc-files')} > li:nth-child(${place(path) + 1}) .file`);
           /** Waits until the text is there; a wrong one is shown as it is. */
           const says = async (what, words) => {
@@ -262,21 +323,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             );
             await page('Input.insertText', { text: words });
           };
-          const shot = async (name) => {
-            if (!SHOTS) return;
-            mkdirSync(SHOTS, { recursive: true });
-            await new Promise((done) => setTimeout(done, 1200));
-            const { cssContentSize: size } = await page('Page.getLayoutMetrics');
-            const taken = await page('Page.captureScreenshot', {
-              format: 'png',
-              captureBeyondViewport: true,
-              clip: { x: 0, y: 0, width, height: size.height, scale: 1 },
-            });
-            writeFileSync(
-              join(SHOTS, `built-compare-${name}-${width}-${language}.png`),
-              Buffer.from(taken.data, 'base64'),
-            );
-          };
           const fits = async (what) => {
             assert.ok(
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
@@ -292,17 +338,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               NO_FINDINGS,
               `axe ${width} px: ${what}`,
             );
-          };
-          const signIn = async () => {
-            const login = await (
-              await fetch(origin + '/api/session/codes', {
-                method: 'POST',
-                headers: { authorization: 'Bearer ' + token },
-              })
-            ).json();
-            await page('Page.navigate', { url: 'about:blank' });
-            await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
-            await until(`${text('[data-testid="vc-open"]')} === ${JSON.stringify(W.open)}`, 30000);
           };
           await signIn();
           assert.equal(await evaluate(`!!document.querySelector('nerv-compare-view')`), false, 'closed until asked');
@@ -339,6 +374,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`!!document.querySelector('${at('vc-shown')}')`), wide);
           await fits('a file open');
           await shot('file');
+          // At the end of the page the chat button leaves the last row free.
+          assert.equal(
+            await evaluate(`(() => {
+              scrollTo(0, document.documentElement.scrollHeight);
+              const last = [...document.querySelectorAll('${rows}')].at(-1);
+              const { right, top, height } = last.getBoundingClientRect();
+              return last.contains(document.elementFromPoint(right - 12, top + height / 2));
+            })()`),
+            true,
+            `the last row is free at ${width} px`,
+          );
           await press(`${tabs}:nth-child(${wide ? 3 : 2})`);
           await until(`${code}.includes('slice') && !${code}.includes('dayIn')`, 10000);
           await evaluate(`localStorage.removeItem('nerv.code.view')`);
@@ -463,6 +509,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await sum(W.noProjects);
           await fits('no project');
           delete gate.projects;
+        }
+        // With a terminal open, last because it stays open: Compare stands below both columns and is as wide as both.
+        for (const to of [1440, 390]) {
+          await size(to);
+          await signIn();
+          if (width === 1440) {
+            await until(`!!document.querySelector('[data-testid="tm-open"] button:not(:disabled)')`, 15000);
+            await press('[data-testid="tm-open"] button');
+          }
+          await until(`!!document.querySelector('nerv-terminals-panel [data-testid="tm-screen"]')`, 30000);
+          await press('[data-testid="vc-open"] button');
+          await until(`${texts(rows)}.length === 9`, 15000);
+          const [columns, panel] = await evaluate(
+            `['.coding', 'nerv-compare-panel'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; })`,
+          );
+          assert.ok(panel.top >= columns.bottom, `below the columns at ${width} px`);
+          assert.deepEqual([panel.left, panel.right], [columns.left, columns.right], `as wide as both at ${width} px`);
+          await shot('terminal');
         }
         assert.deepEqual(errors, []);
       });

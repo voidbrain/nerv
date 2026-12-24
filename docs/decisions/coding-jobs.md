@@ -31,8 +31,8 @@ with a random token of its own that works only while the job runs and is revoked
 SDK and its CLI get only `ANTHROPIC_BASE_URL` and that token. The proxy forwards `POST /v1/messages` and
 `/v1/messages/count_tokens` only, for Sonnet 5.5 and Haiku 5.5 only, swaps in the real key, counts the job's tokens
 and cost from the replies (Sonnet $2/$10, cache reads $0.10, Haiku $0.10/$0.50 and $0.50/$2.50 above 100K input
-tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and refuses the job's
-requests once that cost reaches its budget. The credit covers the Agent SDK but not the Claude
+tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and
+sends a request only when the most it can cost still fits in the job's budget (B-603, below). The credit covers the Agent SDK but not the Claude
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count (`api_credit_spend.counted_usd`, `settled = 1`). A job with no result (cancel,
@@ -44,15 +44,42 @@ job keeps the reservation unless the proxy counted more, marked unsettled with t
 B-383).
 The job's detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and whether the
 reservation settled to it or stays unsettled. A running job's row names its process (`holder`), so a refusal names
-spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
-it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
-cut before its last event counts only the output tokens reported so far.
+spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full.
+
+B-603 (2026-12-24): before a paid request is sent, the proxy reserves the most it can cost, beside what the job spent and
+what its running requests may still cost. That is its largest answer (`max_tokens`) and its whole input written to the
+cache, a token for each byte. When this does not fit, or the request holds a picture, a file or a tool given by its name, the proxy asks the API
+for its token count, which is free, and adds 5% and 2,000 tokens. What does not fit is not sent, and the job ends with
+the reason. The answer settles the reservation to its cost; one without a whole count (cut short, no usage, no reply)
+keeps all of it, an error of the API none. The CLI may ask for answers of a
+quarter of the job's budget at most (8,000 to 64,000 tokens): its own 128,000 would reserve $1.28 on Sonnet for each
+request.
+
+The day's cap holds because each job reserves its whole budget in it when it starts, in one database transaction with the
+day's total, so two processes never both take what is left. A request counts on the day it ends: with the first one after
+midnight the rest of the job's budget moves to the new day, if there is room. A reservation from another day counts today
+too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
+day cannot be saved (a full disk), nothing more is sent until it can.
+
+The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. The lists are in
+src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+(2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
+- Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
+  `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
+- Beta headers: `claude-code-20250219`, `interleaved-thinking-2025-05-14`, `context-management-2025-06-27`,
+  `per-turn-control-2026-07-01`, `mid-conversation-tool-changes-2026-07-01`, `thinking-token-count-2026-05-13`,
+  `effort-2025-11-24`, `thinking-display-updates-2026-08-18`, and after a long prompt or a refusal
+  `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
+
+An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
+priced". Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+(test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
 servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never
-the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. The proxy
-forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
-code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
+the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. It
+cannot ask for the API's server tools, whose fees the token count does not include (B-603). The proxy forwards only `content-type`,
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
 when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
 sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
@@ -139,7 +166,9 @@ that fails blocks the command.
    index is the commit's and the job's result says that staged work may be lost. `HEAD` is read up to 1 KiB and the index up to 64 MiB (the rebuilt one too), checked on the open file. Both, and
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
-   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
+   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -331,22 +360,20 @@ as above, through the nervous process (`queue.startStep`, re-checked before ever
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
-2026-12-23: the owner decided that a queue he has set needs no card ([queue setting](queue-setting-approval.md), F-268).
-Until it is built, the paragraph below is what the code does.
-
-F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
-"Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved
-only by a tap in Telegram, like a lane (F-223-T09). Once approved, each next batch of that queue starts with no card: its
-`queue.start_batch` action is still proposed through the gate, then approved by the grant (`approvals.source`
-`grant:<id>`) in the same transaction, so it is never pending, makes no inbox entry and reaches no Telegram card; the
-Ledger keeps it, and its executor re-checks the batch as for the owner's card. Each of the queue's jobs' `coding.push_pr`
-is approved the same way, in one write transaction with its check, when the job is a queue job of a batch started under
-that grant, of a queue within the count, on the grant's runner and model, pushing its own `coding/<job>` branch from its
-own `<repo>.worktrees/job-<job>` worktree; a covered push a stop left unexecuted runs on the next start if its grant
-still holds, else its grant is revoked and the owner is told. Pause, Stop, the grant's end time or step count, a changed
-runner or model, or a queue above the count ends it and interrupts the batch it started; Resume asks for a new queue
-card. A grant holds across a service restart, and the card says so. A job outside a queue and any push that does not
-match keep the owner's card. Nothing merges: the lander does, after CI and review.
+F-268 (owner 2026-12-23, [queue setting](queue-setting-approval.md)): a queue needs no card. The owner's Save of a queue
+on the signed-in page or the phone goes through the gate as `queue.set`, approved with source `owner-setting:page` or
+`owner-setting:phone` in the same transaction as the setting; it names the queue, runner, model, limits and base. From
+then on each batch of that queue starts with no card: its `queue.start_batch` action is still proposed through the gate,
+then approved by the queue's grant (`approvals.source` `grant:<id>`) in the same transaction, so it is never pending; the
+Ledger keeps it, and its executor re-checks the batch. Each of the queue's jobs' `coding.push_pr` is approved the same
+way, in one write transaction with its check, when the job is a queue job of a batch started under that grant, on the
+grant's own runner and model, pushing its own `coding/<job>` branch from its own `<repo>.worktrees/job-<job>` worktree; a
+job that ends after the owner changed the model keeps the grant it started under. A covered push a stop left unexecuted
+runs on the next start if its grant still holds, else its grant is revoked and the owner is told. Pause and Stop hold the
+queue at once; Resume needs nothing more. A grant holds across a restart and an update, and ends only at the end time or
+step count the owner set, or at his next Save. A step runs on its queue's runner and model, whatever its task file says.
+A push that touches `.github/` or guard files, an opencode-local job and any push that does not match keep the owner's
+card. Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 

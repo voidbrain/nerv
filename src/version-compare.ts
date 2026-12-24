@@ -209,6 +209,8 @@ async function openRepository(repoPath: string, budget: Budget): Promise<{ run: 
   const own = Object.fromEntries(Object.entries(gitCommandEnv()).filter(([name]) => !/^GIT_/i.test(name)));
   const base = withGitConfig(await repositoryGitEnvAsync(repoPath, own), {
     'core.hooksPath': '/dev/null',
+    // Git for Windows looks at no path over 260 characters unless told to.
+    'core.longpaths': 'true',
     'core.untrackedCache': 'false',
     // A split index would have its shared part written in the project.
     'core.splitIndex': 'false',
