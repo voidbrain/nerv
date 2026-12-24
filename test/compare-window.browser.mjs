@@ -355,11 +355,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               });
           };
           /** Types into a version's field as the owner does, and takes the first that is found. */
-          const type = async (side, words) => {
+          const type = async (side, words, found = true) => {
             await evaluate(
               `(() => { const i = document.querySelector(${JSON.stringify(at(side) + ' input')}); i.focus(); i.select(); })()`,
             );
             await page('Input.insertText', { text: words });
+            // The list is drawn anew just after the typing; Enter before that would go to the list as it was.
+            if (found)
+              await until(
+                `(document.querySelector(${JSON.stringify(at(side) + ' [role="option"]')})?.innerText ?? '').toLowerCase().includes(${JSON.stringify(words)})`,
+                5000,
+              );
           };
           const fits = async (what) => {
             assert.ok(
@@ -470,7 +476,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await sum(W.everything);
 
           // A version is found by typing, with the keyboard alone.
-          await type('vc-to', 'nothing like it');
+          await type('vc-to', 'nothing like it', false);
           await until(`${text(at('vc-to'))}.includes(${JSON.stringify(W.empty)})`, 5000);
           await type('vc-to', 'origin/main');
           await key('Enter');
