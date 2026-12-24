@@ -2015,14 +2015,19 @@ export function makeServer(
       } else if (req.method === 'POST' && path === '/api/voice/draft') {
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['transcript', 'language'].includes(k)) ||
+          Object.keys(b).some((k) => !['transcript', 'language', 'conversation'].includes(k)) ||
           typeof b.transcript !== 'string' ||
-          (b.language !== undefined && b.language !== 'it' && b.language !== 'en')
+          (b.language !== undefined && b.language !== 'it' && b.language !== 'en') ||
+          (b.conversation !== undefined && !validChatConversation(b.conversation))
         ) {
           throw new Error('transcript is required; language must be it or en.');
         }
         reply(200, {
-          draft: preparePushToTalkDraft(b.transcript, b.language as VoiceLanguage | undefined),
+          draft: preparePushToTalkDraft(
+            b.transcript,
+            b.language as VoiceLanguage | undefined,
+            store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+          ),
         });
       } else if (req.method === 'POST' && path === '/api/voice/confirm') {
         const b = await body(req, 20000);
@@ -2038,7 +2043,13 @@ export function makeServer(
         ) {
           throw new Error('transcript and confirmed boolean are required.');
         }
-        const check = confirmPushToTalkDraft(b.transcript, b.confirmed, b.language as VoiceLanguage | undefined);
+        const check = confirmPushToTalkDraft(
+          b.transcript,
+          b.confirmed,
+          b.language as VoiceLanguage | undefined,
+          // Asked again here: the page's word is never enough to skip the yes (B-605).
+          store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+        );
         if (check.refused) {
           reply(403, { error: check.reason, refused: true, draft: check.draft });
           return;
