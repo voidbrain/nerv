@@ -16,3 +16,7 @@ test('leaves its pipe open', async () => {
   child.kill();
   await new Promise((done) => child.once('exit', done));
 });
+
+test('leaves one timer', () => {
+  setTimeout(() => {}, 40_000);
+});

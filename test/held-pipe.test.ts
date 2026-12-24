@@ -39,3 +39,12 @@ test('B-606: the exit guard names a pipe left open, and on a Mac who holds it', 
   if (process.platform === 'darwin') assert.match(output, new RegExp(`node \\(pid ${held}\\b`), output);
   assert.notEqual(code, 0);
 });
+
+test('B-606: the exit guard names a single timer left open', { timeout: 60_000 }, async () => {
+  const { code, output } = await runProbe(join(fixtures, 'held-pipe.probe.mjs'), 'leaves one timer', 45_000, {
+    args: ['--import', './test/fixtures/exit-guard.ts'],
+    env: { NERV_EXIT_GUARD_MS: '1000' },
+  });
+  assert.match(output, /still running 1 s after its tests ended; held by Timeout x1\. /, output);
+  assert.notEqual(code, 0);
+});
