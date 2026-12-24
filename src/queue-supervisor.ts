@@ -310,6 +310,8 @@ const WORDS = {
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
     stopped: 'stopped: Resume starts its step again',
+    pausedAbove: 'paused: starts again once the number of queues rises and you press Resume',
+    stoppedAbove: 'stopped: starts again once the number of queues rises and you press Resume',
     needsSave: 'waits for your Save: press Save in the River',
     grantEnd: "the queue grant's end passed",
     grantChanged: "the queue's runner or model changed",
@@ -444,6 +446,8 @@ const WORDS = {
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
     stopped: 'fermata: Riprendi riavvia il suo passo',
+    pausedAbove: 'in pausa: riparte quando il numero di code sale e premi Riprendi',
+    stoppedAbove: 'fermata: riparte quando il numero di code sale e premi Riprendi',
     needsSave: 'aspetta il tuo Salva: premi Salva nel River',
     grantEnd: 'il permesso della coda è scaduto',
     grantChanged: 'il runner o il modello della coda è cambiato',
@@ -703,15 +707,19 @@ export class QueueSupervisor {
       if (this.deps.coverBatch && !st.control) this.holdStanding(queue, now);
       const g = this.store.grants.get(queue, b.batch);
       st.grant = g?.state ?? null;
+      // B-612: above the count nothing new starts, whatever its control.
+      st.drains = queue > count;
       if (st.control) {
         // F-164-T93: a paused queue lets its running step finish and takes no more; a stopped one starts nothing.
-        st.wait = st.control === 'stopped' ? this.words.stopped : running ? this.words.pausing : this.words.paused;
+        const [paused, stopped] = st.drains
+          ? [this.words.pausedAbove, this.words.stoppedAbove]
+          : [this.words.paused, this.words.stopped];
+        st.wait = st.control === 'stopped' ? stopped : running ? this.words.pausing : paused;
         continue;
       }
-      if (queue > count) {
+      if (st.drains) {
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : this.words.above;
-        st.drains = true;
         continue;
       }
       let outside = this.store.agent(queue, b.batch);
