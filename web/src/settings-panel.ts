@@ -262,6 +262,15 @@ const ANSWER_MS = 20_000;
       gap: 4px 8px;
       align-items: center;
     }
+    form {
+      container-type: inline-size;
+    }
+    /* No room for both quiet hours beside their label: it stands above them. */
+    @container (max-width: 25em) {
+      .pair {
+        grid-column: 1 / -1;
+      }
+    }
     .hour {
       display: flex;
       gap: 4px;

@@ -117,7 +117,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 const off = fields.filter((f) => {
                   const cell = f.closest('.grid > *');
                   const label = cell.previousElementSibling;
-                  return label.textContent && Math.abs(mid(label) - mid(f)) > 1.5;
+                  // Where both quiet hours do not fit beside their label, it stands above them.
+                  const above = cell.matches('.pair') && label.getBoundingClientRect().bottom <= cell.getBoundingClientRect().top;
+                  return label.textContent && Math.abs(mid(above ? cell : label) - mid(f)) > 1.5;
                 });
                 return off.map((f) => f.dataset.field);
               })()`),

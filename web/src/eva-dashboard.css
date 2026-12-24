@@ -315,9 +315,6 @@
   & nerv-settings-panel .nerv-panel .grid {
     grid-template-columns: fit-content(45%) minmax(0, 1fr);
   }
-  & nerv-settings-panel .nerv-panel form {
-    container-type: inline-size;
-  }
   & nerv-settings-panel .nerv-panel label {
     color: inherit;
   }
@@ -334,12 +331,6 @@
   }
   & nerv-settings-panel .nerv-panel input[data-field='channelFreshSeconds'] {
     width: calc(4ch + 34px);
-  }
-  /* No room for both quiet hours beside their label: it stands above them. */
-  @container (max-width: 215px) {
-    & nerv-settings-panel .nerv-panel .pair {
-      grid-column: 1 / -1;
-    }
   }
   & .nerv-panel :is(.diag-card, .diag-card h3) {
     border-radius: 0;
