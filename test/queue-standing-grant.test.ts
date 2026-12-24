@@ -1999,6 +1999,8 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
       buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
     });
     const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)] });
+    // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     saves(h, 1, [run('claude')]);
     h.queues.freeze(1, [A1, A2, A3]);
     const release = h.hold();

@@ -1628,11 +1628,14 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
       nodes: [node(A1)],
       allowances,
     });
+    // F-268-T07: the first job starts on claude, whose window has room; after it, no other agent is known to have any.
+    allowances.push(reading(10, '2030-01-08T09:00:00.000Z', 'claude'));
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
+    allowances.pop();
     // No agy job starts yet (B-493), so the job that ran is made one.
     h.db.exec("UPDATE queue_jobs SET runner = 'antigravity'");
     h.advance(60_000);

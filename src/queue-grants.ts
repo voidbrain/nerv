@@ -192,9 +192,10 @@ export class QueueGrants {
   }
   /** The subscriptions a queue goes on with past 90% at `now`. */
   goingOn(queue: number, now: Date): GoesOn[] {
-    return this.db
+    const rows = this.db
       .prepare('SELECT provider, until FROM queue_go_on WHERE queue = ? AND until > ? ORDER BY provider')
       .all(queue, now.toISOString()) as unknown as GoesOn[];
+    return rows.map(({ provider, until }) => ({ provider, until }));
   }
   goesOn(queue: number, provider: Subscription, now: Date): boolean {
     return this.goingOn(queue, now).some((g) => g.provider === provider);
