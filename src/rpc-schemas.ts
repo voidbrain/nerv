@@ -1257,6 +1257,47 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-174-T03: places and folder names only; the page's list was checked before (src/terminal-layout.ts).
+  'terminal.layout': {
+    type: 'object',
+    required: ['device'],
+    properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
+    additionalProperties: false,
+  },
+  'terminal.saveLayout': {
+    type: 'object',
+    required: ['device', 'windows'],
+    properties: {
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      windows: {
+        type: 'array',
+        maxItems: 16,
+        items: {
+          type: 'object',
+          required: ['id', 'folder', 'x', 'y', 'width', 'height'],
+          properties: {
+            id: { type: 'string', minLength: 36, maxLength: 36 },
+            folder: { type: 'string', minLength: 1, maxLength: 200 },
+            agent: { type: 'string', minLength: 1, maxLength: 20 },
+            x: { type: 'number', minimum: 0, maximum: 1 },
+            y: { type: 'number', minimum: 0, maximum: 1 },
+            width: { type: 'number', minimum: 0, maximum: 1 },
+            height: { type: 'number', minimum: 0, maximum: 1 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T12: one of the launch buttons' fixed commands (src/terminal-agents.ts).
+  'terminal.usedCommands': { type: 'object', properties: {}, additionalProperties: false },
+  'terminal.useCommand': {
+    type: 'object',
+    required: ['line'],
+    properties: { line: { type: 'string', minLength: 1, maxLength: 200 } },
+    additionalProperties: false,
+  },
   // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.
   'printer.pause': {
     type: 'object',

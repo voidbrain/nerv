@@ -510,7 +510,10 @@ export function makeServer(
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
         const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
-        const who = root || !admin ? undefined : { bearer, device: device?.name ?? 'dashboard' };
+        const who =
+          root || !admin
+            ? undefined
+            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
         await handleTerminalRoute(options.terminals, req, path, who, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
@@ -1510,6 +1513,7 @@ export function makeServer(
         const revoked = devices.revoke(id);
         // B-170: a revoked device gets no more pushes.
         if (revoked && store.forgetPushDevice) await store.forgetPushDevice(id);
+        if (revoked) await options.terminals?.saveLayout(id, { windows: [] });
         reply(revoked ? 200 : 404, { revoked });
       } else if (!options.native && root && req.method === 'POST' && path === '/api/session/revoke') {
         reply(200, { revoked: sessions.clear() });

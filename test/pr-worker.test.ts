@@ -3,7 +3,16 @@
 // and the waiting calls filled the queue. Invented data only; git and gh are fakes in front of PATH.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
@@ -623,13 +632,15 @@ test(
     const b = await bench();
     // The fake gh waits for this process: one blocked on that gh could not answer, and the push would go on after 10 s.
     const timer = setInterval(() => {
-      if (existsSync(join(b.root, 'searched')))
-        writeFileSync(
-          join(b.root, 'others'),
-          JSON.stringify([
-            { number: 645, title: 'F-900-T06: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
-          ]),
-        );
+      if (!existsSync(join(b.root, 'searched'))) return;
+      writeFileSync(
+        join(b.root, 'others.new'),
+        JSON.stringify([
+          { number: 645, title: 'F-900-T06: done', state: 'OPEN', headRefName: 'x', files: [], mergeCommit: null },
+        ]),
+      );
+      // Whole at once: the fake gh reads the file as soon as it is there, and found it empty once (B-444-T15).
+      renameSync(join(b.root, 'others.new'), join(b.root, 'others'));
     }, 20);
     try {
       const job = 'f-900-t06-0a1b2c3d';
