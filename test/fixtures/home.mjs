@@ -63,11 +63,15 @@ export const TOO_SMALL = `(() => {
   return found;
 })()`;
 
-const KEYS = { Enter: { code: 'Enter', text: '\r', vk: 13 }, ' ': { code: 'Space', text: ' ', vk: 32 } };
+const KEYS = {
+  Enter: { code: 'Enter', text: '\r', vk: 13 },
+  ' ': { code: 'Space', text: ' ', vk: 32 },
+  ArrowRight: { code: 'ArrowRight', text: '', vk: 39 },
+};
 /**
- * Holds Enter or Space down on what has the focus, repeating as a keyboard does, and lets it go.
+ * Holds a key down on what has the focus, repeating as a keyboard does, and lets it go.
  * @param {(method: string, params?: object) => Promise<any>} page
- * @param {'Enter' | ' '} key
+ * @param {'Enter' | ' ' | 'ArrowRight'} key
  * @param {number} ms
  * @param {() => Promise<void>} [stillDown]
  */

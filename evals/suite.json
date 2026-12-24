@@ -298,6 +298,7 @@
         "test/health-panel.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/lilith-panel.browser.mjs",
+        "test/one-press.browser.mjs",
         "test/pilots-panel.browser.mjs",
         "test/bases-panel.browser.mjs",
         "test/needs-land-swipe.browser.mjs",
@@ -315,7 +316,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 38
+      "minimumTests": 39
     },
     {
       "id": "browser-workshop-f",
@@ -360,7 +361,6 @@
         "test/base-offer.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/health-diagnostics.browser.mjs",
-        "test/workshop-river-panels.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs"
       ],
@@ -370,7 +370,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 19
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-h",
@@ -489,6 +489,7 @@
     {
       "id": "browser-workshop-m",
       "files": [
+        "test/workshop-river-panels.browser.mjs",
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs"
       ],
@@ -497,7 +498,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 7
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-n",
@@ -691,7 +692,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 9
     },
     {
       "id": "script-plans",
