@@ -197,6 +197,10 @@ export class DescendantTracker {
   readSince(time: number): boolean {
     return this.readAt >= time;
   }
+  /** The descendants noted so far with their start times, for another tracker of the same job. */
+  seen(): [number, string][] {
+    return [...this.known];
+  }
   /** The descendants as last read, without reading again; none when that was so long ago that a number can be another's. */
   lastSeen(outsideGroup = false): number[] {
     if (Date.now() - this.readAt > 30_000) return [];
@@ -247,13 +251,15 @@ export class DescendantTracker {
  * its `exit` event, once it has; a time taken after a slow reading could make another program's process count as its own.
  *
  * B-614-T03: the agent can start a process between that note and the signal. So its group is read again once it has
- * ended; one it started then in a group of its own is found only while the agent still runs (B-493-T10).
+ * ended; one it started then in a group of its own is found only while the agent still runs (B-493-T10). `known`: what
+ * another tracker of the job has seen, because it cannot be found by its parent any more.
  */
 export async function endAgent(
   child: ChildProcess,
   graceMs: number,
   psPath = '/bin/ps',
   endedAt: () => number | undefined = () => undefined,
+  known?: TrackerOptions['known'],
 ): Promise<void> {
   const pid = child.pid;
   if (pid === undefined) return;
@@ -263,7 +269,7 @@ export async function endAgent(
       return endedAt();
     },
   };
-  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group });
+  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group, known });
   /** All it left, read now that it has ended; null: no table read. */
   const left = async () => ((await tracker.sample()) === null ? null : tracker.lastSeen());
   await tracker.sample();

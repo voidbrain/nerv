@@ -269,10 +269,8 @@ export function runProgram(
         child.kill();
         settle();
       } else
-        void endAgent(child, stopGraceMs, undefined, () => endedAt)
-          // What only this tracker saw: a program in a group of its own whose parent has ended.
-          .then(() => tracker?.endAll())
-          .then(letGo, letGo);
+        // What only this tracker saw goes with it: a program in a group of its own whose parent has ended.
+        void endAgent(child, stopGraceMs, undefined, () => endedAt, tracker?.seen()).then(letGo, letGo);
     };
     const timer = setTimeout(() => stop(`cut off at its time limit of ${duration(timeoutMs)}`), timeoutMs);
     /** Something of it may be left: it stays written down for the next start. */

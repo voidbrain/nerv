@@ -203,6 +203,29 @@ describe(
       assert.deepEqual(m.sent, []);
     });
 
+    it('B-614: what was seen before is asked to end first, but not another program with its number', async () => {
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [STARTED, 1, STARTED, EARLY],
+        [OTHER, 1, OTHER, LATE],
+      ]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[STARTED, 1, STARTED, EARLY]]);
+      });
+      const seen: [number, string][] = [
+        [STARTED, EARLY],
+        [OTHER, EARLY],
+      ];
+      await endAgent(m.child, 300, m.ps, undefined, seen);
+      assert.deepEqual(m.sent.slice(0, 2), [
+        [-AGENT, 'SIGTERM'],
+        [STARTED, 'SIGTERM'],
+      ]);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.ok(!m.sent.some(([pid]) => pid === OTHER));
+    });
+
     it('an agent that never started is not signalled', async () => {
       const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
