@@ -17,6 +17,11 @@ fsp.realpath = /** @type {typeof realpath} */ (
     return realpath(path);
   }
 );
+// A folder may be opened first and listed through that.
+fsp.open = async (path, ...how) => {
+  if (existsSync(`${path}.no-list`)) await never(`${path}.no-list`);
+  return open(path, ...how);
+};
 fsp.opendir = async (path, options) => {
   if (existsSync(`${path}.no-list`)) await never(`${path}.no-list`);
   return opendir(path, options);
