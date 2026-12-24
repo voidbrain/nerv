@@ -1587,6 +1587,36 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
       assert.equal((await started([at(99), codex], runner)).starts.length, 1, runner);
   });
 
+  // The join of this rule with B-614: the session goes on when its queue starts the step again, which 90% holds too.
+  it('a job stopped at its usage limit goes on after its reset only once the window has room, or on Go on anyway', async () => {
+    const limited = async () => {
+      const allowances = [at(80)];
+      const h = await started(allowances);
+      allowances[0] = at(95);
+      h.endJob('job-1', 'failed', 'invented limit', {
+        cause: 'session-resume',
+        resetAt: '2030-01-08T10:00:00.000Z',
+      });
+      await h.supervisor.tick();
+      assert.match(h.status(1).wait!, /resumes on its own at 10:00/);
+      h.advance(2 * 3_600_000);
+      await h.supervisor.tick();
+      assert.equal(h.starts.length, 1);
+      assert.deepEqual(h.status(1).causes, ['window']);
+      return h;
+    };
+    const goesOn = { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true };
+    const waited = await limited();
+    waited.advance(2 * 3_600_000);
+    await waited.supervisor.tick();
+    assert.deepEqual(waited.starts[1], goesOn);
+    const pressed = await limited();
+    pressed.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+    await pressed.supervisor.tick();
+    assert.deepEqual(pressed.starts[1], goesOn);
+    assert.deepEqual([...waited.notes, ...pressed.notes], []);
+  });
+
   it('Go on anyway starts it until the window renews; taken back, 90% holds again', async () => {
     const h = await started([at(95)]);
     assert.equal(h.starts.length, 0);
