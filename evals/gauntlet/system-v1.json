@@ -682,6 +682,7 @@
         "test/work-graph.browser.mjs",
         "test/workshop-window.browser.mjs",
         "test/plan-column-panel.browser.mjs",
+        "test/compare-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
