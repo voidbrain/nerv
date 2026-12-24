@@ -2,7 +2,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -106,6 +106,114 @@ test('a project shows its own hidden files, but no .git and no .env file, also w
       await assert.rejects(readShownFile(m.roots, { place, path: join(at, path) }), refused('not-shown'), path);
   }
 });
+
+const KEYS = [
+  '.npmrc',
+  '.netrc',
+  '.git-credentials',
+  '.pypirc',
+  '.aws/config',
+  '.ssh/config',
+  '.gnupg/ring.txt',
+  '.kube/config',
+  '.NPMRC',
+  'web/.npmrc',
+  '.npmrc.bak',
+  'prod.env',
+  'Prod.ENV',
+  'terraform.tfstate',
+  'terraform.tfstate.backup',
+  'terraform.tfstate.d/prod.txt',
+  'mirror.git/config',
+  'id_rsa',
+  'id_ed25519_work',
+  'id_deploy',
+  'id_rsa.bak',
+  'id_rsa copy',
+  'server.pem',
+  'Server.PEM',
+  'tls.key',
+  'cert.p12',
+  'cert.pfx',
+  'putty.ppk',
+  'vault.kdbx',
+  'sign.jwk',
+  'credentials',
+  'credentials.json',
+  'Credentials.csv',
+  'credentials-prod.yml',
+  'My Passwords.csv',
+  'bitwarden_export.json',
+];
+const OPEN = [
+  'credentials.ts',
+  'credentials-list.test.ts',
+  'credentials/store.py',
+  'password.test.ts',
+  'password.md',
+  'id_ed25519.pub',
+  'id_map.csv',
+  'id_rsa.test.ts',
+  'api.key.ts',
+  'env.ts',
+  'keys.json',
+  '.gitignore',
+  '.github/ci.yml',
+];
+test('files that hold keys and passwords stay closed by their name in every place, code with such a name opens', async (t) => {
+  const m = mac(t);
+  for (const [place, at] of [
+    ['project:relay', 'home/code/relay'],
+    ['downloads', 'home/Downloads'],
+  ] as const) {
+    // One folder each: the disk does not tell .npmrc from .NPMRC.
+    for (const [i, path] of KEYS.entries()) {
+      m.put(`${at}/k${i}/${path}`);
+      assert.deepEqual(await m.list(place, `k${i}`), path.startsWith('web/') ? ['web/'] : [], path);
+      await assert.rejects(readShownFile(m.roots, { place, path: `k${i}/${path}` }), refused('not-shown'), path);
+    }
+    for (const [i, path] of OPEN.entries()) {
+      if (path.startsWith('.') && place === 'downloads') continue;
+      m.put(`${at}/o${i}/${path}`);
+      assert.equal((await m.list(place, `o${i}`)).length, 1, path);
+      assert.ok('text' in (await readShownFile(m.roots, { place, path: `o${i}/${path}` })), path);
+    }
+  }
+  await assert.rejects(
+    readShownFile(m.roots, { place: 'downloads', path: 'no/id_rsa' }),
+    refused('not-shown'),
+    'nor does it tell whether one is there',
+  );
+  symlinkSync(m.put('home/Downloads/tls/server.pem'), join(m.home, 'Desktop/notes.txt'));
+  assert.deepEqual(await m.list('desktop'), ['a.txt']);
+  await assert.rejects(readShownFile(m.roots, { place: 'desktop', path: 'notes.txt' }), refused('not-shown'));
+});
+
+test('a file with a second name elsewhere opens only in a repository', async (t) => {
+  const m = mac(t);
+  linkSync(m.put('home/.ssh/key'), join(m.home, 'Desktop/notes.txt'));
+  linkSync(m.put('home/code/store/pkg.js'), join(m.home, 'code/relay/pkg.js'));
+  await assert.rejects(readShownFile(m.roots, { place: 'desktop', path: 'notes.txt' }), refused('not-shown'));
+  for (const [place, path] of [
+    ['project:relay', 'pkg.js'],
+    ['home', 'code/relay/pkg.js'],
+  ] as const)
+    assert.ok('text' in (await readShownFile(m.roots, { place, path })), place);
+});
+
+test(
+  'a folder that is a link at the moment it is listed shows nothing of where that leads',
+  { skip: process.platform === 'win32' && 'terminals, and with them the files, are off here' },
+  async (t) => {
+    const m = mac(t);
+    m.put('home/.ssh/hidden-name');
+    const swap = new URL('./fixtures/swapped-folder.mjs', import.meta.url);
+    swap.searchParams.set('folder', join(m.home, 'Desktop'));
+    swap.searchParams.set('to', join(m.home, '.ssh'));
+    const list = filesApart('list', m.roots, { place: 'desktop', path: '' }, { execArgv: ['--import', swap.href] });
+    assert.deepEqual(await list, { entries: [{ name: 'a.txt', kind: 'file' }], more: false });
+  },
+);
 
 test('a project in a hidden folder, or one that is home itself, opens nothing', async (t) => {
   const m = mac(t);
@@ -224,7 +332,7 @@ test(
   },
 );
 
-test('over HTTP: the dashboard always, a phone only while terminals open, the admin token never; no path is written down', async (t) => {
+test('over HTTP: the dashboard and a phone only while terminals open, the admin token never; no path is written down', async (t) => {
   const m = mac(t);
   const said: string[] = [];
   for (const way of ['log', 'error', 'warn', 'info'] as const)
@@ -270,7 +378,8 @@ test('over HTTP: the dashboard always, a phone only while terminals open, the ad
   assert.deepEqual(await seen(''), [401, 401, 401]);
   installed = false;
   assert.deepEqual(await seen(phone), [403, 403, 403]);
-  assert.deepEqual(await seen(session), [200, 200, 200]);
+  assert.deepEqual(await seen(session), [403, 403, 403]);
+  installed = true;
   const refusal = await call('files/read', session, { place: 'home', path: '.ssh/secret-box' });
   assert.deepEqual(refusal, { status: 403, body: { error: 'NERV does not show this.', code: 'not-shown' } });
   assert.equal((await call('files/other', session, file)).status, 404);

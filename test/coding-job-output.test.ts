@@ -670,3 +670,56 @@ it('one word alone between the two markers can be a short key: hidden, and the d
   assert.deepEqual(redactFile(text), { text: shown, hidden: true });
   assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(shown), hidden: 1 });
 });
+
+// F-174-T13: secrets with no name of a token beside them, as the files of tools have them. Every value is invented.
+describe('F-174-T13 more secrets in files', () => {
+  const part = 'aB3x'.repeat(10);
+  const jwt = `eyJ${'hbGciOi'.repeat(3)}.eyJ${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+  const SECRETS: [line: string, secret: string][] = [
+    [`aws_secret_access_key = ${part}`, part],
+    [`"SecretAccessKey": "${part}",`, part],
+    [`PrivateKey = ${part}aB3=`, part],
+    [`PresharedKey=${part}aB3=`, part],
+    [`const session = '${jwt}';`, jwt.slice(0, 50)],
+    [`https://maps.invalid/?key=AIza${'aB3-x'.repeat(7)}&v=1`, 'aB3-x'],
+    [`    client-key-data: ${part}`, part],
+    ['password: correct horse battery staple', 'horse'],
+    ['  - Password: correct horse, battery', 'battery'],
+    [`password = "correct horse battery"`, 'horse'],
+    [`password: 'correct horse battery'`, 'battery'],
+  ];
+  for (const [line, secret] of SECRETS)
+    it(`hides the secret of ${line.slice(0, 20).trim()}`, () => {
+      const shown = redactFile(`before\n${line}\nafter`);
+      assert.ok(shown.hidden && !shown.text.includes(secret), shown.text);
+      assert.match(shown.text, /^before\n[^\n]*\[redacted\][^\n]*\nafter$/);
+      for (let at = 1; at < line.length; at++) {
+        const out = new JobOutput();
+        out.append(line.slice(0, at));
+        out.append(`${line.slice(at)}\n`);
+        assert.ok(!out.read(0).text.includes(secret), `cut at ${at}`);
+      }
+    });
+
+  it('leaves ordinary code and prose as they are', () => {
+    const code = [
+      'const privateKey = readKey(path);',
+      '| eyJ marks the start | of a token |',
+      'client-key-data is a field of kubeconfig',
+      'aws_secret_access_key is read from the profile',
+      'const secretAccessKey = await readFromTheProfileOfTheAccount(profileOfTheAccount);',
+    ].join('\n');
+    assert.deepEqual(redactFile(code), { text: code, hidden: false });
+    // The value beside the name was hidden before; no more of such a line is now.
+    for (const rest of [' | null) {}', ' ?? readPassword();', ' && passwordsMatch(a, b),'])
+      assert.ok(redactFile(`  password: given${rest}`).text.endsWith(rest), rest);
+  });
+
+  it('takes no time over a long text made to be slow', () => {
+    for (const piece of [`eyJ${'a'.repeat(12)}-`, 'password: a ', 'password:"', 'client-key-data: ', 'SecretAccessKey=']) {
+      const started = performance.now();
+      redactFile(piece.repeat(Math.ceil((256 * 1024) / piece.length)));
+      assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);
+    }
+  });
+});
