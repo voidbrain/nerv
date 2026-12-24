@@ -181,7 +181,9 @@ test('a dropped file is found by name, size and date where NERV may look, and no
     'Downloads/deep/er/b.txt': 1,
     'code/relay/src/c.txt': 1,
     'code/relay.worktrees/fix/d.txt': 1,
-    'Documents/e.txt': 0,
+    'Documents/deep/e.txt': 1,
+    'Pictures/e2.txt': 0,
+    'Documents/.hidden/e3.txt': 0,
     'f.txt': 0,
     'Library/g.txt': 0,
     'code/other/h.txt': 0,
@@ -211,11 +213,20 @@ test('a dropped file is found by name, size and date where NERV may look, and no
   );
 });
 
+test('Documents, which can be large, is searched last, after the repositories', async (t) => {
+  const m = mac(t);
+  const at = [m.put('Desktop/a.txt'), m.put('code/relay/a.txt')];
+  for (let i = 0; i < 20; i++) m.put(`Documents/${i}.txt`);
+  m.put('Documents/a.txt');
+  const r = await findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[1]!), { entries: 10 });
+  assert.deepEqual([r.paths, r.partial], [at, true]);
+});
+
 test('a terminal in the home folder looks at the files in it, not through all its folders', async (t) => {
   const m = mac(t);
   const roots = dropRoots(m.folders, m.folders[0]!);
   const at = m.put('f.txt');
-  m.put('Documents/f.txt');
+  m.put('Pictures/f.txt');
   assert.deepEqual((await findDropped(m.dropped('f.txt'), roots)).paths, [at]);
 });
 

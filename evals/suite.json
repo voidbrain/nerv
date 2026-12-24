@@ -357,6 +357,7 @@
       "id": "browser-workshop-g",
       "files": [
         "test/doctor-run.browser.mjs",
+        "test/files-window.browser.mjs",
         "test/live-index.browser.mjs",
         "test/push-opened.browser.mjs",
         "test/combobox-popover.browser.mjs",
@@ -374,7 +375,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 12
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-h",

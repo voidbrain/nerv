@@ -84,6 +84,18 @@ const SECRET_PATTERNS: RegExp[] = [
   /\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}\b/g,
   /\bAKIA[A-Z0-9]{16}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
+  // F-174-T13: a signed web token (JWT), a Google key, and the keys AWS, WireGuard and kubectl keep in their files.
+  /(?<![\w-])eyJ[\w-]{10,400}\.eyJ[\w-]{10,}(?:\.[\w-]*)?/g,
+  /\bAIza[\w-]{35}/g,
+  /((?:secret_?access_?key|session_?token)["']?\s{0,20}[=:]\s{0,20}["']?)[A-Za-z0-9/+]{40,}={0,2}(?![\w(.])/gi,
+  /\b((?:PrivateKey|PresharedKey)\s{0,20}=\s{0,20})[A-Za-z0-9+/]{43}=/g,
+  /\b(client-key-data["']?\s{0,20}:\s{0,20}["']?)[A-Za-z0-9+/]{16,}={0,2}/g,
+  // F-174-T13: a password of more than one word: in quotes, or to the end of a line that has nothing of code in it.
+  /\b((?:password|passwd|passphrase)\s{0,20}[=:]\s{0,20}")[^"\n]+(")/gi,
+  /\b((?:password|passwd|passphrase)\s{0,20}[=:]\s{0,20}')[^'\n]+(')/gi,
+  /^([ \t]*(?:[-*] )?(?:password|passwd|passphrase)[ \t]{0,20}:[ \t]{0,20})[^\s()[\]{}<>|&?"'`=;]+(?: [^\s()[\]{}<>|&?"'`=;]+)+$/gim,
+  // F-174-T13: DB_PASS as an env file or YAML has it; `const MAX_PASS = 3` is code.
+  /((?:^[ \t]*(?:export[ \t]+)?[A-Z0-9_]*_PASS[ \t]*=[ \t]*|_PASS(?:=|:[ \t]+)))(?:"[^"\n]*"|'[^'\n]*'|\S+)/gm,
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
@@ -341,6 +353,9 @@ const endOfLine = (text: string, from: number): number => {
 
 /** F-216-T06: why a job has no actions to show, though its runner's are read. */
 export const NOT_KEPT_REASON = 'the actions of this job are no longer kept';
+
+/** F-216-T04: the most of one file the page gets, in bytes. */
+export const MAX_TEXT = 256 * 1024;
 
 /** F-216-T04: a file's whole text with its secrets hidden, and nothing else of it: the owner reads it before approving. */
 export function redactFile(text: string): { text: string; hidden: boolean } {
