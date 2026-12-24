@@ -118,7 +118,8 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
-import { saveLines } from '../../src/queue-save-line.ts';
+import { saveKey, saveLines } from '../../src/queue-save-line.ts';
+import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -324,11 +325,11 @@ function storedFlag(key: string): boolean {
               </span>
             </bx-alert>
           }
-          @for (line of waitForSave(); track line.used ? line.queues[0] : 0) {
+          @for (line of waitForSave(); track line.used ? line.save[0]!.queue : 0) {
             <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
               {{ line.words }}
               <span bx-alert-actions>
-                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.queues)">{{
+                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.save)">{{
                   t().rvModelSave
                 }}</bx-button>
               </span>
@@ -2186,12 +2187,15 @@ export class RiverView {
   }
   /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
   protected readonly waitForSave = computed(() =>
-    saveLines(this.store.saved(), this.health().values(), this.now, this.language()),
+    saveLines(this.store.saved(), this.health().values(), this.now, this.language(), this.pressed()),
   );
+  /** B-604: the Saves pressed, so their line goes at once; one that uses up its jobs again has a new approval. */
+  private readonly pressed = signal<ReadonlySet<string>>(new Set());
   protected readonly saving = signal(false);
-  protected async saveQueues(queues: readonly number[]): Promise<void> {
+  protected async saveQueues(save: readonly PressedSave[]): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
-    await this.store.saveQueues(queues);
+    if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
     this.saving.set(false);
     this.readHealthSoon();
   }

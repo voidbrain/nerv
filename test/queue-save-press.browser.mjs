@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { readConfig } from '../src/config.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { startQueueStep } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -57,6 +58,7 @@ test('a press approves a queue once, with a real pass behind the page', { timeou
   const starts = [];
   const supervisor = new QueueSupervisor({
     db: store.db,
+    base: readConfig(home).base.id,
     settings: () => store.forecastSettings().get(),
     nodes: async () => graph.nodes,
     repos: () => ['alpha'],

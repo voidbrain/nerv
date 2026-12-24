@@ -194,6 +194,8 @@ export interface QueueStatus {
   causes: QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** B-604: the queue's latest approval as this pass read it, once it waits for the owner's Save (null: none). */
+  standing?: string | null;
   waiting: QueueWait[];
 }
 
@@ -758,6 +760,7 @@ export class QueueSupervisor {
       if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
         st.wait = this.words.jobsUsed;
         st.causes = ['approval-limit'];
+        st.standing = this.store.grants.standing(queue)?.id ?? null;
       }
     }
     await this.lateSweep(now, graph);
@@ -1542,10 +1545,12 @@ export class QueueSupervisor {
     const s = this.store.grants.standing(queue);
     // Review of #1888: a run of N steps whose grant started them all is over; only a Save goes on.
     const used = s?.state === 'ended' && this.stepsDone(s);
+    const latest = s?.id ?? null;
     if (!this.store.grants.standingLive(s, ctx.now)) {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
       // B-441-T07: the queue health names the used-up step limit, not 'other'.
       st.causes = [used ? 'approval-limit' : 'needs-save'];
+      st.standing = latest;
       return void (st.wait = used ? this.words.jobsUsed : this.words.needsSave);
     }
     const nodes = await ctx.graph();

@@ -49,6 +49,8 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
+  standing?: string | null;
 }
 
 export interface QueueHealth {
@@ -71,6 +73,8 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
+  standing?: string | null;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -191,6 +195,7 @@ function healthOf(
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
         ...(s.approval ? { approval: s.approval } : {}),
+        ...(s.standing !== undefined ? { standing: s.standing } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -202,6 +207,7 @@ function healthOf(
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
       ...(s.approval ? { approval: s.approval } : {}),
+      ...(s.standing !== undefined ? { standing: s.standing } : {}),
     };
   });
 }

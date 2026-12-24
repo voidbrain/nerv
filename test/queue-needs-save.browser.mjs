@@ -84,6 +84,7 @@ for (const [language, words] of /** @type {const} */ ([
           noEnd: null,
           since: null,
           action: null,
+          standing: store.queues().grants.standing(queue)?.id ?? null,
         })),
     });
     const token = 'n'.repeat(32);
