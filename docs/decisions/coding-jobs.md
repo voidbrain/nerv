@@ -227,28 +227,33 @@ tokens and spend; its answer goes in the job's summary, not in the error, from w
 a stop stays one: the refusal is named after it (B-493-T06).
 
 **What an agy job leaves running** (B-493-T10, `src/agy-leftovers.ts`): a process in a session of its own outlives the
-job's group and could still write `job-<id>.git` while NERV reads it. It can drop its folder, variables and open files,
-but not agy's sandbox. So each job's sandbox carries a mark, and once agy has exited NERV asks macOS which processes have
-it, and kills those. It asks with `sandbox_check`, a system call without public documentation, through `osascript`.
+job's group and could still write `job-<id>.git` while NERV reads it. NERV ends only what it surely started, and only
+looks for the rest:
 
-- **The mark**: before the job NERV makes `/Users/Shared/nerv-job-<random>` with two folders, and the job's deny list names
-  one of them. A process of the job may read the other and not that one. No other sandbox names the random path, so any
-  other process may read both or neither. The job cannot write there, so it cannot move the mark or put a link in its place.
-  What a process may write is no mark: the job can move its Git folder to where another program writes, and that program
-  would be killed (review of #2607). NERV removes the folder after the job; one left by a NERV that was killed goes after a
-  day.
-- **Seen before each job**: the self-check's script must be refused the one folder, may read the other, and cannot write in
-  either or beside them. Otherwise the job is refused. Whether agy's sandbox allows reads in `/Users/Shared` is not known
-  until its first real run (B-493-T08); if it does not, every job is refused there.
-- **Before each kill** a control process of NERV's own must show the mark, just before and just after; the process must
-  show it twice, and must not be older than the mark. When the control fails (a macOS that answers otherwise, an Intel
-  Mac), a process with the mark is older, or on another system, NERV ends nothing more, fails the run and takes no commit.
-- One script lists, asks and kills, again and again, until ten looks in a row, 50 ms apart, asked about every process and
-  found none; after 20 s without that the run fails. A process that enters the sandbox late, or keeps moving on to a new
-  child, is met too. One that changes faster can in the worst case be missed between two looks, or be started by launchd or
-  another program outside the sandbox, which carries no mark: B-493-T18 and T19.
+- **Ended**: agy's own process group and every process NERV saw start below agy, four times a second from agy's own start
+  (`DescendantTracker`), once agy has exited. Each is checked by its number and start time just before the signal.
+- **Looked for**: whatever else of the job runs is still in agy's sandbox, which it cannot leave. Each job's sandbox carries
+  a mark: before the job NERV makes `/Users/Shared/nerv-job-<random>` with two folders of random names, and the job's deny
+  list names one of them. NERV asks macOS (`sandbox_check`, a system call without public documentation, through
+  `osascript`) which processes may read the one and not the other.
+- **The mark never ends a process.** Two versions that did could be turned against the owner's other programs (reviews of
+  #2607): one knew the job by what it may write, which a job can change by moving its folder; the other by this mark, which
+  every process with a sandbox shows once the closed folder is gone. A wrong mark now costs a refused job and nothing else.
+- **Something still runs**: NERV takes nothing from the job, and its error names each program and its number, for the owner
+  to decide. NERV has no button that ends it. The worktree gets no lent Git folder again until a new look finds nothing of
+  that run (a note in the worktree's folder below the repository's `.git/worktrees`), because such a process could write in
+  the next one at the same path.
+- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; after 3 s what was
+  found last is named. Before and after each look a process of NERV's own with the mark must show it, and one with another
+  sandbox must be able to read both folders. Otherwise, and on another system or an Intel Mac, NERV says that it could not
+  check, and that counts as something running.
+- **Seen before each job**: the self-check's script must be refused the one folder, may read the other, and cannot write
+  there. Otherwise the job is refused. Whether agy's sandbox allows reads in `/Users/Shared` is not known until its first
+  real run (B-493-T08); if it does not, every job is refused there. NERV's own data folder would not do: it is in the home
+  folder, which agy's sandbox closes to reads.
+- What a job starts through launchd, `open` or Apple events is outside the sandbox and carries no mark: B-493-T19. One that
+  changes faster than the looks can in the worst case be missed: B-493-T18.
 - A repository in a temp folder is refused, because agy lets every job write there.
-- In tests the search is given the process groups the test started, and neither looks at nor ends any other.
 - An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
 
 **agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list

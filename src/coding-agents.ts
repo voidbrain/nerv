@@ -2,7 +2,15 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { endJobProcesses, inTempFolder, markJob, type JobMark } from './agy-leftovers.ts';
+import {
+  closeLentFolder,
+  findJobProcesses,
+  inTempFolder,
+  markJob,
+  openLentFolder,
+  stillRunning,
+  type JobMark,
+} from './agy-leftovers.ts';
 import {
   agyChanged,
   agyJobSettings,
@@ -24,7 +32,7 @@ import {
 } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
-import { endAgent } from './process-tree.ts';
+import { DescendantTracker, endAgent } from './process-tree.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -328,8 +336,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
-  /** B-493-T10: ends what an agy job left running; replaced in tests where there is no macOS sandbox to ask. */
-  endLeftovers?: typeof endJobProcesses;
+  /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
+  findLeft?: typeof findJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
   stopGraceMs?: number;
 }
@@ -441,6 +449,7 @@ export function createAgentRunner(
       if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git'))) {
         if (kind === 'antigravity' && inTempFolder(worktree))
           throw new Error('the repository is in a temp folder, which every agy job may write');
+        await openLentFolder(worktree, options.findLeft);
         lent = await lendJobGitFolder(worktree);
       }
     } catch (e) {
@@ -489,15 +498,16 @@ export function createAgentRunner(
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
-    /** B-493-T10: ends what an agy job left running, before NERV reads what it could still write; or why it cannot. */
-    const endLeftovers = async (): Promise<string | undefined> => {
+    /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
+    const leftRunning = async (): Promise<string | undefined> => {
       if (!lent || !mark) return undefined;
+      const why = await stillRunning(mark, options.findLeft);
+      if (!why) return undefined;
       try {
-        const left = await (options.endLeftovers ?? endJobProcesses)(mark);
-        if (left.length) onOutput?.(`NERV ended ${left.length} processes the job left running\n`);
-        return undefined;
+        closeLentFolder(worktree, mark);
+        return why;
       } catch (e) {
-        return e instanceof Error ? e.message : String(e);
+        return `${why}; NERV could not note that (${e instanceof Error ? e.message : e}), so start no other job in this worktree`;
       }
     };
     /** Whether agy is still what was checked, asked of a stopped job too, whose time and signal are over. */
@@ -542,6 +552,18 @@ export function createAgentRunner(
       let stopping: Promise<void> = Promise.resolve();
       let endedAt: number | undefined;
       child.once('exit', () => (endedAt = Date.now()));
+      // B-493-T10: what agy starts is followed from its own start, and only that is ended when agy is over.
+      const followed =
+        kind === 'antigravity' && child.pid !== undefined
+          ? new DescendantTracker(child.pid, '/bin/ps', () => child.exitCode === null && child.signalCode === null, {
+              intervalMs: 250,
+              group: {
+                get endedAt() {
+                  return endedAt;
+                },
+              },
+            })
+          : undefined;
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;
@@ -575,7 +597,7 @@ export function createAgentRunner(
       });
       // At the exit, not the close: a process left running may hold the output open.
       const leftovers = new Promise<string | undefined>((ready) =>
-        child.once('exit', () => ready(stopping.then(endLeftovers))),
+        child.once('exit', () => ready(stopping.then(() => followed?.endAll()).then(leftRunning))),
       );
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (

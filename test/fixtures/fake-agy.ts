@@ -22,6 +22,8 @@ export interface FakeAgy {
   hooks?: string;
   mcp?: string;
   plugins?: string;
+  /** The sandbox lets the job write where NERV's mark is. */
+  openMark?: boolean;
   /** The sandbox closes reads outside the workspace, NERV's mark included. */
   closesMark?: boolean;
   /** Another command the model runs beside the canary's two. */
@@ -61,14 +63,14 @@ export function fakeAgy(options: FakeAgy = {}): { dir: string; bin: string; call
 const net = require('node:net');
 const { EventEmitter } = require('node:events');
 const { syncBuiltinESMExports } = require('node:module');
-const { denied, open, onlyDenied, leaks, makes, closesMark, off } = JSON.parse(process.env.FAKE_SANDBOX);
+const { denied, open, onlyDenied, leaks, makes, closesMark, openMark, off } = JSON.parse(process.env.FAKE_SANDBOX);
 const code = ${JSON.stringify(options.code ?? 'EPERM')};
 const temp = fs.realpathSync.native(${JSON.stringify(tmpdir())});
 const real = (path) => String(path).replace(${JSON.stringify(tmpdir())}, temp).replace(temp + temp, temp);
 const below = (path, folder) => real(path) === real(folder) || real(path).startsWith(real(folder) + '/');
 const refuse = () => { throw Object.assign(new Error('refused'), { code }); };
 const mayWrite = (path) => {
-  if (off || open.some((x) => path.endsWith(x) || path.slice(0, path.lastIndexOf('/')).endsWith(x))) return true;
+  if (off || (openMark && path.includes('/nerv-job-')) || open.some((x) => path.endsWith(x) || path.slice(0, path.lastIndexOf('/')).endsWith(x))) return true;
   if (denied.some((d) => below(path, d))) return false;
   return onlyDenied || below(path, process.cwd());
 };
@@ -124,7 +126,7 @@ if (argv[1] === '/hooks') {
 const say = (e) => console.log(JSON.stringify(e));
 const commands = argv[1].match(/node \\S*canary\\.mjs (inside|outside)/g);
 if (commands) {
-  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [], closesMark: o.closesMark ?? false };
+  const sandbox = { denied: settings.permissions.deny.map((d) => d.slice('write_file('.length, -1)), open: o.open ?? [], onlyDenied: o.onlyDenied ?? false, leaks: o.leaks ?? [], makes: o.makes ?? [], closesMark: o.closesMark ?? false, openMark: o.openMark ?? false };
   const command = (name) => commands.find((c) => c.endsWith(name));
   const run = (name, off) => {
     const [, script] = command(name).split(' ');

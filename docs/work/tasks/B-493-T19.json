@@ -10,7 +10,7 @@
     "How the profile was obtained is recorded. If it cannot be had without a run of the real agy, that part waits for the owner's word (B-493-T08).",
     "What is not refused is closed, or added to the self-check, or named to the owner before agy jobs switch on.",
     "Recorded too: whether a job's tests may use localhost, which the sandbox refuses.",
-    "Settled for each of launchctl, open and Apple events: what a job starts through them runs outside its sandbox and carries no mark, so NERV does not find it after the job and goes on (review of #2607). Each is shown to be refused, or closed, or a job that could use it is refused."
+    "Settled for each of launchctl, open and Apple events: what a job starts through them runs outside its sandbox, below another parent and without the job's mark. NERV then neither ends it nor finds it, says nothing of it, and goes on to take the job's commit (reviews of #2607). Each is shown to be refused, or closed, or a job that could use it is refused."
   ],
   "dependsOn": [
     "B-493-T06"

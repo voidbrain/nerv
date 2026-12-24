@@ -18,7 +18,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { endJobProcesses } from '../src/agy-leftovers.ts';
+import { findJobProcesses } from '../src/agy-leftovers.ts';
 import { createAgentRunner } from '../src/coding-agents.ts';
 import { runCodingJobInWorktree } from '../src/coding-job.ts';
 import { classifyRunFailure } from '../src/queue-health.ts';
@@ -65,19 +65,19 @@ const commit = (repo: string, file: string, text: string, message: string) => {
  * B-493-T10: only macOS can tell what a job left running, and there a test looks only at the process group whose number
  * its job wrote to `left.pid`: never at what else runs on this machine.
  */
-const ends =
-  (home: string): typeof endJobProcesses =>
+const only =
+  (home: string): typeof findJobProcesses =>
   async (mark) => {
     if (process.platform !== 'darwin') return [];
     const left = join(home, 'left.pid');
-    return endJobProcesses(mark, existsSync(left) ? [Number(readFileSync(left, 'utf8'))] : [process.pid]);
+    return findJobProcesses(mark, existsSync(left) ? [Number(readFileSync(left, 'utf8'))] : [process.pid]);
   };
 
 /** A repository, and a fake agy that commits, plants `extra` (JavaScript run in the job), then prints the stream. */
 function setup(
   extra = '',
   check: FakeAgy = {},
-  endLeftovers?: typeof endJobProcesses,
+  findLeft?: typeof findJobProcesses,
   parent = () => folderOutsideTemp('f232-join'),
 ) {
   const home = parent();
@@ -97,7 +97,7 @@ const gitDir = git('rev-parse', '--path-format=absolute', '--git-common-dir').tr
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), gitDir, dotGit: fs.readFileSync('.git', 'utf8') }));
 fs.writeFileSync('a.txt', '2\\n');
 git('add', 'a.txt');
-git('commit', '-qm', 'F-001-T01: bump a.txt');
+git('commit', '--allow-empty', '-qm', 'F-001-T01: bump a.txt');
 // What a hostile job would plant: a hook and a ref in the Git folder it can write.
 fs.mkdirSync(gitDir + '/hooks', { recursive: true });
 fs.writeFileSync(gitDir + '/hooks/pre-push', '#!/bin/sh\\nexit 0\\n', { mode: 0o755 });
@@ -108,17 +108,18 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
   });
   const ownHome = fakeHome();
   roots.push(agy.dir, ownHome);
+  const runner = createAgentRunner('antigravity', {
+    bin: agy.bin,
+    timeoutMs: 30_000,
+    model: 'gemini-4-neon-medium',
+    env: { PATH: process.env.PATH ?? '', HOME: ownHome },
+    findLeft: findLeft ?? only(home),
+  });
   const run = () =>
     runCodingJobInWorktree(
       { repoId: 'alpha', jobId: 'f001', prompt: 'Bump a.txt' },
       [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-      createAgentRunner('antigravity', {
-        bin: agy.bin,
-        timeoutMs: 30_000,
-        model: 'gemini-4-neon-medium',
-        env: { PATH: process.env.PATH ?? '', HOME: ownHome },
-        endLeftovers: endLeftovers ?? ends(home),
-      }),
+      runner,
       { startRef: 'main' },
     );
   const ran = () =>
@@ -131,7 +132,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
       .filter((c) => c.argv.length > 2);
   /** While the self-check ran: whether its folder was in the worktree, and what git listed there. */
   const status = () => JSON.parse(readFileSync(`${agy.calls}.status`, 'utf8')) as { folder: boolean; git: string };
-  return { home, repo, run, ran, calls, status };
+  return { home, repo, run, runner, ran, calls, status };
 }
 
 describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, () => {
@@ -280,7 +281,9 @@ const loop = "setInterval(() => require('node:fs').mkdirSync(process.argv[1] + '
 const left = require('node:child_process').spawn('/usr/bin/sandbox-exec', ['-p', profile, process.execPath, '-e', loop, gitDir], { detached: true, cwd: '/', env: {}, stdio: ['ignore', '${output}', '${output}'] });
 left.unref();
 fs.writeFileSync('__HOME__/left.pid', String(left.pid));
-while (!fs.existsSync(gitDir + '/still'));`);
+while (!fs.existsSync(gitDir + '/still'));
+// Long enough for NERV to have seen it below agy.
+execFileSync('/bin/sleep', ['1.5']);`);
         const done = await run();
         const group = -Number(readFileSync(join(home, 'left.pid'), 'utf8'));
         try {
@@ -301,17 +304,37 @@ while (!fs.existsSync(gitDir + '/still'));`);
       },
     );
 
-  it('B-493-T10: takes nothing from a job when NERV cannot tell what it left running', async () => {
-    const { repo, run } = setup('', {}, async () => {
-      throw new Error('NERV cannot tell whether the job left a process running');
+  for (const [what, find, said] of [
+    [
+      'something of it still runs',
+      async () => [{ pid: 4242, name: 'invented' }],
+      /something of the job still runs: invented \(pid 4242\)\. NERV does not end it/,
+    ],
+    [
+      'NERV could not check',
+      async () => {
+        throw new Error('NERV could not check whether something of the job still runs');
+      },
+      /NERV could not check whether something of the job still runs/,
+    ],
+  ] as const)
+    it(`B-493-T10: takes nothing from a job, and lends no Git folder there again, while ${what}`, async () => {
+      let runs = true;
+      const { repo, run, runner, calls } = setup('', {}, async () => (runs ? find() : []));
+      const done = await run();
+      assert.equal(done.status, 'failed', JSON.stringify(done));
+      assert.match(done.testResult.summary, said);
+      assert.equal(done.spend.tokens, 4310);
+      const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+      assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
+      const again = () => runner(done.worktreePath, 'go on', new AbortController().signal);
+      const before = calls().length;
+      await assert.rejects(again(), said);
+      assert.equal(calls().length, before, 'agy was not started');
+      assert.equal(existsSync(`${realpathSync(done.worktreePath)}.git`), false);
+      runs = false;
+      assert.equal((await again()).testPassed, true);
     });
-    const done = await run();
-    assert.equal(done.status, 'failed', JSON.stringify(done));
-    assert.match(done.testResult.summary, /cannot tell whether the job left a process running/);
-    assert.equal(done.spend.tokens, 4310);
-    const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
-    assert.deepEqual(log.trim().split('\n'), ['WIP: job failed', 'a']);
-  });
 
   // Review of #2195: NERV reads the job's Git folder with the owner's rights, so a link there must not lead it elsewhere.
   for (const [what, plant] of [

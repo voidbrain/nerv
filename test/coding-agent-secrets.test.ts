@@ -46,7 +46,7 @@ process.exitCode = ${out.exit ?? 0};
       bin: agy.bin,
       timeoutMs: 30_000,
       env: { PATH: process.env.PATH ?? '', HOME: home },
-      endLeftovers: async () => [],
+      findLeft: async () => [],
     });
   }
   const dir = mkdtempSync(join(tmpdir(), 'nerv-secret-agent-'));
