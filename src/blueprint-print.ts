@@ -261,7 +261,7 @@ async function preparePlate(
       return details.get(part)!;
     };
     // The plate: each part once, in the order asked, with its copies.
-    const plate: { part: PartFile; copies: number }[] = [];
+    const plate: { part: PartFile; copies: number; said: string }[] = [];
     for (const item of wantedParts(partWords, one)) {
       const said = item.words.join(' ');
       const picked = await pickParts(printed, item, detail);
@@ -286,7 +286,7 @@ async function preparePlate(
             : (item.count ?? 1) * (count ?? 1);
         const same = plate.find((p) => p.part.part === part.part);
         if (same) same.copies += copies;
-        else plate.push({ part, copies });
+        else plate.push({ part, copies, said });
       }
     }
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
@@ -352,6 +352,7 @@ async function preparePlate(
         ...(wanted ? { colour: wanted } : {}),
         externalSpool,
         label: { parts: what, drone: who },
+        named: plate.map((p) => ({ name: label(p.part), said: p.said })),
       },
       content: plate.length > 1 ? files.map((f) => f.content) : files[0]!.content,
     };
