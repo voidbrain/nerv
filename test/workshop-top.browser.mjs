@@ -55,12 +55,11 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
-      liveIndex: () => ({
-        state: 'ready',
-        screen: 'http://127.0.0.1/',
-        snapshot: new Date().toISOString(),
-        unknown: [],
-      }),
+      // B-610: the header's answer comes a second after the steps', as it can on a busy machine.
+      liveIndex: async () => {
+        await new Promise((done) => setTimeout(done, 1000));
+        return { state: 'ready', screen: 'http://127.0.0.1/', snapshot: new Date().toISOString(), unknown: [] };
+      },
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
     });
