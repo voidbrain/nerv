@@ -49,9 +49,18 @@ import {
   printerControlWords,
   printerName,
 } from './printer-control.ts';
-import { askedStart, judgeRefused, readyPlate, startChoice, startQuestion, startReply } from './print-question.ts';
+import {
+  askedStart,
+  judgeRefused,
+  readyPlate,
+  startChoice,
+  startQuestion,
+  startReply,
+  startSent,
+  startedReply,
+} from './print-question.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
-import { withContext } from './comms-view.ts';
+import { withContext, withoutPage } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -175,6 +184,8 @@ export class RuntimePlanning {
           .then((c) => (typeof c === 'string' && Number.isFinite(Date.parse(c)) ? c : new Date().toISOString()))
           .catch(() => new Date().toISOString());
     const fromPage = withContext(message, followup?.about ?? '');
+    // B-497-T08: the owner's own words for the judges: earlier ones only while he answers a question about them.
+    const ownWords = [message, ...(followup?.answering ? context.map((t) => withoutPage(t.request)).reverse() : [])];
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -214,6 +225,8 @@ export class RuntimePlanning {
         durationMs !== undefined ? stepModel : undefined,
         durationMs !== undefined ? roundTokens : undefined,
       );
+    // B-497-T09: a print of this request was sent to the printer, or may have been: it can be running now.
+    const maybeStarted = () => steps.some((s) => startSent(s, (x) => x.reason === GATE_UNKNOWN));
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
@@ -236,7 +249,8 @@ export class RuntimePlanning {
       // A blank error gets the fixed reason, so the reply never ends in ": ".
       const said = status === 'failed' && !reply && !proactive;
       const why = error?.trim();
-      if (said)
+      if (said && maybeStarted()) reply = startedReply(lang());
+      else if (said)
         reply = (
           lang() === 'it'
             ? `Non ho potuto completare la richiesta: ${why || 'motivo sconosciuto.'}`
@@ -324,12 +338,12 @@ export class RuntimePlanning {
     const askStart = async (why: 'refused' | 'no-answer' | 'offline'): Promise<ChatReply | undefined> => {
       const plate = plateReady();
       if (!plate) return undefined;
-      const text = startQuestion(lang(), plate, why);
+      const text = startQuestion(lang(), plate, why, maybeStarted());
       const question = (await this.host.nervous
         .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
         .catch(() => undefined)) as { text: string; expires: string } | undefined;
       // Another question already waits in this conversation: the owner still learns that the plate is ready.
-      if (!question) return finish('done', startReply(lang(), plate, 'closed'));
+      if (!question) return finish('done', startReply(lang(), plate, 'closed', maybeStarted()));
       return { sortieId, reply: question.text, question, steps, waiting };
     };
     const asked = followup?.answering ? plateReady() : undefined;
@@ -344,7 +358,7 @@ export class RuntimePlanning {
       }
       // The same gate as ever: the judges see the question and the yes, and the owner's card decides.
       const r: ActReply | { outcome: 'invalid'; reason: string } = await this.host
-        .gate(sortieId, { request: message, tool, args, earlier: context.slice(-3) })
+        .gate(sortieId, { request: message, tool, args, ownWords, earlier: context.slice(-3) })
         .catch((e: unknown) => ({ outcome: 'invalid' as const, reason: gateFailure(e, false) }));
       const { outcome, reason } = r;
       const said = outcome === 'approval' ? `Waiting for the owner's approval; NOT done yet. ${reason}`.trim() : reason;
@@ -797,6 +811,7 @@ export class RuntimePlanning {
                   request: fromPage,
                   tool: t,
                   args: a,
+                  ownWords,
                   ...(context.length ? { earlier: context.slice(-3) } : {}),
                 })
                 .catch(() => ({ outcome: 'reject' as const, reason: 'Gate error' }));
@@ -1070,6 +1085,7 @@ export class RuntimePlanning {
           request: fromPage,
           tool,
           args,
+          ownWords,
           ...(context.length ? { earlier: context.slice(-3) } : {}),
         })
         .catch((e: unknown) => ({

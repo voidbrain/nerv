@@ -475,10 +475,7 @@ export class RuntimeApprovals {
       const bases = askIntent && action.tool === 'kaji.run' ? await this.host.baseNames() : [];
       // The other bases' Casper (F-036 phase 2) is asked at the same time: veto-only seats, shadow until the owner trusts them.
       // F-052: the gate waits for Casper and the veto seats only; a shadow vote not in by then is recorded when it comes.
-      const shown = judgedStart(action.tool, promptArgs(action.tool, action.args), plate ?? [], [
-        action.request,
-        ...(action.earlier ?? []).slice(-3).map((t) => t.request),
-      ]);
+      const shown = judgedStart(action.tool, promptArgs(action.tool, action.args), plate ?? [], action.ownWords ?? []);
       const casperT0 = performance.now();
       const asking = askIntent
         ? (this.host

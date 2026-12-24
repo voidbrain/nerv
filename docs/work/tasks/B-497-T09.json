@@ -9,7 +9,8 @@
     "Owner's sortie a879dadf, 2026-12-24 09:57:58Z: Casper refused the start of a rightly sliced plate, then the local model ran into its 115 s limit while writing the reply, and the sortie failed with no card.",
     "Failing tests first, with stand-ins for the model, the gate and the ledger (test/print-question.test.ts).",
     "After a judge's refusal of a print, or a model error or the step limit after a finished slice, NERV asks a fixed question that names the parts and the drone; no model writes it.",
-    "A yes proposes the same start again with no model: the judges and the owner's card stay. A second refusal, a no, an absent base and a waiting question each get a fixed answer. A start that got a card, ran, may have run or was declined is never asked about again."
+    "A yes proposes the same start again with no model: the judges and the owner's card stay. A second refusal, a no, an absent base and a waiting question each get a fixed answer. A start that got a card, ran, may have run or was declined is never asked about again.",
+    "Once a start was sent, or may have been, a model failure says that the print may already be running and to look at the printer first, never that the request could not be completed; with two plates the question about the second says it too."
   ],
   "dependsOn": [
     "B-497-T08"
@@ -38,7 +39,11 @@
     "agentHours": 0
   },
   "category": "code",
-  "prs": [{ "pr": 2641 }],
+  "prs": [
+    {
+      "pr": 2641
+    }
+  ],
   "areas": [
     "fpv"
   ]
