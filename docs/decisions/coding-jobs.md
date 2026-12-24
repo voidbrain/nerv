@@ -282,6 +282,14 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
 - **Self-check before every job**, because agy updates itself. agy has no way to run one command in its sandbox (`!` in
   print mode goes to the model), so the last part is a minimal headless run. In the job's worktree, with the job's own
   `--settings` text and `--add-dir`:
+  - agy is found once: the first file on the path that can run, by its real path (`src/agy-program.ts`, shared with the
+    usage reading). That file is checked, started and compared. A script in its place is refused, because NERV would
+    compare only the script (B-493-T15).
+  - A worktree with `.agents`, `.agent`, `_agents` or `_agent` at its top, on the disk or in its last commit and in any
+    letter case, is refused without starting agy there. A push that changes such a folder anywhere always asks the owner,
+    also under a standing approval (B-493-T16).
+  - `agy usage --json` must show that agy is signed in. It runs under a macOS profile in which agy can open no browser. A
+    signed-out agy ends the job with a setup error, before any call that could ask for a sign-in (B-493-T15).
   1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
      Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
   2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
@@ -294,7 +302,9 @@ route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itse
      agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
      write, and any other tool call refuses the job.
   3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
-     also reads the rules again, in `/` and without `--add-dir`, because the job has written in its folders: otherwise NERV fails the job and takes no commit from it. The check and the job run with
+     also asks again whether agy is signed in, and reads the rules, hooks, plugins and MCP servers again, in `/` and
+     without `--add-dir`, because the job has written in its folders; there it looks for the four folders by name
+     (B-493-T17). An agy that does not answer then is named, with the time. Otherwise NERV fails the job and takes no commit from it. The check and the job run with
      `AGY_CLI_DISABLE_AUTO_UPDATE=true`: with it agy 1.6.3 logged that updates are off, without it that it started its
      updater (2026-12-23). Another agy session of the owner's can still replace the program.
 

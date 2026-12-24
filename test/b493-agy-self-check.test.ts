@@ -595,7 +595,8 @@ say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
     const t = setup({ hangsAfterJob: true });
     writeFileSync(`${t.agy.calls}.job`, '');
     const input = {
-      bin: t.agy.bin,
+      // As the job finds it (agyFile): by its real path.
+      bin: realpathSync(t.agy.bin),
       env: { PATH: process.env.PATH ?? '', HOME: t.home },
       home: t.home,
       worktree: t.work,

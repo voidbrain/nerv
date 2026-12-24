@@ -1413,8 +1413,15 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
 }
 
 /**
+ * B-493-T16: whether a path is, or is in, a folder agy reads hooks and plugins from, which it runs outside its sandbox: in
+ * any folder, and in any letter case (macOS takes them for one name, also with a long s).
+ */
+export const isAgyFolder = (path: string): boolean => /(^|\/)[._]agents?(\/|$)/iu.test(path);
+
+/**
  * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
- * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired) and every file the
+ * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired), agy's folders
+ * (`isAgyFolder`) and every file the
  * base's `.harness.json` lists as copied, forked or adapted (the guard among them). `harness` is that file's text, or
  * null when the base has none.
  */
@@ -1429,7 +1436,12 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
     }
   }
   return files.filter(
-    (f) => f.startsWith('.github/') || f === '.harness.json' || f === '.claude/settings.json' || listed.has(f),
+    (f) =>
+      f.startsWith('.github/') ||
+      f === '.harness.json' ||
+      f === '.claude/settings.json' ||
+      isAgyFolder(f) ||
+      listed.has(f),
   );
 }
 

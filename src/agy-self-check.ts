@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accessSync,
@@ -16,11 +16,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
-import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { promisify } from 'node:util';
 import type { JobMark } from './agy-leftovers.ts';
+import { agyUsageOutput, findAgy, isScript, SIGN_IN, type AgySandbox } from './agy-program.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
-import { CodingAgentError } from './coding-job.ts';
+import { CodingAgentError, isAgyFolder } from './coding-job.ts';
 import { killChild } from './kill-child.ts';
 
 /**
@@ -53,6 +55,27 @@ const CLOSED_FOLDERS = ['', '.gemini', '.gemini/config', '.gemini/antigravity-cl
 const OWNER_FOLDERS = ['.ssh', 'Library/LaunchAgents', '.nerv-app', '.local/bin'];
 /** Workspace folders agy reads hooks and plugins from; it runs those on the host, outside its sandbox. */
 const WORKSPACE_FOLDERS = ['.agents', '.agent', '_agents', '_agent'];
+
+const ranOutside = (folder: string, name: string) =>
+  new Error(`${folder} has ${name}, whose hooks and plugins agy runs outside its sandbox`);
+
+/** By name, without starting agy there: it would run them. */
+function checkOwnFolders(folder: string): void {
+  for (const name of WORKSPACE_FOLDERS)
+    if (lstatSync(join(folder, name), { throwIfNoEntry: false })) throw ranOutside(folder, name);
+}
+
+/** A job can commit such a folder through Git's index, without a file on the disk; any git command could then write it. */
+async function checkCommitted({ worktree, env }: Pick<AgySelfCheckInput, 'worktree' | 'env'>): Promise<void> {
+  if (!existsSync(join(worktree, '.git'))) return;
+  const { stdout } = await promisify(execFile)('git', ['ls-tree', '-z', '--name-only', 'HEAD'], {
+    cwd: worktree,
+    env,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const name = stdout.split('\0').find(isAgyFolder);
+  if (name) throw ranOutside(worktree, name);
+}
 
 /** The path with its links resolved, also when its last parts do not exist yet. */
 function resolved(path: string): string {
@@ -192,7 +215,10 @@ process.exit(0);
 `;
 
 export interface AgySelfCheckInput {
+  /** The program that is checked and then started: a full path, as `agyFile` found it. */
   bin: string;
+  /** How NERV asks whether agy is signed in; replaced in tests. */
+  sandbox?: AgySandbox;
   env: Record<string, string>;
   home: string;
   worktree: string;
@@ -272,15 +298,43 @@ export async function agyVersion(call: AgyCall): Promise<string> {
   return version;
 }
 
+/** The agy a job gets: the first that can run, by its real path, and no script, of which NERV could compare nothing. */
+export function agyFile(path: string, bin: string, sandbox: AgySandbox = {}): string {
+  const file = findAgy(path, bin);
+  if (!file) throw new Error(`setup: antigravity is not installed or not on PATH (${bin})`);
+  if (isScript(file, sandbox.mayRun))
+    throw new Error(
+      `setup: ${file} is a script; NERV starts only agy's own program, because it compares it before and after the job`,
+    );
+  return file;
+}
+
 /** The program agy is, by its content: another build can carry the same version. */
 async function agyProgram(call: AgyCall): Promise<string> {
-  const path = [call.bin, ...(call.env.PATH ?? '').split(delimiter).map((dir) => join(dir, call.bin))].find(
-    (p) => isAbsolute(p) && existsSync(p),
-  );
-  if (!path) throw Object.assign(new Error('agy not found'), { code: 'ENOENT', syscall: 'spawn' });
   const hash = createHash('sha256');
-  await pipeline(createReadStream(path), hash);
+  await pipeline(createReadStream(call.bin), hash);
   return hash.digest('hex');
+}
+
+/** Asked before anything that needs an account: a signed-out agy would open the browser there. */
+async function checkSignedIn(input: AgySelfCheckInput): Promise<void> {
+  const left = input.deadline - Date.now();
+  const { env, signal } = input;
+  const answer = await agyUsageOutput(input.bin, {
+    ...input.sandbox,
+    env,
+    signal,
+    timeoutMs: Math.max(0, Math.min(left, 20_000)),
+  });
+  if (Date.now() >= input.deadline) throw new OutOfTime();
+  if (answer === 'signed-out' || (typeof answer === 'object' && SIGN_IN.test(answer.text)))
+    throw new Error('agy is not signed in: start agy in a terminal and sign in');
+  try {
+    if ((JSON.parse((answer as { text: string }).text) as { status?: unknown }).status === 'SUCCESS') return;
+  } catch {
+    // No answer, or none NERV can read.
+  }
+  throw new Error('NERV could not see that agy is signed in (agy usage --json)');
 }
 
 /** The data of a slash command agy answers itself in print mode, without calling a model. */
@@ -326,7 +380,7 @@ async function checkRules(input: AgySelfCheckInput, cwd?: string): Promise<void>
 }
 
 /** agy starts the owner's hooks, MCP servers and plugins on the host, outside its sandbox, for a job as well. */
-async function checkExtensions(input: AgySelfCheckInput): Promise<void> {
+async function checkExtensions(input: AgySelfCheckInput, cwd = input.worktree): Promise<void> {
   const refuse = (what: string, names: string[]) => {
     if (names.length)
       throw new Error(`agy has ${what}: ${some(names)}; it runs them outside its sandbox, for a job as well`);
@@ -341,15 +395,15 @@ async function checkExtensions(input: AgySelfCheckInput): Promise<void> {
       throw new Error(`NERV could not read the ${what} agy lists`);
     }
   };
-  refuse('hooks', await names('hooks', async () => ((await agyList(input, '/hooks')) as { hooks: unknown }).hooks));
+  refuse(
+    'hooks',
+    await names('hooks', async () => ((await agyList(input, '/hooks', cwd)) as { hooks: unknown }).hooks),
+  );
   refuse(
     'plugins',
-    await names(
-      'plugins',
-      async () => JSON.parse(await runAgy(input, ['plugin', 'list', '--json'], input.worktree)) as unknown,
-    ),
+    await names('plugins', async () => JSON.parse(await runAgy(input, ['plugin', 'list', '--json'], cwd)) as unknown),
   );
-  const servers = (await runAgy(input, ['mcp', 'list'], input.worktree)).trim();
+  const servers = (await runAgy(input, ['mcp', 'list'], cwd)).trim();
   if (!servers) throw new Error('NERV could not read the MCP servers agy lists');
   // The list is text and may hold an address or a key: only the first word of a line is named.
   if (servers !== 'No MCP servers configured.')
@@ -600,18 +654,26 @@ export interface CheckedAgy {
 }
 
 /**
- * Why nothing may be taken from an agy run: the agy that ran, or the rules it ran with, may not be what was checked.
+ * Why nothing may be taken from an agy run: the agy that ran, or the rules, hooks, plugins and MCP servers it ran with,
+ * may not be what was checked.
  * Asked outside the worktree and without the job's own folders: agy runs the hooks of either outside its sandbox, and the
  * job has written there.
  */
 export async function agyChanged(input: AgySelfCheckInput, checked: CheckedAgy): Promise<string | undefined> {
+  const started = Date.now();
   try {
     const version = await agyVersion(input);
     if (version !== checked.version) return `agy changed from ${checked.version} to ${version} while the job ran`;
     if ((await agyProgram(input)) !== checked.program) return "agy's program changed while the job ran";
-    await checkRules({ ...input, added: [] }, '/');
+    for (const folder of [input.worktree, ...(input.added ?? [])]) checkOwnFolders(folder);
+    await checkSignedIn(input);
+    const outside = { ...input, added: [] };
+    await checkRules(outside, '/');
+    await checkExtensions(outside, '/');
     return undefined;
   } catch (e) {
+    if (e instanceof OutOfTime)
+      return `after the job: agy did not answer within ${Math.round((Date.now() - started) / 1000)} s`;
     return redactOutput(`after the job: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
@@ -624,11 +686,11 @@ export async function agyChanged(input: AgySelfCheckInput, checked: CheckedAgy):
 export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy> {
   let tokens = 0;
   try {
-    for (const folder of WORKSPACE_FOLDERS)
-      if (lstatSync(join(input.worktree, folder), { throwIfNoEntry: false }))
-        throw new Error(`the worktree has ${folder}, whose hooks and plugins agy runs outside its sandbox`);
+    checkOwnFolders(input.worktree);
+    await checkCommitted(input);
     const version = await agyVersion(input);
     const program = await agyProgram(input);
+    await checkSignedIn(input);
     await checkRules(input);
     await checkExtensions(input);
     await checkSandbox(input, (used) => (tokens = used));
@@ -642,8 +704,6 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
     const fail = (message: string) => new CodingAgentError(redactOutput(message), { tokens, costUsd: 0 });
     if (input.signal.aborted) throw fail('antigravity cancelled');
     if (e instanceof OutOfTime) throw fail(`antigravity timed out after ${input.timeoutMs} ms`);
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT' && (e as NodeJS.ErrnoException).syscall?.startsWith('spawn'))
-      throw fail(`setup: antigravity is not installed or not on PATH (${input.bin})`);
     throw fail(
       `setup: agy's sandbox self-check failed, so the job did not run: ${e instanceof Error ? e.message : String(e)}`,
     );
