@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-174-T70",
+  "parent": "F-174",
+  "title": "The README and the threat map name the terminals, the Files window and the saved SSH hosts",
+  "goal": "Who reads the README finds what the Coding page does, and the threat map ties each of its three doors to the tests that hold it",
+  "status": "planned",
+  "acceptance": [
+    "Full audit 2026-12-24, finding 2: the README's Coding row says only \"The coding jobs, each with its own job view\", while the terminals (F-174-T02), the Files window (F-174-T13) and the saved SSH hosts (F-174-T24) are on main; docs/security/agentic-threats.md names none of them",
+    "README: the Coding row and \"What works today\" name them in plain words, with who may open them (the dashboard's sign-in or a paired phone, never a program's token)",
+    "Threat map: the rows on privilege, code execution and information disclosure name src/terminal-routes.ts, src/terminal-guard.ts and src/files.ts with their existing tests, or a named gap; check:threats passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "README.md",
+    "docs/security/agentic-threats.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
