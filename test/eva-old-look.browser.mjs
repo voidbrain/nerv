@@ -458,7 +458,7 @@ test(
         const simple = await evaluate(WORDS);
         assert.deepEqual(
           [simple.seats, simple.toolFirst, simple.quietRow, simple.plan, simple.find, simple.updates],
-          [['RULES', 'PROTECT'], [false, false], 'two rows', ['RULES', 'PROTECT'], false, 2],
+          [['RULES', 'PROTECT'], [false, false], 'Quiet hours', ['RULES', 'PROTECT'], false, 1],
           'Simple keeps its words',
         );
         assert.deepEqual(
