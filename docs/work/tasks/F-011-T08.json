@@ -36,7 +36,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2675,
+      "note": "panel link"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
