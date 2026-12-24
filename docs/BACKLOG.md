@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1305.75 h agent + 30.75 h owner across 899 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1305.25 h agent + 30.75 h owner across 899 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -7446,7 +7446,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-305-T03 — Triage the four CodeQL alerts opened in src/ since 2026-12-13 (146, 148, 150, 151) (Planned).
 
@@ -7461,8 +7461,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-305-t03"></a>B-305-T03 — Triage the four CodeQL alerts opened in src/ since 2026-12-13 (146, 148, 150, 151) | — | 0 h | 1.5 h | Planned | security | [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded; [PR #2097](https://github.com/voidbrain/nerv/pull/2097) implementation |
-| 🟢 Small | <a id="b-305-t04"></a>B-305-T04 — Triage the five CodeQL alerts opened in tests on 2026-12-23 (165 to 169) | — | 0 h | 0.5 h | Planned | security | [PR #2649](https://github.com/voidbrain/nerv/pull/2649) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2 h | 2 of 4 completed | | |
+| 🟢 Small | <a id="b-305-t04"></a>B-305-T04 — Close the seven CodeQL alerts that are no danger in code: tests 165 to 169, chronicle 150 and 151 | — | 0 h | 0 h | Implemented; verification pending | security | [PR #2649](https://github.com/voidbrain/nerv/pull/2649) recorded; [PR #2657](https://github.com/voidbrain/nerv/pull/2657) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 1.5 h | 2 of 4 completed | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -7480,7 +7480,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-305-T02: [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload · B-305-T03: [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded; [PR #2097](https://github.com/voidbrain/nerv/pull/2097) implementation · B-305-T04: [PR #2649](https://github.com/voidbrain/nerv/pull/2649) recorded. — |
+| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded; [PR #2391](https://github.com/voidbrain/nerv/pull/2391) sweep 2026-12-22 · B-305-T02: [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload · B-305-T03: [PR #1899](https://github.com/voidbrain/nerv/pull/1899) recorded; [PR #2097](https://github.com/voidbrain/nerv/pull/2097) implementation · B-305-T04: [PR #2649](https://github.com/voidbrain/nerv/pull/2649) recorded; [PR #2657](https://github.com/voidbrain/nerv/pull/2657). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-10 |
