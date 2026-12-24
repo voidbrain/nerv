@@ -837,6 +837,7 @@
         "test/language-control.browser.mjs",
         "test/control-theme.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
+        "test/queue-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

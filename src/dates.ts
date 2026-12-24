@@ -132,6 +132,13 @@ export function formatDate(
   return { short, full, time, relative };
 }
 
+/** F-268-T08: a time after "at": today's as its clock ("13:00"), another day's with the day ("00:30 on 9 Jan"). */
+export function clockWhen(at: string, language: DateLanguage, options: { now: Date; timeZone?: string }): string {
+  const { short, time } = formatDate(at, language, options);
+  if (short === formatDate(options.now.toISOString(), language, options).short) return time;
+  return `${time} ${language === 'it' ? 'del' : 'on'} ${short}`;
+}
+
 /**
  * F-181-T38 (the approved mock's Run panel): a time as "today 22:30" or "tomorrow 01:00", a later day as its date
  * ("10 Dec 07:00").

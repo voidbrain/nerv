@@ -4,14 +4,14 @@
   "parent": "F-268",
   "title": "The River says which queues wait at 90% and when they go on, with Go on anyway",
   "goal": "The owner sees why the queues wait and can override it with one press",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The same line and part as the held step of B-516-T10, no second one: \"Q-01, Q-02: 90% of the Claude window is used. They go on at 14:00.\" with the button, and the way to take it back; English and Italian, 1440 and 390 px; browser test",
+    "One line in the River's alerts per subscription, no second one: \"90% of Claude’s 5-hour limit is used (read at 11:40). Q-01 and Q-02 go on at 14:00.\" with one Go on anyway per queue, and the way to take it back; English and Italian, 1440 and 390 px; browser test",
+    "The line says in one plain sentence, in English and Italian, that going on can run past 100% and cost money if paid extra use is on in the subscription account, which NERV cannot see for sure",
     "The owner sees the picture before this lands"
   ],
   "dependsOn": [
-    "F-268-T07",
-    "B-516-T10"
+    "F-268-T07"
   ],
   "resources": [
     "AGENTS.md"
@@ -34,8 +34,27 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2546,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-24",
+      "text": "Failing tests first (test/window-hold.test.ts, test/queue-supervisor.test.ts, test/queue-window.browser.mjs). Requirement changed: a press is for one queue (coordinator, 2026-12-24), so the line has a button per queue. It no longer waits for B-516-T10, which is not built: the line stands with the River's other queue lines (rv-needs-save), and B-516-T10 can use the same place. Not done yet: the owner has not seen the picture."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Security review of #2546 at 855b5916a: CHANGES. Fixed with failing tests first: a press counted for a window that began after an early renewal; a queue removed or given another agent kept its press for the next one with its number; a reading with no five-hour window counted as free and nothing was said; the reason for a refused press was in English on the Italian page. Found on the way: a press for a queue that is not on was kept for a queue added later."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "The queue's waits (the provider's reset, the day's credit, a session that resumes) and the card that offers another agent showed raw UTC; they name the owner's time, and the day when it is not today, as the 5-hour line now does. Failing tests first (test/queue-supervisor.test.ts, test/dates.test.ts). Requirement changed in older tests that expected the raw time."
+    }
   ]
 }

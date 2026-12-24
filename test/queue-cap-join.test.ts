@@ -11,6 +11,7 @@ import { after, it } from 'node:test';
 import { batchBrief } from '../src/batch-brief.ts';
 import { ApiCreditSpend } from '../src/claude-sdk-runner.ts';
 import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
+import { localDay } from '../src/chronicle.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -80,6 +81,65 @@ it(
         q.grants.jobs(1, b.batch).map((j) => [j.step, j.reason]),
         STEPS.map((step) => [step, 'not_started: Not started: Q-01 reached its cap of $2.00 ($1.80 used).']),
       );
+      assert.equal(existsSync(join(home, 'repos', 'alpha.worktrees')), false, 'no worktree was made');
+    } finally {
+      store.close();
+    }
+  },
+);
+
+it(
+  'F-268-T05: a job the day’s credit refuses says so through the Store, so its step can wait for the credit',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-f268t05-'));
+    roots.push(home);
+    const repo = join(home, 'repos', 'alpha');
+    mkdirSync(repo, { recursive: true });
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'a.txt'), '1\n');
+    execFileSync('git', ['-C', repo, 'add', '.']);
+    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        port: 4317,
+        language: 'en',
+        timeZone: 'Europe/Rome',
+        codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+        apiCredit: { jobUsd: 1, dayUsd: 5 },
+      }),
+    );
+    const store = new Store(join(home, 'nerv.db'), undefined, { home });
+    try {
+      const spend = new ApiCreditSpend(store.db);
+      const today = localDay(new Date().toISOString(), 'Europe/Rome');
+      spend.settle(spend.reserve(today, 5), 5);
+      store.forecastSettings().save({
+        queues: 1,
+        runs: [{ runner: 'claude-sdk', model: 'default', start: 'now' }],
+      });
+      const q = store.queues();
+      const b = q.freeze(1, STEPS);
+      const card: StartBatchCard = {
+        queue: 1,
+        batch: b.batch,
+        frozen: b.frozen,
+        template: QUEUE_PROMPT,
+        brief: batchBrief(b),
+        steps: STEPS.map((step) => ({ step, repo: 'alpha', runner: 'claude-sdk', model: 'default' })),
+      };
+      const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
+      const sortieId = store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted');
+      const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
+      q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
+      assert.equal(store.decide(res.approvalId!, 'approve', 'owner').error, undefined);
+      const out = store.queueStartStep({ queue: 1, batch: b.batch, step: STEPS[0]!, approval: res.approvalId! });
+      assert.equal(out.state, 'running');
+      await store.codingJobs!.settled((out as { jobId: string }).jobId);
+      const job = q.grants.jobs(1, b.batch)[0]!;
+      assert.equal(job.cause, 'day-credit');
+      assert.match(job.reason ?? '', /daily API-credit cap of \$5\.00 is reached/);
       assert.equal(existsSync(join(home, 'repos', 'alpha.worktrees')), false, 'no worktree was made');
     } finally {
       store.close();

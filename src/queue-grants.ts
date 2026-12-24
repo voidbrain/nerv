@@ -3,6 +3,7 @@
  * started under it, in NERV's SQLite beside the batches (operational state). One grant per queue and batch: its key is
  * the no-duplicate-card rule. Plain TypeScript; the tables are created when missing, so no migration.
  */
+import { isPressedWindow, type GoesOn, type Subscription, type WindowHold } from './window-hold.ts';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -88,6 +89,11 @@ const SCHEMA =
   'CREATE TABLE IF NOT EXISTS queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, ' +
   "model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
   'reason TEXT, created TEXT NOT NULL, decided TEXT);' +
+  // F-268-T07: when NERV said that a subscription's use cannot be read.
+  'CREATE TABLE IF NOT EXISTS queue_windows(provider TEXT PRIMARY KEY, unread TEXT);' +
+  // F-268-T08: until when a queue goes on past 90% of a subscription's window (the owner's press).
+  'CREATE TABLE IF NOT EXISTS queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, ' +
+  'PRIMARY KEY(queue, provider));' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
 
@@ -178,6 +184,43 @@ export class QueueGrants {
     );
     if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
     if (!standingColumns.includes('base')) db.exec('ALTER TABLE queue_standing ADD COLUMN base TEXT');
+  }
+
+  /** F-268-T08: the owner's Go on anyway for a queue, until the subscription's window renews; null takes it back. */
+  setGoOn(queue: number, provider: Subscription, until: string | null, approval: string): void {
+    this.db
+      .prepare(
+        'INSERT INTO queue_go_on(queue, provider, until, approval) VALUES(?, ?, ?, ?) ON CONFLICT(queue, provider) DO UPDATE SET until = excluded.until, approval = excluded.approval',
+      )
+      .run(queue, provider, until, approval);
+  }
+  /** The presses of a queue that have not ended at `now`; each counts only for its own window (`goesOn`). */
+  presses(queue: number, now: Date): GoesOn[] {
+    const rows = this.db
+      .prepare('SELECT provider, until FROM queue_go_on WHERE queue = ? AND until > ? ORDER BY provider')
+      .all(queue, now.toISOString()) as unknown as GoesOn[];
+    return rows.map(({ provider, until }) => ({ provider, until }));
+  }
+  /** Whether the owner's press moves the queue past the 90% that holds now (`hold`). */
+  goesOn(queue: number, provider: Subscription, hold: WindowHold, now: Date): boolean {
+    return this.presses(queue, now).some((p) => p.provider === provider && isPressedWindow(p.until, hold));
+  }
+  /** A queue that is removed, or whose agent changes, loses its presses: one added again starts with none. */
+  clearGoOn(queue: number): void {
+    this.db.prepare('DELETE FROM queue_go_on WHERE queue = ?').run(queue);
+  }
+  /** F-268-T07: marks that the subscription's use cannot be read; true the first time since it last could. */
+  markUnread(provider: string, now: Date): boolean {
+    return (
+      this.db
+        .prepare(
+          'INSERT INTO queue_windows(provider, unread) VALUES(?, ?) ON CONFLICT(provider) DO UPDATE SET unread = excluded.unread WHERE unread IS NULL',
+        )
+        .run(provider, now.toISOString()).changes > 0
+    );
+  }
+  markRead(provider: string): void {
+    this.db.prepare('UPDATE queue_windows SET unread = NULL WHERE provider = ? AND unread IS NOT NULL').run(provider);
   }
 
   /** F-185-T34: the queue's live grant, else its newest one; null when it never had one. */
@@ -518,8 +561,13 @@ export class QueueGrants {
   /** A running job ends (the nervous process's job-end callback, or a start that threw). */
   endJob(jobId: string, state: 'ended' | 'failed', reason: string | null, now = new Date(), end: JobEnd = {}): void {
     // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it
-    // (B-582: or leaves it out).
-    if (end.cause === 'test-first' || end.cause === 'fix-missing' || end.cause === 'use-limit')
+    // (B-582: or leaves it out; F-268-T05: or waits for the day's credit).
+    if (
+      end.cause === 'test-first' ||
+      end.cause === 'fix-missing' ||
+      end.cause === 'use-limit' ||
+      end.cause === 'day-credit'
+    )
       this.db
         .prepare(
           "UPDATE queue_steps SET state = 'open', pr = NULL, note = NULL, updated = ? WHERE state = 'done' AND (queue, batch, step) IN " +

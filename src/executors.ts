@@ -130,6 +130,7 @@ export interface ReminderBackend {
   queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-268-T03: the queue.set executor: the owner's Save of a queue. */
   queueSet?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
+  queueGoOn?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
@@ -313,6 +314,8 @@ export const builtinTools: Tool[] = [
   // F-268-T03: the owner's Save of a queue is its approval: each next batch starts and each of its jobs' PRs opens with no
   // card, each still its own ledger action approved by the grant. Only Store.saveQueueSetting proposes and approves it.
   { name: 'queue.set', effect: 'write-local', owner: true },
+  // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
+  { name: 'queue.go_on', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -444,6 +447,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'lane.approve': 'agency',
   'queue.start_batch': 'agency',
   'queue.set': 'agency',
+  'queue.go_on': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -1025,6 +1029,11 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
     about:
       "The owner's Save of a queue on the page or the phone: each next batch starts and each of its jobs' PRs opens with no card, on this runner and model, within the job and day limits; nothing else can propose it.",
     args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
+  },
+  'queue.go_on': {
+    about:
+      "The owner's Go on anyway on the page or the phone: one queue starts jobs past 90% of a subscription's window until it renews; null takes it back; nothing else can propose it.",
+    args: '{"queue": 1-8, "provider": "claude" or "codex", "until": ISO time or null}',
   },
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
@@ -1993,6 +2002,11 @@ function executeRaw(
       if (!backend.queueSet) throw new Error('Queues are not available on this base.');
       if (!context.ownerApproved) throw new Error('queue.set runs only from the owner’s Save.');
       return backend.queueSet(args, context.approvalId);
+    }
+    case 'queue.go_on': {
+      if (!backend.queueGoOn) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.go_on runs only from the owner’s press.');
+      return backend.queueGoOn(args, context.approvalId);
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);

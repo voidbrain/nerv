@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { coarseWhen, dayLabel, formatDate, nearWhen, startWhen } from '../src/dates.ts';
+import { clockWhen, coarseWhen, dayLabel, formatDate, nearWhen, startWhen } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -208,4 +208,13 @@ it('F-181-T38: nearWhen says today and tomorrow in words, a later day as its dat
   assert.equal(nearWhen(at(0, 22, 30), now, 'it', tz), 'oggi 22:30');
   assert.equal(nearWhen(at(1, 1), now, 'it', tz), 'domani 01:00');
   assert.equal(nearWhen(at(3, 7), now, 'it', tz), '10 dic 07:00');
+});
+
+// F-268-T08: "it goes on at …": today needs no day.
+it('clockWhen says the time today, and the day after it on another day', () => {
+  const options = { now, timeZone: tz };
+  assert.equal(clockWhen('2026-12-05T20:05:00Z', 'en', options), '21:05');
+  assert.equal(clockWhen('2026-12-05T23:05:00Z', 'en', options), '00:05 on 6 Dec');
+  assert.equal(clockWhen('2026-12-05T23:05:00Z', 'it', options), '00:05 del 6 dic');
+  assert.equal(clockWhen('2026-12-04T22:50:00Z', 'it', options), '23:50 del 4 dic');
 });

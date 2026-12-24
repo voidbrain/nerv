@@ -10,6 +10,7 @@ import {
   SDK_MODELS,
   SDK_TOOLS,
   type SdkQuery,
+  creditBackAt,
 } from '../src/claude-sdk-runner.ts';
 import { validateApiCredit } from '../src/config.ts';
 import { JOB_RULES, jobSystemRules } from '../src/job-commands.ts';
@@ -572,6 +573,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(sdk.calls.length, 0);
     assert.equal(out.testPassed, false);
     assert.equal(out.notStarted, true);
+    assert.equal(out.cut, 'day');
     // Requirement changed (B-387): the refusal names settled spend and held reservations separately.
     assert.match(
       out.testSummary,
@@ -620,6 +622,15 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$0\.05/);
     assert.equal(out.reachedLimit, undefined);
+    assert.equal(out.cut, 'day', 'F-268-T05: its step waits for the credit');
+  });
+
+  it('F-268-T05: a full job’s credit is back tomorrow, or as soon as the day has room for one', () => {
+    const { spend } = setup({ spent: 4.5 });
+    const now = new Date('2026-12-13T12:00:00.000Z');
+    const back = (dayUsd: number) => creditBackAt(spend, { jobUsd: 1, dayUsd }, now, 'Europe/Rome');
+    assert.equal(back(5), '2026-12-13T23:00:00.000Z', 'the next local midnight');
+    assert.equal(back(5.5), null, 'room for a whole job');
   });
 
   it('with no key set it starts nothing and names the command that sets it', async () => {

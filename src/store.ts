@@ -175,6 +175,8 @@ import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE, type FailureTracker } from './failure-tracker.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import { nearWhen } from './dates.ts';
+import { parseGoOn, parseGoOnAction, SUBSCRIPTION_NAME, windowUse, type GoOn, type GoOnAction } from './window-hold.ts';
 import { recordsWorkUsage, silentSources, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
@@ -2216,6 +2218,7 @@ export class Store {
         // An earlier Save's permission never outlives this one: off, past its end, or (B-447-T06) on an unsandboxed
         // agent, which asks with its own cards.
         const off = queue > queues || (t.until !== null && t.until <= now.toISOString());
+        if (off || was.runner !== t.runner) grants.clearGoOn(queue);
         if (off || t.runner === 'opencode-local') {
           grants.endStanding(queue, ended, now);
           if (off || !isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]))
@@ -2252,7 +2255,7 @@ export class Store {
           ...(t.capUsd !== null || cap !== null ? { capUsd: t.capUsd } : {}),
         };
         endOwnBatch(queue);
-        this.approveQueue(action, by);
+        this.approveOwner('queue.set', `${queueName(queue)} saved on the ${by}`, action, by);
         set.push(action);
       }
       if (set.length)
@@ -2260,14 +2263,61 @@ export class Store {
       return { settings, approved: set.map((s) => s.queue) };
     });
   }
-  /** F-268-T03: one queue of the owner's Save, through the gate and the Ledger; a refusal throws, so nothing is saved. */
-  private approveQueue(action: QueueSetAction, by: 'page' | 'phone'): void {
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `${queueName(action.queue)} saved on the ${by}`, 'trusted');
-    const p = this.ledger.propose(sortieId, { tool: 'queue.set', stage: 'production', args: { ...action } });
+  /** F-268-T07: the queue.go_on executor. */
+  queueGoOn(args: Record<string, unknown>, approvalId: string | undefined) {
+    const { queue, provider, until } = parseGoOnAction(args);
+    if (!approvalId) throw new Error('queue.go_on runs only from the owner’s press.');
+    this.queues().grants.setGoOn(queue, provider, until, approvalId);
+    return { queue, provider, until };
+  }
+  /**
+   * F-268-T07: the nervous RPC queue.goOn: the owner's Go on anyway for one queue until its subscription's window
+   * renews, or its end, from a page or phone session (`by`, set by the server), through the gate and the Ledger as a queue's Save.
+   */
+  saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
+    const { queue, provider, on } = parseGoOn(input);
+    const q = queueName(queue);
+    if (on && queue > this.queueCount()) throw new RpcFault(SETTING_CHANGED, `${q} is not on.`);
+    const now = this.queueNow();
+    const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
+    const name = SUBSCRIPTION_NAME[provider];
+    if (use && use.state !== 'held')
+      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its 5-hour limit now: nothing holds ${q}.`);
+    const action: GoOnAction = { queue, provider, until: use?.until ?? null };
+    const config = this.home ? readConfig(this.home) : undefined;
+    const language = config?.language ?? 'en';
+    const at = use && nearWhen(Date.parse(use.until), now.getTime(), language, { timeZone: config?.timeZone });
+    transaction(this.db, () => {
+      this.assertActiveCoordinator();
+      this.approveOwner(
+        'queue.go_on',
+        `${q}, ${name}’s 5-hour limit: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        action,
+        by,
+      );
+      this.addBrief(
+        language === 'it'
+          ? at
+            ? `${q} va avanti oltre il 90% del limite di 5 ore di ${name}, fino a ${at}, come hai chiesto.`
+            : `${q} si ferma di nuovo al 90% del limite di 5 ore di ${name}.`
+          : at
+            ? `${q} goes on past 90% of ${name}’s 5-hour limit until ${at}, as you asked.`
+            : `${q} stops again at 90% of ${name}’s 5-hour limit.`,
+        new Date(),
+        undefined,
+        { level: 'info' },
+      );
+    });
+    return action;
+  }
+  /** F-268-T03: one act of the owner's own, through the gate and the Ledger; a refusal throws, so nothing is saved. */
+  private approveOwner(tool: 'queue.set' | 'queue.go_on', request: string, args: object, by: 'page' | 'phone'): void {
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, request, 'trusted');
+    const p = this.ledger.propose(sortieId, { tool, stage: 'production', args: { ...args } });
     if (p.ballot.outcome !== 'approval' || !p.approvalId)
       throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
     const out = this.decide(p.approvalId, 'approve', `owner-setting:${by}`);
-    if (out.pending || out.error) throw new Error(out.error ?? 'queue.set did not answer at once.');
+    if (out.pending || out.error) throw new Error(out.error ?? `${tool} did not answer at once.`);
   }
   /**
    * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its
