@@ -280,6 +280,133 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
     assert.equal(paid.length, 0);
   });
 
+  it('refuses a key it does not know inside a part of the request, by its name', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const block = (one: unknown) => ({ messages: [{ role: 'user', content: [one] }] });
+    const tool = { name: 'a', input_schema: { type: 'object' } };
+    const text = { type: 'text', text: 'a' };
+    const cases: [string, Record<string, unknown>][] = [
+      ['text.invented', block({ ...text, invented: 1 })],
+      ['text.invented', { system: [{ ...text, invented: 1 }] }],
+      ['text.invented', block({ type: 'tool_result', tool_use_id: 'a', content: [{ ...text, invented: 1 }] })],
+      ['text.cache_control.invented', block({ ...text, cache_control: { type: 'ephemeral', invented: 1 } })],
+      ['thinking.invented', block({ type: 'thinking', thinking: 'a', signature: 'b', invented: 1 })],
+      ['image.transformations', block({ type: 'image', source: { type: 'url', url: 'a' }, transformations: {} })],
+      ['document.source.invented', block({ type: 'document', source: { type: 'url', url: 'a', invented: 1 } })],
+      [
+        'code_execution_20260120',
+        block({ type: 'tool_use', id: 'a', name: 'a', input: {}, caller: { type: 'code_execution_20260120' } }),
+      ],
+      [
+        'tool_addition.tool.invented',
+        block({ type: 'tool_addition', tool: { type: 'tool_reference', name: 'a', invented: 1 } }),
+      ],
+      ['tools.allowed_callers', { tools: [{ ...tool, allowed_callers: ['code_execution_20260120'] }] }],
+      ['tools.cache_control.invented', { tools: [{ ...tool, cache_control: { type: 'ephemeral', invented: 1 } }] }],
+      ['tool_choice.invented', { tool_choice: { type: 'auto', invented: 1 } }],
+      ['thinking.invented', { thinking: { type: 'adaptive', invented: 1 } }],
+      ['metadata.invented', { metadata: { invented: 1 } }],
+      ['cache_control.invented', { cache_control: { type: 'ephemeral', invented: 1 } }],
+      [
+        'clear_thinking_20251015.invented',
+        { context_management: { edits: [{ type: 'clear_thinking_20251015', invented: 1 }] } },
+      ],
+    ];
+    for (const [name, extra] of cases) {
+      const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
+      const said = await res.text();
+      assert.equal(res.status, 400, name);
+      assert.ok(said.includes(name) && /cannot be priced/.test(said), `${name}: ${said}`);
+    }
+    assert.equal(paid.length, 0);
+  });
+
+  it('refuses a part of another shape than the API takes', async () => {
+    const { proxy, paid } = await setup();
+    const grant = await proxy.grant(50);
+    const image = { type: ['image'], source: { type: 'url', url: 'a' } };
+    const cases: Record<string, unknown>[] = [
+      { messages: { role: 'user', content: 'a' } },
+      { messages: ['a'] },
+      { messages: [[]] },
+      { messages: [{ role: 'user', content: { type: 'container_upload' } }] },
+      { messages: [{ role: 'user', content: [image] }] },
+      { messages: [{ role: 'user', content: ['a'] }] },
+      {
+        messages: [
+          { role: 'user', content: [{ type: 'document', source: { type: 'content', content: { type: 'image' } } }] },
+        ],
+      },
+      { messages: [{ role: 'user', content: [{ type: 'tool_addition', tool: ['a'] }] }] },
+      { system: { type: 'container_upload' } },
+      { tools: { type: 'web_search_20260209' } },
+      { tools: [{ type: ['web_search_20260209'], name: 'a' }] },
+      { thinking: ['a'] },
+      { output_config: ['a'] },
+      { context_management: ['a'] },
+      { context_management: { edits: { type: 'invented_edit' } } },
+    ];
+    for (const extra of cases) {
+      const res = await send(grant, JSON.stringify({ ...SMALL, ...extra }));
+      assert.match(await res.text(), /cannot be priced/, JSON.stringify(extra));
+      assert.equal(res.status, 400);
+    }
+    assert.equal(paid.length, 0);
+  });
+
+  it('sends every documented part it can price, what an answer gives back included', async () => {
+    const { proxy, paid } = await setup(whole, { count: 10 });
+    const cached = { cache_control: { type: 'ephemeral', ttl: '1h' } };
+    const text = { type: 'text', text: 'a' };
+    const body = {
+      ...SMALL,
+      system: [{ ...text, ...cached }],
+      tools: [
+        {
+          name: 'a',
+          description: 'b',
+          input_schema: { type: 'object', invented: 1 },
+          defer_loading: true,
+          strict: true,
+        },
+        { type: 'text_editor_20250728', name: 'str_replace_based_edit_tool', max_characters: 5, ...cached },
+      ],
+      tool_choice: { type: 'tool', name: 'a', disable_parallel_tool_use: true },
+      thinking: { type: 'enabled', budget_tokens: 50, display: 'omitted' },
+      metadata: { user_id: 'a' },
+      context_management: {
+        edits: [
+          { type: 'clear_thinking_20251015', keep: 'all' },
+          { type: 'clear_tool_uses_20250919', trigger: { type: 'input_tokens', value: 5 }, exclude_tools: ['a'] },
+        ],
+      },
+      messages: [
+        { role: 'user', content: 'a' },
+        {
+          role: 'assistant',
+          content: [
+            { type: 'thinking', thinking: 'a', signature: 'b' },
+            { type: 'redacted_thinking', data: 'a' },
+            { ...text, citations: null },
+            { type: 'tool_use', id: 'a', name: 'a', input: { type: ['x'], invented: 1 }, caller: { type: 'direct' } },
+          ],
+        },
+        {
+          role: 'user',
+          content: [
+            { type: 'tool_result', tool_use_id: 'a', is_error: false, content: [text], ...cached },
+            { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'a' } },
+            { type: 'document', title: 'a', source: { type: 'content', content: 'a' }, citations: { enabled: true } },
+          ],
+        },
+      ],
+    };
+    const res = await send(await proxy.grant(50), JSON.stringify(body));
+    assert.equal(res.status, 200, await res.text());
+    assert.deepEqual(paid, [body]);
+  });
+
   it('refuses a beta header, an API version or an address option it does not know, by its name', async () => {
     const { proxy, paid, headers } = await setup();
     const grant = await proxy.grant(50);

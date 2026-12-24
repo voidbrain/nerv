@@ -571,6 +571,28 @@ test('F-174-T03: each device keeps its own window layout, until it is removed', 
   assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
 });
 
+test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
+  const b = await base(t);
+  const outside = [
+    { ...LEFT, x: 0.6 },
+    { ...LEFT, y: 0.1 },
+    { ...LEFT, x: 1, y: 1 },
+    { ...LEFT, x: 0.502 },
+  ];
+  for (const window of outside)
+    assert.equal(
+      (await b.call('PUT', LAYOUT, b.session, { windows: [RIGHT, window] })).status,
+      400,
+      JSON.stringify(window),
+    );
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [], 'nothing of them is kept');
+  // Shares of the area as the page sends them: 0.7 + 0.1 + 0.2 and the like end a hair above 1.
+  const hair = { ...LEFT, x: 0.7 + 0.1, width: 0.2 + Number.EPSILON };
+  assert.ok(hair.x + hair.width > 1);
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [hair] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [hair]);
+});
+
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
   const b = await base(t);
   const bad: unknown[] = [
