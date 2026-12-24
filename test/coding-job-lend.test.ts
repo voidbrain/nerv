@@ -231,7 +231,8 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
 
   it('takes a commit whose branch is in packed-refs with loose objects', unixOnly, async () => {
     const t = await lend();
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    // Only the invented object: a real one, such as the start commit, can be in the same folder.
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     jobGit('checkout', '-q', '-b', 'work/feature');
     writeFileSync(join(t.worktree, 'a.txt'), '2\n');
@@ -468,7 +469,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
 
   it('allows more than one link on files outside a lent folder', unixOnly, async () => {
     const t = await lend();
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     writeFileSync(join(t.worktree, 'a.txt'), 'linked outside lent folder\n');
     jobGit('add', 'a.txt');
@@ -585,7 +586,7 @@ describe('B-493-T10: giveBack refuses hard links and caps total object size', ()
   it('hands in an ordinary job commit', unixOnly, async () => {
     const t = await lend(START_IN_AB);
     assert.match(t.start, /^ab/);
-    rmSync(join(t.gitDir, 'objects', 'ab'), { recursive: true, force: true });
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
     const jobGit = lentGit(t.worktree, t.gitDir);
     writeFileSync(join(t.worktree, 'a.txt'), 'ordinary change\n');
     writeFileSync(join(t.worktree, 'b.txt'), 'new file\n');
