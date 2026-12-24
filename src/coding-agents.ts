@@ -3,6 +3,16 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
+  closeLentFolder,
+  findJobProcesses,
+  inTempFolder,
+  leftOfJob,
+  markJob,
+  notedStart,
+  openLentFolder,
+  type JobMark,
+} from './agy-leftovers.ts';
+import {
   agyChanged,
   agyJobSettings,
   agySandboxArgs,
@@ -23,7 +33,7 @@ import {
 } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
-import { endAgent } from './process-tree.ts';
+import { DescendantTracker, endAgent } from './process-tree.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -340,6 +350,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
+  findLeft?: typeof findJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
   stopGraceMs?: number;
 }
@@ -424,7 +436,19 @@ export function createAgentRunner(
   options: AgentRunnerOptions,
   platform: NodeJS.Platform = process.platform,
 ): CodingJobAgentRunner {
-  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput, onMessage) => {
+  const run: CodingJobAgentRunner = async (...job) => {
+    if (kind !== 'antigravity' || platform === 'win32') return runJob(undefined, ...job);
+    const mark = markJob();
+    try {
+      return await runJob(mark, ...job);
+    } finally {
+      mark.remove();
+    }
+  };
+  const runJob = async (
+    mark: JobMark | undefined,
+    ...[worktree, prompt, signal, onOutput, onMessage]: Parameters<CodingJobAgentRunner>
+  ): Promise<CodingJobAgentOutput> => {
     if (platform === 'win32') throw new Error(NO_CODING_ON_WINDOWS);
     const env = options.env ?? process.env;
     // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
@@ -435,27 +459,39 @@ export function createAgentRunner(
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
     let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
+    /** B-493-T10: where each agy of this job writes down that it runs. */
+    let note: string | undefined;
+    // What an agy job left running could change the files that any agent then commits.
+    await openLentFolder(worktree, options.findLeft).catch((e: unknown) => {
+      throw new Error(`setup: an Antigravity job ran in this worktree before: ${e instanceof Error ? e.message : e}`);
+    });
     try {
-      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git'))) {
+        if (kind === 'antigravity' && inTempFolder(worktree))
+          throw new Error('the repository is in a temp folder, which every agy job may write');
+        if (mark) note = await closeLentFolder(worktree, mark);
         lent = await lendJobGitFolder(worktree);
+      }
     } catch (e) {
       throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
     }
     // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
     // settings, inside the job's time limit; the check's tokens are the job's.
     const added = lent ? [lent.gitDir] : [];
-    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree, added) : undefined;
+    const agySettings = mark && agyJobSettings(env.HOME || homedir(), worktree, added, mark);
     const deadline = Date.now() + options.timeoutMs;
     const check: AgySelfCheckInput | undefined =
-      agySettings === undefined
+      agySettings === undefined || !mark
         ? undefined
         : {
+            mark,
             bin: options.bin ?? DEFAULT_BIN[kind],
             env: agentEnv,
             worktree,
             home: env.HOME || homedir(),
             settings: agySettings,
             added,
+            ...(note === undefined ? {} : { note }),
             ...(lent ? { repositoryGitDir: jobGitDirs(worktree).common } : {}),
             signal,
             timeoutMs: options.timeoutMs,
@@ -472,13 +508,18 @@ export function createAgentRunner(
         );
       }
     };
+    /** B-493-T10: why NERV reads nothing the job could still write; the job's Git folder then stays closed. */
+    const leftRunning = async (): Promise<string | undefined> => {
+      return note === undefined ? undefined : leftOfJob(note, options.findLeft);
+    };
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
     if (check) {
       try {
         checked = await agySelfCheck(check);
       } catch (e) {
-        const back = giveBack(false);
-        if (back && e instanceof CodingAgentError) throw new CodingAgentError(`${e.message}; ${back.message}`, e.spend);
+        const more = [await leftRunning(), giveBack(false)?.message].filter(Boolean);
+        if (more.length && e instanceof CodingAgentError)
+          throw new CodingAgentError([e.message, ...more].join('; '), e.spend);
         throw e;
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
@@ -487,7 +528,10 @@ export function createAgentRunner(
     const changedAgy = async (): Promise<string | undefined> =>
       check &&
       checked &&
-      agyChanged({ ...check, signal: new AbortController().signal, deadline: Date.now() + 60_000 }, checked);
+      agyChanged(
+        { ...check, note: undefined, signal: new AbortController().signal, deadline: Date.now() + 60_000 },
+        checked,
+      );
     const ended = new Promise<CodingJobAgentOutput>((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
@@ -499,7 +543,7 @@ export function createAgentRunner(
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
       const bin = options.bin ?? command.file;
-      const child = spawn(bin, command.args, {
+      const child = spawn(...notedStart(note, bin, command.args), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
         env: { ...agentEnv, ...(kind === 'claude' ? jobGitEnv(worktree) : {}) },
@@ -526,6 +570,18 @@ export function createAgentRunner(
       let stopping: Promise<void> = Promise.resolve();
       let endedAt: number | undefined;
       child.once('exit', () => (endedAt = Date.now()));
+      // B-493-T10: what agy starts is followed from its own start, and only that is ended when agy is over.
+      const followed =
+        kind === 'antigravity' && child.pid !== undefined
+          ? new DescendantTracker(child.pid, '/bin/ps', () => child.exitCode === null && child.signalCode === null, {
+              intervalMs: 250,
+              group: {
+                get endedAt() {
+                  return endedAt;
+                },
+              },
+            })
+          : undefined;
       const stop = (why: string) => {
         if (stopped) return;
         stopped = why;
@@ -547,13 +603,14 @@ export function createAgentRunner(
         return giveBack(take);
       };
       child.on('error', (err: NodeJS.ErrnoException) => {
-        const back = done();
-        if (back) return reject(back);
-        reject(
+        const failed =
           err.code === 'ENOENT'
             ? new Error(`setup: ${kind} is not installed or not on PATH (${bin})`)
-            : new Error(`setup: ${kind} could not start: ${err.message}`),
-        );
+            : new Error(`setup: ${kind} could not start: ${err.message}`);
+        const settle = () => reject(done() ?? failed);
+        // The self-check ran agy: the note stays when that left something.
+        if (note) void leftRunning().finally(settle);
+        else settle();
       });
       /** F-268-T05: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
       const atLimit = (): CodingJobAgentOutput => {
@@ -568,6 +625,10 @@ export function createAgentRunner(
           reachedLimit: true,
         };
       };
+      // At the exit, not the close: a process left running may hold the output open.
+      const leftovers = new Promise<string | undefined>((ready) =>
+        child.once('exit', () => ready(stopping.then(() => followed?.endAll()).then(leftRunning))),
+      );
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (
         code: number | null,
@@ -649,7 +710,7 @@ export function createAgentRunner(
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
-        const changed = await changedAgy();
+        const changed = (await leftovers) ?? (await changedAgy());
         const back = done(!changed);
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [

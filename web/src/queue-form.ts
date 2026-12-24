@@ -177,6 +177,8 @@ export class QueueForm {
   }
 
   protected save(): void {
+    // B-607: a second quick click: the queue is added and the form closed.
+    if (!this.open()) return;
     const run: Record<string, unknown> = {
       runner: this.runner(),
       model: this.model(),

@@ -67,7 +67,8 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
   its work is kept on its branch and the queue takes the next step. Codex: whether it reports tokens before its end is
   not checked yet (F-268-T09), so its use at the stop is not measured. OpenCode reports none. Antigravity reports each
   step's tokens as it works, so a stopped job says what it used; a limit in tokens waits for measured jobs (F-268-T10).
-  When agy changed while its job ran, NERV takes no commit from it, also at the time limit (B-493-T06).
+  When agy changed while its job ran, or left something running, NERV takes no commit from it, also at the time limit
+  (B-493-T06, B-493-T10).
 - When the day's API credit refuses a job or cuts it short, the step waits, with no card, and starts again when there is
   credit for a whole job: the next local midnight at the latest. What the job had written stays on its branch.
 
