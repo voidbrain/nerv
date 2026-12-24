@@ -87,6 +87,7 @@ const ASKS: Record<string, [en: string, it: string]> = {
   'lane.approve': ['Turn on a lane', 'Attiva una corsia'],
   'queue.start_batch': ['Start a batch', 'Avvia un lotto'],
   'queue.set': ['Save a queue', 'Salva una coda'],
+  'queue.go_on': ['Let a queue go on past 90%', 'Lascia andare avanti una coda oltre il 90%'],
   'coding.stop_job': ['Stop a coding job', 'Ferma un lavoro di programmazione'],
   'coding.followup_job': ['Ask a coding job for changes', 'Chiedi modifiche a un lavoro di programmazione'],
   'coding.approve_pr': ['Approve a pull request', 'Approva una pull request'],
