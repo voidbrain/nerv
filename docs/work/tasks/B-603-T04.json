@@ -37,7 +37,7 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [{ "pr": 2617 }],
   "areas": [
     "coding-agents"
   ]
