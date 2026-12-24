@@ -305,7 +305,8 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     },
     (req, res) => {
       const send = (code: number, value: object) => {
-        if (res.destroyed) return;
+        // Node may have answered a request that came too slowly.
+        if (res.destroyed || res.headersSent) return;
         res.writeHead(code, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store',

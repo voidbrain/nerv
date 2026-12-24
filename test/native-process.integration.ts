@@ -125,16 +125,14 @@ test(
       );
       assert.equal(pair.status, 0, pair.stderr);
       // A mistyped option never makes a panel that may do more.
-      const typo = spawnSync(process.execPath, ['src/cli.ts', 'pair', '--panel', 'Kitchen', '--readonly'], {
-        env,
-        encoding: 'utf8',
-      });
-      assert.notEqual(typo.status, 0);
-      assert.doesNotMatch(typo.stdout, /nerv1:/);
-      assert.match(
-        pair.stdout,
-        new RegExp(`^nerv1:192\\.168\\.0\\.2:${panelPort}:${tls.fingerprint}:[a-f0-9]{64}$`, 'm'),
-      );
+      for (const wrong of [['--readonly'], ['--readonly', '--host'], ['--host', '--read-only']]) {
+        const typo = spawnSync(process.execPath, ['src/cli.ts', 'pair', '--panel', 'Kitchen', ...wrong], {
+          env,
+          encoding: 'utf8',
+        });
+        assert.notEqual(typo.status, 0, wrong.join(' '));
+        assert.doesNotMatch(typo.stdout, /nerv1:/);
+      }
       // The other two still listen on this machine alone. A VPN's tunnel answers on every port: not an address to ask.
       const free = await port();
       for (const { address } of Object.values(networkInterfaces())

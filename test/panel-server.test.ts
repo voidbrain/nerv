@@ -427,7 +427,7 @@ test('a panel with a page of its own is listed for the owner until it is withdra
     const answer = await fetch(`http://127.0.0.1:${(web.address() as AddressInfo).port}/api/apps`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return ((await answer.json()) as { panels?: unknown }).panels;
+    return answer.status === 200 ? ((await answer.json()) as { panels?: unknown }).panels : answer.status;
   };
   assert.deepEqual(await panels(), []);
   const wrong: object[] = [
@@ -447,7 +447,8 @@ test('a panel with a page of its own is listed for the owner until it is withdra
   const { value } = await claim('Kitchen', { name: 'mosaico-1', page: 'http://mosaico-1.local/nerv' });
   const listed = { id: value.clientId, name: 'Kitchen', host: 'mosaico-1', address: 'http://mosaico-1.local/nerv' };
   assert.deepEqual(await panels(), [listed]);
-  assert.equal(await panels(value.token), undefined);
+  assert.equal(await panels(value.token), 401);
+  assert.deepEqual(p.auth.panelPages(value.expiresAt), []);
   assert.equal((await claim('Other', { extra: 1 })).status, 400);
   p.auth.revoke(value.clientId);
   assert.deepEqual(await panels(), []);

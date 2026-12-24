@@ -323,8 +323,8 @@ try {
       .filter((a) => a.family === 'IPv4' && !a.internal && panelAddress(a.address))
       .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
     const host = flag('--host') ?? own;
-    const known = args.length === 2 + (args.includes('--read-only') ? 1 : 0) + (args.includes('--host') ? 2 : 0);
-    if (!name || name.startsWith('--') || !known)
+    // Every word is checked: a mistyped --read-only must not make a panel that may do more.
+    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
       throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
     if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
       throw new Error("Give this computer's address on the home network: --host ADDRESS.");
