@@ -19,7 +19,7 @@ import {
 } from 'node:fs';
 import type { ApiCreditGrant } from './usage-allowance.ts';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
@@ -107,6 +107,48 @@ export interface Config {
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
+/** Every setting by name; the type keeps the list complete. */
+const SETTINGS: Record<keyof Config, true> = {
+  port: true,
+  language: true,
+  timeZone: true,
+  nativePort: true,
+  models: true,
+  telegram: true,
+  brief: true,
+  notices: true,
+  instrumentality: true,
+  base: true,
+  push: true,
+  kaji: true,
+  codingRepos: true,
+  codingPackages: true,
+  codingContextWindows: true,
+  apiCredit: true,
+  pilots: true,
+  tools: true,
+  watch: true,
+  updatePolicy: true,
+  health: true,
+  seats: true,
+  operator: true,
+  eva: true,
+  backup: true,
+  prints: true,
+  personas: true,
+  packs: true,
+  browser: true,
+  appWorkflow: true,
+  solution: true,
+  phone: true,
+  channelFreshSeconds: true,
+  alerts: true,
+  quickCommands: true,
+  queueOpenPrLimit: true,
+  queueWaitingChecksLimit: true,
+  queueRunner: true,
+};
+export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
   id: string;
@@ -174,6 +216,10 @@ export function ownerLanguage(home?: string): 'it' | 'en' {
 // B-177: readConfig runs several times a second (the nervous scheduler tick); each new Intl.DateTimeFormat holds ICU
 // memory outside the V8 heap, so a timezone is checked once per process.
 const checkedTimeZones = new Set<string>();
+/** B-556: a coding repository's folder is an absolute path of the base's own platform. */
+export const isRepoPath = (path: string, platform: NodeJS.Platform = process.platform): boolean =>
+  (platform === 'win32' ? win32 : posix).isAbsolute(path);
+
 export function readConfig(home: string): Config {
   const path = join(home, 'config.json');
   const value: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
@@ -183,7 +229,7 @@ export function readConfig(home: string): Config {
     port: Number(setting('PORT') ?? raw.port),
     language: raw.language,
     timeZone: raw.timeZone,
-    models: validateModels((raw as Record<string, unknown>).models),
+    models: validateModels((raw as Record<string, unknown>).models, true),
     base: 'base' in raw ? validateBase((raw as Record<string, unknown>).base) : defaultBase,
   };
   if ('nativePort' in raw) {
@@ -301,7 +347,7 @@ export function readConfig(home: string): Config {
       typeof (r as Record<string, unknown>).id === 'string' &&
       /^[a-z0-9][a-z0-9-]{0,39}$/.test((r as Record<string, string>).id) &&
       typeof (r as Record<string, unknown>).localPath === 'string' &&
-      (r as Record<string, string>).localPath.startsWith('/') &&
+      isRepoPath((r as Record<string, string>).localPath) &&
       typeof (r as Record<string, unknown>).defaultBranch === 'string' &&
       /^[A-Za-z0-9._/-]{1,100}$/.test((r as Record<string, string>).defaultBranch);
     if (!Array.isArray(list) || !list.every(ok) || new Set(list.map((r) => r.id)).size !== list.length)
@@ -581,6 +627,13 @@ function validGrant(g: unknown): g is ApiCreditGrant {
 }
 /** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
 export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
+
+/**
+ * B-582 (owner 2026-12-23): one limit per job for every claude job, the API-credit job cap; on a subscription it is the
+ * list price of what the job used, not money paid. 3 dollars when none is set: past jobs used up to about 2 (an
+ * API-credit job then keeps DEFAULT_API_CREDIT_CAPS).
+ */
+export const claudeJobLimitUsd = (caps: ApiCreditCaps | undefined): number => caps?.jobUsd ?? 3;
 
 /** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
 export function validateApiCredit(value: unknown): ApiCreditCaps {

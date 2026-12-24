@@ -4,20 +4,38 @@
   "parent": "B-516",
   "title": "A job that committed while its PR card waits holds its step for later batches",
   "goal": "A job that committed while its PR card waits holds its step for later batches",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Failing test first, across the store and the supervisor: a job of step X ended with a commit and its coding.push_pr card is still pending; a later batch holding X does not start it, and the River names the waiting card (en, it); once the card is rejected or expires, X can start again",
     "From the review of #2362 (2026-12-22): the check before a start sees open PRs and claims on GitHub, not work that is only on this Mac",
-    "Also from the review of #2362: a title that shortens the later IDs (\"B-516-T01, T02\") holds only T01, before a start and at the freeze; failing test first, then T02 is held too"
+    "Also from the review of #2362: a title that shortens the later IDs (\"B-516-T01, T02\") holds only T01, before a start and at the freeze; failing test first, then T02 is held too",
+    "2026-12-22: before a start the supervisor reads the open coding.push_pr cards (src/step-taken.ts, waitingJobCards); a step one holds gives way to the next, else the queue waits with the cause card and names the job (en, it). A rejected or expired card holds nothing. A title that shortens its later IDs (\"B-516-T01, T02 and T03\") names each of them (shippedSteps, src/queues.ts; begun by the queue job coding/b-505-t02-13d59111). Tests: test/queue-waiting-card.test.ts and test/queues.test.ts, failing first. A range (\"T01 to T03\") names only its first step.",
+    "2026-12-23: on Windows no waiting card held its step, because the job's folder was read with / as the only separator (found by the Windows checks of PR #2475). The test with a Windows path fails without the fix on every system",
+    "2026-12-23, closed (closing sweep): #2475 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/step-taken.ts",
+    "src/queues.ts",
+    "src/queue-supervisor.ts",
+    "test/queue-waiting-card.test.ts",
+    "test/queues.test.ts",
+    "docs/work/records/B-516.md",
+    "docs/work/tasks/B-516-T03.json"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,13 +44,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Implemented 2026-12-22. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2475,
+      "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

@@ -21,7 +21,6 @@ import {
   removeLaterRun,
   DEFAULT_QUEUE_RUNNER,
   runnerAgent,
-  stepRunner,
   validateQueueRunner,
   runRowSummary,
   runLine,
@@ -116,6 +115,10 @@ describe('F-185-T10 queue runs', () => {
       [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 2, at: AT } }],
       [{ runner: 'claude', model: 'default', start: AT, until: { at: AT } }],
       [{ runner: 'claude', model: 'default', start: 'now', extra: 1 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 0 }],
+      [{ runner: 'claude', model: 'default', start: 'now', queue: 9 }],
+      [{ runner: 'claude', model: 'default', start: AT, queue: 2 }],
+      [1, 1].map((queue) => ({ runner: 'claude', model: 'default', start: 'now', queue })),
       Array.from({ length: 9 }, () => ({ runner: 'claude', model: 'default', start: 'now' })),
     ])
       assert.throws(() => parseQueueRuns(bad), Error, JSON.stringify(bad));
@@ -131,7 +134,8 @@ describe('F-185-T10 queue runs', () => {
     const now = AT - 3_600_000;
     const added = addRun({ queues: 2 }, { runner: 'claude', model: 'default', start: 'now' });
     assert.equal(added.queues, 3);
-    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now' }]);
+    // B-479 (changed on purpose): a run added now names the queue it is for.
+    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now', queue: 3 }]);
     const later = addRun(added, { runner: 'antigravity', model: 'default', start: AT });
     assert.equal(later.queues, 3);
     assert.deepEqual(laterRuns(later, now), [{ runner: 'antigravity', model: 'default', start: AT }]);
@@ -242,21 +246,8 @@ describe('F-185-T04: the runner a queue job uses', () => {
     );
   });
 
-  it("the order: the step's runner, else the queue's + Queue run, else config queueRunner", () => {
-    const run = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const };
-    assert.deepEqual(stepRunner('codex', run, DEFAULT_QUEUE_RUNNER), { runner: 'codex', model: 'default' });
-    // The step's runner keeps the queue's model when the runners agree.
-    assert.deepEqual(stepRunner('claude', run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    assert.deepEqual(stepRunner('antigravity', run, DEFAULT_QUEUE_RUNNER), { runner: 'antigravity', model: 'default' });
-    assert.deepEqual(stepRunner(null, run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    const fallback = { runner: 'codex' as const, model: 'gpt-6-luna' };
-    assert.deepEqual(stepRunner(null, null, fallback), fallback);
-    // The harness's by-hand labels are not a runner a queue job takes.
-    assert.deepEqual(stepRunner('owner', null, fallback), fallback);
-    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
-  });
-
   it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
     assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
       runner: 'codex',
       model: 'gpt-6-luna',

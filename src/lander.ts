@@ -4,7 +4,8 @@
  * tool's per-repository lock counts a holder whose command line lacks merge-when-green as stale); after every exit each
  * PR is read from GitHub, and every PR that did not land becomes an inbox notice naming the PR, the failed check and
  * its log link, and the coding job whose branch it is, if any (handing it back to that job is F-191-T12). A run that landed nothing is said
- * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
+ * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own. B-538-T02: a
+ * PR is said once when it starts to wait and once when it lands or fails, held in quiet hours.
  */
 import type { NoticeLevel } from './notice-level.ts';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -15,6 +16,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { gitCommandEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
+import { killChild } from './kill-child.ts';
 import { failedChecks, parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export type LandingMode = 'one' | 'train';
@@ -32,12 +34,22 @@ export interface LandingRow {
   reason: string | null;
   requested: string;
   updated: string;
+  /** B-538-T02: who asked; the owner is answered at once when the landing needs him. */
+  asked_by: 'owner' | 'queue';
 }
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
   id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, pr INTEGER NOT NULL, head TEXT NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('one','train')), state TEXT NOT NULL, exit_code INTEGER, reason TEXT,
-  requested TEXT NOT NULL, updated TEXT NOT NULL)`;
+  requested TEXT NOT NULL, updated TEXT NOT NULL, asked_by TEXT NOT NULL DEFAULT 'queue')`;
+/**
+ * B-538-T02: what the owner was told. A PR has one wait row at most, until it lands or fails: `cause` is what he must do
+ * about it (a leftover branch, a lander that cannot start), null when NERV tries again alone. `message` is null once
+ * sent; {prs} and {count} in it stand for the PRs the row still names. A row with wait 0 is an end, deleted once sent.
+ */
+const NOTICES = `CREATE TABLE IF NOT EXISTS landing_notices(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL, prs TEXT NOT NULL, wait INTEGER NOT NULL, cause TEXT,
+  level TEXT NOT NULL, message TEXT)`;
 
 /** The tool's exit code in words (merge-when-green.mjs header); a train's code describes the run, never each PR. */
 export function exitWords(code: number | null): string {
@@ -68,7 +80,14 @@ export function jobOfBranch(branch: string): string | null {
 }
 
 /** B-538: how the reason of a PR that did not land begins when its own checks were green: the landing sent it back. */
-export const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+const NOT_LANDED_GREEN = 'still not landed with its own checks green';
+
+/** B-538: the landing sent the PR back on this head (its train failed or conflicts, or no train could give a full run). */
+export function sentBackOnHead(code: number | null | undefined, reason: string | null | undefined): boolean {
+  return [3, 8, 11].includes(code ?? 0) && !!reason?.startsWith(NOT_LANDED_GREEN);
+}
+
+const askedByOwner = (rows: LandingRow[]): boolean => rows.some((r) => r.asked_by === 'owner');
 
 /** A PR's row after the lander exited, read from GitHub: merged, closed, new head, conflict, failed or not ready. */
 export function landingOutcome(
@@ -110,6 +129,9 @@ export interface LanderDeps {
   /** The checkout of a repository of the coding allowlist, where the tool builds its trains. */
   checkout(repo: string): string | undefined;
   notify(message: string, level: NoticeLevel): void;
+  /** B-538-T02: NERV's quiet hours now: a message is held, not dropped, and looked at again every `quietEveryMs`. */
+  quiet?(): boolean;
+  quietEveryMs?: number;
   /** `gh pr view --json` of a PR (tests pass a fake gh on PATH instead). */
   readPr?(repo: string, pr: number): unknown;
   /**
@@ -182,31 +204,39 @@ export class Lander {
   private readonly runs = new Map<string, Promise<void>>();
   /** Repositories whose waiting PRs' verdicts are being read again (B-441-T18). */
   private readonly checks = new Map<string, Promise<void>>();
-  /** Repositories another lander holds (exit 10), said once per hold. */
-  private readonly held = new Set<string>();
+  private quietTimer?: NodeJS.Timeout;
   private stopped = false;
 
   constructor(deps: LanderDeps) {
     this.deps = deps;
     deps.db.exec(SCHEMA);
+    deps.db.exec(NOTICES);
+    if (!deps.db.prepare("SELECT 1 FROM pragma_table_info('landings') WHERE name='asked_by'").get())
+      deps.db.exec("ALTER TABLE landings ADD COLUMN asked_by TEXT NOT NULL DEFAULT 'queue'");
   }
 
   rows(): LandingRow[] {
     return this.deps.db.prepare('SELECT * FROM landings ORDER BY id').all() as unknown as LandingRow[];
   }
 
-  /** Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. */
-  request(target: PrTarget, mode: LandingMode): LandingRow {
+  /**
+   * Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. B-538-T02: what comes
+   * of the owner's own request is always said; the queue asks for the same PR again and again, so a wait is said once.
+   */
+  request(target: PrTarget, mode: LandingMode, by: 'owner' | 'queue' = 'owner'): LandingRow {
     if (!this.deps.checkout(target.repo))
       throw new Error(`Repository "${target.repo}" is not in the owner's coding allowlist (config codingRepos).`);
     const open = this.deps.db
       .prepare("SELECT id FROM landings WHERE repo=? AND pr=? AND state IN ('waiting','running')")
       .get(target.repo, target.pr);
     if (open) throw new Error(`${target.repo}#${target.pr} is already waiting to land.`);
+    if (by === 'owner') this.endWaits(target.repo, (pr) => pr === target.pr);
     const now = new Date().toISOString();
     const { lastInsertRowid } = this.deps.db
-      .prepare("INSERT INTO landings(repo,pr,head,mode,state,requested,updated) VALUES(?,?,?,?,'waiting',?,?)")
-      .run(target.repo, target.pr, target.head, mode, now, now);
+      .prepare(
+        "INSERT INTO landings(repo,pr,head,mode,state,requested,updated,asked_by) VALUES(?,?,?,?,'waiting',?,?,?)",
+      )
+      .run(target.repo, target.pr, target.head, mode, now, now, by);
     // on the next turn, so the PRs added together join one train
     setImmediate(() => this.kick(target.repo));
     return this.deps.db.prepare('SELECT * FROM landings WHERE id=?').get(lastInsertRowid) as unknown as LandingRow;
@@ -221,6 +251,115 @@ export class Lander {
       repo: string;
     }[])
       this.kick(repo);
+    this.sendNotices();
+  }
+
+  private waits(repo: string): { id: number; prs: number[]; cause: string | null }[] {
+    const rows = this.deps.db.prepare('SELECT id, prs, cause FROM landing_notices WHERE repo=? AND wait=1').all(repo);
+    return (rows as { id: number; prs: string; cause: string | null }[]).map((w) => ({
+      ...w,
+      prs: JSON.parse(w.prs) as number[],
+    }));
+  }
+
+  /** These PRs' waits are over or replaced: a message about them that was not sent yet names them no more. */
+  private endWaits(repo: string, over: (pr: number) => boolean): void {
+    const db = this.deps.db;
+    for (const w of this.waits(repo)) {
+      const left = w.prs.filter((pr) => !over(pr));
+      if (left.length) db.prepare('UPDATE landing_notices SET prs=? WHERE id=?').run(JSON.stringify(left), w.id);
+      else db.prepare('DELETE FROM landing_notices WHERE id=?').run(w.id);
+    }
+  }
+
+  /** B-538-T02: the repository's open PRs as the queue just read them: one merged or closed outside NERV waits no more. */
+  openPrs(repo: string, open: readonly number[]): void {
+    this.endWaits(repo, (pr) => !open.includes(pr));
+  }
+
+  /** How the PRs ended: said always, and their waits are over. */
+  private sayEnd(repo: string, prs: number[], asked: boolean, message: string): void {
+    this.endWaits(repo, (pr) => prs.includes(pr));
+    this.addNotice(repo, prs, 0, null, asked, 'info', message);
+  }
+
+  /**
+   * The PRs wait: said once, and again only when what the owner must do about it (`cause`) is new. A landing he asked for
+   * that NERV does not try again is always said: only the queue asks for its PRs again.
+   */
+  private sayWait(repo: string, rows: LandingRow[], cause: string | null, message: string, level?: NoticeLevel): void {
+    const retries = level === 'debug'; // NERV tries again alone: nothing for the owner to do
+    const waits = this.waits(repo);
+    const about = rows.filter((r) => {
+      const w = waits.find((x) => x.prs.includes(r.pr));
+      return !w || (!retries && askedByOwner([r])) || (cause !== null && w.cause !== cause);
+    });
+    if (!about.length) return;
+    const prs = about.map((r) => r.pr);
+    this.endWaits(repo, (pr) => prs.includes(pr));
+    this.addNotice(
+      repo,
+      prs,
+      1,
+      cause,
+      !retries && askedByOwner(about),
+      level ?? (cause === null ? 'info' : 'important'),
+      message,
+    );
+  }
+
+  /**
+   * `asked`: the owner asked for this landing and it was refused, failed or needs him: important, and sent at once also in
+   * quiet hours. One that landed is info and held, as his approved list says (docs/design/telegram-notice-levels.md).
+   */
+  private addNotice(
+    repo: string,
+    prs: number[],
+    wait: 0 | 1,
+    cause: string | null,
+    asked: boolean,
+    level: NoticeLevel,
+    message: string,
+  ): void {
+    const { lastInsertRowid } = this.deps.db
+      .prepare('INSERT INTO landing_notices(repo,prs,wait,cause,level,message) VALUES(?,?,?,?,?,?)')
+      .run(repo, JSON.stringify(prs), wait, cause, asked ? 'important' : level, message);
+    this.sendNotices(asked ? Number(lastInsertRowid) : undefined);
+  }
+
+  /** Sends what is not said yet, oldest first; in quiet hours only `now`, and it looks again later. */
+  private sendNotices(now?: number): void {
+    if (this.stopped) return;
+    const db = this.deps.db;
+    let due = db
+      .prepare('SELECT id, prs, wait, level, message FROM landing_notices WHERE message IS NOT NULL ORDER BY id')
+      .all() as {
+      id: number;
+      prs: string;
+      wait: number;
+      level: NoticeLevel;
+      message: string;
+    }[];
+    if (!due.length) return;
+    if (this.deps.quiet?.()) {
+      this.quietTimer ??= setTimeout(() => {
+        this.quietTimer = undefined;
+        this.sendNotices();
+      }, this.deps.quietEveryMs ?? 60_000).unref();
+      due = due.filter((n) => n.id === now);
+    }
+    for (const n of due) {
+      const prs = JSON.parse(n.prs) as number[];
+      const count = `${prs.length} PR${prs.length === 1 ? '' : 's'}`;
+      this.deps.notify(
+        n.message.replace('{prs}', prs.map((pr) => `#${pr}`).join(', ')).replace('{count}', count),
+        n.level,
+      );
+      const done = n.wait
+        ? 'UPDATE landing_notices SET message=NULL WHERE id=?'
+        : 'DELETE FROM landing_notices WHERE id=?';
+      db.prepare(done).run(n.id);
+    }
   }
 
   /** Resolves when the repository's current run has ended and its rows are set (tests wait on it). */
@@ -233,7 +372,8 @@ export class Lander {
   /** The service stops: each lander gets SIGTERM; its rows stay running and wait again at the next start. */
   stop(): void {
     this.stopped = true;
-    for (const child of this.children.values()) child.kill('SIGTERM');
+    clearTimeout(this.quietTimer);
+    for (const child of this.children.values()) killChild(child, 'SIGTERM');
   }
 
   private kick(repo: string): void {
@@ -267,6 +407,7 @@ export class Lander {
       if (!r) return passed;
       read.add(r.id);
       let reason: string | null;
+      let unread = false;
       try {
         const v = (await this.deps.readVerdict?.(repo, r.pr)) ?? null;
         reason =
@@ -281,6 +422,7 @@ export class Lander {
                   : null;
       } catch {
         reason = 'the review verdict could not be read';
+        unread = true;
       }
       if (this.stopped) continue;
       if (reason === null) {
@@ -290,7 +432,9 @@ export class Lander {
       this.deps.db
         .prepare("UPDATE landings SET state='not-ready', reason=?, updated=? WHERE id=? AND state='waiting'")
         .run(reason, new Date().toISOString(), r.id);
-      this.deps.notify(landingNotice({ repo, pr: r.pr, reason }, null), 'info');
+      const notice = landingNotice({ repo, pr: r.pr, reason }, null);
+      if (unread) this.sayWait(repo, [r], null, notice);
+      else this.sayEnd(repo, [r.pr], askedByOwner([r]), notice);
     }
   }
 
@@ -370,7 +514,7 @@ export class Lander {
         }
       };
       // an error after the child started (a failed kill) is not its end: its exit is
-      child.once('error', (e) => {
+      child.on('error', (e) => {
         if (child.pid === undefined) void done({ failed: e.message.slice(0, 300) });
       });
       child.once('exit', (code) => void done({ code }));
@@ -382,7 +526,8 @@ export class Lander {
   private fail(repo: string, ids: number[], why: string, state: LandingState = 'failed'): void {
     const set = this.deps.db.prepare('UPDATE landings SET state=?, reason=?, updated=? WHERE id=?');
     for (const id of ids) set.run(state, why.slice(0, 500), new Date().toISOString(), id);
-    this.deps.notify(`${why}. Not landed: ${ids.length} PR${ids.length === 1 ? '' : 's'}.`, 'important');
+    const rows = this.rows().filter((r) => ids.includes(r.id));
+    this.sayWait(repo, rows, why, `${why}. Not landed: {count}.`);
   }
 
   private async settle(repo: string, ids: number[], code: number | null, lastLine: string): Promise<void> {
@@ -393,28 +538,31 @@ export class Lander {
     // exit 10: another lander (a session's, say) holds the repository; the rows wait and NERV tries again
     if (code === 10) {
       for (const r of rows) set.run('waiting', code, lastLine, now, r.id);
-      if (!this.held.has(repo))
-        this.deps.notify(
-          `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later.`,
-          'debug',
-        );
-      this.held.add(repo);
+      this.sayWait(
+        repo,
+        rows,
+        null,
+        `Lander for ${repo} is waiting: ${lastLine || exitWords(code)}. NERV tries again later. Waiting: {prs}.`,
+        'debug',
+      );
       setTimeout(() => this.kick(repo), this.deps.retryMs ?? 5 * 60_000).unref();
       return;
     }
-    this.held.delete(repo);
     // exit 9: a stale train branch; deleting it is the owner's step, so the rows fail and are never retried
     if (code === 9) {
       for (const r of rows) set.run('failed', code, lastLine, now, r.id);
-      this.deps.notify(
+      this.sayWait(
+        repo,
+        rows,
+        `exit 9: ${lastLine}`,
         `Lander for ${repo} stopped before anything was pushed (exit 9: ${exitWords(9)}): ${lastLine}. ` +
-          `Delete that branch, then land ${rows.map((r) => `#${r.pr}`).join(', ')} again.`,
-        'important',
+          `Delete that branch, then land {prs} again.`,
       );
       return;
     }
     const landed: number[] = [];
     const back: number[] = [];
+    let ended = false;
     for (const r of rows) {
       let outcome: { state: LandingState; reason: string };
       let job: string | null = null;
@@ -422,7 +570,7 @@ export class Lander {
         const raw = await (this.deps.readPr ?? ghPr)(repo, r.pr);
         const pr = parsePrState(repo, r.pr, raw);
         job = jobOfBranch(pr.headBranch);
-        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine);
+        outcome = landingOutcome(pr, r.head, failedChecks(pr, raw), lastLine || (code === 0 ? '' : exitWords(code)));
       } catch (e) {
         outcome = {
           state: 'not-ready',
@@ -433,9 +581,17 @@ export class Lander {
       if (outcome.state === 'merged') landed.push(r.pr);
       else {
         back.push(r.pr);
-        this.deps.notify(landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job), 'info');
+        const notice = landingNotice({ repo, pr: r.pr, reason: outcome.reason }, job);
+        if (outcome.state === 'not-ready' && !sentBackOnHead(code, outcome.reason))
+          this.sayWait(repo, [r], null, notice);
+        else {
+          ended = true;
+          this.sayEnd(repo, [r.pr], askedByOwner([r]), notice);
+        }
       }
     }
-    this.deps.notify(runNotice(repo, code, landed, back), 'info');
+    // one PR that did not land has its own line already
+    if (landed.length || (ended && rows.length > 1))
+      this.sayEnd(repo, landed, false, runNotice(repo, code, landed, back));
   }
 }

@@ -193,7 +193,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `two queues of four batches: ${batches.map((c) => c.id)}`,
             );
             assert.ok(cards.length > batches.length, 'the pool has chips');
-            assert.ok(lines.length >= 8, `lines are drawn: ${lines.map((l) => l.id)}`);
+            // Changed with F-238-T11 (was: at least 8 lines): a line for each batch to the next of its queue, and none for
+            // a dependency that order implies, nor for a pool step whose card is not looked at (🧱 Bricks B-106-T01).
+            assert.equal(
+              lines.filter((l) => l.kind === 'queue').length,
+              batches.length - 2,
+              `each batch follows the one before it: ${lines.map((l) => l.id)}`,
+            );
             const problems = [];
             const all = lines.map((l) => ({ id: l.id, runs: runs(l.d, l.dx, l.dy) }));
             for (const l of all) {

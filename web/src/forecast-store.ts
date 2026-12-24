@@ -1,3 +1,4 @@
+import { provideModelLists, type ModelLists } from '../../src/runner-models.ts';
 import { Service, inject, signal } from '@angular/core';
 import { withDayToggled } from '../../src/availability.ts';
 import { baselineItems, type BaselineReason } from '../../src/forecast-baseline.ts';
@@ -18,6 +19,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import type { QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
+import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -58,6 +60,10 @@ export class ForecastStore {
   readonly saved = signal<Partial<ForecastSettings>>({});
   /** F-170-T15: why the last night queue change was refused, in the service's words; empty when it went through. */
   readonly nightError = signal('');
+  /** F-268-T03: why the last Save of the queues did not happen: the service's words, or that they changed meanwhile. */
+  readonly queuesRefused = signal<{ changed: boolean; words: string } | null>(null);
+  /** The settings as the service last answered them, so an old page's Save of the queues is refused. */
+  private served: Partial<ForecastSettings> = {};
   /** The last save did not reach the service: the change holds on this page only. */
   readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
@@ -75,6 +81,8 @@ export class ForecastStore {
    * sets them when it reads the job list. None: every landed step counts for Claude.
    */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** F-241-T08: whether the last read of that list answered: with no list, nobody can be said to be on a step. */
+  readonly jobsRead = signal(false);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
@@ -84,12 +92,24 @@ export class ForecastStore {
   readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
+  /** F-268-T03: the API credit's limits the service holds jobs to; null until read. */
+  readonly credit = signal<{ jobUsd: number; dayUsd: number } | null>(null);
+
+  /** F-259-T03: the models each runner's provider lists, as the service answered; none: the names in the code. */
+  private readonly modelLists = signal<ModelLists>({});
 
   constructor() {
+    provideModelLists(() => this.modelLists());
     void this.load();
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('models/lists')
+      .then((r) => this.modelLists.set(r as ModelLists))
+      .catch(() => {
+        /* not read: the forms offer the models named in the code */
+      });
     void this.session
       .request('live-index/queues-ran')
       .then((r) => this.queuesRan.set(Math.max(1, Number((r as { average?: unknown }).average) || 1)))
@@ -117,7 +137,9 @@ export class ForecastStore {
       });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
-      const old = legacy();
+      this.served = stored;
+      // F-268-T03: a queue only the owner's own Save sets: this device's old copy brings none.
+      const { queues: _queues, runs: _runs, ...old } = legacy();
       if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
       else this.saved.update((s) => ({ ...stored, ...(s.nights ? { nights: s.nights } : {}) }));
       localStorage.removeItem(LEGACY_KEY);
@@ -153,27 +175,80 @@ export class ForecastStore {
   /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
   private saving: Promise<void> = Promise.resolve();
   private newest = 0;
+  /** Counts the refused Saves of the queues: a save made before one is not sent after it, on settings nobody saw. */
+  private refusals = 0;
 
-  private put(next: Partial<ForecastSettings>): Promise<void> {
+  private put(next: Partial<ForecastSettings>, save: readonly number[] = []): Promise<void> {
     this.saved.set(next);
     const mine = ++this.newest;
-    this.saving = this.saving.then(() => this.send(next, mine));
+    const refusals = this.refusals;
+    this.saving = this.saving.then(() => this.send(next, mine, save, refusals));
     return this.saving;
   }
 
-  private async send(next: Partial<ForecastSettings>, mine: number): Promise<void> {
+  /** F-268-T03: the owner's Save of queues in which nothing changed; from then on they work with no card. */
+  saveQueues(queues: readonly number[]): Promise<void> {
+    return this.put(this.saved(), queues);
+  }
+
+  private async send(
+    next: Partial<ForecastSettings>,
+    mine: number,
+    save: readonly number[],
+    refusals: number,
+  ): Promise<void> {
     // F-170-T15: the night queues are the queue state's, not the settings'.
-    const { nights, ...settings } = next;
+    const { nights, queues, runs, ...others } = next;
+    if (refusals !== this.refusals || !(await this.sendQueues(queues, runs, save))) {
+      if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
+      return;
+    }
+    const { queues: _queues, runs: _runs, ...kept } = this.served;
     try {
-      const reply = (await this.session.request('live-index/forecast-settings', {
-        method: 'PUT',
-        body: JSON.stringify(settings),
-      })) as Partial<ForecastSettings>;
+      if (!sameValue(others, kept))
+        this.served = (await this.session.request('live-index/forecast-settings', {
+          method: 'PUT',
+          body: JSON.stringify(others),
+        })) as Partial<ForecastSettings>;
       // A newer save is waiting: its change is on screen already, and its own reply comes after.
-      if (mine === this.newest) this.saved.set({ ...reply, ...(nights ? { nights } : {}) });
+      if (mine === this.newest) this.saved.set({ ...this.served, ...(nights ? { nights } : {}) });
       this.unsaved.set(false);
     } catch {
       this.unsaved.set(true);
+    }
+  }
+
+  /**
+   * F-268-T03: the queues go by their own Save, which is their approval, and only when one changed or its Save was
+   * pressed. Refused or unanswered, the page reads what the service holds, and says so; false then.
+   */
+  private async sendQueues(
+    queues: number | undefined,
+    runs: ForecastSettings['runs'],
+    save: readonly number[],
+  ): Promise<boolean> {
+    const seen = { queues: this.served.queues, runs: this.served.runs };
+    if (!save.length && sameValue({ queues, runs }, seen)) return true;
+    try {
+      this.served = (await this.session.request('live-index/queue-setting', {
+        method: 'PUT',
+        body: JSON.stringify({ queues: queues ?? 1, runs: runs ?? [], seen, save }),
+      })) as Partial<ForecastSettings>;
+      this.queuesRefused.set(null);
+      return true;
+    } catch (e) {
+      this.refusals++;
+      try {
+        this.served = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
+      } catch {
+        this.unsaved.set(true);
+      }
+      // Said only now: the page shows the current queues, and Save can be pressed again.
+      this.queuesRefused.set({
+        changed: e instanceof RequestError && e.status === 409,
+        words: e instanceof Error ? e.message : String(e),
+      });
+      return false;
     }
   }
 
@@ -209,10 +284,12 @@ export class ForecastStore {
       })) as {
         controls: QueueControlState[];
         spend?: { queue: number; usd: number }[];
+        credit?: { jobUsd: number; dayUsd: number } | null;
       };
       if (before !== this.controlChanges) return;
       this.controls.set(v.controls);
       this.spend.set(v.spend ?? []);
+      this.credit.set(v.credit ?? null);
       this.controlsRead.set(true);
       // A change said to have failed that the service holds after all.
       const held = (queue: number) => v.controls.find((c) => c.queue === queue)?.control ?? null;

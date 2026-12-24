@@ -1,7 +1,15 @@
 # The preview window
 
-Drawing for F-174-T36, 2026-12-22, waiting for the owner's answer. What it may show and why: [coding-preview-window.md](../../decisions/coding-preview-window.md). Nothing of it is built.
+Drawing for F-174-T36, 2026-12-22. The owner said "ok" on 2026-12-23 to the window as drawn, with two buttons to be added (below). What it may show and why: [coding-preview-window.md](../../decisions/coding-preview-window.md). Nothing of it is built.
 
 ![A running job, its change and its page, 1440 px](preview-1440.png)
 
 Source: [preview.html](preview.html), drawn by hand with invented data and NERV's dark colours, not yet with 🧱 Bricks parts.
+
+## The two buttons
+
+Drawn 2026-12-23 for F-174-T57; the owner has not seen it yet, and neither button is built before his yes. "Take a picture" on the Preview window ([how, and where it is kept](../../decisions/coding-preview-window.md#10-a-picture-of-the-page)) and "Open in Mac terminal" on a terminal window ([why and who may press it](../../decisions/coding-mac-terminal.md)).
+
+![A terminal with Open in Mac terminal, the preview with Take a picture, and what follows each press, 1440 px](buttons-1440.png)
+
+Source: [buttons.html](buttons.html), drawn by hand with invented data, not yet with 🧱 Bricks parts.

@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
+import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
-import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
+import {
+  buildAgentCommand,
+  createAgentRunner,
+  isLocalModel,
+  parseAgentOutput,
+  scrubAgentEnv,
+} from '../src/coding-agents.ts';
+
+const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -53,10 +62,13 @@ describe('F-090-T06 coding agent adapters', () => {
       '-p',
       'do X',
       '--output-format',
-      'json',
+      // F-216-T02: the messages as they come, for the job panel (the command line asks for --verbose with it).
+      'stream-json',
+      '--verbose',
       '--permission-mode',
       'acceptEdits',
       '--setting-sources=',
+      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--append-system-prompt',
@@ -67,7 +79,8 @@ describe('F-090-T06 coding agent adapters', () => {
       'opus',
     ]);
     const codex = buildAgentCommand('codex', { prompt: 'do X', worktree: '/w' });
-    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', 'do X']);
+    const closed = ['-c', 'sandbox_workspace_write.network_access=false'];
+    assert.deepEqual(codex.args, ['exec', '--json', '-C', '/w', '--sandbox', 'workspace-write', ...closed, 'do X']);
     const opencode = buildAgentCommand('opencode', { prompt: 'do X', worktree: '/w', model: 'qwen3-coder:30b' });
     assert.deepEqual(opencode.args, ['run', '--model', 'ollama/qwen3-coder:30b', 'do X']);
     for (const c of [claude, codex, opencode])
@@ -132,6 +145,107 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.equal(decide('Grep', { pattern: 'token', path: '..' }), 'deny');
     },
   );
+
+  // B-561-T01 (owner 2026-12-22): only Explore, the search helper, starts in a claude job. An allow-list: every other
+  // type, a new or unknown one too, is refused, and so is Workflow, which starts helpers of its own.
+  it(
+    'B-561: the claude CLI hook lets a job start Explore and no other helper',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-helper-hook-wt-'));
+      dirs.push(wt);
+      const { args } = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(args[args.indexOf('--settings') + 1]!);
+      const decide = (tool_name: string, tool_input: unknown) => {
+        const entry = settings.hooks.PreToolUse.find((m: { matcher: string }) =>
+          m.matcher.split('|').includes(tool_name),
+        );
+        assert.ok(entry, `a hook for ${tool_name}`);
+        assert.equal(entry.hooks[0].onFailure, 'block');
+        return JSON.parse(
+          execFileSync('sh', ['-c', entry.hooks[0].command], {
+            input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: wt }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput;
+      };
+      assert.equal(decide('Agent', { subagent_type: 'Explore', prompt: 'find x' }).permissionDecision, 'allow');
+      for (const type of [
+        'general-purpose',
+        'Plan',
+        'design-reviewer',
+        'some-plugin:helper',
+        'explore',
+        'a-new-type',
+        '',
+        undefined,
+        ['Explore'],
+      ]) {
+        const said = decide('Agent', { subagent_type: type, prompt: 'find x' });
+        assert.equal(said.permissionDecision, 'deny', String(type));
+        assert.match(said.permissionDecisionReason, /only the Explore helper/);
+      }
+      // The tool's name before Claude Code 2.1.63.
+      assert.equal(decide('Task', { subagent_type: 'general-purpose' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { script: 'x' }).permissionDecision, 'deny');
+      assert.equal(decide('Workflow', { subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Some built-in skills (code-review, review) run in a helper of their own, with no Agent call, and the call does not
+      // say which: every skill is refused, in words of its own.
+      const skill = decide('Skill', { skill: 'code-review' });
+      assert.equal(skill.permissionDecision, 'deny');
+      assert.match(skill.permissionDecisionReason, /^Skills cannot run in a NERV job/);
+      assert.equal(decide('Skill', { skill: 'x', subagent_type: 'Explore' }).permissionDecision, 'deny');
+      // Explore runs on the model it is given, and the ledger files its cost under the job's own: it may name none.
+      const priced = decide('Agent', { subagent_type: 'Explore', prompt: 'find x', model: 'opus' });
+      assert.equal(priced.permissionDecision, 'deny');
+      assert.match(priced.permissionDecisionReason, /without a model/);
+      // A prompt for later is no use to a job, and would be one more way to start something.
+      for (const tool of ['CronCreate', 'ScheduleWakeup']) {
+        const later = decide(tool, { cron: '* * * * *', delaySeconds: 60, prompt: '/code-review' });
+        assert.equal(later.permissionDecision, 'deny', tool);
+        assert.match(later.permissionDecisionReason, /schedules nothing/);
+      }
+    },
+  );
+
+  // A prompt such as "/code-review …" started a helper with Edit and Write and no job rules, with no Skill call for the
+  // hook to see (claude 2.1.355, a fake API).
+  it('B-561: a claude job runs no slash command', () => {
+    const { args } = buildAgentCommand('claude', { prompt: '/code-review x', worktree: '/w' });
+    assert.ok(args.includes('--disable-slash-commands'), args.join(' '));
+  });
+
+  it("B-561: a claude job's tokens include its helpers', which only modelUsage counts", () => {
+    const out = parseAgentOutput(
+      'claude',
+      JSON.stringify({
+        result: 'ok',
+        usage: { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 },
+        modelUsage: {
+          'model-a': { inputTokens: 10, outputTokens: 3, cacheReadInputTokens: 40, cacheCreationInputTokens: 5 },
+          'model-b': { inputTokens: 100, outputTokens: 30, cacheReadInputTokens: 400, cacheCreationInputTokens: 50 },
+        },
+      }),
+    );
+    assert.equal(out.tokens, 638);
+    assert.deepEqual(out.usage, [
+      { inputTokens: 605, outputTokens: 33, cacheReadTokens: 440, cacheWriteTokens: 55, reasoningTokens: null },
+    ]);
+    // A count one model does not report stays unknown in the ledger, never a guess.
+    const part = parseAgentOutput(
+      'claude',
+      JSON.stringify({ result: 'ok', usage: {}, modelUsage: { 'model-a': { inputTokens: 10, outputTokens: 3 } } }),
+    );
+    assert.deepEqual(part.usage, [
+      { inputTokens: null, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+    ]);
+    // A model's entry with no count at all, or none: `usage` says at least what the main agent used.
+    for (const entry of [{}, null, 'x', { costUSD: 1 }]) {
+      const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 40, cache_creation_input_tokens: 5 };
+      const json = JSON.stringify({ result: 'ok', usage, modelUsage: { 'model-a': entry } });
+      assert.equal(parseAgentOutput('claude', json).tokens, 58, JSON.stringify(entry));
+    }
+  });
 
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(
@@ -245,6 +359,55 @@ describe('F-090-T06 coding agent adapters', () => {
   );
 
   it(
+    'B-582: a claude job stopped by its own limit says so, with the tokens and cost it used',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      // As claude 2.1 ends such a run (a real run, 2026-12-23): exit 1, no result text, its counts in modelUsage only.
+      const fake = fakeAgent(
+        JSON.stringify({
+          type: 'result',
+          subtype: 'error_max_budget_usd',
+          is_error: true,
+          session_id: 's',
+          total_cost_usd: 3.0142,
+          usage: {
+            input_tokens: 0,
+            output_tokens: 0,
+            cache_read_input_tokens: 0,
+            cache_creation_input_tokens: 0,
+          },
+          modelUsage: {
+            'claude-invented': {
+              inputTokens: 2,
+              outputTokens: 74,
+              cacheReadInputTokens: 12282,
+              cacheCreationInputTokens: 8071,
+            },
+          },
+          errors: ['Reached maximum budget ($3)'],
+        }),
+        { exit: 1 },
+      );
+      const out = await createAgentRunner('claude', { bin: fake.bin, maxBudgetUsd: 3, timeoutMs: 10000 })(
+        fake.work,
+        'p',
+        new AbortController().signal,
+      );
+      assert.equal(out.reachedLimit, true);
+      assert.equal(out.testPassed, false);
+      assert.equal(out.testSummary, 'Stopped: it reached its limit of $3.00 (used $3.01).');
+      assert.equal(out.tokens, 20429);
+      assert.equal(out.costUsd, 3.0142);
+      assert.equal(out.usage?.[0]?.outputTokens, 74);
+    },
+  );
+
+  it('B-582: one limit per job for every claude job: apiCredit.jobUsd, or 3 dollars when none is set', () => {
+    assert.equal(claudeJobLimitUsd({ jobUsd: 4, dayUsd: 50 }), 4);
+    assert.equal(claudeJobLimitUsd(undefined), 3);
+  });
+
+  it(
     'reports a non-zero exit as not passed with the output tail',
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
@@ -276,6 +439,120 @@ describe('F-090-T06 coding agent adapters', () => {
     await assert.rejects(p, /cancelled/);
     assert.ok(Date.now() - t0 < 10000);
   });
+
+  // The second agent ends at once, but what it started, with no output to hold open, does not.
+  for (const [what, trap, output] of [
+    ['an agent that ignores the stop, with what it started', "trap '' TERM", ''],
+    ['what an agent started that ignores the stop', '', '>/dev/null 2>&1'],
+  ])
+    it(`B-591: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // Both end by themselves after 20 s, whatever the test does.
+      const wait = 'for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done';
+      writeFileSync(
+        bin,
+        `#!/bin/sh\n${trap}\n(trap '' TERM; echo > '${dir}/up'; ${wait}) ${output} &\necho $! > '${dir}/child'\n${wait}\n`,
+      );
+      chmodSync(bin, 0o755);
+      const from = Date.now();
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up')) || !existsSync(join(dir, 'child')))
+        await new Promise((r) => setTimeout(r, 20));
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 15_000, 'not at its own end');
+      await new Promise((r) => setTimeout(r, 200));
+      assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
+    });
+
+  /** Stops an agent that has started `command` (JavaScript, ended after 5 s at the latest) in a group of its own or not. */
+  async function stopWith(command: string, own: boolean, stopGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-tree-'));
+    dirs.push(dir);
+    const bin = join(dir, 'agent');
+    const script = `const fs = require('node:fs'); setTimeout(() => process.exit(), 5000); ${command} fs.writeFileSync('up', '');`;
+    writeFileSync(
+      bin,
+      `#!${process.execPath}
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script)}], { detached: ${own}, stdio: 'ignore' });
+require('node:fs').writeFileSync('child', String(child.pid));
+setTimeout(() => process.exit(), 5000);
+`,
+    );
+    chmodSync(bin, 0o755);
+    const stop = new AbortController();
+    const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs })(dir, 'p', stop.signal);
+    while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+    const pid = Number(readFileSync(join(dir, 'child'), 'utf8'));
+    stop.abort();
+    await assert.rejects(p, /cancelled/);
+    const runs = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    // One left is not signalled here: it ends by itself.
+    const left = runs();
+    return { left, said: (file: string) => existsSync(join(dir, file)) };
+  }
+
+  // Claude Code runs each command in a process group of its own.
+  it(
+    'B-591: ends a command in a process group of its own',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const polite = await stopWith(
+        "process.on('SIGTERM', () => { fs.writeFileSync('asked', ''); process.exit(); });",
+        true,
+        3000,
+      );
+      assert.deepEqual([polite.left, polite.said('asked')], [false, true]);
+      assert.equal((await stopWith("process.on('SIGTERM', () => {});", true, 300)).left, false);
+    },
+  );
+
+  it(
+    'B-591: gives what the agent started its time to end, although the agent ended at once',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const slow =
+        "process.on('SIGTERM', () => setTimeout(() => { fs.writeFileSync('done', ''); process.exit(); }, 700));";
+      const { left, said } = await stopWith(slow, false, 4000);
+      assert.deepEqual([left, said('done')], [false, true]);
+    },
+  );
+
+  it(
+    'B-591: a stopped job ends although a program NERV cannot find holds its output open',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-orphan-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // In a group of its own, and its parent has ended; it ends by itself after 12 s.
+      const middle = `require('node:child_process').spawn(process.execPath, ['-e', "require('node:fs').writeFileSync('up', ''); setTimeout(() => {}, 12000)"], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();`;
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(middle)}], { stdio: 'inherit' });
+setTimeout(() => {}, 12000);
+`,
+      );
+      chmodSync(bin, 0o755);
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+      const from = Date.now();
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 6000, 'not when that program ends');
+    },
+  );
 
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
@@ -370,6 +647,13 @@ describe('F-090-T06 coding agent adapters', () => {
       /setup: coding jobs run on macOS and Linux bases, not Windows/,
     );
   });
+  it('B-556: every agent refuses there before a worktree is made, and none refuses elsewhere', () => {
+    for (const kind of ['claude', 'codex', 'antigravity', 'opencode'] as const) {
+      const options = { timeoutMs: 1000, model: 'm' };
+      assert.equal(createAgentRunner(kind, options, 'win32').refusal?.(), NO_CODING_ON_WINDOWS, kind);
+      assert.equal(createAgentRunner(kind, options, 'darwin').refusal?.(), undefined, kind);
+    }
+  });
 });
 
 /** F-232-T01: agy's stream-json, as `agy -p … --output-format stream-json` prints it (invented text and ids). */
@@ -401,6 +685,14 @@ const agyStream = (result: Record<string, unknown>) =>
   ]
     .map((l) => JSON.stringify(l))
     .join('\n') + '\n';
+
+it('F-216-T09: a local model is any name Ollama gives one, also a long one from Hugging Face; never a -cloud tag', () => {
+  const long = `hf.co/invented-team/${'Invented-Coder-30B-A3B-Instruct-'.repeat(2)}GGUF:UD-Q4_K_XL`;
+  assert.ok(long.length > 60);
+  for (const name of ['qwen3-coder:30b', 'team/coder:7b', long]) assert.equal(isLocalModel(name), true, name);
+  for (const name of ['', 'two words', '-flag', 'x'.repeat(201), 'qwen3-coder:480b-cloud'])
+    assert.equal(isLocalModel(name), false, name);
+});
 
 describe('F-232-T01 the agy (Antigravity) adapter', () => {
   it('runs agy in print mode with stream-json, its sandbox, workspace-only files and the job commands; never a bypass', () => {

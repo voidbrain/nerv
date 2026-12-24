@@ -1,0 +1,83 @@
+/** F-174-T02: the HTTP and WebSocket doors of the terminals (docs/decisions/web-terminals.md, section 3). */
+import type { IncomingMessage, Server } from 'node:http';
+import { WebSocketServer } from 'ws';
+import { servesHost, type HostNames } from './host-check.ts';
+import { MAX_FRAME, TerminalRefused, type Terminals } from './terminals.ts';
+
+export const TERMINAL_PATH = '/terminal';
+
+/**
+ * `who` is the owner's sign-in that asked: a dashboard session or a paired device, which may type too (owner
+ * 2026-12-22, F-174-T28). The admin token, which programs hold, is none and is refused.
+ */
+export async function handleTerminalRoute(
+  terminals: Terminals,
+  req: IncomingMessage,
+  path: string,
+  who: { bearer: string; device: string; deviceId: string } | undefined,
+  readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
+  reply: (status: number, value: unknown) => void,
+): Promise<void> {
+  if (!who) {
+    reply(403, { error: 'Terminals open only from the dashboard, signed in on this base.' });
+    return;
+  }
+  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket)?$/.exec(path);
+  try {
+    if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
+    else if (path === '/api/terminals' && req.method === 'POST')
+      reply(201, await terminals.open(await readBody(req), who.device));
+    else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
+    else if (path === '/api/terminals/layout' && req.method === 'PUT') {
+      await terminals.saveLayout(who.deviceId, await readBody(req));
+      reply(200, { ok: true });
+    } else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
+    else if (one && !one[2] && req.method === 'DELETE') {
+      terminals.close(one[1]!);
+      reply(200, { ok: true });
+    } else reply(404, { error: 'Unknown operation.' });
+  } catch (e) {
+    if (!(e instanceof TerminalRefused)) throw e;
+    reply(e.status, { error: e.message });
+  }
+}
+
+/** Whether the page that asks is this base's own: its origin names the very host it asked, and this base serves it. */
+async function ownPage(req: IncomingMessage, hostNames: HostNames | undefined): Promise<boolean> {
+  const { host, origin } = req.headers;
+  if (!host || !origin || (origin !== `http://${host}` && origin !== `https://${host}`)) return false;
+  return servesHost(host, []) || (hostNames !== undefined && servesHost(host, await hostNames()));
+}
+
+/** Joins `GET /terminal?ticket=…` to its terminal; anything else gets a 401 before the socket opens. */
+export function attachTerminalSocket(
+  server: Server,
+  terminals: Terminals,
+  options: { signedIn: (bearer: string) => boolean; hostNames?: HostNames; onAttack?: (detail: string) => void },
+): WebSocketServer {
+  const ws = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME, perMessageDeflate: false });
+  server.on('upgrade', (req, socket, head) => {
+    if (!isTerminalUpgrade(req)) return;
+    socket.on('error', () => socket.destroy());
+    const refuse = () => socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n', () => socket.destroy());
+    void (async () => {
+      if (!(await ownPage(req, options.hostNames))) {
+        options.onAttack?.(`${TERMINAL_PATH} from ${(req.headers.origin ?? 'no page').slice(0, 60)}`);
+        refuse();
+        return;
+      }
+      const ticket = /^\/terminal\?ticket=([A-Za-z0-9_-]{43})$/.exec(req.url ?? '')?.[1];
+      const taken = ticket ? terminals.take(ticket) : undefined;
+      if (!taken || !options.signedIn(taken.session)) {
+        refuse();
+        return;
+      }
+      ws.handleUpgrade(req, socket, head, (client) =>
+        terminals.attach(taken.id, client, () => options.signedIn(taken.session)),
+      );
+    })().catch(refuse);
+  });
+  return ws;
+}
+
+export const isTerminalUpgrade = (req: IncomingMessage): boolean => req.url?.split('?')[0] === TERMINAL_PATH;

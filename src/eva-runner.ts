@@ -1,11 +1,12 @@
 // EVA runner (F-049): runs one job in a fresh instance of its EVA class, confined by the host sandbox (sandbox-exec on
 // macOS, bwrap on Linux), and discards the instance after.
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { EVA_CLASS_SPECS } from './eva-classes.ts';
+import { jobDeniedPorts } from './apps.ts';
 import { EVA_DENIED_LOCAL_PORTS } from './policy.ts';
 import {
   startEgressProxy,
@@ -15,6 +16,7 @@ import {
 } from './egress-proxy.ts';
 import { asJobUser, endJobUser, stageRuntime, type EvaJobUser } from './eva-job-user.ts';
 import type { EvaClass } from './pilots.ts';
+import { DescendantTracker } from './process-tree.ts';
 
 export const DEFAULT_SANDBOX_EXEC_PATH = '/usr/bin/sandbox-exec';
 export const DEFAULT_BWRAP_PATH = '/usr/bin/bwrap';
@@ -37,6 +39,8 @@ export interface Eva03SeatbeltOptions {
    * tools process reads its `config.json`. The database, keys and every other file there stay denied.
    */
   readonly readableStateFiles?: readonly string[];
+  /** F-265-T10: localhost ports no job reaches, next to NERV's own: those of the apps on this machine. */
+  readonly deniedLocalPorts?: readonly number[];
 }
 
 export interface Eva03JobSpec {
@@ -135,7 +139,8 @@ export interface Eva03JobResult {
   readonly containment: 'best-effort';
 }
 
-function escapeSbString(value: string): string {
+/** A path inside a quoted string of a macOS sandbox profile. */
+export function escapeSbString(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
 }
 
@@ -169,6 +174,9 @@ function validateEvaSandboxOptions(
   if (ports.some((p) => !validPort(p))) throw new Error('Egress ports must be whole numbers from 1 to 65535.');
   if (ports.some((p) => EVA_DENIED_LOCAL_PORTS.includes(p)))
     throw new Error(`No EVA class reaches NERV's own ports (${EVA_DENIED_LOCAL_PORTS.join(', ')}).`);
+  const deniedPorts = options.deniedLocalPorts ?? [];
+  const taken = ports.find((p) => deniedPorts.includes(p));
+  if (taken) throw new Error(`No EVA class reaches port ${taken}: it belongs to an app on this machine.`);
 
   const workspace = canonicalExistingPath(options.workspaceDir);
   const homeDir = canonicalExistingPath(options.hostHomeDir);
@@ -188,23 +196,34 @@ function validateEvaSandboxOptions(
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) throw new Error(`Not a plain file name: ${name}`);
     return join(stateDir, name);
   });
-  return { spec, egress, writable, workspace, homeDir, stateDir, readOnly, deniedReads, neverRead, stateFiles };
+  return {
+    spec,
+    egress,
+    deniedPorts,
+    writable,
+    workspace,
+    homeDir,
+    stateDir,
+    readOnly,
+    deniedReads,
+    neverRead,
+    stateFiles,
+  };
 }
 
 /**
  * F-049-T07: the Seatbelt profile for one job of a class (decisions/eva-runner.md). Every class: writes only in its
- * workspace, no NERV state, no $HOME, no Keychain, no inbound connections. EVA-03 and EVA-00: no network. EVA-01:
- * writes also in its granted paths, connections only to granted `localhost` ports. EVA-02: as EVA-01, plus granted
- * ports on any host. No class reaches NERV's admin ports. A class's network or writes it may not have are refused.
+ * workspace, no NERV state, no $HOME, no Keychain, no inbound connections, no signal to a process outside. EVA-03 and
+ * EVA-00: no network. EVA-01: writes also in its granted paths, connections only to granted `localhost` ports. EVA-02:
+ * as EVA-01, plus granted ports on any host. No class reaches NERV's admin ports. A class's network or writes it may
+ * not have are refused.
  */
 export function buildEvaSeatbeltProfile(
   evaClass: EvaClass,
   options: Eva03SeatbeltOptions & Pick<EvaJobSpec, 'writablePaths' | 'egress'>,
 ): string {
-  const { egress, writable, workspace, readOnly, deniedReads, neverRead, stateFiles } = validateEvaSandboxOptions(
-    evaClass,
-    options,
-  );
+  const { egress, deniedPorts, writable, workspace, readOnly, deniedReads, neverRead, stateFiles } =
+    validateEvaSandboxOptions(evaClass, options);
 
   const lines: string[] = [
     '(version 1)',
@@ -215,12 +234,15 @@ export function buildEvaSeatbeltProfile(
     ...(egress.anyHost ?? []).map((p) => `(allow network-outbound (remote ip "*:${p}"))`),
     // Name lookups go through mDNSResponder; a class with no host ports needs none.
     ...(egress.anyHost?.length ? [] : ['(deny mach-lookup (global-name "com.apple.dnssd.service"))']),
-    ...EVA_DENIED_LOCAL_PORTS.map((p) => `(deny network-outbound (remote ip "localhost:${p}"))`),
+    ...[...EVA_DENIED_LOCAL_PORTS, ...deniedPorts].map((p) => `(deny network-outbound (remote ip "localhost:${p}"))`),
     '(deny file-write*)',
     `(allow file-write* (subpath "${escapeSbString(workspace)}"))`,
     ...writable.map((w) => `(allow file-write* (subpath "${escapeSbString(w)}"))`),
     '(allow file-write* (literal "/dev/null"))',
     '(deny mach-lookup (global-name "com.apple.SecurityServer") (global-name "com.apple.securityd"))',
+    // B-584: a job may end its own children, and signals nothing outside its sandbox.
+    '(deny signal)',
+    '(allow signal (target same-sandbox))',
   ];
 
   for (const p of deniedReads) {
@@ -307,121 +329,6 @@ export function buildEva03CleanEnv(
   };
 }
 
-/** One process as `ps` lists it; `started` tells a reused pid from the process that had it before. */
-interface ProcessEntry {
-  readonly pid: number;
-  readonly ppid: number;
-  readonly started: string;
-}
-
-/** The process table, or null when it could not be read (a missing or hung `ps`, a full process table). */
-function listProcesses(psPath: string): Promise<ProcessEntry[] | null> {
-  return new Promise((resolve) => {
-    execFile(psPath, ['-A', '-o', 'pid=,ppid=,lstart='], { maxBuffer: 8 * 1024 * 1024, timeout: 2000 }, (err, out) => {
-      if (err) return resolve(null);
-      resolve(
-        out
-          .split('\n')
-          .map((line) => /^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line))
-          .filter((m): m is RegExpExecArray => m !== null)
-          .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), started: m[3]! })),
-      );
-    });
-  });
-}
-
-/**
- * B-099: the processes a job started, including one in its own session (setsid) that its process-group kill misses.
- * The job's process tree is sampled while it runs; a process whose parent has exited is still known from an earlier
- * sample. Best effort: a process that detaches and loses its parent between two samples is never seen. A pid is only
- * signalled while its start time matches.
- */
-class DescendantTracker {
-  private readonly known = new Map<number, string>();
-  private timer: NodeJS.Timeout | undefined;
-  private sampling: Promise<void> = Promise.resolve();
-  private readonly rootPid: number;
-  private readonly psPath: string;
-  /** False once the process table could not be read: what the job left running is then unknown. */
-  tracked = true;
-  constructor(rootPid: number, psPath: string, intervalMs = 100) {
-    this.rootPid = rootPid;
-    this.psPath = psPath;
-    this.timer = setInterval(() => void this.sample(), intervalMs);
-    this.timer.unref();
-    void this.sample();
-  }
-  /** Adds the job's descendants; returns how many were new, or null when the table could not be read. */
-  sample(): Promise<number | null> {
-    const next = this.sampling.then(async () => {
-      const table = await listProcesses(this.psPath);
-      // A failed listing keeps what is known: it never counts as "everything ended".
-      if (!table) {
-        this.tracked = false;
-        return null;
-      }
-      let added = 0;
-      const live = new Map(table.map((e) => [e.pid, e.started]));
-      for (const [pid, started] of this.known) if (live.get(pid) !== started) this.known.delete(pid);
-      const parents = new Set([this.rootPid, ...this.known.keys()]);
-      for (let grew = true; grew;) {
-        grew = false;
-        for (const e of table)
-          if (parents.has(e.ppid) && !parents.has(e.pid) && e.pid !== process.pid) {
-            parents.add(e.pid);
-            this.known.set(e.pid, e.started);
-            added++;
-            grew = true;
-          }
-      }
-      return added;
-    });
-    this.sampling = next.then(() => undefined);
-    return next;
-  }
-  /** The known descendants still running, or null when the table could not be read. */
-  private async running(): Promise<number[] | null> {
-    const table = await listProcesses(this.psPath);
-    if (!table) {
-      this.tracked = false;
-      return null;
-    }
-    const live = new Map(table.map((e) => [e.pid, e.started]));
-    return [...this.known].filter(([pid, started]) => live.get(pid) === started).map(([pid]) => pid);
-  }
-  private ended?: Promise<{ killed: number; survivors: number[] }>;
-  /**
-   * Stops sampling and ends every known descendant: each is stopped first (SIGSTOP, so it can start nothing more), the
-   * tree is sampled again until nothing new appears, then all are killed (SIGKILL) and the table is read once more.
-   */
-  endAll(): Promise<{ killed: number; survivors: number[] }> {
-    return (this.ended ??= this.end());
-  }
-  private async end(): Promise<{ killed: number; survivors: number[] }> {
-    clearInterval(this.timer);
-    const signal = (pids: number[], sig: NodeJS.Signals) => {
-      for (const pid of pids)
-        try {
-          process.kill(pid, sig);
-        } catch {
-          // already gone
-        }
-    };
-    for (let round = 0; round < 10; round++) {
-      const added = await this.sample();
-      const now = await this.running();
-      if (now) signal(now, 'SIGSTOP');
-      if (!added) break;
-    }
-    const first = (await this.running()) ?? [...this.known.keys()];
-    signal(first, 'SIGKILL');
-    signal(first, 'SIGCONT');
-    await new Promise((done) => setTimeout(done, 50));
-    const survivors = (await this.running()) ?? [];
-    return { killed: first.length - survivors.length, survivors };
-  }
-}
-
 function terminateProcessGroup(pid: number): void {
   try {
     process.kill(-pid, 'SIGTERM');
@@ -487,6 +394,12 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
   let workspaceDiscarded = false;
   let tracker: DescendantTracker | undefined;
   let egressProxy: EgressProxyHandle | undefined;
+  // F-265-T10: read when the job starts. A caller that does not say where NERV's home is would leave the apps open.
+  let deniedLocalPorts: number[] = [];
+  const closeAppPorts = () => {
+    if (!spec.nervStateDir) throw new Error('A job with a network needs nervStateDir: its apps.json names the ports.');
+    deniedLocalPorts = jobDeniedPorts(spec.nervStateDir);
+  };
   try {
     if (spec.scrollsEgressAllow !== undefined) {
       if (cls.network.mode === 'deny') {
@@ -500,13 +413,15 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
         if (spec.egress?.anyHost?.length || spec.egress?.localhost?.length) {
           throw new Error('scrollsEgressAllow cannot be combined with raw egress port grants.');
         }
+        closeAppPorts();
         egressProxy = await startEgressProxy({
           allowedDestinations: spec.scrollsEgressAllow,
+          deniedPorts: deniedLocalPorts,
           lookup: spec.egressLookup,
           onDecision: spec.onEgressDecision,
         });
       }
-    }
+    } else if (spec.egress?.anyHost?.length || spec.egress?.localhost?.length) closeAppPorts();
     const effectiveEgress = egressProxy ? { localhost: [egressProxy.port] } : spec.egress;
     const proxyEnv = egressProxy
       ? {
@@ -536,6 +451,7 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
             readableStateFiles: spec.readableStateFiles,
             writablePaths: spec.writablePaths,
             egress: effectiveEgress,
+            deniedLocalPorts,
           });
           writeFileSync(profilePath, profile, 'utf8');
           // B-418: sudo's env_reset drops what the owner's process sets, and its rule allows only sandbox-exec, so
@@ -560,6 +476,7 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
           readableStateFiles: spec.readableStateFiles,
           writablePaths: spec.writablePaths,
           egress: effectiveEgress,
+          deniedLocalPorts,
           command: spec.command,
           args: spec.args,
         });
@@ -590,7 +507,14 @@ export async function runEvaJob(spec: EvaJobSpec): Promise<Eva03JobResult> {
         detached: true,
         stdio: [spec.onBridgeLine ? 'pipe' : 'ignore', 'pipe', 'pipe'],
       });
-      if (child.pid) tracker = new DescendantTracker(child.pid, spec.psPath ?? '/bin/ps');
+      if (child.pid)
+        tracker = new DescendantTracker(
+          child.pid,
+          spec.psPath ?? '/bin/ps',
+          () => child.exitCode === null && child.signalCode === null,
+        );
+      // B-586: a job can end or close its input before an answer (EPIPE); how it ended says the rest.
+      child.stdin?.on('error', () => undefined);
 
       const stdoutChunks: Buffer[] = [];
       const stderrChunks: Buffer[] = [];

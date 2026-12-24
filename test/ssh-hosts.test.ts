@@ -2,6 +2,7 @@
 // Invented names and documentation addresses only; the config is a file in a temporary folder, never the owner's.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -71,9 +72,10 @@ describe('the SSH hosts over HTTP', () => {
   let config = '';
   let store: Store;
   let server: ReturnType<typeof makeServer>;
+  let attacks: string[] = [];
   const start = async (sshConfig?: string) => {
     store = new Store(':memory:', undefined, { home: root });
-    server = makeServer(store, token, { ...(sshConfig ? { sshConfig } : {}) });
+    server = makeServer(store, token, { ...(sshConfig ? { sshConfig } : {}), onAttack: (d) => void attacks.push(d) });
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
   };
   const call = async (path: string, init: RequestInit = {}, bearer = token) => {
@@ -84,8 +86,10 @@ describe('the SSH hosts over HTTP', () => {
     return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
   const post = (value: unknown) => call('ssh-hosts', { method: 'POST', body: JSON.stringify(value) });
+  const remove = (alias: unknown) => call('ssh-hosts', { method: 'DELETE', body: JSON.stringify({ alias }) });
 
   beforeEach(() => {
+    attacks = [];
     root = mkdtempSync(join(tmpdir(), 'nerv-ssh-hosts-'));
     mkdirSync(join(root, '.ssh'));
     config = join(root, '.ssh', 'config');
@@ -115,10 +119,10 @@ describe('the SSH hosts over HTTP', () => {
       });
       assert.deepEqual((await call('ssh-hosts')).body, { hosts: [{ alias: 'lab', label: 'Lab box' }] });
       assert.doesNotMatch(JSON.stringify((await call('ssh-hosts')).body), /192\.0\.2\.10|tester/, 'no address saved');
-      assert.deepEqual(await call('ssh-hosts/lab', { method: 'DELETE' }), { status: 200, body: { hosts: [] } });
-      assert.equal((await call('ssh-hosts/lab', { method: 'DELETE' })).status, 404);
+      assert.deepEqual(await remove('lab'), { status: 200, body: { hosts: [] } });
+      assert.equal((await remove('lab')).status, 404);
       assert.doesNotMatch(said.join('\n'), /192\.0\.2\.10|tester|lab/i);
-      assert.deepEqual((await call('sorties')).body, { items: [], next: null }, 'no ledger entry');
+      assert.deepEqual((await call('sorties')).body, [], 'no ledger entry');
     } finally {
       for (const s of spies) s.mock.restore();
     }
@@ -143,6 +147,31 @@ describe('the SSH hosts over HTTP', () => {
     assert.equal((await call('ssh-config?path=/etc/hosts')).status, 400, 'the page never names the file');
     rmSync(config);
     assert.deepEqual((await call('ssh-config')).body, { state: 'missing', hosts: [], notes: [] });
+  });
+
+  it('no address holds the name of a host: the attack signal repeats the address of a refused request', async () => {
+    await start(config);
+    await post({ alias: 'lab', label: 'Lab' });
+    assert.equal((await call('ssh-hosts/lab', { method: 'DELETE' })).status, 404, 'no such address');
+    assert.equal((await remove(7)).status, 404);
+    const status = await new Promise((done, fail) => {
+      const { port } = server.address() as AddressInfo;
+      const headers = {
+        'authorization': `Bearer ${token}`,
+        'content-type': 'application/json',
+        'host': 'other.example',
+      };
+      request({ port, host: '127.0.0.1', path: '/api/ssh-hosts', method: 'DELETE', headers }, (r) => {
+        r.resume();
+        done(r.statusCode);
+      })
+        .on('error', fail)
+        .end(JSON.stringify({ alias: 'lab' }));
+    });
+    assert.equal(status, 421);
+    assert.equal(attacks.length, 1);
+    assert.doesNotMatch(attacks.join(), /lab/i);
+    assert.equal(store.sshHosts().list().length, 1, 'still saved');
   });
 
   it('a service that was given no config file reads none', async () => {

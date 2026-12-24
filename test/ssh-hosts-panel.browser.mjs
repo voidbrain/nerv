@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { add: 'Add a host', saved: 'Host saved.', removed: 'Host removed.', count: '3 / 8 saved', via: 'through' },
@@ -107,15 +107,31 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           offered[1],
           new RegExp(`greenhouse.*gardener@greenhouse\\.example\\.net · ${words.via} workbench`),
         );
+        // The host's label and the other field's stand on one line.
+        const tops = await evaluate(
+          `[...${panel}.querySelectorAll('form label')].map((l) => l.getBoundingClientRect().top)`,
+        );
+        assert.ok(tops.length === 2 && Math.abs(tops[0] - tops[1]) <= 1, `labels at ${tops}`);
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('nerv-ssh-hosts-panel')), NO_FINDINGS, 'axe with the list open');
+        // The open list lies over the text under it, so axe cannot decide the contrast there: it is measured here.
+        const over = {
+          '[role="listbox"]': 'measured here',
+          '[data-testid="sh-notes"]': 'measured here',
+          'bx-form-field': 'measured here; its field is empty',
+        };
+        const contrast = textContrast(
+          'nerv-ssh-hosts-panel :is([role="listbox"], [data-testid="sh-notes"], bx-form-field)',
+        );
+        assert.deepEqual(await evaluate(axeRun('nerv-ssh-hosts-panel', over)), NO_FINDINGS, 'axe with the list open');
+        assert.deepEqual(await evaluate(contrast), [], 'contrast with the list open');
         await shot(1440);
         await size(390, 844);
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
-        assert.deepEqual(await evaluate(axeRun('nerv-ssh-hosts-panel')), NO_FINDINGS, 'axe at 390 px');
+        assert.deepEqual(await evaluate(axeRun('nerv-ssh-hosts-panel', over)), NO_FINDINGS, 'axe at 390 px');
+        assert.deepEqual(await evaluate(contrast), [], 'contrast at 390 px');
         await shot(390);
 
         // The keyboard picks the first one; its name is the label until another is written.

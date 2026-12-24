@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-531",
-  "kind": "bug",
-  "title": "Two root activations started together can both be refused: port in use",
-  "priority": "P3",
-  "opened": "2026-12-22",
-  "reviewed": "2026-12-22"
-}

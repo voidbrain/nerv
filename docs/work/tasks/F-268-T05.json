@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-268-T05",
+  "parent": "F-268",
+  "title": "Every job has a use limit, and the daily and per-job limits hold with no card",
+  "goal": "The limits do the stopping, for subscription jobs too",
+  "status": "planned",
+  "acceptance": [
+    "Tests: with no card, a claude-sdk queue stops at apiCredit.dayUsd and each job at apiCredit.jobUsd; a claude subscription job gets the measured limit as an equivalent value; no queue is asked for a dollar cap, and one that is set still holds",
+    "Codex has no such switch in its command, and as read in src/coding-agents.ts it reports tokens when a turn completes: check with a real run whether it reports them earlier; if not, its limit is the time, and the record says so. OpenCode reports no tokens: its limit is the time",
+    "Failing test first (review of #2511): a claude-sdk job that the day's credit refuses, or cuts below its own limit, leaves its step to start again when the credit is there; today such a step waits for the owner as a job that ended without a report; the work it had not committed is kept on its branch, not only in its worktree"
+  ],
+  "dependsOn": [
+    "F-268-T02",
+    "B-582-T01",
+    "F-268-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

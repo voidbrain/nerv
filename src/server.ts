@@ -1,6 +1,7 @@
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
+import { parseLaneNext } from './lane-next.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
   isLoopbackBase,
@@ -14,6 +15,7 @@ import {
 } from './pairing-qr.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import type { AppsApi } from './apps-api.ts';
 import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
@@ -23,9 +25,12 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
+import { validPage } from './comms-view.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { attachTerminalSocket, handleTerminalRoute, isTerminalUpgrade } from './terminal-routes.ts';
+import type { Terminals } from './terminals.ts';
 import { servesHost, type HostNames } from './host-check.ts';
 import { toChecklistSurface } from './lists.ts';
 import { buildInfo, checkRevisionSkew } from './build.ts';
@@ -33,11 +38,16 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { codingRunsQuery } from './coding-job-history.ts';
+import { readJobPress } from './job-press.ts';
+import { readUpdaterStatus } from './updater-status.ts';
 import { validCodingJobId } from './coding-job-view.ts';
+import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
-import { ActionStillRunning, RpcFault } from './rpc.ts';
+import { parseQueueSetting } from './queue-setting.ts';
+import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
 import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
@@ -59,6 +69,7 @@ import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
 import { stepLandings } from './step-landing.ts';
+import { gateCallTimeoutMs } from './executors.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -143,6 +154,10 @@ export function makeServer(
     onAttack?: (detail: string) => void;
     /** F-174-T24: the owner's SSH config, read only when a host is added; none by default, so no test reads it. */
     sshConfig?: string;
+    /** F-174-T02: the terminals of the Coding page; none by default. The listener that takes them ends them. */
+    terminals?: Terminals;
+    /** F-265-T03: the Apps page's list; the owner's listener only, never the native companion's. */
+    apps?: AppsApi;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -171,12 +186,16 @@ export function makeServer(
   let outputStreams = 0;
   // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
   const feed = store.dashboardRevision
-    ? new DashboardFeed(() => store.dashboardRevision!(), {
-        sorties: () => store.sorties(20),
-        approvals: () => store.approvals(20),
-        history: (since) => store.dashboardHistory(since),
-        events: () => store.openEventCursors?.() ?? [],
-      })
+    ? new DashboardFeed(
+        () => store.dashboardRevision!(),
+        {
+          sorties: () => store.sorties(20),
+          approvals: () => store.approvals(20),
+          history: (since) => store.dashboardHistory(since),
+          events: () => store.openEventCursors?.() ?? [],
+        },
+        () => (options.updaterHome ? readUpdaterStatus(options.updaterHome) : null),
+      )
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
   let lastGood: LastGoodReads | undefined;
@@ -302,6 +321,7 @@ export function makeServer(
           '.html': 'text/html; charset=utf-8',
           '.js': 'text/javascript; charset=utf-8',
           '.css': 'text/css; charset=utf-8',
+          '.ttf': 'font/ttf',
           '.svg': 'image/svg+xml',
           '.png': 'image/png',
           '.ico': 'image/x-icon',
@@ -491,7 +511,15 @@ export function makeServer(
       return;
     }
     try {
-      if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
+      if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
+        // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
+        const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
+        const who =
+          root || !admin
+            ? undefined
+            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
+        await handleTerminalRoute(options.terminals, req, path, who, body, reply);
+      } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
           throw new Error('Invalid client label.');
@@ -605,6 +633,9 @@ export function makeServer(
           ('useSuggestedFix' in b && typeof b.useSuggestedFix !== 'boolean')
         )
           throw new Error('Decision must be approve, reject or edit.');
+        // B-436-T03: an approved push and its PR answer after minutes; the idle limit would close this connection first.
+        req.setTimeout(gateCallTimeoutMs(undefined)! + 5000);
+        res.once('finish', () => req.socket.setTimeout(15000));
         // F-066-T02: the admin token is the API client; a dashboard session is the dashboard.
         const decided = await store.decide(
           path.split('/').at(-1)!,
@@ -647,6 +678,16 @@ export function makeServer(
         const result = await store.spear(path.split('/')[3]!, (b.reason as string | undefined)?.trim() ?? 'dashboard');
         if (result) reply(200, result);
         else reply(404, { error: 'No sortie with that ID.' });
+      } else if (req.method === 'POST' && /^\/api\/sorties\/[a-f0-9-]+\/retry$/.test(path)) {
+        // Admin only (read-only clients stop above): the retry goes through the gate again, like the first attempt.
+        if (!store.retrySortie) {
+          reply(503, { error: 'Retry unavailable.' });
+          return;
+        }
+        if (Object.keys(await body(req)).length) throw new Error('Retry takes no body.');
+        const result = await store.retrySortie(path.split('/')[3]!);
+        if (result) reply(200, result);
+        else reply(404, { error: 'No sortie with that ID.' });
       } else if (req.method === 'GET' && /^\/api\/sorties\/[a-f0-9-]+$/.test(path)) {
         const found = await store.sortie(path.split('/')[3]!);
         if (found) reply(200, found);
@@ -672,6 +713,9 @@ export function makeServer(
         } catch (e) {
           reply(400, { error: e instanceof Error ? e.message : 'Could not regrant tools.' });
         }
+      } else if (admin && options.apps && /^\/api\/apps(?:\/|$)/.test(path)) {
+        const { status, body: answer } = await options.apps(req, url);
+        reply(status, answer);
       } else if (req.method === 'GET' && path === '/api/modules') {
         // F-159: one switch per MCP server and built-in pack; off keeps grants and data.
         if (url.search) throw new Error('Unknown modules query.');
@@ -862,13 +906,35 @@ export function makeServer(
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
         else if (req.method === 'PUT') {
-          const before = store.forecastSettings().get().queues;
-          const saved = store.forecastSettings().save(await body(req, 200000));
-          reply(200, saved);
-          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
-          // only a changed count asks again for a declined card (the page saves every setting at each change).
-          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
+          // F-268-T03: a whole saved page, maybe an old one, never changes a queue: only queue-setting does.
+          reply(200, store.forecastSettings().saveOthers(await body(req, 200000)));
+          void store.queuesSaved?.(false).catch(() => console.error('Queue supervisor tick failed.'));
         } else reply(405, { error: 'Method not allowed.' });
+      } else if (path === '/api/live-index/queue-setting') {
+        // F-268-T03: the owner's Save of the queues is their approval: a page or phone session, never the admin token.
+        if (req.method !== 'PUT') {
+          reply(405, { error: 'Method not allowed.' });
+          return;
+        }
+        if (root) {
+          reply(403, { error: 'Queues are saved on the page or the phone, not with the admin token.' });
+          return;
+        }
+        if (!store.saveQueueSetting) {
+          reply(404, { error: 'Queue settings unavailable.' });
+          return;
+        }
+        const setting = parseQueueSetting(await body(req, 40000));
+        try {
+          const { settings } = await store.saveQueueSetting(setting, sessions.has(bearer) ? 'page' : 'phone');
+          reply(200, settings);
+        } catch (e) {
+          if (!(e instanceof RpcFault) || e.code !== SETTING_CHANGED) throw e;
+          reply(409, { error: e.message });
+          return;
+        }
+        // F-185-T04: the supervisor starts or drains at once.
+        void store.queuesSaved?.(true).catch(() => console.error('Queue supervisor tick failed.'));
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.
         if (url.search) throw new Error('Unknown queues query.');
@@ -934,12 +1000,13 @@ export function makeServer(
         const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
         const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
         const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        let snapshots: AllowanceSnapshot[] = [];
+        const agy = store.agyUsage?.() ?? null;
+        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
         try {
-          snapshots = readAllowances(usageStore());
+          snapshots = [...readAllowances(usageStore()), ...snapshots];
         } catch {
-          // B-512-T01: with no store at all, a Codex limit failure is still a reading.
-          if (!codexLimit) {
+          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
+          if (!codexLimit && !agy) {
             reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
             return;
           }
@@ -947,16 +1014,30 @@ export function makeServer(
         const credit = store.apiCreditGrants?.();
         reply(
           200,
-          usageView(snapshots, Date.now(), store.runnerLastStarts?.(), credit?.grants, credit?.spentSince, codexLimit),
+          usageView(
+            snapshots,
+            Date.now(),
+            store.runnerLastStarts?.(),
+            credit?.grants,
+            credit?.spentSince,
+            codexLimit,
+            agy?.state,
+          ),
         );
       } else if (path === '/api/queues/controls') {
-        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: owner session; the admin token
+        // only pauses and stops).
         if (url.search) throw new Error('Unknown queue controls query.');
         if (!store.queueControls || !store.queueControl) {
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        if (req.method === 'GET') reply(200, { controls: store.queueControls(), spend: store.queueSpend?.() ?? [] });
+        if (req.method === 'GET')
+          reply(200, {
+            controls: store.queueControls(),
+            spend: store.queueSpend?.() ?? [],
+            credit: store.creditLimits?.() ?? null,
+          });
         else if (req.method === 'POST') {
           const b = await body(req, 200);
           const action = b.action;
@@ -966,10 +1047,18 @@ export function makeServer(
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
             throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          if (root && action === 'resume') {
+            reply(403, {
+              error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',
+            });
+            return;
+          }
           reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
-        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
+        // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST). NERV freezes
+        // the same batch by itself, and a paused or unsaved queue still starts nothing, so the token gains nothing here.
         if (url.search) throw new Error('Unknown next batch query.');
         if (!store.queueNext) {
           reply(404, { error: 'Queue state unavailable.' });
@@ -978,9 +1067,13 @@ export function makeServer(
         reply(200, await store.queueNext(Number(path.split('/')[3])));
       } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
         // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
-        // Confirm batch; every change needs the admin token or an owner session.
+        // Confirm batch; every change needs an owner session: on a saved queue they choose what starts with no card.
         if (!store.queues) {
           reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (root && req.method !== 'GET') {
+          reply(403, { error: 'Night queues are changed on the page or the phone, not with the admin token.' });
           return;
         }
         const queues = store.queues();
@@ -1424,6 +1517,7 @@ export function makeServer(
         const revoked = devices.revoke(id);
         // B-170: a revoked device gets no more pushes.
         if (revoked && store.forgetPushDevice) await store.forgetPushDevice(id);
+        if (revoked) await options.terminals?.saveLayout(id, { windows: [] });
         reply(revoked ? 200 : 404, { revoked });
       } else if (!options.native && root && req.method === 'POST' && path === '/api/session/revoke') {
         reply(200, { revoked: sessions.clear() });
@@ -1532,8 +1626,44 @@ export function makeServer(
             ...(store.outsideAgentJobs?.() ?? []),
           ],
         });
+      } else if (req.method === 'POST' && path === '/api/coding/press') {
+        // F-216-T11: the owner's own press starts a coding job without a card: from the page or a paired phone, never
+        // with the admin token that commands on this computer use, nor from another web page.
+        if (options.native || root) {
+          reply(403, { error: 'Only the page or a paired phone can press this: a command makes an approval card.' });
+          return;
+        }
+        const { origin } = req.headers;
+        if (origin && URL.parse(origin)?.host !== host) {
+          options.onAttack?.(`${req.method} ${path} from ${origin.slice(0, 60)}`);
+          reply(403, { error: 'Not from this page.' });
+          return;
+        }
+        if ((req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json') {
+          reply(415, { error: 'Send JSON (Content-Type: application/json).' });
+          return;
+        }
+        if (!store.pressJob) {
+          reply(503, { error: 'Coding jobs unavailable.' });
+          return;
+        }
+        const press = readJobPress(await body(req, 16_384), sessions.has(bearer) ? 'dashboard' : 'phone');
+        reply(200, await store.pressJob(press));
+      } else if (req.method === 'GET' && path === '/api/coding/runs') {
+        // F-216-T08: every run NERV keeps, a page at a time, newest first, with search and filters.
+        let query: ReturnType<typeof codingRunsQuery> | undefined;
+        try {
+          query = codingRunsQuery(url.searchParams);
+        } catch (e) {
+          reply(400, { error: (e as Error).message });
+        }
+        if (query) {
+          if (store.codingRuns) reply(200, await store.codingRuns(query));
+          else reply(503, { error: 'Coding jobs unavailable.' });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
+        // F-216-T02: and its actions, all that are kept on connect, then each new or changed one.
         const jobId = decodeURIComponent(path.split('/')[4]!);
         const after = Number(url.searchParams.get('after') ?? 0);
         if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
@@ -1553,6 +1683,9 @@ export function makeServer(
           res.setTimeout(0);
           res.write(': connected\n\n');
           let offset = after;
+          let seen = 0;
+          let told = false;
+          let misses = 0;
           let quiet = Date.now();
           let busy = false;
           const timer = setInterval(async () => {
@@ -1562,6 +1695,24 @@ export function makeServer(
               if (!authorized() || res.writableLength > 262144) return void res.destroy();
               const read = await store.codingJobOutput!(jobId, offset);
               if (!read) return void res.end();
+              let more = false;
+              // Actions that cannot be read now are asked for again next time, five times at most once the job has
+              // ended: the words go on, and the end comes.
+              try {
+                do {
+                  more = false;
+                  const part = await store.codingJobActions?.(jobId, seen);
+                  misses = 0;
+                  if (!part || (told && !part.actions.length)) break;
+                  more = part.more;
+                  told = true;
+                  seen = part.cursor;
+                  quiet = Date.now();
+                  res.write(`event: actions\ndata: ${JSON.stringify(part)}\n\n`);
+                } while (more && res.writableLength < 131072);
+              } catch {
+                more = ++misses < 5;
+              }
               if (read.text || read.offset !== offset) {
                 offset = read.offset;
                 quiet = Date.now();
@@ -1570,7 +1721,7 @@ export function makeServer(
                 quiet = Date.now();
                 res.write(': heartbeat\n\n');
               }
-              if (read.done) {
+              if (read.done && !more) {
                 res.write('event: end\ndata: {}\n\n');
                 res.end();
               }
@@ -1585,6 +1736,32 @@ export function makeServer(
             outputStreams--;
           });
         }
+      } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/changes(\/\d{1,6})?$/.test(path)) {
+        // F-216-T04: a job's changed files, then one of them, by its place in that list, as its two texts.
+        const [, , , , id, , n] = path.split('/');
+        const jobId = decodeURIComponent(id!);
+        const head = url.searchParams.get('head') ?? '';
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.codingJobChanges || !store.codingJobFile) reply(503, { error: 'Coding jobs unavailable.' });
+        else if (n === undefined) {
+          const changes = await store.codingJobChanges(jobId);
+          reply(changes ? 200 : 404, changes ?? { error: 'No such coding job.' });
+        } else if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) reply(400, { error: 'head must be a full commit.' });
+        else {
+          const file = await store.codingJobFile(jobId, head, Number(n));
+          if (file === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(file ? 200 : 404, file ?? { error: 'No such changed file.' });
+        }
+      } else if (req.method === 'POST' && /^\/api\/coding\/jobs\/[^/]+\/explain$/.test(path)) {
+        // F-216-T13: what a job's change does, in plain words from a local model; it reads only.
+        const jobId = decodeURIComponent(path.split('/')[4]!);
+        if (!validCodingJobId(jobId)) reply(400, { error: 'Invalid job id.' });
+        else if (!store.explainCodingJob) reply(503, { error: 'Coding jobs unavailable.' });
+        else {
+          const answer = await store.explainCodingJob(jobId, await body(req, 2000));
+          if (answer === 'moved') reply(409, { error: 'The job has a newer commit: read its changes again.' });
+          else reply(answer ? 200 : 404, answer ?? { error: 'No such coding job.' });
+        }
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+$/.test(path)) {
         // F-090-T11: read-only job view data (PR, checks, comments, diff, rendered docs, file tree).
         const jobId = decodeURIComponent(path.slice('/api/coding/jobs/'.length));
@@ -1592,8 +1769,12 @@ export function makeServer(
         else if (!store.codingJobView) reply(503, { error: 'Coding jobs unavailable.' });
         else {
           const view = await store.codingJobView(jobId);
-          if (view) reply(200, view);
-          else reply(404, { error: 'No such coding job.' });
+          if (view) {
+            const job = (await store.codingJobList?.())?.find((j) => j.jobId === jobId || j.worktreeJob === jobId);
+            const reason = job && parseRunnerEvents(job.agent, []).reason;
+            const actions = reason ? { parsed: false, reason } : { parsed: true };
+            reply(200, { ...view, ...(job ? { actions } : {}) });
+          } else reply(404, { error: 'No such coding job.' });
         }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
@@ -1669,11 +1850,12 @@ export function makeServer(
             if (!(e instanceof SshHostRefused)) throw e;
             reply(400, { error: e.message, code: e.code });
           }
+        } else if (req.method === 'DELETE') {
+          // The name comes in the body: a refused request's address goes into the attack signal.
+          const { alias } = await body(req);
+          const removed = typeof alias === 'string' && hosts.remove(alias);
+          reply(removed ? 200 : 404, removed ? { hosts: hosts.list() } : { error: 'That host is not saved.' });
         } else reply(405, { error: 'Method not allowed.' });
-      } else if (!options.native && store.sshHosts && req.method === 'DELETE' && path.startsWith('/api/ssh-hosts/')) {
-        const hosts = store.sshHosts();
-        const removed = hosts.remove(decodeURIComponent(path.slice('/api/ssh-hosts/'.length)));
-        reply(removed ? 200 : 404, removed ? { hosts: hosts.list() } : { error: 'That host is not saved.' });
       } else if (req.method === 'GET' && path === '/api/settings/language') {
         if (!store.languageSettings) {
           reply(503, { error: 'Language settings unavailable.' });
@@ -1741,6 +1923,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.modelCatalogue());
+      } else if (req.method === 'GET' && path === '/api/models/lists') {
+        if (url.search) throw new Error('The model lists take no query parameters.');
+        if (!store.modelLists) {
+          reply(503, { error: 'Model lists unavailable.' });
+          return;
+        }
+        reply(200, store.modelLists());
       } else if (req.method === 'GET' && path === '/api/models') {
         if (!store.modelSetup) {
           reply(503, { error: 'Model setup unavailable.' });
@@ -1806,6 +1995,12 @@ export function makeServer(
         }
         const result = await store.reloadModels();
         reply(result.error ? 400 : 200, result);
+      } else if (req.method === 'GET' && path === '/api/chat') {
+        // F-250-T01: admin only, as the POST: what Misato still sees of a chat's own conversation.
+        const conversation = url.searchParams.get('conversation');
+        if ([...url.searchParams.keys()].length !== 1 || !validChatConversation(conversation))
+          throw new Error('Conversation is required: a short lowercase name or dashboard:<id>.');
+        reply(200, { exchanges: (await store.chatHistory?.(conversation)) ?? [] });
       } else if (req.method === 'POST' && path === '/api/chat') {
         // Admin only: a request to Misato, who plans and proposes actions through the gate.
         if (!store.chat) {
@@ -1814,15 +2009,16 @@ export function makeServer(
         }
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['message', 'conversation', 'requestId'].includes(k)) ||
+          Object.keys(b).some((k) => !['message', 'conversation', 'requestId', 'about'].includes(k)) ||
           typeof b.message !== 'string' ||
           !b.message.trim() ||
           b.message.length > 4000 ||
+          (b.about !== undefined && !validPage(b.about)) ||
           (b.conversation !== undefined && !validChatConversation(b.conversation)) ||
           (b.requestId !== undefined && (typeof b.requestId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(b.requestId)))
         )
           throw new Error(
-            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>.',
+            'Message is required: up to 4000 characters; conversation is a short lowercase name or dashboard:<id>; about is one line, up to 300 characters.',
           );
         // Each step may wait for Misato and Casper.
         const budget = MODEL_TIMEOUT_MS * MAX_STEPS * 2 + 5000;
@@ -1838,6 +2034,7 @@ export function makeServer(
             200,
             await store.chat(b.message.trim(), b.conversation as string | undefined, {
               ...(typeof b.requestId === 'string' ? { requestId: b.requestId } : {}),
+              ...(typeof b.about === 'string' ? { about: b.about } : {}),
               signal: ac.signal,
             }),
           );
@@ -1852,14 +2049,19 @@ export function makeServer(
       } else if (req.method === 'POST' && path === '/api/voice/draft') {
         const b = await body(req, 20000);
         if (
-          Object.keys(b).some((k) => !['transcript', 'language'].includes(k)) ||
+          Object.keys(b).some((k) => !['transcript', 'language', 'conversation'].includes(k)) ||
           typeof b.transcript !== 'string' ||
-          (b.language !== undefined && b.language !== 'it' && b.language !== 'en')
+          (b.language !== undefined && b.language !== 'it' && b.language !== 'en') ||
+          (b.conversation !== undefined && !validChatConversation(b.conversation))
         ) {
           throw new Error('transcript is required; language must be it or en.');
         }
         reply(200, {
-          draft: preparePushToTalkDraft(b.transcript, b.language as VoiceLanguage | undefined),
+          draft: preparePushToTalkDraft(
+            b.transcript,
+            b.language as VoiceLanguage | undefined,
+            store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+          ),
         });
       } else if (req.method === 'POST' && path === '/api/voice/confirm') {
         const b = await body(req, 20000);
@@ -1875,7 +2077,13 @@ export function makeServer(
         ) {
           throw new Error('transcript and confirmed boolean are required.');
         }
-        const check = confirmPushToTalkDraft(b.transcript, b.confirmed, b.language as VoiceLanguage | undefined);
+        const check = confirmPushToTalkDraft(
+          b.transcript,
+          b.confirmed,
+          b.language as VoiceLanguage | undefined,
+          // Asked again here: the page's word is never enough to skip the yes (B-605).
+          store.handsFree?.(b.transcript.trim(), b.conversation as string | undefined) === true,
+        );
         if (check.refused) {
           reply(403, { error: check.reason, refused: true, draft: check.draft });
           return;
@@ -1912,23 +2120,23 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'next', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
-          !Array.isArray(b.refs) ||
-          b.refs.some((r) => typeof r !== 'string') ||
+          (b.next === undefined ? !Array.isArray(b.refs) : b.refs !== undefined) ||
+          (Array.isArray(b.refs) && b.refs.some((r) => typeof r !== 'string')) ||
           typeof b.model !== 'string' ||
           (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
           (b.jobs !== undefined && typeof b.jobs !== 'number') ||
           (b.until !== undefined && typeof b.until !== 'string')
         )
           throw new Error(
-            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+            'A lane needs refs (repo:STEP-ID strings) or next (count, category and optionally repo), never both, model, capUsd (or jobs for an opencode lane) and optionally until.',
           );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(
           200,
           await store.proposeLane({
-            refs: b.refs as string[],
+            ...(b.next !== undefined ? { next: parseLaneNext(b.next) } : { refs: b.refs as string[] }),
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
             ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
@@ -2213,13 +2421,25 @@ export function makeServer(
         // Handled by server-update.ts
       } else reply(404, { error: 'Unknown operation.' });
     } catch (e) {
-      reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
+      // B-436-T06, B-436-T07: the queue was full, or no answer came in time (`late`): the page waits and asks again.
+      // Only a read: a write may have done part of its work, or its outcome is not known.
+      if (req.method === 'GET' && e instanceof RpcFault && (e.code === -32004 || e.code === -32001))
+        reply(503, { error: e.message, waiting: true, ...(e.code === -32001 ? { late: true } : {}) });
+      else reply(400, { error: e instanceof Error ? e.message : 'Invalid request.' });
     }
   };
   const server = options.tls
     ? createHttpsServer({ ...options.tls, minVersion: 'TLSv1.3' }, listener)
     : createServer(listener);
-  const sockets = attachRpcSocket(server, store, token, options);
+  const { terminals } = options;
+  const sockets = attachRpcSocket(server, store, token, options, terminals && isTerminalUpgrade);
+  const terminalSockets = terminals
+    ? attachTerminalSocket(server, terminals, {
+        signedIn: (bearer) => sessions.has(bearer) || devices.has(bearer),
+        hostNames: options.hostNames,
+        onAttack: options.onAttack,
+      })
+    : undefined;
   const storeWithDb = store as StoreApi & { db?: import('node:sqlite').DatabaseSync };
   // B-111: `serve` passes a Runtime, whose store lives in the nervous process; it opens its own connection for samples.
   const sampleStore = storeWithDb.db ? new HealthSampleStore(storeWithDb.db) : store.healthSampleStore?.();
@@ -2233,6 +2453,8 @@ export function makeServer(
     lastGood?.close();
     for (const client of sockets.clients) client.terminate();
     sockets.close();
+    for (const client of terminalSockets?.clients ?? []) client.terminate();
+    terminalSockets?.close();
     return close(callback);
   };
   server.requestTimeout = 15000;

@@ -62,7 +62,7 @@ test('an older settings save reply never overwrites a newer change', { timeout: 
           },
         ),
       );
-    if (req.method === 'PUT' && req.url?.endsWith('/live-index/forecast-settings') && !held) {
+    if (req.method === 'PUT' && req.url?.endsWith('/live-index/queue-setting') && !held) {
       held = true;
       setTimeout(forward, 1500);
     } else forward();

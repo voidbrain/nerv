@@ -2,9 +2,9 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
 import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
-import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { QueueForm } from './queue-form.ts';
 
 /**
@@ -63,6 +63,9 @@ import { QueueForm } from './queue-form.ts';
           >{{ t().rvWhatIfOne }}</bx-button
         >
       </div>
+      @if (creditWords(); as words) {
+        <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
+      }
       <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
     </bx-card>
   `,
@@ -152,7 +155,7 @@ export class RunBlock {
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
 
-  protected readonly chat = inject(ChatOpen);
+  protected readonly chat = inject(MisatoChat);
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
   protected readonly choices = computed<MenuItem[]>(() =>
     Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
@@ -209,10 +212,16 @@ export class RunBlock {
       .map((r) => ({ ...r, about: runAbout(r.summary, r.agents) }));
   });
 
+  /** F-268-T03: the API credit's limits in force, when a queue runs on it: a setting that is missing shows here. */
+  protected readonly creditWords = computed(() => {
+    const credit = this.store.credit();
+    if (!credit || !this.store.saved().runs?.some((r) => r.runner === 'claude-sdk')) return null;
+    return this.t().rvCredit.replace('{day}', credit.dayUsd.toFixed(2)).replace('{job}', credit.jobUsd.toFixed(2));
+  });
+
   /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */
   protected ask(about: string): void {
-    this.chat.about.set(about);
-    this.chat.open.set(true);
+    this.chat.ask(about);
   }
 
   /** F-181-T09: the queue count is the Timeline's setting: changing it here re-plans both. */

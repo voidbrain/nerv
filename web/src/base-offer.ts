@@ -4,6 +4,7 @@ import { BaseSwitch, type BaseOffer as Offer } from './base-switch.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { refreshShellHeaders } from './shell-cache.ts';
+import { UpdateWatch } from './update-watch.ts';
 
 /**
  * F-163-T01: when the base that served this page is off, say which known base is up and offer the switch. It never
@@ -13,7 +14,7 @@ import { refreshShellHeaders } from './shell-cache.ts';
   selector: 'nerv-base-offer',
   imports: [BxAlert, BxButton],
   template: `
-    @if (offer(); as o) {
+    @if (!updates.shown() && offer(); as o) {
       <bx-alert tone="warn" announce="polite" data-testid="base-offer">
         @for (u of o.up; track u.baseId) {
           <p data-testid="base-offer-text">{{ text(o.off, u.baseId) }}</p>
@@ -26,18 +27,6 @@ import { refreshShellHeaders } from './shell-cache.ts';
     }
   `,
   styles: `
-    /* bx-alert and bx-button read the Bricks tokens: map them to the workspace's (the simple page has fewer of them). */
-    :host {
-      display: block;
-      --bx-alert-fg: var(--text);
-      --bx-text: var(--text);
-      --bx-border: var(--border, var(--line));
-      --bx-surface-raised: var(--panel2, var(--panel));
-      --bx-warn: var(--warn, var(--accent));
-    }
-    bx-alert {
-      margin: var(--bx-space-3);
-    }
     p {
       margin: var(--bx-space-2) 0;
     }
@@ -48,6 +37,8 @@ export class BaseOffer {
   protected readonly offer = signal<Offer | null>(null);
   private readonly session = inject(Session);
   protected readonly bases = inject(BaseSwitch);
+  /** F-267-T03: a base that is off for its own update is not offered another: the update banner says it comes back. */
+  protected readonly updates = inject(UpdateWatch);
 
   constructor() {
     // Signed in: this base is up, so keep its list of known bases for the day it is off.

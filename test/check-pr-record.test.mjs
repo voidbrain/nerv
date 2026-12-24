@@ -43,6 +43,9 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.deepEqual(findPrReferences(repo({ task: { prs: [{ pr: 12, note: 'fix' }] } }), 12), [
       'docs/work/tasks/F-001-T01.json',
     ]);
+    // Harness 14.14.0 (F-155-T03): the lander writes a landing, and its train, into the step's history.
+    for (const entry of [{ pr: 12 }, { pr: 11, train: 12 }])
+      assert.deepEqual(findPrReferences(repo({ task: { history: [entry] } }), 12), ['docs/work/tasks/F-001-T01.json']);
     assert.deepEqual(findPrReferences(repo({ log: 'Reconciled in PR #12.' }), 12), [
       'docs/archive/reconciliation-2030.md',
     ]);
@@ -90,8 +93,8 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.match(missing.stderr, /PR #7 is named in no record/);
     assert.match(
       missing.stderr,
-      // Harness 14.6.0 (B-189): a record's note fragments are a place too, so the list names them.
-      /docs\/work\/records\/\*\.md; docs\/work\/notes\/<ID>\/\*\.md; docs\/work\/tasks\/\*\.json \(prs\); docs\/archive\/reconciliation/,
+      // Harness 14.6.0 (B-189): a record's note fragments are a place too, so the list names them. 14.14.0: a step's history too.
+      /docs\/work\/records\/\*\.md; docs\/work\/notes\/<ID>\/\*\.md; docs\/work\/tasks\/\*\.json \(prs, history\); docs\/archive\/reconciliation/,
     );
     const push = run(repo(), { ref: 'refs/heads/main' });
     assert.equal(push.status, 0);

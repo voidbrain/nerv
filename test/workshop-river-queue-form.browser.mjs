@@ -22,6 +22,7 @@ const WORDS = {
     plan: /It is a plan/,
     starts: /starts/,
     dflt: 'default',
+    retires: 'claude-opus-5-5 (retires 2030-06-15)',
     planned: /^A plan, set here or in the Timeline/,
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
@@ -36,6 +37,7 @@ const WORDS = {
     plan: /È un piano/,
     starts: /parte/,
     dflt: 'predefinito',
+    retires: 'claude-opus-5-5 (si ritira il 2030-06-15)',
     planned: /^Un piano, impostato qui o nella Timeline/,
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
@@ -86,8 +88,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
     const store = new Store(':memory:', undefined, { home });
+    // F-259-T03: the form offers the models the service read from the Models API, an invented one too.
+    const listed = (id, over = {}) => ({
+      ...{ id, name: id, line: 'opus', lifecycle: 'active', retiresAt: null, createdAt: '2030-01-01T00:00:00Z' },
+      ...{ effort: null, maxInputTokens: null, maxTokens: null },
+      ...over,
+    });
+    const retires = { lifecycle: 'deprecated', retiresAt: '2030-06-15T00:00:00Z' };
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      modelLists: () => ({
+        claude: { at: '2030-01-08T09:00:00Z', models: [listed('claude-opus-9'), listed('claude-opus-5-5', retires)] },
+      }),
     });
     const token = 's'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -113,6 +125,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+        await until(`document.documentElement.lang === '${language}'`, 10000);
         await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
         await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
         await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
@@ -131,7 +144,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'codex',
           'opencode-local',
         ]);
-        assert.ok((await evaluate(options('qf-model'))).includes('claude-opus-5-5'));
+        assert.deepEqual(await evaluate(options('qf-model')), [w.dflt, 'claude-opus-9', w.retires]);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('.rv-tools nerv-queue-form bx-dialog')), {
           violations: [],
@@ -149,7 +162,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // The settings are saved after the form closes: wait for them.
         let s = await saved();
         for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
-        assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
+        // B-479 (changed on purpose): a run that starts now names its queue.
+        assert.deepEqual(s.runs, [
+          { runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 }, queue: 2 },
+        ]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
         await until(`${q('[data-testid="rv-queues"]')}.dataset.queues === '2'`, 5000);
         // F-181-T17: the Run block on top of the right column holds Queues in parallel, one row per run, "Planned" in

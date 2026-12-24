@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-516-T10",
+  "parent": "B-516",
+  "title": "The River's words and button for a held step",
+  "goal": "The owner sees why a finished step waits and can let it go from the River",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, across the page and the service: the queue's menu lets the held step go after a confirmation, and the next pass can start it",
+    "The page matches the drawing of B-516-T09 side by side, in English and Italian, at 1440 and 390 px"
+  ],
+  "dependsOn": [
+    "B-516-T08",
+    "B-516-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

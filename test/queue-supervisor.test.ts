@@ -12,6 +12,7 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import {
   OUTSIDE_AGENT_TIMEOUT_MS,
@@ -123,6 +124,7 @@ function harness(
       if (running) queues.grants.markStopped(running.jobId, clock);
       return running ? { jobId: running.jobId } : null;
     },
+    cancelCard: async (id) => void decisions.set(id, { ...decisions.get(id)!, decision: 'reject' }),
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
     branchPrs: async (_repo, branch) => {
@@ -245,8 +247,8 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.queues.grants.get(1, 1)!.state, 'refused');
     assert.equal(h.queues.grants.get(2, 1)!.state, 'refused');
-    assert.match(h.status(1).wait!, /declined: save the queue count to ask again/);
-    assert.match(h.status(2).wait!, /expired: save the queue count to ask again/);
+    assert.match(h.status(1).wait!, /declined: to ask again, press Pause, then Resume/);
+    assert.match(h.status(2).wait!, /expired: to ask again, press Pause, then Resume/);
     await h.supervisor.tick();
     assert.equal(h.cards.length, 2);
     await h.supervisor.saved();
@@ -508,21 +510,30 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /repository alpha busy/);
   });
 
-  it('a step not in codingRepos and an antigravity step wait with their reasons', async () => {
+  it('a step not in codingRepos waits with its reason', async () => {
+    const h = harness({ queues: 1, repos: ['alpha'], nodes: [node(B1)] });
+    h.queues.freeze(1, [B1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.match(h.status(1).wait!, /beta:F-002-T01: beta is not in codingRepos/);
+  });
+
+  // F-268-T04: the queue's runner is the owner's; a step's own names none any more.
+  it('an antigravity queue waits with its reason', async () => {
     const h = harness({
       queues: 1,
-      repos: ['alpha'],
-      nodes: [node(A1, { runner: 'antigravity' }), node(B1)],
+      nodes: [node(A1)],
+      runs: [{ runner: 'antigravity', model: 'default', start: 'now' }],
     });
-    h.queues.freeze(1, [A1, B1]);
+    h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     assert.equal(h.cards[0]!.args.steps[0]!.runner, 'antigravity');
     h.approve(0);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
-    const wait = h.status(1).wait!;
-    assert.match(wait, /alpha:F-001-T01: antigravity has no headless job adapter/);
-    assert.match(wait, /beta:F-002-T01: beta is not in codingRepos/);
+    assert.match(h.status(1).wait!, /alpha:F-001-T01: antigravity has no headless job adapter/);
   });
 
   it('a step waiting on another queue’s step is listed with that queue', async () => {
@@ -565,7 +576,11 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it('opencode-local takes the owner’s local model on the card', async () => {
-    const h = harness({ queues: 1, nodes: [node(A3, { runner: 'opencode-local' })] });
+    const h = harness({
+      queues: 1,
+      nodes: [node(A3)],
+      runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }],
+    });
     h.queues.freeze(1, [A3]);
     await h.supervisor.tick();
     assert.deepEqual(h.cards[0]!.args.steps[0], {
@@ -714,8 +729,7 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
     await h.supervisor.tick();
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /save the queue count/, 'what the owner does today, not a Resume button');
-    assert.doesNotMatch(h.notes[0]!, /Resume/);
+    assert.match(h.notes[0]!, /press Pause, then Resume, on the queue in the River/, 'what the owner does today');
     const notes: string[] = [];
     const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
     await again.tick();
@@ -848,6 +862,35 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     await h.supervisor.tick();
     assert.equal(h.cards.length, 3);
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // F-268: an offer nobody answered kept the queue still after the limit had reset, until the card expired: all night.
+  it('an unanswered offer does not hold the queue past the reset: it is declined and the queue goes on', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: null, expires: '2030-01-09T09:00:00.000Z' });
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.decisions.get('ap-2')!.decision, 'reject');
+    assert.equal(h.cards.length, 3);
+    assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // Review of #2511: a busy NERV let the offer go as if it were the queue's own card, so the next round asked for the
+  // limited runner again before its reset.
+  it('an offer that meets a busy NERV asks nothing for the limited runner before the reset', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    const act = h.fakes.act;
+    h.fakes.act = async (action) => {
+      if (h.cards.length) throw new RpcFault(-32004, 'Process queue is full.');
+      return act(action);
+    };
+    await limited(h);
+    h.fakes.act = act;
+    for (let i = 0; i < 4; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.cards.length, 1, 'no card for the limited runner');
+    assert.match(h.status(1).wait!, new RegExp(reset));
   });
 
   // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.
@@ -1071,6 +1114,19 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     await h.supervisor.control(1, 'resume');
     assert.equal(h.cards.length, 2);
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+  });
+
+  it('F-268: a declined card is asked again by Resume, as its words say, and by nothing else', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.decisions.set('ap-1', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 1);
+    await h.supervisor.control(1, 'pause');
+    await h.supervisor.control(1, 'resume');
+    assert.equal(h.cards.length, 2);
   });
 
   it('review #1792: a Stop that lands during a pass, before its start, starts nothing', async () => {
@@ -1341,18 +1397,20 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
 describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
   const implemented = (id: string) => node(id, { status: 'implemented', remainingHours: 0, agentReady: false });
 
-  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief is held', async () => {
+  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief never starts', async () => {
     const h = harness({ nodes: [implemented(A1), implemented(B1)] });
     h.queues.freeze(1, [A1], undefined, { briefs: { [A1]: `${VERIFY_BRIEF} PR #11 merged; confirm it` } });
     h.queues.freeze(2, [B1]);
     await h.supervisor.tick();
     h.approve(0);
-    h.approve(1);
     await h.supervisor.tick();
     assert.deepEqual(
       h.starts.map((s) => s.step),
       [A1],
     );
+    // B-602-T02: with nothing to start, that batch is finished: it asks for no card.
+    assert.equal(h.queues.current(2)!.steps[0]!.state, 'done');
+    assert.equal(h.queues.grants.get(2, 1), null);
   });
 
   it('a B-445-T02 "verify and close:" step of a normal queue that became implemented after its freeze now starts', async () => {
@@ -1443,5 +1501,103 @@ describe('B-516-T01 QueueSupervisor: no second job for a step with an open PR, a
     assert.equal(h.starts.length, 0);
     assert.match(h.status(1).wait ?? '', /PR #582/);
     assert.ok(h.status(1).causes.includes('in-pr'));
+  });
+});
+
+describe('B-492-T01: an Antigravity step stopped by its quota waits for the reset agy usage names', () => {
+  const reset = '2030-01-08T12:00:00.000Z';
+  const reading = (usedPercent: number, observedAt: string, provider = 'antigravity'): AllowanceSnapshot => ({
+    provider,
+    observedAt,
+    buckets: [{ bucket: 'gemini-5h', usedPercent, windowMinutes: 300, resetsAt: reset }],
+  });
+  const failed = async (allowances: AllowanceSnapshot[], cause: 'crash' | 'timeout' = 'crash') => {
+    const h = harness({
+      queues: 1,
+      local: false,
+      nodes: [node(A1)],
+      allowances,
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    // No agy job starts yet (B-493), so the job that ran is made one.
+    h.db.exec("UPDATE queue_jobs SET runner = 'antigravity'");
+    h.advance(60_000);
+    // What agy prints at its quota is not known, so the job's end says only that it crashed.
+    h.endJob('job-1', 'failed', 'agy ended ERROR', { cause });
+    await h.supervisor.tick();
+    return h;
+  };
+
+  it('waits when the window of its model is used up, then goes on by itself, with no message', async () => {
+    const h = await failed([reading(100, '2030-01-08T09:01:30.000Z')]);
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.notes.length, 0);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a reading from before the job ended says nothing yet: the queue waits for the next one', async () => {
+    const readings = [reading(97, '2030-01-08T09:00:30.000Z')];
+    const h = await failed(readings);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    readings[0] = reading(100, '2030-01-08T09:05:30.000Z');
+    h.advance(5 * 60_000);
+    await h.supervisor.tick();
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.starts.length, 1);
+  });
+
+  it('a job that ran out of time waits for no reading', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')], 'timeout');
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a window with no share may be used up: the queue waits for a reading that has one, and says so', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: reset }];
+    const readings = [{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }];
+    const h = await failed(readings);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /next reading.*no share/);
+    readings[0] = { ...reading(40, '2030-01-08T09:13:00.000Z'), unknown: [] };
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a share that never comes holds the queue for an hour, not until the reset: then it is a crash like any other', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: '2030-01-14T12:00:00.000Z' }];
+    const h = await failed([{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }]);
+    h.advance(59 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.advance(2 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('when no newer reading comes, the step is tried again as after any crash', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')]);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a crash with room left, or with only the other group used up, is a crash', async () => {
+    const h = await failed([
+      reading(40, '2030-01-08T09:01:30.000Z'),
+      reading(100, '2030-01-08T09:01:30.000Z', 'antigravity-others'),
+    ]);
+    assert.equal(h.starts.length, 2);
   });
 });

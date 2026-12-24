@@ -22,6 +22,8 @@ export type QueueCause =
   | 'owner'
   | 'release'
   | 'card'
+  // F-268-T03: the queue was saved before a Save was its approval, on another base, or changed with none.
+  | 'needs-save'
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
@@ -39,6 +41,8 @@ export interface QueueIdleStatus {
   held?: string | null;
   /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
   heldStuck?: boolean;
+  /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
+  drains?: boolean;
   batch: number | null;
   job: unknown;
   wait: string | null;
@@ -59,6 +63,8 @@ export interface QueueHealth {
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
+  /** B-505-T02: a wait with no known end: NERV's hold past its limit (stuck) or a drain; the River times none of its batches. */
+  noEnd: 'stuck' | 'drain' | null;
   /** Since when it starts nothing (ISO); null while it works. */
   since: string | null;
   /** What NERV does about it, in NERV's language; null while it works. */
@@ -82,8 +88,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
-    'approval-limit':
-      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
+    'needs-save': 'starts once you press Save in the River',
+    'approval-limit': "the queue's number of steps is used up: save the queue again, with more steps or no limit",
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -102,8 +108,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
-    'approval-limit':
-      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
+    'needs-save': 'parte quando premi Salva nel River',
+    'approval-limit': 'i passi della coda sono finiti: salva di nuovo la coda, con più passi o senza limite',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",
@@ -125,16 +131,18 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
- * Returns the new map; `prev` is left as it is.
+ * Returns the new map; `prev` is left as it is. `start`: since when a queue not in `prev` stands; else now.
  */
 export function trackIdle(
   prev: ReadonlyMap<number, string>,
   statuses: readonly QueueIdleStatus[],
   count: number,
   now: Date,
+  start: (queue: number) => string | null = () => null,
 ): Map<number, string> {
   const next = new Map<number, string>();
-  for (const s of statuses) if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? now.toISOString());
+  for (const s of statuses)
+    if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? start(s.queue) ?? now.toISOString());
   return next;
 }
 
@@ -145,6 +153,18 @@ export function queueHealth(
   now: Date,
   language: DateLanguage,
 ): QueueHealth[] {
+  return healthOf(statuses, since, now, language).map((h, i) => ({
+    ...h,
+    noEnd: statuses[i]!.heldStuck ? 'stuck' : statuses[i]!.drains ? 'drain' : null,
+  }));
+}
+
+function healthOf(
+  statuses: readonly QueueIdleStatus[],
+  since: ReadonlyMap<number, string>,
+  now: Date,
+  language: DateLanguage,
+): Omit<QueueHealth, 'noEnd'>[] {
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)

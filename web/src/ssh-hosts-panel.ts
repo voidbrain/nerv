@@ -121,7 +121,7 @@ const NOTE = {
           }
         }
       </div>
-      <p role="status" data-testid="sh-status" [class]="failed() ? 'danger' : 'ok'">{{ failed() || (done() ? t()[done()] : '') }}</p>
+      <p role="status" data-testid="sh-status" [class]="failed() ? 'danger' : 'ok'">{{ failed() || said() }}</p>
     </nerv-panel>
   `,
   styles: `
@@ -198,8 +198,8 @@ const NOTE = {
       font-size: var(--bx-font-size-sm);
       font-weight: var(--bx-font-weight-medium);
     }
-    /* The simple page's global input rule puts 9 px above every field. */
-    form ::ng-deep input {
+    /* The simple page's global rules put space above every field and label. */
+    form ::ng-deep :is(input, label) {
       margin-top: 0;
     }
   `,
@@ -219,6 +219,10 @@ export class SshHostsPanel {
   protected readonly busy = signal(false);
   protected readonly done = signal<'' | 'shDone' | 'shRemoved'>('');
   protected readonly failed = signal('');
+  protected readonly said = computed(() => {
+    const done = this.done();
+    return done ? this.t()[done] : '';
+  });
   protected readonly options = computed<ComboboxOption[]>(() => {
     const saved = new Set(this.hosts()?.map((h) => h.alias));
     return (this.offer()?.hosts ?? [])
@@ -263,7 +267,7 @@ export class SshHostsPanel {
 
   protected async remove(h: SshHost): Promise<void> {
     await this.run(async () => {
-      this.hosts.set(await this.call('ssh-hosts/' + encodeURIComponent(h.alias), { method: 'DELETE' }));
+      this.hosts.set(await this.call('ssh-hosts', { method: 'DELETE', body: JSON.stringify({ alias: h.alias }) }));
       this.done.set('shRemoved');
       this.refocus();
     });

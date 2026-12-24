@@ -51,11 +51,17 @@ export interface ServicePrerequisites {
   issues: string[];
 }
 export interface DoctorUnanswered {
-  outcome: 'timeout' | 'http' | 'error';
+  outcome: 'timeout' | 'http' | 'busy' | 'error';
   status?: number;
   ms: number;
   attempts: number;
   timeoutMs: number;
+}
+export interface DoctorIdentity {
+  base: string | null;
+  commit: string | null;
+  /** The pid of the service's nervous process: a service started again has another one, on every platform. */
+  nervousPid?: number;
 }
 export interface ServiceObservation {
   revision: string;
@@ -66,6 +72,8 @@ export interface ServiceObservation {
   runtime: 'stopped' | 'owned' | 'unknown';
   /** B-135: set when processes run but the doctor did not answer OK; the runtime then stays `unknown`. */
   doctor?: DoctorUnanswered;
+  /** B-589: who answered the doctor, when it answered OK. */
+  answer?: DoctorIdentity;
   pids: number[];
   /** B-270-T01: the pid the service manager reports for the service; the process group it leads is the service's own. */
   servicePid?: number;
@@ -167,6 +175,8 @@ export interface ServiceHealthCheck {
   nervous: boolean;
   brain: boolean;
   failures: string[];
+  /** B-589: the nervous process that answered; the final look must find the same one (older receipts lack it). */
+  nervousPid?: number;
   /** How long the check waited for a healthy answer (B-364; receipts written before it lack it). */
   waitedMs: number;
 }
@@ -182,11 +192,20 @@ export interface ServiceReceipt {
   rehearsal?: Pick<RehearsalReport, 'source' | 'result' | 'blockers'>;
   health?: ServiceHealthCheck;
   recovery?: string[];
+  /** B-589-T02: the owner closed an uncertain update with `nerv update --confirm-running` after this fresh health check. */
+  confirmed?: {
+    at: string;
+    health: ServiceHealthCheck;
+    /** Settings changed since the update began, by name. */
+    changed?: string[];
+  };
   restoredBackup?: { digest: string; schema: number; revision: string };
   /** B-290-T01: a stop's processes, each with its identity (start time and arguments) when it was read before the stop. */
   planned?: { pid: number; identity?: string }[];
   /** F-117-T03: what went wrong without stopping the operation (a failed rebuild before a start). */
   warnings?: string[];
+  /** B-555-T02: why an update ended `refused` before the installed code changed (a failed backup, fetch, trial or checkout). */
+  refusal?: string;
 }
 /** Trusted adapter injection is for tests; no manifest or CLI input can select an adapter or command text. */
 export interface ServiceHost {
@@ -202,6 +221,8 @@ export interface ServiceHost {
   backup(path: string): Promise<void>;
   rehearse(plan: ServicePlan, backup: string): Promise<RehearsalReport>;
   health?(plan: ServicePlan): Promise<ServiceHealthCheck>;
+  /** B-589: the bound of the final look, for tests. */
+  finalCheck?: { deadlineMs: number; intervalMs: number };
   authorizedStart?(plan: ServicePlan): Promise<boolean>;
   /** The identity of a process, asked through the adapter's own runner (B-073); without it the handler asks directly. */
   identity?(pid: number): Promise<string | undefined>;
@@ -348,8 +369,10 @@ export function liveDatabase(path: string, readOnly = true): DatabaseSync {
 /** How the refusal below begins: the updater recognises it and drains instead (F-226). */
 export const AGENT_JOBS_RUNNING = 'Coding-agent (EVA) jobs are running';
 /** The refusal while coding-agent jobs run: at plan time and again in the stop step, just before unregistering. */
-export const agentJobsRunning = (ids: string[]): string =>
-  `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
+export const agentJobsRunning = (ids: string[], language: 'en' | 'it' = 'en'): string =>
+  language === 'it'
+    ? `Ci sono job di coding (EVA) in corso: ${ids.join(', ')}. Un aggiornamento non ferma mai il lavoro di un agente: aspetta che finiscano (\`nerv eva jobs\` li elenca e segna come interrotto quello il cui processo si è fermato), poi ripeti \`nerv update\`.`
+    : `${AGENT_JOBS_RUNNING}: ${ids.join(', ')}. An update never stops running agent work: wait for them to finish (\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted), then run \`nerv update\` again.`;
 /**
  * B-270-T01: the coding-agent (EVA) jobs still running, by id. An update never stops running agent work (owner
  * 2026-12-09, "Wait for the jobs"), so a stop, update or uninstall is refused while any is listed.
@@ -433,7 +456,23 @@ export interface StartupHealthOptions {
 }
 /** B-364: one 5 s try read a service still warming up its local model as uncertain; it answered within minutes. */
 export const STARTUP_HEALTH: StartupHealthOptions = { deadlineMs: 90000, timeoutMs: 5000, intervalMs: 1000 };
-export type DoctorAnswer = { base?: { id: string }; build?: { commit: string } };
+/** B-589: how long the final look is repeated while a busy NERV misses only its doctor; no look starts after it. */
+export const FINAL_CHECK = { deadlineMs: 90000, intervalMs: 1000 };
+export type DoctorAnswer = {
+  base?: { id: string };
+  build?: { commit: string };
+  processes?: { nervous?: number };
+};
+/** Whatever answers the port may end up in a message for the terminal, so only well-formed values are kept. */
+export const doctorIdentity = (body: DoctorAnswer): DoctorIdentity => {
+  const pid = body.processes?.nervous,
+    wellFormed = (v: unknown, form: RegExp) => (typeof v === 'string' && form.test(v) ? v : null);
+  return {
+    base: wellFormed(body.base?.id, /^[\w .-]{1,64}$/),
+    commit: wellFormed(body.build?.commit, /^[a-f0-9]{40}$/),
+    ...(Number.isSafeInteger(pid) && pid! > 0 ? { nervousPid: pid } : {}),
+  };
+};
 /**
  * Ask the running NERV for its doctor at most `attempts` times. Returns the answer, or what happened instead: a
  * timeout, an HTTP status or a connection error, with the time measured over all attempts.
@@ -452,8 +491,11 @@ export async function probeDoctor(
         signal: AbortSignal.timeout(options.timeoutMs),
       });
       if (r.ok) return { ok: true, body: (await r.json()) as DoctorAnswer };
-      await r.body?.cancel();
-      last = { outcome: 'http', status: r.status };
+      // B-589-T02: NERV's own 503 with `waiting` (server.ts: its queue is full, or an internal call was late).
+      const busy =
+        r.status === 503 && ((await r.json().catch(() => null)) as { waiting?: unknown } | null)?.waiting === true;
+      if (!r.bodyUsed) await r.body?.cancel();
+      last = { outcome: busy ? 'busy' : 'http', status: r.status };
     } catch (e) {
       last = { outcome: e instanceof Error && e.name === 'TimeoutError' ? 'timeout' : 'error' };
     }
@@ -464,6 +506,9 @@ export async function probeDoctor(
   };
 }
 export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+/** How a refusal for an unanswered health check ends (F-267: `nerv update` says it first, in plain words). */
+export const DOCTOR_UNANSWERED =
+  'so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
 /**
  * B-135: NERV's processes are there but its doctor did not answer. That is not an ownership finding: the owner is told
  * what happened, the time it took, and that nothing was stopped.
@@ -471,10 +516,12 @@ export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
 export const doctorUnanswered = (d: DoctorUnanswered): string =>
   (d.outcome === 'http'
     ? `NERV answered its health check with HTTP ${d.status} (${d.attempts} attempts, ${seconds(d.ms)} in all)`
-    : d.outcome === 'timeout'
-      ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
-      : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
-  ', so the running service could not be confirmed as this install. Nothing was stopped; try again in a minute.';
+    : d.outcome === 'busy'
+      ? `NERV answered its health check that it is busy (${d.attempts} attempts, ${seconds(d.ms)} in all)`
+      : d.outcome === 'timeout'
+        ? `NERV did not answer its health check within ${seconds(d.timeoutMs)} (${d.attempts} attempts, ${seconds(d.ms)} in all; the machine may be busy)`
+        : `NERV's health check could not be reached (${d.attempts} attempts, ${seconds(d.ms)} in all)`) +
+  `, ${DOCTOR_UNANSWERED}`;
 export function blockers(action: Action, o: ServiceObservation, next?: string): string[] {
   const out: string[] = [];
   if (o.schema < UPGRADE_CONTRACT.minimumServiceSchema || o.schema > SERVICE_READER_SCHEMA)
@@ -733,6 +780,10 @@ export interface Result {
   err: string;
 }
 const OUTPUT_BOUND = 1048576;
+/** B-555-T02: the command was given up on, so it may still be running and changing files. */
+export class CommandUnfinished extends Error {}
+/** Stopped at its time limit, as a command on a busy machine. */
+export class CommandTimedOut extends CommandUnfinished {}
 /**
  * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
  * arrives, and only what it keeps counts against the bound (B-362).
@@ -757,7 +808,7 @@ export async function command(
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
-      fail(Error('Lifecycle command timed out; effects remain uncertain.'));
+      fail(new CommandTimedOut('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
     /** False once the output passed its bound: the command is stopped and named (B-362). */
     const within = (more: number) => {
@@ -765,11 +816,16 @@ export async function command(
       if (bytes + Buffer.byteLength(partial) <= OUTPUT_BOUND) return true;
       child.kill();
       clearTimeout(timer);
-      fail(Error(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
+      fail(new CommandUnfinished(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
       return false;
     };
-    if (line) child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (b: Buffer | string) => {
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
+    child.on('error', () => {
+      clearTimeout(timer);
+      fail(Error('Lifecycle command could not start.'));
+    });
+    if (line) child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (b: Buffer | string) => {
       if (!line) {
         if (within(b.length)) out += b;
         return;
@@ -779,12 +835,8 @@ export async function command(
       const kept = lines.map((l) => line(l) + '\n').join('');
       if (within(Buffer.byteLength(kept))) out += kept;
     });
-    child.stderr.on('data', (b: Buffer) => {
+    child.stderr?.on('data', (b: Buffer) => {
       if (within(b.length)) err += b;
-    });
-    child.once('error', () => {
-      clearTimeout(timer);
-      fail(Error('Lifecycle command could not start.'));
     });
     child.once('close', (status) => {
       clearTimeout(timer);

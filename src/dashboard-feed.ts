@@ -18,6 +18,8 @@ interface Client {
   /** The history page's `since`: a client that sends it hears only the parts whose page changed. */
   since?: string;
   hashes?: Hashes;
+  /** F-267-T03: the update's status this client was last told of. */
+  updater: string;
 }
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('base64');
 
@@ -28,9 +30,11 @@ export class DashboardFeed {
   private busy = false;
   private readonly revision: () => Promise<string> | string;
   private readonly pages?: DashboardPages;
-  constructor(revision: () => Promise<string> | string, pages?: DashboardPages) {
+  private readonly updater: () => unknown;
+  constructor(revision: () => Promise<string> | string, pages?: DashboardPages, updater: () => unknown = () => null) {
     this.revision = revision;
     this.pages = pages;
+    this.updater = updater;
   }
   connect(res: ServerResponse, authorized: () => boolean, since?: string): boolean {
     if (this.clients.size >= 8) return false;
@@ -39,7 +43,7 @@ export class DashboardFeed {
     res.setHeader('X-Accel-Buffering', 'no');
     res.setTimeout(0);
     res.write(': connected\n\n');
-    this.clients.set(res, { authorized, sent: 0, ...(since === undefined ? {} : { since }) });
+    this.clients.set(res, { authorized, sent: 0, updater: 'null', ...(since === undefined ? {} : { since }) });
     res.once('close', () => {
       this.clients.delete(res);
       if (!this.clients.size) {
@@ -60,7 +64,15 @@ export class DashboardFeed {
         res.destroy();
         this.clients.delete(res);
       }
-    if (this.busy || !this.clients.size) return;
+    if (!this.clients.size) return;
+    // F-267-T03: a file, not the database: told before NERV stops for the update, however slow the pages below are.
+    const updater = JSON.stringify(this.updater());
+    for (const [res, c] of this.clients)
+      if (c.updater !== updater) {
+        c.updater = updater;
+        res.write('event: updater\ndata: {}\n\n');
+      }
+    if (this.busy) return;
     this.busy = true;
     try {
       const revision = await this.revision();

@@ -9,7 +9,9 @@
     "Uses F-007 push-to-talk and spoken replies",
     "Owner 2026-12-09 in chat (\"drop tap\"): hands-free cooking drops the confirmation tap of push to talk; NERV acts on what it hears",
     "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): a spoken cooking-session command (avanti, indietro, ripeti, pronto, vai col primo step, cuciniamo …, a timer; next, back, repeat, ready, first step, cook …) runs with no confirmation tap: src/voice.ts gives such a draft confirmationRequired false and /api/voice/confirm accepts it with confirmed false; every other intent keeps the tap, and escalation is still refused. web/src/nodo.ts sends it at once only when the words came from speech recognition (typed text still shows the draft); spoken replies use the existing F-007-T04 toggle. Assumption, cheap to change: the words run hands-free even outside an open session (then they are ordinary chat, still through the gate). Tests: test/voice.test.ts (parse and confirm, and through POST /api/voice/confirm to chat). Not checked on a device: the owner check stays with the record.",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1782 (train #1820) merged on green CI; left: a spoken cooking session on the device with no confirmation tap."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1782 (train #1820) merged on green CI; left: a spoken cooking session on the device with no confirmation tap.",
+    "2026-12-22, kept implemented (closing sweep #2390): left: a spoken cooking session on the device (owner step F-083-T09).",
+    "2026-12-24, narrowed by B-605: only a whole command of the cooking session open in that conversation runs with no yes. The assumption above (the words run hands-free outside a session too) let any sentence with such a word through; starting a recipe by voice asks for the yes."
   ],
   "dependsOn": [
     "F-083-T07",
@@ -56,6 +58,10 @@
     {
       "pr": 1920,
       "note": "closing sweep"
+    },
+    {
+      "pr": 2390,
+      "note": "closing sweep 2026-12-22: kept"
     }
   ]
 }

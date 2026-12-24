@@ -1,6 +1,8 @@
 import { writeUpdaterResult } from './updater-result.ts';
+import { noticeStopped } from './updater-notice.ts';
+import { updateProgress, type UpdateProgress } from './update-progress.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
-import { applyDrained, drainingLine, lifecycleDrained } from './update-drain.ts';
+import { applyDrained, drainingLine, drainingStep, lifecycleDrained } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
 import { lifecycleGit, outsideUpdaterDeps } from './nerv-update.ts';
@@ -140,16 +142,27 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       // kept for the dashboard's Health row (display only; the update itself is unchanged).
       const run = { channel: values.get('channel') ?? 'main', revision: required('revision') };
       markUpdaterRunning(dataHome(), run);
+      let progress: UpdateProgress | undefined;
       try {
+        // F-267: the steps go to the updater's log; standard output keeps the result alone.
+        const language = readConfig(home).language === 'it' ? 'it' : 'en';
+        const log = (progress = updateProgress(process.stderr, process.env, language));
         result = await executeManualUpdate(
           withUpdaterSteps(
             dataHome(),
             outsideUpdaterDeps({
               host,
               git: lifecycleGit,
+              language,
               // F-226: while it drains, the Health page shows which coding jobs the update waits for.
-              onDrainWait: (wait) => markUpdaterStep(dataHome(), drainingLine(wait)),
+              onDrainWait: (wait) => {
+                markUpdaterStep(dataHome(), drainingLine(wait, 'update', language));
+                const { text, hint } = drainingStep(wait, language);
+                log.step(text, hint);
+              },
             }),
+            language,
+            log,
           ),
           {
             revision: run.revision,
@@ -157,10 +170,14 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
           },
         );
       } catch (error) {
+        progress?.done(false);
         markUpdaterFailed(dataHome(), run, error);
         throw error;
       }
+      progress?.done((result as ManualUpdateResult).outcome === 'completed');
       // B-108-T02: leave the result for the restarted service to report in the inbox.
+      // B-555-T02: the notice goes first: a full disk refuses the result's file.
+      await noticeStopped(dataHome(), result as ManualUpdateResult);
       writeUpdaterResult(dataHome(), result as ManualUpdateResult);
     } else if (command === 'lifecycle-inspect') {
       // F-226-T02: a stop or uninstall is planned once the running coding jobs have ended (none starts meanwhile), and

@@ -1,11 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { Runtime } from '../src/runtime.ts';
+// @ts-expect-error a plain ES module fixture without types
+import { pinClock } from './fixtures/clock.mjs';
 import { removeDir, scope } from './fixtures/teardown.ts';
+// B-579: this file and the processes its bases start run at 21:11 UTC, after the hour the daily digest is due (08:00).
+const clock = pinClock(Date.parse('2026-12-07T21:11:00Z'));
+const fork = childProcess.fork;
+childProcess.fork = ((entry: string | URL, args: readonly string[], options: childProcess.ForkOptions) =>
+  fork(entry, args, {
+    ...options,
+    execArgv: [...(options.execArgv ?? []), '--import', `data:text/javascript,${encodeURIComponent(clock)}`],
+  })) as typeof fork;
+syncBuiltinESMExports();
 const brain = new URL('./fixtures/idle-brain.ts', import.meta.url);
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 async function until(check: () => Promise<boolean>) {
@@ -145,6 +158,29 @@ test('F-014: standing down a source sortie cancels its unsent outbox intents bef
     store.close();
   }
 });
+test('F-130-T37: stopping an ended sortie still withdraws its card and cancels its requests elsewhere, once', () => {
+  const store = new Store(':memory:');
+  try {
+    const stops = (id: string) => store.events(id).filter((e) => e.kind === 'spear').length;
+    const card = store.ledger.openSortie('misato', 'Neutral card', 'trusted');
+    store.runAction(card, { tool: 'memory.remember', args: { text: 'Neutral fact' }, stage: 'prototype' });
+    store.ledger.close(card, 'failed');
+    assert.equal(store.approvals().length, 1);
+    const first = store.spear(card, 'Owner stop');
+    assert.deepEqual([first.ended, first.stoodDown, store.approvals().length, stops(card)], ['failed', 1, 0, 1]);
+    const again = store.spear(card, 'Owner stop');
+    assert.deepEqual([again.ended, again.stoodDown, stops(card)], ['failed', 0, 1]);
+
+    const far = store.ledger.openSortie('owner', 'Neutral far', 'trusted');
+    store.queueRemote(far, 'NERV-02', 'reminders.list', {});
+    store.ledger.close(far, 'done');
+    const cancelled = store.spear(far, 'Owner stop');
+    assert.deepEqual([cancelled.ended, cancelled.remotePending, stops(far)], ['done', 1, 0]);
+    assert.equal(store.cancelledWorkerOutbox().length, 1);
+  } finally {
+    store.close();
+  }
+});
 test('F-014: legacy approval migration rejects still-pending cards, preserves observed completion and retains genuinely uncertain locks', () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-worker-legacy-card-')),
     path = join(home, 'db');
@@ -208,6 +244,8 @@ test(
     const config = {
       timeZone: 'UTC',
       models: { local: { model: 'unused-fixture', baseUrl: 'http://127.0.0.1:9/v1' } },
+      // B-579: info notices are sent at once, so none waits for the daily digest, which is a message of its own.
+      notices: { telegramLevel: 'info' },
       pilots: [pilot],
       watch: {
         triggers: [
@@ -262,6 +300,9 @@ test(
       save();
       assert.equal(await runtime.nervous.call('watch.poll'), 2);
       assert.equal(await runtime.nervous.call('watch.poll'), 0);
+      // B-579: on a slow machine a scheduler tick, which sends a due digest, can come before the inbox is read: always wait for one.
+      const polled = Date.now();
+      await until(async () => ((await runtime.nervous.call('runtime.ping')) as { tick: number }).tick > polled);
       const messages = (await runtime.inboxPage()).items;
       assert.equal(messages.length, 2);
       assert.ok(messages.every((m) => m.kind === 'brief'));

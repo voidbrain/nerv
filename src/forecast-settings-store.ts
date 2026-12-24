@@ -5,7 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
-import { parseQueueRuns } from './queue-runs.ts';
+import { bindRuns, parseQueueRuns } from './queue-runs.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -26,7 +26,7 @@ const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 
 /** Saved forecast settings, checked: each key optional, every value in its range. */
-export function parseForecastSettings(value: unknown): Partial<ForecastSettings> {
+export function parseForecastSettings(value: unknown, keptModels: readonly string[] = []): Partial<ForecastSettings> {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
@@ -97,7 +97,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
     out.emptied = e as string[];
   }
   // F-185-T10: the queues added with their runner, model, start and length.
-  if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs);
+  if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs, keptModels);
   return out;
 }
 
@@ -117,12 +117,33 @@ export class ForecastSettingsStore {
     if (!row) return {};
     // F-170-T15: settings saved before night queues keep everything but their night.
     const { night: _, ...saved } = JSON.parse(row.settings) as Partial<ForecastSettings> & { night?: unknown };
+    // B-479: runs saved before they named their queue take it here, under the count they were saved with.
+    if (saved.runs && saved.queues !== undefined) saved.runs = bindRuns(saved.runs, saved.queues);
     return saved;
+  }
+
+  /** F-268-T03: replaces every setting but the queues and their runs, which only Store.saveQueueSetting changes. */
+  saveOthers(input: unknown): Partial<ForecastSettings> {
+    const {
+      queues: _queues,
+      runs: _runs,
+      ...others
+    } = parseForecastSettings(
+      input,
+      (this.get().runs ?? []).map((r) => r.model),
+    );
+    const { queues, runs } = this.get();
+    return this.save({ ...others, ...(queues !== undefined ? { queues } : {}), ...(runs ? { runs } : {}) });
   }
 
   /** Replaces the saved settings with checked ones. */
   save(input: unknown): Partial<ForecastSettings> {
-    const next = parseForecastSettings(input);
+    const before = this.get().runs ?? [];
+    const next = parseForecastSettings(
+      input,
+      before.map((r) => r.model),
+    );
+    if (next.runs && next.queues !== undefined) next.runs = bindRuns(next.runs, next.queues, before);
     this.db
       .prepare(
         'INSERT INTO forecast_settings(id, settings) VALUES(1, ?) ON CONFLICT(id) DO UPDATE SET settings = excluded.settings',

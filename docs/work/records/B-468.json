@@ -3,7 +3,7 @@
   "id": "B-468",
   "kind": "bug",
   "title": "Recipe-card photos never load in the browser",
-  "priority": "P2",
+  "priority": "P3",
   "opened": "2026-12-19",
-  "reviewed": "2026-12-19"
+  "reviewed": "2026-12-22"
 }

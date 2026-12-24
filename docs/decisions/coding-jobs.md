@@ -17,8 +17,8 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
-| Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
+| Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
 | Antigravity (F-232-T01; not started by any job while B-493 is open) | `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings <file tools in the workspace, the job commands> [--model M]`; the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
 | claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
@@ -31,8 +31,8 @@ with a random token of its own that works only while the job runs and is revoked
 SDK and its CLI get only `ANTHROPIC_BASE_URL` and that token. The proxy forwards `POST /v1/messages` and
 `/v1/messages/count_tokens` only, for Sonnet 5.5 and Haiku 5.5 only, swaps in the real key, counts the job's tokens
 and cost from the replies (Sonnet $2/$10, cache reads $0.10, Haiku $0.10/$0.50 and $0.50/$2.50 above 100K input
-tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and refuses the job's
-requests once that cost reaches its budget. The credit covers the Agent SDK but not the Claude
+tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and
+sends a request only when the most it can cost still fits in the job's budget (B-603, below). The credit covers the Agent SDK but not the Claude
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count (`api_credit_spend.counted_usd`, `settled = 1`). A job with no result (cancel,
@@ -44,15 +44,42 @@ job keeps the reservation unless the proxy counted more, marked unsettled with t
 B-383).
 The job's detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and whether the
 reservation settled to it or stays unsettled. A running job's row names its process (`holder`), so a refusal names
-spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
-it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
-cut before its last event counts only the output tokens reported so far.
+spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full.
+
+B-603 (2026-12-24): before a paid request is sent, the proxy reserves the most it can cost, beside what the job spent and
+what its running requests may still cost. That is its largest answer (`max_tokens`) and its whole input written to the
+cache, a token for each byte. When this does not fit, or the request holds a picture, a file or a tool given by its name, the proxy asks the API
+for its token count, which is free, and adds 5% and 2,000 tokens. What does not fit is not sent, and the job ends with
+the reason. The answer settles the reservation to its cost; one without a whole count (cut short, no usage, no reply)
+keeps all of it, an error of the API none. The CLI may ask for answers of a
+quarter of the job's budget at most (8,000 to 64,000 tokens): its own 128,000 would reserve $1.28 on Sonnet for each
+request.
+
+The day's cap holds because each job reserves its whole budget in it when it starts, in one database transaction with the
+day's total, so two processes never both take what is left. A request counts on the day it ends: with the first one after
+midnight the rest of the job's budget moves to the new day, if there is room. A reservation from another day counts today
+too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
+day cannot be saved (a full disk), nothing more is sent until it can.
+
+The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. The lists are in
+src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+(2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
+- Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
+  `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
+- Beta headers: `claude-code-20250219`, `interleaved-thinking-2025-05-14`, `context-management-2025-06-27`,
+  `per-turn-control-2026-07-01`, `mid-conversation-tool-changes-2026-07-01`, `thinking-token-count-2026-05-13`,
+  `effort-2025-11-24`, `thinking-display-updates-2026-08-18`, and after a long prompt or a refusal
+  `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
+
+An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
+priced". Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+(test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
 servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never
-the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. The proxy
-forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
-code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
+the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. It
+cannot ask for the API's server tools, whose fees the token count does not include (B-603). The proxy forwards only `content-type`,
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
 when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
 sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
@@ -111,6 +138,14 @@ that fails blocks the command.
      Everything else is refused with the reason in words: `git push`, `fetch`, `pull`, `clone`, `remote`, `config`,
      `checkout`, git global options; `gh`, `curl`, `wget`, `ssh`, `npx`, `npm install`, `cd`, any shell. `npx` is
      refused with the way that works, `npm run <script>`, and the job rules say so (B-384).
+   - **One helper, Explore** (B-561, owner 2026-12-22): a `claude` CLI job may start Claude Code's search helper and no
+     other. The same hook answers `Agent` (and `Task`, its old name) by the helper's type, an allow-list, so a new
+     built-in, project or plugin type stays refused. It always refuses `Workflow` and `Skill`: some built-in skills
+     (code-review, review) run in a helper of their own, and a call does not say which. For the same reason the job runs
+     with `--disable-slash-commands`: a prompt that starts with `/code-review` made that helper with no Skill call. The
+     hook also refuses `CronCreate` and `ScheduleWakeup`, prompts for later, and an Explore call that names a model, since
+     the ledger files its cost under the job's own. Explore has no Edit, Write or Agent; its Bash and Read pass this list
+     and the sandbox. It does not see the job rules. Its tokens count (`modelUsage`). A `claude-sdk` job has no helper.
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
    (`strictAllowlist`); writes: the worktree and, in the repository's Git folder, only what `git add`
@@ -131,7 +166,9 @@ that fails blocks the command.
    index is the commit's and the job's result says that staged work may be lost. `HEAD` is read up to 1 KiB and the index up to 64 MiB (the rebuilt one too), checked on the open file. Both, and
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
-   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
+   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
@@ -204,7 +241,7 @@ repository's own Git folder is outside it, so what contains the job's Git is a *
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
-folder's HEAD, index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back.
+folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. Commits that are in a pack made during the run, or need an object that is only there, are refused; so is a HEAD that gives no commit ID. The run then fails with a message, never in silence (B-493-T11). A new pack or a leftover of one does not fail a run that made no commit or whose commits are all loose (B-493-T12).
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
 deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
 job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
@@ -254,7 +291,7 @@ times per job.
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
-- Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
+- Limits per job: wall clock (default 30 min), the Claude dollar limit (`apiCredit.jobUsd`, 3 USD when none is set; B-582), and the per-model concurrency
   budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
   keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
@@ -264,8 +301,26 @@ times per job.
 
 ## Gate and ledger
 
-- **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
-  model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **Starting** a job that anyone else proposes (Misato, chat, `nerv job start`, a queue, a lane, another base) is an
+  owner approval card (repo, step, agent, model, limits, the prompt's first lines), unless an approved lane or queue
+  already covers it. A local model job (OpenCode on Ollama) still asks: it writes code and runs commands.
+- **The owner's own press starts a job at once, without a card** (F-216-T11, owner, 2026-12-23): New job, Try again and
+  Ask for changes on the page.
+  - One address takes it, `POST /api/coding/press`: from a dashboard session or a paired phone (which can approve the
+    same card), never with the admin token, nor from another web page (its origin is compared, and told as an attack).
+    It is not a tool, so nothing that proposes actions can reach it.
+  - It names a project and an agent with a step or a task, a run to try again (NERV takes the words from its own
+    history), or a job and what to change; a lane, a start commit or a queue cannot be named.
+  - All else holds: `codingRepos`, one job per repository, the dollar and time limits, the drain before an update, the
+    votes of the gate. The page says a refusal in plain words.
+  - The words of a job tried again may be Misato's or a queue's, and the owner's note on the step is added as it is now:
+    the page shows the whole text beside **Try again**.
+  - Its later push follows the rule of any job: it needs the owner's card, except on a queue's job (also after Ask for
+    changes), whose push the queue's own approval may cover, never one that touches `.github` or a guard file.
+  - The ledger keeps it as a sortie of its own (source `owner-press`, page or phone) with project, agent, model and
+    task. Each press has an ID: sent twice, it starts one job.
+  - The limit of this: a program on this computer that can read the admin token can make itself a dashboard session and
+    press, as it could approve cards before. This neither opens nor closes that.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
 - **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
   no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
@@ -305,31 +360,87 @@ as above, through the nervous process (`queue.startStep`, re-checked before ever
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
-F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
-"Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved
-only by a tap in Telegram, like a lane (F-223-T09). Once approved, each next batch of that queue starts with no card: its
-`queue.start_batch` action is still proposed through the gate, then approved by the grant (`approvals.source`
-`grant:<id>`) in the same transaction, so it is never pending, makes no inbox entry and reaches no Telegram card; the
-Ledger keeps it, and its executor re-checks the batch as for the owner's card. Each of the queue's jobs' `coding.push_pr`
-is approved the same way, in one write transaction with its check, when the job is a queue job of a batch started under
-that grant, of a queue within the count, on the grant's runner and model, pushing its own `coding/<job>` branch from its
-own `<repo>.worktrees/job-<job>` worktree; a covered push a stop left unexecuted runs on the next start if its grant
-still holds, else its grant is revoked and the owner is told. Pause, Stop, the grant's end time or step count, a changed
-runner or model, or a queue above the count ends it and interrupts the batch it started; Resume asks for a new queue
-card. A grant holds across a service restart, and the card says so. A job outside a queue and any push that does not
-match keep the owner's card. Nothing merges: the lander does, after CI and review.
+F-268 (owner 2026-12-23, [queue setting](queue-setting-approval.md)): a queue needs no card. The owner's Save of a queue
+on the signed-in page or the phone goes through the gate as `queue.set`, approved with source `owner-setting:page` or
+`owner-setting:phone` in the same transaction as the setting; it names the queue, runner, model, limits and base. From
+then on each batch of that queue starts with no card: its `queue.start_batch` action is still proposed through the gate,
+then approved by the queue's grant (`approvals.source` `grant:<id>`) in the same transaction, so it is never pending; the
+Ledger keeps it, and its executor re-checks the batch. Each of the queue's jobs' `coding.push_pr` is approved the same
+way, in one write transaction with its check, when the job is a queue job of a batch started under that grant, on the
+grant's own runner and model, pushing its own `coding/<job>` branch from its own `<repo>.worktrees/job-<job>` worktree; a
+job that ends after the owner changed the model keeps the grant it started under. A covered push a stop left unexecuted
+runs on the next start if its grant still holds, else its grant is revoked and the owner is told. Pause and Stop hold the
+queue at once; Resume needs nothing more. A grant holds across a restart and an update, and ends only at the end time or
+step count the owner set, or at his next Save. A step runs on its queue's runner and model, whatever its task file says.
+A push that touches `.github/` or guard files, an opencode-local job and any push that does not match keep the owner's
+card. Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 
 - **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
   with the job.
+- **Actions (F-216-T02):** the same stream carries `actions` events: all the actions kept on connect, then each new or
+  changed one. An action keeps its number (`seq`) while it runs and once it ended; those numbered up to `earlier` were
+  dropped by the bound. Claude jobs have them; for the other runners `reason` says why there are none.
 - **Job data:** PR state, checks, review comments, the diff, changed Markdown rendered (sanitised) and the worktree
   file tree, read through the owner's `gh` login, read-only.
+- **Changes (F-216-T04):** `GET /api/coding/jobs/<id>/changes` gives the changed files with their counts and the commit
+  they were read at; `…/changes/<n>` gives one file's two texts, by its place in that list, when the reader opens it.
+  Both hide secrets, and only them: a job writes these texts, so between a private key's markers only what looks like a
+  key is hidden, never code. The list says in how many changed
+  lines a file hides a value. A job that has a newer commit by then answers 409, and the page reads the list again. A binary file
+  or one over the limit has its size, no text.
+- **Explain (F-216-T13):** `POST /api/coding/jobs/<id>/explain` asks a local model what a file's change, or all of it,
+  does and why. The change is data: secrets hidden, no tool offered, the answer shown as text only. Code goes to no
+  cloud model until the owner can allow it (F-216-T18). An answer takes a minute and more, so a request returns after a
+  second with how long the question has been at work, and the page asks again: a connection closed after 15 quiet seconds
+  loses nothing, and the same question asked twice is one question. The model's 110 s count from its start, which the
+  brain reports (`began`); a stop reaches it (`cancel`), so the local model stops writing. A stopped call says nothing
+  about the health of the route.
+- **The code editor (F-216-T04):** Monaco is asked for when a file opens, never before: the build moves its files to a
+  service worker group that is fetched on use (`tools/lazy-editor.mjs`). Its signs are letters of a font inside its
+  stylesheet, so the page's policy allows fonts from the page and from `data:` addresses.
 - **Actions:** approve, ask for changes (a follow-up prompt as a new job on the same branch) and stop are approval
   cards. There is no merge button.
 - F-090-T12 (assumption, owner to confirm): "approve" is two cards: **Open the PR** (`coding.push_pr`) while the job
   has none, **Approve the PR** (`coding.approve_pr`, `gh pr review --approve`) once it is open. Ask for changes runs
-  again in the job's own worktree and branch (`coding.followup_job`); Stop is `coding.stop_job`.
+  again in the job's own worktree and branch (`coding.followup_job`), since F-216-T11 on the owner's press alone; Stop is
+  `coding.stop_job`.
+
+## What NERV keeps of a job
+
+F-216-T06 and F-216-T08, `src/coding-job-history.ts`, in NERV's own database:
+
+- **One row a run** (`coding_runs`): job, repository, agent, model, step and its title, queue or lane, who acted, start
+  and end, result, what it came to (600 characters), tokens and cost, tests, files and lines changed, PR. Its queue's batch is read from the queue. It is written when the
+  run starts and completed when it ends. A follow-up is a run of its own on the first run's job. The result is one of
+  `running`, `finished`, `no-changes` (it ended well and left no commit of its own and no change), `failed` (also
+  refused before its agent ran, or sent back) and `stopped` (by the owner, at a usage limit, or cut off, then marked
+  `interrupted`). Tokens are kept for subscription jobs too.
+- **Its actions and output** (`coding_run_actions`, `coding_run_logs`), for the newest runs: written every 5 seconds
+  while it runs and at its end, so a stop loses 5 seconds at most. The live stream reads them after a restart as before.
+- **Limits:** a run keeps what the live view keeps, 256 KB of actions and 64 K characters of output. Of these the newest
+  200 runs stay, for 90 days and 32 MB in all: at their most 200 runs would take about 64 MB, and the database is copied
+  whole into each of NERV's local snapshots (`src/snapshots.ts`). Rows are small (under 5 KB, usually well under 1 KB): 10,000 stay, for two years. The oldest go
+  first, a running job never.
+- **It stays on its base**, like the receipts (`eva_jobs`) and the queue's jobs: the copy a standby holds takes only
+  listed tables, and none of these. A job's branch and folder are on the base that ran it, so its history is of use only
+  there. After a takeover the new main starts with an empty history; the old main keeps its own.
+- **What a job was started with** stays with its first run (`prompt`, up to a size; one with a secret in it is not kept there), so a failed or
+  stopped job can be tried again (F-216-T11): **Try again** starts it once more on the owner's press, a new
+  job from the newest main in a new folder. A job without it (older, its task too long or with a secret) does not offer it. The ledger still keeps the task as the action's arguments, a secret included (B-598).
+- **A job from before a restart** can be asked for changes while its folder is there; NERV refuses one whose folder is
+  gone or whose PR is merged, and the page does not offer it.
+- **A second PR** of a job is on the runs from then on; the runs before keep the PR they had.
+- **Secrets** are hidden before anything is written, never on reading. A receipt from before was cut at 600 characters
+  first, so the last word of one that long is left out: it could be the start of a token.
+- **Unknown is absent:** a count, a cost or tokens the runner did not report are left out, never 0. Tests are the counts
+  of the last test report among the actions, so only runners whose actions are parsed have them. Files are those the
+  job's branch changes against its base. How the PR stands, and when NERV saw it end, comes from the PR poller.
+- **Older jobs** (before this history) are read once from their receipts (`eva_jobs`) and queue rows when the database
+  opens, marked `older`: no tests, files, tokens or cost. The receipts stay as they are.
+- `GET /api/coding/runs` gives a page, newest first: `q`, `run` (one by its id), `project`, `agent`, `result`, `by` (`queue` or `hand`),
+  `queue`, `since`, `until`, `limit` (50 at most) and `before` (the `next` of the page before). The first page also says in `of` how many runs the question finds, how many of them run, and every run's projects and agents to choose from (F-216-T09).
 
 ## Out of scope
 

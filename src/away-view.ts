@@ -22,20 +22,26 @@ export interface AwayRow {
   outcome: string;
 }
 
+/** One piece of the line; a number has the tone its outcome has. */
+export interface AwayPart {
+  text: string;
+  tone?: 'ok' | 'danger' | 'warn' | 'plain';
+}
+
 export interface AwayDebrief {
   summary: string;
+  /** B-405: the same line in pieces, so a look can colour its numbers. */
+  parts: AwayPart[];
   rows: AwayRow[];
 }
 
 const WORDS = {
   en: {
-    summary: (done: number, failed: number, stopped: number, delivered: number) =>
-      `Since your last visit: ${done} done, ${failed} failed, ${stopped} stopped, and Pen Pen delivered ${delivered} reminders.`,
+    line: ['Since your last visit: ', ' done, ', ' failed, ', ' stopped, and Pen Pen delivered ', ' reminders.'],
     said: { done: 'done', failed: 'failed', 'stood-down': 'stopped' },
   },
   it: {
-    summary: (done: number, failed: number, stopped: number, delivered: number) =>
-      `Dalla tua ultima visita: ${done} fatte, ${failed} fallite, ${stopped} fermate, e Pen Pen ha consegnato ${delivered} promemoria.`,
+    line: ['Dalla tua ultima visita: ', ' fatte, ', ' fallite, ', ' fermate, e Pen Pen ha consegnato ', ' promemoria.'],
     said: { done: 'fatta', failed: 'fallita', 'stood-down': 'fermata' },
   },
 } as const;
@@ -64,8 +70,16 @@ export function awayDebrief(
     .filter((s) => s.ended !== null && s.ended > since && s.status !== 'active' && s.status !== 'waiting')
     .sort((a, b) => b.ended! - a.ended!);
   const count = (status: SortieRow['status']) => ended.filter((s) => s.status === status).length;
+  const numbers: Required<AwayPart>[] = [
+    { text: String(count('done')), tone: 'ok' },
+    { text: String(count('failed')), tone: 'danger' },
+    { text: String(count('stood-down')), tone: 'warn' },
+    { text: String(delivered), tone: 'plain' },
+  ];
+  const parts = WORDS[language].line.flatMap((text, i): AwayPart[] => [{ text }, ...numbers.slice(i, i + 1)]);
   return {
-    summary: WORDS[language].summary(count('done'), count('failed'), count('stood-down'), delivered),
+    summary: parts.map((p) => p.text).join(''),
+    parts,
     rows: ended.slice(0, AWAY_LISTED).map((s) => ({
       realId: s.realId,
       id: s.id,

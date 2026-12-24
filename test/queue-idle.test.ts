@@ -28,6 +28,16 @@ const status = (causes: QueueCause[], wait: string, over: Partial<QueueIdleStatu
   ...over,
 });
 
+describe('B-505-T02 queue health: a wait with no known end', () => {
+  it('names a Stuck hold and a drain as endless, and no other wait', () => {
+    const run = (over: Partial<QueueIdleStatus>, causes: QueueCause[] = []) =>
+      queueHealth([status(causes, 'w', over)], new Map([[1, T0.toISOString()]]), at(30), 'en')[0]!.noEnd;
+    assert.equal(run({ held: 'paused by NERV: waits on x', heldStuck: true }, ['owner']), 'stuck');
+    assert.equal(run({ drains: true }), 'drain');
+    assert.equal(run({}, ['pr-limit']), null);
+  });
+});
+
 describe('B-441-T01 queue health', () => {
   // Each 2026-12-17 cause, as the supervisor words it.
   const CASES: [QueueCause, string, RegExp][] = [
@@ -36,7 +46,11 @@ describe('B-441-T01 queue health', () => {
     ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
     ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
     ['card', 'waits for your start card', /your card in the inbox/],
-    ['approval-limit', "the queue's end passed: nothing more starts", /approve a new queue card.*raise the limit/],
+    [
+      'approval-limit',
+      "the queue's end passed: nothing more starts",
+      /save the queue again, with more steps or no limit/,
+    ],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
     ['disk', 'the disk is full', /disk has room/],
     ['verification', 'nerv:B-1-T02 waits on nerv:B-1-T01 (verification)', /prerequisite is verified/],
@@ -181,6 +195,7 @@ describe('B-441-T06 queue health words for the River', () => {
     batch: 1,
     wait: null,
     causes: [],
+    noEnd: null,
     since: null,
     action: null,
     ...over,

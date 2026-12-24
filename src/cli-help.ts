@@ -136,11 +136,12 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'tools',
-        args: '[add|remove|token|grant|revoke|regrant]',
+        args: '[add|remove|token|grant|revoke|regrant|mine]',
         about: 'MCP servers, their tokens and owner grants',
         usage: [
           'tools | tools add ID COMMAND [ARGS…] | tools remove ID | tools token ID [status]',
           'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant',
+          'tools mine ID [off]',
         ],
       },
       {
@@ -148,6 +149,14 @@ export const HELP_GROUPS: HelpGroup[] = [
         args: '[on|off NAME]',
         about: 'Turn a module (an MCP server or a built-in pack) off and on, keeping its grants',
         usage: ['modules | modules on NAME | modules off NAME'],
+      },
+      {
+        name: 'apps',
+        args: '[add|add-site|idle|remove ID]',
+        about: 'The apps on the Apps page and their state; only you register one, in a terminal',
+        usage: [
+          'apps | apps list | apps add ID | apps add-site ID --name NAME --url https://… | apps idle ID MINUTES|always | apps remove ID',
+        ],
       },
       {
         name: 'queue',
@@ -307,12 +316,13 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {
         name: 'update',
-        args: '[--check | --release-stop FENCE]',
+        args: '[--check | --release-stop FENCE | --confirm-running FENCE]',
         about: 'Update the install folder to origin/main; --check only reports',
         usage: [
           'update --check (up to date, or behind origin/main by N commits; changes nothing)',
           'update (fetch into the install folder, stop, lifecycle update: backup, rehearsal, build, start, verify)',
           'update --release-stop FENCE (release a stop that did not finish once nothing it planned is alive, then update)',
+          'update --confirm-running FENCE (close an uncertain update of a running NERV after a fresh health check; stops nothing)',
         ],
       },
       { name: 'doctor', about: 'Check this installation' },

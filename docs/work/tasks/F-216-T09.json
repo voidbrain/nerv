@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "id": "F-216-T09",
+  "parent": "F-216",
+  "title": "Every coding job in a list at /coding/jobs, with search and filters",
+  "goal": "Find any coding job and see how it ended",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: /coding keeps the running jobs and the last few; /coding/jobs lists every job",
+    "Drawn in docs/design/F-216/jobs-list-1440.png and jobs-list-390.png: step and title, agent and model, when and how long, result in words, PR and its state, tests, cost; on the phone one card a job",
+    "🧱 Bricks has the parts: bx-data-table (sorting, a pressable first cell), bx-filter-bar, bx-badge; the phone's cards are looked for there first",
+    "A failing browser test first; Italian and English; axe; 390 px; the filters are in the address, so a link keeps them; compared side by side with the approved drawing",
+    "2026-12-22 about 23:28, owner on the pictures: \"coding jobs list / maybe an icon for state/result, a token col too? / code job page example, try again on a complete job is just for example?\" An icon with a colour stands before the result, always with its word: running (play), finished (check), finished with nothing to change (minus), failed (error), stopped (stop); Bricks F-044-T08 gives the table cell. A Tokens column stands beside Cost, right-aligned, \"not kept\" for old jobs; on the phone tokens stand in the card's last line. Redrawn in the same pictures",
+    "2026-12-22 about 23:38, owner on the redrawn pictures: \"jobs-list status i would stay in 1 line. 'Failed: the build' -> failed. Finished with nothing to change -> .. nothing?\" The Result is an icon and one short word that never wraps: Running, Finished, No changes, Failed, Stopped (Italian too). The reason is in the cell's hover and keyboard focus and on the job's page; the phone's card keeps it as its own last line. The column is as narrow as its longest word, Title takes the room",
+    "2026-12-22 about 23:48, owner on the pictures: \"tokens in the subscription too\". The Tokens column and the phone card fill while a job runs, from the same count (F-216-T03). A job that ran to its end with failing tests is \"completed\" in NERV today: this list says Failed for it",
+    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved as drawn in jobs-list-1440.png and jobs-list-390.png, with what the owner said since. Before it lands, a real screenshot beside the picture at 1440 and 390 px",
+    "2026-12-23, built as drawn (web/src/jobs-list.ts, words and filters in src/jobs-list.ts, counts and choices from GET /api/coding/runs). Without the New job button, which is F-216-T11. The three counts in the head follow the filters",
+    "2026-12-23, assumed, cheap to undo: \"the last few\" on /coding are the four newest ended jobs beside the running ones; the list opens on the last 30 days, as drawn; columns sort the jobs that are shown",
+    "2026-12-23, cost: NERV hands no agent a key (scrubAgentEnv), so claude and codex run on the account they are signed in with. \"Subscription\" is an assumption: NERV cannot see how that account is paid. opencode starts only on a local model's name, never an Ollama -cloud tag (\"local model\"; the rule of a lane, now for one job too); paidBy in src/job-panel.ts says it for the list, the job page and the job panel. API credit says its dollars. An older job says \"not kept\", as drawn",
+    "The Result cell needs a Bricks version with F-044-T08 (icon before the word) and F-044-T09 (the reason on hover and focus)",
+    "2026-12-23, titles: a job from before the history gets its step's title from the repository's own step file, once a start of NERV (as a new job does), and search finds it; empty when the step is not there",
+    "2026-12-23, a PR's state comes from the thread NERV's PR poller keeps of each PR NERV opened, until it is merged or closed; the list reads no GitHub",
+    "2026-12-23: pins 🧱 Bricks 0.41.0 (npm), which has F-044-T08 and F-044-T09; compared with next-a97bcd6, no export, entry point or CSS token is gone"
+  ],
+  "dependsOn": [
+    "F-216-T08"
+  ],
+  "resources": [
+    "docs/STYLE-GUIDE.md",
+    "docs/decisions/coding-jobs.md",
+    "evals/suite.json",
+    "src/coding-job-history.ts",
+    "src/coding-job-runner.ts",
+    "src/job-page.ts",
+    "src/job-panel.ts",
+    "src/jobs-list.ts",
+    "src/store.ts",
+    "test/jobs-list.browser.mjs",
+    "web/src/app.ts",
+    "web/src/coding-jobs-card.ts",
+    "web/src/dashboard/shell.ts",
+    "web/src/i18n.ts",
+    "web/src/job-page.ts",
+    "web/src/jobs-list.ts",
+    "web/src/styles.css"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2549,
+      "train": 2583,
+      "commit": "e2b43a109351dbde6cb134c9a39cc31dd150709b"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed: a route and one view on released parts. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2549,
+      "note": "implemented"
+    }
+  ]
+}

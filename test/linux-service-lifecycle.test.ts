@@ -30,6 +30,7 @@ import {
 import { renderService } from '../src/service.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
+import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
 
 const supported = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
 
@@ -76,6 +77,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
   let execStartOverride: string | undefined;
   let serviceProc: ChildProcess | null = null;
   let doctorHangs = false;
+  let nervousPid: number | undefined;
   const server = createServer((req, res) => {
     if (active && doctorHangs) return; // B-135: a busy NERV that does not answer in time
     if (!active) {
@@ -88,7 +90,7 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
         base: { id: 'LINUX-01' },
         build: { commit: execFileSync('git', ['-C', source, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() },
         database: { quick_check: 'ok' },
-        processes: { nervous: process.pid, brain: process.pid, brainAlive: true },
+        processes: { nervous: nervousPid ?? serviceProc?.pid, brain: process.pid, brainAlive: true },
         models: {},
       }),
     );
@@ -182,7 +184,11 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
       return { status: 1, out: '', err: 'unsupported systemctl call' };
     }
     if (program === 'ps') {
-      return { status: 0, out: '', err: '' };
+      return {
+        status: 0,
+        out: serviceProc && nervousPid ? `${nervousPid} ${serviceProc.pid} node node nervous\n` : '',
+        err: '',
+      };
     }
     if (program === 'git') {
       try {
@@ -227,6 +233,10 @@ async function makeLinuxEnv(doctor?: DoctorProbeOptions) {
     /** B-135: the running service's doctor stops answering. */
     setDoctorHangs: (hangs: boolean) => {
       doctorHangs = hangs;
+    },
+    /** B-589: the service runs as another process. */
+    setNervousPid: (pid: number) => {
+      nervousPid = pid;
     },
     setSession: (ok: boolean) => {
       sessionAvailable = ok;
@@ -619,6 +629,49 @@ test(
       assert.deepEqual((await planService(env.host, 'stop')).blockers, [], 'the refused stop released its claim');
     } finally {
       db.close();
+      await env.close();
+    }
+  },
+);
+
+for (const changed of [false, true])
+  test(
+    `B-589: a busy Linux service that misses the final look ${changed ? 'and runs as another process ends uncertain' : 'is asked again'}`,
+    supported,
+    async () => {
+      const env = await makeLinuxEnv({ timeoutMs: 100, attempts: 1 });
+      try {
+        env.setNervousPid(9999998);
+        const health = env.host.health!;
+        env.host.finalCheck = { deadlineMs: 5000, intervalMs: 10 };
+        env.host.health = async (p) => {
+          const h = await health(p);
+          env.setDoctorHangs(true);
+          if (changed) env.setNervousPid(8888888);
+          setTimeout(() => env.setDoctorHangs(false), 250);
+          return h;
+        };
+        const plan = await planService(env.host, 'install');
+        const applied = applyService(env.host, plan, plan.digest);
+        if (changed) await assert.rejects(applied, /process of the health check is gone \(pid 9999998\)/);
+        else assert.equal((await applied).state, 'completed');
+      } finally {
+        await env.close();
+      }
+    },
+  );
+
+test(
+  'B-589-T02: an uncertain update is confirmed through the Linux adapter, for the same process only',
+  supported,
+  async () => {
+    const env = await makeLinuxEnv();
+    try {
+      env.setNervousPid(9999998);
+      const plan = await planService(env.host, 'install');
+      assert.equal((await applyService(env.host, plan, plan.digest)).state, 'completed');
+      await confirmsOnlyTheSameProcess(env.host, env.setNervousPid);
+    } finally {
       await env.close();
     }
   },

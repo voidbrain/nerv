@@ -2,6 +2,8 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import type { AgentUsage } from './coding-usage.ts';
+import { shippedSteps } from './queues.ts';
+import { killChild } from './kill-child.ts';
 import { promisify } from 'node:util';
 import {
   closeSync,
@@ -49,6 +51,8 @@ export interface CodingJobAgentOutput {
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it, as the runner's result says; never read from the agent's words. */
+  reachedLimit?: true;
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
@@ -64,9 +68,12 @@ export type CodingJobAgentRunner = ((
   /** F-216-T01: each message of the runner's own event stream (the Agent SDK's), for the job's typed actions. */
   onMessage?: (message: unknown) => void,
 ) => Promise<CodingJobAgentOutput>) & {
-  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
 };
+
+/** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
+export const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
@@ -101,8 +108,12 @@ export interface CodingJobResult {
     usage?: AgentUsage[];
   };
   limit?: { sessionId: string; resetAt: number };
+  /** B-582: the job's own use limit stopped it: failed, its work kept on its branch. */
+  reachedLimit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
+  /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
+  leftover?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -155,7 +166,9 @@ export interface PrNaming {
  * system folders, then the user's own (`~/.local/bin` for Claude's installer, `~/.opencode/bin` for opencode's).
  */
 export function toolDirs(home: string | undefined = process.env.HOME): string[] {
-  const system = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
+  // Linux only: on macOS a look into /home waits for its automounter, 16 to 81 ms each time (B-564-T02).
+  const linux = process.platform === 'linux' ? ['/home/linuxbrew/.linuxbrew/bin'] : [];
+  const system = ['/opt/homebrew/bin', '/usr/local/bin', ...linux];
   return home ? [...system, join(home, '.local', 'bin'), join(home, '.opencode', 'bin')] : system;
 }
 
@@ -180,6 +193,8 @@ export const GH_MISSING =
 /** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
 const PUSH_TIMEOUT_MS = 120_000;
 const GH_TIMEOUT_MS = 60_000;
+/** B-516-T02: the look for another PR of the step holds the nervous loop too, so it gives up soon. */
+const OTHER_PR_TIMEOUT_MS = 10_000;
 
 /** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
 function timedOut(what: string, ms: number, e: unknown): unknown {
@@ -208,8 +223,89 @@ export function defaultPrOpener(
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
+    // B-436-T03: a second try after an unknown outcome: the branch has its PR already, and gh names it.
+    const open = /already exists:\s*(https:\/\/\S+)/.exec(String((e as { stderr?: unknown }).stderr ?? ''))?.[1];
+    if (open) return open;
     throw timedOut('gh pr create', timeoutMs, e);
   }
+}
+
+/** B-516-T02: whether a push's error says that another PR has the job's step (refuseStepInOtherPr): a retry says it again. */
+export const inOtherPr = (error: string): boolean => /^PR #\d+ already has /.test(error);
+
+/** The step a queue job's branch names (`coding/<id>-<8 hex>`), or undefined. */
+export const branchStep = (branch: string) =>
+  /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+
+/**
+ * B-516-T02: asks GitHub, just before a job's push, whether another PR has its step: open, or merged since the job
+ * began (one the approved commit already holds was there at the start). A PR of records only does no step's work.
+ * When GitHub does not answer the push goes on: a second PR costs less than a finished job that cannot be opened.
+ */
+function refuseStepInOtherPr(repoPath: string, branch: string, head: string): void {
+  const step = branchStep(branch);
+  if (!step) return;
+  type Listed = {
+    number: number;
+    title: string;
+    state: string;
+    headRefName: string;
+    mergeCommit: { oid: string } | null;
+    files: { path: string }[];
+  };
+  let prs: Listed[];
+  try {
+    // A title by the record, since it may shorten its later IDs ("B-516-T01, T02"), or another job's branch of the step.
+    const search = `"${step.replace(/-T\d+$/, '')}" in:title OR head:coding/${step.toLowerCase()}-`;
+    prs = JSON.parse(
+      execFileSync(
+        'gh',
+        [
+          ...['pr', 'list', '--state', 'all', '--limit', '50', '--search', search],
+          ...['--json', 'number,title,state,headRefName,mergeCommit,files'],
+        ],
+        {
+          cwd: repoPath,
+          stdio: ['ignore', 'pipe', 'pipe'],
+          encoding: 'utf8',
+          env: repositoryGitEnv(repoPath),
+          timeout: OTHER_PR_TIMEOUT_MS,
+        },
+      ),
+    ) as Listed[];
+  } catch (e) {
+    console.error(
+      `${branch}: other PRs of ${step} not checked: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`,
+    );
+    return;
+  }
+  const atStart = (oid: string) => {
+    try {
+      execFileSync('git', ['merge-base', '--is-ancestor', oid, head], {
+        cwd: repoPath,
+        stdio: 'ignore',
+        env: repositoryGitEnv(repoPath),
+      });
+      return true;
+    } catch {
+      return false; // not in the job's history, or a commit this repository does not have yet
+    }
+  };
+  const repo = basename(repoPath);
+  const other = prs.find(
+    (p) =>
+      p.headRefName !== branch &&
+      (p.state === 'OPEN' || (p.state === 'MERGED' && !(p.mergeCommit && atStart(p.mergeCommit.oid)))) &&
+      !(p.files.length && p.files.every((f) => /^docs\/(work|archive)\//.test(f.path))) &&
+      shippedSteps(
+        [`${repo}:${step}`],
+        [{ repo, ref: `PR #${p.number}`, text: `${p.title}\n${p.headRefName.toUpperCase()}` }],
+      ).size > 0,
+  );
+  if (other)
+    throw new Error(
+      `PR #${other.number} already has ${step} (${other.state === 'OPEN' ? 'open' : 'merged'}): nothing was pushed and no PR was opened. This job's work stays on ${branch}.`,
+    );
 }
 
 /** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
@@ -487,19 +583,30 @@ function closedJobRun(worktreePath: string): string {
  * Copies one Git folder's index into another by renaming (`replaceAdminFile`). It keeps the file's time: git compares it
  * with a tracked file's to see an edit of the same size made in the second the index was written.
  */
-function copyIndex(from: string, to: string): void {
-  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES);
+function copyIndex(from: string, to: string, singleLink = false): void {
+  const { data, atime, mtime } = readJobFile(join(from, 'index'), MAX_INDEX_BYTES, singleLink);
   replaceAdminFile(to, 'index', data);
   utimesSync(join(to, 'index'), atime, mtime);
 }
 
 /**
- * The most NERV reads of a job's HEAD (a commit ID) and index (some 500,000 files), so neither fills its memory, and
- * copies of one object, so it does not fill the disk.
+ * The most NERV reads of a job's HEAD (a commit ID), packed-refs (some 15,000 refs in a single-job folder that starts
+ * with none) and index (some 500,000 files), so none fills its memory, and copies of one object or of all a run's
+ * objects together, so they do not fill the disk.
  */
 const MAX_HEAD_BYTES = 1024;
+const MAX_PACKED_REFS_BYTES = 1024 * 1024;
 const MAX_INDEX_BYTES = 64 * 1024 * 1024;
 const MAX_OBJECT_BYTES = 1024 * 1024 * 1024;
+const MAX_TOTAL_OBJECT_BYTES = 2 * 1024 * 1024 * 1024;
+
+/** What a file takes of the disk at least: many tiny ones count too. */
+const onDisk = (size: number) => Math.max(1, Math.ceil(size / 4096)) * 4096;
+
+const hardLinkError = (path: string) =>
+  new Error(`${path} has more than one link; NERV takes no hard link from the job's Git folder.`);
+const tooManyObjectBytes = () =>
+  new Error(`The job's objects are larger than ${MAX_TOTAL_OBJECT_BYTES} bytes together.`);
 
 /** macOS: an open fails when any part of the path is a link (sys/fcntl.h; Node names no constant for it). */
 const O_NOFOLLOW_ANY = 0x20000000;
@@ -536,12 +643,15 @@ function openNoLinks(path: string): number {
  * Copies a plain file the job could have swapped (`openNoLinks`) to a new file, in pieces: an object can be large. It stops
  * at the size checked on the open file, so a file that keeps growing cannot hold NERV.
  */
-function copyJobFile(from: string, to: string): void {
+function copyJobFile(from: string, to: string, copied = 0): number {
   const source = openNoLinks(from);
   try {
     const stat = fstatSync(source);
     if (!stat.isFile()) throw new Error(`${from} is not a regular file.`);
+    if (stat.nlink > 1) throw hardLinkError(from);
     if (stat.size > MAX_OBJECT_BYTES) throw new Error(`${from} is larger than ${MAX_OBJECT_BYTES} bytes.`);
+    const total = copied + onDisk(stat.size);
+    if (total > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
     const target = openSync(to, 'wx', 0o444);
     try {
       const piece = Buffer.alloc(1024 * 1024);
@@ -551,6 +661,7 @@ function copyJobFile(from: string, to: string): void {
     } finally {
       closeSync(target);
     }
+    return total;
   } finally {
     closeSync(source);
   }
@@ -560,12 +671,13 @@ function copyJobFile(from: string, to: string): void {
  * A file the job could have replaced, read without following a link or waiting on a FIFO, and never past `max` bytes:
  * checked on the open file before the read, which stops at the size checked even if the file grows meanwhile.
  */
-function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mtime: Date } {
+function readJobFile(path: string, max: number, singleLink = false): { data: Buffer; atime: Date; mtime: Date } {
   const fd = openNoLinks(path);
   try {
     const stat = fstatSync(fd);
     const { size, atime, mtime } = stat;
     if (!stat.isFile()) throw new Error(`${path} is not a regular file.`);
+    if (singleLink && stat.nlink > 1) throw hardLinkError(path);
     if (size > max) throw new Error(`${path} is larger than ${max} bytes.`);
     const data = Buffer.alloc(size);
     let read = 0;
@@ -574,6 +686,38 @@ function readJobFile(path: string, max: number): { data: Buffer; atime: Date; mt
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * B-493-T12: a full branch name as git allows it (git-check-ref-format), so its path stays inside refs/heads; no longer
+ * than a file name can be.
+ */
+const isBranchRef = (ref: string) =>
+  Buffer.byteLength(ref) <= 255 &&
+  /^refs\/heads\/[^\u0000-\u0020\u007f~^:?*[\\]+$/.test(ref) &&
+  !/\.\.|@\{|\.$/.test(ref) &&
+  !ref.split('/').some((part) => !part || part.startsWith('.') || part.endsWith('.lock'));
+
+/** A name the job wrote, for a message: printable and short. */
+const shownRef = (ref: string) => {
+  const text = [...ref.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '?')];
+  return text.length > 100 ? `${text.slice(0, 100).join('')}…` : text.join('');
+};
+
+/** B-493-T11: the commit ID `packed-refs` records for `ref`, or `''` when the file or the ref is not there. */
+function packedRef(gitDir: string, ref: string): string {
+  const file = join(gitDir, 'packed-refs');
+  if (!lstatSync(file, { throwIfNoEntry: false })) return '';
+  let found = '';
+  for (const line of readJobFile(file, MAX_PACKED_REFS_BYTES, true).data.toString('utf8').split('\n')) {
+    if (!line || line.startsWith('#') || line.startsWith('^')) continue;
+    const space = line.indexOf(' ');
+    if (space > 0 && line.slice(space + 1) === ref) {
+      if (found) return 'invalid';
+      found = line.slice(0, space);
+    }
+  }
+  return found;
 }
 
 /**
@@ -663,13 +807,20 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
   await own('fetch', '-q', '--no-tags', '--depth=1', pathToFileURL(repoPath).href, start);
   await own('update-ref', '--no-deref', 'HEAD', start);
   await own('read-tree', start);
+  const packDir = join(gitDir, 'objects', 'pack');
+  const startPacks = new Map(
+    (existsSync(packDir) ? readdirSync(packDir) : []).map((name) => {
+      const { ino, size } = lstatSync(join(packDir, name));
+      return [name, { ino, size }];
+    }),
+  );
   pointGitFile(worktree, gitDir);
   let given = false;
   const giveBack = () => {
     if (given) return;
     given = true;
     const id = (p: string) =>
-      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES).data.toString('utf8').trim() : '';
+      lstatSync(p, { throwIfNoEntry: false }) ? readJobFile(p, MAX_HEAD_BYTES, true).data.toString('utf8').trim() : '';
     let failed: unknown;
     try {
       // Review of #2195: NERV reads this folder with the owner's rights, so a link (to another repository's objects or
@@ -686,24 +837,61 @@ export async function lendJobGitFolder(worktreePath: string): Promise<{ gitDir: 
       };
       plain(gitDir);
       let head = id(join(gitDir, 'HEAD'));
-      const ref = /^ref: (refs\/heads\/[\w./-]+)$/.exec(head)?.[1];
-      if (ref && !ref.split('/').includes('..')) head = id(join(gitDir, ref));
+      const named = head.startsWith('ref: ') ? head.slice('ref: '.length) : undefined;
+      const ref = named && isBranchRef(named) ? named : undefined;
+      if (ref) {
+        const loose = join(gitDir, ref);
+        head = lstatSync(loose, { throwIfNoEntry: false }) ? id(loose) : packedRef(gitDir, ref);
+      }
+      if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+        throw new Error(
+          ref && !head
+            ? `The job's HEAD names ${shownRef(ref)}, which is in neither refs/heads nor packed-refs; its commits were not taken.`
+            : named !== undefined && !ref
+              ? `The job's HEAD names ${shownRef(named)}, which is not a branch name NERV can read; its commits were not taken.`
+              : `The job's ${ref ? shownRef(ref) : 'HEAD'} does not hold a commit ID; its commits were not taken.`,
+        );
       const objects = join(gitDir, 'objects');
+      const packs = lstatSync(packDir, { throwIfNoEntry: false });
+      if (packs && !packs.isDirectory())
+        throw new Error(`${packDir} is not a folder; NERV takes nothing from the job's Git folder.`);
+      // Not mtime: git updates an existing pack's time whenever a job writes an object the pack already holds.
+      const newPack = (packs ? readdirSync(packDir) : []).find((name) => {
+        // Git's own names only: what an interrupted repack left (tmp_pack_*) or an index of packs holds no commit.
+        if (!/^pack-([0-9a-f]{40}|[0-9a-f]{64})\.pack$/.test(name)) return false;
+        const was = startPacks.get(name);
+        const now = lstatSync(join(packDir, name));
+        return !was || !now.isFile() || now.ino !== was.ino || now.size !== was.size;
+      });
+      // B-493-T12: a job with no commit loses nothing, and a loose commit is taken; `takeJobCommits` then checks that every
+      // object it needs came with it, so one that needs the pack is refused there.
+      if (newPack && head !== start && !existsSync(join(objects, head.slice(0, 2), head.slice(2))))
+        throw new Error(
+          `The job's commits were not taken because they are in a pack (${join(packDir, newPack)}); the files stay in the worktree.`,
+        );
+      const toCopy: { dir: string; from: string; to: string }[] = [];
+      let plannedBytes = 0;
       for (const dir of lstatSync(objects, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(objects) : []) {
         if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(objects, dir)).isDirectory()) continue;
-        mkdirSync(join(run, 'objects', dir), { recursive: true });
         for (const name of readdirSync(join(objects, dir))) {
+          if (!/^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name)) continue;
+          const from = join(objects, dir, name);
           const to = join(run, 'objects', dir, name);
-          if (
-            /^([0-9a-f]{38}|[0-9a-f]{62})$/.test(name) &&
-            lstatSync(join(objects, dir, name)).isFile() &&
-            !existsSync(to)
-          )
-            copyJobFile(join(objects, dir, name), to);
+          const stat = lstatSync(from);
+          if (!stat.isFile() || existsSync(to)) continue;
+          if (stat.nlink > 1) throw hardLinkError(from);
+          plannedBytes += onDisk(stat.size);
+          if (plannedBytes > MAX_TOTAL_OBJECT_BYTES) throw tooManyObjectBytes();
+          toCopy.push({ dir, from, to });
         }
       }
-      if (/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head) && head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
-      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run);
+      let copiedBytes = 0;
+      for (const { dir, from, to } of toCopy) {
+        mkdirSync(join(run, 'objects', dir), { recursive: true });
+        copiedBytes = copyJobFile(from, to, copiedBytes);
+      }
+      if (lstatSync(join(gitDir, 'index'), { throwIfNoEntry: false })?.isFile()) copyIndex(gitDir, run, true);
+      if (head !== start) replaceAdminFile(run, 'HEAD', `${head}\n`);
     } catch (e) {
       failed = e;
     }
@@ -835,17 +1023,38 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: ADOPT_TIMEOUT_MS,
     });
-    const index = spawn('git', ['index-pack', '--stdin'], {
-      cwd: repoPath,
-      env: repoEnv,
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: ADOPT_TIMEOUT_MS,
-    });
+    const failed = `NERV could not take the job's objects from ${own}.`;
+    // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
+    pack.on('error', () => undefined);
+    const startIndex = () =>
+      spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'pipe'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+    let index: ReturnType<typeof startIndex>;
+    try {
+      index = startIndex();
+    } catch (e) {
+      // B-586-T03: some failures are thrown at once; pack-objects would wait for its names for ever.
+      killChild(pack);
+      throw new Error(failed, { cause: e });
+    }
+    index.on('error', () => undefined);
+    if (pack.pid === undefined || index.pid === undefined) {
+      killChild(pack);
+      killChild(index);
+      throw new Error(failed);
+    }
+    // B-586: either can end before it read all of this (EPIPE); how they ended says what went wrong. Once index-pack
+    // ended, pack-objects would wait to write for ever, so its output is closed too.
+    index.stdin.on('error', () => undefined).on('close', () => pack.stdout.destroy());
     pack.stdout.pipe(index.stdin);
-    pack.stdin.end(ids.join('\n') + '\n');
+    pack.stdin.on('error', () => undefined).end(ids.join('\n') + '\n');
     const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
     const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
-    if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+    if (packed !== 0 || indexed !== 0) throw new Error(failed);
   }
   for (const file of packs) {
     // B-452-T02: the pack's bytes go through `index-pack --stdin` in the repository, never git's own pack reader on a
@@ -859,10 +1068,13 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
         stdio: ['pipe', 'ignore', 'ignore'],
         timeout: ADOPT_TIMEOUT_MS,
       });
+      const failed = `NERV could not take the job's objects from the pack ${file}.`;
+      index.on('error', () => undefined);
+      if (index.pid === undefined) throw new Error(failed);
       createReadStream('', { fd, autoClose: false }).pipe(index.stdin);
       index.stdin.on('error', () => undefined);
       const code = await new Promise<number | null>((r) => index.on('close', r));
-      if (code !== 0) throw new Error(`NERV could not take the job's objects from the pack ${file}.`);
+      if (code !== 0) throw new Error(failed);
     } finally {
       closeSync(fd);
     }
@@ -874,14 +1086,35 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
     throw new Error(
       `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
     );
-  const head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
-  await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  let head: string;
+  try {
+    head = (await run(['rev-parse', '--verify', '--end-of-options', `${named}^{commit}`], repoEnv)).stdout.trim();
+    await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  } catch (e) {
+    const { stderr, message } = e as Error & { stderr?: string };
+    throw new Error(
+      `The job's commits were not taken: Git cannot read all they need (${(stderr || message).trim().split('\n')[0]}). An object can be missing when the job left it only in a pack.`,
+      { cause: e },
+    );
+  }
+  const made = await run(['rev-list', '-n1', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
   // The registered folder moves before the branch: a stop in between leaves the commit's changes staged, not reverted.
   const note = await takeJobIndex(worktreePath, head);
   pointJobHead(worktreePath, head, true);
   // Its log holds nothing NERV wrote, and names a commit the repository lacks if the job reached it (no sandbox).
   rmSync(join(admin, 'logs'), { recursive: true, force: true });
-  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
+  // tools/worktree-sweep.mjs reads two logs: a `commit:` entry in the branch's tells that the job made commits, so its
+  // worktree goes once they are on main; the last HEAD move tells how long the worktree is idle. That one comes last: a
+  // stop before it leaves a worktree the sweep counts as active and keeps.
+  const message = made.stdout.trim() ? "commit: taken from the job's run" : 'reset: the run made no commit';
+  await run(['update-ref', '-m', message, `refs/heads/${branch}`, head], repoEnv);
+  mkdirSync(join(admin, 'logs'));
+  const now = Math.floor(Date.now() / 1000);
+  writeFileSync(
+    join(admin, 'logs', 'HEAD'),
+    `${head} ${head} NERV <nerv@localhost> ${now} +0000\treset: the run ended\n`,
+    { flag: 'wx' },
+  );
   return note;
 }
 
@@ -958,6 +1191,7 @@ export function pushBranchAndOpenPr(
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
+  refuseStepInOtherPr(repoPath, branch, head);
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
   // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
@@ -1072,7 +1306,7 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
   const repoPath = resolve(request.repoPath ?? jobRepoPath(resolve(request.worktreePath)));
   const { head, remote } = naming;
   const branch = request.branch.trim();
-  const step = /^coding\/([a-z]+-\d+-t\d+)-[0-9a-f]{8}$/.exec(branch)?.[1]?.toUpperCase();
+  const step = branchStep(branch);
   const changedTasks = (pushedFiles(request, naming) ?? []).filter((f) => /^docs\/work\/tasks\/[^/]+\.json$/.test(f));
   // B-464-T02: the owner-check steps the job left for its step (B-464-T01) are named with it.
   const tasks = step ? [...new Set([`docs/work/tasks/${step}.json`, ...changedTasks])] : changedTasks;
@@ -1315,10 +1549,10 @@ export function branchHead(worktreePath: string, branch: string): string {
   }).trim();
 }
 
-function summarizeWorktreeDiff(worktreePath: string): string {
+async function summarizeWorktreeDiff(worktreePath: string): Promise<string> {
   try {
-    const run = worktreeGit(worktreePath);
-    return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+    const run = await worktreeGit(worktreePath);
+    return [await run('diff', '--stat'), await run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
   } catch (e) {
     // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
     return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
@@ -1497,9 +1731,10 @@ export async function freshDefaultRef(repoPath: string, defaultBranch: string, t
 }
 
 /** B-383: git in a job's worktree after the agent ran, through the one job environment (`jobWorktreeGitEnv`). */
-function worktreeGit(worktreePath: string): (...args: string[]) => string {
-  const env = jobWorktreeGitEnv(worktreePath);
-  return (...args) => execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
+async function worktreeGit(worktreePath: string): Promise<(...args: string[]) => Promise<string>> {
+  const env = await jobWorktreeGitEnvAsync(worktreePath);
+  return async (...args) =>
+    (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
 }
 
 /**
@@ -1512,11 +1747,15 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
  * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
  * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
-function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+async function keepWork(
+  worktreePath: string,
+  branch: string,
+  why: 'timed out' | 'failed' | 'reached its limit',
+): Promise<string> {
   const where = `branch ${branch}, worktree ${worktreePath}`;
-  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  const message = `WIP: job ${why}`;
   try {
-    const commit = commitOnJobTip(worktreePath, message, (add) => add('-A'));
+    const commit = await commitOnJobTip(worktreePath, message, (add) => add('-A'));
     return commit
       ? `The work in progress is committed as "${message}" (${where}); nothing was pushed.`
       : `No uncommitted work was left (${where}).`;
@@ -1534,52 +1773,55 @@ function keepWork(worktreePath: string, branch: string, timedOut: boolean): stri
  * HEAD the job re-points meanwhile moves nothing. NERV then detaches HEAD at the commit and puts its index in place, both
  * by renaming (`replaceAdminFile`). Returns the commit, or null when the stage changed nothing.
  */
-export function commitOnJobTip(
+export async function commitOnJobTip(
   worktreePath: string,
   message: string,
-  stage: (add: (...args: string[]) => void) => void,
-): string | null {
+  stage: (add: (...args: string[]) => Promise<unknown>) => Promise<unknown>,
+): Promise<string | null> {
   const { repoPath, common, admin, branch } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-wip-'));
   try {
     const index = join(scratch, 'index');
-    const jobEnv = { ...jobWorktreeGitEnv(worktreePath), GIT_INDEX_FILE: index };
+    const jobEnv = { ...(await jobWorktreeGitEnvAsync(worktreePath)), GIT_INDEX_FILE: index };
     // Refs are read and written through a Git folder of NERV's own that names the common one: git's ref store follows
     // a `commondir` file in the folder it runs in whatever GIT_COMMON_DIR says, and its HEAD is never the job's.
     const own = join(scratch, 'git');
     mkdirSync(own);
     writeFileSync(join(own, 'commondir'), `${common}\n`);
-    const repoEnv = { ...repositoryGitEnv(repoPath), GIT_DIR: own };
-    const git = (env: NodeJS.ProcessEnv, ...args: string[]) =>
-      execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
-    writeFileSync(join(own, 'HEAD'), `${git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`);
+    const repoEnv = { ...(await repositoryGitEnvAsync(repoPath)), GIT_DIR: own };
+    const git = async (env: NodeJS.ProcessEnv, ...args: string[]) =>
+      (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+    writeFileSync(
+      join(own, 'HEAD'),
+      `${await git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`,
+    );
     // The admin folder's HEAD is the agent's to write as well: a HEAD that names a branch, or a commit NERV refused to
     // adopt, gets no commit.
-    const tip = git(repoEnv, 'rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+    const tip = await git(repoEnv, 'rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
     let attached = true;
     try {
-      git(jobEnv, 'symbolic-ref', '-q', 'HEAD');
+      await git(jobEnv, 'symbolic-ref', '-q', 'HEAD');
     } catch {
       attached = false;
     }
-    if (attached || git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}') !== tip)
+    if (attached || (await git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
       throw new Error(`HEAD is not ${branch}`);
-    git(jobEnv, 'read-tree', tip);
-    stage((...args) => git(jobEnv, 'add', ...args));
-    const tree = git(jobEnv, 'write-tree');
-    if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
+    await git(jobEnv, 'read-tree', tip);
+    await stage((...args) => git(jobEnv, 'add', ...args));
+    const tree = await git(jobEnv, 'write-tree');
+    if (tree === (await git(repoEnv, 'rev-parse', `${tip}^{tree}`))) return null;
     // B-480: an identity is always set, never left to git's guess (user.useConfigOnly, a host git cannot name): the
     // repository's configured one when it has one, else NERV's own.
-    const configured = (key: string): string => {
+    const configured = async (key: string): Promise<string> => {
       try {
-        return git(repoEnv, 'config', '--get', key);
+        return await git(repoEnv, 'config', '--get', key);
       } catch {
         return '';
       }
     };
-    const name = configured('user.name') || 'NERV';
-    const email = configured('user.email') || 'nerv@users.noreply.invalid';
-    const commit = git(
+    const name = (await configured('user.name')) || 'NERV';
+    const email = (await configured('user.email')) || 'nerv@users.noreply.invalid';
+    const commit = await git(
       {
         ...repoEnv,
         GIT_AUTHOR_NAME: name,
@@ -1594,8 +1836,9 @@ export function commitOnJobTip(
       '-m',
       message,
     );
-    git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
-    pointJobHead(worktreePath, commit);
+    await git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
+    await jobWorktreeGitEnvAsync(worktreePath); // its checks, off the event loop
+    pointJobHead(worktreePath, commit, true);
     replaceAdminFile(admin, 'index', readFileSync(index));
     return commit;
   } finally {
@@ -1637,7 +1880,7 @@ export async function runCodingJobInWorktree(
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
-  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  // B-387-T02: a job the runner refuses (see `refusal`) leaves no worktree or branch behind.
   const refused = runner.refusal?.();
   if (refused)
     return {
@@ -1802,7 +2045,7 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: await summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
         spend,
       };
@@ -1814,9 +2057,24 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: await summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: `Cancelled before completion${note}` },
         spend,
+      };
+    }
+    if (out.reachedLimit) {
+      const diffSummary = await summarizeWorktreeDiff(worktreePath);
+      const leftover = await keepWork(worktreePath, branch, 'reached its limit');
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary,
+        testResult: { passed: false, summary: `${out.testSummary}${note} ${leftover}` },
+        leftover,
+        spend,
+        reachedLimit: true,
       };
     }
     return {
@@ -1824,7 +2082,7 @@ export async function runCodingJobInWorktree(
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
+      diffSummary: await summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}` },
       spend,
       ...(out.limit ? { limit: out.limit } : {}),
@@ -1836,13 +2094,16 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: await summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
         spend: err instanceof CodingAgentError ? err.spend : spend,
       };
     }
     const why = err instanceof Error ? err.message : String(err);
-    const diffSummary = summarizeWorktreeDiff(worktreePath);
+    const diffSummary = await summarizeWorktreeDiff(worktreePath);
+    const leftover = commitsRefused
+      ? undefined
+      : await keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why) ? 'timed out' : 'failed');
     return {
       status: 'failed',
       repoId: repo.id,
@@ -1851,10 +2112,9 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: commitsRefused
-          ? `${why}.`
-          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: `${why}.${leftover ? ` ${leftover}` : ''}`,
       },
+      ...(leftover ? { leftover } : {}),
       spend: err instanceof CodingAgentError ? err.spend : spend,
       error: why,
     };
@@ -2021,17 +2281,73 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
   };
 }
 
+/**
+ * F-216-T08: what a job's branch came to, for the history: its commit, how many it has beyond its base and how many
+ * files and lines they change. Git runs as in `jobBranchCommits`, without waiting on the event loop. The job's end waits
+ * for this, so all of it has one time limit.
+ */
+export async function jobBranchWork(
+  repo: AllowedCodingRepo,
+  branch: string,
+  signal: AbortSignal = AbortSignal.timeout(30_000),
+): Promise<{
+  head: string;
+  commits: number;
+  files: number;
+  lines: { added: number; removed: number };
+  pushed: boolean;
+}> {
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = async (...args: string[]) =>
+    (
+      await execFileAsync('git', ['-C', resolve(repo.localPath), ...args], { encoding: 'utf8', env, signal })
+    ).stdout.trim();
+  const remote = `refs/remotes/origin/${repo.defaultBranch}`;
+  const base = (await run('for-each-ref', '--format=%(refname)', remote)) || `refs/heads/${repo.defaultBranch}`;
+  const head = await run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+  const files = await run('diff', '--shortstat', '--no-ext-diff', '--no-textconv', `${base}...${head}`);
+  return {
+    head,
+    commits: Number(await run('rev-list', '--count', `${base}..${head}`)),
+    files: Number(/^(\d+) files? changed/.exec(files)?.[1] ?? 0),
+    lines: {
+      added: Number(/(\d+) insertion/.exec(files)?.[1] ?? 0),
+      removed: Number(/(\d+) deletion/.exec(files)?.[1] ?? 0),
+    },
+    pushed: !!(await run('for-each-ref', '--format=%(refname)', `refs/remotes/origin/${branch}`)),
+  };
+}
+
 /** B-476-T01: a test file: under a test folder, or named `*.test.*` / `*.spec.*`. */
 const TEST_FILE = /(^|\/)(test|tests|__tests__)\/|\.(test|spec)\.[cm]?[jt]sx?$/;
 /** B-476-T01: records and prose, which may go in either commit. */
 const NOT_SOURCE = /^docs\/|\.md$/;
+/** B-551-T01: the backlog's own files and the changelog, never a fix; a guide or another document can be one. */
+const RECORD_FILE = /^docs\/(work|archive)\/|^docs\/BACKLOG\.md$|^changelog\/|(^|\/)CHANGELOG\.md$/;
+
+/**
+ * B-551-T01: whether a step's `resources` say its task is only a test (a flaky test made steady, a missing test
+ * added): they name a test, and nothing but tests, records and generated files.
+ */
+export function isTestOnlyStep(resources: readonly string[]): boolean {
+  return (
+    resources.some((r) => TEST_FILE.test(r)) &&
+    resources.every((r) => TEST_FILE.test(r) || RECORD_FILE.test(r) || r.startsWith('generated:'))
+  );
+}
 
 /**
  * B-476-T01: why a job's branch does not commit its failing test before the fix, or null when it does. Some commit
- * before the first one that changes source must change a test (that commit changes no source, being before it). A
- * branch with no source change is not refused. Git runs in the repository's own checkout, as jobBranchCommits does.
+ * before the first one that changes source must change a test (that commit changes no source, being before it).
+ * B-551-T01: a branch that changes a test and otherwise only records holds no fix, so it is refused too, unless the
+ * step is only a test (`testOnly`). A branch with no test and no source is not refused. Git runs in the repository's
+ * own checkout, as jobBranchCommits does.
  */
-export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): string | null {
+export function testFirstRefusal(
+  repo: AllowedCodingRepo,
+  branch: string,
+  testOnly = false,
+): { cause: 'test-first' | 'fix-missing'; reason: string } | null {
   const { base, head } = jobBranchCommits(repo, branch);
   const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
   const run = (args: string[]) =>
@@ -2044,12 +2360,23 @@ export function testFirstRefusal(repo: AllowedCodingRepo, branch: string): strin
     .split('\n')
     .filter(Boolean);
   let testSeen = false;
+  let fixSeen = false;
   for (const sha of commits) {
     const files = run(['diff-tree', '-z', '-r', '--name-only', '--no-commit-id', sha]).split('\0').filter(Boolean);
     const source = files.some((f) => !TEST_FILE.test(f) && !NOT_SOURCE.test(f));
     if (source && !testSeen)
-      return `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`;
+      return {
+        cause: 'test-first',
+        reason: `its commits do not put the failing test first: ${sha.slice(0, 8)} changes source with no earlier commit holding only the failing test. Commit the failing test alone first, then the fix.`,
+      };
     if (files.some((f) => TEST_FILE.test(f))) testSeen = true;
+    if (files.some((f) => !TEST_FILE.test(f) && !RECORD_FILE.test(f))) fixSeen = true;
   }
+  if (testSeen && !fixSeen && !testOnly)
+    return {
+      cause: 'fix-missing',
+      reason:
+        'its branch holds only the failing test, the fix is missing. The fix is part of this step: commit the failing test alone first, then the fix.',
+    };
   return null;
 }

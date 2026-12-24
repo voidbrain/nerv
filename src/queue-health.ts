@@ -4,11 +4,20 @@
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
-import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
+import { AGY_OTHERS, isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
-  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout' | 'test-first';
+  | 'runner-missing'
+  | 'signed-out'
+  | 'bad-config'
+  | 'quota'
+  | 'rate-limit'
+  | 'crash'
+  | 'timeout'
+  | 'test-first'
+  | 'fix-missing'
+  | 'use-limit';
 export interface Words {
   en: string;
   it: string;
@@ -27,7 +36,9 @@ export interface RunFailure {
 export type FailureAction =
   | { do: 'stuck'; stepBack: boolean; notify: true; logTail: string | null }
   | { do: 'wait'; until: string }
-  | { do: 'retry'; freshSession: true };
+  | { do: 'retry'; freshSession: true }
+  /** B-582: the step is left out with the reason, and the queue goes on. */
+  | { do: 'skip' };
 
 /** The lines of a failed run's log kept on a Stuck queue. */
 const LOG_TAIL_LINES = 10;
@@ -61,11 +72,11 @@ function texts(
       return {
         en: {
           reason: `${runner} is not installed on this Mac, or NERV cannot find it.`,
-          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then save the queue count to ask for a new start card.`,
+          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then press Pause, then Resume, on the queue in the River.`,
         },
         it: {
           reason: `${runner} non è installato su questo Mac, o NERV non lo trova.`,
-          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
+          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
         },
       };
     case 'signed-out': {
@@ -73,11 +84,11 @@ function texts(
       return {
         en: {
           reason: `${runner} is signed out.`,
-          fix: `Run “${cmd}” in Terminal, then save the queue count to ask for a new start card.`,
+          fix: `Run “${cmd}” in Terminal, then press Pause, then Resume, on the queue in the River.`,
         },
         it: {
           reason: `${runner} non ha un accesso attivo.`,
-          fix: `Esegui “${cmd}” nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
+          fix: `Esegui “${cmd}” nel Terminale, poi premi Metti in pausa e poi Riprendi sulla coda nel River.`,
         },
       };
     }
@@ -85,11 +96,11 @@ function texts(
       return {
         en: {
           reason: `${runner} could not start with this queue's settings.`,
-          fix: "Check the queue's runner and model on the Timeline, then save the queue count to ask for a new start card.",
+          fix: "Check the queue's runner and model on the Timeline, then press Pause, then Resume, on the queue in the River.",
         },
         it: {
           reason: `${runner} non è partito con le impostazioni di questa coda.`,
-          fix: 'Controlla agente e modello della coda nella Timeline, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Controlla agente e modello della coda nella Timeline, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'quota':
@@ -115,33 +126,55 @@ function texts(
       return {
         en: {
           reason: `${runner} ran out of time on the step.`,
-          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+          fix: 'Read the log’s last lines, then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} ha finito il tempo sul passo.`,
-          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Leggi le ultime righe del log, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
     case 'test-first':
       return {
         en: {
           reason: `${runner} committed the fix without committing its failing test first.`,
-          fix: 'Redo the step on a new branch: a first commit with only the failing test, then the fix; then save the queue count to ask for a new start card.',
+          fix: 'Redo the step on a new branch: a first commit with only the failing test, then the fix; then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} ha fatto il commit della correzione senza prima un commit del solo test che fallisce.`,
-          fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Rifai il passo su un nuovo branch: un primo commit con il solo test che fallisce, poi la correzione; poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
+    case 'fix-missing':
+      return {
+        en: {
+          reason: `${runner} committed only the failing test, the fix is missing.`,
+          fix: 'Redo the step on a new branch: the failing test, then the fix (a step that is only a test names only test files in its resources); then press Pause, then Resume, on the queue in the River.',
+        },
+        it: {
+          reason: `${runner} ha fatto il commit di solo il test che fallisce, manca la correzione.`,
+          fix: 'Rifai il passo su un nuovo branch: il test che fallisce, poi la correzione (un passo che è solo un test indica solo file di test nelle sue resources); poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
+        },
+      };
+    case 'use-limit':
+      return {
+        en: {
+          reason: 'Stopped: it reached its limit.',
+          fix: 'Its work is on its branch; the queue goes on with the next step.',
+        },
+        it: {
+          reason: 'Fermato: ha raggiunto il suo limite.',
+          fix: 'Il suo lavoro è sul suo branch; la coda continua con il passo successivo.',
         },
       };
     case 'crash':
       return {
         en: {
           reason: `${runner} stopped with an error.`,
-          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+          fix: 'Read the log’s last lines, then press Pause, then Resume, on the queue in the River.',
         },
         it: {
           reason: `${runner} si è fermato con un errore.`,
-          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
+          fix: 'Leggi le ultime righe del log, poi premi Metti in pausa e poi Riprendi sulla coda nel River.',
         },
       };
   }
@@ -181,10 +214,14 @@ export function afterRunFailure(
         ? { do: 'wait', until: failure.resetAt }
         : { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'test-first':
-      // B-476-T01: sent back once in a fresh session, whose brief says to commit the test first; then Stuck.
+    case 'fix-missing':
+      // B-476-T01, B-551-T01: sent back once in a fresh session, whose brief says to commit the test, then the fix; then
+      // Stuck.
       return attempt < 2
         ? { do: 'retry', freshSession: true }
         : { do: 'stuck', stepBack: false, notify: true, logTail: null };
+    case 'use-limit':
+      return { do: 'skip' };
     case 'crash':
     case 'timeout':
       return attempt < 2
@@ -203,6 +240,13 @@ export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnap
     .map((b) => Date.parse(b.resetsAt as string));
   return resets.length ? new Date(Math.max(...resets)).toISOString() : null;
 }
+
+/**
+ * B-492-T01: the provider whose reading holds a job's limits (`AllowanceSnapshot.provider`): the runner's own name, but
+ * Antigravity counts its Claude and GPT models apart from Gemini, which its default is.
+ */
+export const allowanceProvider = (runner: string, model: string): string =>
+  runner === 'antigravity' && /^(claude|gpt)/i.test(model) ? AGY_OTHERS : runner;
 
 /** The provider whose allowance a runner spends; null for a local model, which has none. */
 const PROVIDER: Record<string, string | null | undefined> = {

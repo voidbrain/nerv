@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-417",
-  "kind": "bug",
-  "title": "Flaky browser acceptance: #budget-sub never shows '5 calls' (angular.browser.mjs:1117)",
-  "priority": "P2",
-  "opened": "2026-12-15",
-  "reviewed": "2026-12-15"
-}

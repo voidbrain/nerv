@@ -10,12 +10,65 @@ export const STARTUP_MS = 30_000;
 export const MAX_CHILD_REQUESTS = 32;
 /** B-436-T01: reads whose concurrent identical calls share one request, retried once when late or refused. */
 const SHARED_READS: ReadonlySet<Method> = new Set<Method>(['approvals.pending']);
+/**
+ * B-436-T07: calls of the nervous child that only read (push.key makes its key once). While one is unanswered in the child, also after its
+ * caller timed out, the same one joins it, so a stalled child holds one place for it. The nervous child answers in order,
+ * so a joined answer is never older than a write that was already answered. A write is never in this list.
+ */
+const JOINED_READS: ReadonlySet<Method> = new Set<Method>([
+  'alerts.reads',
+  'approvals.expired',
+  'approvals.pending',
+  'approvals.pendingIds',
+  'batteries.cards',
+  'coding.list',
+  'coding.modelLeases',
+  'coding.output',
+  'dashboard.history',
+  'dashboard.revision',
+  'deliveries.state',
+  'documents.find',
+  'events.cursors',
+  'events.page',
+  'inbox.history',
+  'inbox.lastBrief',
+  'inbox.list',
+  'inbox.page',
+  'instrumentality.latest',
+  'kaji.bases',
+  'kaji.lastSeen',
+  'kaji.main',
+  'kaji.records',
+  'lists.show',
+  'memory.episodes',
+  'memory.exchanges',
+  'memory.history',
+  'memory.list',
+  'pilots.unmatched',
+  'push.key',
+  'push.status',
+  'reminders.list',
+  'reminders.page',
+  'reminders.pending',
+  'runtime.doctor',
+  'runtime.ping',
+  'sorties.closedSince',
+  'sorties.explain',
+  'sorties.get',
+  'sorties.list',
+  'sorties.remoteResults',
+  'sorties.timings',
+  'usage.cloudSpend',
+  'usage.page',
+  'watch.get',
+]);
 const READ_RETRY_MS = 250;
 const READ_WARN_EVERY_MS = 60_000;
 /** B-126-T02: how much of a child's error output a not-ready error quotes. */
 const STDERR_TAIL_CHARS = 4000;
 const STDERR_TAIL_LINES = 8;
 import { randomUUID } from 'node:crypto';
+import type { PieceMessage } from './orchestration-link.ts';
 import {
   MAX_FRAME_BYTES,
   MAX_TOOL_REPLY_BYTES,
@@ -23,16 +76,22 @@ import {
   validateParams,
   authorize,
   type Method,
+  type ModelCall,
+  PROCESS_GONE,
   RpcFault,
+  SLOW,
 } from './rpc.ts';
+import { killChild } from './kill-child.ts';
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
   private timeoutMs: number;
   private pending = new Map<
     string,
-    { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+    { resolve: (v: unknown) => void; reject: (e: Error) => void; began?: () => void }
   >();
+  /** B-436-T07: the unanswered reads in the child, by method and parameters. */
+  private readonly unanswered = new Map<string, Promise<unknown>>();
   private closed = false;
   private waiting = 0;
   /** B-436-T01: the shared read in flight per method and parameters, and when each method last warned. */
@@ -52,6 +111,8 @@ export class ProcessClient {
   onThinking?: (entries: unknown) => void;
   /** F-138-T02: the brain's cloud key accepted (ok) or refused by the provider. */
   onCloudKey?: (ok: boolean) => void;
+  /** F-193-T13: a plan piece's model call, or its abort, from the nervous process. */
+  onPiece?: (message: PieceMessage) => void;
   constructor(
     entry: URL,
     args: string[],
@@ -106,8 +167,17 @@ export class ProcessClient {
           this.onCloudKey?.(auth.ok);
         return;
       }
+      const asked = value as PieceMessage;
+      if (asked.nerv === 'piece-ask' || asked.nerv === 'piece-abort') {
+        if (this.role === 'nervous' && typeof asked.id === 'string') this.onPiece?.(asked);
+        return;
+      }
       if ((value as { nerv?: unknown }).nerv === 'thinking') {
         this.onThinking?.((value as { entries?: unknown }).entries);
+        return;
+      }
+      if ((value as { nerv?: unknown }).nerv === 'began') {
+        this.pending.get(String((value as { id?: unknown }).id))?.began?.();
         return;
       }
       if ((value as { nerv?: unknown }).nerv === READY.nerv) {
@@ -119,7 +189,6 @@ export class ProcessClient {
       if (reply.jsonrpc !== '2.0' || typeof reply.id !== 'string') return;
       const pending = this.pending.get(reply.id);
       if (!pending) return;
-      clearTimeout(pending.timer);
       this.pending.delete(reply.id);
       // B-189: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
       const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
@@ -136,20 +205,23 @@ export class ProcessClient {
     const fail = () => {
       this.closed = true;
       settle(false);
-      for (const p of this.pending.values()) {
-        clearTimeout(p.timer);
-        p.reject(new Error(`${role} process unavailable.`));
-      }
+      for (const p of this.pending.values()) p.reject(new RpcFault(PROCESS_GONE, `${role} process unavailable.`));
       this.pending.clear();
     };
     this.child.once('exit', fail);
-    this.child.once('error', fail);
+    // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
+    this.child.on('error', fail);
     this.child.once('disconnect', fail);
   }
-  async call(method: Method, params: Record<string, unknown> = {}, timeoutMs = this.timeoutMs): Promise<unknown> {
+  async call(
+    method: Method,
+    params: Record<string, unknown> = {},
+    timeoutMs = this.timeoutMs,
+    model?: ModelCall,
+  ): Promise<unknown> {
     authorize('coordinator', this.role, method);
     validateParams(method, params);
-    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs);
+    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs, model);
     // B-436-T01: pollers asking the same while a read is in flight join it (with its timeout) and get their own copy.
     const key = `${method} ${JSON.stringify(params)}`;
     let read = this.reads.get(key);
@@ -181,8 +253,20 @@ export class ProcessClient {
     console.warn(`${this.role} ${method} late, retrying once: ${reason}${more}`);
     this.warned.set(method, { atMs: now, quiet: 0 });
   }
-  private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
-    if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+  private async send(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    model?: ModelCall,
+  ): Promise<unknown> {
+    if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
+    const key = this.role === 'nervous' && JOINED_READS.has(method) ? `${method} ${JSON.stringify(params)}` : '';
+    const join = () => {
+      const same = this.unanswered.get(key);
+      return same && this.inTime(same, method, timeoutMs).then((v) => structuredClone(v));
+    };
+    const joined = join();
+    if (joined) return joined;
     if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
     this.waiting++;
     let sent = false;
@@ -198,33 +282,69 @@ export class ProcessClient {
         clearTimeout(timer);
         if (!ok)
           throw new RpcFault(-32006, `${this.role} process not ready; nothing was sent. ${await this.whyNotReady()}`);
-        if (this.closed || !this.child.connected) throw new Error(`${this.role} process unavailable.`);
+        if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
+        // Asked while the child was starting: another caller may have sent the same read since.
+        const started = join();
+        if (started) return await started;
       }
       const id = randomUUID(),
         request = { jsonrpc: '2.0', id, method, params };
       if (Buffer.byteLength(JSON.stringify(request)) > MAX_FRAME_BYTES) throw new RpcFault(-32600, 'Frame too large.');
-      return await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          reject(
-            new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
-          );
-        }, timeoutMs);
-        this.pending.set(id, { resolve, reject, timer });
+      // The child answers a stopped call as failed; one that has ended knows the id no more.
+      const stop = () =>
+        this.child.connected &&
+        this.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
+      const answer = new Promise<unknown>((resolve, reject) => {
+        this.pending.set(id, { resolve, reject, ...(model ? { began: () => model.began() } : {}) });
         sent = true;
         this.waiting--;
         this.child.send(request, (error) => {
           if (error) {
             const p = this.pending.get(id);
             if (p) {
-              clearTimeout(p.timer);
               this.pending.delete(id);
-              p.reject(error);
+              // B-542-T03: the child never got it, so nothing ran.
+              p.reject(new RpcFault(-32006, `${this.role} process unavailable; nothing was sent. ${error.message}`));
             }
           }
         });
+        if (model?.signal.aborted) stop();
+        else model?.signal.addEventListener('abort', stop, { once: true });
       });
+      if (key) {
+        this.unanswered.set(key, answer);
+        const answered = () => void this.unanswered.delete(key);
+        answer.then(answered, answered);
+      }
+      // Nobody waits any more after a model call's limit: it must not reach the model later.
+      const value = await this.inTime(answer, method, timeoutMs, model && stop);
+      return key ? structuredClone(value) : value;
     } finally {
       if (!sent) this.waiting--;
+    }
+  }
+  /** Each caller's own limit on an answer. The request keeps its place in the child until it is answered. */
+  private async inTime(
+    answer: Promise<unknown>,
+    method: Method,
+    timeoutMs: number,
+    late?: () => void,
+  ): Promise<unknown> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        answer,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            late?.();
+            reject(
+              new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
+            );
+          }, timeoutMs);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
   }
   /** B-126-T02: how the child stands when it did not become ready: its exit code and signal, or that it is still
@@ -263,7 +383,7 @@ export class ProcessClient {
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
       const timer = setTimeout(() => {
-        this.child.kill('SIGKILL');
+        killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
       }, 2000);
       this.child.once('exit', () => {
@@ -271,7 +391,7 @@ export class ProcessClient {
         clearTimeout(last);
         resolve();
       });
-      this.child.kill('SIGTERM');
+      killChild(this.child, 'SIGTERM');
     });
   }
 }

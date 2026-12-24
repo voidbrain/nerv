@@ -4,10 +4,11 @@
   "parent": "F-238",
   "title": "The landing read covers every PR a shown batch names",
   "goal": "The landing read covers every PR a shown batch names",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "After F-238-T02. A failing test first: a PR a shown batch names that is outside its repository's newest 30 (src/landing-zone.ts reads only those) is read on its own (gh pr view for the missing numbers, kept as the Landing zone's lists are) and its status reaches the batch card; a merged PR from earlier in the day reads merged, never 'not known'",
-    "2026-12-21: ready (owner: close the River first; River agents claim it)"
+    "2026-12-21: ready (owner: close the River first; River agents claim it)",
+    "2026-12-23, closed (closing sweep): #2272, #2285 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -25,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
     "reviewed": "2026-12-17",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +49,10 @@
     {
       "pr": 2285,
       "note": "implementation"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

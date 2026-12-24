@@ -52,6 +52,7 @@ import { Runtime } from '../src/runtime.ts';
 import { STARTUP_MS } from '../src/process-client.ts';
 import { Store } from '../src/store.ts';
 import { signRecord } from '../src/kaji.ts';
+import { enrolBases } from './fixtures/enrol.ts';
 const pilot = (over: Partial<Pilot> & { id: string }): Pilot => ({
   name: over.id,
   domain: 'things',
@@ -667,34 +668,32 @@ test('F-045-T05: remote pilots chosen, granted, and run through the authenticate
     const session = '00000000-0000-4000-8000-000000000001';
     try {
       await rt.ready();
-      await rt.nervous.call('kaji.add', {
-        records: [
-          signRecord(root.privateKey, {
-            kind: 'enrol',
-            serial: 1,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-01',
-            name: 'Main',
-            publicKey: owner.publicKey,
-            address: '127.0.0.1:9001',
-          }),
-          signRecord(root.privateKey, {
-            kind: 'enrol',
-            serial: 2,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-02',
-            name: 'Tabgha',
-            publicKey: self.publicKey,
-            address: '127.0.0.1:9002',
-          }),
-          signRecord(root.privateKey, {
-            kind: 'main',
-            serial: 3,
-            issued: new Date().toISOString(),
-            baseId: 'MAGI-01',
-          }),
-        ],
-      });
+      await enrolBases(rt, [
+        signRecord(root.privateKey, {
+          kind: 'enrol',
+          serial: 1,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-01',
+          name: 'Main',
+          publicKey: owner.publicKey,
+          address: '127.0.0.1:9001',
+        }),
+        signRecord(root.privateKey, {
+          kind: 'enrol',
+          serial: 2,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-02',
+          name: 'Tabgha',
+          publicKey: self.publicKey,
+          address: '127.0.0.1:9002',
+        }),
+        signRecord(root.privateKey, {
+          kind: 'main',
+          serial: 3,
+          issued: new Date().toISOString(),
+          baseId: 'MAGI-01',
+        }),
+      ]);
       await rt.worker.open('MAGI-01', session, workerKey, ownerKey);
 
       const ungranted = (await rt.runFromPeer(
@@ -941,6 +940,52 @@ test('F-025-T04: failure, override spikes, and Spear revocation automatically de
     const afterSpike = runtime.pilotRoster().find((p) => p.id === 'coder')!;
     assert.equal(afterSpike.stage, 'prototype');
     assert.equal(afterSpike.evaClass, 'eva-00');
+  } finally {
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-130-T37: stopping a sortie that has ended writes no event and lowers no pilot’s trust', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-spear-ended-'));
+  const coder = {
+    id: 'coder',
+    name: 'Coder',
+    domain: 'code',
+    keywords: ['code'],
+    model: 'm',
+    stage: 'production' as const,
+    evaClass: 'eva-02' as const,
+    parent: 'generic',
+  };
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ pilots: [coder] }));
+  const { Runtime } = await import('../src/runtime.ts');
+  const { readConfig } = await import('../src/config.ts');
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  runtime.setPilots(() => readConfig(home).pilots ?? []);
+  const advised = async () => {
+    const sortieId = (await runtime.nervous.call('sorties.open', { title: 'Coder run', source: 'owner' })) as string;
+    await runtime.nervous.call('misato.note', {
+      sortieId,
+      kind: 'misato.consult',
+      payload: { advice: 'Check tests.', model: 'm', pilot: { id: 'coder', name: 'Coder', why: 'keywords' } },
+    });
+    return sortieId;
+  };
+  const stage = () => runtime.pilotRoster().find((p) => p.id === 'coder')!.stage;
+  const stops = async (id: string) => (await runtime.events(id)).filter((e) => e.kind === 'spear').length;
+  try {
+    await runtime.ready();
+    const done = await advised();
+    await runtime.nervous.call('sorties.finish', { sortieId: done, status: 'done' });
+    assert.deepEqual(await runtime.spear(done, 'too late'), { ended: 'done', revoked: 0, stoodDown: 0, happened: [] });
+    assert.deepEqual([await stops(done), stage()], [0, 'production']);
+
+    const open = await advised();
+    assert.equal((await runtime.spear(open, 'owner stop'))!.ended, undefined);
+    assert.deepEqual([await stops(open), stage()], [1, 'test']);
+    assert.equal((await runtime.spear(open, 'pressed again'))!.ended, 'revoked');
+    assert.deepEqual([await stops(open), stage()], [1, 'test'], 'a repeat changes nothing');
   } finally {
     await runtime.close();
     rmSync(home, { recursive: true, force: true });

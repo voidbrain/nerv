@@ -107,6 +107,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'the day lists its slots',
         );
 
+        // B-326-T01 (owner 2026-12-16): in the narrow column a night and a session are icons, with no cut word; their
+        // name and their hover say when they start.
+        const chips = await evaluate(
+          `[...${card('rv-plan-frame')}.querySelectorAll('.bx-cal-chip')].map((c) => ({ title: c.title, name: c.getAttribute('aria-label'),
+            icon: !!c.querySelector('bx-icon')?.getClientRects().length,
+            cut: [...c.querySelectorAll('.bx-cal-chip-time, .bx-cal-chip-words')].some((x) => x.getClientRects().length && x.scrollWidth > x.clientWidth + 1) }))`,
+        );
+        assert.ok(chips.length >= 3, JSON.stringify(chips));
+        for (const c of chips) {
+          assert.match(c.title, /^\d{2}:\d{2}\b/, JSON.stringify(c));
+          assert.match(c.name, /^\d{2}:\d{2}\b/, JSON.stringify(c));
+          assert.deepEqual([c.icon, c.cut], [true, false], JSON.stringify(c));
+        }
+
         // Planned: "N slots"; each slot a card with its steps as chips, or "Drop steps here".
         assert.match(
           await evaluate(`${card('rv-plan-planned')}.querySelector('.bx-card-meta').textContent.trim()`),
@@ -204,8 +218,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
 // F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
 const ABOUT = {
-  en: /^About: Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03: Q-03 · claude$/,
-  it: /^Riguardo a: Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03: Q-03 · claude$/,
+  en: /^About: Workshop · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03: Q-03 · claude$/,
+  it: /^Riguardo a: Workshop · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03: Q-03 · claude$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`each run row asks Misato about its agents (${language})`, { timeout: 180000 }, async () => {

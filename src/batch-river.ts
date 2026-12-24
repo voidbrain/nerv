@@ -64,6 +64,8 @@ export interface RiverPlanBatch {
   since: number | null;
   /** The batches that hold a prerequisite of one of its steps. */
   dependsOn: string[];
+  /** F-238-T11: its open steps with an open prerequisite in another batch, in its order. */
+  needs: { step: string; needs: string; batch: string }[];
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -206,6 +208,51 @@ export function heldSkipSteps(
 }
 
 /**
+ * B-505-T04: the steps held by a queue the River draws no lane for (above the count, or stopped), by step: its open
+ * batch keeps its open and done steps, and its skipped ones unless it is stopped, as QueueStore's freeze holds them.
+ */
+export function heldElsewhere(
+  current: ReadonlyMap<number, readonly KeptStep[]>,
+  queues: number,
+  controls: readonly QueueControlState[],
+): Map<string, number> {
+  const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  return new Map(
+    [...current]
+      .filter(([q]) => q > queues || stopped.has(q))
+      .flatMap(([q, steps]) =>
+        steps.filter((s) => s.state !== 'skipped' || !stopped.has(q)).map((s) => [s.step, q] as const),
+      ),
+  );
+}
+
+/**
+ * B-505-T03: the open steps with no day to give, each with the queue whose wait has no known end (`unknown`,
+ * unknownWaitQueues): that queue's own open steps, those a queue without a lane holds (heldElsewhere), and every step
+ * that needs one of them, also through others.
+ */
+export function noEndSteps(
+  nodes: readonly WorkGraphNode[],
+  plan: readonly RiverPlanBatch[],
+  unknown: ReadonlySet<number>,
+  held: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const b of plan)
+    if (unknown.has(b.queue)) for (const s of b.steps) if (!s.done && !s.skipped) out.set(s.id, b.queue);
+  for (const n of nodes)
+    if (n.state !== 'done' && !awaitsVerification(n) && held.has(n.id)) out.set(n.id, held.get(n.id)!);
+  for (let before = -1; before !== out.size;) {
+    before = out.size;
+    for (const n of nodes) {
+      const on = n.state === 'done' || out.has(n.id) ? undefined : n.dependsOn.find((d) => out.has(d));
+      if (on !== undefined) out.set(n.id, out.get(on)!);
+    }
+  }
+  return out;
+}
+
+/**
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
  * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
  * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.
@@ -267,9 +314,10 @@ export function riverPlan(
   // still while it is the batch before (round 2); its own queue's next freeze holds only the ones skipped twice
   // (the rest it carries first, or cannot start), and its later freezes hold none.
   const closedSkips = new Map<number, { skips: Set<string>; before: Set<string> }>();
-  /** The steps a freeze of `queue` in `round` may not take because a closed batch's queue holds them. */
+  const elsewhere = heldElsewhere(current, queues, controls);
+  /** The steps a freeze of `queue` in `round` may not take because another queue holds them. */
   const heldFrom = (queue: number, round: number) => {
-    const out = new Set<string>(heldSkips);
+    const out = new Set<string>([...heldSkips, ...elsewhere.keys()]);
     for (const [q, c] of closedSkips) {
       if (q === queue) {
         if (round === 1) c.skips.forEach((id) => out.add(id));
@@ -406,17 +454,20 @@ export function riverPlan(
         start: known.length ? Math.min(...known) : null,
         since: kept.has(queue) && round === 1 ? (frozenAt.get(queue) ?? null) : null,
         dependsOn: [],
+        needs: [],
       });
     }
   }
   for (const b of plan) {
-    const needs = new Set<string>();
     for (const s of b.steps)
       for (const d of byId.get(s.id)!.dependsOn) {
         const h = holder.get(d);
-        if (h && h !== b.id) needs.add(h);
+        if (!h || h === b.id) continue;
+        const on = byId.get(d);
+        if (!s.done && !s.skipped && on && !isDone(on)) b.needs.push({ step: s.id, needs: d, batch: h });
       }
-    b.dependsOn = [...needs];
+    // Only what is still waited for: a done step in a running batch holds nothing up.
+    b.dependsOn = [...new Set(b.needs.map((n) => n.batch))];
   }
   return plan;
 }
@@ -436,6 +487,8 @@ export interface RiverStepTime {
  * B-505-T01: `landing` (hours per repository, F-170-T24's measured median, as the forecast uses it) puts each batch's PR
  * landing after its steps, the longest of its repositories, before the queue's next batch; `ends` (by batch id) is the
  * batch's own end, its landing included. `holds` (by queue, knownWaitEnds) is when a wait the queue knows ends.
+ * B-505-T02: `unknown` (unknownWaitQueues) are the queues whose wait has no known end (a drain, Stuck): they get no
+ * times, as a queue with no running batch gets none.
  */
 export function riverTimes(
   plan: readonly RiverPlanBatch[],
@@ -445,12 +498,17 @@ export function riverTimes(
   {
     landing = new Map(),
     holds = new Map(),
-  }: { landing?: ReadonlyMap<string, number>; holds?: ReadonlyMap<number, number> } = {},
+    unknown = new Set(),
+  }: {
+    landing?: ReadonlyMap<string, number>;
+    holds?: ReadonlyMap<number, number>;
+    unknown?: ReadonlySet<number>;
+  } = {},
 ): { steps: Map<string, RiverStepTime>; starts: Map<string, number>; ends: Map<string, number> } {
   const steps = new Map<string, RiverStepTime>();
   const starts = new Map<string, number>();
   const batchEnds = new Map<string, number>();
-  const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
+  const timed = new Set(plan.filter((b) => b.zone === 'running' && !unknown.has(b.queue)).map((b) => b.queue));
   for (const queue of timed) {
     const end = ends.get(queue) ?? Infinity;
     let at = Math.max(now, holds.get(queue) ?? now);
@@ -511,6 +569,14 @@ export function knownWaitEnds(
     if ((q.state === 'waiting' || q.state === 'idle') && q.causes.some((c) => c === 'pr-limit' || c === 'repo-held'))
       ends.set(q.queue, first);
   return ends;
+}
+
+/**
+ * B-505-T02: the queues whose wait has no known end (GET /api/queues/health, `noEnd`: a drain or NERV's hold past its
+ * limit). No end is invented for them: the River times none of their batches.
+ */
+export function unknownWaitQueues(health: readonly { queue: number; noEnd?: string | null }[]): Set<number> {
+  return new Set(health.filter((q) => q.noEnd).map((q) => q.queue));
 }
 
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
@@ -674,6 +740,10 @@ export interface RiverPoolPlanStep {
   ownerKind: string | null;
   /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
   dependsOn: string[];
+  /** F-238-T11: which open step it needs in each of them, as RiverPlanBatch.needs: why each line is there. */
+  needs: { step: string; needs: string; batch: string }[];
+  /** B-505-T03: the queue with no known end that holds it or that it waits on (noEndSteps); null when it has a day. */
+  noEnd: number | null;
 }
 
 export interface RiverPoolPlanGroup {
@@ -699,8 +769,9 @@ export interface RiverPoolPlanMilestone {
   id: string;
   kind: 'area' | 'feature';
   ref: string;
-  /** The last landing (median) of its open steps (ms). */
-  at: number;
+  /** The last landing (median) of its open steps (ms); null while one of them has no day (`noEnd`, its queue). */
+  at: number | null;
+  noEnd: number | null;
   /** The pool group it sits under: its own bucket's, else the next one down, else the last. */
   group: string;
   /** F-181-T28: the pool steps it waits on (its area's or feature's open steps in no batch), in Workshop order. */
@@ -783,18 +854,21 @@ export const MILESTONE_FEATURE_STEPS = 5;
  * batch of `plan` (owner steps too; not blocked, awaiting verification or `parked`), in Workshop order under estimate
  * labels from their forecast start, each with the batches and pool steps it needs; and the milestones (an area whose
  * open steps all land, or a feature with at least MILESTONE_FEATURE_STEPS open steps) under the group where the
- * forecast places their last landing.
+ * forecast places their last landing. B-505-T03: what waits on a queue with no known end (`noEnd`, noEndSteps) has no
+ * day: it stands under "later".
  */
 export function riverPool(
   nodes: readonly WorkGraphNode[],
-  plan: readonly { id: string; steps: readonly { id: string }[] }[],
+  plan: readonly { id: string; steps: readonly { id: string; done?: boolean }[] }[],
   items: readonly { id: string; start: number; end: number }[],
   now: number,
   parked: readonly string[],
   groupBy: PoolGroupBy = 'day',
+  noEnd: ReadonlyMap<string, number> = new Map(),
 ): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
+  const done = new Set(plan.flatMap((b) => b.steps.flatMap((s) => (s.done ? [s.id] : []))));
   const item = new Map(items.map((i) => [i.id, i]));
   const parkedSet = new Set(parked);
   const open = nodes
@@ -811,7 +885,7 @@ export function riverPool(
   const inPool = new Set(open.map((n) => n.id));
   const groups = new Map<string, RiverPoolPlanGroup & { rank: number }>();
   for (const n of open) {
-    const start = item.get(n.id)?.start ?? null;
+    const start = noEnd.has(n.id) ? null : (item.get(n.id)?.start ?? null);
     const b = groupBucket(now, start, groupBy);
     const g = groups.get(b.id) ?? {
       id: b.id,
@@ -825,6 +899,10 @@ export function riverPool(
       steps: [],
     };
     if (start !== null) g.at = g.at === null ? start : Math.min(g.at, start);
+    const needs = n.dependsOn.flatMap((d) => {
+      const from = done.has(d) ? undefined : (holder.get(d) ?? (inPool.has(d) ? d : undefined));
+      return from ? [{ step: n.id, needs: d, batch: from }] : [];
+    });
     g.steps.push({
       id: n.id,
       title: n.title,
@@ -832,14 +910,14 @@ export function riverPool(
       hours: hoursOf(n),
       owner: isOwnersStep(n),
       ownerKind: n.ownerKind ?? null,
-      dependsOn: [
-        ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
-      ],
+      dependsOn: [...new Set(needs.map((x) => x.batch))],
+      needs,
+      noEnd: noEnd.get(n.id) ?? null,
     });
     groups.set(b.id, g);
   }
   const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank);
-  const ends = new Map<string, { kind: 'area' | 'feature'; ref: string; at: number; steps: string[] }>();
+  const ends = new Map<string, Omit<RiverPoolPlanMilestone, 'id' | 'group'>>();
   const openSteps = new Map<string, number>();
   for (const n of nodes)
     if (n.kind === 'step' && n.state !== 'done' && n.parent !== null) {
@@ -861,8 +939,9 @@ export function riverPool(
     for (const [kind, ref] of refs) {
       if (ref === null) continue;
       const key = `${kind} ${ref}`;
-      const was = ends.get(key) ?? { kind, ref, at: i.end, steps: [] };
-      ends.set(key, { ...was, at: Math.max(was.at, i.end) });
+      const was = ends.get(key) ?? { kind, ref, at: i.end, noEnd: null, steps: [] };
+      const queue = was.noEnd ?? noEnd.get(n.id) ?? null;
+      ends.set(key, { ...was, noEnd: queue, at: queue === null ? Math.max(was.at!, i.end) : null });
     }
   }
   for (const n of open) {
@@ -874,7 +953,7 @@ export function riverPool(
       const group = ordered.find((g) => g.rank >= rank) ?? ordered.at(-1);
       return group ? [{ id, ...m, group: group.id }] : [];
     })
-    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+    .sort((a, b) => (a.at ?? Number.MAX_VALUE) - (b.at ?? Number.MAX_VALUE) || a.id.localeCompare(b.id));
   return {
     groups: ordered.map(({ rank: _rank, ...g }) => g),
     milestones,

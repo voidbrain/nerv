@@ -22,7 +22,7 @@ import {
   type PrWait,
 } from './queues.ts';
 import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
-import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
+import { nightAfter, nightAt, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -181,6 +181,9 @@ export interface QueueControlRow {
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
 export const REPORT_MAX = 8000;
 
+/** B-602: why a queue limited to N jobs that started them all freezes nothing more. */
+export const JOBS_USED_UP = "the queue's jobs are used up: nothing frozen until the owner saves it again.";
+
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
 
@@ -201,11 +204,18 @@ function checkQueue(queue: number): void {
     throw new Error(`A queue is a whole number from 1 to ${MAX_QUEUES}.`);
 }
 
+export interface BusyHold {
+  since: number;
+  seen: number;
+  said: 'info' | 'important' | null;
+}
+
 export class QueueStore {
   private readonly db: DatabaseSync;
   /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
   readonly grants: QueueGrants;
-  constructor(db: DatabaseSync) {
+  /** `base`: this base's id, read when a grant is checked (F-268-T03: a queue saved on another base starts nothing here). */
+  constructor(db: DatabaseSync, base: () => string | null = () => null) {
     this.db = db;
     db.exec(
       'CREATE TABLE IF NOT EXISTS queue_batches(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, ' +
@@ -247,9 +257,12 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_late_sweeps(step TEXT PRIMARY KEY, pr INTEGER, verdict TEXT NOT NULL, ' +
         'reason TEXT NOT NULL, checked TEXT NOT NULL, said TEXT);' +
         // F-240-T02: a lander row whose merged PRs started their verify job.
-        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY)',
+        'CREATE TABLE IF NOT EXISTS queue_verified_landings(landing INTEGER PRIMARY KEY);' +
+        // F-260-T03: the hold the queues wait in while GitHub is busy (ms), so a restart of NERV carries it on.
+        'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
+        "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
-    this.grants = new QueueGrants(db);
+    this.grants = new QueueGrants(db, base);
   }
 
   /** F-164-T93: every controlled queue, by number. */
@@ -273,16 +286,12 @@ export class QueueStore {
     checkQueue(queue);
     if (control === null) return void this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
     if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
-    transaction(this.db, () => {
-      // F-185-T34: a Pause or Stop ends the queue's grant at once; Resume asks for a new one.
-      this.grants.endStanding(queue, control === 'stopped' ? 'the queue was stopped' : 'the queue was paused', now);
-      this.db
-        .prepare(
-          'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
-            "control = excluded.control, since = excluded.since WHERE control = 'paused'",
-        )
-        .run(queue, control, now.toISOString());
-    });
+    this.db
+      .prepare(
+        'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
+          "control = excluded.control, since = excluded.since WHERE control = 'paused'",
+      )
+      .run(queue, control, now.toISOString());
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -292,8 +301,6 @@ export class QueueStore {
         this.db
           .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
           .run(queue, now.toISOString());
-        // F-185-T34: Pause all ends every queue's grant.
-        this.grants.endStanding(queue, 'the queue was paused', now);
       }
     });
   }
@@ -381,6 +388,26 @@ export class QueueStore {
     if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
     return this.drafts(queue);
+  }
+
+  /** F-260-T03: the GitHub hold: since when, when a queue last waited in it, and at which level it was said. */
+  busyHold(): BusyHold | undefined {
+    return this.db.prepare('SELECT since, seen, said FROM queue_busy_hold').get() as BusyHold | undefined;
+  }
+
+  /** Keeps the hold as it is now; null: it has ended. */
+  setBusyHold(hold: BusyHold | null): void {
+    if (!hold) this.db.prepare('DELETE FROM queue_busy_hold').run();
+    else
+      this.db
+        .prepare('INSERT OR REPLACE INTO queue_busy_hold(id, since, seen, said) VALUES(1, ?, ?, ?)')
+        .run(hold.since, hold.seen, hold.said);
+  }
+
+  /** B-441-T02: a night queue with a confirmed batch, in its night now: the owner's allow to hear at night that work stands still. */
+  nightCovers(now: Date): boolean {
+    const t = now.getTime();
+    return this.nightPlans().some((n) => !!n.batch && nightAt(n, t) <= t);
   }
 
   /** F-170-T15: every night queue with its open batch and its drafts, as the forecast and the calendar read them. */
@@ -754,13 +781,17 @@ export class QueueStore {
     openPrs: ReadonlyMap<string, number> = new Map(),
     undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
     verify = false,
+    /** B-602: the jobs the queue may still start (jobsLeft); a batch holds no more steps. Null: no limit. */
+    limit: number | null = null,
   ): QueueNext {
     const open = this.openBatchNext(queue);
     if (open) return open;
     const last = this.current(queue);
     this.refuseUnclosed(queue, last);
+    if (limit !== null && limit < 1) return { frozen: false, batch: last, note: JOBS_USED_UP };
+    const size = Math.min(BATCH_SIZE, limit ?? BATCH_SIZE);
     if (verify) {
-      const steps = this.verifyPlan(nodes, shipped, openPrs);
+      const steps = this.verifyPlan(nodes, shipped, openPrs).slice(0, size);
       if (!steps.length)
         return {
           frozen: false,
@@ -776,7 +807,17 @@ export class QueueStore {
       const batch = this.freeze(queue, steps, now, { briefs });
       return { frozen: true, batch, note: `batch ${batch.batch} frozen: ${steps.length} steps to verify and close.` };
     }
-    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named, openPrs, undoable);
+    const { steps, carry, notes, reasons } = this.plan(
+      queue,
+      last,
+      nodes,
+      now,
+      unreleased,
+      named,
+      openPrs,
+      undoable,
+      size,
+    );
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
       this.stuck(queue, reasons(), now);
@@ -839,19 +880,32 @@ export class QueueStore {
   }
 
   /**
-   * The steps the queue's next freeze takes (named, carried, then fresh), the notes on what it left out, and (B-435-T04)
-   * why, when it takes none. Reads only.
+   * The steps no freeze may take now, each with why: another queue's batch, done in the week, an open PR, a night's
+   * draft, a skip that still holds. For `queue`'s own next batch (its own open and skipped steps follow plan()'s rules),
+   * or with no `queue` for a lane (F-223-T08), where every queue counts. Reads only.
    */
-  private plan(
-    queue: number,
-    last: QueueBatch | null,
+  heldSteps(
     nodes: readonly WorkGraphNode[],
     now: Date,
-    unreleased: ReadonlyMap<string, string>,
-    named: readonly string[],
-    openPrs: ReadonlyMap<string, number> = new Map(),
-    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
-  ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
+    {
+      queue,
+      last = null,
+      openPrs = new Map(),
+      isNamed = () => false,
+    }: {
+      queue?: number;
+      last?: QueueBatch | null;
+      openPrs?: ReadonlyMap<string, number>;
+      /** The owner named the step on the run: a first skip of it no longer holds, and it is in `freed`. */
+      isNamed?: (id: string) => boolean;
+    } = {},
+  ): {
+    taken: Set<string>;
+    held: Map<string, StuckReason>;
+    takenBy: Map<string, string>;
+    unchanged: Map<string, string>;
+    freed: string[];
+  } {
     const taken = new Set<string>();
     // B-435-T04: why each held step is held, for the stuck card.
     const held = new Map<string, StuckReason>();
@@ -904,21 +958,13 @@ export class QueueStore {
       taken.add(step);
       if (!held.has(step)) held.set(step, { kind: 'night', step });
     }
-    const carry: string[] = [];
-    const notes: string[] = [];
-    const earlier = new Set(
-      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
-        (r) => r.step,
-      ),
-    );
     // B-445-T01: a step whose latest skip, in any queue, still holds stays out; the owner naming it on the run frees a
     // first such skip (a second one in a row with nothing changed waits for a change or a hand freeze).
-    const node = new Map(nodes.map((n) => [n.id, n]));
-    const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
     const unchanged = new Map<string, string>();
-    for (const h of this.heldSkips(node)) {
+    const freed: string[] = [];
+    for (const h of this.heldSkips(new Map(nodes.map((n) => [n.id, n])))) {
       if (h.skips === 1 && isNamed(h.step)) {
-        earlier.delete(h.step);
+        freed.push(h.step);
         continue;
       }
       unchanged.set(h.step, h.note);
@@ -928,6 +974,35 @@ export class QueueStore {
         takenBy.set(h.step, `skipped in ${queueName(h.queue)} batch ${h.batch} (${h.note}), unchanged since`);
       if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
     }
+    return { taken, held, takenBy, unchanged, freed };
+  }
+
+  /**
+   * The steps the queue's next freeze takes (named, carried, then fresh), the notes on what it left out, and (B-435-T04)
+   * why, when it takes none. Reads only.
+   */
+  private plan(
+    queue: number,
+    last: QueueBatch | null,
+    nodes: readonly WorkGraphNode[],
+    now: Date,
+    unreleased: ReadonlyMap<string, string>,
+    named: readonly string[],
+    openPrs: ReadonlyMap<string, number> = new Map(),
+    undoable: ReadonlyMap<string, UndoableNeed> = new Map(),
+    size = BATCH_SIZE,
+  ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
+    const node = new Map(nodes.map((n) => [n.id, n]));
+    const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
+    const { taken, held, takenBy, unchanged, freed } = this.heldSteps(nodes, now, { queue, last, openPrs, isNamed });
+    const carry: string[] = [];
+    const notes: string[] = [];
+    const earlier = new Set(
+      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
+        (r) => r.step,
+      ),
+    );
+    for (const step of freed) earlier.delete(step);
     // B-445-T09: a step this queue itself did (in the week) is refused when named again, with where it was taken.
     const doneHere = new Map(
       (
@@ -950,7 +1025,7 @@ export class QueueStore {
     const kept: string[] = [];
     let namedHours = 0;
     for (const id of first.steps) {
-      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > budget + 1e-9)) continue;
+      if (kept.length && (kept.length >= size || namedHours + hoursOf(id) > budget + 1e-9)) continue;
       kept.push(id);
       namedHours += hoursOf(id);
     }
@@ -995,6 +1070,9 @@ export class QueueStore {
       } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    // B-602: the queue's limit leaves room for fewer steps than it would carry: the rest wait for another freeze.
+    for (const s of carry.splice(Math.max(0, size - first.steps.length)))
+      notes.push(`${s} not carried: the queue's limit leaves no room for it`);
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
@@ -1005,7 +1083,7 @@ export class QueueStore {
         ? []
         : freezeBatch(open, {
             taken,
-            size: BATCH_SIZE - lead.length,
+            size: size - lead.length,
             hours: budget - carried,
             ratio,
             unreleased: new Set(unreleased.keys()),

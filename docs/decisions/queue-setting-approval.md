@@ -1,0 +1,90 @@
+# A queue the owner has set needs no card (F-268)
+
+Status: **decided** by the owner on 2026-12-23, in chat; the coordinator session confirmed the details on the same day.
+Built in F-268-T03 and F-268-T04; the use limits for every runner (F-268-T05) and the 90% rule (F-268-T07) are not yet.
+
+## The owner's words
+
+- "we need to change this thing. work has to be done, dont need auth card. they have cost limits"
+- On a dollar cap per queue: "we already have daily cap. why would i need to add a queue cap? subscription still burns
+  tokens, the per job limits should cover all"
+
+## Decision
+
+1. The queue that the owner saves on the signed-in page is the approval. It goes through the gate and into the Ledger
+   with that source: who, when, which queue, runner, model and limits. The gate is never passed by.
+2. No queue card and no night card, and no new card after a number of steps, a model the owner changed, a restart, an
+   update or Resume. Pause and Stop work at once: neither lets a step start. The PR of a job that has
+   finished opens also while the queue is paused, and after it was removed, reached its end or was saved again: only Stop
+   holds it.
+3. The limits stop the work: the time per job, a use limit per job for every runner that can have one, the daily and
+   per-job API credit (`apiCredit.dayUsd`, `apiCredit.jobUsd`), a subscription's own limits, the open-PR limit and free
+   disk space. A queue needs no dollar cap of its own; one that is set still holds (F-213-T06).
+4. Still asking, by day, and only that step waits: a push that touches `.github/` or guard files (B-447-T01) and an
+   opencode-local job (B-447-T06). Nothing merges without CI and review. Cards of other actions do not change.
+
+## What it replaces
+
+| Before | Where |
+|---|---|
+| The queue card, approved only by a tap in Telegram | F-185-T34; F-223-T09 for queues only: lanes keep the tap |
+| One card for the night | F-185-T35 |
+| An end after 12 hours when none is set | B-447-T04 answer "1 B", B-447-T05 |
+| Resume, a changed model or a used-up number of steps asks for a new card | F-185-T34 |
+
+## What gets weaker
+
+The Telegram tap was there because an agent with a shell on this Mac can read the admin token and act as the owner's
+page ([lane approval](lane-approval.md), "An agent approving its own lane"). Without the tap, such an agent can set a
+queue. The code can keep out chat, models' tools, MCP calls, other bases and sandboxed jobs, which cannot read the token.
+It cannot tell a program that runs as the owner, outside the sandbox, from the owner.
+
+## Details
+
+- The admin token (the CLI, `/api/…` with the token) does not approve a queue; only a page or phone session does. A
+  program that has the token can still open such a session, so this is a hurdle, not a wall.
+- The permission outlives Pause and Stop, so Resume, and every change of a night queue, also take a page or phone
+  session; the admin token still pauses, stops and freezes the next batch, which gives nothing a permission does not.
+- A Save ends the queue's earlier permission in the same transaction when it turns the queue off, sets an end that has
+  passed or an agent with cards of its own.
+- A Save that changes a queue's agent or end, or turns it off, also ends a batch that has a card of its own (the two
+  cards below): it starts no more steps, and a card still waiting is declined, so a late tap starts nothing. A running
+  job goes on and hands in its work.
+- A queue whose number of steps is used up starts nothing more until the owner saves it again. A Save while its last job
+  still runs counts, and allows that number of steps again.
+- The Ledger keeps the dollar limits that apply to that agent, and a cap of the queue's own that is set or taken away. The
+  message and the Run panel show the API credit's limits in force, so a missing setting is seen.
+- Each new or changed permission sends one plain message that names the queue, agent and model, so a change the owner
+  did not make is seen.
+- Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an
+  old page can send old values.
+- A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
+- Queues saved before the change, a restored copy and a new main base wait for one Save. The page says what to press.
+- One use limit per claude job, subscription included: `apiCredit.jobUsd` (when none is set, 3 dollars for a subscription
+  job and 1 for an API-credit job; F-268-T02 has the measured use, B-582 what happens at the limit).
+
+## The two cards that remain
+
+Both came from an owner answer from before 2026-12-23; he is asked again whether they stay.
+
+| Card | Why it asks | Without it |
+|---|---|---|
+| A queue on opencode-local asks for each batch | OpenCode has no sandbox here, so its job can read and change what the owner's own account can, the NERV database and the admin token included. The other agents' jobs run in a sandbox. Owner 2026-12-18, "2 B" (B-447-T04, B-447-T06) | A local model working from a step's text has the owner's rights with nobody looking first. A sandbox for OpenCode would remove the reason |
+| A queue held by its provider's limit offers another agent with room (F-221-T02) | The other agent is not the one the owner saved for the queue, and it can use another subscription or be opencode-local. Owner 2026-12-16, "Any runner", with his tap for each switch | The queue waits for the reset and goes on by itself, also when nobody answers the card, so the card only offers to be faster. A list of agents the owner allows for each queue would replace it |
+
+## At 90% of a subscription's window
+
+The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription window": "OK but i can override".
+
+- At 90% of the five-hour window no queue on that subscription starts a job; a running one finishes. They go on by
+  themselves when the window renews. Queues on another subscription or on the API key are not touched.
+- "Go on anyway" lifts it for that subscription until the window renews. Only a page or phone session can press it; it is
+  written in the Ledger and can be taken back. No card asks for it.
+- The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
+- When the usage cannot be read, the queues run and NERV says so once: a failed read must not stop the work.
+- Steps: F-268-T07 (service) and F-268-T08 (River).
+
+## Rejected
+
+- A dollar cap for each queue, with no start without one: the owner, 2026-12-23 (above).
+- Starting queues without the gate and the Ledger: nobody could see later why a job ran.

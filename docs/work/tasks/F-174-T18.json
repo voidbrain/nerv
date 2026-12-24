@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
     "Built as the F-174 database design says: connection list, table list with row counts, a table's rows paged and sortable, a query editor with results as a table, limits on rows and time, errors in words; Bricks first (bx-data-table, editor); browser test with axe",
-    "Owner 2026-12-15, \"text suggestion\": the query editor suggests table and column names from the connected database, and SQL keywords"
+    "Owner 2026-12-15, \"text suggestion\": the query editor suggests table and column names from the connected database, and SQL keywords",
+    "Coordinator 2026-12-22, from the drawing of the whole page: the Database window has a close button like the terminals; the result table uses the text size of what is around it"
   ],
   "dependsOn": [
     "F-174-T17",

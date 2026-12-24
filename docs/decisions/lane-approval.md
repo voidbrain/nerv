@@ -3,6 +3,9 @@
 Status: accepted 2026-12-14. The owner answered the eleven questions in chat (F-223-T02): "1 ok; 2 Runner ok, but only api agents? future local?; 3 ok; 4 several; 5 frozen; 6 ok; 7 ok; 8 ok; 9 ok; 10 ok; 11 ok". Every recommendation
 below is adopted. Lanes for local runners came as F-223-T07 (question 2; "Local lanes" below).
 
+2026-12-23: for queues the owner replaced the Telegram tap ([queue setting](queue-setting-approval.md), F-268; not built
+yet). Lanes keep it: nothing on this page changes for them.
+
 Today every `coding.start_job` is Pattern Blue (`owner: true` in `src/executors.ts`; `src/policy.ts`: "Pattern Blue
 always needs the owner"), so a queue of ten API-credit steps is ten approval cards. A **lane** is one owner approval
 that covers a fixed list of those starts, inside a dollar cap and a time limit. Everything else about Pattern Blue
@@ -159,7 +162,7 @@ once is B-447-T04's open decision, not this note's.
 
 | Threat | What could happen | Defence |
 |---|---|---|
-| Prompt injection in step text | A task file or record (written by an agent's PR) tells the job to push, spend, or edit other repos. | The job runs under the existing job sandbox: worktree only, the job command list (no `git push`, no `gh`), no web, no subagents (`docs/decisions/coding-jobs.md`, B-375). A lane adds no capability a single approved job lacks. The frozen refs and the task-file and record hashes, checked at the commit the job starts from, keep a step's own text as it was when the owner approved. Other files the job reads (AGENTS.md, code) can change between jobs through merged PRs; that is the same exposure as a per-job approval, where the card does not show them either. |
+| Prompt injection in step text | A task file or record (written by an agent's PR) tells the job to push, spend, or edit other repos. | The job runs under the existing job sandbox: worktree only, the job command list (no `git push`, no `gh`), no web, no subagent but Explore, the search helper, in a `claude` CLI job (`docs/decisions/coding-jobs.md`, B-375, B-561). A lane adds no capability a single approved job lacks. The frozen refs and the task-file and record hashes, checked at the commit the job starts from, keep a step's own text as it was when the owner approved. Other files the job reads (AGENTS.md, code) can change between jobs through merged PRs; that is the same exposure as a per-job approval, where the card does not show them either. |
 | Injection reaching the lane itself | A model or tainted input asks for a lane, or a start with a different prompt. | No tool creates lanes; tainted starts and non-canonical prompts fall back to cards (conditions 1 and 3). |
 | Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; at most the per-repository job limit of jobs per repository at a time (default 3), each holding its reservation against the lane cap (three at once reserve three times a per-job cap, B-447-T04 sets the limits that cover that); per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
 | Spend counted wrong (B-387) | Today a job reserves `min(jobUsd, cap − spent)` and a job that ends without a result keeps its whole reservation; a cap-refused job is stored as `completed`. | The lane counts its jobs' rows in `api_credit_spend` (settled cost plus held reservations): a held reservation counts against the lane, so the error is on the safe side (the lane stops early, never late). A cap refusal counts as a failed job, read from the job's own state. **F-223-T03 depends on B-387-T01**, so a refused job is not read as a success. |
@@ -199,10 +202,14 @@ jobs send no cards; a stop sends one message with the reason.
 
 ```
 nerv lane propose <repo:STEP>... --model sonnet|haiku --cap-usd N [--until HH:MM]
-nerv lane propose --next N --category code --model haiku --cap-usd N   # resolved and printed, then proposed
+nerv lane propose --next N --category code [--repo R] --model haiku --cap-usd N   # resolved, proposed and printed
 nerv lane list                      # id, state, refs started/left, spent/cap, expiry, stop reason
 nerv lane revoke <id>               # stops new starts at once; the running job finishes
 ```
+
+`--next` takes the first N (at most 30) startable steps of the category in Workshop order, only in `codingRepos`, and
+leaves out a step that a running job, an open PR, a claim or another lane holds, and what a queue's freeze leaves out:
+another queue's batch, a step done in the last 7 days, a skip with nothing changed since, a night's draft.
 
 The CLI proposes; it never approves. The proposal becomes a lane card in the dashboard and Telegram, and only the
 owner's tap there makes it active (see "An agent approving its own lane"). Revoking needs no approval: it only takes

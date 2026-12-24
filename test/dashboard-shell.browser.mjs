@@ -5,18 +5,19 @@
 // Theme · Mode passes axe, and the layout holds at phone width.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { RpcFault } from '../src/rpc.ts';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { tokenStyle } from '../src/dashboard-theme.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const axe = AXE_SOURCE;
 /** B-154: violations and colour contrast axe could not decide, both empty. */
-const AXE = axeRun('nerv-dashboard');
+const AXE = axeRun('nerv-dashboard', SEPHIROT_TEXT);
 const NO_FINDINGS = { violations: [], undecided: [] };
 const DARK_BG = tokenStyle({ theme: 'simple', mode: 'dark', accent: 'orange' })['--bg'];
 const LIGHT_BG = tokenStyle({ theme: 'simple', mode: 'light', accent: 'orange' })['--bg'];
@@ -278,6 +279,90 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await until(`${mode}.options[0].textContent.trim() === 'Automatico'`);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe auto · Italian');
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'B-436-T06: a Workshop whose read meets a full queue says what waits and fills in by itself',
+  { timeout: 180000 },
+  async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-b436-web-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const store = new Store(':memory:');
+    let full = true;
+    Object.assign(store, {
+      setLanguage: async (language) => ({ language }),
+      modules: async () => {
+        if (full) throw new RpcFault(-32004, 'Process queue is full.');
+        return [];
+      },
+    });
+    const token = 'w'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        const login = await (
+          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+        ).json();
+        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        const line = `document.querySelector('[data-testid="service-waiting"]')`;
+        await until(`${line}?.textContent.includes('NERV is busy: this page waits for its turn')`, 30000);
+        assert.equal(await evaluate(`document.body.textContent.includes('Process queue is full')`), false);
+        assert.equal(
+          await evaluate(`document.body.textContent.includes('Reading the modules')`),
+          true,
+          'still loading',
+        );
+        await evaluate(axe);
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe');
+        await page('Emulation.setDeviceMetricsOverride', {
+          width: 320,
+          height: 700,
+          deviceScaleFactor: 1,
+          mobile: true,
+        });
+        assert.equal(await evaluate(`${line}.getBoundingClientRect().right <= innerWidth`), true, 'fits a phone');
+        await page('Emulation.clearDeviceMetricsOverride');
+        if (process.env.NERV_SHOT)
+          writeFileSync(
+            process.env.NERV_SHOT,
+            Buffer.from((await page('Page.captureScreenshot', { format: 'png' })).data, 'base64'),
+          );
+        await choose(evaluate, SELECT.lang, 'it');
+        await until(`${line}?.textContent.includes('NERV è occupato: questa pagina aspetta il suo turno')`);
+        full = false;
+        await until(`!${line} && !!document.querySelector('nerv-live-index-card')`, 30000);
+        // Leaving the page: a read only the Workshop makes still waits, and the home page, which waits for nothing,
+        // does not say it.
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: `{
+            const real = window.fetch;
+            window.refused = 0;
+            window.fetch = (input, init) =>
+              new URL(input instanceof Request ? input.url : input, location.href).pathname === '/api/live-index'
+                ? (window.refused++, Promise.resolve(Response.json({ error: 'Process queue is full.', waiting: true }, { status: 503 })))
+                : real(input, init);
+          }`,
+        });
+        await page('Page.navigate', { url: origin + '/workshop' });
+        await until(`!!${line} && window.refused > 0`, 30000);
+        await evaluate(`document.querySelector('a.dash-brand').click()`);
+        await until(`location.pathname === '/' && !!document.querySelector('a.full-link')`, 30000);
+        const before = await evaluate('window.refused');
+        await until(`window.refused > ${before}`, 30000);
+        assert.equal(await evaluate(`!!${line}`), false, 'the home page does not say what the Workshop waits for');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

@@ -1,9 +1,8 @@
-// F-185-T04 the join (docs/design/F-185-T04.md, part a): a settings save on /api/live-index/forecast-settings gives one
-// card on /api/approvals; approving it starts a fake agent in the nervous process, through the store's runner hook
-// (never a real agent), on the step's worktree with the card's prompt; its end is written by the nervous process and the
-// next step follows. F-185-T34 (owner 2026-12-17, "queue request, not per job"): that card is now the queue's
-// queue.allow card; the batch's queue.start_batch card is made and approved by its grant over the nervous RPC
-// queue.coverBatch, never pending. Real Runtime, server, tools process and a fake live index. Invented steps only.
+// F-185-T04, F-268 the join (docs/design/F-185-T04.md, part a): the owner's Save of a queue on the signed-in page starts a
+// fake agent in the nervous process, through the store's runner hook (never a real agent), on the step's worktree with
+// the card's prompt; its end is written by the nervous process and the next step follows. No card reaches the owner: the
+// batch's queue.start_batch card is made and approved by the queue's grant over the nervous RPC queue.coverBatch. Real
+// Runtime, server, tools process and a fake live index. Invented steps only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -75,13 +74,13 @@ async function until<T>(what: string, read: () => T | undefined | Promise<T | un
 
 // codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and these tests, run on macOS and Linux only.
 describe(
-  'F-185-T04 the join: settings save → card → approve → a fake agent in the nervous process',
+  'F-268 the join: the owner’s Save → a fake agent in the nervous process, with no card',
   { skip: process.platform === 'win32' },
   () => {
     const roots: string[] = [];
     after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-    it('one card, its approval starts the first step, the job end starts the next', { timeout: 120_000 }, async () => {
+    it('the Save starts the first step, the job end starts the next', { timeout: 120_000 }, async () => {
       const home = mkdtempSync(join(tmpdir(), 'nerv-queue-jobs-join-'));
       roots.push(home);
       const repo = join(home, 'repos', 'alpha');
@@ -137,14 +136,14 @@ describe(
       });
       const token = 'j'.repeat(32);
       const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
-      const call = async (method: string, path: string, body?: unknown) => {
+      const call = async (method: string, path: string, body?: unknown, bearer = token) => {
         const r = await fetch(`http://127.0.0.1:${(api.address() as AddressInfo).port}${path}`, {
           method,
-          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         });
         const json = (await r.json()) as unknown;
-        assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(json)}`);
+        assert.ok(r.ok, `${method} ${path}: ${JSON.stringify(json)}`);
         return json;
       };
       type Card = { id: string; card: { tool: string; args: Record<string, unknown> } };
@@ -153,38 +152,11 @@ describe(
         await runtime.ready();
         await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
         runtime.startQueueSupervisor(300);
-        await call('PUT', '/api/live-index/forecast-settings', { queues: 1 });
-        const cards = await until('the queue card', async () => {
-          const list = await pendingCards();
-          return list.length ? list : undefined;
-        });
-        await new Promise((r) => setTimeout(r, 1000));
-        assert.deepEqual(
-          (await pendingCards()).map((c) => c.card.tool),
-          ['queue.allow'],
-          'one queue card, no batch card',
-        );
-        // B-447-T05 (owner B-447-T04 "1 B"): a run with no end time and no step limit gets an end 12 hours on.
-        // B-444-T07: the card also names the grant it was made for, so an approval can only match its own grant.
-        const { until: end, grant, ...args } = cards[0]!.card.args;
-        assert.deepEqual(args, { queue: 1, runner: 'claude', model: 'default' });
-        const grantsDb = new DatabaseSync(databasePath(home));
-        assert.equal(grant, new QueueStore(grantsDb).grants.standing(1)?.id, "the card names queue 1's grant");
-        grantsDb.close();
-        assert.ok(Math.abs(Date.parse(String(end)) - Date.now() - 12 * 3_600_000) < 60_000, 'the default end, 12 h on');
-        // Review of #1888: like a lane, the queue card turns on only by a tap in Telegram (F-223-T09); the API may
-        // only reject it.
-        const refused = await fetch(
-          `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/approvals/${cards[0]!.id}`,
-          {
-            method: 'POST',
-            headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-            body: JSON.stringify({ decision: 'approve' }),
-          },
-        );
-        assert.notEqual(refused.status, 200, 'the API cannot approve a queue card');
-        const decided = (await runtime.decide(cards[0]!.id, 'approve', 'telegram')) as { error?: string };
-        assert.equal(decided.error, undefined);
+        const { code } = (await call('POST', '/api/session/codes', {})) as { code: string };
+        const page = ((await call('POST', '/api/session/exchange', { code })) as { token: string }).token;
+        const setting = { queues: 1, runs: [], seen: {}, save: [1] };
+        await assert.rejects(call('PUT', '/api/live-index/queue-setting', setting), /admin token/);
+        await call('PUT', '/api/live-index/queue-setting', setting, page);
         // The batch's start card, made and approved by the queue grant in the nervous process: never pending.
         const started = await until('the start card approved by the grant', () => {
           const db = new DatabaseSync(databasePath(home));
@@ -205,6 +177,8 @@ describe(
         // F-185-T30: the card shows the batch's brief once (src/batch-brief.ts); every agent is told it.
         assert.match(String(card.brief), /^Q-01, batch 1: read this brief before step 1\.\n/);
         assert.match(String(card.brief), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+        assert.match(String(card.brief), /coding\/<job>/, 'B-467-T06: the job is told its own branch');
+        assert.doesNotMatch(String(card.brief), /queue\/q1-b1/);
         assert.deepEqual(
           card.steps.map((s) => [s.step, s.runner]),
           [

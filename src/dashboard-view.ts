@@ -38,6 +38,8 @@ export interface FeedApproval {
   };
   expires: string;
   decision: string | null;
+  created?: string;
+  undo?: string | null;
 }
 
 export type SortieStatus = 'waiting' | 'active' | 'done' | 'failed' | 'stood-down';
@@ -55,6 +57,8 @@ export interface SortieRow {
   ended: number | null;
   actions: number;
   waiting: number;
+  /** The pattern of each action the MAGI voted on: green, orange or blue. */
+  patterns: readonly string[];
 }
 
 export interface ApprovalRow {
@@ -68,6 +72,9 @@ export interface ApprovalRow {
   pattern: string;
   reason: string;
   expires: number;
+  /** B-405: when NERV asked, and the tool that undoes the action (null: nothing does); undefined when not told. */
+  created?: number;
+  undo?: string | null;
   sync: { value: number; inputs: Record<string, unknown> } | null;
   verdicts: { seat: string; vote: string; reason: string; confidence?: number; shadow?: boolean }[];
 }
@@ -101,6 +108,7 @@ export function toSortie(s: FeedSortie): SortieRow {
     ended: s.closed ? Date.parse(s.closed) : null,
     actions: s.actions,
     waiting: s.waiting,
+    patterns: s.patterns,
   };
 }
 
@@ -116,6 +124,8 @@ export function toApproval(a: FeedApproval): ApprovalRow {
     pattern: c.pattern,
     reason: c.reason,
     expires: Date.parse(c.expires),
+    ...(a.created ? { created: Date.parse(a.created) } : {}),
+    ...(a.undo === undefined ? {} : { undo: a.undo }),
     sync: c.sync ?? null,
     verdicts: c.verdicts ?? [],
   };
@@ -128,6 +138,15 @@ export function healthGlance(doctor: unknown): HealthGlance {
   const p = d.processes ?? {};
   if (!p.nervous || p.brainAlive === false) return 'issue';
   return Array.isArray(d.degraded) && d.degraded.length > 0 ? 'degraded' : 'ok';
+}
+
+const WORSE = ['ok', 'degraded', 'issue'];
+/**
+ * F-267-T03: whether a doctor's answer is only NERV's own update at work. From its stop on (`off`) its processes stop and start, so an answer
+ * worse than the one before (or than none) says nothing until the update ended. What was wrong before stays shown.
+ */
+export function onlyTheUpdate(off: boolean, before: HealthGlance, doctor: unknown): boolean {
+  return off && WORSE.indexOf(healthGlance(doctor)) > Math.max(0, WORSE.indexOf(before));
 }
 
 /** Structural equality for JSON values: what a poll returns. */
@@ -190,17 +209,23 @@ function refreshParts(data: string | undefined): readonly DashboardPart[] {
  * Reads one chunk of GET /api/dashboard/stream: server-sent messages separated by a blank line. Returns what is
  * still unfinished and the union of the parts every `refresh` event named (none: no refresh). The stream only says
  * what changed; the feed then re-reads those pages, so a missed message costs one poll, never a wrong state.
+ * F-267-T03: `updater` when an `updater` event came: NERV's own update began, moved a step or ended.
  */
-export function readStream(pending: string, chunk: string): { pending: string; parts: DashboardPart[] } {
+export function readStream(
+  pending: string,
+  chunk: string,
+): { pending: string; parts: DashboardPart[]; updater?: true } {
   let rest = pending + chunk,
     end: number;
   const parts = new Set<DashboardPart>();
+  let updater = false;
   while ((end = rest.indexOf('\n\n')) >= 0) {
     const lines = rest.slice(0, end).split('\n');
     if (lines.includes('event: refresh'))
       for (const p of refreshParts(lines.find((l) => l.startsWith('data: '))?.slice(6))) parts.add(p);
+    if (lines.includes('event: updater')) updater = true;
     rest = rest.slice(end + 2);
   }
   if (rest.length > STREAM_BOUND) throw new Error('Dashboard notification exceeds bound.');
-  return { pending: rest, parts: [...parts] };
+  return { pending: rest, parts: [...parts], ...(updater ? { updater } : {}) };
 }

@@ -17,6 +17,8 @@ export interface JobEvent {
     testsFailed?: number;
     failing?: { name: string; message: string }[];
     pr?: number;
+    /** How many files a search found. */
+    files?: number;
   };
   details?: { command?: string; outputTail?: string; diff?: string; files?: string[] };
   start: string;
@@ -25,8 +27,29 @@ export interface JobEvent {
   foldKey: string;
 }
 
+/** F-216-T02: a stored action as the page reads it: its number in the job, the same while it runs and once it ended. */
+export type JobAction = JobEvent & { seq: number };
+
+/** F-216-T02: the actions that are new or changed since a cursor, a part at a time. */
+export interface JobActionsRead {
+  actions: JobAction[];
+  /** Where the next read starts. */
+  cursor: number;
+  /** The actions numbered up to this one were dropped by the bound. */
+  earlier: number;
+  /** More is waiting: read again from the cursor. */
+  more: boolean;
+  /** Why there are none, for a runner whose stream is not parsed. */
+  reason?: string;
+}
+
 export const NOT_PARSED_REASON = 'actions not parsed for this runner';
 const TAIL = 1000;
+const TITLE = 300;
+/** Files and failing tests listed per action. */
+const LISTED = 20;
+/** One part of a read, in bytes: within what the processes pass on (64 KB) and what the page holds (readOutputEvents). */
+export const ACTIONS_PART = 32 * 1024;
 const TEST_COMMAND = /\b(?:npm (?:run )?test|node --test|pytest|jest|vitest|cargo test|go test)\b/;
 const SEARCH_TOOLS = new Set(['Grep', 'Glob']);
 
@@ -47,33 +70,59 @@ const resultText = (content: unknown): string =>
   typeof content === 'string'
     ? content
     : Array.isArray(content)
-      ? content.map((c) => str((c as { text?: unknown }).text)).join('\n')
+      ? content.map((c) => str((c as { text?: unknown } | null)?.text)).join('\n')
       : '';
 
-/** Test counts and failing tests (with the message that follows) from TAP-style output. */
+/**
+ * Test counts and failing tests (with the message that follows) from TAP, Node's own report ("ℹ pass 1") or NERV's
+ * quiet one ("✖ tests 2, pass 1, fail 1"). A report with no count of these has none here: it is not "0 passed".
+ */
 function testResult(output: string): NonNullable<JobEvent['result']> {
   const count = (label: string) => {
-    const m = new RegExp(`^# ${label} (\\d+)`, 'm').exec(output);
-    return m ? Number(m[1]) : 0;
+    const m = new RegExp(`^(?:# |ℹ |[✖✔] tests \\d+, .*?\\b)${label} (\\d+)`, 'm').exec(output);
+    return m ? Number(m[1]) : undefined;
   };
+  const [passed, failed] = [count('pass'), count('fail')];
   const lines = output.split('\n');
+  // Node names each failure twice: as it happens, and with its error in the list at the end.
+  const list = lines.lastIndexOf('✖ failing tests:') + 1;
   const failing: { name: string; message: string }[] = [];
   lines.forEach((line, i) => {
-    const m = /^not ok \d+ - (.+)$/.exec(line.trim());
-    if (!m) return;
-    const next = /^\s*(?:error|message):\s*'?(.*?)'?\s*$/.exec(lines[i + 1] ?? '');
-    failing.push({ name: m[1]!, message: next?.[1] ?? '' });
+    const after = lines[i + 1] ?? '';
+    const tap = /^not ok \d+ - (.+)$/.exec(line.trim());
+    const own = i >= list ? /^✖ (?!tests \d)(.+?)(?: \([\d.]+ms\))?$/.exec(line) : null;
+    if (tap) failing.push({ name: tap[1]!, message: /^\s*(?:error|message):\s*'?(.*?)'?\s*$/.exec(after)?.[1] ?? '' });
+    else if (own) failing.push({ name: own[1]!, message: /^\s+(.+)$/.exec(after)?.[1] ?? '' });
   });
-  return { testsPassed: count('pass'), testsFailed: count('fail'), failing };
+  return {
+    ...(passed === undefined ? {} : { testsPassed: passed }),
+    ...(failed === undefined ? {} : { testsFailed: failed }),
+    failing,
+  };
 }
+
+/** The counts of a claude message that make its tokens, as the job's end adds them up (`parseAgentOutput`). */
+const COUNTED = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
 
 export class JobEventParser {
   /** Lines that were not a valid event stream line. */
   skipped = 0;
   private pending = new Map<string, Pending>();
   private readonly now: () => string;
-  constructor(now: () => string = () => new Date().toISOString()) {
+  /** The job's folder, from the stream's first message: paths inside it are shown from there. */
+  private folder = '';
+  /** F-216-T02: told each action, a tool call once when it starts and again when it ends, by its id. */
+  private readonly told: ((event: JobEvent, id?: string) => void) | undefined;
+  /** F-216-T03: what each claude message reported as used; a message comes once a block, with the count so far. */
+  private readonly used = new Map<string, number>();
+  constructor(now: () => string = () => new Date().toISOString(), told?: (event: JobEvent, id?: string) => void) {
     this.now = now;
+    this.told = told;
+  }
+
+  /** The tokens reported so far; 0 when none were. */
+  get tokens(): number {
+    return [...this.used.values()].reduce((a, b) => a + b, 0);
   }
 
   /** One stream-json line. A malformed line is skipped and counted. */
@@ -90,26 +139,46 @@ export class JobEventParser {
 
   /** One Agent SDK message, or a parsed stream-json line. */
   feedMessage(message: unknown): JobEvent[] {
-    const m = message as { type?: string; message?: { content?: unknown } } | null;
+    const m = message as {
+      type?: string;
+      cwd?: unknown;
+      message?: { id?: unknown; usage?: Record<string, unknown> | null; content?: unknown };
+    } | null;
+    const id = str(m?.message?.id);
+    const usage = m?.type === 'assistant' && id ? m.message?.usage : undefined;
+    if (usage) {
+      const counts = COUNTED.map((name) => usage[name]).filter((n) => Number.isSafeInteger(n) && (n as number) > 0);
+      this.used.set(
+        id,
+        (counts as number[]).reduce((a, b) => a + b, 0),
+      );
+    }
+    if (m?.type === 'system' && str(m.cwd)) this.folder = `${str(m.cwd)}/`;
     const content = m?.message?.content;
     if (!Array.isArray(content) || (m?.type !== 'assistant' && m?.type !== 'user')) return [];
     const out: JobEvent[] = [];
-    for (const block of content as Block[]) {
-      if (block.type === 'text' && m?.type === 'assistant' && block.text?.trim()) {
+    const add = (event: JobEvent, id?: string) => {
+      out.push(event);
+      this.told?.(event, id);
+    };
+    for (const block of content as (Block | null)[]) {
+      if (!block) continue;
+      if (block.type === 'text' && m?.type === 'assistant' && str(block.text).trim()) {
         const at = this.now();
-        const title = redactOutput(block.text.trim()).slice(0, 200);
-        out.push({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
+        const title = redactOutput(str(block.text).trim()).slice(0, 200);
+        add({ kind: 'message', title, start: at, end: at, foldKey: 'message' });
       } else if (block.type === 'tool_use' && block.id) {
-        this.pending.set(block.id, { name: str(block.name), input: block.input ?? {}, start: this.now() });
+        const call = { name: str(block.name), input: block.input ?? {}, start: this.now() };
+        this.pending.set(block.id, call);
         if (block.name === 'AskUserQuestion') {
           const at = this.now();
-          out.push({ kind: 'waiting', title: 'Waiting for an answer', start: at, end: at, foldKey: 'waiting' });
-        }
+          add({ kind: 'waiting', title: 'Waiting for an answer', start: at, end: at, foldKey: 'waiting' });
+        } else if (this.told) this.told(running(this.action(call, '', false)), block.id);
       } else if (block.type === 'tool_result' && block.tool_use_id) {
         const call = this.pending.get(block.tool_use_id);
         if (!call) continue;
         this.pending.delete(block.tool_use_id);
-        out.push(this.action(call, resultText(block.content), block.is_error === true));
+        add(this.action(call, resultText(block.content), block.is_error === true), block.tool_use_id);
       }
     }
     return out;
@@ -117,23 +186,38 @@ export class JobEventParser {
 
   /** Calls that never got a result (the job ended first) become error actions. */
   finish(): JobEvent[] {
-    const out = [...this.pending.values()].map((call) => ({
-      kind: 'error' as const,
-      title: `${call.name}: no result`,
-      start: call.start,
-      end: this.now(),
-      foldKey: `${call.name}:error`,
-    }));
+    const out = [...this.pending].map(([id, call]) => {
+      const event: JobEvent = {
+        kind: 'error',
+        title: `${call.name}: no result`,
+        start: call.start,
+        end: this.now(),
+        foldKey: `${call.name}:error`,
+      };
+      this.told?.(event, id);
+      return event;
+    });
     this.pending.clear();
     return out;
+  }
+
+  private inside(text: string): string {
+    return this.folder ? text.replaceAll(this.folder, '') : text;
   }
 
   private action(call: Pending, output: string, isError: boolean): JobEvent {
     const base = { start: call.start, end: this.now() };
     // B-550-T02: hidden before the cut, which could leave half a secret no pattern knows.
     const tail = redactOutput(output).slice(-TAIL);
-    const file = str(call.input.file_path) || str(call.input.path);
+    const file = this.inside(str(call.input.file_path) || str(call.input.path));
     const files = file ? [file] : undefined;
+    // A search: where it looked, unless that is the whole folder, and the count claude's Grep says itself: its first
+    // words, its last line, or all it says. Between them stand the files' own words.
+    const where = file && `${file}/` !== this.folder ? file : str(call.input.glob);
+    const found =
+      /^Found (\d+) files?\b|\nFound \d+ total occurrences? across (\d+) files?\.?\s*$|^No files found\s*$/.exec(
+        output,
+      );
     switch (call.name) {
       case 'Read':
         return { ...base, kind: 'read', title: `Read ${file}`, details: { files }, foldKey: `read:${file}` };
@@ -159,7 +243,8 @@ export class JobEventParser {
               ...base,
               kind: 'search',
               title: `${call.name} ${str(call.input.pattern)}`,
-              details: { outputTail: tail },
+              ...(found ? { result: { files: Number(found[1] ?? found[2] ?? 0) } } : {}),
+              details: { ...(where ? { files: [where] } : {}), outputTail: tail },
               foldKey: `search:${call.name}`,
             }
           : {
@@ -179,7 +264,7 @@ export class JobEventParser {
     tail: string,
     isError: boolean,
   ): JobEvent {
-    const command = str(call.input.command);
+    const command = this.inside(str(call.input.command));
     const details = { command, outputTail: tail };
     const exitCode = isError ? 1 : 0;
     const pr = /\/pull\/(\d+)/.exec(output);
@@ -212,6 +297,12 @@ export class JobEventParser {
   }
 }
 
+/** An action whose call has not answered yet: no end, no result, no output. */
+function running({ end: _end, result: _result, details, ...event }: JobEvent): JobEvent {
+  const { outputTail: _tail, ...known } = details ?? {};
+  return { ...event, ...(Object.keys(known).length ? { details: known } : {}) };
+}
+
 /** Events of one runner's stream lines; runners with no parsed stream keep their raw output, with the reason. */
 export function parseRunnerEvents(
   agent: string,
@@ -232,9 +323,12 @@ export interface JobEventsView {
   marker?: string;
 }
 
-/** A job's events, bounded by a count and a byte cap (oldest folded), redacted like the job's output. */
+/** A job's events, bounded by a count and a byte cap (oldest folded), each cut to size, redacted like the job's output. */
 export class JobEvents {
-  private kept: { event: JobEvent; bytes: number }[] = [];
+  private kept: { seq: number; change: number; id?: string; event: JobEvent; bytes: number }[] = [];
+  /** The last action's number, and the last change's: both only grow. */
+  private seq = 0;
+  private change = 0;
   private earlier = 0;
   private bytes = 0;
   private readonly maxCount: number;
@@ -244,15 +338,51 @@ export class JobEvents {
     this.maxBytes = bounds.maxBytes ?? 256 * 1024;
   }
 
-  add(event: JobEvent): void {
-    const clean = redactEvent(event);
-    const bytes = JSON.stringify(clean).length;
-    this.kept.push({ event: clean, bytes });
-    this.bytes += bytes;
+  /** `id`: the call the action belongs to; told again with the same one, the action changes in its place. */
+  add(event: JobEvent, id?: string): void {
+    let listed = LISTED;
+    let clean = redactEvent(event, listed);
+    // A part holds at least one action whole: one too large for it, with its odd characters, lists fewer.
+    while (size(clean) > ACTIONS_PART && listed) clean = redactEvent(event, (listed >>= 1));
+    const bytes = size(clean);
+    const known = id === undefined ? undefined : this.kept.find((k) => k.id === id);
+    if (known) {
+      this.bytes += bytes - known.bytes;
+      Object.assign(known, { event: clean, bytes, change: ++this.change });
+    } else {
+      this.kept.push({
+        seq: ++this.seq,
+        change: ++this.change,
+        ...(id === undefined ? {} : { id }),
+        event: clean,
+        bytes,
+      });
+      this.bytes += bytes;
+    }
     while (this.kept.length > 1 && (this.kept.length > this.maxCount || this.bytes > this.maxBytes)) {
       this.bytes -= this.kept.shift()!.bytes;
       this.earlier++;
     }
+  }
+
+  /** F-216-T02: what is new or changed after `cursor`, oldest change first, up to one part. */
+  since(cursor: number): JobActionsRead {
+    const { changes: _, ...read } = this.changesSince(cursor);
+    return read;
+  }
+
+  /** `since`, with the number of each action's last change, for the store: a reader's cursor goes on from it. */
+  changesSince(cursor: number): JobActionsRead & { changes: number[] } {
+    const changed = this.kept.filter((k) => k.change > cursor).sort((a, b) => a.change - b.change);
+    let total = 0;
+    const part = changed.filter((k) => (total += k.bytes) <= ACTIONS_PART);
+    return {
+      actions: part.map((k) => ({ seq: k.seq, ...k.event })),
+      changes: part.map((k) => k.change),
+      cursor: part.at(-1)?.change ?? cursor,
+      earlier: this.earlier,
+      more: part.length < changed.length,
+    };
   }
 
   read(): JobEventsView {
@@ -264,19 +394,22 @@ export class JobEvents {
   }
 }
 
-function redactEvent(e: JobEvent): JobEvent {
+const size = (e: JobEvent): number => Buffer.byteLength(JSON.stringify(e));
+
+function redactEvent(e: JobEvent, listed: number): JobEvent {
   const d = e.details;
   const r = e.result;
   return {
     ...e,
-    title: redactOutput(e.title),
+    title: redactOutput(e.title).slice(0, TITLE),
+    foldKey: redactOutput(e.foldKey).slice(0, TITLE),
     ...(d
       ? {
           details: {
-            ...(d.command !== undefined ? { command: redactOutput(d.command) } : {}),
-            ...(d.outputTail !== undefined ? { outputTail: redactOutput(d.outputTail) } : {}),
-            ...(d.diff !== undefined ? { diff: redactOutput(d.diff) } : {}),
-            ...(d.files ? { files: d.files.map(redactOutput) } : {}),
+            ...(d.command !== undefined ? { command: redactOutput(d.command).slice(0, TAIL) } : {}),
+            ...(d.outputTail !== undefined ? { outputTail: redactOutput(d.outputTail).slice(-TAIL) } : {}),
+            ...(d.diff !== undefined ? { diff: redactOutput(d.diff).slice(0, TAIL) } : {}),
+            ...(d.files ? { files: d.files.slice(0, listed).map((f) => redactOutput(f).slice(0, TITLE)) } : {}),
           },
         }
       : {}),
@@ -284,7 +417,10 @@ function redactEvent(e: JobEvent): JobEvent {
       ? {
           result: {
             ...r,
-            failing: r.failing.map((f) => ({ name: redactOutput(f.name), message: redactOutput(f.message) })),
+            failing: r.failing.slice(0, listed).map((f) => ({
+              name: redactOutput(f.name).slice(0, TITLE),
+              message: redactOutput(f.message).slice(0, TITLE),
+            })),
           },
         }
       : {}),

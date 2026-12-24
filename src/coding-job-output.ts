@@ -17,7 +17,14 @@ export interface CodingJobSummary {
   /** F-213-T02: set when the job bills the owner's Console API credit (claude-sdk), not a subscription login. */
   billing?: 'api-credit';
   stepId: string | null;
+  /** F-216-T03: the step's title, when its repository names one. */
+  title?: string;
   started: string;
+  /** F-216-T03: when it ended, and what it spent once that is known. */
+  ended?: string | null;
+  spend?: { tokens: number; costUsd: number };
+  /** F-216-T03: the tokens the agent has reported while it runs; absent when it reports none before its end. */
+  tokensSoFar?: number;
   /** B-387: `not_started` when the job was refused before its agent ran. */
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
   /** F-173-T04: who acted, from the job record. */
@@ -27,6 +34,21 @@ export interface CodingJobSummary {
   /** B-368-T04: what an outside agent says it is doing, and its PR, when it named one. */
   what?: string;
   pr?: number;
+  /** F-216-T11: its folder is gone, so it cannot be asked for changes. */
+  noFolder?: true;
+  /** F-216-T11: what a failed or stopped job was started with (`coding.start_job`); only the job's page has it. */
+  retry?: CodingJobRetry;
+  /** F-216-T08: what NERV did with the work a failed run left; only the job's page has it. */
+  leftover?: string;
+}
+
+export interface CodingJobRetry {
+  repoId: string;
+  agent: string;
+  model?: string;
+  stepId?: string;
+  prompt: string;
+  steps?: string[];
 }
 
 /**
@@ -41,6 +63,21 @@ export const OUTPUT_BOUND = 64 * 1024;
 /** A line with no newline yet is held back up to this long; then all but its end is redacted and kept. */
 const PENDING_BOUND = 4096;
 
+/**
+ * B-550-T04: a JSON value, `n` backslashes before each of its quotes: 0, or 1, 3 or 7 in JSON that is itself a string,
+ * one, two or three deep. A quote within the value has 2n + 1 of them, a backslash within it 2n + 2. It ends at its
+ * closing quote, or where the text around it does: at a quote with fewer, or at the end of the line.
+ */
+const nestedValue = (n: number): RegExp => {
+  const own = String.raw`\\{${2 * n + 2}}`;
+  return new RegExp(
+    String.raw`((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\{${n}}"\s*:\s*\\{${n}}")(?!\\{${n}}")` +
+      String.raw`[^"\\\n]*(?:(?:\\+[^"\\\n]|(?:${own})*\\{${2 * n + 1}}")[^"\\\n]*)*` +
+      String.raw`(?:(?:${own})*(\\{${n}}")|\\*(?=["\n]|$))`,
+    'gi',
+  );
+};
+
 const SECRET_PATTERNS: RegExp[] = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
@@ -50,6 +87,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b(Bearer|token|Token)\s+[A-Za-z0-9._~+/=-]{16,}/g,
   // A JSON value to its closing quote, an escaped quote in it included.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}"\s*:\s*")(?!")[^"\\]*(?:\\[^][^"\\]*)*(")/gi,
+  ...[0, 1, 3, 7].map(nestedValue),
   // A JSON value, also in JSON that is itself a string (\"token\": \"…\"), and one cut before its closing quote.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\*"\s*:\s*\\*")(?!\\*")(?:[^"\\]*(?:\\+[^"\\]+)*(\\*")|[^"\n]+$)/gi,
   /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:]\s*)\S+/g,
@@ -71,6 +109,7 @@ const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
 const KEY_BEGIN = new RegExp(
   String.raw`${KEY_LINE}(?!\\*["'` + '`' + String.raw`)/\]](?!${GAP},${GAP}${QUOTE}(?:[A-Za-z0-9+/=]{16}|Proc-Type)))`,
 );
+const KEY_FIRST = new RegExp(KEY_LINE);
 const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
 /** A first line up to where the text says which of the two it is. */
 const KEY_UNDECIDED = new RegExp(
@@ -103,6 +142,21 @@ function safeCut(text: string, cut: number): number {
   return at;
 }
 
+/**
+ * B-550-T06: a held secret longer than all that is kept: its start and its newest end say as much. A run of backslashes
+ * says whether the quote after it ends the value, so none is cut in two: the start's last run goes, and the end's first
+ * one stays, a long one shortened by sixteens, which means the same at every depth nestedValue reads.
+ */
+function shorten(text: string): string {
+  let from = text.length - HELD_BACK;
+  let to = from;
+  while (text[from - 1] === '\\') from--;
+  while (text[to] === '\\') to++;
+  const run = to > from && text[from] === '\\' ? to - from : 0;
+  const kept = run < 32 ? run : 16 + (run % 16);
+  return text.slice(0, PENDING_BOUND).replace(/\\+$/, '') + '\\'.repeat(kept) + text.slice(from + run);
+}
+
 /** Hides what stands between a private key's first and last line; `inside`: the text starts, or ends, within one. */
 function hideKeys(text: string, inside: boolean): { text: string; inside: boolean } {
   let out = '';
@@ -119,6 +173,14 @@ function hideKeys(text: string, inside: boolean): { text: string; inside: boolea
 /** Hides tokens, keys and secret values; everything else of the line stays. */
 export const redactOutput = (text: string): string => redactFrom(text, false).text;
 
+/** What of a match stays: a secret's name before it, its closing quote after it. */
+function around(match: string, groups: readonly unknown[]): [before: string, after: string] {
+  const [name, end] = groups.filter((g): g is string => typeof g === 'string');
+  if (!name || !match.startsWith(name)) return ['', ''];
+  const gap = /^\s*/.exec(match.slice(name.length))![0];
+  return [name + gap, end && match.endsWith(end) ? end : ''];
+}
+
 /** `redactOutput` for a part of a longer text: `inside` says whether it starts, then ends, within a private key. */
 function redactFrom(text: string, inside: boolean): { text: string; inside: boolean } {
   const keys = hideKeys(text, inside);
@@ -126,15 +188,235 @@ function redactFrom(text: string, inside: boolean): { text: string; inside: bool
   for (const pattern of SECRET_PATTERNS)
     out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
       // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
-      const parts = rest.slice(0, -2).filter((g): g is string => typeof g === 'string');
-      if (parts.length >= 2 && match.startsWith(parts[0]!) && match.endsWith(parts[1]!))
-        return `${parts[0]}[redacted]${parts[1]}`;
-      if (parts.length >= 1 && match.startsWith(parts[0]!) && /^(Bearer|token|Token)$/.test(parts[0]!))
-        return `${parts[0]} [redacted]`;
-      if (parts.length >= 1 && match.startsWith(parts[0]!)) return `${parts[0]}[redacted]`;
-      return '[redacted]';
+      const [before, after] = around(match, rest.slice(0, -2));
+      return `${before}[redacted]${after}`;
     });
   return { text: out, inside: keys.inside };
+}
+
+/** A line of a private key's body, alone or as a string in a list: base64 of a length no word has, or a key header. */
+const KEY_BODY =
+  /^\s*["'`]?(?:[A-Za-z0-9+/]{16,}={0,2}|[A-Za-z0-9+/]+={1,2}|(?:Proc-Type|DEK-Info):.*)(?:\\n)?["'`]?,?\s*$/;
+/** A full line of one, whose key may have started before the text; a hash (hex) has no capitals beside small letters. */
+const KEY_FULL = /^\s*["'`]?(?=[a-z0-9+/]{0,75}[A-Z])(?=[A-Z0-9+/]{0,75}[a-z])[A-Za-z0-9+/]{60,76}(?:\\n)?["'`]?,?\s*$/;
+
+/** What a comment, a list or a string puts before a key's line, between two lines in one, and after a line. */
+const KEY_LEAD = /^(?:[\s"'`*#>|;([{+-]|\/[/*]|[bru]["'])+/;
+const KEY_SPLIT = /(?:\\{1,8}[nrt]|<br ?\/?>|[\s,])+/;
+const KEY_TAIL = /^(?:\\[nr]?|["'`)\]}>;+*/-])*$/;
+/** Between a key's first line and its body: an empty line, or a header ("Version: …"). */
+const KEY_ABOVE = /^\W*(?:[A-Za-z][A-Za-z-]*: .*)?$/;
+/** The last line of a key, after a line of its body: as long as what is left of it. */
+const KEY_REST = /^[\s"'`*#+>|]*[A-Za-z0-9+/]+(?:\\+[nr])*["'`]?[\s+,;\\]*$/;
+/** A run too long for a word, whatever stands around it; a key's lines in one string are one run. */
+const KEY_RUN = /(?:\\{1,8}[nr]|<br ?\/?>|[A-Za-z0-9+/]){40,}={0,2}/g;
+/** Small letters, capitals and digits: a line of a key has all three, a path or a name of a program seldom. */
+const mixed = (text: string): boolean => /[a-z]/.test(text) && /[A-Z]/.test(text) && /\d/.test(text);
+
+const isLong = (text: string): boolean => text.length >= 40 && mixed(text);
+
+/** What a line is made of when it holds nothing but a key's lines; `short`: it ends with a key's last line. */
+function keyLine(line: string): { long: boolean; short: boolean; mixed: boolean } | undefined {
+  const found = { long: false, short: false, mixed: false };
+  // A command and what follows it are words apart too: only a key's whole lines stand beside each other.
+  const words = line.split(/\s+/).filter((word) => /[A-Za-z0-9]/.test(word));
+  if (words.slice(0, -1).some((word) => word.length < 60 && !word.endsWith(','))) return undefined;
+  for (const token of line.split(KEY_SPLIT)) {
+    if (!/[A-Za-z0-9]/.test(token)) continue;
+    const bare = token.replace(KEY_LEAD, '');
+    const [body] = /^=?[A-Za-z0-9+/]+={0,2}/.exec(bare) ?? [''];
+    // After the last line only a checksum ("=AbCd").
+    if (!body || !KEY_TAIL.test(bare.slice(body.length)) || (found.short && !body.startsWith('='))) return undefined;
+    if (body.length < 16) found.short = true;
+    else {
+      found.long = true;
+      found.mixed ||= mixed(body);
+    }
+  }
+  return found.long || found.short ? found : undefined;
+}
+
+/** Whether nothing but what can be a key stands between its two lines, each on its own: a short one has no digit. */
+function onlyKey(between: string): boolean {
+  const [first, ...lines] = between.split('\n');
+  return (
+    !first!.trim() &&
+    /[a-z]/.test(between) &&
+    /[A-Z]/.test(between) &&
+    lines.every((line) => !/[A-Za-z0-9]/.test(line) || keyLine(line))
+  );
+}
+
+/**
+ * What to hide after a private key's first line, up to `to`, or with no last line (`open`) up to where the lines stop
+ * reading like a key. Only what reads like one: the markers can stand in a comment, and a job must not hide its code
+ * with them. A word of 16 letters and more is hidden only beside a line of a key, or alone between the two
+ * markers: there a real key counts for more than a word, and the owner sees how many lines are hidden.
+ */
+function keySpans(text: string, from: number, to: number, open: boolean): [number, number][] {
+  const spans: [number, number][] = [];
+  let run: [number, number][] = [];
+  const alone = !open && onlyKey(text.slice(from, to));
+  let isKey = alone;
+  let before: 'long' | 'short' | undefined;
+  /** What stood before a run in the line above: the key's last line has the same before it. */
+  let lead: string | undefined;
+  const flush = () => {
+    if (isKey) spans.push(...run);
+    run = [];
+    isKey = alone;
+    before = undefined;
+  };
+  for (let at = from; at < to;) {
+    const end = Math.min(endOfLine(text, at), to);
+    const line = text.slice(at, end);
+    const key = keyLine(line);
+    if (key && (key.long || before === 'long' || (before && /^\W*=/.test(line)))) {
+      run.push([at, end]);
+      isKey ||= key.mixed;
+      before = key.short ? 'short' : 'long';
+      lead = undefined;
+    } else {
+      flush();
+      const runs = [...line.matchAll(KEY_RUN)].filter((m) => m[0].split(KEY_SPLIT).some(isLong));
+      const after = lead !== undefined && line.startsWith(lead) ? line.slice(lead.length) : '';
+      const [rest] = /^[A-Za-z0-9+/]+={0,2}/.exec(after) ?? [''];
+      const last = rest && KEY_TAIL.test(after.slice(rest.length).trim());
+      if (open && at > from && !runs.length && !last && !KEY_ABOVE.test(line)) break;
+      for (const m of runs) spans.push([at + m.index, at + m.index + m[0].length]);
+      if (last && !runs.length) spans.push([at + lead!.length, at + lead!.length + rest.length]);
+      lead = runs.length ? line.slice(0, runs[0]!.index) : undefined;
+    }
+    at = end + 1;
+  }
+  flush();
+  return spans;
+}
+
+/** Where the secrets of a part of a file are, in order and apart. A job writes this text: a long one may take no time. */
+function secretSpans(text: string): [from: number, to: number][] {
+  const spans: [number, number][] = [];
+  let ends = true;
+  for (let at = 0; ;) {
+    const begin = KEY_FIRST.exec(text.slice(at));
+    if (!begin) break;
+    const from = at + begin.index + begin[0].length;
+    const end = ends && KEY_END.exec(text.slice(from));
+    if (!end) ends = false;
+    // With no last line only up to the next first one, so no line is read twice.
+    const next = end || KEY_FIRST.exec(text.slice(from));
+    at = next ? from + next.index : text.length;
+    spans.push(...keySpans(text, from, at, !end));
+  }
+  let at = 0;
+  let run: [number, number][] = [];
+  const lines = [...text.split('\n'), ''];
+  for (const [i, line] of lines.entries()) {
+    const last = run.length > 0 && KEY_REST.test(line) && KEY_END.test(lines[i + 1] ?? '');
+    const part = last || KEY_FULL.test(line) || (run.length > 0 && KEY_BODY.test(line));
+    if (part) run.push([at, at + line.length]);
+    else {
+      if (run.length > 1) spans.push(...run);
+      run = [];
+    }
+    at += line.length + 1;
+  }
+  for (const pattern of SECRET_PATTERNS)
+    for (const m of text.matchAll(pattern)) {
+      const [before, after] = around(m[0], m.slice(1));
+      spans.push([m.index + before.length, m.index + m[0].length - after.length]);
+    }
+  const apart: [number, number][] = [];
+  for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+    const last = apart.at(-1);
+    if (last && from < last[1]) last[1] = Math.max(last[1], to);
+    else apart.push([from, to]);
+  }
+  return apart;
+}
+const endOfLine = (text: string, from: number): number => {
+  const at = text.indexOf('\n', from);
+  return at < 0 ? text.length : at;
+};
+
+/** F-216-T06: why a job has no actions to show, though its runner's are read. */
+export const NOT_KEPT_REASON = 'the actions of this job are no longer kept';
+
+/** F-216-T04: a file's whole text with its secrets hidden, and nothing else of it: the owner reads it before approving. */
+export function redactFile(text: string): { text: string; hidden: boolean } {
+  let out = '';
+  let done = 0;
+  for (const [from, to] of secretSpans(text)) {
+    if (from === to) continue;
+    out += `${text.slice(done, from)}[redacted]`;
+    done = to;
+  }
+  return { text: out + text.slice(done), hidden: done > 0 };
+}
+
+/**
+ * B-565: `redactOutput` for a git diff, which the owner reads before approving it: each hunk by itself, its old and its
+ * new text each without the signs, so what is hidden takes no sign, no other line and no other file with it. `hidden`
+ * counts the values hidden, a key's lines in a row as one.
+ */
+export function redactDiff(diff: string): { text: string; hidden: number } {
+  const lines = diff.split('\n');
+  let hidden = 0;
+  for (let at = 0; at < lines.length; at++) {
+    const head = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/.exec(lines[at]!);
+    // Git ends a hunk's first line with a line of the file above it, which can be a key's.
+    const above = head ? lines[at]!.slice(head[0].length + 1) : '';
+    const shown = KEY_FULL.test(above) ? `${head![0]} [redacted]` : redactOutput(lines[at]!);
+    if (shown !== lines[at]) hidden++;
+    lines[at] = shown;
+    if (!head) continue;
+    // The counts say where the hunk ends: a removed line can look like a file's header ("--- x"). An unchanged empty
+    // line can come without its space (diff.suppressBlankEmpty).
+    let old = Number(head[1] ?? 1);
+    let now = Number(head[2] ?? 1);
+    const start = at + 1;
+    while (at + 1 < lines.length && (old > 0 || now > 0 || lines[at + 1]!.startsWith('\\'))) {
+      const sign = lines[++at]![0];
+      if (sign !== '+' && sign !== '\\') old--;
+      if (sign !== '-' && sign !== '\\') now--;
+    }
+    const hunk = lines.slice(start, at + 1);
+    const found = hunk.map((): [number, number][] => []);
+    for (const side of ['-', '+']) {
+      const own = hunk.flatMap((line, i) => ([side, ' ', undefined].includes(line[0]) ? [i] : []));
+      const spans = secretSpans(own.map((i) => hunk[i]!.slice(1)).join('\n'));
+      let from = 0;
+      let first = 0;
+      for (const i of own) {
+        const size = hunk[i]!.slice(1).length;
+        while (first < spans.length && spans[first]![1] <= from) first++;
+        for (let s = first; s < spans.length && spans[s]![0] < from + size; s++) {
+          const span: [number, number] = [Math.max(spans[s]![0] - from, 0), Math.min(spans[s]![1] - from, size)];
+          if (span[0] < span[1]) found[i]!.push(span);
+        }
+        from += size + 1;
+      }
+    }
+    let whole = false;
+    for (const [i, spans] of found.entries()) {
+      const text = hunk[i]!.slice(1);
+      let out = '';
+      let done = 0;
+      let parts = 0;
+      for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+        if (from >= done) {
+          out += `${text.slice(done, from)}[redacted]`;
+          parts++;
+        }
+        done = Math.max(done, to);
+      }
+      const all = parts === 1 && spans[0]![0] === 0 && done === text.length;
+      if (!(all && whole)) hidden += parts;
+      whole = all;
+      if (parts) lines[start + i] = hunk[i]![0] + out + text.slice(done);
+    }
+  }
+  return { text: lines.join('\n'), hidden };
 }
 
 export interface OutputRead {
@@ -148,27 +430,46 @@ export interface OutputRead {
   done: boolean;
 }
 
+/** B-577: the most one answer carries, in bytes of JSON: an answer between NERV's processes holds 64 KB. */
+export const OUTPUT_PART = 32 * 1024;
+
+/** B-577: what fits in one answer of `read`, from its start; its offset leads to the rest, and only the last is done. */
+export function outputPart(read: OutputRead): OutputRead {
+  const bytes = (length: number) => Buffer.byteLength(JSON.stringify(read.text.slice(0, length)));
+  if (bytes(read.text.length) <= OUTPUT_PART) return read;
+  let fits = 0;
+  let over = read.text.length;
+  while (over - fits > 1) {
+    const middle = (fits + over) >> 1;
+    if (bytes(middle) <= OUTPUT_PART) fits = middle;
+    else over = middle;
+  }
+  return { ...read, text: read.text.slice(0, fits), offset: read.offset - (read.text.length - fits), done: false };
+}
+
 export class JobOutput {
   private kept = '';
   /** Offset of the first kept character in the job's whole (redacted) output. */
   private start = 0;
   private pending = '';
   private ended = false;
+  /** B-550-T06: a long text held back is read again at a line's end or once it is this long: for every few characters is slow. */
+  private readAt = 0;
   /** The output so far ends within a private key. */
   private inKey = false;
 
   append(chunk: string): void {
     if (this.ended) return;
     this.pending += chunk;
+    if (this.pending.length < this.readAt && !chunk.includes('\n')) return;
     let cut = this.pending.lastIndexOf('\n') + 1;
     if (this.pending.length - cut > PENDING_BOUND) cut = this.pending.length - HELD_BACK;
     if (!cut) return;
     cut = safeCut(this.pending, cut);
     this.keep(this.pending.slice(0, cut));
     this.pending = this.pending.slice(cut);
-    // One secret longer than all that is kept: its start and its newest end say as much.
-    if (this.pending.length > OUTPUT_BOUND)
-      this.pending = this.pending.slice(0, PENDING_BOUND) + this.pending.slice(-HELD_BACK);
+    if (this.pending.length > OUTPUT_BOUND) this.pending = shorten(this.pending);
+    this.readAt = this.pending.length > PENDING_BOUND ? this.pending.length + HELD_BACK : 0;
   }
 
   end(): void {

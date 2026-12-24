@@ -3,13 +3,16 @@
 // 2026-12-22): a failed train whose broken PR is known points, with a red dashed line, at the batch with an open step on
 // that PR, which says so; with no such batch nothing is drawn or said. A lander and a train stack like a batch, each on
 // its own button, kept on the device; Stack all turns all of them. Across the readers and the River, Italian and
-// English, axe, 1440 and 390 px. In Chrome (run `npm run build` first). Neutral invented data.
+// English, axe, 1440 and 390 px. F-241-T08: a PR a review sent back, from gh's list through the Landing zone's reader. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 import { riverMock } from './fixtures/river-mock.mjs';
+import { LandingZoneReader } from '../src/landing-zone.ts';
+import { buildComment } from '../tools/post-review.mjs';
 
 const CLOCK = pinClock();
 const REPOS = [
@@ -166,3 +169,104 @@ test('with no batch known to fix it, the failed train says nothing', { timeout: 
     fixture.close();
   }
 });
+
+/** F-241-T08: gh's row of a PR, sent back by the repository's own account when it has a finding. */
+const row = (/** @type {number} */ number, /** @type {string | null} */ finding, at = 'b'.repeat(40)) => ({
+  number,
+  title: `Invented ${number}`,
+  state: 'OPEN',
+  isDraft: false,
+  isCrossRepository: false,
+  mergeable: 'MERGEABLE',
+  mergeStateStatus: 'BLOCKED',
+  headRefOid: at,
+  headRefName: `coding/${number}`,
+  mergedAt: null,
+  createdAt: '2030-01-07T08:00:00Z',
+  statusCheckRollup: [
+    { name: 'unit', status: finding ? 'COMPLETED' : 'IN_PROGRESS', conclusion: finding ? 'SUCCESS' : '' },
+  ],
+  reviewDecision: '',
+  comments: finding
+    ? [
+        {
+          authorAssociation: 'OWNER',
+          body: buildComment({
+            verdict: 'CHANGES',
+            head: at,
+            kind: 'design',
+            findings: `Changes needed.\n1. ${finding}`,
+          }),
+        },
+      ]
+    : [],
+});
+const SENT = {
+  en: { fixing: '↩ fixing 🧱 #65', fixed: '#65 fixed in Q-03·1', nobody: '#58 sent back · nobody on it' },
+  it: { fixing: '↩ sistema 🧱 #65', fixed: '#65 si sistema in Q-03·1', nobody: '#58 da rifare · nessuno ci lavora' },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `a PR sent back points at the batch that has its step, or nobody (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const w = SENT[language];
+      const reader = new LandingZoneReader(
+        () => JSON.stringify([row(41, null), row(65, 'The list is empty.'), row(58, 'The menu closes too soon.')]),
+        undefined,
+        (repo) => (repo === 'beta' ? { prs: [41, 65], since: '2030-01-07T08:30:00Z' } : null),
+      );
+      const fixture = await riverMock({
+        language,
+        clock: CLOCK,
+        repos: REPOS,
+        later: false,
+        batches: [['beta:F-002-T01', 'beta:F-002-T02', 'beta:F-002-T04']],
+        openPrs: { 'beta:F-002-T02': [65], 'beta:F-002-T09': [58] },
+        landingRead: () => reader.read({ allowlist: () => ['beta'], solution: async () => ['beta'] }),
+      });
+      try {
+        await browser(async (b) => {
+          const { evaluate, until, page } = b;
+          for (const width of [1440, 390]) {
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 1000,
+              deviceScaleFactor: 1,
+              mobile: width < 600,
+            });
+            await fixture.open(b);
+            await until(
+              `(${BOARD}?.textContent ?? '').replace(/\\s+/g, ' ').includes(${JSON.stringify(w.nobody)})`,
+              15000,
+            );
+            await settle();
+            const board = await evaluate(`${BOARD}.textContent.replace(/\\s+/g, ' ')`);
+            assert.ok(board.includes(w.fixed), board);
+            assert.ok(!board.includes('The menu'), 'the reason is the line’s own, not on the card');
+            if (width === 1440) {
+              assert.deepEqual(await evaluate(lines), [['fix', 'beta', 'q3-b1']]);
+              assert.deepEqual(await evaluate(said), [['q3-b1', w.fixing]]);
+            }
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(
+              await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+              { violations: [], undecided: [] },
+              `axe at ${width}`,
+            );
+            if (process.env.RIVER_SHOTS) {
+              const { data } = await page('Page.captureScreenshot', { format: 'png' });
+              writeFileSync(
+                `${process.env.RIVER_SHOTS}/sent-back-${language}-${width}.png`,
+                Buffer.from(data, 'base64'),
+              );
+            }
+          }
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
+}

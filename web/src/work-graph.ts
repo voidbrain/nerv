@@ -2,7 +2,6 @@ import { queueName } from '../../src/queue-runs.ts';
 import { TimelineView } from './timeline-view.ts';
 import { RiverView } from './river-view.ts';
 import { BacklogView } from './backlog-view.ts';
-import { WorkshopChat } from './workshop-chat.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
 import {
   afterRenderEffect,
@@ -152,6 +151,7 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
+import { MisatoChat } from './misato-chat.ts';
 import { MockCompare } from './mock-compare.ts';
 import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
@@ -331,11 +331,9 @@ function readRiverLines(): boolean {
     RiverView,
     BacklogView,
     BxDraftBar,
-    WorkshopChat,
     StallAlerts,
   ],
   template: `
-    <nerv-workshop-chat [context]="selectedId()" />
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
@@ -2088,6 +2086,10 @@ function readRiverLines(): boolean {
       box-sizing: border-box;
       z-index: 0;
       pointer-events: none;
+    }
+    /* The tip of a head's fold button is above the cards and the folded column's dashed card. */
+    .wg-head:is(:hover, :focus-within) {
+      z-index: 5;
     }
     .wg-head-text {
       display: block;
@@ -4162,6 +4164,11 @@ export class WorkGraphView {
   private readonly theme = inject(ThemeService);
 
   constructor() {
+    // F-250-T01: the selected step is what the chat with Misato is about.
+    const chat = inject(MisatoChat);
+    effect(() => {
+      chat.item.set(this.selectedId());
+    });
     void this.viewsStore.read();
     void this.readNotes();
     // F-185-T19: Your turn reads the steps skipped twice when it shows.
