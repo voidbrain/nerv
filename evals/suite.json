@@ -420,6 +420,7 @@
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
+        "test/terminal-status.browser.mjs",
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",

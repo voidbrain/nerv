@@ -35,7 +35,7 @@ interface Answer {
   max: number;
   folders: { id: string; label: string; readOnly?: true }[];
   mainMoved: string[];
-  terminals: { id: string; folder: string; label: string; started: string }[];
+  terminals: TerminalList['terminals'];
   devices: { id: string }[];
   windows: SavedWindow[];
   agents: TerminalList['agents'];
@@ -922,4 +922,34 @@ test('F-174-T04: a dropped file answers its quoted path; nothing is typed, kept 
     false,
     'no file name in the ledger',
   );
+});
+
+test("F-174-T05: an agent's window hears its state and line when they change; a plain shell says none", async (t) => {
+  let now = Date.parse('2026-12-24T10:00:00Z');
+  const b = await base(t, { hasProgram: () => true, clock: () => now });
+  const shell = await b.open();
+  const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
+  const { text, out } = await joined(b, id);
+  const says = () => text.filter((x) => x.includes('says')).map((x) => (JSON.parse(x) as { says: unknown }).says);
+  await until(() => says().length === 1);
+  assert.deepEqual(says(), [{ state: 'waiting' }]);
+  b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07...') });
+  await until(() => says().length === 2);
+  assert.deepEqual(says()[1], { state: 'working', line: 'Sort the list' });
+  for (let i = 0; i < 5; i++) b.host.say({ type: 'data', id, data: Buffer.from('.') });
+  await until(() => out().endsWith('........'));
+  now += 4000;
+  await until(() => says().length === 3);
+  assert.deepEqual(
+    says()[2],
+    { state: 'waiting', line: 'Sort the list' },
+    'told once it is quiet, and only the change',
+  );
+  const list = (await b.call('GET', '/api/terminals', b.session)).body.terminals;
+  assert.deepEqual(list.find((x) => x.id === id)?.says, { state: 'waiting', line: 'Sort the list' });
+  assert.equal(list.find((x) => x.id === shell)?.says, undefined);
+  const plain = await joined(b, shell);
+  b.host.say({ type: 'data', id: shell, data: Buffer.from('\x1b]2;secret title\x07') });
+  await until(() => plain.out().includes('secret'));
+  assert.ok(!plain.text.some((x) => x.includes('says')));
 });

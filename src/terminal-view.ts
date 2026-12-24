@@ -3,6 +3,12 @@
 /** Why no terminal opens on this base: nothing guards the protected folders yet, or node-pty is not installed. */
 export type TerminalsOff = 'no-guard' | 'no-package';
 
+/** F-174-T05: what an agent's terminal says about itself (src/terminal-status.ts); `line` is redacted. */
+export interface AgentSays {
+  state: 'working' | 'waiting';
+  line?: string;
+}
+
 export interface TerminalView {
   id: string;
   folder: string;
@@ -10,6 +16,7 @@ export interface TerminalView {
   started: string;
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
   agent?: string;
+  says?: AgentSays;
 }
 
 /** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */

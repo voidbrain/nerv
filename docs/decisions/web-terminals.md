@@ -192,6 +192,12 @@ The drop never presses Enter: it pastes, quoted for the owner's shell, and the o
 | The Coordinator panel (coordinator:F-026-T06) | Superseded by F-174-T05 and the agents panel (F-174-T07) |
 | Saved workspace | Saved layouts per device (section 4) |
 
+**How an agent's window knows** (F-174-T05). The base reads only the terminal's output, in memory. *Working*: the agent wrote
+by itself in the last 3 seconds; the answer to a key or a resize does not count. *Waiting for you*: it did not. The line is the
+window title the agent sets, redacted and cut to 120 characters; an agent that sets none shows no line. The bar is the shortest
+window of its provider that still holds, from the header's readings. Known limit: an agent that works for longer than 3 seconds
+without writing anything shows as waiting. No real agent was run to build this; the owner's check is F-174-T06.
+
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).
 
