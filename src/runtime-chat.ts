@@ -87,6 +87,8 @@ export interface RuntimeChatHost {
       advice?: string;
       conversation?: string;
       skillRequest?: string;
+      said?: string[];
+      asked?: string;
       about?: string;
       alone?: string;
     },
@@ -464,6 +466,8 @@ export class RuntimeChat {
         advice: history.advice,
         conversation: key,
         skillRequest: history.original,
+        said: history.said,
+        asked: question.text,
         ...(await this.alone()),
       });
     }
@@ -655,6 +659,8 @@ export class RuntimeChat {
       advice: advice?.kind === 'misato.consult' ? advice.payload.advice : undefined,
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
+      /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
+      said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };
   }
 

@@ -200,6 +200,13 @@ test('B-497-T08: only a plain print sentence of the owner gives a part its words
   ])
     assert.deepEqual(words([`stampa la pinna gps ${no} le antenne`]), [undefined, undefined], no);
   assert.deepEqual(words([]), [undefined, undefined]);
+  // B-615's harmless words, and "su": they never turn a sentence round.
+  for (const plain of [
+    'stampa la pinna gps e le antenne su Wisp',
+    'stampa la pinna nuova con il letto per il gps e le antenne verdi di Wisp',
+    "stampa l'ultima versione della pinna gps e le antenne",
+  ])
+    assert.deepEqual(words([plain]), ['pinna gps', 'antenne'], plain);
 });
 
 test('B-497-T08: an answer keeps the words of the request it answers, unless it names a part or changes the request', () => {
@@ -210,6 +217,7 @@ test('B-497-T08: an answer keeps the words of the request it answers, unless it 
   assert.deepEqual(words(['solo la pinna gps', first]), [undefined, undefined]);
   assert.deepEqual(words(['ok annulla', first]), [undefined, undefined]);
   assert.deepEqual(words(['sì', 'stampa la pinna gps, non le antenne']), [undefined, undefined]);
+  assert.deepEqual(words(['sì', 'sì', 'solo la pinna gps', first]), [undefined, undefined]);
 });
 
 test('B-497-T08: kaji.run is read the same way, and nothing else is changed', () => {
