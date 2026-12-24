@@ -601,12 +601,29 @@ export class CodingJobs {
         [waiting.jobId, waiting.runId].includes(jobId) &&
         (!runId || runId === waiting.runId) &&
         this.takeOver(waiting.jobId, 'the owner stopped it')
-      )
+      ) {
+        this.tellStopped(waiting);
         return { jobId, stopping: [], goesOn: false };
+      }
       throw new Error(`Coding job ${runId ?? jobId} is not running.`);
     }
     for (const r of running) this.controllers.get(r.summary.jobId)?.abort();
     return { jobId, stopping: running.map((r) => r.summary.jobId) };
+  }
+
+  /** B-614: the inbox said that the job resumes; its newest line says that it does not. */
+  private tellStopped({ jobId, runId }: { jobId: string; runId: string }): void {
+    const first = this.history.firstOf(jobId);
+    const line = `Coding job ${runId} was stopped: it does not go on after its usage limit. Its work is on its branch and in its folder.`;
+    const notice: CodingJobNotice | undefined = first && {
+      outcome: 'stopped',
+      jobId: runId,
+      repoId: first.repoId,
+      ...(first.stepId ? { stepId: first.stepId } : {}),
+      ...(first.title ? { title: first.title } : {}),
+      summary: line,
+    };
+    this.deps.notify(line, undefined, notice, 'info');
   }
 
   /** B-614: the job does not go on by itself after its usage limit; a queue's step is the owner's. */
@@ -921,10 +938,11 @@ export class CodingJobs {
               notice('skipped', res.testResult.summary),
             );
           else {
+            const upTo = wentOn(runId) ? 'up to ' : '';
             const line =
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${wentOn(runId) ? 'up to ' : ''}${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
+              `${upTo}${res.spend.tokens} tokens${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
             const done = res.status === 'completed' && res.testResult.passed;
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
