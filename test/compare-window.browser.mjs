@@ -360,10 +360,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `(() => { const i = document.querySelector(${JSON.stringify(at(side) + ' input')}); i.focus(); i.select(); })()`,
             );
             await page('Input.insertText', { text: words });
-            // The list is drawn anew just after the typing; Enter before that would go to the list as it was.
+            // Enter takes the marked option of the list as drawn, which follows the typing a frame later.
             if (found)
               await until(
-                `(document.querySelector(${JSON.stringify(at(side) + ' [role="option"]')})?.innerText ?? '').toLowerCase().includes(${JSON.stringify(words)})`,
+                `(document.getElementById(document.querySelector(${JSON.stringify(at(side) + ' input')}).getAttribute('aria-activedescendant'))?.innerText ?? '').toLowerCase().includes(${JSON.stringify(words.toLowerCase())})`,
                 5000,
               );
           };
