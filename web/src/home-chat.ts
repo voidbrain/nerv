@@ -1,4 +1,14 @@
-import { Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { BxButton, BxCard, BxComposer, BxMessage, BxMessageLog, BxToggle } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker, type CommsWho } from '../../src/comms-view.ts';
@@ -245,6 +255,10 @@ export class HomeChat {
         .filter((l) => l.answers)
         .at(-1)?.answers;
       if (sortie) untracked(() => void this.feed.follow(sortie));
+    });
+    // On a low screen the heard words push their buttons below the edge; `nearest` leaves a page that shows them as it is.
+    afterRenderEffect(() => {
+      if (this.voice.draft()) this.host.querySelector('.heard .acts')?.scrollIntoView({ block: 'nearest' });
     });
     if (this.tabs)
       this.tabs.onmessage = ({ data }: MessageEvent<Partial<Tick> | null>) => {
