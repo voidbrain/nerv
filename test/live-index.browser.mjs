@@ -123,7 +123,11 @@ test(
     const store = Object.assign(new Store(':memory:'), {
       // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
       setLanguage: async (language) => ({ language }),
-      liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
+      // B-610: the header's answer comes a second after the steps', as it can on a busy machine.
+      liveIndex: async () => {
+        await new Promise((done) => setTimeout(done, 1000));
+        return readLiveIndex({ home, toolsProcess: () => tools });
+      },
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
     });
     const token = 'l'.repeat(32);
