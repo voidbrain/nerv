@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
-import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { protectedPushFiles, type CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
@@ -1200,10 +1200,27 @@ describe(
       'tools/guard.mjs',
       'tools/forked-check.mjs',
       'AGENTS.md',
+      // B-493-T16: agy runs the hooks in these on the host, outside its sandbox.
+      '.agents/hooks.json',
     ])
       it(`a job that edits ${path}: its push asks the owner`, async () => {
         await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
       });
+    it('B-493-T16 lists every folder agy may read hooks from, at any depth and in any letter case, and the name itself', () => {
+      const agy = [
+        '.agent/hooks.json',
+        '_agents/plugins/x/plugin.json',
+        '_agent/a',
+        '.AGENTS/hooks.json',
+        // APFS reads the long s as an s.
+        '.agent\u017f/hooks.json',
+        'packages/one/.agents/hooks.json',
+        // A link or a submodule.
+        '.agents',
+      ];
+      const others = ['docs/agents/areas.md', 'agents/a.ts', '.agentsrc', 'my_agents/a', 'src/_agents.ts'];
+      assert.deepEqual(protectedPushFiles([...others, ...agy], null), agy);
+    });
     it('a job that edits a harness file with no .harness.json on main: .harness.json it adds asks', async () => {
       await asks(setup({ agentFile: '.harness.json' }), '.harness.json');
     });
