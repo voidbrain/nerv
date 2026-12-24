@@ -61,7 +61,9 @@ export async function unresolvedStop(host: ServiceHost): Promise<UnresolvedStop 
   for (const pid of planned) {
     if (!processAlive(pid)) continue;
     const was = recorded.get(pid);
-    if (!was || (await identity(pid)) === was) stillPlanned.push(pid);
+    const seen = was && (await identity(pid));
+    // B-488: one that cannot be read counts as still running, as --confirm-running counts it, unless it ended meanwhile.
+    if (seen ? seen === was : processAlive(pid)) stillPlanned.push(pid);
   }
   const alive = [
     ...(processAlive(receipt.pid) ? [`the process that ran the stop (pid ${receipt.pid})`] : []),
