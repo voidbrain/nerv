@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { parseAgentOutput } from './coding-agents.ts';
 import { badEnd, ResumeRunError, runProgram } from './headless-resume.ts';
 import type {
   ResumeAttemptOutcome,
@@ -67,6 +68,18 @@ const defaultRunner =
       return { exitCode: 1, stdout: '', stderr: '', broken: { reason: err.message, ran: err.ran } };
     }
   };
+
+const LIMIT = /\b(rate|usage|session|token)[_ ]?limit/i;
+const LIMIT_WORDS = new RegExp(`${LIMIT.source}|quota|try again`, 'i');
+
+/** What `--output-format json` printed, as coding jobs read it; null when it printed no result. */
+function claudeResult(stdout: string): { ok: boolean; text: string } | null {
+  try {
+    return parseAgentOutput('claude', stdout);
+  } catch {
+    return null;
+  }
+}
 
 function defaultReadSessionFile(path: string): string | null {
   if (!existsSync(path)) return null;
@@ -192,24 +205,18 @@ export class ClaudeCodeResumeAdapter {
       const { reason, ran } = result.broken;
       return { kind: 'failed', reason: `claude --resume: ${reason}`, retryable: false, detail: { ran } };
     }
-    const combined = `${result.stdout}\n${result.stderr}`.toLowerCase();
-    if (/rate[_ ]?limit|usage limit|token limit|quota|try again/.test(combined)) {
-      return {
-        kind: 'deferred',
-        reason: 'Provider token/rate limit still active at deadline.',
-      };
-    }
-    if (/already running|session.*locked|in use/.test(combined)) {
-      return {
-        kind: 'failed',
-        reason: 'Target Claude session is already running.',
-        retryable: false,
-      };
-    }
-    if (result.exitCode !== 0) {
+    // B-608-T03: the program's own result says whether it failed; what a finished session wrote says nothing of a limit.
+    const said = claudeResult(result.stdout);
+    if (result.exitCode !== 0 || said?.ok === false) {
+      // The text of a failed result is Claude's own message; without one, all it printed is read, more broadly.
+      const words = `${said ? said.text : result.stdout}\n${result.stderr}`;
+      if ((said ? LIMIT : LIMIT_WORDS).test(words))
+        return { kind: 'deferred', reason: 'Provider token/rate limit still active at deadline.' };
+      if (/already running|session.*locked|in use/i.test(words))
+        return { kind: 'failed', reason: 'Target Claude session is already running.', retryable: false };
       return {
         kind: 'failed',
-        reason: `claude --resume ended with exit code ${result.exitCode}`,
+        reason: `claude --resume ${result.exitCode ? `ended with exit code ${result.exitCode}` : 'reported an error'}`,
         retryable: false,
         detail: { ran: true },
       };
