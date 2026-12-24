@@ -3,7 +3,7 @@
 // the path is pasted between marks, one of several is picked, and what cannot be pasted says why. Invented names only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -20,6 +20,12 @@ const WORDS = {
     plain: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
     none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop and Downloads.",
     folder: 'Only the path of a file is pasted here, not of a folder.',
+    unread:
+      'NERV could not read ~/Desktop. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
+    files: 'Only a file can be dropped here.',
+    closed: 'This terminal is not connected, so nothing was pasted.',
+    busy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
+    many: 'Only the first 20 files were taken.',
   },
   it: {
     pick: 'Quale di questi è plan.stl?',
@@ -30,6 +36,12 @@ const WORDS = {
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
     none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania e in Download.',
     folder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
+    unread:
+      'NERV non ha potuto leggere ~/Desktop. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
+    files: 'Qui si può lasciare solo un file.',
+    closed: 'Questo terminale non è collegato, quindi non è stato incollato nulla.',
+    busy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
+    many: 'Sono stati presi solo i primi 20 file.',
   },
 };
 
@@ -89,14 +101,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`(document.querySelector('.xterm-rows')?.textContent ?? '').includes('ready>')`, 30000);
         await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
         /** Chrome's own drop, with real files. */
-        const drop = async (/** @type {string[]} */ ...files) => {
+        const dropAll = async (/** @type {string[]} */ files, /** @type {object[]} */ items = []) => {
           const at = await evaluate(`(() => {
             const r = document.querySelector('[data-testid="tm-screen"]').getBoundingClientRect();
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
           })()`);
           for (const type of ['dragEnter', 'dragOver', 'drop'])
-            await page('Input.dispatchDragEvent', { type, ...at, data: { items: [], files, dragOperationsMask: 1 } });
+            await page('Input.dispatchDragEvent', { type, ...at, data: { items, files, dragOperationsMask: 1 } });
         };
+        const drop = (/** @type {string[]} */ ...files) => dropAll(files);
         const said = `document.querySelector('[data-testid="tm-drop"]').textContent.trim()`;
         const pasted = async (/** @type {number} */ n) => {
           for (let i = 0; i < 100 && typed.length < n; i++) await new Promise((done) => setTimeout(done, 50));
@@ -138,6 +151,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!${pick}`, 5000);
         await drop(plan);
         await until(`!!${pick}`, 10000);
+        await drop(first);
+        await until(`${said} === ${JSON.stringify(words.busy)}`, 10000);
         await evaluate(`${pick}.querySelector('[data-testid="tm-drop-no"] button').click()`);
         await until(`!${pick}`, 5000);
 
@@ -145,13 +160,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${said} === ${JSON.stringify(words.unsafe)}`, 10000);
         await drop(put('elsewhere/other.stl'));
         await until(`${said} === ${JSON.stringify(words.none)}`, 10000);
+        // A link would take the browser away from the page.
+        await dropAll([], [{ mimeType: 'text/uri-list', data: 'http://127.0.0.1:9/away' }]);
+        await until(`${said} === ${JSON.stringify(words.files)}`, 10000);
+        await new Promise((done) => setTimeout(done, 300));
+        assert.equal(await evaluate('location.origin + location.pathname'), origin + '/coding', 'still on the page');
+        chmodSync(join(home, 'Desktop'), 0);
+        await drop(put('Downloads/second.stl'));
+        await until(`${said} === ${JSON.stringify(words.unread)}`, 10000);
+        assert.deepEqual((await pasted(3)).length, 1, 'found elsewhere it is pasted all the same');
+        chmodSync(join(home, 'Desktop'), 0o700);
+        const many = Array.from({ length: 21 }, (_, i) => put(`Downloads/many/n${i}.stl`));
+        await drop(...many);
+        await until(`${said} === ${JSON.stringify(words.many)}`, 20000);
+        assert.equal((await pasted(4))[0].split(home).length - 1, 20);
         await drop(join(home, 'Desktop'));
         await until(`${said} === ${JSON.stringify(words.folder)}`, 10000);
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004l\r\nold> ') });
         await until(`document.querySelector('.xterm-rows').textContent.includes('old>')`, 10000);
         await drop(first);
         await until(`${said} === ${JSON.stringify(words.plain)}`, 10000);
-        assert.equal(typed.length, 2, 'none of these typed anything');
+        assert.equal(typed.length, 4, 'none of the refused typed anything');
 
         // On a narrow page the terminal joins anew under its tab, and gets its marks back.
         say({ type: 'data', id, data: Buffer.from('\x1b[?2004h') });
@@ -169,6 +198,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
           'no sideways scroll at 390 px',
         );
+        await evaluate(`${pick}.querySelector('[data-testid="tm-drop-no"] button').click()`);
+        say({ type: 'exit', id, code: 0 });
+        await until(`!!document.querySelector('[data-testid="tm-state"]')`, 10000);
+        await drop(first);
+        await until(`${said} === ${JSON.stringify(words.closed)}`, 10000);
+        assert.equal(typed.length, 4);
         assert.deepEqual(errors, []);
       });
     } finally {
