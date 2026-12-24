@@ -1,5 +1,7 @@
 import { ownerDeclined, type Step } from './misato.ts';
+import { flat } from './outside-text.ts';
 import type { PrintPartReply } from './print-job.ts';
+import { startPrintText } from './print-plate.ts';
 import { plainAsk } from './printer-status.ts';
 
 /**
@@ -14,9 +16,12 @@ export interface ReadyPlate {
   base?: string;
   /** What is on the plate, in fleet.print's own words, or its file name. */
   what: string;
+  /** B-497-T10: the lines of the owner's card for this start: estimate, plate, the slicer's warnings, colour. */
+  card: Record<Language, string>;
   /** Other plates of this request that are ready too. */
   others: string[];
 }
+type Language = 'it' | 'en';
 type Why = 'refused' | 'no-answer' | 'offline';
 
 const isStart = (step: Step) =>
@@ -51,9 +56,8 @@ export function startNews(steps: Step[], maybeRan: (step: Step) => boolean, remo
           : '',
     );
   const why = reasons.findLast(Boolean);
-  return { running: reasons.includes(''), ...(why ? { why: short(why, 300) } : {}) };
+  return { running: reasons.includes(''), ...(why ? { why: flat(why, 300) } : {}) };
 }
-const short = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
 
 /** The newest plate that was sliced here and whose start never got as far as a card or the printer. */
 export function readyPlate(steps: Step[], maybeRan: (step: Step) => boolean): ReadyPlate | undefined {
@@ -73,24 +77,29 @@ export function readyPlate(steps: Step[], maybeRan: (step: Step) => boolean): Re
   // Each name in quotes: a name can hold a comma, and "and" between two names reads as a third part.
   const named = ({ lanPrint: p, plate: parts }: PrintPartReply) => {
     const list = Array.isArray(parts)
-      ? parts.map((part) => `${part.count} × "${short(part.name, 100)}"`).join(' + ')
+      ? parts.map((part) => `${part.count} × "${flat(part.name, 100)}"`).join(' + ')
       : '';
-    const what = list || (p!.parts && short(p!.parts, 900));
-    return what ? `${what}${p!.drone ? ` · ${p!.drone}` : ''}` : p!.gcode3mfPath.split(/[\\/]/).at(-1)!;
+    const what = list || (p!.parts && flat(p!.parts, 900));
+    return what
+      ? `${what}${p!.drone ? ` · ${flat(p!.drone, 120)}` : ''}`
+      : flat(p!.gcode3mfPath.split(/[\\/]/).at(-1)!, 200);
   };
+  const start = base
+    ? { tool: 'kaji.run' as const, args: { base, tool: 'printer.start', args: { ...plate.lanPrint } }, base }
+    : { tool: 'printer.start' as const, args: { ...plate.lanPrint } };
+  const card = (language: Language) => startPrintText(start.tool, start.args, language) ?? '';
   return {
-    ...(base
-      ? { tool: 'kaji.run' as const, args: { base, tool: 'printer.start', args: { ...plate.lanPrint } }, base }
-      : { tool: 'printer.start' as const, args: { ...plate.lanPrint } }),
+    ...start,
     what: named(plate),
-    others: all.slice(1).map((p) => short(named(p), 200)),
+    card: { it: card('it'), en: card('en') },
+    others: all.slice(1).map((p) => flat(named(p), 200)),
   };
 }
 
 const WORDS = {
   it: {
-    ask: (what: string) =>
-      `La piastra è pronta: ${what}. La stampo? Rispondi sì o no: dopo il sì arriva la scheda da approvare.`,
+    ask: (what: string, card: string) =>
+      `La piastra è pronta: ${what}.\n${card}\nLa stampo? Rispondi sì o no: dopo il sì arriva la scheda da approvare.`,
     refused: 'Un controllo di NERV non ha riconosciuto in questa piastra quello che hai chiesto.',
     'no-answer': 'Il modello non ha finito la risposta e questa piastra non è partita.',
     offline: (base: string) => `${base} adesso non risponde.`,
@@ -106,8 +115,8 @@ const WORDS = {
       `La piastra è pronta: ${what}. Questa piastra non è partita: per avviarla, chiedimi di nuovo di stamparla.`,
   },
   en: {
-    ask: (what: string) =>
-      `The plate is ready: ${what}. Shall I print it? Answer yes or no: after a yes you get the card to approve.`,
+    ask: (what: string, card: string) =>
+      `The plate is ready: ${what}.\n${card}\nShall I print it? Answer yes or no: after a yes you get the card to approve.`,
     refused: 'A check by NERV did not recognise in this plate what you asked for.',
     'no-answer': 'The model did not finish its answer, and this plate has not started.',
     offline: (base: string) => `${base} does not answer now.`,
@@ -123,7 +132,6 @@ const WORDS = {
       `The plate is ready: ${what}. This plate has not started: to start it, ask me again to print it.`,
   },
 } as const;
-type Language = keyof typeof WORDS;
 
 const newsLines = (language: Language, news?: StartNews): string[] => [
   ...(news?.running ? [WORDS[language].running] : []),
@@ -136,12 +144,13 @@ export function startQuestion(language: Language, plate: ReadyPlate, why: Why, n
     ...newsLines(language, news),
     why === 'offline' ? words.offline(plate.base ?? 'NERV') : words[why],
     ...(plate.others.length ? [words.others(plate.others.join('; '))] : []),
-    words.ask(plate.what),
+    words.ask(plate.what, plate.card[language]),
   ].join(' ');
 }
 /** Whether the question the owner answers is this one, about this plate. */
 export const askedStart = (question: string | undefined, plate: ReadyPlate): boolean =>
-  question !== undefined && (['it', 'en'] as const).some((l) => question.endsWith(WORDS[l].ask(plate.what)));
+  question !== undefined &&
+  (['it', 'en'] as const).some((l) => question.endsWith(WORDS[l].ask(plate.what, plate.card[l])));
 
 /** A whole message that is a yes or a no; anything else goes to Misato as an answer. */
 export function startChoice(message: string): 'yes' | 'no' | undefined {
