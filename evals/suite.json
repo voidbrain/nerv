@@ -538,14 +538,16 @@
         "test/workshop-river-returns.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/workshop-window.browser.mjs",
-        "test/plan-column-panel.browser.mjs"
+        "test/plan-column-panel.browser.mjs",
+        "test/compare-window.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
-        "accessibility"
+        "accessibility",
+        "coding-jobs"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "browser-workshop-w",

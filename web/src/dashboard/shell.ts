@@ -9,6 +9,7 @@ import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
+import { ComparePanel } from '../compare-panel.ts';
 import { JobPage } from '../job-page.ts';
 import { JobsList } from '../jobs-list.ts';
 import { TerminalsPanel } from '../terminals-panel.ts';
@@ -97,6 +98,7 @@ function wideScreen() {
     LiveIndexCard,
     AgendaCard,
     CodingJobsCard,
+    ComparePanel,
     JobPage,
     JobsList,
     TerminalsPanel,
@@ -286,6 +288,7 @@ function wideScreen() {
               }
               <nerv-coding-jobs-card />
             </div>
+            <nerv-compare-panel />
           }
         }
       } @else {

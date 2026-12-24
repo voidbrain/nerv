@@ -19,11 +19,18 @@ export interface CompareApi {
   projects(): string[];
   /** The branches and worktrees of one project, to choose two sides from. */
   sides(repo: string): Promise<CompareSides>;
-  versions(repo: string, request: CompareRequest): Promise<VersionComparison>;
+  /** `after`: the list this follows by itself, because a side changed meanwhile. */
+  versions(repo: string, request: CompareRequest, after?: string): Promise<VersionComparison>;
   file(repo: string, request: CompareRequest & { list: string; n: number }): Promise<FileComparison>;
 }
 
-/** Only the projects of the owner's configuration, by their id. The ledger keeps which sides, never a file's name or text. */
+/** How many lists can still be followed by a second comparison. */
+const MAX_FOLLOWED = 100;
+
+/**
+ * Only the projects of the owner's configuration, by their id. The ledger keeps which sides, never a file's name or text;
+ * a comparison and the one that follows it by itself are one entry.
+ */
 export function compareApi(
   repos: () => readonly AllowedCodingRepo[],
   ledger: (title: string) => Promise<(status: 'done' | 'failed') => Promise<unknown>>,
@@ -33,19 +40,27 @@ export function compareApi(
     if (!repo) throw new CompareError(404, 'NERV has no project with that id.');
     return repo;
   };
+  /** Each recorded list with its sides, as others can have the same list, until a second comparison followed it. */
+  const recorded = new Set<string>();
   return {
     projects: () => repos().map((r) => r.id),
     sides: async (repo) => compareSides(project(repo)),
-    versions: async (repo, request) => {
+    versions: async (repo, request, after = '') => {
       const found = project(repo);
       checkSides(request);
       const title = `Compare ${repo}: ${request.from} with ${request.to} (${request.way})`;
+      const key = (list: string) => JSON.stringify([list, repo, request.from, request.to, request.way]);
+      const follows = recorded.delete(key(after));
       let finish: Awaited<ReturnType<typeof ledger>> | undefined;
-      const started = async () => void (finish = await ledger(redactOutput(title).slice(0, 500)));
+      const started = async () => {
+        if (!follows) finish = await ledger(redactOutput(title).slice(0, 500));
+      };
       let status: 'done' | 'failed' = 'failed';
       try {
         const comparison = await compareVersions(found, request, { started });
         status = 'done';
+        if (!follows) recorded.add(key(comparison.list));
+        if (recorded.size > MAX_FOLLOWED) recorded.delete([...recorded][0]!);
         return comparison;
       } finally {
         await finish?.(status).catch(() => undefined);
@@ -61,6 +76,7 @@ function asked<K extends string>(query: URLSearchParams, names: readonly K[]): R
     throw new CompareError(400, names.length ? `Send ${names.join(', ')}, each once.` : 'This read takes no fields.');
   return Object.fromEntries(query) as Record<K, string>;
 }
+const LIST = /^[0-9a-f]{64}$/;
 const SIDES = ['repo', 'from', 'to', 'way'] as const;
 function twoSides({ from, to, way }: Record<(typeof SIDES)[number], string>): CompareRequest {
   if (way !== 'everything' && way !== 'since-split') throw new CompareError(400, 'way is everything or since-split.');
@@ -79,13 +95,18 @@ export async function handleCompareRoute(
   let answer: (compare: CompareApi) => unknown;
   if (req.method === 'GET' && path === '/api/coding/compare')
     answer = (compare) => {
-      const q = asked(query, SIDES);
-      return compare.versions(q.repo, twoSides(q));
+      if (!query.has('after')) {
+        const q = asked(query, SIDES);
+        return compare.versions(q.repo, twoSides(q));
+      }
+      const q = asked(query, [...SIDES, 'after']);
+      if (!LIST.test(q.after)) throw new CompareError(400, 'after comes from the list of files.');
+      return compare.versions(q.repo, twoSides(q), q.after);
     };
   else if (req.method === 'GET' && path === '/api/coding/compare/file')
     answer = (compare) => {
       const q = asked(query, [...SIDES, 'list', 'n']);
-      if (!/^[0-9a-f]{64}$/.test(q.list) || !/^\d{1,6}$/.test(q.n))
+      if (!LIST.test(q.list) || !/^\d{1,6}$/.test(q.n))
         throw new CompareError(400, 'list and n come from the list of files.');
       return compare.file(q.repo, { ...twoSides(q), list: q.list, n: Number(q.n) });
     };
