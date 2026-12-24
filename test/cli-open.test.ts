@@ -18,7 +18,7 @@ async function opened(args: string[]) {
   return calls;
 }
 
-test('open lands on the simple page, open dashboard on the old dashboard', async () => {
+test('open lands on Home, open dashboard on the old dashboard', async () => {
   assert.deepEqual(await opened([]), [{ page: '/', print: false }]);
   assert.deepEqual(await opened(['dashboard', '--print']), [{ page: '/dashboard/', print: true }]);
 });

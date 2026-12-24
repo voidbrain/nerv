@@ -162,3 +162,49 @@ test('F-130-T02 join: /api/doctor and /api/health/metrics from a real server giv
     store.db.close();
   }
 });
+
+test('F-130-T33: Health says how old each credential is, which was refused, and how to put right what is wrong', () => {
+  const row = (d: object, key: string, language: 'en' | 'it' = 'en') =>
+    healthRows(d, null, language).find((r) => r.key === key);
+  const credentials = { admin: { ageSeconds: 3 * 86_400 + 5 }, telegram: { ageSeconds: 86_400 }, cloud: null };
+  assert.equal(row(doctor, 'credentials'), undefined, 'a service that does not say has no row');
+  assert.deepEqual(row({ ...doctor, credentials, credentialFailures: {} }, 'credentials'), {
+    key: 'credentials',
+    label: 'Credentials',
+    tone: 'ok',
+    text: 'admin 3 days · telegram 1 day · cloud not set',
+  });
+  const refused = {
+    ...doctor,
+    credentials,
+    credentialFailures: {
+      telegram: { failing: true, last: '2030-01-01T09:00:00Z' },
+      gmail: { failing: false, last: '2029-01-01T09:00:00Z' },
+    },
+  };
+  const en = row(refused, 'credentials')!;
+  assert.equal(en.tone, 'warn');
+  assert.equal(en.text, 'telegram refused on 1 Jan 2030 · admin 3 days · telegram 1 day · cloud not set');
+  assert.match(en.hint!, /nerv credentials list/);
+  const it = row(refused, 'credentials', 'it')!;
+  assert.match(
+    it.text,
+    /^telegram rifiutata il 1 gen 2030 · admin 3 giorni · telegram 1 giorno · cloud non impostata$/,
+  );
+  assert.match(it.hint!, /nerv credentials list/);
+
+  // The other hints the old Doctor view gave, only where something is wrong.
+  assert.deepEqual(
+    healthRows(doctor, null, 'en').flatMap((r) => (r.hint ? [r.key] : [])),
+    ['cloud'],
+  );
+  const broken = {
+    processes: { nervous: 0, brain: 1, brainAlive: false },
+    routes: { local: { state: 'down' } },
+    database: { quick_check: 'bad page' },
+  };
+  assert.deepEqual(
+    healthRows(broken, null, 'it').flatMap((r) => (r.hint ? [r.key] : [])),
+    ['scheduler', 'brain', 'local', 'database'],
+  );
+});

@@ -1,5 +1,5 @@
 /**
- * F-130-T04: Web Push for the workspace, shared by the simple page and /full (moved from nodo.ts). The permission is
+ * F-130-T04: Web Push for the workspace, shared by Home and /full (push-switch.ts). The permission is
  * asked only inside a tap (`setPush(true, …)` called from a click); a Safari tab has no PushManager, so it reports
  * unavailable and the page says to open the Home Screen app.
  */
