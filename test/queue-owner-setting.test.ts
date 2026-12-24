@@ -244,6 +244,52 @@ describe('B-604-T02 a press approves the agent its line showed', () => {
   });
 });
 
+// B-604-T03 (review of B-604-T02): the number of queues is a field beside the forecast that names no agent and says nothing
+// of an approval, yet a higher number approved the added queue on the default agent of that moment, the paid one too.
+describe('B-604-T03 a higher number of queues approves none', () => {
+  for (const runner of ['claude-sdk', 'claude'] as const)
+    it(`the added queue on the default agent ${runner} waits for its own Save`, () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-more-queues-'));
+      const store = new Store(':memory:', undefined, { home });
+      try {
+        writeFileSync(
+          join(home, 'config.json'),
+          JSON.stringify({ ...readConfig(home), queueRunner: { runner, model: 'default' } }),
+        );
+        const first = [run('codex', { queue: 1 })];
+        save(store, 1, first);
+        const [kept] = standing(store);
+        assert.deepEqual(save(store, 2, first).approved, []);
+        assert.equal(store.forecastSettings().get().queues, 2, 'the number is saved');
+        assert.deepEqual(standing(store), [kept], 'the queue that had its approval keeps it');
+        assert.equal(told(store).length, 1, 'nothing was approved, so nothing is told');
+        // Lowered and raised again: the approval it had before is no approval now.
+        const press = [{ queue: 2, grant: null, agent: runner }];
+        assert.deepEqual(save(store, 2, first, { save: press }).approved, [2]);
+        save(store, 1, first);
+        assert.deepEqual(save(store, 2, first).approved, []);
+        assert.deepEqual(standing(store), [kept]);
+      } finally {
+        store.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    });
+
+  it('a queue added with the agent the owner chose for it is approved by that Save', () => {
+    const store = open();
+    save(store, 1, [run('codex', { queue: 1 })]);
+    const out = save(store, 2, [run('codex', { queue: 1 }), run('claude', { queue: 2 })]);
+    assert.deepEqual(out.approved, [2]);
+  });
+
+  it('a queue that loses its own agent loses its approval: the default was not chosen for it', () => {
+    const store = open();
+    save(store, 1, [run('claude', { queue: 1, until: { steps: 3 } })]);
+    assert.deepEqual(save(store, 1, []).approved, []);
+    assert.deepEqual(standing(store), []);
+  });
+});
+
 describe('F-268-T03 nothing else can set a queue', () => {
   const args = { queue: 1, runner: 'claude', model: 'default', base: null, jobUsd: 3, dayUsd: 5 };
 
