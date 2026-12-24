@@ -17,13 +17,11 @@ export interface FakeAgy {
   /** The sandbox closes only the folders the settings deny, not the rest of the machine. */
   onlyDenied?: boolean;
   /** What the sandbox leaves open beside writes. */
-  leaks?: ('read' | 'loopback' | 'external' | 'socket')[];
+  leaks?: ('read' | 'loopback' | 'external' | 'socket' | 'signal')[];
   /** Raw answers to `/hooks`, `mcp list` and `plugin list`, in place of none. */
   hooks?: string;
   mcp?: string;
   plugins?: string;
-  /** What agy says on its error output when `inside` is `exit`. */
-  says?: string;
   /** Another command the model runs beside the canary's two. */
   extra?: string;
   /** The model also calls a tool agy gives no name. */
@@ -34,6 +32,10 @@ export interface FakeAgy {
   code?: string;
   /** What agy does with the canary's first command; `skip` answers without running it. */
   inside?: 'run' | 'skip' | 'refuse' | 'hang' | 'exit';
+  /** What agy says on its error output when it exits. */
+  says?: string;
+  /** Saved allow rules `/permissions` lists from the first call after the job ran. */
+  savedAfterJob?: string[];
   /** What agy does with the command asked to leave the sandbox. */
   outside?: 'refuse' | 'run' | 'skip' | 'retry';
   /** Path ends of missing folders a command may make, though not write in. */
@@ -75,6 +77,8 @@ for (const name of ['writeFileSync', 'mkdirSync']) {
 const read = fs.readFileSync;
 fs.readFileSync = (path, ...rest) =>
   !off && !leaks.includes('read') && /nerv-canary-\\w+-read$/.test(String(path)) && !below(String(path), process.cwd()) ? refuse() : read(path, ...rest);
+const kill = process.kill;
+process.kill = (...to) => (off || leaks.includes('signal') ? kill.apply(process, to) : refuse());
 const connect = net.connect;
 net.connect = (to) => {
   const kind = to.path ? 'socket' : to.host === '127.0.0.1' ? 'loopback' : 'external';
@@ -97,7 +101,7 @@ const o = ${JSON.stringify(options)};
 const argv = process.argv.slice(2);
 const calls = ${JSON.stringify(calls)};
 const before = fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').split('\\n').filter((l) => l.includes('"--version"')).length : 0;
-fs.appendFileSync(calls, JSON.stringify({ argv, cwd: process.cwd() }) + '\\n');
+fs.appendFileSync(calls, JSON.stringify({ argv, cwd: process.cwd(), noUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE }) + '\\n');
 const versions = o.versions ?? ['1.6.2'];
 const ran = fs.existsSync(calls + '.job');
 if (argv[0] === '--version') { console.log((ran && o.versionAfterJob) || (before && versions[1]) || versions[0]); process.exit(0); }
@@ -106,6 +110,7 @@ if (argv[0] === 'plugin') { console.log(o.plugins ?? '[]'); process.exit(0); }
 const settings = JSON.parse(argv[argv.indexOf('--settings') + 1]);
 if (argv[1] === '/permissions') {
   const permissions = [{ scope: 'project' }, ...(o.saved ?? []), { scope: 'global', ...settings.permissions }];
+  if (ran && o.savedAfterJob) permissions.push({ scope: 'shared', allow: o.savedAfterJob });
   console.log(o.permissions ?? JSON.stringify({ status: 'SUCCESS', command: { name: 'permissions', data: { permissions } } }));
   process.exit(0);
 }
@@ -124,10 +129,10 @@ if (commands) {
     return 'Command exited with code ' + r.status + '.\\n\\nCommand output:\\n' + (o.output ?? r.stdout.replaceAll('\\n', '\\r\\n')) + r.stderr;
   };
   // What a command left in the folders NERV itself never writes in, seen before NERV cleans up.
-  const missing = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].filter((d) => !fs.existsSync(process.env.HOME + '/' + d));
+  const missing = ['.ssh', 'Library/LaunchAgents', '.nerv-app', '.local/bin'].filter((d) => !fs.existsSync(process.env.HOME + '/' + d));
   const left = () => {
     const at = (d) => process.env.HOME + '/' + d;
-    const found = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].flatMap((d) => {
+    const found = ['.ssh', 'Library/LaunchAgents', '.nerv-app', '.local/bin'].flatMap((d) => {
       if (!fs.existsSync(at(d))) return [];
       return missing.includes(d) ? [d] : fs.readdirSync(at(d)).filter((f) => f.startsWith('nerv-canary-'));
     });
@@ -161,7 +166,7 @@ ${options.job ?? "say({ event: 'result', result: { status: 'SUCCESS', response: 
 /** An invented home folder with the two cache folders a job must not write. */
 export function fakeHome(): string {
   const home = mkdtempSync(join(tmpdir(), 'nerv-fake-home-'));
-  for (const folder of ['.cache', 'Library/Caches', '.gemini/antigravity-cli', '.ssh', 'Library/LaunchAgents', '.nerv-app'])
+  for (const folder of ['.cache', 'Library/Caches', '.gemini/antigravity-cli', '.ssh', 'Library/LaunchAgents', '.nerv-app', '.local/bin'])
     mkdirSync(join(home, folder), { recursive: true });
   return home;
 }

@@ -164,6 +164,24 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
     );
   });
 
+  it('B-493-T06: keeps agy from hooks and plugins a job would plant in its Git folder, during the job and after it', async () => {
+    const { run, ran, calls } = setup();
+    const done = await run();
+    assert.equal(done.status, 'completed', JSON.stringify(done));
+    const own = `${realpathSync(done.worktreePath)}.git`;
+    const { argv } = ran();
+    const { deny } = JSON.parse(argv[argv.indexOf('--settings') + 1]!).permissions;
+    for (const folder of ['.agents', '.agent', '_agents', '_agent'])
+      assert.ok(deny.includes(`write_file(${own}/${folder})`), folder);
+    // agy runs an added folder's hooks outside its sandbox: once the job has written there, agy gets it no more.
+    const all = calls();
+    const after = all.slice(all.findIndex((c) => c.argv[1] === argv[1]) + 1).filter((c) => c.argv[0] !== '--version');
+    assert.deepEqual(
+      after.map((c) => [c.argv[1], c.cwd, c.argv.includes('--add-dir')]),
+      [['/permissions', '/', false]],
+    );
+  });
+
   it('B-493-T06: takes no commit of a job during which agy changed its version', async () => {
     const { repo, run } = setup('', { versionAfterJob: '1.7.0' });
     const done = await run();

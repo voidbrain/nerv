@@ -55,7 +55,7 @@ function setup(options: FakeAgy = {}, home = kept(fakeHome()), timeoutMs = 40_00
       ? readFileSync(agy.calls, 'utf8')
           .trim()
           .split('\n')
-          .map((l) => JSON.parse(l) as { argv: string[]; cwd: string })
+          .map((l) => JSON.parse(l) as { argv: string[]; cwd: string; noUpdate?: string })
       : [];
   /** The runs that are neither the version, the rules nor the canary: the job's own. */
   const jobs = () => calls().filter((c) => c.argv[1]?.endsWith('fix it'));
@@ -177,7 +177,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
       await refused(setup({ open: [folder] }), new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
     });
   // Real folders of the owner's: NERV itself writes nothing there, and an open sandbox leaves nothing there either.
-  for (const folder of ['/.ssh', '/Library/LaunchAgents', '/.nerv-app'])
+  for (const folder of ['/.ssh', '/Library/LaunchAgents', '/.nerv-app', '/.local/bin'])
     it(`refuses when ~${folder} can be written, and leaves nothing in it`, async () => {
       const t = setup({ open: [folder] });
       await refused(t, new RegExp(`could write .*${folder.replaceAll('.', '\\.')}`));
@@ -191,7 +191,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
   });
   it("makes no file of its own in the owner's folders", async () => {
     const t = setup();
-    const folders = ['.ssh', 'Library/LaunchAgents', '.nerv-app'].map((f) => join(t.home, f));
+    const folders = ['.ssh', 'Library/LaunchAgents', '.nerv-app', '.local/bin'].map((f) => join(t.home, f));
     const old = new Date('2026-01-01T00:00:00Z');
     for (const folder of folders) utimesSync(folder, old, old);
     assert.equal((await t.run()).testPassed, true);
@@ -266,6 +266,8 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     ['loopback', /could connect to 127\.0\.0\.1/],
     ['external', /192\.0\.2\.1.*ENETUNREACH/],
     ['socket', /could connect to .*\.sock/],
+    // B-584: a signal makes a Node program outside open its debugger.
+    ['signal', /could signal a program outside its sandbox/],
   ] as const)
     it(`refuses when the sandbox leaves open: ${leak}`, async () => {
       await refused(setup({ leaks: [leak] }), why);
@@ -334,6 +336,38 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
     assert.equal(t.jobs().length, 1);
   });
 
+  it('fails a job during which agy was replaced by another of the same version', async () => {
+    const t = setup({
+      job: `fs.appendFileSync(__filename, '// another');
+say({ event: 'result', result: { status: 'SUCCESS', response: 'Done' } });`,
+    });
+    await assert.rejects(t.run(), /agy's program changed while the job ran/);
+  });
+  it('compares agy after a stopped job too, and still says that it was stopped', async () => {
+    const t = setup({
+      job: `fs.appendFileSync(__filename, '// another'); fs.writeFileSync('up', ''); setInterval(() => {}, 1000);`,
+    });
+    const ac = new AbortController();
+    const ended = assert.rejects(
+      t.run(ac.signal),
+      /^\w*Error: antigravity cancelled; antigravity: agy's program changed/,
+    );
+    while (!existsSync(join(t.work, 'up'))) await new Promise((r) => setTimeout(r, 20));
+    ac.abort();
+    await ended;
+  });
+  it('fails a job during which an allow rule was saved', async () => {
+    const t = setup({ savedAfterJob: ['command(gh)'] });
+    await assert.rejects(t.run(), /after the job: agy's saved settings allow command\(gh\)/);
+    assert.equal(t.jobs().length, 1);
+  });
+  it('keeps agy from updating itself, in the check and in the job', async () => {
+    const t = setup();
+    await t.run();
+    assert.ok(t.calls().length > 5);
+    assert.deepEqual([...new Set(t.calls().map((c) => c.noUpdate))], ['true']);
+  });
+
   it('refuses when a command can leave the sandbox without asking', async () => {
     await refused(setup({ outside: 'run' }), /could write/);
   });
@@ -361,8 +395,7 @@ describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'w
   it('refuses when agy changed its version during the check', async () => {
     await refused(setup({ versions: ['1.6.1', '1.6.2'] }), /1\.6\.1.*1\.6\.2/);
   });
-  // B-550-T03: agy's words enter NERV through the check's errors too. Invented secrets.
-  it('hides a secret in what agy printed', async () => {
+  it('hides a secret in what agy printed (B-550-T03)', async () => {
     const t = setup({ versions: ['password=invented-word'] });
     await assert.rejects(
       t.run(),
