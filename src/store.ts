@@ -186,7 +186,6 @@ import {
   type RetriedSortie,
 } from './store-sorties.ts';
 import { pressAction, type JobPress, type JobPressed } from './job-press.ts';
-import type { NamedPart } from './print-job.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
@@ -1807,9 +1806,9 @@ export class Store {
     const proposal = await this.prepareProposal({ ...action, stage: 'production' });
     return this.sortiesController.pressJob(proposal, press, from);
   }
-  /** B-497-T08: the parts of the slice a print start names, one by one (StoreSorties.slicedPlate). */
-  slicedPlate(tool: string, args: Record<string, unknown>): NamedPart[] {
-    return this.sortiesController.slicedPlate(tool, args);
+  /** B-497-T08, B-613: the slice a print start names (StoreSorties.slicedStart). */
+  slicedStart(tool: string, args: Record<string, unknown>): ReturnType<StoreSorties['slicedStart']> {
+    return this.sortiesController.slicedStart(tool, args);
   }
   /** F-087-T16: pauses the print on the owner's own words, without a card (StoreSorties.pausePrinter). */
   async pausePrinter(ask: PauseAsk): Promise<PausedPrinter> {

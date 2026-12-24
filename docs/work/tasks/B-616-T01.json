@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-616-T01",
+  "parent": "B-616",
+  "title": "The two fake-model Gauntlet tests say which case failed and why; then find the cause",
+  "goal": "A failure of these tests on a loaded machine explains itself, and its cause is fixed",
+  "status": "planned",
+  "acceptance": [
+    "When `passed` is not what the test expects, the message lists each case that failed with its status and error.",
+    "With that in place, repeated runs under load (through the shared queue) show the cause; it is fixed, or the test no longer depends on the machine's state.",
+    "No longer time limit and no retry as the only change."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/gauntlet-planner.test.mjs",
+    "test/gauntlet.test.mjs",
+    "docs/work/records/B-616.md",
+    "docs/work/tasks/B-616-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2637,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

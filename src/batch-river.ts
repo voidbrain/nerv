@@ -14,6 +14,7 @@ import {
 } from './queues.ts';
 import { isoDay } from './forecast.ts';
 import type { QueueControlState } from './queue-runs.ts';
+import type { PrLanding } from './step-landing.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export interface RiverPlanStep {
@@ -207,8 +208,40 @@ export function heldSkipSteps(
   );
 }
 
+/** B-612: how many steps a store batch still holds: open there, and not done in the graph. */
+export function heldSteps(steps: readonly KeptStep[], byId: ReadonlyMap<string, WorkGraphNode>): number {
+  return steps.filter((s) => s.state === 'open' && (byId.get(s.step)?.state ?? 'done') !== 'done').length;
+}
+
 /**
- * B-505-T04: the steps held by a queue the River draws no lane for (above the count, or stopped), by step: its open
+ * B-612: how many PRs of each queue's done steps are neither merged nor closed, for the queues with any. `prs` are the
+ * PRs read from GitHub (null: not read); for one not among them the graph's own open PR counts.
+ */
+export function landingPrs(
+  batches: readonly {
+    queue: number;
+    steps: readonly { step: string; state: string; pr?: number | null }[];
+  }[],
+  prs: readonly PrLanding[] | null,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+): Map<number, number> {
+  const status = new Map((prs ?? []).map((p) => [`${p.repo}#${p.number}`, p.status]));
+  const open = new Map<number, Set<string>>();
+  for (const b of batches)
+    for (const s of b.steps) {
+      if (s.state !== 'done' || typeof s.pr !== 'number') continue;
+      const key = `${s.step.slice(0, s.step.indexOf(':'))}#${s.pr}`;
+      const read = status.get(key);
+      const lands = read
+        ? read !== 'merged' && read !== 'closed'
+        : byId.get(s.step)?.prs?.some((p) => p.number === s.pr && p.state === 'open');
+      if (lands) open.set(b.queue, (open.get(b.queue) ?? new Set()).add(key));
+    }
+  return new Map([...open].map(([queue, keys]) => [queue, keys.size]));
+}
+
+/**
+ * B-505-T04: the steps held by a queue that freezes nothing more (above the count, or stopped), by step: its open
  * batch keeps its open and done steps, and its skipped ones unless it is stopped, as QueueStore's freeze holds them.
  */
 export function heldElsewhere(
@@ -270,9 +303,12 @@ export function riverPlan(
     numbers = new Map(),
     closed = new Map(),
     heldSkips = new Set(),
+    landing = new Set(),
   }: {
     /** B-445-T04: the steps whose latest skip still holds (heldSkipSteps): no batch of any queue carries or freezes them. */
     heldSkips?: ReadonlySet<string>;
+    /** B-612: the queues with a PR still landing (landingPrs): above the number, their finished batch keeps its lane. */
+    landing?: ReadonlySet<number>;
     queues: number;
     /** B-434: the queues' stored controls; a stopped queue draws no batch, by its number (a paused one still does). */
     controls?: readonly QueueControlState[];
@@ -307,6 +343,12 @@ export function riverPlan(
   const ended = new Set<number>();
   const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
   const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+  // B-612: a queue above the number, a stopped one too, keeps its lane while its store batch holds open steps or its PRs
+  // land, with nothing planned after it.
+  const above = [...current]
+    .filter(([q, steps]) => q > queues && (heldSteps(steps, byId) > 0 || landing.has(q)))
+    .map(([q]) => q)
+    .sort((a, b) => a - b);
   const reasons = new Map<string, string>();
   const first = new Map<number, string[]>();
   // Re-review of #1878, as QueueStore.next holds a closed batch's skips (`skips`) and those of its batch before
@@ -350,8 +392,11 @@ export function riverPlan(
         .map((n) => n.id),
     );
   }
-  for (const queue of lanes) {
-    const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
+  for (const queue of [...lanes, ...above]) {
+    // B-435-T01: a stopped queue's skipped steps are free for the others.
+    const own = (current.get(queue) ?? []).filter(
+      (s) => byId.has(s.step) && !(stopped.has(queue) && s.state === 'skipped'),
+    );
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
     own.forEach((s) => s.note && s.state === 'skipped' && reasons.set(s.step, s.note));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
@@ -371,7 +416,8 @@ export function riverPlan(
   held.forEach((id) => taken.add(id));
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
-    const finished = new Set(taken);
+    // Nothing says when a queue above the number ends: what needs its steps waits too.
+    const finished = new Set([...taken].filter((id) => !elsewhere.has(id)));
     const ready = (n: WorkGraphNode) =>
       n.kind === 'step' &&
       n.state !== 'done' &&
@@ -379,7 +425,7 @@ export function riverPlan(
       n.block === null &&
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
-    for (const queue of lanes) {
+    for (const queue of round === 1 ? [...lanes, ...above.filter((q) => kept.has(q))] : lanes) {
       // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
       // verification shows only on the store batch that holds it.
       const batch =
@@ -416,7 +462,10 @@ export function riverPlan(
       const unskipped = new Map(
         [...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s) && !doneInStore.has(s))]),
       );
-      const next = round === 1 ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step : null;
+      const next =
+        round === 1 && queue <= queues
+          ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step
+          : null;
       const own = batch.map((s) => byId.get(s)!);
       const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
       const known = open.map((n) => starts.get(n.id)).filter((t): t is number => t !== undefined);
@@ -625,16 +674,17 @@ export interface RiverPastBatch {
 /**
  * F-181-T31: each past batch of the River's queues under the landed train that carried most of its PRs (a step's PR
  * is its repository's: "alpha:F-001-T01" with PR 12 is alpha#12), the later train on a tie; null when no landed train
- * carried one. A queue the River does not draw is left out.
+ * carried one. A queue the River does not draw is left out: one above `queues` and not in `above` (B-612).
  */
 export function riverPast(
   past: readonly PastBatchInput[],
   trains: readonly PastTrainInput[],
   queues: number,
+  above: readonly number[] = [],
 ): RiverPastBatch[] {
   const landed = trains.filter((t) => t.landed && t.number !== null);
   return past
-    .filter((b) => b.queue <= queues)
+    .filter((b) => b.queue <= queues || above.includes(b.queue))
     .map((b) => {
       const prs = new Set(
         b.steps.flatMap((s) => (s.pr === null ? [] : [`${s.step.slice(0, s.step.indexOf(':'))}#${s.pr}`])),

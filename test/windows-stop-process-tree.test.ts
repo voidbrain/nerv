@@ -21,13 +21,14 @@ const TABLE = [
   '4200|800|node.exe|node C:\\other\\app.js',
 ];
 
-test('Windows stop plans and ends wscript -> cmd -> node serve with its children, and no foreign process', async () => {
+/** What a stop ends of the processes in `table`. */
+async function endedOf(table: readonly string[]): Promise<number[]> {
   const killed: number[] = [];
   const run = async (program: string, args: string[]) => {
     if (program === 'powershell') {
       const script = args.join(' ');
       const names = [...script.matchAll(/\$_\.Name -eq '([^']+)'/g)].map((m) => m[1]!.toLowerCase());
-      const out = TABLE.filter((row) => names.includes(row.split('|')[2]!.toLowerCase())).join('\r\n');
+      const out = table.filter((row) => names.includes(row.split('|')[2]!.toLowerCase())).join('\r\n');
       return { status: 0, out, err: '' };
     }
     if (program === 'taskkill') {
@@ -38,8 +39,18 @@ test('Windows stop plans and ends wscript -> cmd -> node serve with its children
   };
   const host = windowsServiceAdapter(context, run as never, {});
   await host.command('unregister', {} as never);
+  return killed.sort((a, b) => a - b);
+}
+
+test('Windows stop plans and ends wscript -> cmd -> node serve with its children, and no foreign process', async () => {
+  assert.deepEqual(await endedOf(TABLE), [1512, 2776, 11192, 11300]);
+});
+
+// B-488: on 2026-12-24 the starter was gone while cmd and three node processes of the service ran on.
+test('Windows stop ends the rest of the tree when the starter is already gone', async () => {
+  const [, ...rest] = TABLE;
   assert.deepEqual(
-    killed.sort((a, b) => a - b),
-    [1512, 2776, 11192, 11300],
+    await endedOf([...rest, '11400|11192|node.exe|"C:\\Program Files\\nodejs\\node.exe" brain.js']),
+    [2776, 11192, 11300, 11400],
   );
 });
