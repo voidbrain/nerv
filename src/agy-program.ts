@@ -104,6 +104,8 @@ export interface AgyUsageCall extends AgySandbox {
   signal?: AbortSignal;
   /** Where the running agy is noted while it runs. */
   runFile?: string;
+  /** Turns the command into one that notes itself for the job it is asked for. */
+  noted?: (file: string, args: readonly string[]) => [string, string[]];
 }
 
 /**
@@ -128,7 +130,8 @@ export function agyUsageOutput(agy: string, call: AgyUsageCall): Promise<{ text:
       const note = `${JSON.stringify(run).slice(0, -1)},"pid":`;
       command.unshift('/bin/sh', '-c', NOTE_THEN_RUN, 'sh', resolvePath(call.runFile), note);
     }
-    const child = spawn(command[0]!, command.slice(1), {
+    const [file, ...args] = command as [string, ...string[]];
+    const child = spawn(...(call.noted?.(file, args) ?? ([file, args] as const)), {
       cwd: tmpdir(),
       // Its updater would be another program, and one that outlives the asking.
       env: { ...call.env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },

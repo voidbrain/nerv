@@ -327,6 +327,7 @@ async function checkSignedIn(input: AgySelfCheckInput): Promise<void> {
     env,
     signal,
     timeoutMs: Math.max(0, Math.min(left, 20_000)),
+    noted: (file, args) => notedStart(input.note, file, args),
   });
   if (Date.now() >= input.deadline) throw new OutOfTime();
   if (answer === 'signed-out' || (typeof answer === 'object' && SIGN_IN.test(answer.text)))
