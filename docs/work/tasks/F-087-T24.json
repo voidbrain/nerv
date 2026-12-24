@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-087-T24",
+  "parent": "F-087",
+  "title": "Buttons for the printer: Photo, Pause, Resume and Cancel on its card, and Photo and Pause in Telegram",
+  "goal": "The owner sees and pauses a print with one press, with the same safety as by words",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"i think we already planned photos and video stream from printer in nerv. will have buttons? where?\", then \"ok\" to the places proposed. Home card: Show live, Photo, Pause, Open. Its window: Photo, Pause or Resume, Cancel print… once F-087-T18 is built. The approval card for a start: New photo (F-087-T22). Telegram's message about a print: Photo and Pause",
+    "The safety of the words stays (F-087-T16, F-087-T18): Pause acts at once; Resume and Cancel only raise NERV's own approval card, tied to that print. A button is a new way in beside the owner's words, so a security review comes before landing: only the signed-in owner on their base, a press names the print it was shown for and is refused when another one runs, one press acts once, and no model, schedule, forwarded message or other base can press it",
+    "A button that cannot work now is not shown, or says why. After a press the card says sent, then what the printer reports; not confirmed is said as such",
+    "Pictures in Telegram only if the owner allowed them (F-087-T22 asks once); without that the message has no Photo button",
+    "Bricks' parts first (button, window, progress). Failing tests first with the stand-in printer: double press, press on an old page, printer gone. Keyboard, axe in light, dark and Eva, Italian and English, 390 px, targets of 44 px on the phone",
+    "Then the owner tries Photo, Pause and Resume on a real print"
+  ],
+  "dependsOn": [
+    "F-087-T09",
+    "F-087-T15",
+    "F-087-T17"
+  ],
+  "resources": [
+    "src/printer-control.ts",
+    "src/store-sorties.ts",
+    "web/src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}
