@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-272-T05",
+  "parent": "F-272",
+  "title": "At 80% of the weekly window the owner is told once, with the reset day",
+  "goal": "The owner knows days before the week is used up",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: one message per subscription and week, also across a restart, with the share, the reset day and what happens at 90%; English and Italian; at the level of an ordinary notice (F-249), not an alarm",
+    "A week that renews and fills again is told again; an unknown reading tells nothing"
+  ],
+  "dependsOn": [
+    "F-272-T02"
+  ],
+  "resources": [
+    "src/window-hold.ts",
+    "src/watch.ts",
+    "test/window-hold.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

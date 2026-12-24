@@ -38,6 +38,7 @@ import type { UpdateAvailability } from './update-availability.ts';
 import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
+import { handleCompareRoute } from './version-compare-routes.ts';
 import { codingRunsQuery } from './coding-job-history.ts';
 import { readJobPress } from './job-press.ts';
 import { readUpdaterStatus } from './updater-status.ts';
@@ -510,7 +511,10 @@ export function makeServer(
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
         const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
-        const who = root || !admin ? undefined : { bearer, device: device?.name ?? 'dashboard' };
+        const who =
+          root || !admin
+            ? undefined
+            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
         await handleTerminalRoute(options.terminals, req, path, who, body, reply);
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
@@ -1510,6 +1514,7 @@ export function makeServer(
         const revoked = devices.revoke(id);
         // B-170: a revoked device gets no more pushes.
         if (revoked && store.forgetPushDevice) await store.forgetPushDevice(id);
+        if (revoked) await options.terminals?.saveLayout(id, { windows: [] });
         reply(revoked ? 200 : 404, { revoked });
       } else if (!options.native && root && req.method === 'POST' && path === '/api/session/revoke') {
         reply(200, { revoked: sessions.clear() });
@@ -1768,6 +1773,8 @@ export function makeServer(
             reply(200, { ...view, ...(job ? { actions } : {}) });
           } else reply(404, { error: 'No such coding job.' });
         }
+      } else if (await handleCompareRoute(store.compare?.(), req, url, reply)) {
+        // F-174-T32: answered there.
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
       } else if (req.method === 'GET' && path === '/api/host-usage') {

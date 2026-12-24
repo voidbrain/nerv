@@ -54,7 +54,7 @@ test(
         // answers after it: the page stays in the chosen language.
         await page('Page.navigate', { url: 'about:blank' });
         const { identifier } = await page('Page.addScriptToEvaluateOnNewDocument', {
-          source: `{ const send = window.fetch; let first = true; window.fetch = async (...a) => { const r = await send(...a); if (first && String(a[0]).endsWith('/api/doctor')) { first = false; await new Promise((done) => (window.__answer = done)); } return r; }; }`,
+          source: `{ const send = window.fetch; let first = true; window.__statuses = 0; window.fetch = async (...a) => { const r = await send(...a); if (String(a[0]).endsWith('/api/doctor')) { if (first) { first = false; await new Promise((done) => (window.__answer = done)); } window.__statuses++; } return r; }; }`,
         });
         await page('Page.navigate', { url: origin + '/#code=' + (await mintCode()) });
         await until(`!!${SELECT} && !!document.querySelector('nerv-home nerv-home-chat')`, 30000);
@@ -66,9 +66,8 @@ test(
         );
         assert.equal(readConfig(home).language, 'it');
         await evaluate(`window.__answer()`);
-        await until(`document.querySelector('nerv-home .feed')?.textContent.trim() !== ''`, 10000);
-        await new Promise((done) => setTimeout(done, 500));
-        assert.equal(await evaluate(`document.documentElement.lang`), 'it', 'an old answer does not undo the choice');
+        // An old answer does not undo the choice: the status asked after it has the last word.
+        await until(`window.__statuses >= 2 && document.documentElement.lang === 'it'`, 20000);
         await page('Page.removeScriptToEvaluateOnNewDocument', { identifier });
         // B-601: with no language kept on the device, or one the page does not know, the visit reads NERV's.
         for (const kept of [`removeItem('nerv.language')`, `setItem('nerv.language', 'xx')`]) {

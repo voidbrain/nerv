@@ -1397,18 +1397,20 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
 describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
   const implemented = (id: string) => node(id, { status: 'implemented', remainingHours: 0, agentReady: false });
 
-  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief is held', async () => {
+  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief never starts', async () => {
     const h = harness({ nodes: [implemented(A1), implemented(B1)] });
     h.queues.freeze(1, [A1], undefined, { briefs: { [A1]: `${VERIFY_BRIEF} PR #11 merged; confirm it` } });
     h.queues.freeze(2, [B1]);
     await h.supervisor.tick();
     h.approve(0);
-    h.approve(1);
     await h.supervisor.tick();
     assert.deepEqual(
       h.starts.map((s) => s.step),
       [A1],
     );
+    // B-602-T02: with nothing to start, that batch is finished: it asks for no card.
+    assert.equal(h.queues.current(2)!.steps[0]!.state, 'done');
+    assert.equal(h.queues.grants.get(2, 1), null);
   });
 
   it('a B-445-T02 "verify and close:" step of a normal queue that became implemented after its freeze now starts', async () => {

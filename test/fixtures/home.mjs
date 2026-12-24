@@ -16,7 +16,10 @@ export async function homeService(work, language = 'en') {
   const home = mkdtempSync(join(tmpdir(), 'nerv-home-data-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = /** @type {any} */ (new Store(':memory:', undefined, { home }));
-  store.setLanguage = async (/** @type {string} */ l) => ({ language: l });
+  // The saved language is the one the status then says, as in the real service.
+  let saved = { language };
+  store.languageSettings = async () => saved;
+  store.setLanguage = async (/** @type {'en' | 'it'} */ l) => (saved = { language: l });
   const token = 'h'.repeat(32);
   const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -46,6 +49,19 @@ export const press = (/** @type {string} */ selector) =>
   `(() => { const e = document.querySelector('nerv-home ${selector}'); (e.matches('button') ? e : e.querySelector('button')).click(); })()`;
 /** What the chat shows, a line each: "you: …". */
 export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')].map((m) => m.dataset.who + ': ' + m.textContent.replace(/\\s+/g, ' ').trim())`;
+
+/** The cards that cut off what is in them, or scroll inside; asked again with wider letters, as another system has. */
+export const TOO_SMALL = `(() => {
+  const small = (letters) => [...document.querySelectorAll('nerv-home .bx-card, nerv-home .bx-card-body, nerv-home .talk')]
+    .filter((e) => e.scrollHeight > e.clientHeight)
+    .map((e) => e.closest('bx-card').parentElement.tagName + ' ' + e.className + letters + ': ' + e.scrollHeight + ' in ' + e.clientHeight);
+  const wide = document.head.appendChild(document.createElement('style'));
+  const found = small('');
+  wide.textContent = 'nerv-home * { font-family: Verdana, sans-serif !important; letter-spacing: 0.6px !important; }';
+  found.push(...small(' with wide letters'));
+  wide.remove();
+  return found;
+})()`;
 
 const KEYS = {
   Enter: { code: 'Enter', text: '\r', vk: 13 },

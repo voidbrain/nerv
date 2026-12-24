@@ -9,6 +9,7 @@ import {
   type DesktopInputSession,
   type MouseSample,
 } from './desktop-service.ts';
+import { killChild } from './kill-child.ts';
 import { underTestRunner } from './slicer.ts';
 
 /** The JXA helper next to the sources' parent (`native/desktop-ax.js`). */
@@ -168,8 +169,10 @@ export function openMacInputSession(options: MacInputSessionOptions = {}): Deskt
     for (const p of pending.values()) p.reject(stopped);
     pending.clear();
   };
-  child.stdout.setEncoding('utf8');
-  child.stdout.on('data', (chunk: string) => {
+  // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
+  child.on('error', (e) => failAll(new Error(`The desktop input helper stopped: ${e.message}`)));
+  child.stdout?.setEncoding('utf8');
+  child.stdout?.on('data', (chunk: string) => {
     buffer += chunk;
     let newline;
     while ((newline = buffer.indexOf('\n')) >= 0) {
@@ -188,10 +191,9 @@ export function openMacInputSession(options: MacInputSessionOptions = {}): Deskt
       else waiter.resolve(answer);
     }
   });
-  child.stderr.resume();
+  child.stderr?.resume();
   // A helper that closes its input makes the next write fail with EPIPE: that fails the replay, never the service.
-  child.stdin.on('error', (e) => failAll(new Error(`The desktop input helper stopped: ${e.message}`)));
-  child.on('error', (e) => failAll(new Error(`The desktop input helper stopped: ${e.message}`)));
+  child.stdin?.on('error', (e) => failAll(new Error(`The desktop input helper stopped: ${e.message}`)));
   child.on('exit', (code) => failAll(new Error(`The desktop input helper stopped (exit ${code ?? 'signal'}).`)));
 
   const request = (cmd: string, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
@@ -212,7 +214,7 @@ export function openMacInputSession(options: MacInputSessionOptions = {}): Deskt
           reject(e);
         },
       });
-      child.stdin.write(`${JSON.stringify({ id, cmd, ...extra })}\n`);
+      child.stdin?.write(`${JSON.stringify({ id, cmd, ...extra })}\n`);
     });
   };
 
@@ -234,9 +236,9 @@ export function openMacInputSession(options: MacInputSessionOptions = {}): Deskt
     },
     close() {
       failAll(new Error('The desktop input session is closed.'));
-      child.stdin.end();
+      child.stdin?.end();
       setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill();
+        if (child.exitCode === null && child.signalCode === null) killChild(child);
       }, 1000).unref();
     },
   };

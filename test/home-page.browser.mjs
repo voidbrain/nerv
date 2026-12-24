@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { card, hold, homeService, press, SAID } from './fixtures/home.mjs';
+import { card, hold, homeService, press, SAID, TOO_SMALL } from './fixtures/home.mjs';
 
 const NO_FINDINGS = { violations: [], undecided: [] };
 const inDays = (/** @type {number} */ days, hour = 9) => {
@@ -470,6 +470,10 @@ test('F-130-T33: Home fits its screen and passes axe in each theme, mode and lan
       body: JSON.stringify({ title: 'Neutral-reminder-with-one-long-word-'.repeat(4), due: inDays(3) }),
     });
     await browser(async ({ page, evaluate, until, errors }) => {
+      // A browser with no voice of its own, as on Linux: the chat says so in a line of its own.
+      await page('Page.addScriptToEvaluateOnNewDocument', {
+        source: `speechSynthesis.getVoices = () => [{ lang: 'xx', localService: false, name: 'Neutral far voice' }]`,
+      });
       await page('Page.navigate', { url: origin + '/' });
       await until(`!!document.querySelector('nerv-home nerv-sign-in')`, 30000);
       await evaluate(AXE_SOURCE);
@@ -514,6 +518,7 @@ test('F-130-T33: Home fits its screen and passes axe in each theme, mode and lan
               [],
               name + ': no field zooms on focus',
             );
+          assert.deepEqual(await evaluate(TOO_SMALL), [], name + ': each card holds what is in it');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun()), NO_FINDINGS, name + ': axe');
         }
