@@ -56,6 +56,9 @@ It cannot tell a program that runs as the owner, outside the sandbox, from the o
   message and the Run panel show the API credit's limits in force, so a missing setting is seen.
 - Each new or changed permission sends one plain message that names the queue, agent and model, so a change the owner
   did not make is seen.
+- A higher number of queues approves none: the number names no agent. The added queue has NERV's default agent and
+  waits for its Save on the River, whose line names the queue and any paid work (B-604-T03). A queue added with an agent
+  the owner chose for it is approved by that Save.
 - Only the changed queue is approved, not the whole saved page: the page saves every setting at each change, and an
   old page can send old values.
 - A step's own runner, which an agent writes in the task file, does not choose the runner: the queue's does.
