@@ -117,7 +117,7 @@ test('B-308: the nine projects resolve to nine distinct colours in every theme, 
 });
 
 test('F-216-T04: code on a changed line, and on a changed word of it, is readable in every theme, mode and accent', () => {
-  const css = readFileSync('web/src/job-changes.ts', 'utf8');
+  const css = readFileSync('web/src/code-theme.ts', 'utf8');
   const mixes = [...css.matchAll(/--bx-code-(\w+): color-mix\(in srgb, var\((--\w+)\) (\d+)%, (\S+)\);/g)];
   const inks = mixes.filter((m) => m[4] === 'var(--text)').map((m) => [m[2]!, Number(m[3]) / 100] as const);
   const tints = mixes.filter((m) => m[4] === 'transparent').map((m) => [m[2]!, Number(m[3]) / 100] as const);

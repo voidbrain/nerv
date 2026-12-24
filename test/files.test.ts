@@ -1,11 +1,15 @@
 /** F-174-T13: which folders and files the Coding page may show. Every folder and secret here is invented. */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { opendir } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { filePlaces, FilesRefused, listFolder, readShownFile, type FileRoots } from '../src/files.ts';
+import { filePlaces, filesApart, FilesRefused, listFolder, readShownFile, type FileRoots } from '../src/files.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import { Terminals } from '../src/terminals.ts';
 import { MAX_TEXT } from '../src/file-texts.ts';
 
 function mac(t: TestContext) {
@@ -67,7 +71,7 @@ const CLOSED = [
   'nerv-app/config.json',
   'NERV-APP/config.json',
 ];
-test('nothing hidden, no Library and none of NERV\'s own folders shows under home', async (t) => {
+test("nothing hidden, no Library and none of NERV's own folders shows under home", async (t) => {
   const m = mac(t);
   for (const path of CLOSED) m.put(`home/${path}`);
   assert.deepEqual(await m.list('home'), ['code/', 'Desktop/', 'Downloads/', 'library-link']);
@@ -79,9 +83,18 @@ test('nothing hidden, no Library and none of NERV\'s own folders shows under hom
     await assert.rejects(listFolder(m.roots, { place: 'home', path }), refused('not-shown'), path);
 });
 
-test("a project shows its own hidden files, but no .git and no .env file, also when reached through home", async (t) => {
+test('a project shows its own hidden files, but no .git and no .env file, also when reached through home', async (t) => {
   const m = mac(t);
-  for (const name of ['.github/ci.yml', '.gitignore', '.git/config', '.env', '.env.local', '.ENV.prod', 'web/.env', 'web/.git'])
+  for (const name of [
+    '.github/ci.yml',
+    '.gitignore',
+    '.git/config',
+    '.env',
+    '.env.local',
+    '.ENV.prod',
+    'web/.env',
+    'web/.git',
+  ])
     m.put(`home/code/relay/${name}`);
   for (const [place, at] of [
     ['project:relay', ''],
@@ -124,10 +137,20 @@ test('no path leaves its place, and nothing else is a path', async (t) => {
   const m = mac(t);
   m.put('outside/x.txt');
   for (const path of ['../../outside', '/etc', 'a/../../..', '..\\..', 'a\0b', 7, undefined, 'x'.repeat(5000)])
-    await assert.rejects(listFolder(m.roots, { place: 'desktop', path }), refused('not-shown'), String(path).slice(0, 20));
+    await assert.rejects(
+      filesApart('list', m.roots, { place: 'desktop', path }),
+      refused('not-shown'),
+      String(path).slice(0, 20),
+    );
   for (const place of ['etc', '', undefined, '__proto__', 'project:'])
-    await assert.rejects(listFolder(m.roots, { place, path: '' }), refused('gone'), String(place));
-  await assert.rejects(readShownFile(m.roots, { place: 'desktop', path: 'none.txt' }), refused('gone'));
+    await assert.rejects(filesApart('list', m.roots, { place, path: '' }), refused('gone'), String(place));
+  await assert.rejects(filesApart('read', m.roots, { place: 'desktop', path: 'none.txt' }), refused('gone'));
+  await assert.rejects(filesApart('read', m.roots, { place: 'home', path: '.ssh' }), refused('not-shown'));
+  assert.deepEqual(await filesApart('read', m.roots, { place: 'desktop', path: 'a.txt' }), {
+    name: 'a.txt',
+    text: 'invented',
+    hidden: false,
+  });
 });
 
 test('a text comes with its secrets hidden; what is no text or too long says so', async (t) => {
@@ -160,27 +183,97 @@ test(
   async (t) => {
     const m = mac(t);
     chmodSync(join(m.home, 'Desktop'), 0);
-    t.after(() => chmodSync(join(m.home, 'Desktop'), 0o700));
-    await assert.rejects(listFolder(m.roots, { place: 'desktop', path: '' }), refused('unread'));
+    await assert.rejects(filesApart('list', m.roots, { place: 'desktop', path: '' }), refused('unread'));
+    chmodSync(join(m.home, 'Desktop'), 0o700);
+    assert.ok(
+      await filesApart('list', m.roots, { place: 'desktop', path: '' }),
+      'once allowed it is asked again at once',
+    );
   },
 );
 
-test('a folder that never answers is given up, and asked once', async (t) => {
+test(
+  'folders that never answer are given up, asked once, and hold back no other',
+  { skip: process.platform === 'win32' && 'a pipe holds the thread here' },
+  async (t) => {
+    const m = mac(t);
+    const options = {
+      againMs: 1000,
+      execArgv: ['--import', new URL('./fixtures/silent-folders.mjs', import.meta.url).href],
+    };
+    const dead = Array.from({ length: 9 }, (_, i) => `dead${i}`);
+    for (const name of dead) {
+      m.put(`home/Desktop/${name}/x.txt`);
+      execFileSync('mkfifo', [join(m.home, 'Desktop', `${name}.no-list`)]);
+    }
+    const list = (path: string) =>
+      filesApart('list', m.roots, { place: 'desktop', path }, options) as Promise<{ entries: { name: string }[] }>;
+    for (const group of [dead.slice(0, 5), dead.slice(5)])
+      await Promise.all(group.map((name) => assert.rejects(list(name), refused('silent'))));
+    const started = Date.now();
+    await assert.rejects(list('dead8'), refused('silent'));
+    assert.ok(Date.now() - started < 100, 'it is not asked again at once');
+    assert.ok((await list('')).entries.some((e) => e.name === 'a.txt'));
+    for (const name of dead) rmSync(join(m.home, 'Desktop', `${name}.no-list`));
+    await new Promise((done) => setTimeout(done, 1500));
+    assert.deepEqual(
+      (await list('dead8')).entries.map((e) => e.name),
+      ['x.txt'],
+      'it answers again',
+    );
+  },
+);
+
+test('over HTTP: the dashboard always, a phone only while terminals open, the admin token never; no path is written down', async (t) => {
   const m = mac(t);
-  let asked = 0;
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  const slow = async (path: string) => {
-    asked++;
-    await held;
-    return opendir(path);
+  const said: string[] = [];
+  for (const way of ['log', 'error', 'warn', 'info'] as const)
+    t.mock.method(console, way, (...a: unknown[]) => void said.push(a.join(' ')));
+  let installed = true;
+  const terminals = new Terminals({
+    folders: () => [],
+    record: { open: async () => '', close: async () => {} },
+    startHost: () => ({ send: () => {}, stop: async () => {} }),
+    guard: (command) => command,
+    installed: () => installed,
+  });
+  const token = 't'.repeat(32);
+  const store = new Store(':memory:', undefined, { home: m.home });
+  const server = makeServer(store, token, { terminals, files: () => m.roots, onAttack: (d) => void said.push(d) });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  });
+  const call = async (path: string, bearer: string, value?: unknown) => {
+    const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/${path}`, {
+      ...(value !== undefined && { method: 'POST', body: JSON.stringify(value) }),
+      headers: { ...(bearer && { authorization: `Bearer ${bearer}` }), 'content-type': 'application/json' },
+    });
+    return { status: r.status, body: (await r.json()) as Record<string, unknown> };
   };
-  const started = Date.now();
-  for (let i = 0; i < 3; i++)
-    await assert.rejects(listFolder(m.roots, { place: 'desktop', path: '' }, slow), refused('unread'));
-  assert.equal(asked, 1);
-  assert.ok(Date.now() - started < 4000);
-  answer();
-  await new Promise((done) => setTimeout(done, 100));
-  assert.deepEqual(await m.list('desktop'), ['a.txt']);
+  const session = String(
+    (await call('session/exchange', '', { code: (await call('session/codes', token, {})).body.code })).body.token,
+  );
+  const { code } = (await call('device/codes', session, {})).body;
+  const phone = String((await call('device/pair', '', { code, name: 'Phone' })).body.token);
+  const file = { place: 'desktop', path: 'a.txt' };
+  const seen = async (bearer: string) => [
+    (await call('files', bearer)).status,
+    (await call('files/list', bearer, { place: 'desktop', path: '' })).status,
+    (await call('files/read', bearer, file)).status,
+  ];
+  assert.deepEqual(await seen(session), [200, 200, 200]);
+  assert.deepEqual(await seen(phone), [200, 200, 200]);
+  assert.deepEqual(await seen(token), [403, 403, 403]);
+  assert.deepEqual(await seen(''), [401, 401, 401]);
+  installed = false;
+  assert.deepEqual(await seen(phone), [403, 403, 403]);
+  assert.deepEqual(await seen(session), [200, 200, 200]);
+  const refusal = await call('files/read', session, { place: 'home', path: '.ssh/secret-box' });
+  assert.deepEqual(refusal, { status: 403, body: { error: 'NERV does not show this.', code: 'not-shown' } });
+  assert.equal((await call('files/other', session, file)).status, 404);
+  assert.deepEqual((await call('sorties', token)).body, [], 'no ledger entry');
+  assert.doesNotMatch(said.join('\n'), /a\.txt|secret-box|Desktop/);
 });

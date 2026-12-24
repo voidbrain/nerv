@@ -502,6 +502,7 @@
         "test/timeline-calendar-width.browser.mjs",
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
+        "test/files-window.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminal-status.browser.mjs",
         "test/terminals.browser.mjs",

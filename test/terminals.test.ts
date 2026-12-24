@@ -596,6 +596,28 @@ test('F-174-T65: a window that ends outside the area is refused, a rounding erro
   assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [hair]);
 });
 
+test('F-174-T13: the Files window and a file keep their place too, and nothing else passes for one', async (t) => {
+  const b = await base(t);
+  const at = { x: 0, y: 0, width: 0.5, height: 1 };
+  const files = { id: '00000000-0000-4000-8000-000000000001', folder: 'files', show: 'files', ...at };
+  const file = { id: '00000000-0000-4000-8000-000000000002', folder: 'home', show: 'file', path: 'a/b.txt', ...at };
+  const put = async (...windows: unknown[]) => (await b.call('PUT', LAYOUT, b.session, { windows })).status;
+  assert.equal(await put(files, file), 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [files, file]);
+  for (const odd of [
+    { ...files, show: 'all' },
+    { ...files, path: 'a' },
+    { ...files, agent: 'claude' },
+    { ...file, path: '' },
+    { ...file, path: 7 },
+    { ...file, path: 'x'.repeat(4097) },
+    { ...file, show: undefined },
+  ])
+    assert.equal(await put(odd), 400, JSON.stringify(odd).slice(0, 200));
+  const { path: _path, ...none } = file;
+  assert.equal(await put(none), 400);
+});
+
 test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
   const b = await base(t);
   const bad: unknown[] = [
