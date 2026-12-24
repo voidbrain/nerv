@@ -6,11 +6,13 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, it } from 'node:test';
 import { promisify } from 'node:util';
 import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { readScrolls } from '../src/config.ts';
 import { createHeadlessResumeDeps } from '../src/headless-resume.ts';
+import { ProcessClient } from '../src/process-client.ts';
 import { runResumeEngineTick } from '../src/resume-intent.ts';
 import { NEEDS_ATTENTION, runSessionLimitTick, type SessionLimitTickOptions } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
@@ -58,7 +60,7 @@ function setup(script: string | null) {
     if (n && !pids.includes(n)) pids.push(n);
     return n;
   };
-  return { home, repoPath, pid };
+  return { home, bin, repoPath, pid };
 }
 const open = (home: string, file = 'nerv.db') => new Store(join(home, file), readScrolls(home), { home });
 const record = (store: Store, repoPath: string, sessionId = 'sess-0001', resetAt = RESET) =>
@@ -192,6 +194,76 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
       await runtime.close();
     }
     await until('its child ended', () => !alive(pid('child.pid')), 5000);
+  });
+
+  // Review of d8ee7ce1d: on a busy Mac the ending took up to 3.9 s, and NERV's process was killed after 2 s.
+  it(
+    'when NERV stops, a program that ignores the signal and its child in a group of its own end, and it is told',
+    { timeout: 60_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { home, bin, repoPath, pid } = setup(`exec '${process.execPath}' "$(dirname "$0")/agent.mjs"`);
+      writeFileSync(
+        join(bin, 'agent.mjs'),
+        `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+process.on('SIGTERM', () => {});
+const own = spawn('/bin/sh', ['-c', "trap '' TERM; while :; do sleep 0.2; done"], { detached: true, stdio: 'ignore' });
+writeFileSync('child.pid', String(own.pid));
+writeFileSync('main.pid', String(process.pid));
+setInterval(() => {}, 1000);
+`,
+      );
+      const store = open(home, 'nerv.sqlite');
+      const { intent } = record(store, repoPath, 'sess-0008', Date.now() - 2000);
+      record(store, repoPath, 'sess-0009', Date.now() - 1000);
+      store.close();
+      const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      try {
+        await runtime.ready();
+        await until('the stand-in runs', () => pid('main.pid') > 0 && pid('child.pid') > 0);
+      } finally {
+        await runtime.close();
+      }
+      assert.deepEqual([alive(pid('main.pid')), alive(pid('child.pid'))], [false, false]);
+      const after = open(home, 'nerv.sqlite');
+      try {
+        const { status, leaseExpiresAt, lastError } = after.resumeIntents.get(intent.id)!;
+        assert.deepEqual([status, leaseExpiresAt], ['failed', null], lastError ?? '');
+        const messages = (after.inbox() as { message: string }[]).map((m) => m.message);
+        assert.equal(messages.filter((m) => /sess-0008 .* NERV was stopping.*uncommitted/.test(m)).length, 1);
+        assert.equal(
+          after.sessionLimits.list().find((x) => x.target.sessionId === 'sess-0009')!.intent.status,
+          'pending',
+        );
+      } finally {
+        after.close();
+      }
+    },
+  );
+
+  it('NERV waits for its process while that ends a resumed session, and only then', async () => {
+    const dir = tempDir('nerv-b608-slow-');
+    const end = async (resuming: boolean) => {
+      const done = join(dir, `done-${resuming}`);
+      const entry = join(dir, `slow-${resuming}.mjs`);
+      writeFileSync(
+        entry,
+        `import { writeFileSync } from 'node:fs';
+process.on('SIGTERM', () => setTimeout(() => { writeFileSync(${JSON.stringify(done)}, ''); process.exit(); }, 3500));
+${resuming ? "process.send({ nerv: 'resuming', on: true });" : ''}
+process.send({ nerv: 'ready' });
+setInterval(() => {}, 1000);
+`,
+      );
+      const client = new ProcessClient(pathToFileURL(entry), [], 'nervous');
+      await new Promise((ready) =>
+        client.child.on('message', (m) => (m as { nerv: string }).nerv === 'ready' && ready(m)),
+      );
+      await client.close();
+      return existsSync(done);
+    };
+    assert.deepEqual(await Promise.all([end(true), end(false)]), [true, false]);
   });
 
   describe('nerv headless-resume', () => {
