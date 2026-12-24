@@ -4,9 +4,10 @@
   "parent": "F-241",
   "title": "A PR sent back draws its line on the River, with the review's first finding and who fixes it",
   "goal": "A PR sent back draws its line on the River, with the review's first finding and who fixes it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Failing tests first, one across the Landing zone's reader and the River: a PR is sent back when the newest \"Review verdict:\" comment by the repository's own account says CHANGES on its current head, or GitHub's reviewDecision asks for changes; an APPROVE on the head or a newer head ends it. Its reason is the verdict's first finding: one plain sentence, secrets hidden, cut at 200 characters, null when there is none. The red dashed line goes from the PR's lander card to the batch that has the PR's step now (docs/design/river-v2/return-lines-1440.png); \"nobody on it\" only as F-238-T08 says, never for something unread. The comments come with the PR list the Landing zone already reads: no further GitHub call."
+    "Failing tests first, one across the Landing zone's reader and the River: a PR is sent back when the newest \"Review verdict:\" comment by the repository's own account says CHANGES on its current head, or GitHub's reviewDecision asks for changes; an APPROVE on the head or a newer head ends it. Its reason is the verdict's first finding: one plain sentence, secrets hidden, cut at 200 characters, null when there is none. The red dashed line goes from the PR's lander card to the batch that has the PR's step now (docs/design/river-v2/return-lines-1440.png); \"nobody on it\" only as F-238-T08 says, never for something unread. The comments come with the PR list the Landing zone already reads: no further GitHub call.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2462 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-241-T01",
@@ -47,12 +48,16 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2462
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [
