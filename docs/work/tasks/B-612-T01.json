@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-612-T01",
+  "parent": "B-612",
+  "title": "A queue above the number stays visible while it has something",
+  "goal": "The owner sees every queue that still has work or holds steps",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first, committed 2026-12-24 (test/b612-hidden-queue.test.ts): the River shows the queue while its batch has open steps",
+    "The River says why it stays (\"finishes its job\", \"holds 2 steps\") in English and Italian, and the owner can remove what is left, which frees its steps for the other queues",
+    "The running job finishes and hands in its work, as now",
+    "Once a coding job can be resumed after its usage limit again (F-268-T13), one of a queue above the number is not, with a test that sees it resumed while the queue is on",
+    "Browser test in English and Italian, 1440 and 390 px, axe clean"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/batch-river.ts",
+    "web/src/river-view.ts",
+    "test/b612-hidden-queue.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 from the code read. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
