@@ -10,17 +10,30 @@ import { Service } from '@angular/core';
 export class HeldKey {
   private down = false;
   private waiting: (() => void) | null = null;
+  private fresh = false;
 
   constructor() {
     // Before any part of the page hears the key.
     document.addEventListener('keydown', (e) => this.pressed(e), true);
     document.addEventListener('keyup', () => this.up(), true);
     window.addEventListener('blur', () => this.up());
+    for (const type of ['click', 'keydown', 'change', 'submit', 'pointerup', 'drop'])
+      document.addEventListener(type, () => this.press(), true);
+  }
+
+  /** B-607-T02: what runs now comes from a press, not from a timer or an answer. */
+  pressing(): boolean {
+    return this.fresh;
   }
 
   whenUp(then: () => void): void {
     if (this.down) this.waiting = then;
     else then();
+  }
+
+  private press(): void {
+    this.fresh = true;
+    setTimeout(() => (this.fresh = false));
   }
 
   private pressed(e: KeyboardEvent): void {

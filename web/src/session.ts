@@ -33,6 +33,8 @@ export interface SessionDeps {
   pause?(ms: number): Promise<void>;
   /** B-436-T06: resolves once the page is shown; without it the page counts as shown. */
   shown?(): Promise<void>;
+  /** B-607-T02: the owner pressed something just now; without it every change counts as pressed. */
+  pressed?(): boolean;
 }
 
 /** Why a sign-in failed; the page turns it into its own words. */
@@ -65,6 +67,8 @@ const MAX_LATE_READS = 5;
 
 /** B-607-T02: how long a change without an answer holds back the same press. */
 const HOLD_MS = 30_000;
+/** B-607-T02: how long the page still says that a change was sent again, once that one is answered. */
+const READ_MS = 10_000;
 
 export class Session {
   readonly token = signal('');
@@ -85,6 +89,7 @@ export class Session {
   private last: { key: string; answer: Promise<unknown>; until: number } | null = null;
   /** B-607-T02: the last change was sent again, as the first got no answer in time. */
   readonly resent = signal(false);
+  private again: Promise<unknown> | null = null;
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -181,13 +186,18 @@ export class Session {
       const key = JSON.stringify([init.method, path, init.body]);
       const first = !oneUse && this.last?.key === key ? this.last : null;
       if (first && Date.now() < first.until) return first.answer;
-      this.resent.set(!!first);
+      if (first || (this.deps.pressed?.() ?? true)) this.resent.set(!!first);
       this.writes++;
       const answer = this.send(path, init).finally(() => {
         this.writes--;
         if (this.last?.answer === answer) this.last = null;
       });
       this.last = { key, answer, until: Date.now() + HOLD_MS };
+      if (first) {
+        this.again = answer;
+        const read = () => setTimeout(() => this.again === answer && this.resent.set(false), READ_MS);
+        answer.then(read, read);
+      }
       return answer;
     }
     if (this.waitingReads.has(path)) return this.join(path);
