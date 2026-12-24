@@ -64,7 +64,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Its raw diagnostics: the last Instrumentality run, prompt sizes, silent usage sources, desktop control, the MCP servers, the coordinator’s epoch and fence; the hint under Degraded | Step: F-130-T47 |
 | Update schedule, quiet hours, daily brief, Apply, Reload models, paired devices, Pair a device, Revoke | There |
 | Quiet hours on one row | There, under Eva |
-| Telegram fresh for, change the time zone, Sync Ratio 80% | Step: F-130-T38 |
+| Telegram fresh for, change the time zone, Sync Ratio 80% | There |
 | Notifications on and off | There |
 | Why they cannot be turned on: blocked, not allowed, not set up | Step: F-130-T43 |
 

@@ -62,14 +62,37 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/full#code=' + login.code });
           await until(`${field('briefAt')}?.value === '07:30'`, 30000);
           assert.deepEqual(await evaluate(`[${field('mode')}.value, ${field('checkHour')}.value]`), ['notify', '6']);
+          // F-130-T38: the zone and the Telegram freshness can be changed; a wrong zone is said and saves nothing.
+          assert.deepEqual(await evaluate(`[${field('timeZone')}.value, ${field('channelFreshSeconds')}.value]`), [
+            'Europe/Rome',
+            '90',
+          ]);
+          assert.match(
+            await evaluate(`${panel}.querySelector('[data-testid="st-sync"]').textContent`),
+            /Sync Ratio.*80%/,
+          );
+          const type = (/** @type {string} */ name, /** @type {string} */ value) =>
+            evaluate(
+              `(() => { const f = ${field(name)}; f.value = '${value}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+            );
+          const apply = () => evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await type('timeZone', 'Europe/Nowhere');
+          await type('channelFreshSeconds', '120');
+          await apply();
+          await until(
+            `${panel}.querySelector('[data-testid="st-status"]').textContent.includes('Europe/Nowhere')`,
+            5000,
+          );
+          assert.deepEqual([saved, schedule.channelFreshSeconds], [null, 90], 'nothing is saved');
+          await type('timeZone', 'Europe/Lisbon');
           // Turn the brief off and Apply: the policy keeps its schedule and the brief is saved as "off".
           await evaluate(`(() => { const c = ${field('briefEnabled')}; c.click(); })()`);
-          await evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await apply();
           await until(
             `${panel}.querySelector('[data-testid="st-status"]').textContent.trim() === ${JSON.stringify(SAVED[language])}`,
             10000,
           );
-          assert.equal(schedule.brief, 'off');
+          assert.deepEqual(schedule, { brief: 'off', timeZone: 'Europe/Lisbon', channelFreshSeconds: 120 });
           assert.deepEqual(/** @type {{ schedule: unknown }} */ (saved).schedule, {
             mode: 'notify',
             checkHour: 6,

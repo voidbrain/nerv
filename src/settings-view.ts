@@ -18,6 +18,8 @@ export interface SettingsDraft {
   briefEnabled: boolean;
   briefAt: string;
   timeZone: string;
+  /** How long a Telegram route check counts as fresh, in seconds. */
+  channelFreshSeconds: number;
 }
 
 type Obj = Record<string, unknown>;
@@ -39,6 +41,7 @@ export function settingsModel(policyAnswer: unknown, schedule: unknown): Setting
     briefEnabled,
     briefAt: briefEnabled && typeof ss['brief'] === 'string' ? ss['brief'] : '08:00',
     timeZone: typeof ss['timeZone'] === 'string' ? ss['timeZone'] : 'Europe/Rome',
+    channelFreshSeconds: Number(ss['channelFreshSeconds'] ?? 90),
   };
 }
 
@@ -58,8 +61,44 @@ export function settingsWrites(draft: SettingsDraft, policyAnswer: unknown): { p
         quietUntil: draft.quietUntil,
       },
     },
-    schedule: { brief: draft.briefEnabled ? draft.briefAt : 'off' },
+    schedule: {
+      brief: draft.briefEnabled ? draft.briefAt : 'off',
+      timeZone: draft.timeZone,
+      channelFreshSeconds: draft.channelFreshSeconds,
+    },
   };
+}
+
+/** F-130-T38: the words of the two settings and the threshold a card must reach. */
+export const SETTINGS_WORDS = {
+  en: {
+    zone: 'Time zone name, such as Europe/Rome',
+    fresh: 'Telegram fresh for',
+    freshWhat: 'Telegram fresh for, 30 to 3600 seconds',
+    sync: (percent: number) => `Sync Ratio ${percent}%: below it an action waits for your yes`,
+    badZone: (zone: string) => `Not saved: ${zone} is not a time zone name, such as Europe/Rome.`,
+    badFresh: 'Not saved: Telegram freshness goes from 30 to 3600 seconds.',
+  },
+  it: {
+    zone: 'Nome del fuso orario, come Europe/Rome',
+    fresh: 'Telegram valido per',
+    freshWhat: 'Telegram valido per, da 30 a 3600 secondi',
+    sync: (percent: number) => `Sync Ratio ${percent}%: sotto, un’azione aspetta il tuo sì`,
+    badZone: (zone: string) => `Non salvato: ${zone} non è il nome di un fuso orario, come Europe/Rome.`,
+    badFresh: 'Non salvato: la freschezza di Telegram va da 30 a 3600 secondi.',
+  },
+} satisfies Record<DateLanguage, unknown>;
+
+/** Why the service would refuse the draft, said before anything is saved; empty when it would not. */
+export function settingsProblem(draft: SettingsDraft, language: DateLanguage): string {
+  const w = SETTINGS_WORDS[language];
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: draft.timeZone });
+  } catch {
+    return w.badZone(draft.timeZone);
+  }
+  const s = draft.channelFreshSeconds;
+  return Number.isInteger(s) && s >= 30 && s <= 3600 ? '' : w.badFresh;
 }
 
 const WORDS = {

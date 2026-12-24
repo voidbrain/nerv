@@ -7,9 +7,12 @@ import {
   commonWrite,
   settingSources,
   settingsModel,
+  settingsProblem,
   settingsWrites,
+  SETTINGS_WORDS,
   type SettingsDraft,
 } from '../../src/settings-view.ts';
+import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -87,8 +90,14 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
                 [disabled]="busy() || !draft().briefEnabled"
               />
             </span>
+            <span>{{ t().stTimeZone }}</span>
+            <input type="text" spellcheck="false" autocomplete="off" data-field="timeZone" [attr.aria-label]="w().zone" [value]="draft().timeZone" [disabled]="busy()" />
+            <span>{{ w().fresh }}</span>
+            <span class="hour">
+              <input type="number" min="30" max="3600" step="1" data-field="channelFreshSeconds" [attr.aria-label]="w().freshWhat" [value]="draft().channelFreshSeconds" [disabled]="busy()" />s
+            </span>
           </div>
-          <p class="meta">{{ t().stTimeZone }} {{ draft().timeZone }}</p>
+          <p class="meta" data-testid="st-sync">{{ w().sync(SYNC_THRESHOLD) }}</p>
           @if (sources()) {
             <p class="meta" data-testid="st-sources">{{ sources() }}</p>
           }
@@ -335,6 +344,8 @@ export class SettingsPanel {
   protected readonly hours = computed(() =>
     this.theme.choice().theme === 'eva' ? [[CHECK], [APPLY], [QUIET_FROM, QUIET_UNTIL]] : HOURS.map((h) => [h]),
   );
+  protected readonly w = computed(() => SETTINGS_WORDS[this.language.lang()]);
+  protected readonly SYNC_THRESHOLD = SYNC_THRESHOLD;
 
   private readonly policy = signal<unknown>(null);
   private readonly schedule = signal<unknown>(null);
@@ -402,7 +413,8 @@ export class SettingsPanel {
       quietUntil: num('quietUntil'),
       briefEnabled: field('briefEnabled').checked,
       briefAt: field('briefAt').value || '08:00',
-      timeZone: this.draft().timeZone,
+      timeZone: field('timeZone').value.trim(),
+      channelFreshSeconds: num('channelFreshSeconds'),
     });
     this.saveNote.set(null);
   }
@@ -410,6 +422,11 @@ export class SettingsPanel {
   protected async save(form: HTMLFormElement): Promise<void> {
     if (this.busy()) return;
     this.edit(form);
+    const problem = settingsProblem(this.draft(), this.language.lang());
+    if (problem) {
+      this.saveNote.set({ tone: 'danger', text: problem });
+      return;
+    }
     const writes = settingsWrites(this.draft(), this.policy());
     this.busy.set(true);
     this.saveNote.set(null);
@@ -428,9 +445,10 @@ export class SettingsPanel {
       })) as {
         brief?: string;
         timeZone?: string;
+        channelFreshSeconds?: number;
       };
       this.policy.set({ ...(this.policy() as object), policy: r.policy });
-      this.schedule.set({ brief: ss.brief, timeZone: ss.timeZone });
+      this.schedule.set({ brief: ss.brief, timeZone: ss.timeZone, channelFreshSeconds: ss.channelFreshSeconds });
       this.common.set(await this.session.request('settings/common').catch(() => null));
       this.edited.set(null);
       this.saveNote.set({ tone: 'ok', key: 'stSaved' });

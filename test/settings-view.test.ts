@@ -16,6 +16,7 @@ import {
   pairingView,
   qrPath,
   settingsModel,
+  settingsProblem,
   settingsWrites,
 } from '../src/settings-view.ts';
 
@@ -33,10 +34,11 @@ test('F-130-T03: the default schedule and the form model match live.js', () => {
     briefEnabled: true,
     briefAt: '08:00',
     timeZone: 'Europe/Rome',
+    channelFreshSeconds: 90, // F-130-T38: editable again
   });
   const model = settingsModel(
     { policy: { enabled: true, schedule: { mode: 'notify', checkHour: 6 }, channels: ['main'], targets: ['nerv'] } },
-    { brief: 'off', timeZone: 'Europe/London' },
+    { brief: 'off', timeZone: 'Europe/London', channelFreshSeconds: 120 },
   );
   assert.deepEqual(
     [model.enabled, model.mode, model.checkHour, model.applyHour, model.briefEnabled, model.briefAt, model.timeZone],
@@ -50,8 +52,19 @@ test('F-130-T03: the default schedule and the form model match live.js', () => {
       targets: ['nerv'],
       schedule: { mode: 'notify', checkHour: 6, applyHour: 3, quietFrom: 8, quietUntil: 23 },
     },
-    schedule: { brief: 'off' },
+    // F-130-T38: the zone and the freshness go with it, as live.js sends them.
+    schedule: { brief: 'off', timeZone: 'Europe/London', channelFreshSeconds: 120 },
   });
+  assert.equal(settingsProblem(model, 'en'), '');
+  assert.equal(
+    settingsProblem({ ...model, timeZone: 'Europe/Nowhere' }, 'en'),
+    'Not saved: Europe/Nowhere is not a time zone name, such as Europe/Rome.',
+  );
+  for (const seconds of [29, 3601, 90.5, Number.NaN])
+    assert.equal(
+      settingsProblem({ ...model, channelFreshSeconds: seconds }, 'it'),
+      'Non salvato: la freschezza di Telegram va da 30 a 3600 secondi.',
+    );
 });
 
 test('F-130-T03: device lines, the QR path and the pairing block read as live.js shows them, in English and Italian', () => {
