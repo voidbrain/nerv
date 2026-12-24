@@ -292,7 +292,7 @@ export class CodingJobs {
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
-  /** B-614: `JobLaunch.goesOnFrom` of the newest runs, also ended: one may wait for its usage limit. */
+  /** B-614: `JobLaunch.goesOnFrom` of the runs that have not ended; of one that waits, the database has it. */
   private readonly goesOnFrom = new Map<string, readonly string[]>();
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
   private readonly deps: CodingJobDeps;
@@ -377,6 +377,7 @@ export class CodingJobs {
           ...work,
           jobId: input.jobId,
           runId: input.runId,
+          ...(input.goesOnFrom ? { goesOnFrom: input.goesOnFrom } : {}),
           told: promptHash(input.prompt),
           sortieId,
           byQueue: queued,
@@ -428,7 +429,7 @@ export class CodingJobs {
             runId,
             resumes: { sessionId: target.sessionId, head: job.head, files: job.files },
             spentUsd: job.spentUsd,
-            goesOnFrom: [...(this.goesOnFrom.get(job.runId) ?? []), job.runId],
+            goesOnFrom: [...(job.goesOnFrom ?? []), job.runId],
           },
           job.sortieId,
         );
@@ -598,7 +599,7 @@ export class CodingJobs {
       const waiting = this.deps.sessionLimits?.waiting(jobId);
       if (
         waiting &&
-        (!runId || runId === waiting.runId || !!this.goesOnFrom.get(waiting.runId)?.includes(runId)) &&
+        (!runId || runId === waiting.runId || waiting.goesOnFrom.includes(runId)) &&
         this.takeOver(waiting.jobId, 'the owner stopped it')
       ) {
         this.tellStopped(waiting);
@@ -707,10 +708,8 @@ export class CodingJobs {
       actor,
     };
     this.recent.set(runId, { summary, output, events });
-    for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT))) {
+    for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
       this.recent.delete(old);
-      this.goesOnFrom.delete(old);
-    }
     const controller = new AbortController();
     this.controllers.set(runId, controller);
     if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
@@ -722,6 +721,7 @@ export class CodingJobs {
       output.end();
       parser.finish();
       this.controllers.delete(runId);
+      this.goesOnFrom.delete(runId);
     };
     let reported = false;
     const end = (outcome: { result?: CodingJobResult; error?: string }) => {
