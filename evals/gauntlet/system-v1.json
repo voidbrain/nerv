@@ -972,6 +972,8 @@
         "src/",
         "shared/",
         "web/",
+        "test/home-voice.browser.mjs",
+        "test/fixtures/home.mjs",
         "test/jobs-list.browser.mjs",
         "test/fixtures/browser.mjs"
       ]

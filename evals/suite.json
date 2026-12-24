@@ -356,7 +356,6 @@
         "test/combobox-popover.browser.mjs",
         "test/home-language.browser.mjs",
         "test/home-page.browser.mjs",
-        "test/home-voice.browser.mjs",
         "test/base-offer.browser.mjs",
         "test/base-switcher.browser.mjs",
         "test/health-diagnostics.browser.mjs",
@@ -370,7 +369,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 24
+      "minimumTests": 18
     },
     {
       "id": "browser-workshop-h",
@@ -682,13 +681,15 @@
     {
       "id": "browser-workshop-u",
       "files": [
+        "test/home-voice.browser.mjs",
         "test/jobs-list.browser.mjs"
       ],
       "families": [
         "coding-jobs",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 2
+      "minimumTests": 8
     },
     {
       "id": "script-plans",
