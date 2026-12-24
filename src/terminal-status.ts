@@ -24,7 +24,8 @@ const COMMAND = new RegExp(`${ESC}\\](\\d*);?([^${ESC}${BEL}]*)(?:${BEL}|${ESC}\
 /** One that has not ended yet, or the first half of one. */
 const OPEN = new RegExp(`${ESC}(?:\\][^${ESC}${BEL}]*${ESC}?)?$`);
 /** Only at the start, after the title's own symbol: a task may be about these words. */
-const SAYS_SO = /^[\p{S}\p{M}\s]*(?:waiting for (?:you|your|input|approval|permission)|action required|needs? your)\b/iu;
+const SAYS_SO =
+  /^[\p{S}\p{M}\s]*(?:waiting for (?:you|your|input|approval|permission)|action required|needs? your)\b/iu;
 /** Arrows, and what the emulator reports by itself: the owner has not answered yet. */
 const NO_ANSWER = new RegExp(`^${ESC}[\\[\\]OP]`);
 
