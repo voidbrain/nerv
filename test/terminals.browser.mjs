@@ -219,7 +219,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           say({ type: 'data', id, data: Buffer.from('\r\nback once\r\n') });
         await until(`${screen}.includes('back once')`, 10000);
         assert.deepEqual(
-          await evaluate(`[${screen}.split('back once').length - 1, !!document.querySelector('[data-testid="tm-again"]')]`),
+          await evaluate(
+            `[${screen}.split('back once').length - 1, !!document.querySelector('[data-testid="tm-again"]')]`,
+          ),
           [1, false],
         );
         await until(`!!document.activeElement?.closest('[data-testid="tm-screen"]')`, 10000);
