@@ -420,7 +420,6 @@
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
-        "test/terminal-status.browser.mjs",
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
@@ -439,7 +438,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 27
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-k",
@@ -684,14 +683,15 @@
       "id": "browser-workshop-u",
       "files": [
         "test/home-voice.browser.mjs",
-        "test/jobs-list.browser.mjs"
+        "test/jobs-list.browser.mjs",
+        "test/terminal-status.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "script-plans",
