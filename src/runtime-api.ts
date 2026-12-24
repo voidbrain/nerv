@@ -224,6 +224,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** B-497-T08: what the owner himself wrote about this action, the newest first; set only by the chat loop. */
+  ownWords?: string[];
   /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
   lane?: string;
   /** F-121-T09: set only by runFromPeer, from the worker item: the gate uses it only with that worker lease. */
