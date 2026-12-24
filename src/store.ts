@@ -13,6 +13,7 @@ import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -2096,6 +2097,12 @@ export class Store {
   workshopViews(): WorkshopViewStore {
     this.workshopViewStore ??= new WorkshopViewStore(this.db);
     return this.workshopViewStore;
+  }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, in this database. */
+  sshHosts(): SshHostStore {
+    this.sshHostStore ??= new SshHostStore(this.db);
+    return this.sshHostStore;
   }
   private outsideAgentStore?: OutsideAgents;
   /** B-368-T04: the agents outside NERV that registered themselves, in this database. */
