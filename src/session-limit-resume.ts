@@ -6,6 +6,8 @@ import {
   createHeadlessResumeDeps,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
+  inJobWorktree,
+  JOB_WORKTREE_REFUSED,
   saysOnlyLimit,
 } from './headless-resume.ts';
 import {
@@ -23,7 +25,7 @@ import { transaction } from './sqlite-transaction.ts';
  * so a restart between recording and the reset loses nothing; the intent allows one attempt, so nothing runs twice.
  * Base-local: the repository path belongs to this host, so the table is not replicated.
  */
-export const SESSION_LIMIT_SCHEMA = `
+const SESSION_LIMIT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS session_limit_targets (
   intent_id TEXT PRIMARY KEY REFERENCES resume_intents(id),
   agent TEXT NOT NULL,
@@ -31,9 +33,47 @@ CREATE TABLE IF NOT EXISTS session_limit_targets (
   repo_path TEXT NOT NULL,
   branch TEXT NOT NULL,
   prompt TEXT,
-  notice_id TEXT
+  notice_id TEXT,
+  job_id TEXT,
+  sortie_id TEXT,
+  by_queue INTEGER NOT NULL DEFAULT 0,
+  head TEXT,
+  files TEXT,
+  spent_usd REAL
 );
 `;
+
+/** B-614, additive: what a coding job needs to go on; a row without a job is a session the owner recorded. */
+const JOB_COLUMNS = {
+  job_id: 'TEXT',
+  sortie_id: 'TEXT',
+  by_queue: 'INTEGER NOT NULL DEFAULT 0',
+  head: 'TEXT',
+  files: 'TEXT',
+  spent_usd: 'REAL',
+};
+export function openSessionLimits(db: DatabaseSync): void {
+  db.exec(SESSION_LIMIT_SCHEMA);
+  const have = new Set(
+    (db.prepare('PRAGMA table_info(session_limit_targets)').all() as { name: string }[]).map((c) => c.name),
+  );
+  for (const [name, type] of Object.entries(JOB_COLUMNS))
+    if (!have.has(name)) db.exec(`ALTER TABLE session_limit_targets ADD COLUMN ${name} ${type}`);
+}
+
+/** B-614: a coding job stopped at its usage limit, as NERV itself read it when the run ended. */
+export interface LimitedJob {
+  jobId: string;
+  /** The sortie of the approval it was started on. */
+  sortieId: string;
+  /** A queue's job goes on only when its queue starts the step again (`startQueueStep`), under all that holds a queue. */
+  byQueue: boolean;
+  /** The commit and files it left (`jobWorkState`): it goes on only from there. */
+  head: string;
+  files: string;
+  /** What it has used of its spending limit. */
+  spentUsd: number;
+}
 
 export interface SessionLimitInput {
   agent?: string;
@@ -43,6 +83,7 @@ export interface SessionLimitInput {
   /** Epoch milliseconds when the agent's usage limit resets. */
   resetAt: number;
   prompt?: string;
+  job?: LimitedJob;
   /** How long after the reset the resume may still start; default one day. */
   windowMs?: number;
 }
@@ -50,6 +91,7 @@ export interface SessionLimitInput {
 export interface SessionLimitRecord {
   intent: ResumeIntent;
   target: HeadlessResumeTarget;
+  job?: LimitedJob;
   existing?: true;
 }
 
@@ -60,6 +102,12 @@ interface TargetRow {
   repo_path: string;
   branch: string;
   prompt: string | null;
+  job_id: string | null;
+  sortie_id: string | null;
+  by_queue: number;
+  head: string | null;
+  files: string | null;
+  spent_usd: number | null;
 }
 
 const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
@@ -67,6 +115,8 @@ const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_WINDOW_MS = 7 * DEFAULT_WINDOW_MS;
 /** How long what a killed NERV left running has to end by itself. */
 const LEFT_GRACE_MS = 1000;
+/** Longer than a start takes: a claim this old is of a NERV that is gone. */
+const JOB_LEASE_MS = 60_000;
 /** Inbox notices say this when the owner has to look: the run did not happen or did not finish. */
 export const NEEDS_ATTENTION = 'Needs attention';
 
@@ -88,6 +138,7 @@ export class SessionLimitResumes {
       throw new Error('The repository path must be absolute.');
     if (typeof input.branch !== 'string' || !input.branch.trim() || input.branch.length > 255)
       throw new Error('A branch name is required.');
+    if (!input.job && inJobWorktree(input.repoPath)) throw new Error(`Not recorded: ${JOB_WORKTREE_REFUSED}.`);
     if (!Number.isFinite(input.resetAt)) throw new Error('The reset time must be a valid time.');
     const windowMs = input.windowMs ?? DEFAULT_WINDOW_MS;
     if (!Number.isInteger(windowMs) || windowMs <= 0 || windowMs > MAX_WINDOW_MS)
@@ -101,14 +152,15 @@ export class SessionLimitResumes {
       branch: input.branch.trim(),
       ...(prompt ? { prompt } : {}),
     };
-    const fingerprint = computeHeadlessResumeFingerprint(target);
+    const { job } = input;
+    const fingerprint = `${computeHeadlessResumeFingerprint(target)}${job ? `:${job.head}:${job.files}` : ''}`;
     const waiting = this.list().find(
       (r) =>
         (r.intent.status === 'pending' || r.intent.status === 'leased') && r.intent.targetFingerprint === fingerprint,
     );
     if (waiting) return { ...waiting, existing: true };
     const intent = this.intents.create({
-      targetKind: 'cli-job',
+      targetKind: job ? 'coding-job' : 'cli-job',
       targetId: target.sessionId,
       targetFingerprint: fingerprint,
       permissionScope: {
@@ -126,14 +178,68 @@ export class SessionLimitResumes {
     });
     this.db
       .prepare(
-        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt) VALUES(?,?,?,?,?,?)',
+        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt,job_id,sortie_id,by_queue,head,files,spent_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
       )
-      .run(intent.id, agent, target.sessionId, target.repoPath, target.branch, prompt ?? null);
-    return { intent, target };
+      .run(
+        intent.id,
+        agent,
+        target.sessionId,
+        target.repoPath,
+        target.branch,
+        prompt ?? null,
+        job?.jobId ?? null,
+        job?.sortieId ?? null,
+        job?.byQueue ? 1 : 0,
+        job?.head ?? null,
+        job?.files ?? null,
+        job?.spentUsd ?? null,
+      );
+    return { intent, target, ...(job ? { job } : {}) };
+  }
+
+  private rows(): TargetRow[] {
+    return this.db.prepare('SELECT * FROM session_limit_targets').all() as unknown as TargetRow[];
+  }
+
+  /**
+   * B-614: starts a limited job's next run through `launch`, once: its one attempt is claimed first, so of two that ask
+   * at the same time, or a NERV started again, one gets it. A `launch` that throws `isWait` (the repository is held, NERV
+   * is about to update) gives the attempt back. Null when no job of this ID waits, or not yet.
+   */
+  startJob<T>(
+    jobId: string,
+    launch: (job: LimitedJob, target: HeadlessResumeTarget) => T,
+    isWait: (e: unknown) => boolean,
+    now = Date.now(),
+  ): T | null {
+    const waiting = this.list().find((r) => r.job?.jobId === jobId && r.intent.status === 'pending');
+    if (!waiting?.job) return null;
+    const { id } = waiting.intent;
+    if (!this.intents.claimLease(id, `job:${process.pid}`, JOB_LEASE_MS, now)) return null;
+    let run: T;
+    try {
+      run = launch(waiting.job, waiting.target);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      this.intents.recordAttemptOutcome(
+        id,
+        isWait(e) ? { kind: 'not-started' } : { kind: 'failed', reason, retryable: false },
+        now,
+      );
+      throw e;
+    }
+    this.intents.recordAttemptOutcome(id, { kind: 'resumed', detail: { jobId } }, now);
+    return run;
+  }
+
+  /** B-614: a job that has been run again by other means does not also go on by itself. */
+  dropJob(jobId: string, why: string): void {
+    for (const { intent, job } of this.list())
+      if (job?.jobId === jobId && intent.status === 'pending') this.intents.cancel(intent.id, why);
   }
 
   targets(): Map<string, HeadlessResumeTarget> {
-    const rows = this.db.prepare('SELECT * FROM session_limit_targets').all() as unknown as TargetRow[];
+    const rows = this.rows();
     return new Map(
       rows.map((r) => [
         r.intent_id,
@@ -150,9 +256,27 @@ export class SessionLimitResumes {
 
   list(): SessionLimitRecord[] {
     const out: SessionLimitRecord[] = [];
-    for (const [id, target] of this.targets()) {
-      const intent = this.intents.get(id);
-      if (intent) out.push({ intent, target });
+    const targets = this.targets();
+    for (const r of this.rows()) {
+      const intent = this.intents.get(r.intent_id);
+      const target = targets.get(r.intent_id)!;
+      if (intent)
+        out.push({
+          intent,
+          target,
+          ...(r.job_id === null
+            ? {}
+            : {
+                job: {
+                  jobId: r.job_id,
+                  sortieId: r.sortie_id!,
+                  byQueue: r.by_queue === 1,
+                  head: r.head!,
+                  files: r.files!,
+                  spentUsd: r.spent_usd ?? 0,
+                },
+              }),
+        });
     }
     return out;
   }
@@ -188,12 +312,21 @@ export interface SessionLimitTickOptions extends Pick<
 > {
   owner: string;
   now?: number;
+  /** B-614: the coding jobs of this NERV; without them a limited job waits. */
+  jobs?: { resumeDue(jobId: string, now: number): void };
   /** Writes one owner-facing notice (the inbox during `serve`) and returns its ID. */
   notify: (message: string, level: NoticeLevel) => string;
 }
 
 const describe = (intent: ResumeIntent, target: HeadlessResumeTarget | undefined): string =>
   target ? `${target.sessionId} on ${target.branch} in ${target.repoPath}` : intent.targetId;
+
+/** B-614: the notice for a job that did not go on; null when its own run, or its queue, tells how it went. */
+function jobNotice(intent: ResumeIntent, job: LimitedJob): string | null {
+  if (intent.status === 'resumed' || (job.byQueue && intent.status !== 'expired')) return null;
+  const why = intent.status === 'expired' ? 'it could not start within a day of the reset' : intent.lastError;
+  return `${NEEDS_ATTENTION}: coding job ${job.jobId} did not go on after its usage limit: ${why ?? 'unknown failure'}. Its work is on its branch and in its folder; ask for changes on its page to go on.`;
+}
 
 /** The owner-facing notice for a finished resume intent. */
 export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeTarget | undefined): string {
@@ -288,6 +421,10 @@ export async function runSessionLimitTick(
         },
         now,
       );
+  // B-614: a coding job goes on as a run of its own; one of a queue when its queue starts the step again.
+  for (const { intent, job } of resumes.list())
+    if (job && !job.byQueue && intent.status === 'pending' && intent.resetAt <= now && !options.signal?.aborted)
+      options.jobs?.resumeDue(job.jobId, now);
   const result = await runResumeEngineTick(intents, {
     // The lease outlasts the run, so a slow resume is never taken for an abandoned one.
     leaseMs: timeoutMs + 60_000,
@@ -308,9 +445,10 @@ export async function runSessionLimitTick(
       ...(options.sessionExists ? { sessionExists: options.sessionExists } : {}),
     }),
   });
-  for (const { intent, target } of resumes.list()) {
+  for (const { intent, target, job } of resumes.list()) {
     if (intent.status === 'pending' || intent.status === 'leased' || intent.status === 'cancelled') continue;
-    const text = sessionLimitNotice(intent, target);
+    const text = job ? jobNotice(intent, job) : sessionLimitNotice(intent, target);
+    if (text === null) continue;
     const level = text.startsWith(NEEDS_ATTENTION) ? 'important' : 'info';
     resumes.noticeOnce(intent.id, () => options.notify(text, level));
   }

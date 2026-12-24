@@ -148,6 +148,7 @@ const resumeLimited = () => {
     // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
     lastLookMs: 1500,
     holdUnseen: true,
+    ...(store.codingJobs ? { jobs: store.codingJobs } : {}),
     onStart: () => {
       started = true;
       say(true);

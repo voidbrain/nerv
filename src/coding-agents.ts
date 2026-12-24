@@ -66,6 +66,8 @@ export interface AgentCommandInput {
   agySettings?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
   queueMcp?: QueueMcpServer;
+  /** B-614: the session a claude job goes on with after its usage limit. */
+  resume?: string;
 }
 
 export interface QueueMcpServer {
@@ -121,6 +123,7 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = {
 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
+  if (input.resume && kind !== 'claude') throw new Error(`setup: NERV resumes no ${kind} session.`);
   if (kind === 'claude') {
     // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
     // settings, and the job rules (who commits, which commands run) with the system prompt.
@@ -146,6 +149,8 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
         '--allowedTools',
         `mcp__${QUEUE_MCP}__*`,
       );
+    // B-614: the job's own session after its usage limit, with everything above as in its first run.
+    if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));
     if (input.model) args.push('--model', input.model);
     return { file, args };
@@ -337,6 +342,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-614: the session this run goes on with (claude only). */
+  resume?: string;
   /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
   findLeft?: typeof findJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
@@ -528,6 +535,7 @@ export function createAgentRunner(
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
+        ...(options.resume ? { resume: options.resume } : {}),
       });
       const bin = options.bin ?? command.file;
       const child = spawn(...notedStart(note, bin, command.args), {

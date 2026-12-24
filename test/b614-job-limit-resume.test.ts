@@ -3,13 +3,22 @@
 // program is a stand-in for claude, and the repository, session and times are invented.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
-import { createAgentRunner } from '../src/coding-agents.ts';
-import type { HeadlessExecFn } from '../src/headless-resume.ts';
-import { runSessionLimitTick } from '../src/session-limit-resume.ts';
+import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
+import { buildAgentCommand, createAgentRunner } from '../src/coding-agents.ts';
+import { clearDrain, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
+import {
+  computeHeadlessResumeFingerprint,
+  executeHeadlessResume,
+  type HeadlessExecFn,
+} from '../src/headless-resume.ts';
+import { nearLimit } from '../src/queue-health.ts';
+import { runResumeEngineTick } from '../src/resume-intent.ts';
+import { openSessionLimits, runSessionLimitTick } from '../src/session-limit-resume.ts';
 import { Store } from '../src/store.ts';
 
 const dirs: string[] = [];
@@ -75,6 +84,7 @@ function setup() {
   const open = () => {
     const store = new Store(join(home, 'nerv.db'), undefined, { home });
     stores.push(store);
+    store.holdResume = () => undefined;
     store.codingAgentRunner = (agent, _model, options) => {
       assert.equal(agent, 'claude');
       return createAgentRunner('claude', { bin, timeoutMs: 60_000, maxBudgetUsd: 3, ...options });
@@ -116,8 +126,12 @@ function setup() {
     assert.equal(res.limit?.sessionId, SESSION);
     return { jobId, worktree: res.worktreePath, branch: res.branch };
   };
-  return { root, home, repo, resetAt, open, close, calls, bare, notes, tick, limited };
+  return { root, home, repo, resetAt, open, close, calls, bare, execFn, notes, tick, limited };
 }
+
+/** The coding-job lines in the inbox, newest first. */
+const inbox = (store: Store) =>
+  (store.inbox() as { message: string }[]).map((d) => d.message).filter((m) => /coding job/i.test(m));
 
 /** The runs of a job after its first, once they have ended. */
 const laterRuns = async (store: Store, jobId: string) => {
@@ -148,5 +162,247 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     assert.equal(git(s.repo, 'log', '--format=%s', `main..${job.branch}`), 'second half\nfirst half');
     assert.equal(git(s.repo, 'show', `${job.branch}:half.txt`), 'half', 'what was uncommitted at the limit');
     assert.deepEqual(s.bare, [], 'never a plain claude --resume');
+  });
+
+  it('runs as any run of the job does: sandbox, command check, cleaned environment, and the rest of its spending limit', async () => {
+    const s = setup();
+    const store = s.open();
+    process.env.B614_SECRET = 'invented';
+    try {
+      const job = await s.limited(store);
+      await s.tick(store, s.resetAt + 1000);
+      await laterRuns(store, job.jobId);
+    } finally {
+      delete process.env.B614_SECRET;
+    }
+    const [first, resumed] = s.calls();
+    const value = (args: string[], name: string) => args[args.indexOf(name) + 1];
+    assert.equal(value(resumed!.args, '--settings'), value(first!.args, '--settings'));
+    assert.match(value(resumed!.args, '--settings')!, /"sandbox"/);
+    assert.ok(resumed!.args.includes('--setting-sources='), 'no settings file, neither the job’s nor the owner’s');
+    assert.equal(resumed!.cwd, first!.cwd);
+    assert.equal(resumed!.secret, null);
+    assert.equal(value(first!.args, '--max-budget-usd'), '3');
+    assert.equal(value(resumed!.args, '--max-budget-usd'), '1.75', 'the first run used 1.25 of 3');
+  });
+
+  it('is not promised, nor run, when nothing of its spending limit is left', async () => {
+    const s = setup();
+    const store = s.open();
+    writeFileSync(
+      join(s.home, 'config.json'),
+      JSON.stringify({
+        port: 4317,
+        codingRepos: [{ id: 'sample', localPath: s.repo, defaultBranch: 'main' }],
+        apiCredit: { jobUsd: 1.25, dayUsd: 5 },
+      }),
+    );
+    await s.limited(store);
+    assert.match(inbox(store)[0]!, /^Needs attention: .*spending limit is used up/);
+    await s.tick(store, s.resetAt + 1000);
+    assert.equal(s.calls().length, 1);
+    assert.deepEqual(s.notes, []);
+  });
+
+  it('does not go on when the owner lowers the limit below what was used, and he is told', async () => {
+    const s = setup();
+    const store = s.open();
+    await s.limited(store);
+    const config = JSON.parse(readFileSync(join(s.home, 'config.json'), 'utf8')) as object;
+    writeFileSync(join(s.home, 'config.json'), JSON.stringify({ ...config, apiCredit: { jobUsd: 1, dayUsd: 5 } }));
+    await s.tick(store, s.resetAt + 1000);
+    assert.equal(s.calls().length, 1);
+    assert.match(s.notes.join('\n'), /^Needs attention: .*spending limit is used up/);
+  });
+
+  const changes: [string, (job: { worktree: string; branch: string }, repo: string) => void, RegExp][] = [
+    ['a file was edited', (j) => writeFileSync(join(j.worktree, 'half.txt'), 'by hand\n'), /files were changed/],
+    ['a new file was put there', (j) => writeFileSync(join(j.worktree, 'more.txt'), 'x\n'), /files were changed/],
+    [
+      'its branch was moved',
+      (j, repo) => {
+        const next = git(repo, 'commit-tree', '-m', 'by hand', '-p', j.branch, `${j.branch}^{tree}`);
+        git(repo, 'update-ref', `refs/heads/${j.branch}`, next);
+      },
+      /could not be compared|another commit/,
+    ],
+    ['the branch was checked out there', (j) => git(j.worktree, 'checkout', '-q', j.branch), /could not be compared/],
+    ['its folder is gone', (j) => rmSync(j.worktree, { recursive: true, force: true }), /folder is gone/],
+  ];
+  for (const [what, change, why] of changes)
+    it(`does not go on when ${what}, and the owner is told once`, async () => {
+      const s = setup();
+      const store = s.open();
+      const job = await s.limited(store);
+      change(job, s.repo);
+      await s.tick(store, s.resetAt + 1000);
+      await laterRuns(store, job.jobId);
+      await s.tick(store, s.resetAt + 61_000);
+      assert.equal(s.calls().length, 1, 'no second run');
+      const told = [...s.notes, ...inbox(store)].filter((m) => m.startsWith('Needs attention'));
+      assert.equal(told.length, 1, told.join('\n'));
+      assert.match(told[0]!, why);
+      assert.deepEqual(s.bare, []);
+    });
+
+  it('waits while the repository is held, NERV is about to update or the disk is low, then goes on', async () => {
+    const s = setup();
+    const store = s.open();
+    const job = await s.limited(store);
+    const eva = new EvaJobs(store.db);
+    eva.begin({ id: 'coding-other', sortieId: 's-1', key: 'coding:sample', hash: 'claude:' });
+    await s.tick(store, s.resetAt + 1000);
+    eva.finish('coding-other', 'completed');
+    requestDrain(store.db, 'invented update');
+    await s.tick(store, s.resetAt + 2000);
+    clearDrain(store.db);
+    store.holdResume = () => 'low disk';
+    await s.tick(store, s.resetAt + 3000);
+    assert.equal(s.calls().length, 1);
+    assert.deepEqual(s.notes, []);
+    store.holdResume = () => undefined;
+    await s.tick(store, s.resetAt + 4000);
+    assert.equal((await laterRuns(store, job.jobId)).length, 1);
+    assert.equal(s.calls().length, 2);
+  });
+
+  it('waits while 90% of a window of the subscription is used, until that window renews', () => {
+    const now = Date.parse('2030-01-08T12:00:00Z');
+    const read = (usedPercent: number, resetsAt: string) => [
+      {
+        provider: 'claude',
+        observedAt: '2030-01-08T11:55:00.000Z',
+        buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt }],
+      },
+    ];
+    assert.equal(nearLimit('claude', read(90, '2030-01-08T14:00:00.000Z'), now), true);
+    assert.equal(nearLimit('claude', read(89, '2030-01-08T14:00:00.000Z'), now), false);
+    assert.equal(nearLimit('claude', read(100, '2030-01-08T11:59:00.000Z'), now), false, 'renewed since');
+    assert.equal(nearLimit('codex', read(100, '2030-01-08T14:00:00.000Z'), now), false);
+  });
+
+  it('goes on once, with two NERV processes asking at the same time and at later passes', async () => {
+    const s = setup();
+    const one = s.open();
+    const job = await s.limited(one);
+    const two = s.open();
+    await Promise.all([s.tick(one, s.resetAt + 1000), s.tick(two, s.resetAt + 1000)]);
+    for (const store of [one, two]) await laterRuns(store, job.jobId);
+    await s.tick(one, s.resetAt + 61_000);
+    await s.tick(two, s.resetAt + 61_000);
+    for (const store of [one, two]) await laterRuns(store, job.jobId);
+    assert.equal(s.calls().length, 2);
+  });
+
+  it('limited again, it is the owner’s: told at once, never a third run', async () => {
+    const s = setup();
+    const store = s.open();
+    const job = await s.limited(store);
+    writeFileSync(join(s.root, 'again'), '');
+    await s.tick(store, s.resetAt + 1000);
+    await laterRuns(store, job.jobId);
+    await s.tick(store, s.resetAt + 61_000);
+    assert.equal(s.calls().length, 2);
+    assert.match(inbox(store)[0]!, /^Needs attention: .*limit again.*ask for changes/);
+  });
+
+  it('does not go on by itself when the owner asked for changes meanwhile', async () => {
+    const s = setup();
+    const store = s.open();
+    const job = await s.limited(store);
+    const { runId } = store.codingJobs!.followUp(
+      { jobId: job.jobId, prompt: 'invented change' },
+      store.ledger.openSortie('owner', 'x', 'trusted'),
+    );
+    await store.codingJobs!.settled(runId);
+    await s.tick(store, s.resetAt + 1000);
+    assert.equal(s.calls().filter((c) => c.args.includes('--resume')).length, 0);
+  });
+
+  it('is promised only where it can be kept: a job with steps and a codex job say at once what follows', async () => {
+    const s = setup();
+    const store = s.open();
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const stepped = store.codingJobs!.start(
+      { repoId: 'sample', agent: 'claude', prompt: 'p', steps: ['one', 'two'] },
+      sortie,
+    );
+    await store.codingJobs!.settled(stepped.jobId);
+    assert.match(inbox(store)[0]!, /^Needs attention: .*does not go on by itself: a job with several steps/);
+    store.codingAgentRunner = () => async () => {
+      throw new Error('codex exit 1: usage limit: invented');
+    };
+    const codex = store.codingJobs!.start({ repoId: 'sample', agent: 'codex', prompt: 'p' }, sortie);
+    await store.codingJobs!.settled(codex.jobId);
+    assert.match(inbox(store)[0]!, /this codex session does not go on by itself; after the reset ask for changes/);
+    assert.equal(store.sessionLimits.list().length, 0);
+    assert.throws(
+      () => buildAgentCommand('codex', { prompt: 'p', worktree: '/w', resume: SESSION }),
+      /resumes no codex session/,
+    );
+  });
+});
+
+describe('B-614 the plain claude --resume never runs for a coding job', { skip: process.platform === 'win32' }, () => {
+  it('is refused by the record, the program’s start, the other adapter and the engine', async () => {
+    const s = setup();
+    const store = s.open();
+    const { worktree, branch } = await s.limited(store);
+    const link = join(s.root, 'elsewhere');
+    symlinkSync(worktree, link);
+    for (const repoPath of [worktree, link, join(worktree, '.')])
+      for (const name of [branch, 'HEAD']) {
+        const target = { sessionId: 'sess-other', repoPath, branch: name };
+        assert.throws(() => store.sessionLimits.record({ ...target, resetAt: s.resetAt }), /coding job’s worktree/);
+        const out = await executeHeadlessResume({ ...target, agent: 'claude' }, { execFn: s.execFn });
+        assert.equal(out.kind, 'failed');
+      }
+    // The engine, asked by a command of the owner's that takes every intent.
+    let asked = 0;
+    const engine = await runResumeEngineTick(store.resumeIntents, {
+      owner: 'test',
+      now: s.resetAt + 1000,
+      checkAvailability: () => ({ available: true }),
+      verifyIdentity: (i) => ({ targetId: i.targetId, targetFingerprint: i.targetFingerprint, stillActive: true }),
+      executeResume: () => (asked++, { kind: 'resumed' }),
+    });
+    assert.deepEqual([engine.processed.length, asked, s.bare.length], [0, 0, 0]);
+    const adapter = new ClaudeCodeResumeAdapter({
+      runner: async () => (asked++, { exitCode: 0, stdout: '', stderr: '' }),
+      resolveTarget: () => ({ sessionId: SESSION, cwd: worktree }),
+    });
+    const intent = store.sessionLimits.list()[0]!.intent;
+    assert.equal((await adapter.executeResume(intent)).kind, 'failed');
+    assert.equal(asked, 0);
+  });
+
+  it('is refused for a job recorded before B-614, whose row has no job, also when its branch reads right', async () => {
+    const s = setup();
+    const store = s.open();
+    const { worktree } = await s.limited(store);
+    store.db.exec("UPDATE resume_intents SET target_kind = 'cli-job'");
+    store.db.exec("UPDATE session_limit_targets SET job_id = NULL, branch = 'HEAD'");
+    store.db
+      .prepare('UPDATE resume_intents SET target_fingerprint = ?')
+      .run(
+        computeHeadlessResumeFingerprint({ agent: 'claude', sessionId: SESSION, repoPath: worktree, branch: 'HEAD' }),
+      );
+    await s.tick(store, s.resetAt + 1000);
+    assert.deepEqual(s.bare, []);
+    assert.equal(s.calls().length, 1);
+    assert.match(s.notes[0]!, /^Needs attention: .*only the job itself goes on/);
+  });
+
+  it('opens a database from before, with its rows', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      'CREATE TABLE session_limit_targets (intent_id TEXT PRIMARY KEY, agent TEXT NOT NULL, session_id TEXT NOT NULL, repo_path TEXT NOT NULL, branch TEXT NOT NULL, prompt TEXT, notice_id TEXT);' +
+        "INSERT INTO session_limit_targets VALUES('i1', 'claude', 'sess-old', '/invented', 'main', NULL, NULL)",
+    );
+    openSessionLimits(db);
+    openSessionLimits(db);
+    const row = db.prepare('SELECT session_id, job_id, by_queue FROM session_limit_targets').get();
+    assert.deepEqual({ ...row }, { session_id: 'sess-old', job_id: null, by_queue: 0 });
+    db.close();
   });
 });

@@ -5,6 +5,7 @@ import { CODING_AGENTS, isCodingAgent, isLocalModel, type CodingJobAgent } from 
 import {
   jobBranchCommits,
   jobBranchWork,
+  jobWorkState,
   runCodingJobInWorktree,
   isTestOnlyStep,
   testFirstRefusal,
@@ -12,12 +13,13 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
   type CodingRoute,
+  type JobWorkState,
 } from './coding-job.ts';
 import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { leaveOwnerCheck } from './design-doc-check.ts';
 import { CodingJobHistory, type CodingRun, type CodingRunEnd } from './coding-job-history.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
-import { EvaJobs } from './eva-jobs.ts';
+import { EvaDrainingError, EvaJobs, EvaLockedError } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { codingJobWorktree, defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import {
@@ -67,6 +69,19 @@ export interface CodingJobStart {
   laneId?: string;
   startRef?: string;
 }
+
+/** B-614: what a run that goes on after its usage limit starts from, as NERV wrote it down at the limit. */
+interface JobResume extends JobWorkState {
+  sessionId: string;
+  spentUsd: number;
+}
+
+/** B-614: the job cannot go on: its folder is gone, its work was changed meanwhile, its spending limit is used up. */
+export class NotResumedError extends Error {}
+
+/** B-614: a job with less than this left of its spending limit does not go on. */
+export const MIN_LEFT_USD = 0.01;
+const RESUME_PROMPT = 'Your usage limit has reset. Continue the interrupted task from where you stopped.';
 
 /** F-223-T03: how a job ended, for its lane. */
 export interface CodingJobEnd {
@@ -120,7 +135,8 @@ export interface CodingJobDeps {
   runnerFor: (
     agent: CodingJobAgent,
     model?: string,
-    context?: { queue?: number; step?: string; laneId?: string },
+    /** `resume`: the session it goes on with (B-614), and what the job has spent of its limit before. */
+    context?: { queue?: number; step?: string; laneId?: string; resume?: string; spentUsd?: number },
   ) => CodingJobAgentRunner;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
@@ -131,6 +147,10 @@ export interface CodingJobDeps {
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
   sessionLimits?: SessionLimitResumes;
+  /** B-614: the spending limit of a claude job; one that used it up is promised nothing. */
+  jobLimitUsd?: () => number;
+  /** B-614: why no job goes on by itself just now (low disk), or undefined. */
+  holdResume?: () => string | undefined;
   /** F-228-T03: `name@version` packages the owner pre-approves besides those his other repositories use. */
   packageAllowlist?: () => readonly string[];
   /** F-228-T04: the install outside the sandbox (tests point it at a registry on loopback). */
@@ -299,24 +319,114 @@ export class CodingJobs {
     return Object.fromEntries(rows.map((r) => [r.model, Number(r.n)]));
   }
 
-  /** A limited Claude job: recorded once for the F-090-T04 resume; the same session limited again needs attention. */
-  private handOff(jobId: string, res: CodingJobResult): string | undefined {
+  /**
+   * A limited Claude job: recorded once, to go on after the reset (B-614: as a run of its own, `resumeLimited`); the same
+   * session limited again needs attention. A job that cannot go on is told so here, never promised first.
+   */
+  private async handOff(
+    input: CodingJobStart & { jobId: string; runId: string; stepped?: boolean; resumes?: JobResume },
+    sortieId: string,
+    res: CodingJobResult,
+  ): Promise<string | undefined> {
+    const jobId = input.runId;
     const limits = this.deps.sessionLimits;
     if (!res.limit || !limits) return undefined;
-    if (limits.list().some((r) => r.target.sessionId === res.limit!.sessionId))
-      return `${NEEDS_ATTENTION}: coding job ${jobId} hit its usage limit again on session ${res.limit.sessionId}; it is not resumed a second time.`;
+    const queued = /^queue /.test(input.onBehalfOf ?? '') && !input.byOwner;
+    const after = queued ? 'the queue starts the step again in a new session' : 'ask for changes on its page to go on';
+    if (input.resumes || limits.list().some((r) => r.target.sessionId === res.limit!.sessionId))
+      return `${NEEDS_ATTENTION}: coding job ${jobId} hit its usage limit again on session ${res.limit.sessionId}; it is not resumed a second time. After the reset ${after}.`;
+    const no = (why: string) =>
+      `${NEEDS_ATTENTION}: coding job ${jobId} stopped at its usage limit and does not go on by itself: ${why}. After the reset (${new Date(res.limit!.resetAt).toISOString()}) ${after}.`;
+    if (input.stepped) return no('a job with several steps cannot go on inside one');
+    if ((this.deps.jobLimitUsd?.() ?? Infinity) - res.spend.costUsd < MIN_LEFT_USD)
+      return no('its spending limit is used up');
+    // Only a queue's first run has a row that its queue starts again.
+    if (queued && input.runId !== input.jobId) return no('it had been started again after a package was installed');
     try {
+      const work = await jobWorkState(res.worktreePath);
       limits.record({
         agent: 'claude',
         sessionId: res.limit.sessionId,
         repoPath: res.worktreePath,
         branch: res.branch,
         resetAt: res.limit.resetAt,
+        job: { ...work, jobId: input.jobId, sortieId, byQueue: queued, spentUsd: res.spend.costUsd },
       });
       return `Coding job ${jobId} stopped at its usage limit; session ${res.limit.sessionId} resumes once after its limit resets (${new Date(res.limit.resetAt).toISOString()}).`;
     } catch (e) {
-      return `${NEEDS_ATTENTION}: coding job ${jobId} stopped at its usage limit and could not be queued to resume: ${e instanceof Error ? e.message : String(e)}`;
+      return no(`it could not be recorded (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`);
     }
+  }
+
+  /**
+   * B-614: a job stopped at its usage limit goes on once, in its own session and worktree, as a new run of the same job:
+   * the agent, model, sandbox, command check and environment of any run, the repository lock and an update's drain, and
+   * what is left of its spending limit. The session, commit and files come from NERV's database, never from the worktree.
+   * Throws NotResumedError when it cannot, EvaLockedError or EvaDrainingError when it must wait.
+   */
+  resumeLimited(jobId: string, now = Date.now()): { jobId: string; runId: string } {
+    const isWait = (e: unknown) => e instanceof EvaLockedError || e instanceof EvaDrainingError;
+    const started = this.deps.sessionLimits?.startJob(
+      jobId,
+      (job, target) => {
+        const first = this.history.firstOf(jobId);
+        if (!first || first.agent !== 'claude') throw new NotResumedError('NERV does not know how it was started');
+        if (this.repoPath(first.repoId) === undefined)
+          throw new NotResumedError(`${first.repoId} is no longer in the owner's coding allowlist`);
+        if (!this.hasFolder(first)) throw new NotResumedError('its folder is gone');
+        if (this.history.merged(jobId)) throw new NotResumedError('its pull request is merged');
+        const runId = `${jobId}-l${randomUUID().slice(0, 4)}`;
+        this.launch(
+          {
+            repoId: first.repoId,
+            agent: 'claude',
+            prompt: RESUME_PROMPT,
+            ...(first.model ? { model: first.model } : {}),
+            ...(first.stepId ? { stepId: first.stepId } : {}),
+            ...(first.actor ? { onBehalfOf: first.actor.onBehalfOf } : {}),
+            ...(job.byQueue ? {} : { byOwner: true }),
+            jobId,
+            runId,
+            resumes: { sessionId: target.sessionId, head: job.head, files: job.files, spentUsd: job.spentUsd },
+          },
+          job.sortieId,
+        );
+        return { jobId, runId };
+      },
+      isWait,
+      now,
+    );
+    if (!started) throw new NotResumedError('no session of it waits to go on');
+    return started;
+  }
+
+  /** B-614: only a claude session goes on after a limit; of any other the owner reads at once what follows. */
+  private afterLimit(input: CodingJobStart, res: CodingJobResult): string {
+    if (jobEnd(input.agent, res, undefined).cause !== 'quota') return '';
+    const queued = /^queue /.test(input.onBehalfOf ?? '') && !input.byOwner;
+    return ` It is at its usage limit, and this ${input.agent} session does not go on by itself; after the reset ${
+      queued ? 'the queue starts the step again in a new session' : 'ask for changes on its page to go on'
+    }.`;
+  }
+
+  /** B-614: a job of the owner's own whose limit has reset goes on, or waits for the next pass; the pass tells why not. */
+  resumeDue(jobId: string, now = Date.now()): void {
+    if (this.deps.holdResume?.()) return;
+    try {
+      this.resumeLimited(jobId, now);
+    } catch {
+      /* Recorded with the job's one attempt, which waits again or is over. */
+    }
+  }
+
+  /** B-614: the work is as the limited run left it; whoever changed it meanwhile decides how it goes on. */
+  private async unchanged(repoId: string, jobId: string, resumes: JobResume): Promise<void> {
+    const now = await jobWorkState(codingJobWorktree(this.repoPath(repoId)!, jobId)).catch((e: unknown) => {
+      const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+      throw new NotResumedError(`its work could not be compared (${why})`);
+    });
+    if (now.head !== resumes.head) throw new NotResumedError('its branch has another commit than at the limit');
+    if (now.files !== resumes.files) throw new NotResumedError('its files were changed since the limit');
   }
 
   start(input: CodingJobStart, sortieId: string): { jobId: string; repoId: string; agent: string; state: 'running' } {
@@ -476,10 +586,18 @@ export class CodingJobs {
   }
 
   private launch(
-    input: CodingJobStart & { jobId: string; runId: string; stepped?: boolean; basePrompt?: string },
+    input: CodingJobStart & {
+      jobId: string;
+      runId: string;
+      stepped?: boolean;
+      basePrompt?: string;
+      resumes?: JobResume;
+    },
     sortieId: string,
   ): void {
-    const { jobId, runId } = input;
+    const { jobId, runId, resumes } = input;
+    // The queue's row, whose ID names the job's branch, stays the same when the job goes on (B-614).
+    const queueRow = resumes ? jobId : runId;
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId)!;
     this.jobs.begin({
       id: `coding-${runId}`,
@@ -487,6 +605,7 @@ export class CodingJobs {
       key: `coding:${repo.id}`,
       hash: input.agent + ':' + (input.model ?? ''),
     });
+    if (!resumes) this.deps.sessionLimits?.dropJob(jobId, 'the job was run again before its limit reset');
     const leased = input.agent === 'opencode' && input.model;
     if (leased)
       this.deps.db
@@ -582,6 +701,7 @@ export class CodingJobs {
         ...(queue === undefined ? {} : { queue: Number(queue) }),
         ...(queue !== undefined && input.stepId ? { step: `${repo.id}:${input.stepId}` } : {}),
         ...(input.laneId ? { laneId: input.laneId } : {}),
+        ...(resumes ? { resume: resumes.sessionId, spentUsd: resumes.spentUsd } : {}),
       });
     } catch (e) {
       // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
@@ -602,7 +722,8 @@ export class CodingJobs {
       ...(input.startRef ? { startRef: input.startRef } : {}),
     };
     const run = this.routeFor(input.agent, input.model, controller.signal)
-      .then((route) => {
+      .then(async (route) => {
+        if (resumes) await this.unchanged(repo.id, jobId, resumes);
         const routed = { ...options, ...(route ? { route } : {}) };
         return input.stepped
           ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
@@ -639,7 +760,7 @@ export class CodingJobs {
           const work = await jobBranchWork(repo, res.branch).catch(() => undefined);
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
-          const limited = this.handOff(runId, res);
+          const limited = await this.handOff(input, sortieId, res);
           // B-476-T01, B-551-T01: a finished job on a 'Failing test first' step whose commits do not hold the test
           // first, or hold no fix, is sent back: no PR, and a failed end the queue retries once in a fresh session.
           const refusal =
@@ -649,7 +770,7 @@ export class CodingJobs {
           const sentBack = refusal?.reason ?? null;
           record(jobCameTo(res, detail, sentBack, work, before));
           this.jobEnded(
-            runId,
+            queueRow,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
             sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
             refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
@@ -731,7 +852,7 @@ export class CodingJobs {
             const line =
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
+              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
             const done = res.status === 'completed' && res.testResult.passed;
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
@@ -751,10 +872,14 @@ export class CodingJobs {
           await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
           record({ state: 'failed', result: 'failed', detail: why });
-          this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
+          this.jobEnded(queueRow, 'failed', why, {
+            cause: err instanceof NotResumedError ? 'not-resumed' : classifyRunFailure(input.agent, why).cause,
+          });
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
           this.deps.notify(
-            `Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`,
+            err instanceof NotResumedError
+              ? `${NEEDS_ATTENTION}: coding job ${jobId} did not go on after its usage limit: ${why}. Nothing was run; its work is on its branch and in its folder.`
+              : `Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`,
             actor,
             notice('failed', why),
           );
@@ -822,16 +947,17 @@ export class CodingJobs {
 
   /** The job restarts on the branch NERV installed the package on, with a prompt that says so. */
   private restartAfterInstall(
-    input: CodingJobStart & { jobId: string; basePrompt?: string },
+    input: CodingJobStart & { jobId: string; basePrompt?: string; resumes?: JobResume },
     pkg: PackageRequest,
     commit: string,
     sortieId: string,
   ): string {
     const basePrompt = input.basePrompt ?? input.prompt;
     const restartId = `${input.jobId}-p${randomUUID().slice(0, 4)}`;
+    const { resumes: _over, ...rest } = input;
     this.launch(
       {
-        ...input,
+        ...rest,
         basePrompt,
         prompt:
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +

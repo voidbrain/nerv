@@ -4,6 +4,8 @@ import { parseAgentOutput } from './coding-agents.ts';
 import {
   badEnd,
   type HeadlessResumeOptions,
+  inJobWorktree,
+  JOB_WORKTREE_REFUSED,
   noteIn,
   ResumeRunError,
   type RunOptions,
@@ -206,6 +208,9 @@ export class ClaudeCodeResumeAdapter {
     if (meta.uiOnly) {
       return { kind: 'failed', reason: VSCODE_CLAUDE_INFEASIBILITY_NOTE, retryable: false };
     }
+
+    if (meta.cwd !== undefined && inJobWorktree(meta.cwd))
+      return { kind: 'failed', reason: JOB_WORKTREE_REFUSED, retryable: false };
 
     const sessionId = meta.sessionId ?? intent.targetId;
     const prompt = meta.resumePrompt ?? this.defaultPrompt;

@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "B-614-T01",
+  "parent": "B-614",
+  "title": "A coding job stopped at its usage limit goes on once after the reset, as a new run of the same job",
+  "goal": "What the owner reads at the limit is what happens, and a job that goes on is as confined as any other",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first (test/b614-job-limit-resume.test.ts), with a real Git worktree and a stand-in program through a whole run, limit, restart of NERV and resume: no new run, and \"fingerprint mismatch\".",
+    "The owner's coordinator decided on 2026-12-24: never plain `claude -p --resume` for a job, always a new run of the same job through the ordinary door. Why, and what was weighed: B-614's notes.",
+    "It goes on only from the commit, branch and files NERV wrote down at the limit; the session ID, too, comes from NERV's database. A file edited or added, another commit, the branch checked out there or the folder gone: it does not run, and the owner is told once.",
+    "Same sandbox, command check, environment, model and agent as the first run. Its spending limit is what the first run left of the job's.",
+    "Once only: with two NERV processes asking at the same time, at later passes and after a restart. Limited again: the owner's.",
+    "A queue's job goes on only when its queue starts the step again: not paused or stopped, under a card or Save that holds and names the same agent and model, one job a queue, the repository free, no update about to start, enough disk. After a restart of NERV the next card's round takes it over. With another agent on the card the step starts in a new job and the old session is dropped (test/b614-queue-limit-resume.test.ts).",
+    "The owner's own job goes on by itself, and waits while the repository is held, an update is about to start, the disk is low or 90% of a Claude window is used.",
+    "Not promised, and said at the limit with what follows: a job with several steps, one with nothing left of its spending limit, one started again after a package install, and a codex session. NERV resumes sessions of claude only: codex, opencode and agy sessions never.",
+    "The plain `claude --resume` is refused for a coding job's worktree by `nerv session-limit record`, by the program's start, by the Claude Code adapter and by the engine; also for a job recorded before this step.",
+    "Changed on purpose: test/queue-supervisor.test.ts asked that a queue leaves such a step to the session's own resume. The queue now starts it again after the reset.",
+    "Not checked: the real Claude Code, above all whether `--max-budget-usd` and the cost it reports count a resumed run alone. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed."
+  ],
+  "dependsOn": [
+    "B-608-T04"
+  ],
+  "resources": [
+    "docs/decisions/headless-resume.md",
+    "src/claude-resume-adapter.ts",
+    "src/coding-agents.ts",
+    "src/coding-job-runner.ts",
+    "src/coding-job.ts",
+    "src/headless-resume.ts",
+    "src/nervous-process.ts",
+    "src/queue-grants.ts",
+    "src/queue-health.ts",
+    "src/queue-start.ts",
+    "src/queue-supervisor.ts",
+    "src/resume-intent.ts",
+    "src/session-limit-resume.ts",
+    "src/store.ts",
+    "test/b614-job-limit-resume.test.ts",
+    "test/b614-queue-limit-resume.test.ts",
+    "test/queue-supervisor.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0.5 h remaining: security review and its findings",
+    "basis": "Estimated 2026-12-24 at agent speed: 0.5 h for the check alone, 2 h once the resume became a run of the job. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

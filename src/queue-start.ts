@@ -206,6 +206,10 @@ export function startQueueStep(
   deps: Stores & {
     db: DatabaseSync;
     start: (input: CodingJobStart, sortieId: string) => { jobId: string };
+    /** B-614: a job stopped at its usage limit goes on (`CodingJobs.resumeLimited`). */
+    resume?: (jobId: string) => { jobId: string };
+    /** B-614: a job whose step starts in a new session does not go on as well. */
+    dropResume?: (jobId: string) => void;
   },
   params: StartStepParams,
 ): StartStepReply {
@@ -247,10 +251,20 @@ export function startQueueStep(
     const earlier = deps.grants.jobs(queue, batch, grant.round).filter((j) => j.step === step);
     if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))
       throw new Error(`${step} was already tried under this card.`);
+    // B-614: also a job of an earlier round, as a restart of NERV ends the round.
+    const limited = deps.resume && deps.grants.limitedJob(queue, batch, entry);
+    if (limited?.resetAt && Date.parse(limited.resetAt) > Date.now())
+      throw new Error(`${step} waits for its usage limit's reset.`);
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
     if (lockHolder(deps.db, `coding:${entry.repo}`)) return null;
     // B-516-T07: or just between a job's end and its Open PR card, both written by this process: the card is here now.
     if (waitingJobCards(deps.db, new Date()).has(step)) return null;
+    if (limited) {
+      deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
+      return { claim: limited.jobId, card, entry, agent, sortieId: row.sortieId, limited };
+    }
+    for (const j of deps.grants.jobs(queue, batch))
+      if (j.step === step && j.cause === 'session-resume') deps.dropResume?.(j.jobId);
     const claim = deps.grants.claimJob({
       queue,
       batch,
@@ -264,6 +278,19 @@ export function startQueueStep(
   });
   if (!claimed) return { state: 'held' };
   const { claim, card, entry, agent, sortieId } = claimed;
+  if ('limited' in claimed)
+    try {
+      deps.resume!(claim);
+      return { state: 'running', jobId: claim };
+    } catch (e) {
+      if (e instanceof EvaLockedError || e instanceof EvaDrainingError) {
+        deps.grants.limitedAgain(claimed.limited!);
+        return { state: 'held' };
+      }
+      const reason = e instanceof Error ? e.message : String(e);
+      deps.grants.endJob(claim, 'failed', reason, new Date(), { cause: 'not-resumed' });
+      return { state: 'failed', reason: reason.slice(0, 500) };
+    }
   try {
     const out = deps.start(
       {

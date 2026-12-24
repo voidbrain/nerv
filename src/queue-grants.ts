@@ -155,6 +155,10 @@ export function codexLimitHit(db: DatabaseSync): CodexLimitHit | null {
   }
 }
 
+/** B-614: whether this job goes on after its usage limit when its step starts: the card's runner and model are its own. */
+export const resumes = (job: QueueJob, entry: Pick<CardStep, 'runner' | 'model'>): boolean =>
+  job.state === 'failed' && job.cause === 'session-resume' && job.runner === entry.runner && job.model === entry.model;
+
 export class QueueGrants {
   private readonly db: DatabaseSync;
   private readonly base: () => string | null;
@@ -460,6 +464,36 @@ export class QueueGrants {
   /** B-516-T05: takes back the claim of a job that never began: its repository was held. */
   dropClaim(claim: string): void {
     this.db.prepare("DELETE FROM queue_jobs WHERE job_id = ? AND state = 'running'").run(claim);
+  }
+
+  /** B-614: a job of `step` that waits to go on after its usage limit, its newest, of any round; else undefined. */
+  limitedJob(queue: number, batch: number, entry: Pick<CardStep, 'step' | 'runner' | 'model'>): QueueJob | undefined {
+    const last = this.jobs(queue, batch)
+      .filter((j) => j.step === entry.step)
+      .at(-1);
+    return last && resumes(last, entry) ? last : undefined;
+  }
+
+  /**
+   * B-614: the limited job runs again under the grant that holds now: the same row, as its ID names the job's branch.
+   * The unique index refuses it beside another running job of the queue.
+   */
+  reopenLimited(jobId: string, round: number, grant: string | null): void {
+    const changed = this.db
+      .prepare(
+        "UPDATE queue_jobs SET state = 'running', reason = NULL, ended = NULL, cause = NULL, reset_at = NULL, round = ?, grant_id = ? WHERE job_id = ? AND state = 'failed' AND cause = 'session-resume'",
+      )
+      .run(round, grant, jobId).changes;
+    if (!changed) throw new Error(`Job ${jobId} does not wait for its usage limit.`);
+  }
+
+  /** B-614: the repository was held, or NERV is about to update: the job waits for its next turn. */
+  limitedAgain(job: QueueJob): void {
+    this.db
+      .prepare(
+        "UPDATE queue_jobs SET state = 'failed', reason = ?, ended = ?, cause = 'session-resume', reset_at = ? WHERE job_id = ? AND state = 'running'",
+      )
+      .run(job.reason, job.ended, job.resetAt, job.jobId);
   }
 
   setJobId(claim: string, jobId: string): void {
