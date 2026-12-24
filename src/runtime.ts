@@ -186,6 +186,7 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -2130,6 +2131,13 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
     return this.findingDecisionStore;
+  }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
+  sshHosts(): SshHostStore {
+    this.orderDrafts();
+    this.sshHostStore ??= new SshHostStore(this.healthDb!);
+    return this.sshHostStore;
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
