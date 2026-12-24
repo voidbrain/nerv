@@ -140,15 +140,16 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--append-system-prompt',
       jobSystemRules(input.worktree),
     );
-    // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
+    // F-185-T20: only the queue's server, and only its tools allowed.
     if (input.queueMcp)
-      args.push(
-        '--mcp-config',
-        JSON.stringify({ mcpServers: { [QUEUE_MCP]: { type: 'stdio', ...input.queueMcp } } }),
-        '--strict-mcp-config',
-        '--allowedTools',
-        `mcp__${QUEUE_MCP}__*`,
-      );
+      args.push('--mcp-config', JSON.stringify({ mcpServers: { [QUEUE_MCP]: { type: 'stdio', ...input.queueMcp } } }));
+    // B-614: strict in every job: none of the owner's own MCP servers, nor one of a .mcp.json the job wrote, which `-p`
+    // starts without asking and outside the sandbox (https://code.claude.com/docs/en/mcp#project-scope).
+    args.push('--strict-mcp-config');
+    if (input.queueMcp) args.push('--allowedTools', `mcp__${QUEUE_MCP}__*`);
+    // B-614: a session that entered another worktree works there, and returns to it when it is resumed
+    // (https://code.claude.com/docs/en/worktrees#resume-without---worktree); its commits would miss the job's branch.
+    args.push('--disallowedTools', 'EnterWorktree');
     // B-614: the job's own session after its usage limit, with everything above as in its first run.
     if (input.resume) args.push('--resume', input.resume);
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));

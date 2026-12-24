@@ -17,14 +17,17 @@
     "The plain `claude --resume` is refused for a coding job's worktree by `nerv session-limit record`, by the program's start, by the Claude Code adapter (also when it is given no folder and would start in the current one) and by the engine; also for a job recorded before this step.",
     "Once the owner stops a queue's waiting job or asks for changes on it, the step is his, as after his Stop of a running one: the queue does not try the old session and does not become Stuck.",
     "Changed on purpose: test/queue-supervisor.test.ts asked that a queue leaves such a step to the session's own resume. The queue now starts it again after the reset.",
+    "The coordinator decided on 2026-12-24: every claude job starts no MCP server but NERV's own (`--strict-mcp-config`) and has no tool to enter another worktree (`--disallowedTools EnterWorktree`). Tested on the arguments only.",
     "Not checked: the real Claude Code. B-614's notes say what its docs answer on three questions: a worktree the session had entered, a `.mcp.json` the job wrote, and what the budget and the reported cost count. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed."
   ],
   "dependsOn": [
     "B-608-T04"
   ],
   "resources": [
+    "docs/decisions/coding-jobs.md",
     "docs/decisions/headless-resume.md",
     "src/claude-resume-adapter.ts",
+    "src/claude-sdk-runner.ts",
     "src/coding-agents.ts",
     "src/coding-job-history.ts",
     "src/coding-job-output.ts",
@@ -44,8 +47,11 @@
     "test/b614-job-limit-resume.test.ts",
     "test/b614-queue-limit-resume.test.ts",
     "test/claude-resume-adapter.test.ts",
+    "test/claude-sdk-runner.test.ts",
+    "test/coding-agents.test.ts",
     "test/external-readers.test.ts",
     "test/job-panel.test.ts",
+    "test/queue-mcp-door.test.ts",
     "test/queue-supervisor.test.ts",
     "web/src/job-panel.ts"
   ],

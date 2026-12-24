@@ -458,11 +458,10 @@ export function createClaudeSdkRunner(
           },
           tools: SDK_TOOLS,
           ...(options.queueMcp
-            ? {
-                mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } },
-                strictMcpConfig: true,
-              }
+            ? { mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } } }
             : {}),
+          // B-614: as `claude -p`: no other server is started, whoever names it. SDK_TOOLS has no EnterWorktree.
+          strictMcpConfig: true,
           permissionMode: 'default',
           // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
           // do not already allow is denied. B-375: a Bash call is decided by the job command list alone, in the hook
