@@ -193,7 +193,7 @@ export function waitsThrough(plan: readonly Waiting[]): (to: string, from: strin
 /**
  * What a card says it waits on in other queues: "waits on Q-02·1; Q-03·1 through Q-01·3". With the lines drawn
  * (`through`, from `waitsThrough`), those with a line first, then the ones that follow from another batch, with that batch;
- * what two lines of the card do not hold is counted: "+ 3 others through Q-01·3".
+ * what two lines of the card do not hold is counted: "+ 3 others through Q-01·3"; `whole`: none is (F-238-T14).
  */
 export function waitsNote(
   id: string,
@@ -201,6 +201,7 @@ export function waitsNote(
   label: (id: string) => string,
   words: ReasonWords,
   through: ((to: string, from: string) => string | null) | null,
+  whole = false,
 ): string | null {
   const byId = new Map(plan.map((b) => [b.id, b]));
   const b = byId.get(id)!;
@@ -226,7 +227,7 @@ export function waitsNote(
     return fill(words.rvNoteWaits, { batches: said.join('; ') + (own || !rest ? '' : `;${more(rest)}`) });
   };
   let note = say(parts.map(([, those]) => those.length));
-  if (!through) return note;
+  if (!through || whole) return note;
   // Fewer names first, then fewer groups, so that "through" is never what is cut off.
   for (let kept = parts.length; kept > 0; kept--) {
     const named = parts.slice(0, kept).map(([, those]) => those.length);
