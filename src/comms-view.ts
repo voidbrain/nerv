@@ -92,6 +92,8 @@ export const MAX_WITH_PAGE = withContext('', 'x'.repeat(MAX_PAGE)).length + MAX_
 export function wordsIfLong(text: string): string {
   return text.length > MAX_WORDS ? text.slice(text.indexOf('\n') + 1) : text;
 }
+/** A withContext text without its page line: the owner's words alone, as far as they can be told apart. */
+export const withoutPage = (text: string): string => text.replace(/^About: [^\n]*\n/, '');
 /** A page as a request may name it: one line of up to MAX_PAGE characters. */
 export function validPage(value: unknown): value is string {
   return typeof value === 'string' && value.length <= MAX_PAGE && /^[^\p{Cc}]+$/u.test(value);
