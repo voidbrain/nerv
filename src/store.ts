@@ -2227,7 +2227,7 @@ export class Store {
     const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
     const name = SUBSCRIPTION_NAME[provider];
     if (use && use.state !== 'held')
-      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its window now: nothing holds ${q}.`);
+      throw new RpcFault(SETTING_CHANGED, `${name} is not at 90% of its 5-hour limit now: nothing holds ${q}.`);
     const action: GoOnAction = { queue, provider, until: use?.until ?? null };
     const config = this.home ? readConfig(this.home) : undefined;
     const language = config?.language ?? 'en';
@@ -2236,18 +2236,18 @@ export class Store {
       this.assertActiveCoordinator();
       this.approveOwner(
         'queue.go_on',
-        `${q}, ${name} window: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
+        `${q}, ${name}’s 5-hour limit: ${on ? 'go on anyway' : '90% holds again'}, on the ${by}`,
         action,
         by,
       );
       this.addBrief(
         language === 'it'
           ? at
-            ? `${q} va avanti oltre il 90% della finestra di ${name}, fino a ${at}, come hai chiesto.`
-            : `${q} si ferma di nuovo al 90% della finestra di ${name}.`
+            ? `${q} va avanti oltre il 90% del limite di 5 ore di ${name}, fino a ${at}, come hai chiesto.`
+            : `${q} si ferma di nuovo al 90% del limite di 5 ore di ${name}.`
           : at
-            ? `${q} goes on past 90% of the ${name} window until ${at}, as you asked.`
-            : `${q} stops again at 90% of the ${name} window.`,
+            ? `${q} goes on past 90% of ${name}’s 5-hour limit until ${at}, as you asked.`
+            : `${q} stops again at 90% of ${name}’s 5-hour limit.`,
         new Date(),
         undefined,
         { level: 'info' },

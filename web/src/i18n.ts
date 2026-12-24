@@ -1132,11 +1132,12 @@ export const messages = {
     rvQueuesChanged:
       'Le code sono cambiate altrove e niente è stato salvato. Ora vedi quelle attuali: controlla e salva di nuovo.',
     rvQueuesRefused: 'NERV non ha salvato le code: {why}',
-    rvWindow: '{queues}: è usato il {percent}% della finestra di {name} (letto alle {read}). Riparte alle {time}.',
+    rvWindow: 'È usato il {percent}% del limite di 5 ore di {name} (letto alle {read}). {queues} riparte alle {time}.',
     rvWindowMany:
-      '{queues}: è usato il {percent}% della finestra di {name} (letto alle {read}). Ripartono alle {time}.',
-    rvGoesOn: '{queues} va avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
-    rvGoesOnMany: '{queues} vanno avanti oltre il 90% della finestra di {name} fino alle {time}, come hai chiesto.',
+      'È usato il {percent}% del limite di 5 ore di {name} (letto alle {read}). {queues} ripartono alle {time}.',
+    rvGoesOn: '{queues} va avanti oltre il 90% del limite di 5 ore di {name} fino alle {time}, come hai chiesto.',
+    rvGoesOnMany:
+      '{queues} vanno avanti oltre il 90% del limite di 5 ore di {name} fino alle {time}, come hai chiesto.',
     rvGoOnCost:
       'Oltre il 100% può costare denaro, se nel tuo account {name} è attivo l’uso extra a pagamento: NERV non può vederlo.',
     rvGoOn: '{queue}: vai avanti lo stesso',
@@ -2991,10 +2992,10 @@ export const messages = {
     rvQueuesChanged:
       'The queues changed elsewhere and nothing was saved. You see the current ones now: check them and save again.',
     rvQueuesRefused: 'NERV did not save the queues: {why}',
-    rvWindow: '{queues}: {percent}% of the {name} window is used (read at {read}). It goes on at {time}.',
-    rvWindowMany: '{queues}: {percent}% of the {name} window is used (read at {read}). They go on at {time}.',
-    rvGoesOn: '{queues} goes on past 90% of the {name} window until {time}, as you asked.',
-    rvGoesOnMany: '{queues} go on past 90% of the {name} window until {time}, as you asked.',
+    rvWindow: '{percent}% of {name}’s 5-hour limit is used (read at {read}). {queues} goes on at {time}.',
+    rvWindowMany: '{percent}% of {name}’s 5-hour limit is used (read at {read}). {queues} go on at {time}.',
+    rvGoesOn: '{queues} goes on past 90% of {name}’s 5-hour limit until {time}, as you asked.',
+    rvGoesOnMany: '{queues} go on past 90% of {name}’s 5-hour limit until {time}, as you asked.',
     rvGoOnCost: 'Past 100% this can cost money, if paid extra use is on in your {name} account: NERV cannot see that.',
     rvGoOn: '{queue}: go on anyway',
     rvGoOnEnd: '{queue}: stop at 90% again',

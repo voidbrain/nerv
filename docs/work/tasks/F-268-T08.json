@@ -6,7 +6,7 @@
   "goal": "The owner sees why the queues wait and can override it with one press",
   "status": "implemented",
   "acceptance": [
-    "One line in the River's alerts per subscription, no second one: \"Q-01, Q-02: 90% of the Claude window is used (read at 11:40). They go on at 14:00.\" with one Go on anyway per queue, and the way to take it back; English and Italian, 1440 and 390 px; browser test",
+    "One line in the River's alerts per subscription, no second one: \"90% of Claude’s 5-hour limit is used (read at 11:40). Q-01 and Q-02 go on at 14:00.\" with one Go on anyway per queue, and the way to take it back; English and Italian, 1440 and 390 px; browser test",
     "The line says in one plain sentence, in English and Italian, that going on can run past 100% and cost money if paid extra use is on in the subscription account, which NERV cannot see for sure",
     "The owner sees the picture before this lands"
   ],

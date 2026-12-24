@@ -276,9 +276,9 @@ const WORDS = {
     dayCredit: (at: string) =>
       `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
     window: (name: string, percent: number, at: string, read: string) =>
-      `${percent}% of the ${name} window is used (read at ${read}): it goes on at ${at}`,
+      `${percent}% of ${name}’s 5-hour limit is used (read at ${read}): it goes on at ${at}`,
     windowUnread: (name: string) =>
-      `NERV cannot read how much of the ${name} window is used, so the 90% stop is off for now. The queues keep running.`,
+      `NERV cannot read how much of ${name}’s 5-hour limit is used, so the 90% stop is off for now. The queues keep running.`,
     usageReading: 'waits for the next reading of Antigravity’s limits',
     usageUnknown: 'waits for the next reading of Antigravity’s limits: the last one gives no share for a window',
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
@@ -394,9 +394,9 @@ const WORDS = {
     dayCredit: (at: string) =>
       `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
     window: (name: string, percent: number, at: string, read: string) =>
-      `è usato il ${percent}% della finestra di ${name} (letto alle ${read}): riparte alle ${at}`,
+      `è usato il ${percent}% del limite di 5 ore di ${name} (letto alle ${read}): riparte alle ${at}`,
     windowUnread: (name: string) =>
-      `NERV non riesce a leggere quanto è usata la finestra di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
+      `NERV non riesce a leggere quanto è usato il limite di 5 ore di ${name}, quindi per ora lo stop al 90% non vale. Le code continuano.`,
     usageReading: 'aspetta la prossima lettura dei limiti di Antigravity',
     usageUnknown: 'aspetta la prossima lettura dei limiti di Antigravity: l’ultima non dà la quota di una finestra',
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,

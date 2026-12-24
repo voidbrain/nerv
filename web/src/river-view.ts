@@ -726,6 +726,11 @@ function storedFlag(key: string): boolean {
       display: grid;
       gap: var(--bx-space-2);
     }
+    .rv-alerts [bx-alert-actions] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--bx-space-2);
+    }
     /* The landers' line lies over the wrapper's top: the alerts start under it. */
     .rv-alerts-under {
       margin-block-start: 1rem;
@@ -2224,6 +2229,7 @@ export class RiverView {
   protected readonly windowLines = computed(() => {
     const t = this.t();
     const health = [...this.health().values()];
+    const names = new Intl.ListFormat(this.language());
     return SUBSCRIPTIONS.flatMap((provider) => {
       const on = health.flatMap((h) => {
         const g = h.goesOn?.find((x) => x.provider === provider);
@@ -2237,7 +2243,7 @@ export class RiverView {
       if (!held.length && !on.length) return [];
       const say = (words: string, queues: readonly { queue: number; until: string }[]) =>
         words
-          .replace('{queues}', queues.map((q) => this.queueName(q.queue)).join(', '))
+          .replace('{queues}', names.format(queues.map((q) => this.queueName(q.queue))))
           .replace('{name}', SUBSCRIPTION_NAME[provider])
           .replace('{time}', this.eta(Date.parse(queues[0]!.until)));
       const first = held[0];
