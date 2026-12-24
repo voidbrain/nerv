@@ -7,6 +7,7 @@ import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { readProjectIcon } from './project-icon.ts';
 import { Session } from './session.ts';
+import { TerminalOpener } from './terminal-opener.ts';
 import { Panel } from './ui.ts';
 
 /** The job list is reread this often; an open job streams on its own. */
@@ -62,6 +63,7 @@ const LAST_ENDED = 4;
 })
 export class CodingJobsCard {
   private readonly session = inject(Session);
+  private readonly opener = inject(TerminalOpener);
   protected readonly t = inject(Language).t;
   protected readonly jobs = signal<CodingJobSummary[]>([]);
   /** F-216-T09: the running ones and the last few; every job is in the list at /coding/jobs. */
@@ -105,6 +107,7 @@ export class CodingJobsCard {
       for (const j of fresh) this.seen.add(j.jobId);
       this.now.set(Date.now());
       this.jobs.set(jobs);
+      this.opener.jobs.set(jobs.map((j) => j.jobId + j.state).join());
       this.open.update((open) => openedJobs(open, jobs, fresh));
       for (const repo of new Set(jobs.map((j) => j.repoId))) void this.readIcon(repo);
     } catch {

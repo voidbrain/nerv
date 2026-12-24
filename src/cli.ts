@@ -843,9 +843,17 @@ try {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
             },
+            layouts: {
+              read: (device) => runtime.terminalLayout(device),
+              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
+            },
+            commands: {
+              used: () => runtime.terminalCommandsUsed(),
+              use: (line) => runtime.terminalCommandUsed(line),
+            },
             startHost: startTerminalHost,
             installed: terminalPackageInstalled,
-            ...(guard && { guard: guard.shell, mains: guard }),
+            ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
           });
           server = makeServer(runtime, () => readToken(home), {
             terminals,

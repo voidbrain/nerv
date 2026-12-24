@@ -434,7 +434,7 @@ function noCommondir(repoPath: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEn
 }
 
 /** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
-function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
+export function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
   const count = Number(env.GIT_CONFIG_COUNT) || 0;
   const config = Object.entries(entries).flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${count + i}`, key],
@@ -624,7 +624,7 @@ const O_PATH = 0x200000;
  * name. Linux has no such flag, so each folder is opened from the one before it (`/proc/self/fd`). Never waits on a FIFO.
  * Elsewhere (Windows, where no coding agent runs) the open is a plain one.
  */
-function openNoLinks(path: string): number {
+export function openNoLinks(path: string): number {
   const read = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
   if (process.platform === 'darwin') return openSync(path, read | O_NOFOLLOW_ANY);
   if (process.platform !== 'linux') return openSync(path, read | (constants.O_NOFOLLOW ?? 0));
@@ -1042,15 +1042,25 @@ async function takeJobCommits(worktreePath: string): Promise<string> {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: ADOPT_TIMEOUT_MS,
     });
-    const index = spawn('git', ['index-pack', '--stdin'], {
-      cwd: repoPath,
-      env: repoEnv,
-      stdio: ['pipe', 'ignore', 'pipe'],
-      timeout: ADOPT_TIMEOUT_MS,
-    });
     const failed = `NERV could not take the job's objects from ${own}.`;
     // B-586-T02: a git that could not start has no pid, may have no pipes and never close; the other one is ended.
-    for (const p of [pack, index]) p.on('error', () => undefined);
+    pack.on('error', () => undefined);
+    const startIndex = () =>
+      spawn('git', ['index-pack', '--stdin'], {
+        cwd: repoPath,
+        env: repoEnv,
+        stdio: ['pipe', 'ignore', 'pipe'],
+        timeout: ADOPT_TIMEOUT_MS,
+      });
+    let index: ReturnType<typeof startIndex>;
+    try {
+      index = startIndex();
+    } catch (e) {
+      // B-586-T03: some failures are thrown at once; pack-objects would wait for its names for ever.
+      killChild(pack);
+      throw new Error(failed, { cause: e });
+    }
+    index.on('error', () => undefined);
     if (pack.pid === undefined || index.pid === undefined) {
       killChild(pack);
       killChild(index);

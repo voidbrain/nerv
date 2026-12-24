@@ -33,6 +33,9 @@ const kept = (dir: string) => {
   return dir;
 };
 
+/** No agy job starts there: createAgentRunner refuses it before anything else (test/coding-agents.test.ts). */
+const skip = process.platform === 'win32' && 'no coding job runs on Windows (B-556)';
+
 const AGY_OWN = ['knowledge', 'memory', 'plugin_data', 'browser_recordings', 'html_artifacts', 'scratch', 'worktrees'];
 
 /** Every entry below a folder, to compare before and after. */
@@ -82,10 +85,10 @@ describe('B-493-T06 the agy deny list', () => {
       'memory',
       ...AGY_OWN.map((f) => `.gemini/antigravity-cli/${f}`),
     ])
-      assert.ok(settings.permissions.deny.includes(`write_file(/h/${folder})`), folder);
+      assert.ok(settings.permissions.deny.includes(`write_file(${join('/h', folder)})`), folder);
     // agy runs a worktree's hooks and plugins on the host, outside its sandbox: a job must not plant them.
     for (const folder of ['.agents', '.agent', '_agents', '_agent'])
-      assert.ok(settings.permissions.deny.includes(`write_file(/w/${folder})`), folder);
+      assert.ok(settings.permissions.deny.includes(`write_file(${join('/w', folder)})`), folder);
   });
 
   it('allows no command by rule: an allowed command may leave the sandbox without asking', () => {
@@ -100,7 +103,7 @@ describe('B-493-T06 the agy deny list', () => {
     assert.ok(args.includes('--sandbox'));
   });
 
-  it('denies the folder a link leads to as well', { skip: process.platform === 'win32' }, () => {
+  it('denies the folder a link leads to as well', { skip }, () => {
     const root = realpathSync(kept(mkdtempSync(join(tmpdir(), 'nerv-agy-link-'))));
     mkdirSync(join(root, 'real', '.cache'), { recursive: true });
     symlinkSync(join(root, 'real'), join(root, 'home'));
@@ -116,7 +119,7 @@ describe('B-493-T06 the agy deny list', () => {
   });
 });
 
-describe('B-493-T06 the agy sandbox self-check', { skip: process.platform === 'win32' }, () => {
+describe('B-493-T06 the agy sandbox self-check', { skip }, () => {
   it('runs the job after a canary under the same settings was refused, logs the version and leaves no file', async () => {
     const t = setup();
     const before = tree(t.home);

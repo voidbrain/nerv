@@ -4,12 +4,14 @@
   "parent": "B-568",
   "title": "The Windows shards get their test files by measured time",
   "goal": "No Windows shard runs near its limits while another has half the work",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: shared-build shares no shard with either Gauntlet file, and the known file times of the three Windows shards differ by less than a minute.",
     "No limit is raised and no CI job is added; every file still runs exactly once, and the slowest three stay apart (B-444-T02).",
     "The next full Windows run shows the shards' file times.",
-    "2026-12-23, implemented: tools/test-shard.mjs gives each file to the shard with the least measured time. It lists the 47 files that took 15 seconds or more in run 51191254247 and counts any other as 2.1 seconds, their mean. Dealt that way, that run's own times give 1,163, 1,149 and 1,138 seconds; a first version with 8 listed files gave 1,042, 1,084 and 1,325 (found in review). The Linux shards use the same rule. Still to show: a full Windows run."
+    "2026-12-23, implemented: tools/test-shard.mjs gives each file to the shard with the least measured time. It lists the 47 files that took 15 seconds or more in run 51191254247 and counts any other as 2.1 seconds, their mean. Dealt that way, that run's own times give 1,163, 1,149 and 1,138 seconds; a first version with 8 listed files gave 1,042, 1,084 and 1,325 (found in review). The Linux shards use the same rule. Still to show: a full Windows run.",
+    "2026-12-24, the full Windows runs that were still to show: seconds of test files per shard in the first four green trains after it are 1644, 1211, 1241 (run 51244630045); 886, 1150, 1296 (51247990823); 1219, 981, 1161 (51253902297); 1401, 1300, 1115 (51265787541). By the known times the shards differ by less than a minute; measured they differ by 238 to 433 s. In run 51456566208 they took 1144, 861 and 1394 s: the list still counts gauntlet-ledger as 358 s and gauntlet as 475 s, which took 60 and 48 s there",
+    "2026-12-24, closed (derived closing, F-034-T02): #2472 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -22,6 +24,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2585,
+      "train": 2612,
+      "commit": "703b657345f05d7002d61359d914049332244b2c"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -40,6 +51,10 @@
     {
       "pr": 2472,
       "note": "recorded"
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [

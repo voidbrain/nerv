@@ -819,8 +819,13 @@ export async function command(
       fail(new CommandUnfinished(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
       return false;
     };
-    if (line) child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (b: Buffer | string) => {
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
+    child.on('error', () => {
+      clearTimeout(timer);
+      fail(Error('Lifecycle command could not start.'));
+    });
+    if (line) child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (b: Buffer | string) => {
       if (!line) {
         if (within(b.length)) out += b;
         return;
@@ -830,12 +835,8 @@ export async function command(
       const kept = lines.map((l) => line(l) + '\n').join('');
       if (within(Buffer.byteLength(kept))) out += kept;
     });
-    child.stderr.on('data', (b: Buffer) => {
+    child.stderr?.on('data', (b: Buffer) => {
       if (within(b.length)) err += b;
-    });
-    child.once('error', () => {
-      clearTimeout(timer);
-      fail(Error('Lifecycle command could not start.'));
     });
     child.once('close', (status) => {
       clearTimeout(timer);

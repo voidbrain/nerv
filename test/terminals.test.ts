@@ -8,8 +8,11 @@ import { basename, join } from 'node:path';
 import { WebSocket } from 'ws';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
 import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
+import type { SavedWindow, TerminalList } from '../src/terminal-view.ts';
 import {
   KEEP_BYTES,
   MAX_TERMINALS,
@@ -34,6 +37,8 @@ interface Answer {
   mainMoved: string[];
   terminals: { id: string; folder: string; label: string; started: string }[];
   devices: { id: string }[];
+  windows: SavedWindow[];
+  agents: TerminalList['agents'];
 }
 
 const TOKEN = 't'.repeat(32);
@@ -74,6 +79,11 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
       open: async (x) => recordTerminalOpen(store.ledger, x),
       close: async (x) => recordTerminalClosed(store.ledger, x),
     },
+    layouts: {
+      read: async (device) => readTerminalLayout(store.db, device),
+      save: async (device, windows) => saveTerminalLayout(store.db, device, windows),
+    },
+    commands: { used: async () => usedCommands(store.db), use: async (line) => useCommand(store.db, line) },
     startHost: host.start,
     guard: (command) => ['guard', ...command],
     ...options,
@@ -530,4 +540,335 @@ test('the RPC socket still refuses a browser, and /terminal is unknown without t
     });
     assert.equal(status, 401, path);
   }
+});
+
+const LEFT = { id: '00000000-0000-4000-8000-000000000001', folder: 'home', x: 0, y: 0, width: 0.5, height: 1 };
+const RIGHT = { ...LEFT, id: '00000000-0000-4000-8000-000000000002', x: 0.5 };
+const LAYOUT = '/api/terminals/layout';
+
+test('F-174-T03: each device keeps its own window layout, until it is removed', async (t) => {
+  const b = await base(t);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, []);
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [LEFT, RIGHT] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [LEFT, RIGHT]);
+
+  const { code } = (await b.call('POST', '/api/device/codes', b.session)).body;
+  const phone = (await b.call('POST', '/api/device/pair', '', { code, name: 'Phone' })).body.token;
+  assert.deepEqual((await b.call('GET', LAYOUT, phone)).body.windows, [], 'the phone does not get the desktop’s');
+  assert.equal((await b.call('PUT', LAYOUT, phone, { windows: [RIGHT] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, phone)).body.windows, [RIGHT]);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [LEFT, RIGHT], 'nor does it change it');
+
+  const kept = () => b.store.db.prepare('SELECT device FROM terminal_layouts ORDER BY device').all();
+  assert.equal(kept().length, 2);
+  const { devices } = (await b.call('GET', '/api/devices', b.session)).body;
+  assert.equal((await b.call('DELETE', `/api/devices/${devices[0]!.id}`, b.session)).status, 200);
+  assert.deepEqual(
+    kept().map((x) => x.device),
+    ['dashboard'],
+  );
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [] })).status, 200);
+  assert.equal(kept().length, 0, 'an empty layout leaves nothing behind');
+});
+
+test('F-174-T65: a window that ends outside the area is refused, a rounding error is not', async (t) => {
+  const b = await base(t);
+  const outside = [
+    { ...LEFT, x: 0.6 },
+    { ...LEFT, y: 0.1 },
+    { ...LEFT, x: 1, y: 1 },
+    { ...LEFT, x: 0.502 },
+  ];
+  for (const window of outside)
+    assert.equal(
+      (await b.call('PUT', LAYOUT, b.session, { windows: [RIGHT, window] })).status,
+      400,
+      JSON.stringify(window),
+    );
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [], 'nothing of them is kept');
+  // Shares of the area as the page sends them: 0.7 + 0.1 + 0.2 and the like end a hair above 1.
+  const hair = { ...LEFT, x: 0.7 + 0.1, width: 0.2 + Number.EPSILON };
+  assert.ok(hair.x + hair.width > 1);
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [hair] })).status, 200);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, [hair]);
+});
+
+test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-in owner', async (t) => {
+  const b = await base(t);
+  const bad: unknown[] = [
+    undefined,
+    'x',
+    [null],
+    [{ ...LEFT, id: 'one' }],
+    [{ ...LEFT, folder: '' }],
+    [{ ...LEFT, folder: 'x'.repeat(201) }],
+    [{ ...LEFT, x: -0.1 }],
+    [{ ...LEFT, width: 1.1 }],
+    [{ ...LEFT, height: '1' }],
+    [{ ...LEFT, y: null }],
+    [{ ...LEFT, more: 1 }],
+    [LEFT, LEFT],
+    Array.from({ length: 17 }, (_, i) => ({ ...LEFT, id: LEFT.id.slice(0, -2) + String(10 + i) })),
+  ];
+  for (const windows of bad)
+    assert.equal((await b.call('PUT', LAYOUT, b.session, { windows })).status, 400, JSON.stringify(windows));
+  assert.equal((await b.call('PUT', LAYOUT, b.session, { windows: [LEFT], more: 1 })).status, 400);
+  assert.equal((await b.call('PUT', LAYOUT, TOKEN, { windows: [LEFT] })).status, 403);
+  assert.equal((await b.call('GET', LAYOUT, 'x'.repeat(64))).status, 401);
+  assert.deepEqual((await b.call('GET', LAYOUT, b.session)).body.windows, []);
+});
+
+const AGENT_LINES = {
+  claude: `claude --settings '{"sandbox":{"enabled":false}}'`,
+  codex: 'codex --no-daemon --sandbox danger-full-access',
+  qwen: 'qwen',
+  agy: 'agy --no-server',
+  opencode: 'opencode --standalone',
+};
+/** A shell that reads a line asks for paste marks (mode 2004), as zsh, fish and bash from 5.1 do. */
+const PROMPT = '\x1b[?2004hready> ';
+const quiet = () => new Promise((done) => setTimeout(done, 400));
+const typed = (host: FakeHost) =>
+  host.asked.flatMap((m) => (m.type === 'input' ? [Buffer.from(m.data).toString()] : []));
+const FOLDERS = [
+  { id: 'home', label: '~', path: '/invented/home' },
+  { id: 'relay/fix', label: 'relay · fix', path: '/invented/relay.worktrees/fix', repo: '/invented/relay' },
+  { id: 'relay', label: 'relay', path: '/invented/relay', readOnly: true as const },
+];
+const launcher = (t: TestContext, options: Partial<ConstructorParameters<typeof Terminals>[0]> = {}) =>
+  base(t, {
+    folders: () => FOLDERS,
+    codex: (tree, repo, command = []) => ['codex-guard', tree, repo, ...command],
+    hasProgram: () => true,
+    ...options,
+  });
+
+test('each agent has one fixed command, with no key and no saved setting', () => {
+  assert.deepEqual(Object.fromEntries(TERMINAL_AGENTS.map((a) => [a.id, a.line])), AGENT_LINES);
+});
+
+test("an agent's command is typed in and waits for Enter; once run it starts by itself", async (t) => {
+  const b = await launcher(t);
+  const start = async () =>
+    (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body.id;
+  const first = await start();
+  b.host.say({ type: 'data', id: first, data: Buffer.from(PROMPT) });
+  await until(() => typed(b.host).length === 1);
+  assert.deepEqual(typed(b.host), ['agy --no-server'], 'typed, not run');
+  const { client } = await joined(b, first);
+  // What the page's emulator answers by itself is not the owner's Enter.
+  client.send(Buffer.from('\x1b[I'));
+  client.send(Buffer.from('\r'));
+  await until(() => typed(b.host).length === 3);
+  await until(() => usedCommands(b.store.db).length === 1);
+  const second = await start();
+  b.host.say({ type: 'data', id: second, data: Buffer.from(PROMPT) });
+  await until(() => typed(b.host).length === 4);
+  assert.equal(typed(b.host)[3], 'agy --no-server\r');
+  const other = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'qwen' })).body.id;
+  b.host.say({ type: 'data', id: other, data: Buffer.from(PROMPT) });
+  await until(() => typed(b.host).length === 5);
+  assert.equal(typed(b.host)[4], 'qwen', 'another command waits again');
+});
+
+test('a command changed before Enter, by the arrow for the last one say, does not count as run', async (t) => {
+  const b = await launcher(t);
+  const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+  b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+  await until(() => typed(b.host).length === 1);
+  const { client } = await joined(b, id);
+  client.send(Buffer.from('\x1b[A'));
+  client.send(Buffer.from('\r'));
+  await until(() => typed(b.host).length === 3);
+  assert.deepEqual(usedCommands(b.store.db), []);
+});
+
+test('what the owner types before the command stops it: nothing joins, runs by itself or counts as run', async (t) => {
+  for (const before of [false, true]) {
+    const b = await launcher(t);
+    if (before) useCommand(b.store.db, 'agy --no-server');
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    const { client, text } = await joined(b, id);
+    client.send(Buffer.from('rm -r '));
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await until(() => text.some((x) => x.includes('typed')));
+    await quiet();
+    assert.deepEqual(typed(b.host), ['rm -r '], before ? 'a command used before' : 'the first time');
+    assert.deepEqual(JSON.parse(text.at(-1)!), { typed: false }, 'the page hears that no command comes');
+    client.send(Buffer.from('\r'));
+    await until(() => typed(b.host).length === 2);
+    await quiet();
+    assert.deepEqual(usedCommands(b.store.db), before ? ['agy --no-server'] : []);
+  }
+});
+
+/** All that @xterm/xterm 6.0.0 answers by itself with NERV's settings, each in a frame of its own. */
+const ANSWERS = [
+  '\x1b[I',
+  '\x1b[O',
+  '\x1b[?1;2c',
+  '\x1b[>0;276;0c',
+  '\x1b[0n',
+  '\x1b[3;17R',
+  '\x1b[?3;17R',
+  '\x1b[?2004;1$y',
+  '\x1b[4;2$y',
+  '\x1b]4;12;rgb:0000/ffff/0a0b\x1b\\',
+  '\x1b]11;rgb:0000/0000/0000\x1b\\',
+  '\x1bP1$r0"q\x1b\\',
+  '\x1bP1$r61;1"p\x1b\\',
+  '\x1bP1$r1;24r\x1b\\',
+  '\x1bP1$r0m\x1b\\',
+  '\x1bP1$r2 q\x1b\\',
+  '\x1bP0$r\x1b\\',
+];
+/** What a paste without marks can hold: the shape of an answer around, before or after a text. */
+const NO_ANSWERS = [
+  '\x1bP x; rm -r \x1b\\',
+  '\x1bP1$r; rm -r \x1b\\',
+  '\x1b]11;rm -r \x07',
+  '\x1b]11;rgb:; rm -r \x1b\\',
+  '\x1b[Irm -r ',
+  'rm -r \x1b[I',
+  '\x1b[I\x1b[O',
+  '\x1b[5n',
+  '\x1b]',
+];
+
+test("only an exact answer of the page's emulator leaves the command to come", async (t) => {
+  const b = await launcher(t);
+  useCommand(b.store.db, 'agy --no-server');
+  const early = async (sent: string) => {
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    const { client } = await joined(b, id);
+    const before = typed(b.host).length;
+    client.send(Buffer.from(sent));
+    await until(() => typed(b.host).length > before);
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await quiet();
+    const got = typed(b.host).slice(before);
+    b.terminals.close(id);
+    client.terminate();
+    return got;
+  };
+  for (const answer of ANSWERS)
+    assert.deepEqual(await early(answer), [answer, 'agy --no-server\r'], JSON.stringify(answer));
+  for (const text of NO_ANSWERS) assert.deepEqual(await early(text), [text], JSON.stringify(text));
+});
+
+test('a text in the shape of an answer, pasted after the command, does not count as an unchanged run', async (t) => {
+  for (const text of NO_ANSWERS) {
+    const b = await launcher(t);
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await until(() => typed(b.host).length === 1);
+    const { client } = await joined(b, id);
+    client.send(Buffer.from(text));
+    client.send(Buffer.from('\r'));
+    await until(() => typed(b.host).length === 3);
+    assert.deepEqual(usedCommands(b.store.db), [], JSON.stringify(text));
+  }
+});
+
+test('a question of a start-up file does not get the command, however long it stands', async (t) => {
+  for (const before of [false, true]) {
+    const b = await launcher(t);
+    if (before) useCommand(b.store.db, 'agy --no-server');
+    const start = async () => {
+      const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+      return { id, ...(await joined(b, id)) };
+    };
+    // Enter alone answers the question: no command comes, and none counts as run.
+    const one = await start();
+    b.host.say({ type: 'data', id: one.id, data: Buffer.from('Update now? [y/N] ') });
+    await quiet();
+    assert.deepEqual(typed(b.host), []);
+    one.client.send(Buffer.from('\r'));
+    await until(() => one.text.some((x) => x.includes('typed')));
+    b.host.say({ type: 'data', id: one.id, data: Buffer.from(PROMPT) });
+    await quiet();
+    assert.deepEqual(typed(b.host), ['\r']);
+    assert.deepEqual(usedCommands(b.store.db), before ? ['agy --no-server'] : []);
+    // A question that ends by itself: the command comes at the prompt after it.
+    const two = await start();
+    b.host.say({ type: 'data', id: two.id, data: Buffer.from('\x1b[?2004h\x1b[?2004lUpdate now? [y/N] ') });
+    await quiet();
+    assert.equal(typed(b.host).length, 1, 'paste marks switched off again are no prompt');
+    b.host.say({ type: 'data', id: two.id, data: Buffer.from(PROMPT) });
+    await until(() => typed(b.host).length === 2);
+    assert.equal(typed(b.host)[1], before ? 'agy --no-server\r' : 'agy --no-server');
+  }
+});
+
+test('a shell that never asks for paste marks gets no command, and the page hears which one', async (t) => {
+  const b = await launcher(t, { typeByMs: 300 });
+  for (const said of ['', 'bash-3.2$ ']) {
+    const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'agy' })).body;
+    const { text } = await joined(b, id);
+    if (said) b.host.say({ type: 'data', id, data: Buffer.from(said) });
+    await until(() => text.some((x) => x.includes('typed')));
+    assert.deepEqual(JSON.parse(text.at(-1)!), { typed: false, line: 'agy --no-server' });
+    b.host.say({ type: 'data', id, data: Buffer.from(PROMPT) });
+    await quiet();
+    assert.deepEqual(typed(b.host), [], 'nor later, when the owner may be typing it');
+  }
+});
+
+test('Codex opens only in a worktree, inside its own guard; without that guard never', async (t) => {
+  const b = await launcher(t);
+  const ask = (folder: string) => b.call('POST', '/api/terminals', b.session, { folder, agent: 'codex' });
+  for (const folder of ['home', 'relay']) assert.equal((await ask(folder)).status, 400, folder);
+  assert.equal((await ask('relay/fix')).status, 201);
+  const opened = b.host.asked.find((m) => m.type === 'open');
+  assert.ok(opened?.type === 'open');
+  assert.deepEqual(opened.command.slice(0, 3), ['codex-guard', '/invented/relay.worktrees/fix', '/invented/relay']);
+  assert.ok(!opened.command.includes('guard'));
+  const none = await launcher(t, { codex: undefined });
+  assert.equal(
+    (await none.call('POST', '/api/terminals', none.session, { folder: 'relay/fix', agent: 'codex' })).status,
+    503,
+  );
+  assert.equal(none.host.asked.length, 0);
+});
+
+test('a missing agent is listed with how to install it and does not open; an unknown one is refused', async (t) => {
+  const b = await launcher(t, { hasProgram: (name) => name !== 'opencode' });
+  const { agents } = (await b.call('GET', '/api/terminals', b.session)).body;
+  assert.deepEqual(
+    agents.map((a) => [a.id, a.name, a.install]),
+    [
+      ['claude', 'Claude Code', null],
+      ['codex', 'Codex', null],
+      ['qwen', 'Qwen Code', null],
+      ['agy', 'agy', null],
+      ['opencode', 'OpenCode', 'brew install opencode'],
+    ],
+  );
+  const ask = (agent: unknown) => b.call('POST', '/api/terminals', b.session, { folder: 'home', agent });
+  assert.equal((await ask('opencode')).status, 409);
+  for (const agent of ['sh -c x', '', 1, null]) assert.equal((await ask(agent)).status, 400, String(agent));
+  assert.equal(b.host.asked.length, 0);
+});
+
+test("an agent's terminal names it, in the list and in the kept windows, and gets no key of NERV's", async (t) => {
+  const b = await launcher(t, {
+    env: {
+      PATH: '/usr/bin',
+      HOME: '/invented',
+      ANTHROPIC_API_KEY: SECRET,
+      OPENAI_API_KEY: SECRET,
+      GEMINI_API_KEY: SECRET,
+    },
+  });
+  const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body;
+  assert.equal((await b.call('GET', '/api/terminals', b.session)).body.terminals.length, 1);
+  assert.equal(
+    b.host.asked.some((m) => JSON.stringify(m).includes(SECRET)),
+    false,
+  );
+  const window = { id, folder: 'home', agent: 'claude', x: 0, y: 0, width: 1, height: 1 };
+  assert.equal((await b.call('PUT', '/api/terminals/layout', b.session, { windows: [window] })).status, 200);
+  assert.deepEqual((await b.call('GET', '/api/terminals/layout', b.session)).body.windows, [window]);
+  const odd = { ...window, agent: 'rm -rf' };
+  assert.equal((await b.call('PUT', '/api/terminals/layout', b.session, { windows: [odd] })).status, 400);
 });
