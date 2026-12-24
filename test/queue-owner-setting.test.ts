@@ -26,6 +26,9 @@ const run = (runner: QueueRun['runner'], extra: Partial<QueueRun> = {}): QueueRu
   start: 'now',
   ...extra,
 });
+/** B-604: queues whose Save is pressed on a page that shows them as they are now. */
+const pressed = (store: Store, queues: readonly number[]) =>
+  queues.map((queue) => ({ queue, grant: store.queues().grants.standing(queue)?.id ?? null }));
 const save = (store: Store, queues: number, runs: QueueRun[], more: Partial<QueueSetting> = {}, by = 'page' as const) =>
   store.saveQueueSetting({ queues, runs, seen: store.forecastSettings().get(), save: [], ...more }, by);
 const standing = (store: Store) =>
@@ -99,8 +102,8 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     const store = open();
     store.forecastSettings().save({ queues: 2, runs: [run('claude'), run('codex')] });
     assert.deepEqual(save(store, 2, [run('claude'), run('codex')]).approved, [], 'no queue was pressed');
-    assert.deepEqual(save(store, 2, [run('claude'), run('codex')], { save: [1, 2] }).approved, [1, 2]);
-    assert.deepEqual(save(store, 2, [run('claude'), run('codex')], { save: [1, 2] }).approved, []);
+    assert.deepEqual(save(store, 2, [run('claude'), run('codex')], { save: pressed(store, [1, 2]) }).approved, [1, 2]);
+    assert.deepEqual(save(store, 2, [run('claude'), run('codex')], { save: pressed(store, [1, 2]) }).approved, []);
     assert.equal(actions(store).length, 2);
     assert.equal(told(store).length, 1);
   });
@@ -138,7 +141,11 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     assert.equal(actions(store).length, 2);
     assert.equal(actions(store)[1]!.args.capUsd, null);
     assert.ok(told(store).some((m) => /no longer a cap of its own/.test(m)));
-    assert.deepEqual(save(store, 1, [sdk()], { save: [1] }).approved, [], 'nothing changed: nothing is said again');
+    assert.deepEqual(
+      save(store, 1, [sdk()], { save: pressed(store, [1]) }).approved,
+      [],
+      'nothing changed: nothing is said again',
+    );
   });
 
   it('an old page saves nothing: the queues changed since it read them', () => {
@@ -171,7 +178,9 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     const store = open();
     store.forecastSettings().save({ hoursPerDay: 6 });
     const past = { at: Date.now() - 1000 };
-    const out = save(store, 2, [run('opencode-local'), run('claude', { until: past })], { save: [1, 2, 3] });
+    const out = save(store, 2, [run('opencode-local'), run('claude', { until: past })], {
+      save: pressed(store, [1, 2, 3]),
+    });
     assert.deepEqual(out.approved, []);
     assert.equal(store.forecastSettings().get().hoursPerDay, 6);
     assert.deepEqual(standing(store), []);
@@ -181,7 +190,7 @@ describe('F-268-T03 the owner’s Save of a queue is its approval', () => {
     const store = open();
     store.forecastSettings().save({ queues: 1, runs: [run('claude')] });
     assert.deepEqual(standing(store), []);
-    save(store, 1, [run('claude')], { save: [1] });
+    save(store, 1, [run('claude')], { save: pressed(store, [1]) });
     const grants = store.queues().grants;
     assert.equal(grants.standingLive(grants.standing(1)), true);
     store.db.prepare("UPDATE queue_standing SET base = 'another-base'").run();
@@ -236,7 +245,7 @@ describe('F-268-T03 nothing else can set a queue', () => {
       return { status: r.status, json: (await r.json()) as Record<string, unknown> };
     };
     const path = '/api/live-index/queue-setting';
-    const setting = { queues: 1, runs: [run('claude')], seen: {}, save: [1] };
+    const setting = { queues: 1, runs: [run('claude')], seen: {}, save: [{ queue: 1, grant: null }] };
     try {
       const refused = await send('PUT', path, token, setting);
       assert.equal(refused.status, 403);
@@ -256,6 +265,8 @@ describe('F-268-T03 nothing else can set a queue', () => {
       login.push(String(json.code));
       const session = String((await send('POST', '/api/session/exchange', '', { code: login[0] })).json.token);
       assert.equal((await send('PUT', path, session, { ...setting, by: 'phone' })).status, 400);
+      // B-604: a page from before the change names no grant; it saves nothing.
+      assert.equal((await send('PUT', path, session, { ...setting, save: [1] })).status, 400);
       const saved = await send('PUT', path, session, { ...setting, seen: { hoursPerDay: 6 } });
       assert.equal(saved.status, 200);
       assert.deepEqual(saved.json, { hoursPerDay: 6, queues: 1, runs: [run('claude', { queue: 1 })] });

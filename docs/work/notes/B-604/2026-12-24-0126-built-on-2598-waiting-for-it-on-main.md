@@ -1,0 +1,1 @@
+Built on #2598, waiting for it on main. Found on the way: once a queue's jobs were used up, the River had no Save button for an unchanged queue, so the Save that gives it new jobs could not be pressed. It now has a line and a button of its own; the shared line never renews a used-up queue.

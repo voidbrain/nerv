@@ -4,7 +4,7 @@
 // saves nothing and says so. In Chrome (run `npm run build` first), 1440 and 390 px, Italian and English. Invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -18,7 +18,10 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       credit: 'API credit: at most $5.00 a day, $1.00 per job',
-      wait: 'Q-01, Q-02 wait for your Save: press it once',
+      wait: 'Save approves Q-01 (28 jobs) and Q-02 (no job limit, up to $20.00 in all).',
+      day: 'at most $5.00 a day for all queues and lanes together',
+      until: 'Save approves Q-01 (until 18:00) and Q-02 (no job limit).',
+      used: 'Q-01 has used up its jobs. Save approves it again (28 jobs).',
       save: 'Save',
       changed: 'changed elsewhere',
     },
@@ -27,7 +30,10 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       credit: 'Credito API: al massimo $5.00 al giorno, $1.00 per job',
-      wait: 'Q-01, Q-02 aspettano un tuo Salva: premilo una volta',
+      wait: 'Salva approva Q-01 (28 job) e Q-02 (nessun limite di job, fino a $20.00 in tutto).',
+      day: 'al massimo $5.00 al giorno per tutte le code e le corsie insieme',
+      until: 'Salva approva Q-01 (fino alle 18:00) e Q-02 (nessun limite di job).',
+      used: 'Q-01 ha finito i suoi job. Salva la approva di nuovo (28 job).',
       save: 'Salva',
       changed: 'cambiate altrove',
     },
@@ -60,8 +66,14 @@ for (const [language, words] of /** @type {const} */ ([
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
     const store = new Store(':memory:', undefined, { home });
-    const run = { runner: /** @type {const} */ ('claude'), model: 'default', start: /** @type {const} */ ('now') };
-    store.forecastSettings().save({ queues: 2, runs: [run, { ...run, runner: 'claude-sdk' }] });
+    const start = /** @type {const} */ ('now');
+    const run = { runner: /** @type {const} */ ('claude'), model: 'default', start, until: { steps: 28 } };
+    const second = { model: 'default', start };
+    // B-604: queue 1's jobs, once used up.
+    let used = false;
+    store
+      .forecastSettings()
+      .save({ queues: 2, runs: [run, { ...second, runner: 'claude-sdk', capUsd: 20, capSince: Date.now() }] });
     const live = (/** @type {number} */ q) => store.queues().grants.standingLive(store.queues().grants.standing(q));
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
@@ -74,10 +86,11 @@ for (const [language, words] of /** @type {const} */ ([
           state: 'waiting',
           batch: null,
           wait: live(queue) ? null : 'waits for your Save',
-          causes: live(queue) ? [] : ['needs-save'],
+          causes: used && queue === 1 && !live(1) ? ['approval-limit'] : live(queue) ? [] : ['needs-save'],
           noEnd: null,
           since: null,
           action: null,
+          standing: store.queues().grants.standing(queue)?.id ?? null,
         })),
     });
     const token = 'n'.repeat(32);
@@ -103,6 +116,7 @@ for (const [language, words] of /** @type {const} */ ([
             mobile: width < 600,
           });
           await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.wait)})`, 15000);
+          assert.ok((await evaluate(text('rv-needs-save'))).includes(words.day), 'the daily limit all share');
           assert.equal((await evaluate(text('rv-save-queues'))).trim(), words.save);
           if (width === 1440)
             assert.ok(
@@ -114,9 +128,44 @@ for (const [language, words] of /** @type {const} */ ([
             { violations: [], undecided: [] },
             `axe on the line at ${width}`,
           );
+          if (process.env.NEEDS_SAVE_SHOTS) {
+            const { data } = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+              join(process.env.NEEDS_SAVE_SHOTS, `paid-${width}-${language}.png`),
+              Buffer.from(data, 'base64'),
+            );
+          }
         }
-        // The queues change elsewhere after the page read them: the press saves nothing, and the page says so.
-        store.forecastSettings().save({ queues: 2, runs: [run, { ...run, runner: 'codex' }] });
+        // The queues change elsewhere: the press reads them again. The first one now ends today at 18:00, none is paid.
+        const at = new Date().setHours(18, 0, 0, 0);
+        store.forecastSettings().save({
+          queues: 2,
+          runs: [
+            { ...run, until: { at } },
+            { ...second, runner: 'codex' },
+          ],
+        });
+        await evaluate(`${q('rv-save-queues')}.querySelector('button').click()`);
+        await until(`${text('rv-needs-save')}.includes(${JSON.stringify(words.until)})`, 10000);
+        assert.ok(!(await evaluate(text('rv-needs-save'))).includes('$'), 'no money for subscriptions');
+        await until(`!!${q('rv-queues-refused')}`, 5000);
+        await evaluate(`${q('rv-queues-refused')}.querySelector('button').click()`);
+        await until(`!${q('rv-queues-refused')}`, 5000);
+        for (const width of process.env.NEEDS_SAVE_SHOTS ? [1440, 390] : []) {
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: width < 600,
+          });
+          const { data } = await page('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(
+            join(process.env.NEEDS_SAVE_SHOTS ?? '', `until-18-${width}-${language}.png`),
+            Buffer.from(data, 'base64'),
+          );
+        }
+        // They change again after the page read them: the press saves nothing, and the page says so.
+        store.forecastSettings().save({ queues: 2, runs: [run, { ...second, runner: 'codex' }] });
         // The page's read of the current ones is slow: it says so only when it shows them, so the next press counts.
         await evaluate(`{
           const ask = window.fetch;
@@ -135,6 +184,26 @@ for (const [language, words] of /** @type {const} */ ([
         assert.deepEqual([live(1), live(2)], [true, true]);
         assert.equal(store.queues().grants.standing(2)?.runner, 'codex');
         assert.deepEqual(store.ledger.pendingApprovals(), []);
+        // B-604: queue 1 uses up its jobs: a line of its own offers the Save that gives it new ones, and only to it.
+        const [first, other] = [store.queues().grants.standing(1), store.queues().grants.standing(2)];
+        store.queues().grants.endStanding(1, 'used up');
+        used = true;
+        // The River reads the queues' health every 30 seconds.
+        await until(`${text('rv-jobs-used')}.includes(${JSON.stringify(words.used)})`, 60000);
+        assert.equal(await evaluate(`!!${q('rv-needs-save')}`), false);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="rv-jobs-used"]')), { violations: [], undecided: [] });
+        if (process.env.NEEDS_SAVE_SHOTS) {
+          const { data } = await page('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(
+            join(process.env.NEEDS_SAVE_SHOTS, `jobs-used-390-${language}.png`),
+            Buffer.from(data, 'base64'),
+          );
+        }
+        await evaluate(`${q('rv-jobs-used')}.querySelector('button').click()`);
+        await until(`!${q('rv-jobs-used')}`, 15000);
+        assert.equal(live(1), true);
+        assert.notEqual(store.queues().grants.standing(1)?.id, first?.id, 'a new approval');
+        assert.equal(store.queues().grants.standing(2)?.id, other?.id, 'the other queue keeps its own');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
