@@ -37,6 +37,15 @@
     "svg"
   ],
   "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2543,
+      "train": 2595,
+      "commit": "4a7e2ec51f3f9c3260c1dab19b567087e9bf8840"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",

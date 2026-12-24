@@ -4,7 +4,7 @@
   "parent": "F-268",
   "title": "Failing tests first, then the owner's saved queue setting is the approval",
   "goal": "Saving a queue on the signed-in page approves that queue through the gate, with who, when, agent, model and limits in the Ledger",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The setting and its approval are written in one transaction; the approval names the queue, runner, model, limits, the base and the kind of session; only a changed queue is approved, never the whole saved page, and an old page or a page that restores its own stored settings approves nothing",
     "Refused, each with a test: a chat message, a model's tool call, an MCP call, a Kaji peer, a read-only client, the admin token, a body that names its own source, and a settings row changed with no approval",
@@ -21,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2530,
+      "train": 2595,
+      "commit": "d994bde7fe8e21846367244d2692f8c73a8739b7"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,8 +44,23 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2530,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-23",
+      "text": "Failing tests first (test/queue-owner-setting.test.ts, test/queue-needs-save.browser.mjs, a restored copy in test/restore-drill.test.ts): red on the code before, green after; the River line in Chrome at 1440 and 390 px in English and Italian. Not checked yet: the live service after an update (F-268-T06)."
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Security review of #2530 at 8e403fcfb: CHANGES. No way was found for anything but the owner's press to approve a queue. Fixed with failing tests first: a Save that turns a queue off or ends it left the earlier permission alive; a Save made during a pass was lost; Resume and the night queues took the admin token; a dollar cap taken away was neither said nor written; the Ledger named limits that do not apply. Requirement changed: a device's old copy of the settings brings no queues."
+    }
   ]
 }
