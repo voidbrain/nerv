@@ -571,7 +571,11 @@ export class RuntimeChat {
             await this.note(forwarded, 'kaji.forwarded', { base });
           },
           asField && !question ? about : undefined,
-        ).catch(() => undefined)
+        ).catch((e: unknown) => {
+          // Its sortie could not be opened: closed as not started, so nothing may run here either (B-436-T10).
+          if (e instanceof NotStarted) throw e;
+          return undefined;
+        })
       : undefined;
     if (far) {
       if (!forwarded) return far;
