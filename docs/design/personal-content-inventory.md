@@ -67,7 +67,7 @@ F-138), `push_last_result`, `coding_model_leases`, `coordinator_epoch_acks`, `st
 `incident_circuit_history`, `instrumentality_runs`, `registry`, `registry_roots`, `registry_seen`, `kaji_seen`,
 `kaji_outbox_pilots`, `identity`, `bootstrap_receipts`, `bootstrap_resource`, `bootstrap_releases`, `operations`,
 `resource`, `clock`, `releases`, `root_migrations`, `root_migration_resource`, `root_migration_clock`,
-`root_migration_recovery`, `queue_batches`, `resume_intents`, `watch_steps`, `watch_cursors`, `whole_job_handoffs`,
+`root_migration_recovery`, `queue_batches`, `resume_intents`, `resume_runs`, `watch_steps`, `watch_cursors`, `whole_job_handoffs`,
 `worker_sessions`, `worker_approvals`, `worker_cancellations`, `worker_releases`, `worker_legacy_outbox`,
 `worker_outbox_cancels`, `worker_outbox_attempts`, `worker_outbox_reconciliations`.
 

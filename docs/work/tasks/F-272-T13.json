@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-272-T13",
+  "parent": "F-272",
+  "title": "A queue or coding job stopped by the weekly limit counts as at its limit, not as crashed",
+  "goal": "A job that hits the week waits for the real reset instead of being tried again and left Stuck",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-24 in the review of B-608, read in the code and not seen on a real job: limitResetOf (src/coding-agents.ts) and classifyRunFailure (src/queue-health.ts) know \"usage limit\" and \"session limit\", not \"weekly limit\". A job that ends with those words counts as crashed: its queue tries it once more in a new session, on the same used-up week, and is then Stuck",
+    "Failing tests first, on invented output: a Claude job whose failed result says weekly limit, and a runner's error that says it, end with the cause quota; a finished job that only writes about a weekly limit stays finished",
+    "The words alone are not simply added to limitResetOf: without a time in the text it takes a reset five hours later. For the week that is wrong, and the one resume of the session (F-090-T04) would be spent before the week renews",
+    "The reset comes from the text when it gives one, otherwise from the weekly window of the reading (quotaResetAt, from the readings behind the rings), never from a guess. With neither, the queue is Stuck with the weekly limit as its reason and no resume is recorded",
+    "One list of words for a limit, shared with the resumed sessions (saysLimit, src/headless-resume.ts, which knows the weekly limit from B-608 on), not a third one"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/queue-health.ts",
+    "src/coding-job-runner.ts",
+    "test/coding-job-budget.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

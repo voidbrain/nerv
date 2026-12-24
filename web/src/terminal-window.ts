@@ -148,6 +148,8 @@ export class TerminalWindow {
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
   private live = false;
   private gone = false;
+  /** Which press of Connect is the newest: only that one connects. */
+  private turn = 0;
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -174,25 +176,26 @@ export class TerminalWindow {
   protected async connect(): Promise<void> {
     this.disconnect();
     this.lost.set(false);
+    const turn = ++this.turn;
     let ticket: string;
     try {
-      ({ ticket } = (await this.session.request(`terminals/${this.terminal()}/ticket`, { method: 'POST' })) as {
+      ({ ticket } = (await this.session.request(`terminals/${this.terminal()}/ticket`, { method: 'POST' }, true)) as {
         ticket: string;
       });
     } catch (e) {
-      if (this.gone) return;
+      if (this.gone || turn !== this.turn) return;
       if (!(e instanceof RequestError && e.status === 404)) this.lost.set(true);
       this.dropped.emit();
       return;
     }
-    if (this.gone) return;
+    if (this.gone || turn !== this.turn) return;
     this.rounds.update(([n = 0]) => [n + 1]);
     const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/terminal?ticket=${ticket}`);
     socket.binaryType = 'arraybuffer';
     this.socket = socket;
     // Output waits for what came before it: written in one go with it, the emulator would answer before `live`.
-    let turn = Promise.resolve();
-    const write = (output: string | Uint8Array) => (turn = turn.then(() => this.screen()?.write(output)));
+    let before = Promise.resolve();
+    const write = (output: string | Uint8Array) => (before = before.then(() => this.screen()?.write(output)));
     socket.onopen = () => {
       if (this.cells) this.fit(this.cells);
     };

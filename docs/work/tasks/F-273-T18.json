@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "A fresh context on a strong model, not the page's author, reads docs/decisions/usage-levels.md and the steps T08 to T10, T12, T14 to T16; verdict on the PR",
-    "It tries the attacks of F-273-T02 again on the corrected rules: many requests at once from several processes, a restored copy, a copied home, a changed clock, an unpriced tool or service, a move to a looser sandbox, a level read as a permission",
+    "It tries the attacks of F-273-T02 again on the corrected rules: many requests at once from several processes, a restored copy, a copied home, a changed clock, an unpriced tool or service, a move to a looser sandbox, a level read as a permission, a daily limit raised after a queue was saved, by hand or by the level, so that the queue spends more with no new press",
     "Each finding is answered in the page or in an acceptance line before the step it touches starts"
   ],
   "dependsOn": [

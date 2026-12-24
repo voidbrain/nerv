@@ -27,6 +27,7 @@ import {
 } from './gmail-auth.ts';
 import { runResumeEngineTick, type CreateResumeIntentInput, type ResumeIntentStatus } from './resume-intent.ts';
 import { ClaudeCodeResumeAdapter } from './claude-resume-adapter.ts';
+import { stopWithCommand } from './headless-resume.ts';
 import { createWebChatResumeDeps } from './web-chat-resume-adapter.ts';
 import { decideHitlThroughPersona, explainClassificationThroughPersona, formatMisatoPendingHitl } from './persona.ts';
 import { EVA_CLASS_SPECS, admitEvaJob, type EvaAdmissionRequest } from './eva-classes.ts';
@@ -627,7 +628,7 @@ export async function tryRunCliCommand(
       } else if (sub === 'tick') {
         const owner = ctx.flag('--owner') ?? 'cli';
         const deps = args.includes('--claude-code')
-          ? new ClaudeCodeResumeAdapter().toEngineDeps(owner)
+          ? new ClaudeCodeResumeAdapter({ runs: store.resumeIntents, ...stopWithCommand() }).toEngineDeps(owner)
           : args.includes('--web-chat')
             ? createWebChatResumeDeps({
                 owner,
