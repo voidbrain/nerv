@@ -123,7 +123,11 @@ test(
     const store = Object.assign(new Store(':memory:'), {
       // F-167-T01: the header's language select saves NERV's language; this service keeps it in memory.
       setLanguage: async (language) => ({ language }),
-      liveIndex: () => readLiveIndex({ home, toolsProcess: () => tools }),
+      // B-610: the header's answer comes a second after the steps', as it can on a busy machine.
+      liveIndex: async () => {
+        await new Promise((done) => setTimeout(done, 1000));
+        return readLiveIndex({ home, toolsProcess: () => tools });
+      },
       liveIndexGraph: (q) => readLiveIndexGraph({ home, toolsProcess: () => tools }, q),
     });
     const token = 'l'.repeat(32);
@@ -146,6 +150,11 @@ test(
         // Plain voice: the snapshot's age, the index screen, the unreadable project, the owner's steps in the List.
         assert.equal(await evaluate(text('h2')), 'Work across projects');
         // F-169-T10 (deliberate): on the Workshop page the snapshot line and Refresh sit in the page header.
+        // B-610: its data is an answer of its own; the steps can be drawn before it.
+        await until(
+          `['ws-age', 'ws-screen'].every((id) => document.querySelector('[data-testid="' + id + '"]'))`,
+          30000,
+        );
         assert.match(
           await evaluate(`document.querySelector('.ws-status').textContent.replace(/\\s+/g, ' ').trim()`),
           /^Snapshot: 1[23] min · Index screen$/,

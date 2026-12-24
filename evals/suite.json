@@ -294,6 +294,7 @@
         "test/workshop-loading.browser.mjs",
         "test/settings-panel.browser.mjs",
         "test/push-panel.browser.mjs",
+        "test/ssh-hosts-panel.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/skills-panel.browser.mjs",
         "test/lilith-panel.browser.mjs",
@@ -314,7 +315,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 36
+      "minimumTests": 38
     },
     {
       "id": "browser-workshop-f",
@@ -418,6 +419,7 @@
         "test/timeline-calendar-width.browser.mjs",
         "test/sortable-order.browser.mjs",
         "test/coding-page.browser.mjs",
+        "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
@@ -436,7 +438,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 23
+      "minimumTests": 25
     },
     {
       "id": "browser-workshop-k",
