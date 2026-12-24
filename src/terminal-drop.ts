@@ -56,13 +56,15 @@ export function dropRoots(folders: readonly TerminalFolder[], own: { path: strin
   ];
 }
 
+const real = (path: string): Promise<string> => realpath(path);
 const refusedRead = (e: unknown): boolean => ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
 class NoAnswer extends Error {}
 /** Folders with a read still held: another one would hold one more of the few threads that read for the whole service. */
 const silent = new Set<string>();
+const MAX_SILENT = 2;
 /** Waits at most this long: macOS holds a read while it asks the owner, a sleeping network disk for minutes. */
 async function within<T>(ms: number, folder: string, read: () => Promise<T>, late?: (value: T) => unknown): Promise<T> {
-  if (silent.has(folder)) throw new NoAnswer();
+  if (silent.has(folder) || silent.size >= MAX_SILENT) throw new NoAnswer();
   const work = read();
   let timer: NodeJS.Timeout | undefined;
   const gaveUp = new Promise<never>((_, fail) => {
@@ -83,12 +85,19 @@ async function within<T>(ms: number, folder: string, read: () => Promise<T>, lat
 export async function findDropped(
   file: DroppedFile,
   roots: readonly DropRoot[],
-  limit: { entries?: number; ms?: number; folderMs?: number; open?: (path: string) => Promise<Dir> } = {},
+  limit: {
+    entries?: number;
+    ms?: number;
+    folderMs?: number;
+    open?: (path: string) => Promise<Dir>;
+    resolve?: typeof real;
+  } = {},
 ): Promise<{ paths: string[]; partial: boolean; unread: string[] }> {
   const name = file.name.normalize('NFC');
   const end = Date.now() + (limit.ms ?? MAX_MS);
   const folderMs = limit.folderMs ?? FOLDER_MS;
   const open = limit.open ?? opendir;
+  const resolve = limit.resolve ?? real;
   let left = limit.entries ?? MAX_ENTRIES;
   const paths = new Set<string>();
   const unread = new Set<string>();
@@ -96,8 +105,9 @@ export async function findDropped(
   if (closed(name)) return result(false);
   const folders: DropRoot[] = [];
   for (const root of roots) {
+    if (Date.now() > end) return result(true);
     try {
-      const path = await within(folderMs, root.path, () => realpath(root.path));
+      const path = await within(folderMs, root.path, () => resolve(root.path));
       if (!isClosed(path)) folders.push({ ...root, path });
     } catch (e) {
       if (refusedRead(e) || e instanceof NoAnswer) unread.add(root.path);

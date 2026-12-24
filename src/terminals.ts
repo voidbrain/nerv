@@ -5,6 +5,7 @@
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
@@ -521,7 +522,9 @@ export class Terminals {
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
     const folders = this.deps.folders();
-    const home = folders.find((f) => f.id === 'home')?.path;
+    const at = folders.find((f) => f.id === 'home')?.path;
+    // In the form the search gives: Windows has a short and a long name for one folder.
+    const home = at && (await realpath(at).catch(() => at));
     const { paths, partial, unread } = await findDropped(file, dropRoots(folders, entry));
     const short = (path: string) => (home && inside(path, home) ? `~${path.slice(home.length)}` : path);
     const found = paths.flatMap((path) => {
