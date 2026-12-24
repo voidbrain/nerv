@@ -8,7 +8,7 @@
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "Each agent window shows its status and last report line (the relay view) and the usage bar F-170-T06; the herdr Coordinator panel (coordinator:F-026-T06) is no longer needed and is noted as superseded",
-    "Built 2026-12-24 as in the approved picture coding-page-active-1440.png: \"working\" or \"waiting for you\", a line and the provider's use. The line is the title the agent gives its window, not its last sentence: a terminal's output does not say which text is the report (docs/decisions/web-terminals.md, section 6). Built with a stand-in agent; F-174-T06 is the check with real ones"
+    "Built 2026-12-24 as in the approved picture coding-page-active-1440.png: \"working\", \"quiet for 2 min\" or, only on a sign that the agent asks, \"waiting for you\"; a line and the provider's use. The line is the title the agent gives its window, not its last sentence: a terminal's output does not say which text is the report (docs/decisions/web-terminals.md, section 6). Built with a stand-in agent; F-174-T06 is the check with real ones"
   ],
   "dependsOn": [
     "F-174-T03"

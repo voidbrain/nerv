@@ -13,22 +13,19 @@ import {
   type WindowRect,
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
-import { formatDate } from '../../src/dates.ts';
 import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import type { UsageTone, UsageView } from '../../src/usage-allowance.ts';
 import { freeCell, placed } from '../../src/terminal-windows.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
+import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
 import { TerminalWindow } from './terminal-window.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 16;
 const SAVE_AFTER_MS = 1000;
-/** As the header's rings. */
-const USAGE_EVERY_MS = 60_000;
-/** An agent whose allowance has another name (src/usage-allowance.ts). */
-const PROVIDER: Record<string, string> = { agy: 'antigravity' };
+const CLOCK_EVERY_MS = 10_000;
 
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
@@ -116,10 +113,16 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
               <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
                 @for (w of windows(); track w.id) {
                   <ng-template #state>
-                    @if (runs(w.id) && says()[w.id]; as s) {
-                      <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
-                        s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
-                      }}</bx-badge>
+                    @if (told(w.id); as s) {
+                      @if (s.state === 'quiet') {
+                        <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                          quiet(s.since)
+                        }}</bx-badge>
+                      } @else {
+                        <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
+                          s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
+                        }}</bx-badge>
+                      }
                     } @else {
                       <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
                         runs(w.id) ? t().tmStateOpen : t().tmStateClosed
@@ -156,7 +159,7 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
                       (reopen)="open(w.folder, w.agent, w)"
                       (says)="hear(w.id, $event)"
                     >
-                      @if (runs(w.id) && says()[w.id]; as s) {
+                      @if (told(w.id); as s) {
                         @let u = usage(w.agent);
                         @if (s.line || u) {
                           <div class="says">
@@ -167,11 +170,11 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
                                 [title]="u.title"
                                 [label]="u.label"
                                 [value]="u.used"
-                                [valueText]="u.used + '%'"
+                                [valueText]="u.text"
                                 [tone]="u.tone"
                               />
                               <!-- The meter says it to a screen reader. -->
-                              <span class="use" aria-hidden="true">{{ u.label }}: {{ u.used }}%</span>
+                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
                             }
                           </div>
                         }
@@ -239,6 +242,7 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
     }
     .says {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 12px;
       padding: 4px 8px;
@@ -247,7 +251,7 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
       border-bottom: 1px solid var(--border);
     }
     .last {
-      flex: 1;
+      flex: 1 1 128px;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -255,6 +259,9 @@ const PROVIDER: Record<string, string> = { agy: 'antigravity' };
     }
     .use {
       white-space: nowrap;
+    }
+    .full {
+      color: var(--danger);
     }
     .says bx-meter {
       flex: 0 1 96px;
@@ -298,9 +305,11 @@ export class TerminalsPanel {
   /** Set while terminals can be opened here: the page then gives them the wide column. */
   protected readonly on = computed(() => (this.list()?.off === null ? '' : null));
   protected readonly windows = signal<SavedWindow[]>([]);
-  /** F-174-T05: what each agent's terminal says, and the providers' use, read only while an agent's window is here. */
+  /** F-174-T05: what each agent's terminal says, and its provider's use as the header read it. */
   protected readonly says = signal<Record<string, AgentSays>>({});
-  private readonly allowances = signal<UsageView | null>(null);
+  private readonly reading = inject(UsageReading).view;
+  /** For "quiet for 2 min"; moves while an agent's window is here. */
+  private readonly now = signal(Date.now());
   protected readonly picked = signal('');
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
@@ -355,14 +364,8 @@ export class TerminalsPanel {
     const agents = computed(() => this.windows().some((w) => w.agent && this.runs(w.id)));
     effect((clean) => {
       if (!agents()) return;
-      const read = () =>
-        void this.session.request('usage').then(
-          (v) => this.allowances.set(v as UsageView),
-          () => this.allowances.set(null),
-        );
-      read();
-      const timer = setInterval(read, USAGE_EVERY_MS);
-      clean(() => clearInterval(timer));
+      const clock = setInterval(() => this.now.set(Date.now()), CLOCK_EVERY_MS);
+      clean(() => clearInterval(clock));
     });
     inject(DestroyRef).onDestroy(() => {
       opener.folders.set(new Set());
@@ -393,28 +396,23 @@ export class TerminalsPanel {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
 
+  /** What a running agent says; nothing once it has ended and the window is a plain terminal again. */
+  protected told(id: string): AgentSays | undefined {
+    const says = this.runs(id) ? this.says()[id] : undefined;
+    return says?.state === 'ended' ? undefined : says;
+  }
   protected hear(id: string, says: AgentSays): void {
+    this.now.set(Date.now());
     this.says.update((all) => ({ ...all, [id]: says }));
   }
-  /** The shortest window of the agent's provider that still holds, as in the header; none when nobody reports it. */
-  protected usage(agent?: string): { label: string; used: number; tone: UsageTone; title: string } | undefined {
-    const view = this.allowances();
-    if (!agent || view?.state !== 'ready') return undefined;
-    const [w] = (view.providers.find((p) => p.provider === (PROVIDER[agent] ?? agent))?.windows ?? [])
-      .filter((x) => !x.stale)
-      .sort((a, b) => (a.windowMinutes ?? Infinity) - (b.windowMinutes ?? Infinity));
-    if (!w) return undefined;
-    const t = this.t();
-    const label =
-      w.windowMinutes !== null && w.windowMinutes < 1440
-        ? `${Math.round(w.windowMinutes / 60)} h`
-        : w.letter === 'W'
-          ? t.usWeek
-          : w.letter === 'M'
-            ? t.usMonth
-            : w.bucket;
-    const title = w.resetsAt ? t.usResets.replace('{d}', formatDate(w.resetsAt, this.lang()).full) : '';
-    return { label, used: Math.round(w.usedPercent), tone: w.tone, title };
+  /** "quiet" in its first minute, then with the time. */
+  protected quiet(since = this.now()): string {
+    const minutes = Math.floor((this.now() - since) / 60_000);
+    if (minutes < 1) return this.t().tmStateQuiet;
+    return this.t().tmStateQuietFor.replace('{time}', spanText(minutes));
+  }
+  protected usage(agent?: string): AgentUse | undefined {
+    return agentUse(this.reading(), agent, this.now(), this.lang());
   }
 
   private async load(): Promise<void> {

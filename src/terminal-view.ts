@@ -5,7 +5,10 @@ export type TerminalsOff = 'no-guard' | 'no-package';
 
 /** F-174-T05: what an agent's terminal says about itself (src/terminal-status.ts); `line` is redacted. */
 export interface AgentSays {
-  state: 'working' | 'waiting';
+  /** `quiet`: it writes nothing, which does not say why; `waiting`: it gave a sign that it asks its owner; `ended`: the shell is back. */
+  state: 'working' | 'quiet' | 'waiting' | 'ended';
+  /** Quiet since when, in milliseconds since 1970. */
+  since?: number;
   line?: string;
 }
 
