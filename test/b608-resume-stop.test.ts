@@ -11,7 +11,7 @@ import { afterEach, describe, it } from 'node:test';
 import { promisify } from 'node:util';
 import { ClaudeCodeResumeAdapter } from '../src/claude-resume-adapter.ts';
 import { readScrolls } from '../src/config.ts';
-import { createHeadlessResumeDeps } from '../src/headless-resume.ts';
+import { createHeadlessResumeDeps, saysLimit } from '../src/headless-resume.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import {
   DescendantTracker,
@@ -395,6 +395,106 @@ describe('B-608 a resumed session that is stopped or fails', { skip: process.pla
     await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 2000);
   });
 
+  for (const who of ['the service', 'a command'])
+    it(`B-608-T04 the process table does not come in time: ${who} ${who === 'a command' ? 'ends' : 'holds'} the program, and says so`, async () => {
+      const { home, bin, repoPath, pid } = setup(`exec '${process.execPath}' "$(dirname "$0")/agent.mjs"`);
+      writeFileSync(join(bin, 'agent.mjs'), STUBBORN);
+      const psPath = join(bin, 'slow-ps');
+      writeFileSync(psPath, `#!/bin/sh\n[ -f '${bin}/busy' ] && exec sleep 5\nexec /bin/ps "$@"\n`, { mode: 0o755 });
+      const store = open(home);
+      try {
+        record(store, repoPath);
+        const stopping = new AbortController();
+        const messages: string[] = [];
+        const pass = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+          owner: 'test',
+          now: RESET + 1,
+          stopGraceMs: 300,
+          lastLookMs: 300,
+          signal: stopping.signal,
+          psPath,
+          ...(who === 'the service' ? { holdUnseen: true } : {}),
+          notify: (message) => String(messages.push(message)),
+        });
+        await until('the stand-in runs', () => pid('main.pid') > 0 && pid('child.pid') > 0);
+        await new Promise((r) => setTimeout(r, 1500));
+        writeFileSync(join(bin, 'busy'), '');
+        await new Promise((r) => setTimeout(r, 1200));
+        stopping.abort();
+        await pass;
+        assert.equal(messages.length, 1);
+        if (who === 'the service') {
+          assert.ok(alive(pid('main.pid')));
+          assert.match(messages[0]!, /was resumed and then held, because NERV was stopping/);
+          assert.equal(store.resumeIntents.runs().length, 1);
+        } else {
+          await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 2000);
+          assert.match(messages[0]!, /was resumed and then stopped, because NERV was stopping/);
+        }
+      } finally {
+        store.close();
+      }
+    });
+
+  it('B-608-T04 a session resumed by hand is told also when NERV dies between its end and the telling', async () => {
+    const { home } = setup(null);
+    const store = open(home);
+    try {
+      const { id } = store.resumeIntents.create({
+        targetKind: 'cli-job',
+        targetId: 'sess-0013',
+        targetFingerprint: 'invented',
+        permissionScope: {
+          allowedAction: 'resume-named-job',
+          targetId: 'sess-0013',
+          allowSecurityPrompts: false,
+          allowLimitBypass: false,
+          modelOverrideBlocked: true,
+          grantedBy: 'owner',
+        },
+        resetAt: Date.now() - 1000,
+        expiresAt: Date.now() + 3_600_000,
+      });
+      store.resumeIntents.claimLease(id, 'cli', 60_000);
+      // Its program and its command are gone: no process has these numbers.
+      store.resumeIntents.noteRun({ intentId: id, pid: 9_999_998, processes: [], owner: [9_999_999, 1] });
+      const messages: string[] = [];
+      const pass = (notify: (message: string) => string) =>
+        runSessionLimitTick(store.sessionLimits, store.resumeIntents, { owner: 'test', notify });
+      await assert.rejects(
+        pass(() => {
+          throw new Error('NERV ends here');
+        }),
+      );
+      for (let i = 0; i < 2; i++) await pass((message) => String(messages.push(message)));
+      assert.equal(messages.length, 1);
+      assert.match(messages[0]!, /sess-0013 was resumed and then .*uncommitted/);
+      assert.equal(store.resumeIntents.get(id)!.status, 'failed');
+    } finally {
+      store.close();
+    }
+  });
+
+  // The words are those of the installed Claude Code 2.1.358.
+  it("B-608-T04 knows Claude Code's own words for a limit, and what only sounds like one", () => {
+    for (const words of [
+      "You've hit your limit · resets 3pm",
+      "You've hit your session limit",
+      "You've hit your usage limit",
+      "You've hit your Opus limit",
+      "You've reached your Fable limit for this week.",
+      'Claude AI usage limit reached|1900000000',
+    ])
+      assert.ok(saysLimit(words), words);
+    for (const words of [
+      'Server is temporarily limiting requests (not your usage limit)',
+      "You've hit your fast limit",
+      'Context limit reached · /compact to continue',
+      'Budget limit reached',
+    ])
+      assert.equal(saysLimit(words), false, words);
+  });
+
   it('NERV waits for its process while that ends a resumed session, and only then', async () => {
     const dir = tempDir('nerv-b608-slow-');
     const end = async (resuming: boolean) => {
@@ -685,6 +785,8 @@ describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: proce
         cli.kill('SIGINT');
         await new Promise((r) => setTimeout(r, 300));
         const atOnce = said;
+        // Later than the same press passed on by npm can come (below).
+        await new Promise((r) => setTimeout(r, 900));
         cli.kill('SIGINT');
         await ended;
         await until('both end', () => !alive(pid('main.pid')) && !alive(pid('child.pid')), 1000);
@@ -693,6 +795,32 @@ describe('B-608-T02 a session resumed by the Claude Code adapter', { skip: proce
         cli.kill('SIGKILL');
       }
     });
+
+  // `npm start` passes on the Ctrl-C that the terminal has sent already: one press arrives twice.
+  it('B-608-T04 one Ctrl-C that arrives twice leaves the session its time to end', async () => {
+    const { home, repoPath, pid } = setup(
+      `${VERSION}trap 'sleep 0.7; echo done > clean; exit 0' TERM\necho $$ > main.pid\nwhile :; do sleep 0.1; done`,
+    );
+    const store = open(home, 'nerv.sqlite');
+    intent(store, 'intent-5');
+    store.close();
+    const cli = spawn(process.execPath, [CLI, 'resume-intent', 'tick', '--claude-code'], {
+      cwd: repoPath,
+      env: { ...process.env, NERV_HOME: home },
+      stdio: 'ignore',
+    });
+    const ended = new Promise((done) => cli.once('exit', done));
+    try {
+      await until('the stand-in runs', () => pid('main.pid') > 0);
+      cli.kill('SIGINT');
+      await new Promise((r) => setTimeout(r, 50));
+      cli.kill('SIGINT');
+      assert.equal(await ended, 0);
+      assert.ok(existsSync(join(repoPath, 'clean')), 'the session ended by itself');
+    } finally {
+      cli.kill('SIGKILL');
+    }
+  });
 
   it('Ctrl-C on the command ends the session and what it started', async () => {
     const { home, repoPath, pid } = setup(VERSION + CHILD);

@@ -136,11 +136,22 @@ describe('B-608-T04 the service is stopped while it resumes a session', { skip: 
     }
   });
 
+  it('one Ctrl-C that arrives twice, as `npm start` passes it on, is one', async () => {
+    await resuming();
+    service!.kill('SIGINT');
+    await new Promise((r) => setTimeout(r, 50));
+    service!.kill('SIGINT');
+    await until('the service ends', ended);
+    assert.equal(service!.exitCode, 0);
+    assert.deepEqual(pids.map(alive), [false, false]);
+  });
+
   it('a second Ctrl-C ends it and the session at once, and the first one says that it is stopping', async () => {
     const { said } = await resuming();
     service!.kill('SIGINT');
     await new Promise((r) => setTimeout(r, 300));
     const atOnce = said();
+    await new Promise((r) => setTimeout(r, 900));
     service!.kill('SIGINT');
     await until('the service ends', ended, 3000);
     await until('the session ends', () => !pids.some(alive), 1000);
