@@ -1,6 +1,7 @@
 import { MAX_WITH_PAGE } from './comms-view.ts';
 import type { Ask } from './model.ts';
 import type { Effect, Verdict } from './policy.ts';
+import { knownColour } from './print-colour.ts';
 import type { NamedPart } from './print-job.ts';
 /**
  * Casper, the intent seat (F-017). Reasoning-blind: it sees the owner's request and the exact action, never the
@@ -51,7 +52,8 @@ const PLAIN = new Set(
    i me to ora adesso poi now then please per favore piacere grazie thanks ciao hi nerv misato sì si ok okay yes
    il lo la gli le l un uno una dei degli delle di del dello della d da per a al the an of for from my mio mia
    e ed anche and also plus s pezzo pezzi parte parti piece pieces part parts copia copie copy copies
-   due tre quattro cinque sei two three four five six nuova nuovo nuove nuovi new`.split(/\s+/),
+   su sul sulla on due tre quattro cinque sei two three four five six nuova nuovo nuove nuovi new
+   ultima ultimo latest newest versione version con with letto bed`.split(/\s+/),
 );
 
 /**
@@ -74,7 +76,8 @@ export function judgedStart(
   let owner = plate.map(() => false);
   for (const text of texts) {
     const words = new Set(wordsOf(text));
-    if (![...words].every((word) => PLAIN.has(word) || known.has(word) || /^x?\d+$/.test(word))) break;
+    if (![...words].every((word) => PLAIN.has(word) || known.has(word) || knownColour(word) || /^x?\d+$/.test(word)))
+      break;
     owner = named.map((said) => said.length > 0 && said.every((word) => words.has(word)));
     if (named.flat().some((word) => words.has(word) && !PLAIN.has(word))) break;
   }
