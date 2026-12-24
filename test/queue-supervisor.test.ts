@@ -126,6 +126,7 @@ function harness(
     },
     cancelCard: async (id) => void decisions.set(id, { ...decisions.get(id)!, decision: 'reject' }),
     notify: (message) => notes.push(message),
+    timeZone: () => 'UTC',
     ...(options.allowances ? { allowances: () => options.allowances! } : {}),
     branchPrs: async (_repo, branch) => {
       if (options.branchPrsFailures) {
@@ -665,7 +666,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     assert.equal(h.notes.length, 0);
     h.advance(3 * 3_600_000);
     await h.supervisor.tick();
@@ -850,7 +851,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 100)] });
     await limited(h);
     assert.equal(h.cards.length, 1);
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
   });
 
   it('a declined offer goes back to waiting; after the reset the queue asks again for its own runner', async () => {
@@ -861,7 +862,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     await h.supervisor.tick();
     assert.equal(h.cards.length, 2, 'no second offer for the same limit');
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
     assert.equal(h.cards.length, 3);
@@ -894,7 +895,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     for (let i = 0; i < 4; i++) await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.cards.length, 1, 'no card for the limited runner');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
   });
 
   // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.
@@ -913,7 +914,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     );
     assert.notEqual(h.queues.grants.get(1, 1)!.state, 'approved');
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset), 'it says it waits for the provider’s reset');
+    assert.match(h.status(1).wait!, /reset at 12:00$/, 'it says it waits for the provider’s reset');
   });
 
   // Review of #1993: past the reset, a declined or expired card for the queue's own runner is asked again only by a save.
@@ -1651,6 +1652,81 @@ describe('F-268-T07: at 90% of a subscription’s window its queues start nothin
   });
 });
 
+describe('F-268-T08: a wait names the time where the owner is, and the day when it is not today', () => {
+  const words = {
+    en: {
+      quota: (at: string) => `waits for the provider's reset at ${at}`,
+      'session-resume': (at: string) => `the job's own session resumes on its own at ${at}`,
+      'day-credit': (at: string) =>
+        `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
+    },
+    it: {
+      quota: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+      'session-resume': (at: string) => `la sessione del job riparte da sola alle ${at}`,
+      'day-credit': (at: string) =>
+        `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
+    },
+  };
+  const times = {
+    en: [
+      ['2030-01-08T12:00:00.000Z', '13:00'],
+      ['2030-01-08T23:30:00.000Z', '00:30 on 9 Jan'],
+    ],
+    it: [
+      ['2030-01-08T12:00:00.000Z', '13:00'],
+      ['2030-01-08T23:30:00.000Z', '00:30 del 9 gen'],
+    ],
+  } as const;
+  const started = async (language: 'en' | 'it', allowances: AllowanceSnapshot[]) => {
+    const h = harness({ queues: 1, local: false, language, allowances });
+    h.deps.timeZone = () => 'Europe/Rome';
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    return h;
+  };
+  const use = (provider: string, usedPercent: number, resetsAt: string | null): AllowanceSnapshot => ({
+    provider,
+    observedAt: '2030-01-08T09:00:00.000Z',
+    buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt }],
+  });
+  for (const language of ['en', 'it'] as const)
+    for (const [at, said] of times[language]) {
+      for (const cause of ['quota', 'session-resume', 'day-credit'] as const)
+        it(`${cause}, ${said} (${language})`, async () => {
+          const h = await started(language, [use('claude', 10, at), use('codex', 100, at)]);
+          h.deps.creditBackAt = () => at;
+          h.endJob('job-1', 'failed', 'an invented end', { cause, ...(cause === 'day-credit' ? {} : { resetAt: at }) });
+          await h.supervisor.tick();
+          assert.equal(h.status(1).wait, words[language][cause](said));
+        });
+      it(`the card that offers another agent, ${said} (${language})`, async () => {
+        const h = await started(language, [use('claude', 10, at), use('codex', 20, at)]);
+        h.endJob('job-1', 'failed', 'an invented end', { cause: 'quota', resetAt: at });
+        await h.supervisor.tick();
+        assert.ok(h.cards.at(-1)!.request.includes(language === 'en' ? `until ${said}. ` : `fino alle ${said}. `));
+      });
+    }
+
+  it('the 5-hour limit, over midnight', async () => {
+    const read = '2030-01-08T22:30:00.000Z';
+    for (const [language, wait] of [
+      ['en', '95% of Claude’s 5-hour limit is used (read at 23:30): it goes on at 02:00 on 9 Jan'],
+      ['it', 'è usato il 95% del limite di 5 ore di Claude (letto alle 23:30): riparte alle 02:00 del 9 gen'],
+    ] as const) {
+      const allowances = [use('claude', 10, null)];
+      const h = await started(language, allowances);
+      h.queues.progress(1, A1, { state: 'done', pr: 7 });
+      h.endJob('job-1');
+      h.advance(Date.parse(read) - Date.parse('2030-01-08T09:00:00.000Z'));
+      allowances[0] = { ...use('claude', 95, '2030-01-09T01:00:00.000Z'), observedAt: read };
+      await h.supervisor.tick();
+      assert.equal(h.status(1).wait, wait);
+    }
+  });
+});
+
 describe('B-492-T01: an Antigravity step stopped by its quota waits for the reset agy usage names', () => {
   const reset = '2030-01-08T12:00:00.000Z';
   const reading = (usedPercent: number, observedAt: string, provider = 'antigravity'): AllowanceSnapshot => ({
@@ -1687,7 +1763,7 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     for (let i = 0; i < 3; i++) await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     assert.equal(h.notes.length, 0);
     h.advance(3 * 3_600_000);
     await h.supervisor.tick();
@@ -1702,7 +1778,7 @@ describe('B-492-T01: an Antigravity step stopped by its quota waits for the rese
     readings[0] = reading(100, '2030-01-08T09:05:30.000Z');
     h.advance(5 * 60_000);
     await h.supervisor.tick();
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     assert.equal(h.starts.length, 1);
   });
 

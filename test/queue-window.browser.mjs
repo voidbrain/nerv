@@ -18,7 +18,7 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      held: /93% of Claude’s 5-hour limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d\./,
+      held: /93% of Claude’s 5-hour limit is used \(read at \d\d:\d\d\)\. Q-01 and Q-02 go on at \d\d:\d\d( on \d+ \w+)?\./,
       heldOne: /93% of Claude’s 5-hour limit is used \(read at \d\d:\d\d\)\. Q-02 goes on at /,
       press: ['Q-01: go on anyway', 'Q-02: go on anyway'],
       on: 'Q-01 goes on past 90% of Claude’s 5-hour limit until ',
@@ -30,7 +30,7 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'it',
     {
-      held: /È usato il 93% del limite di 5 ore di Claude \(letto alle \d\d:\d\d\)\. Q-01 e Q-02 ripartono alle \d\d:\d\d\./,
+      held: /È usato il 93% del limite di 5 ore di Claude \(letto alle \d\d:\d\d\)\. Q-01 e Q-02 ripartono alle \d\d:\d\d( del \d+ \w+)?\./,
       heldOne: /È usato il 93% del limite di 5 ore di Claude \(letto alle \d\d:\d\d\)\. Q-02 riparte alle /,
       press: ['Q-01: vai avanti lo stesso', 'Q-02: vai avanti lo stesso'],
       on: 'Q-01 va avanti oltre il 90% del limite di 5 ore di Claude fino alle ',
