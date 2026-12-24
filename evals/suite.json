@@ -586,15 +586,16 @@
     {
       "id": "browser-workshop-x",
       "files": [
-        "test/workshop-river-batch-landing.browser.mjs",
+        "test/double-press-home.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs"
       ],
       "families": [
         "workshop-river",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 9
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-y",
@@ -676,14 +677,15 @@
       "files": [
         "test/job-page.browser.mjs",
         "test/misato-follows.browser.mjs",
-        "test/double-press-home.browser.mjs"
+        "test/workshop-river-batch-landing.browser.mjs"
       ],
       "families": [
         "coding-jobs",
         "workshop-turn",
+        "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 5
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-u",
