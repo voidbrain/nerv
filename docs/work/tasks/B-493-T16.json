@@ -4,16 +4,21 @@
   "parent": "B-493",
   "title": "A push that changes a folder agy runs hooks from is never covered by a standing approval",
   "goal": "A job cannot bring .agents/hooks.json to main without the owner's yes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "protectedPushFiles (src/coding-job.ts) also lists .agents, .agent, _agents and _agent, at the top and in any folder below, in any letter case: a job can commit .agents/hooks.json through Git's index without writing the folder, and once it is on main agy runs those hooks outside its sandbox (reproduced in the review of #2379 at 4553b936, point 2; failing test first).",
-    "A job's own commit that adds or changes one of these folders is seen before its next agy run in that worktree: the self-check refuses a worktree that has one (B-493-T06), with a test for one that is only in the index."
+    "A job's own commit that adds or changes one of these folders is seen before its next agy run in that worktree: the self-check refuses a worktree that has one (B-493-T06), with a test for one that is only in the index.",
+    "2026-12-24, built (isAgyFolder in src/coding-job.ts, test/queue-standing-grant.test.ts, test/b493-agy-self-check.test.ts), tests first. The self-check looks in the worktree's last commit: a job's own commit comes into it that way.",
+    "2026-12-24, review of #2616: a push that added a submodule named .agents went out under a standing approval, because diff.ignoreSubmodules=all (NERV's Git settings) and ignore = all in the job's .gitmodules leave it out of the diff. The diffs that decide on a push or show it to the owner now name submodules, for every agent: standingPushRefusal, pushedFiles, the job card's text and numbers, and the list of changed files (test/b493-hidden-submodule.test.ts, failing first)."
   ],
   "dependsOn": [
     "B-493-T06"
   ],
   "resources": [
-    "src/coding-job.ts"
+    "src/coding-job.ts",
+    "src/coding-job-view.ts",
+    "src/coding-job-changes.ts",
+    "src/file-texts.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -33,7 +38,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2616,
+      "note": "the step"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
