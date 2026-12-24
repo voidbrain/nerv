@@ -174,7 +174,10 @@ describe('B-493-T10: findJobProcesses', { skip }, () => {
   });
 });
 
-it('B-493-T10: says it could not check where there is no macOS sandbox to ask', { skip: !skip }, async () => {
+it('B-493-T10: says it could not check where there is no macOS sandbox to ask', async (t) => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  t.after(() => Object.defineProperty(process, 'platform', platform));
+  Object.defineProperty(process, 'platform', { ...platform, value: 'linux' });
   await assert.rejects(
     findJobProcesses({ closed: '/nowhere/a', open: '/nowhere/b' }, []),
     /could not check whether something of the job still runs/,
