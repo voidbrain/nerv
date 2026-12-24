@@ -129,6 +129,9 @@ const ALIASES: Record<string, string> = {
   retro: 'back',
   culo: 'back',
   antenne: 'back',
+  posteriore: 'back',
+  posteriori: 'back',
+  rear: 'back',
   feet: 'foot',
   piede: 'foot',
   piedi: 'foot',
@@ -139,6 +142,20 @@ const ALIASES: Record<string, string> = {
   arm: 'foot',
   arms: 'foot',
 };
+/** B-615: the drone has two bumpers, so the word alone asks which, also when Blueprints lists it for one of them. */
+const BUMPER = /\bparaurti\b/gu;
+/** The bumper in front holds the camera; a foot "anteriore" is not that. */
+const FRONT_BUMPER = /\b(?:bumper\s+anterior[ei]|front\s+bumpers?)\b/gu;
+/** B-615: "la pinna nuova", "the latest version": the blueprint's version is the newest one, so these say nothing more. */
+const NEWEST = new Set(
+  'nuovo nuova nuovi nuove ultimo ultima ultimi ultime aggiornato aggiornata new newest latest last updated'.split(' '),
+);
+const VERSION = new Set(['versione', 'version']);
+/** B-615: these ask for something else than the part on file ("la pinna vecchia", "without the bed", "versione 2"). */
+const OTHER_ONE =
+  /^(?:vecchi[oae]?|precedent[ei]|original[ei]?|prim[oa]|old|older|previous|first|altr[oaie]|other|another|senza|without|non|not|no|versione?|.*\d.*)$/u;
+/** B-615: what follows describes the part: "la pinna con il letto per il gps". */
+const DESCRIBES = new Set(['con', 'col', 'per', 'che', 'with', 'for', 'that']);
 const ARM_GUARD = /\barm\s+guards?\b/gu;
 /** "entrambi", "tutti e due", "both": the left and the right part. */
 const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
@@ -162,7 +179,7 @@ const ELIDED = /(^|\s)l['’]\s*/gu;
 const plural = (word: string) => word === 'feet' || (word.length > 3 && /[is]$/u.test(word));
 /** "sx e dx", "left and right", "un piedino sx, uno dx". */
 const AND = /\s*[,;]\s*|\s+(?:e|ed|and|plus|\+)\s+/u;
-const FILLER = new Set(['il', 'lo', 'la', 'i', 'gli', 'le', 'the', 'di', 'del', 'dei', 'of', 'copie', 'copies']);
+const FILLER = new Set('il lo la i gli le the di del dei della dello delle degli of copie copies'.split(' '));
 /** Slicer input in order of preference; Blueprints may also keep drawings and photos beside it. */
 const PRINTABLE = ['.3mf', '.stl', '.obj', '.step'];
 const fold = (s: string) => s.normalize('NFC').toLocaleLowerCase().trim();
@@ -287,9 +304,9 @@ async function preparePlate(
     const plate: { part: PartFile; copies: number }[] = [];
     for (const item of wantedParts(partWords, one)) {
       const said = item.words.join(' ');
-      const picked = await pickParts(printed, item, detail);
+      const picked = await pickParts(printed, item, detail, lang);
       if (typeof picked === 'string') {
-        const names = printed.map((p) => p.name).join(', ');
+        const names = printed.map((p) => (it ? italianName(p) : p.name)).join(', ');
         return ask(
           picked === 'none'
             ? it
@@ -383,11 +400,38 @@ async function preparePlate(
   }
 }
 
-const described = (parts: PartFile[]) =>
+/** The words a part goes by: its id, its name and the nicknames Blueprints lists, without their endings. */
+const partTerms = (p: PrintedPart) =>
+  fold(
+    `${p.part.replace(/-/g, ' ')} ${p.name} ${(Array.isArray(p.aliases) ? p.aliases.filter((a) => typeof a === 'string') : []).join(' ')}`,
+  )
+    .split(/[\s,]+/u)
+    .map(stem);
+
+/** B-615: a part as the owner calls it, with its name in Blueprints: "paraurti posteriore (O4 antennas, back bumper)". */
+function italianName(p: PrintedPart & { side?: string }): string {
+  const words = partTerms({ ...p, aliases: [] });
+  const has = (...all: string[]) => all.every((w) => words.includes(stem(w)));
+  const side = p.side === 'left' || has('left') ? ' sinistro' : p.side === 'right' || has('right') ? ' destro' : '';
+  const detail = [p.name, ...p.positions].join(', ');
+  const name = has('foot')
+    ? `piedino${side}`
+    : has('fin')
+      ? 'pinna'
+      : has('back', 'bumper')
+        ? 'paraurti posteriore'
+        : has('camera', 'bumper')
+          ? 'paraurti anteriore'
+          : '';
+  return name ? `${name} (${detail})` : detail;
+}
+
+const described = (parts: PartFile[], lang: 'it' | 'en') =>
   parts
-    .map(
-      (m) =>
-        `${m.name} (${[m.side !== 'none' ? m.side : '', m.positions.join(' ')].filter(Boolean).join(', ') || m.part})`,
+    .map((m) =>
+      lang === 'it'
+        ? italianName(m)
+        : `${m.name} (${[m.side !== 'none' ? m.side : '', m.positions.join(' ')].filter(Boolean).join(', ') || m.part})`,
     )
     .join(', ');
 
@@ -396,22 +440,40 @@ async function pickParts(
   printed: PrintedPart[],
   item: Wanted,
   detail: (part: string) => Promise<PartFile>,
+  lang: 'it' | 'en',
 ): Promise<PartFile[] | 'none' | string> {
   const position = item.words.find((w) => /^m[1-4]$/.test(w));
-  const words = item.words.filter((w) => w !== position);
+  const newest = item.words.some((w) => NEWEST.has(w));
+  let words = item.words
+    .filter((w) => w !== position && !NEWEST.has(w) && !(newest && VERSION.has(w)))
+    .join(' ')
+    .replace(BUMPER, printed.some((p) => partTerms(p).includes('bumper')) ? 'bumper' : 'paraurti')
+    .replace(FRONT_BUMPER, 'camera bumper')
+    .split(' ')
+    .filter(Boolean);
+  // "la nuova di Smoke" names no part.
+  if (!words.length && item.words.some((w) => w !== position)) return 'none';
   const matching = (named: string[]) =>
     printed.filter((p) => {
-      const have = fold(
-        `${p.part.replace(/-/g, ' ')} ${p.name} ${(Array.isArray(p.aliases) ? p.aliases.filter((a) => typeof a === 'string') : []).join(' ')}`,
-      )
-        .split(/\s+/u)
-        .map(stem);
-      return named.every((w) => have.includes(w)) && (!position || p.positions.includes(position));
+      const have = partTerms(p);
+      return named.every((w) => have.includes(stem(w))) && (!position || p.positions.includes(position));
     });
-  let candidates = matching(words.map(stem));
+  let candidates = matching(words);
   if (!candidates.length) {
     const aliased = words.join(' ').replace(ARM_GUARD, 'foot').split(/\s+/u).filter(Boolean);
-    candidates = matching([...new Set(aliased.map((w) => ALIASES[w] ?? w))].map(stem));
+    candidates = matching(aliased.map((w) => ALIASES[w] ?? w));
+  }
+  if (!candidates.length) {
+    // B-615: the words no part has only describe it, if the thing asked for is a part ("la pinna verde", not "il
+    // supporto gps"): in Italian it comes first, in English last. Every word that some part has must still fit.
+    const part = (w: string) => [w, ALIASES[w]].find((x) => x !== undefined && matching([x]).length > 0);
+    const end = words.findIndex((w) => DESCRIBES.has(w));
+    const thing = end < 0 ? words : words.slice(0, end);
+    const head = lang === 'it' ? thing[0] : thing.at(-1);
+    if (head && part(head) && !words.some((w) => !part(w) && OTHER_ONE.test(w))) {
+      words = words.filter(part);
+      candidates = matching(words.map((w) => part(w)!));
+    }
   }
   const details: PartFile[] = [];
   for (const c of candidates.slice(0, 8)) details.push(await detail(c.part));
@@ -424,7 +486,7 @@ async function pickParts(
   ) {
     // B-481-T01: "due piedini" counts single parts, split left and right; an odd count asks which side.
     if (item.count !== undefined) {
-      if (item.count % 2) return described(details);
+      if (item.count % 2) return described(details, lang);
       item.count /= 2;
     }
     Object.assign(item, { side: 'both', pair: true });
@@ -434,7 +496,7 @@ async function pickParts(
   for (const side of sides) {
     const matches = details.filter((d) => !side || d.side === side);
     if (!matches.length) return 'none';
-    if (matches.length > 1) return described(matches);
+    if (matches.length > 1) return described(matches, lang);
     picked.push(matches[0]!);
   }
   return picked;

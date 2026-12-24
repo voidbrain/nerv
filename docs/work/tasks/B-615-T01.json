@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-615-T01",
+  "parent": "B-615",
+  "title": "Failing tests first: bumper words, \"the new one\" and describing words in a print phrase, then the fix",
+  "goal": "The owner's own words for a part find it, and anything unclear is asked back in Italian",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, in test/blueprint-print.test.ts, Italian and English: the four points of B-615's Check.",
+    "The Gauntlet planner pack has a case for each kind of phrase, Italian and English.",
+    "Still to see: a real print request on the live base once this is installed."
+  ],
+  "dependsOn": [
+    "B-481-T01"
+  ],
+  "resources": [
+    "src/blueprint-print.ts",
+    "test/blueprint-print.test.ts",
+    "evals/gauntlet/nerv-planner-v1.cases.json",
+    "docs/work/records/B-615.md",
+    "docs/work/tasks/B-615-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

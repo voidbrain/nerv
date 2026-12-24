@@ -587,3 +587,32 @@ test('B-615: an unknown part is asked back with the parts named in Italian', asy
     /: piedino sinistro \(AOS 5 foot, left\), piedino destro \(AOS 5 foot, right\), pinna \(GPS buzzer fin\), paraurti posteriore \(O4 antennas, back bumper\), paraurti anteriore \(AOS 5 camera bumper\)\. Quale\?$/,
   );
 });
+
+test('B-615: "l\'altra pinna" asks, a side is named once, and a nickname only Blueprints knows still counts', async () => {
+  const other = await prepareBlueprintPrint("stampa l'altra pinna di Smoke", smokeRead(SMOKE_BACK));
+  assert.ok('reply' in other, JSON.stringify(other));
+  const foot = await prepareBlueprintPrint('stampa il piedino di Smoke', smokeRead(SMOKE_BACK));
+  assert.ok('reply' in foot);
+  assert.match(
+    foot.reply.reply,
+    /: piedino sinistro \(AOS 5 foot, left\), piedino destro \(AOS 5 foot, right\)\. Quale\?$/,
+  );
+  const nose: FixturePart = { part: 'nose', name: 'Nose guard', side: 'none', qty: 1, aliases: ['paraurti'] };
+  const out = await prepareBlueprintPrint('stampa il paraurti di Smoke', smokeRead([...SMOKE, nose]));
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.deepEqual(out.prepared.request.part, smokeFile('nose'));
+});
+
+test('B-615: "stampa la pinna gps e le antenne di Butter" (owner 2026-12-24) is the fin and the back bumper of that drone', async () => {
+  const asked: unknown[] = [];
+  const read = smokeRead(SMOKE_BACK);
+  const out = await prepareBlueprintPrint('stampa la pinna gps e le antenne di Butter', async (server, tool, args) => {
+    if (tool === 'get_drone') asked.push(args.drone);
+    return read(server, tool, args);
+  });
+  assert.deepEqual(asked, ['Butter']);
+  assert.ok('prepared' in out, JSON.stringify(out));
+  assert.deepEqual(out.prepared.request.part, smokeFile(FIN));
+  assert.equal(out.prepared.request.copies ?? 1, 1);
+  assert.deepEqual(out.prepared.request.others, [{ ...smokeFile(BACK), copies: 1 }]);
+});
