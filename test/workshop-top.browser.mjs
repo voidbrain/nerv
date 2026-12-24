@@ -81,6 +81,11 @@ for (const [language, words] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node-box') && !!${q('[data-testid="wg-filter-goal"]')}`, 30000);
+        // B-610: the header's data and the language are answers of their own; the steps can be drawn before them.
+        await until(
+          `!!${q('[data-testid="ws-age"]')} && !!${q('[data-testid="ws-screen"]')} && document.documentElement.lang === '${language}'`,
+          30000,
+        );
 
         // The header: one line with the snapshot age, the index screen, Refresh (named) and Back to the dashboard.
         const head = await evaluate(`(() => {

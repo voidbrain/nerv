@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-610-T01",
+  "parent": "B-610",
+  "title": "The test of the Workshop's top waits for the header's answer too",
+  "goal": "The test measures the header once its own data is there",
+  "status": "implemented",
+  "acceptance": [
+    "Failing first: with the header's answer a second after the steps', the test fails as on Linux, in English and Italian",
+    "The test waits until the age, the link to the index screen and the page's language are there, then measures; no check is dropped or loosened"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/workshop-top.browser.mjs",
+    "docs/work/records/B-610.json",
+    "docs/work/records/B-610.md",
+    "docs/work/tasks/B-610-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24 with its test. No actual measured.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
