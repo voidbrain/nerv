@@ -62,7 +62,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readSshConfig } from './ssh-config.ts';
+import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
 import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
@@ -510,15 +510,20 @@ export function makeServer(
       reply(403, { error: 'Read-only client.' });
       return;
     }
+    // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
+    const ownSignIn = () => {
+      if (root || !admin) return undefined;
+      const device = devices.list().find((d) => d.id === devices.idOf(bearer));
+      return { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
+    };
+    // F-174-T24: a phone sees the hosts only where it may open a terminal and could read the config there anyway.
+    const sshHostsFor = (who: ReturnType<typeof ownSignIn>) =>
+      who !== undefined && (who.deviceId === 'dashboard' || options.terminals?.off() === null);
     try {
       if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
-        // The owner's own sign-ins, the dashboard and a paired device (F-174-T28), never the admin token programs hold.
-        const device = root ? undefined : devices.list().find((d) => d.id === devices.idOf(bearer));
-        const who =
-          root || !admin
-            ? undefined
-            : { bearer, device: device?.name ?? 'dashboard', deviceId: device?.id ?? 'dashboard' };
-        await handleTerminalRoute(options.terminals, req, path, who, body, reply);
+        await handleTerminalRoute(options.terminals, req, path, ownSignIn(), body, reply);
+      } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !sshHostsFor(ownSignIn())) {
+        reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });
       } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/tickets') {
         const value = await body(req);
         if (Object.keys(value).length !== 1 || typeof value.label !== 'string')
@@ -1831,9 +1836,9 @@ export function makeServer(
           reply(e.status, { error: e.message, code: e.code });
         }
       } else if (!options.native && options.sshConfig && req.method === 'GET' && path === '/api/ssh-config') {
-        // F-174-T24: the hosts of the owner's SSH config, with their addresses: for the signed-in page, never logged.
+        // F-174-T24: the hosts of the owner's SSH config, with their addresses: for the signed-in owner's page only, never logged.
         if (url.search) throw new Error('Unknown SSH config query.');
-        reply(200, readSshConfig(options.sshConfig));
+        reply(200, await readSshConfigApart(options.sshConfig));
       } else if (!options.native && store.sshHosts && path === '/api/ssh-hosts') {
         const hosts = store.sshHosts();
         if (req.method === 'GET') reply(200, { hosts: hosts.list() });
@@ -1843,7 +1848,7 @@ export function makeServer(
             return;
           }
           const b = await body(req);
-          const offered = readSshConfig(options.sshConfig).hosts.map((h) => h.alias);
+          const offered = (await readSshConfigApart(options.sshConfig)).hosts.map((h) => h.alias);
           try {
             reply(200, { hosts: hosts.save(b, offered) });
           } catch (e) {

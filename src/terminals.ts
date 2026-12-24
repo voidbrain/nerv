@@ -235,7 +235,8 @@ export class Terminals {
     return (this.deps.clock ?? Date.now)();
   }
 
-  private off(): TerminalsOff | null {
+  /** Why no terminal opens here, or null when one does. */
+  off(): TerminalsOff | null {
     if (!this.deps.guard) return 'no-guard';
     return this.deps.installed?.() === false ? 'no-package' : null;
   }

@@ -15,6 +15,7 @@ import {
   realpathSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 
 export interface SshCandidate {
   /** The `Host` name: what NERV saves, and what `ssh` is given later. */
@@ -37,7 +38,7 @@ export interface SshConfigRead {
   notes: SshConfigNote[];
 }
 
-/** `depth` is ssh's own limit for Include. */
+/** `depth` is ssh's own limit for Include; `bytes` is for the config and its included files together. */
 export const SSH_CONFIG_LIMITS = { depth: 16, files: 32, bytes: 256 * 1024, hosts: 500 } as const;
 
 /** A name `ssh` can only read as a host: no leading "-" (an option), no space, shell sign, "@", ":" or "/". */
@@ -109,14 +110,14 @@ const maybeKey = (file: string) =>
 const namedAsConfig = (file: string) =>
   /^config|\.(conf|config)$/i.test(basename(file)) || /\.d$/i.test(basename(dirname(file)));
 
-/** The text of a regular file, `large` over the limit; throws when it cannot be opened. */
-function readText(file: string): string | 'large' | null {
+/** The text of a regular file, `large` when it has more than `most` bytes; throws when it cannot be opened. */
+function readText(file: string, most: number): string | 'large' | null {
   // Not blocking on a pipe, not following a link put there after the check.
   const fd = openSync(file, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0));
   try {
     const stat = fstatSync(fd);
     if (!stat.isFile()) return null;
-    return stat.size > SSH_CONFIG_LIMITS.bytes ? 'large' : readFileSync(fd, 'utf8');
+    return stat.size > most ? 'large' : readFileSync(fd, 'utf8');
   } finally {
     closeSync(fd);
   }
@@ -143,6 +144,7 @@ class Reader {
   /** The files the config names as keys, wherever they lie: never opened. */
   private readonly keys = new Set<string>();
   private files = 0;
+  private left: number = SSH_CONFIG_LIMITS.bytes;
   private readonly folder: string;
   private readonly realFolder: string;
 
@@ -152,6 +154,7 @@ class Reader {
   }
 
   parse(text: string, outer: Block[], depth: number): void {
+    this.left -= Buffer.byteLength(text);
     let when = outer;
     const lines = text.split(/\r?\n/);
     for (const line of lines) {
@@ -224,7 +227,7 @@ class Reader {
       this.files++;
       let text: string | null;
       try {
-        text = readText(real);
+        text = readText(real, this.left);
       } catch {
         text = null;
       }
@@ -295,7 +298,7 @@ export function readSshConfig(path: string): SshConfigRead {
     if (!existsSync(path)) return none('missing');
     const real = realpathSync(path);
     if (maybeKey(real)) return none('unreadable');
-    const text = readText(real);
+    const text = readText(real, SSH_CONFIG_LIMITS.bytes);
     if (text === null) return none('unreadable');
     const reader = new Reader(path);
     if (text === 'large') reader.notes.add('limit');
@@ -306,3 +309,34 @@ export function readSshConfig(path: string): SshConfigRead {
     return none('unreadable');
   }
 }
+
+const READ_MS = 3000;
+const reads = new Map<string, Promise<SshConfigRead>>();
+
+/**
+ * The same in a thread of its own, so neither a slow disk nor a config made to be slow holds the service; what takes
+ * longer than `ms` is given up. Requests at the same time share one read.
+ */
+export function readSshConfigApart(path: string, ms = READ_MS): Promise<SshConfigRead> {
+  const running = reads.get(path);
+  if (running) return running;
+  const read = new Promise<SshConfigRead>((done) => {
+    const worker = new Worker(new URL(import.meta.url), { execArgv: [], workerData: { nervSshConfig: path } });
+    const end = (result: SshConfigRead) => {
+      clearTimeout(late);
+      reads.delete(path);
+      done(result);
+      // Not awaited: a read the disk holds cannot be interrupted.
+      void worker.terminate();
+    };
+    const late = setTimeout(() => end({ state: 'unreadable', hosts: [], notes: ['limit'] }), ms);
+    worker.once('message', end);
+    worker.once('error', () => end({ state: 'unreadable', hosts: [], notes: [] }));
+    worker.unref();
+  });
+  reads.set(path, read);
+  return read;
+}
+
+const asked = isMainThread ? undefined : (workerData as { nervSshConfig?: unknown } | null)?.nervSshConfig;
+if (typeof asked === 'string') parentPort!.postMessage(readSshConfig(asked));

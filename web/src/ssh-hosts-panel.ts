@@ -298,7 +298,12 @@ export class SshHostsPanel {
       await work();
     } catch (e) {
       if (e instanceof RequestError && e.status === 401) return;
-      this.failed.set((e as Error).message);
+      const refused = e instanceof RequestError && e.status === 403;
+      if (refused) {
+        this.hosts.set(null);
+        this.close();
+      }
+      this.failed.set(refused ? this.t().shPhoneOff : (e as Error).message);
     } finally {
       this.busy.set(false);
     }

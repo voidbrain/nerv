@@ -337,6 +337,7 @@ export const messages = {
     shAbout:
       'Le macchine del tuo ~/.ssh/config che NERV potrà aprire. NERV salva solo il nome e la tua etichetta: mai una chiave, una passphrase o una password. Solo SSH: FTP e FTPS non sono offerti. Da qui non parte ancora nessuna connessione.',
     shNone: 'Nessun host salvato.',
+    shPhoneOff: 'Da un telefono gli host SSH si vedono solo se i terminali sono attivi su questa base.',
     shAdd: 'Aggiungi un host',
     shCancel: 'Annulla',
     shRemove: 'Rimuovi',
@@ -2251,6 +2252,7 @@ export const messages = {
     shAbout:
       'The machines in your ~/.ssh/config that NERV will be able to open. NERV keeps only the name and your label: never a key, passphrase or password. SSH only: FTP and FTPS are not offered. Nothing connects from here yet.',
     shNone: 'No host saved.',
+    shPhoneOff: 'From a phone you see the SSH hosts only while terminals are on for this base.',
     shAdd: 'Add a host',
     shCancel: 'Cancel',
     shRemove: 'Remove',
