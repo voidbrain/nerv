@@ -63,10 +63,7 @@ test('F-130-T33: a name says what the tool does, no more and no less', () => {
     'Update the drones, their parts or the spares',
     'Aggiorna i droni, i loro pezzi o i ricambi',
   ]);
-  assert.deepEqual(names('desktop.record'), [
-    'Record the mouse on the computer',
-    'Registra il mouse sul computer',
-  ]);
+  assert.deepEqual(names('desktop.record'), ['Record the mouse on the computer', 'Registra il mouse sul computer']);
 });
 
 test('F-130-T33: an approval reads in plain words and shows every argument whole', () => {

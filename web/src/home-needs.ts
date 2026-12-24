@@ -235,23 +235,21 @@ export class HomeNeeds {
     const card = this.cards().find((c) => (c.kind === 'memory' ? c.ids : [c.id]).includes(ids[0]!));
     if (this.busy() || !this.steady.takes(card?.id)) return;
     const place = this.cards().indexOf(card!);
-    const pressed = document.activeElement;
     void this.approvals
       .decide(ids, decision)
-      .then(() => afterNextRender(() => this.refocus(pressed, place), { injector: this.injector }));
+      .then(() => afterNextRender(() => this.refocus(card!.id, place), { injector: this.injector }));
   }
 
   /**
-   * The pressed button rested or went with its card: the focus returns to it, or goes to the card now in its place, or to
-   * the empty list. To the card itself, not its Approve, so that a key still down decides nothing. Whoever moved on
-   * meanwhile, to write in the chat, keeps the place.
+   * The pressed button rested or went with its card: the focus goes to the card when it is still there, as after a failure,
+   * else to the one now in its place, or to the empty list. To the card itself, never to a button, so that a key still
+   * down decides nothing. Whoever moved on meanwhile, to write in the chat, keeps the place.
    */
-  private refocus(pressed: Element | null, place: number): void {
+  private refocus(id: string, place: number): void {
     const now = document.activeElement;
     if (now && now !== document.body && !this.host.contains(now)) return;
-    const cards = this.host.querySelectorAll<HTMLElement>('[data-card]');
-    const next = cards[Math.min(place, cards.length - 1)] ?? this.host.querySelector<HTMLElement>('.none');
-    const button = pressed instanceof HTMLElement && this.host.contains(pressed) ? pressed : null;
-    (button ?? next)?.focus();
+    const cards = [...this.host.querySelectorAll<HTMLElement>('[data-card]')];
+    const next = cards.find((c) => c.dataset['card'] === id) ?? cards[Math.min(place, cards.length - 1)];
+    (next ?? this.host.querySelector<HTMLElement>('.none'))?.focus();
   }
 }

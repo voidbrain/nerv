@@ -6,6 +6,7 @@ import { dayLabel } from '../../src/dates.ts';
 import { stateLine } from '../../src/home-view.ts';
 import { BaseSwitcher } from './base-switcher.ts';
 import { DisplayControls } from './display-controls.ts';
+import { HeldKey } from './held-key.ts';
 import { HomeChat } from './home-chat.ts';
 import { HomeNeeds } from './home-needs.ts';
 import { InboxPanel } from './inbox-panel.ts';
@@ -25,6 +26,8 @@ import { UpdatePrompt } from './update-prompt';
  */
 @Component({
   selector: 'nerv-home',
+  providers: [HeldKey],
+  host: { '(keydown)': 'key.pressed($event)', '(document:keyup)': 'key.up()', '(window:blur)': 'key.up()' },
   imports: [
     BaseSwitcher,
     BxToggle,
@@ -276,6 +279,7 @@ import { UpdatePrompt } from './update-prompt';
   `,
 })
 export class HomePage {
+  protected readonly key = inject(HeldKey);
   protected readonly session = inject(Session);
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);

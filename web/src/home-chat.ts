@@ -4,6 +4,7 @@ import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import { composerCommands, failureLine, speaker, type CommsWho } from '../../src/comms-view.ts';
 import { traceLines, type TraceSurface } from '../../src/comms-trace.ts';
 import { shortId } from '../../src/dashboard-view.ts';
+import { HeldKey } from './held-key.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
@@ -199,6 +200,7 @@ interface Tick {
 })
 export class HomeChat {
   private readonly session = inject(Session);
+  private readonly key = inject(HeldKey);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly feed = inject(LiveFeed);
   private readonly language = inject(Language);
@@ -268,9 +270,16 @@ export class HomeChat {
     void this.chat.send(text).then(() => this.feed.refresh());
   }
 
-  /** The owner's answer to the heard words. Their buttons go, so the focus returns to Speak, for the next request. */
+  /**
+   * The owner's answer to the heard words. Their buttons go, so the focus returns to Speak, for the next request, once
+   * the key is up; not from where the owner has gone meanwhile.
+   */
   protected answer(yes: boolean): void {
-    this.host.querySelector<HTMLElement>('.speak button')?.focus();
+    this.key.whenUp(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body || now.closest('.heard'))
+        this.host.querySelector<HTMLElement>('.speak button')?.focus();
+    });
     if (yes) void this.voice.confirm();
     else this.voice.draft.set(null);
   }
