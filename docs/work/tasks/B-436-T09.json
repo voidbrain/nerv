@@ -8,8 +8,8 @@
   "acceptance": [
     "Seen 2026-12-24 on a busy Mac (load 74): requests of the owner, Telegram and Kaji timed out after 5000 ms. A sample of the nervous process showed its main thread in a synchronous child process (the macOS permission helper, 1 to 2 s each) and in file reads. Both belong to runtime.doctor, which an open page asks at least every 30 s (every 5 s when its stream is down): the helper ran again for every answer older than 30 s, and all the usage readings of the work-usage store, 1333 files that day, were read again each time.",
     "A failing test first: a helper that takes 3 s does not delay the answer, and it is asked once for several questions. Doctor gives the last known answer at once; a check that is due (every 5 minutes, and at the service's start) runs beside it, and before the first one ends doctor says 'being checked'. A recording or a replay still asks anew, without holding the process.",
-    "A usage reading is read from the disk once per process (it is written once and never changed); new, removed and unreadable files are noticed (test failing first). The queues and the header's usage rings use the same reader.",
-    "Limit: the first doctor after a start still reads all the readings once. The scheduler's own reads of config.json, a few at each pass of 250 ms, are as before."
+    "A usage reading is read from the disk once per process, and again when its file's time or size changed; new, removed and unreadable files are noticed (test failing first). The queues and the header's usage rings use the same reader.",
+    "Limit: the first doctor after a start still reads all the readings once, and each later one asks the time and size of every file. The scheduler's own reads of config.json, a few at each pass of 250 ms, are as before."
   ],
   "dependsOn": [],
   "resources": [
@@ -22,7 +22,6 @@
     "src/usage-allowance.ts",
     "src/nervous-process.ts",
     "test/b436-off-the-loop.test.ts",
-    "test/terminal-use.test.ts",
     "test/desktop-macos-driver.test.ts",
     "docs/work/tasks/B-436-T09.json"
   ],
