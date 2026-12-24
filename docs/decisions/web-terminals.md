@@ -168,8 +168,8 @@ So, by source:
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
   it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T66).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
-  terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
-  offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+  terminal's folder, Desktop and Downloads, then in Documents (owner's yes, 2026-12-24) and the allowlisted
+  repositories; one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
   nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
   The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
   the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS

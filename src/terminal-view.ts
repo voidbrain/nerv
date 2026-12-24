@@ -42,7 +42,7 @@ export interface DropAnswer {
   found: { label: string; text: string }[];
   /** The search stopped before it saw everything. */
   partial: boolean;
-  /** Folders that could not be read, at most three: macOS protects Desktop and Downloads until the owner allows it. */
+  /** Folders that could not be read, at most three: macOS protects Desktop, Downloads and Documents until the owner allows it. */
   unread: string[];
   /** Folders that did not answer, at most five; every other one was searched. */
   silent: string[];

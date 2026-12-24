@@ -126,12 +126,14 @@ export const filePlaces = (roots: FileRoots): FilePlace[] => [
   ...roots.projects.map(({ id, label }) => ({ id: `project:${id}`, label, group: 'projects' as const })),
   { id: 'desktop', label: 'Desktop' },
   { id: 'downloads', label: 'Downloads' },
+  { id: 'documents', label: 'Documents' },
   { id: 'home', label: '~' },
 ];
 
 function placePath(roots: FileRoots, place: string): string {
   if (place === 'desktop') return join(roots.home, 'Desktop');
   if (place === 'downloads') return join(roots.home, 'Downloads');
+  if (place === 'documents') return join(roots.home, 'Documents');
   if (place === 'home') return roots.home;
   const project = roots.projects.find((p) => `project:${p.id}` === place);
   if (!project) throw new FilesRefused('gone');

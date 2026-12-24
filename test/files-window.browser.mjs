@@ -134,13 +134,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const shown = () => evaluate(`${rows}.map((r) => r.querySelector('.bx-sr-only').textContent)`);
         const note = `document.querySelector('[data-testid="fw-note"]').textContent.trim()`;
         // The page takes NERV's language from the feed a moment after it draws.
-        await until(`${rows}.length === 6 && !!${named(words.projects)}`, 10000);
+        await until(`${rows}.length === 7 && !!${named(words.projects)}`, 10000);
         assert.deepEqual(await shown(), [
           words.projects,
           'relay · due-days',
           'relay',
           'Desktop',
           'Downloads',
+          'Documents',
           words.home,
         ]);
         await press('relay');
@@ -220,7 +221,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await page('Page.reload');
         await until(`${titles}.length === 3`, 30000);
         await until(`${text}.includes('Relay')`, 20000);
-        await until(`${rows}.length === 6`, 10000);
+        await until(`${rows}.length === 7`, 10000);
 
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
@@ -230,7 +231,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         });
         await until(`!!document.querySelector('nerv-terminals-panel [role="tab"]')`, 10000);
         await evaluate(`document.querySelector('nerv-terminals-panel [role="tab"]').click()`);
-        await until(`${rows}.length === 6`, 10000);
+        await until(`${rows}.length === 7`, 10000);
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`));
         await picture('narrow');
         assert.deepEqual(errors, []);

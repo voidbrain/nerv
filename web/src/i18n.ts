@@ -446,7 +446,7 @@ export const messages = {
       'Hai scritto prima del comando, quindi il comando non è stato scritto. Per averlo, apri un’altra finestra.',
     tmNoPrompt: 'La shell non ha segnalato di essere pronta, quindi il comando non è stato scritto. Puoi scriverlo tu:',
     tmDropNone:
-      'Non trovo {name}. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania e in Download.',
+      'Non trovo {name}. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania, in Download e in Documenti.',
     tmDropPartial: 'Non ho trovato {name}: ci sono troppi file e la ricerca si è fermata prima della fine.',
     tmDropPick: 'Quale di questi è {name}?',
     tmDropPickPartial:
@@ -2356,7 +2356,7 @@ export const messages = {
     tmNotTyped: 'You typed before the command, so it was not typed in. To get it, open another window.',
     tmNoPrompt: 'The shell did not say that it was ready, so the command was not typed in. You can type it yourself:',
     tmDropNone:
-      "{name} was not found. NERV looks in this terminal's folder, the repositories, the Desktop and Downloads.",
+      "{name} was not found. NERV looks in this terminal's folder, the repositories, the Desktop, Downloads and Documents.",
     tmDropPartial: '{name} was not found: there are too many files, and the search stopped before the end.',
     tmDropPick: 'Which of these is {name}?',
     tmDropPickPartial: 'Which of these is {name}? There may be more: the search stopped before the end.',

@@ -40,10 +40,10 @@ function mac(t: TestContext) {
 }
 const refused = (code: FilesRefused['code']) => (e: unknown) => e instanceof FilesRefused && e.code === code;
 
-test('the tree starts with the projects, Desktop, Downloads and home', (t) => {
+test('the tree starts with the projects, Desktop, Downloads, Documents and home', (t) => {
   assert.deepEqual(
     filePlaces(mac(t).roots).map((p) => p.id),
-    ['project:relay', 'project:relay/fix', 'desktop', 'downloads', 'home'],
+    ['project:relay', 'project:relay/fix', 'desktop', 'downloads', 'documents', 'home'],
   );
 });
 
@@ -51,6 +51,14 @@ test('folders come first, then names as a person counts them', async (t) => {
   const m = mac(t);
   for (const name of ['part10.stl', 'part2.stl', 'b/x', 'A/x']) m.put(`home/Desktop/${name}`);
   assert.deepEqual(await m.list('desktop'), ['A/', 'b/', 'a.txt', 'part2.stl', 'part10.stl']);
+});
+
+test('Documents opens by the same rules as the folders beside it', async (t) => {
+  const m = mac(t);
+  for (const name of ['plan.txt', '.hidden', 'id_rsa']) m.put(`home/Documents/${name}`);
+  assert.deepEqual(await m.list('documents'), ['plan.txt']);
+  assert.ok('text' in (await readShownFile(m.roots, { place: 'documents', path: 'plan.txt' })));
+  await assert.rejects(readShownFile(m.roots, { place: 'documents', path: 'id_rsa' }), refused('not-shown'));
 });
 
 const CLOSED = [

@@ -422,8 +422,8 @@ export class TerminalsPanel {
   }
   /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
   private place(id: string): string {
-    if (id === 'desktop' || id === 'downloads') return id === 'desktop' ? 'Desktop' : 'Downloads';
-    return this.name(id.replace(/^project:/, ''));
+    const own: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
+    return own[id] ?? this.name(id.replace(/^project:/, ''));
   }
   /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
   protected whyOff(agent: TerminalList['agents'][number]): string {
