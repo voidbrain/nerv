@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-613",
+  "kind": "bug",
+  "title": "A slice is made for the Cool Plate whatever plate is on the printer, and an own filament profile cannot inherit one of Bambu Studio's",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

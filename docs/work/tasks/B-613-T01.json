@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-613-T01",
+  "parent": "B-613",
+  "title": "Failing tests first: the plate comes from the profile's entry and is on the card; an own filament profile inherits from the vendor's filament folder",
+  "goal": "Failing tests first: the plate comes from the profile's entry and is on the card; an own filament profile inherits from the vendor's filament folder",
+  "status": "planned",
+  "acceptance": [
+    "An entry of slicer-profiles.json names its plate (plateType) and the slice is made for it; an entry without one, or with a name the slicer does not know, is refused before slicing in a clear sentence; the owner's card names plate and bed temperature. A parent of a filament profile is also looked for in the filament folder of the vendor folder its machine profile is in, nowhere else; a missing parent is refused by name."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

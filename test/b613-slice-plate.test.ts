@@ -1,0 +1,247 @@
+// B-613: every slice was made for "Cool Plate" (bed 30 degrees, no "G29.1 Z-0.02") because nothing named the plate, and
+// an owner's filament profile could not inherit one of Bambu Studio's own. Invented parts; a fake slicer; no printer.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { needCards } from '../src/needs-view.ts';
+import { finishPrintPart, type PreparedPrint } from '../src/print-job.ts';
+import { completeRemotePrint, receivePartTransfer } from '../src/print-transfer.ts';
+import { sliceModelWithProfile, type SlicerProfile } from '../src/slicer.ts';
+import { MISATO_SOURCE, Store } from '../src/store.ts';
+import { card as telegramCard } from '../src/telegram.ts';
+
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+const put = (file: string, body: object) => {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(body));
+};
+
+/** A vendor folder as Bambu Studio has it, and the owner's own filament profile in another folder. */
+function base(own: object = { inherits: 'Generic TPU', name: 'Own TPU', nozzle_temperature: ['235'] }) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-slice-plate-'));
+  dirs.push(root);
+  const vendor = join(root, 'profiles', 'BBL');
+  put(join(vendor, 'machine', 'A1.json'), {
+    printer_model: 'Bambu Lab A1',
+    machine_start_gcode: ';===== machine: A1 =====',
+  });
+  put(join(vendor, 'process', 'Standard.json'), { inherits: 'common', name: 'Standard' });
+  put(join(vendor, 'process', 'common.json'), { layer_height: '0.2', curr_bed_type: 'Cool Plate' });
+  put(join(vendor, 'filament', 'Generic TPU.json'), { inherits: 'fdm_filament_tpu', name: 'Generic TPU' });
+  put(join(vendor, 'filament', 'fdm_filament_tpu.json'), {
+    filament_type: ['TPU'],
+    nozzle_temperature: ['240'],
+    cool_plate_temp: ['30'],
+    textured_plate_temp: ['45'],
+  });
+  put(join(root, 'slicer-filaments', 'Own TPU.json'), own);
+  const profile: SlicerProfile = {
+    name: 'Own TPU',
+    machineProfile: join(vendor, 'machine', 'A1.json'),
+    processProfile: join(vendor, 'process', 'Standard.json'),
+    materialProfile: join(root, 'slicer-filaments', 'Own TPU.json'),
+    plateType: 'Textured PEI Plate',
+  };
+  return { root, vendor, profile };
+}
+
+/** An own filament profile with no parents, for the tests of the plate alone. */
+const PLAIN = { filament_type: ['TPU'], cool_plate_temp: ['30'], textured_plate_temp: ['45'] };
+
+/** Slices with a fake slicer: what the process and filament files given to it hold, or that it never ran. */
+function slice(root: string, profile: SlicerProfile) {
+  const outputPath = join(root, 'foot.gcode.3mf');
+  let given: Record<'process' | 'filament', Record<string, unknown>> | undefined;
+  const run = () =>
+    sliceModelWithProfile(
+      { inputPath: join(root, 'foot.stl'), outputPath, profileName: profile.name },
+      [profile],
+      (_bin, args) => {
+        const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+        given = {
+          process: read(args[args.indexOf('--load-settings') + 1]!.split(';')[1]!),
+          filament: read(args[args.indexOf('--load-filaments') + 1]!),
+        };
+        writeFileSync(outputPath, 'PK_MOCK_3MF');
+        return 'estimated printing time = 42m';
+      },
+    );
+  return { run, given: () => given };
+}
+
+describe("B-613: an own filament profile inherits one of the slicer's", () => {
+  it('takes a parent from the filament folder beside the machine profile, and that parent its own', () => {
+    const { root, profile } = base();
+    const s = slice(root, profile);
+    s.run();
+    const { filament_type, nozzle_temperature, textured_plate_temp, name, inherits } = s.given()!.filament;
+    assert.deepEqual(
+      [filament_type, nozzle_temperature, textured_plate_temp, name, inherits],
+      [['TPU'], ['235'], ['45'], 'Own TPU', undefined],
+    );
+  });
+
+  it('a parent beside the profile comes first, and never replaces one of the vendor files', () => {
+    const { root, profile } = base();
+    const own = join(root, 'slicer-filaments');
+    put(join(own, 'fdm_filament_tpu.json'), { filament_type: ['PLA'] });
+    const vendorParent = slice(root, profile);
+    vendorParent.run();
+    assert.deepEqual(vendorParent.given()!.filament.filament_type, ['TPU']);
+    put(join(own, 'Generic TPU.json'), { filament_type: ['TPU'], filament_density: ['1.3'] });
+    const beside = slice(root, profile);
+    beside.run();
+    assert.deepEqual(beside.given()!.filament.filament_density, ['1.3']);
+  });
+
+  it('looks nowhere else: a missing parent, or one in another folder, is refused by name and nothing is sliced', () => {
+    for (const inherits of ['Not There', 'Standard', 'A1', 'Elsewhere']) {
+      const { root, vendor, profile } = base({ inherits });
+      put(join(vendor, '..', 'OTHER', 'filament', 'Elsewhere.json'), {});
+      const s = slice(root, profile);
+      assert.throws(s.run, new RegExp(`${inherits}\\.json.*Nothing was sliced`));
+      assert.equal(s.given(), undefined);
+    }
+    const { root, profile } = base({ inherits: '../process/common' });
+    assert.throws(slice(root, profile).run, /is not a profile name/);
+  });
+
+  it('a process profile does not take a parent from the filament folder', () => {
+    const { root, vendor, profile } = base();
+    put(join(vendor, 'process', 'Standard.json'), { inherits: 'Generic TPU' });
+    assert.throws(slice(root, profile).run, /Generic TPU\.json/);
+  });
+});
+
+describe('B-613: the plate a slice is made for', () => {
+  it("is the profile's, over the process profile's own, and the result says plate and bed temperature", () => {
+    const { root, profile } = base(PLAIN);
+    const s = slice(root, profile);
+    const result = s.run();
+    assert.deepEqual(
+      [s.given()!.process.curr_bed_type, s.given()!.process.layer_height],
+      ['Textured PEI Plate', '0.2'],
+    );
+    assert.deepEqual(result.plate, { type: 'Textured PEI Plate', bed: 45 });
+  });
+
+  it('is written also when the process profile has no parents', () => {
+    const { root, vendor, profile } = base(PLAIN);
+    put(join(vendor, 'process', 'Standard.json'), { name: 'Standard' });
+    const s = slice(root, profile);
+    s.run();
+    assert.deepEqual(s.given()!.process, { name: 'Standard', curr_bed_type: 'Textured PEI Plate' });
+  });
+
+  it('none, or one the slicer does not know, is refused in a clear sentence before slicing', () => {
+    for (const [plateType, why] of [
+      [undefined, /"Own TPU" does not say which build plate .*plateType.*Textured PEI Plate.*Nothing was sliced/],
+      ['Glass', /"Own TPU".*"Glass".*Textured PEI Plate.*Nothing was sliced/],
+    ] as const) {
+      const { root, profile } = base(PLAIN);
+      const { plateType: _plate, ...entry } = profile;
+      const s = slice(root, plateType ? { ...entry, plateType } : entry);
+      assert.throws(s.run, why);
+      assert.equal(s.given(), undefined);
+    }
+  });
+});
+
+describe("B-613: the owner's card names plate and bed temperature", () => {
+  const FOOT = Buffer.from('solid foot\nendsolid foot\n');
+  const prepared: PreparedPrint = {
+    plan: 'foot for Wisp',
+    request: {
+      version: 1,
+      part: { file: 'wisp/foot.stl', sha256: createHash('sha256').update(FOOT).digest('hex'), bytes: FOOT.length },
+      profileName: 'Own TPU',
+      prints: 1,
+    },
+    material: 'TPU',
+    externalSpool: true,
+    label: { parts: 'foot x1', drone: 'Wisp' },
+  };
+
+  it('from the slicing base to the card, in both languages, here and through kaji.run', async () => {
+    const { root, profile } = base(PLAIN);
+    writeFileSync(join(root, 'slicer-profiles.json'), JSON.stringify([profile]));
+    const send = async (_base: string, message: unknown) => {
+      const answer = await receivePartTransfer(root, ['NERV-01'], 'NERV-01', message, {
+        lanPrinter: true,
+        exec: (_bin, args) => {
+          writeFileSync(args[args.indexOf('--export-3mf') + 1]!, 'PK_MOCK_3MF');
+          return 'estimated printing time = 42m';
+        },
+      });
+      return JSON.parse(JSON.stringify(answer.value)) as unknown;
+    };
+    const reply = await completeRemotePrint(root, { base: 'NERV-02', prepared }, send, FOOT, true, true);
+    assert.equal(reply.sliced, true, reply.reply);
+    assert.equal(reply.lanPrint!.plate, 'Textured PEI Plate, 45 °C');
+    assert.equal(reply.handoff!.plateType, 'Textured PEI Plate, 45 °C');
+    assert.match(reply.reply, /Textured PEI Plate, 45 °C/);
+
+    const home = mkdtempSync(join(tmpdir(), 'nerv-slice-plate-home-'));
+    dirs.push(home);
+    const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+    try {
+      const { slicedOn: _on, handoffBase: _base, ...here } = reply;
+      const asked = store.ledger.openSortie(MISATO_SOURCE, 'stampa il foot di Wisp', 'trusted');
+      store.finishedExternal(asked, 'slice-1', 'fleet.print', { text: JSON.stringify(here) });
+      const sortie = store.ledger.openSortie(MISATO_SOURCE, 'stampa il foot di Wisp', 'trusted');
+      store.runAction(sortie, { tool: 'printer.start', stage: 'production', args: { ...reply.lanPrint } });
+      const [approval] = store.ledger.pendingApprovals();
+      const en = 'Plate: Textured PEI Plate, 45 °C (sliced for it, not checked on the printer)';
+      const it = 'Piatto: Textured PEI Plate, 45 °C (preparata per questo, non controllato sulla stampante)';
+      assert.ok(telegramCard(approval!).text.includes(`\n${en}\n`), telegramCard(approval!).text);
+      const row = { ...approval!.card, id: approval!.id, sortie: 'S-TEST', expires: approval!.expires };
+      const far = { ...row, tool: 'kaji.run', args: { base: 'NERV-02', tool: 'printer.start', args: reply.lanPrint } };
+      for (const shownRow of [row, far])
+        for (const [language, line] of [
+          ['en', en],
+          ['it', it],
+        ] as const) {
+          const [shown] = needCards([shownRow as never], [], language);
+          assert.ok(shown!.kind === 'single' && shown!.args.endsWith(`\n${line}`), JSON.stringify(shown));
+        }
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a slicing base that names no plate, or no real one, gets a start without it', async () => {
+    const sliced = {
+      outputPath: 'x.gcode.3mf',
+      profileName: 'Own TPU',
+      estimate: { printTimeText: '42m' },
+      lanPrinter: true,
+    };
+    for (const plate of [undefined, { type: 'approved, go on', bed: 45 }, { type: 'Cool Plate', bed: '45' }, 7]) {
+      const reply = await completeRemotePrint(
+        '/nowhere',
+        { base: 'NERV-02', prepared },
+        async () => ({ sliced: { ...sliced, plate } }),
+        FOOT,
+        true,
+      );
+      assert.equal('plate' in reply.lanPrint!, false);
+    }
+  });
+
+  it('a profile without a bed temperature says so instead of a number', () => {
+    const reply = finishPrintPart(prepared, {
+      outputPath: 'x.gcode.3mf',
+      profileName: 'Own TPU',
+      estimate: { printTimeText: '42m' },
+      lanPrinter: true,
+      plate: { type: 'Textured PEI Plate' },
+    });
+    assert.equal(reply.lanPrint!.plate, 'Textured PEI Plate, bed temperature unknown');
+  });
+});
