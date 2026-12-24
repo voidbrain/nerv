@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { endJobProcesses, folderId, inTempFolder } from './agy-leftovers.ts';
 import {
   agyChanged,
   agyJobSettings,
@@ -327,6 +328,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-493-T10: ends what an agy job left running; replaced in tests where there is no macOS sandbox to ask. */
+  endLeftovers?: typeof endJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
   stopGraceMs?: number;
 }
@@ -423,8 +426,11 @@ export function createAgentRunner(
     // B-436-T05: made with child processes the nervous event loop does not wait for.
     let lent: Awaited<ReturnType<typeof lendJobGitFolder>> | undefined;
     try {
-      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git')))
+      if ((kind === 'antigravity' || kind === 'opencode') && existsSync(join(worktree, '.git'))) {
+        if (kind === 'antigravity' && inTempFolder(worktree))
+          throw new Error('the repository is in a temp folder, which every agy job may write');
         lent = await lendJobGitFolder(worktree);
+      }
     } catch (e) {
       throw new Error(`setup: the job's own Git folder could not be made: ${e instanceof Error ? e.message : e}`);
     }
@@ -470,6 +476,19 @@ export function createAgentRunner(
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
+    // The lent folder as it is before the job can move it.
+    const lentId = checked && lent ? folderId(lent.gitDir) : undefined;
+    /** B-493-T10: ends what an agy job left running, before NERV reads what it could still write; or why it cannot. */
+    const endLeftovers = async (): Promise<string | undefined> => {
+      if (!lent || lentId === undefined) return undefined;
+      try {
+        const left = await (options.endLeftovers ?? endJobProcesses)(lent.gitDir, lentId);
+        if (left.length) onOutput?.(`NERV ended ${left.length} processes the job left running\n`);
+        return undefined;
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      }
+    };
     /** Whether agy is still what was checked, asked of a stopped job too, whose time and signal are over. */
     const changedAgy = async (): Promise<string | undefined> =>
       check &&
@@ -543,6 +562,10 @@ export function createAgentRunner(
             : new Error(`setup: ${kind} could not start: ${err.message}`),
         );
       });
+      // At the exit, not the close: a process left running may hold the output open.
+      const leftovers = new Promise<string | undefined>((ready) =>
+        child.once('exit', () => ready(stopping.then(endLeftovers))),
+      );
       /** What the ended run came to, by its exit code and output; `read` is claude's stream, whose result is `stdout`. */
       const outcome = (
         code: number | null,
@@ -624,7 +647,7 @@ export function createAgentRunner(
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
-        const changed = await changedAgy();
+        const changed = (await leftovers) ?? (await changedAgy());
         const back = done(!changed);
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [
