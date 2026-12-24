@@ -360,6 +360,8 @@ export interface QueueControls {
    * number (B-434), so a queue stopped from the API before it keeps its lane apart.
    */
   stop: boolean;
+  /** B-612: above the number and still drawn: it starts nothing, so it offers no Pause. */
+  above?: true;
 }
 
 export function queueControls(
@@ -367,11 +369,13 @@ export function queueControls(
   queue: number,
   now: number,
   controls: readonly QueueControlState[],
+  above = false,
 ): QueueControls {
   const queues = settings.queues ?? 1;
+  const control = controls.find((c) => c.queue === queue)?.control ?? null;
+  if (above) return { later: false, models: [], control, stop: control !== 'stopped', above };
   const run = queueRun(settings, queue, now);
   const later = queue > queues;
-  const control = controls.find((c) => c.queue === queue)?.control ?? null;
   const left = forecastQueues(queues, controls);
   // B-434: the last queue not stopped, by number (an earlier queue may be the stopped one).
   const stoppedQueues = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
@@ -432,9 +436,10 @@ export interface RunRow {
 
 /**
  * F-181-T17: the Run block's rows: first the queues in parallel, which run now, each with its own run if it has one
- * (B-479: by the run's `queue`); then each queue set for later, numbered after them as the river draws it.
+ * (B-479: by the run's `queue`); then each queue set for later, numbered after them. `last`: the highest queue the river
+ * draws, when one above the number is still there (B-612), so a later queue never takes its name.
  */
-export function runRows(settings: RunSettings, now: number): RunRow[] {
+export function runRows(settings: RunSettings, now: number, last = settings.queues ?? 1): RunRow[] {
   const queues = settings.queues ?? 1;
   const runs = settings.runs ?? [];
   const held = heldQueues(runs, queues);
@@ -445,7 +450,7 @@ export function runRows(settings: RunSettings, now: number): RunRow[] {
     },
     ...laterRuns(settings, now).map((run, i) => ({
       start: run.start,
-      agents: [{ queue: queues + i + 1, run }],
+      agents: [{ queue: last + i + 1, run }],
     })),
   ];
 }

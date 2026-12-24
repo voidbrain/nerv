@@ -343,6 +343,14 @@ test(
       const failed = serviceReceipt(f.host, stop.digest) as ServiceReceipt;
       assert.equal(failed.state, 'uncertain');
       assert.equal(alive(reused), true, 'the pid still runs, now as another process');
+      // B-488: a pid that runs but cannot be read may still be the planned process: nothing is released.
+      f.host.identity = async () => undefined;
+      await assert.rejects(
+        releaseUnresolvedStop(f.host, failed.fence),
+        new RegExp(`still has .*planned process pid ${reused}`),
+      );
+      assert.equal((serviceReceipt(f.host, stop.digest) as ServiceReceipt).state, 'uncertain');
+      delete f.host.identity;
       // Here the pid's identity is the real one, not the one recorded: it is another process, so the stop releases.
       const released = await releaseUnresolvedStop(f.host, failed.fence);
       assert.equal(released.state, 'released');

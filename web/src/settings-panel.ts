@@ -7,9 +7,14 @@ import {
   commonWrite,
   settingSources,
   settingsModel,
+  settingsProblem,
+  settingsRebase,
+  settingsToSend,
   settingsWrites,
+  SETTINGS_WORDS,
   type SettingsDraft,
 } from '../../src/settings-view.ts';
+import { SYNC_THRESHOLD } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -36,6 +41,8 @@ const APPLY = { key: 'applyHour', label: 'stApplyAt' } as const;
 const QUIET_FROM = { key: 'quietFrom', label: 'stQuietFrom' } as const;
 const QUIET_UNTIL = { key: 'quietUntil', label: 'stQuietUntil' } as const;
 const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
+/** How long the form waits for an answer. */
+const ANSWER_MS = 20_000;
 
 /**
  * F-130-T03: the Settings section on /full, moved from the old dashboard: the update schedule and daily brief (GET and
@@ -53,9 +60,9 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
           <h3>{{ t().stUpdates }}</h3>
           <div class="grid">
             <span>{{ t().stUpdates }}</span>
-            <label><input type="checkbox" data-field="enabled" [checked]="draft().enabled" [disabled]="busy()" /> {{ t().stAutomatic }}</label>
+            <label><input type="checkbox" data-field="enabled" [checked]="draft().enabled" [disabled]="off()" /> {{ t().stAutomatic }}</label>
             <span></span>
-            <select data-field="mode" [attr.aria-label]="t().stMode" [disabled]="busy()">
+            <select data-field="mode" [attr.aria-label]="t().stMode" [disabled]="off()">
               <option value="apply" [selected]="draft().mode === 'apply'">{{ t().stApply }}</option>
               <option value="notify" [selected]="draft().mode === 'notify'">{{ t().stNotify }}</option>
             </select>
@@ -71,36 +78,45 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
                   [attr.data-field]="f.key"
                   [attr.aria-label]="t()[f.label]"
                   [value]="draft()[f.key]"
-                  [disabled]="busy()"
+                  [disabled]="off()"
                 />:00{{ $last ? '' : ' –' }}
                 }
               </span>
             }
             <span>{{ t().stBrief }}</span>
             <span class="hour">
-              <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="busy()" />
+              <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="off()" />
               <input
                 type="time"
                 data-field="briefAt"
                 [attr.aria-label]="t().stBriefAt"
                 [value]="draft().briefAt"
-                [disabled]="busy() || !draft().briefEnabled"
+                [disabled]="off() || !draft().briefEnabled"
               />
             </span>
+            <span class="wide">{{ t().stTimeZone }}</span>
+            <input type="text" class="wide" spellcheck="false" autocomplete="off" data-field="timeZone" [attr.aria-label]="w().zone" [value]="draft().timeZone" [disabled]="off()" />
+            <span class="wide">{{ w().fresh }}</span>
+            <span class="hour wide">
+              <input type="number" min="30" max="3600" step="1" data-field="channelFreshSeconds" [attr.aria-label]="w().freshWhat" [value]="draft().channelFreshSeconds" [disabled]="off()" />s
+            </span>
           </div>
-          <p class="meta">{{ t().stTimeZone }} {{ draft().timeZone }}</p>
+          <p class="meta" data-testid="st-sync">{{ w().sync(SYNC_THRESHOLD) }}</p>
           @if (sources()) {
             <p class="meta" data-testid="st-sources">{{ sources() }}</p>
           }
           @if (isMain()) {
-            <label><input type="checkbox" data-testid="st-every-base" [checked]="everyBase()" [disabled]="busy()" (change)="everyBase.set($any($event.target).checked)" /> {{ t().stEveryBase }}</label>
+            <label><input type="checkbox" data-testid="st-every-base" [checked]="everyBase()" [disabled]="off()" (change)="everyBase.set($any($event.target).checked)" /> {{ t().stEveryBase }}</label>
           }
           <p class="actions">
-            <button type="submit" class="open" data-testid="st-save" [disabled]="busy()">
+            <button type="submit" class="open" data-testid="st-save" [disabled]="off()">
               {{ busy() ? t().stApplying : t().stSave }}
             </button>
-            <span role="status" data-testid="st-status" [class]="saveNote()?.tone ?? 'muted'">{{
-              saveNote() ? say(saveNote()) : dirty() ? t().stUnsaved : ''
+            @if (unread() === 'failed') {
+              <button type="button" class="open" data-testid="st-read" (click)="load()">{{ t().stRefresh }}</button>
+            }
+            <span role="status" data-testid="st-status" [class]="unread() === 'failed' ? 'danger' : (saveNote()?.tone ?? 'muted')">{{
+              unread() ? (unread() === 'failed' ? w().unread : t().stLoading) : saveNote() ? say(saveNote()) : dirty() ? t().stUnsaved : ''
             }}</span>
           </p>
         </form>
@@ -243,7 +259,7 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
     }
     .grid {
       display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-columns: fit-content(55%) minmax(0, 1fr);
       gap: 4px 8px;
       align-items: center;
     }
@@ -261,9 +277,14 @@ const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
       border-radius: 4px;
       padding: 2px 6px;
       font: inherit;
+      max-width: 100%;
     }
     input[type='number'] {
       width: 4em;
+    }
+    /* Four digits and the arrows. */
+    input[data-field='channelFreshSeconds'] {
+      width: calc(4ch + 34px);
     }
     @media (max-width: 850px), (pointer: coarse) {
       input,
@@ -335,6 +356,8 @@ export class SettingsPanel {
   protected readonly hours = computed(() =>
     this.theme.choice().theme === 'eva' ? [[CHECK], [APPLY], [QUIET_FROM, QUIET_UNTIL]] : HOURS.map((h) => [h]),
   );
+  protected readonly w = computed(() => SETTINGS_WORDS[this.language.lang()]);
+  protected readonly SYNC_THRESHOLD = SYNC_THRESHOLD;
 
   private readonly policy = signal<unknown>(null);
   private readonly schedule = signal<unknown>(null);
@@ -344,9 +367,14 @@ export class SettingsPanel {
   protected readonly isMain = computed(() => (this.common() as { main?: unknown } | null)?.main === true);
   protected readonly everyBase = signal(false);
   private readonly edited = signal<SettingsDraft | null>(null);
-  protected readonly draft = computed(() => this.edited() ?? settingsModel(this.policy(), this.schedule()));
+  /** What the service said last. */
+  private readonly read = computed(() => settingsModel(this.policy(), this.schedule()));
+  protected readonly draft = computed(() => this.edited() ?? this.read());
   protected readonly dirty = computed(() => this.edited() !== null);
   protected readonly busy = signal(false);
+  /** Nothing can be changed before what is saved is known: Apply would write the form's defaults over it. */
+  protected readonly unread = signal<'' | 'reading' | 'failed'>('reading');
+  protected readonly off = computed(() => this.busy() || this.unread() !== '');
   protected readonly saveNote = signal<Note>(null);
   protected readonly reloading = signal(false);
   protected readonly reloadNote = signal<Note>(null);
@@ -378,15 +406,45 @@ export class SettingsPanel {
     return deviceLine(d, this.language.lang());
   }
 
-  private async load(): Promise<void> {
-    const [policy, schedule, common] = await Promise.all([
-      this.session.request('update/policy').catch(() => null),
-      this.session.request('settings/schedule').catch(() => null),
-      this.session.request('settings/common').catch(() => null),
-    ]);
-    this.policy.set(policy);
-    this.schedule.set(schedule);
-    this.common.set(common);
+  protected async load(): Promise<void> {
+    this.unread.set('reading');
+    void this.loadCommon();
+    this.unread.set((await this.readSaved()) ? '' : 'failed');
+  }
+
+  private async loadCommon(): Promise<void> {
+    this.common.set(await this.ask('settings/common').catch(() => null));
+  }
+
+  /** False when NERV did not say both. */
+  private async readSaved(): Promise<boolean> {
+    try {
+      const [policy, schedule] = await Promise.all([this.ask('update/policy'), this.ask('settings/schedule')]);
+      this.policy.set(policy);
+      this.schedule.set(schedule);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** A call that gives up after ANSWER_MS: whether a change was saved is then not known. */
+  private ask(path: string, init?: RequestInit): Promise<unknown> {
+    return new Promise((done, failed) => {
+      const late = setTimeout(() => failed(new Error(this.w().late)), ANSWER_MS);
+      void this.session
+        .request(path, init)
+        .then(done, failed)
+        .finally(() => clearTimeout(late));
+    });
+  }
+
+  private nameOf(setting: ReturnType<typeof settingsRebase>['clash'][number]): string {
+    if (setting === 'channelFreshSeconds') return this.w().fresh;
+    const other = { enabled: 'stAutomatic', mode: 'stMode', brief: 'stBrief', timeZone: 'stTimeZone' } as const;
+    return this.t()[
+      setting in other ? other[setting as keyof typeof other] : HOURS.find((h) => h.key === setting)!.label
+    ];
   }
 
   /** The form's values as typed: the draft follows every change until Apply saves it. */
@@ -402,40 +460,50 @@ export class SettingsPanel {
       quietUntil: num('quietUntil'),
       briefEnabled: field('briefEnabled').checked,
       briefAt: field('briefAt').value || '08:00',
-      timeZone: this.draft().timeZone,
+      timeZone: field('timeZone').value.trim(),
+      channelFreshSeconds: num('channelFreshSeconds'),
     });
     this.saveNote.set(null);
   }
 
   protected async save(form: HTMLFormElement): Promise<void> {
-    if (this.busy()) return;
+    if (this.off()) return;
     this.edit(form);
-    const writes = settingsWrites(this.draft(), this.policy());
+    const problem = settingsProblem(this.draft(), this.language.lang());
+    if (problem) {
+      this.saveNote.set({ tone: 'danger', text: problem });
+      return;
+    }
     this.busy.set(true);
     this.saveNote.set(null);
+    const saved: string[] = [];
     try {
+      const before = this.read();
+      if (!(await this.readSaved())) throw new Error(this.w().notSent);
+      const { draft, clash } = settingsRebase(this.draft(), before, this.read());
+      this.edited.set(draft);
+      if (clash.length) throw new Error(this.w().clash(clash.map((c) => this.nameOf(c)).join(', ')));
+      const send = settingsToSend(draft, this.read(), this.policy());
       // F-110-T05: on the main base, "every base" saves the schedule and brief as common values first, so the writes
       // below match what is now in force and pin no override here.
-      if (this.isMain() && this.everyBase())
-        await this.session.request('settings/common', { method: 'PUT', body: JSON.stringify(commonWrite(writes)) });
-      const r = (await this.session.request('update/policy', {
-        method: 'POST',
-        body: JSON.stringify(writes.policy),
-      })) as { policy?: unknown };
-      const ss = (await this.session.request('settings/schedule', {
-        method: 'PUT',
-        body: JSON.stringify(writes.schedule),
-      })) as {
-        brief?: string;
-        timeZone?: string;
-      };
-      this.policy.set({ ...(this.policy() as object), policy: r.policy });
-      this.schedule.set({ brief: ss.brief, timeZone: ss.timeZone });
-      this.common.set(await this.session.request('settings/common').catch(() => null));
+      if (this.isMain() && this.everyBase()) {
+        const common = commonWrite(settingsWrites(draft, this.policy()));
+        await this.ask('settings/common', { method: 'PUT', body: JSON.stringify(common) });
+        saved.push(this.w().everyBase);
+      }
+      if (send.policy) {
+        const r = (await this.ask('update/policy', { method: 'POST', body: JSON.stringify(send.policy) })) as object;
+        this.policy.set({ ...(this.policy() as object), ...r });
+        saved.push(this.t().stUpdates);
+      }
+      if (send.schedule)
+        this.schedule.set(await this.ask('settings/schedule', { method: 'PUT', body: JSON.stringify(send.schedule) }));
+      void this.loadCommon();
       this.edited.set(null);
       this.saveNote.set({ tone: 'ok', key: 'stSaved' });
     } catch (e) {
-      this.saveNote.set({ tone: 'danger', text: (e as Error).message });
+      const partly = saved.length ? this.w().partly(saved.join(', ')) + ' ' : '';
+      this.saveNote.set({ tone: 'danger', text: partly + (e as Error).message });
     } finally {
       this.busy.set(false);
     }

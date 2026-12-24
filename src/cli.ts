@@ -136,6 +136,7 @@ import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
+import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -252,7 +253,12 @@ try {
     !(command === 'root-migration' && args[0] !== 'apply') &&
     !(command === 'service' && args[0] === 'status')
   )
-    await guardLocalService(home, command === 'serve' || command === 'launch', command === 'service');
+    await guardLocalService(
+      home,
+      command === 'serve' || command === 'launch',
+      command === 'service',
+      command === 'update' ? updateResolves(args) : undefined,
+    );
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {

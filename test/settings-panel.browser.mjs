@@ -1,7 +1,7 @@
 // @ts-check
 // F-130-T03: the Settings section on /full joins the real service (makeServer) and the production build (run
 // `npm run build` first): the form reads the saved policy and brief, Apply writes both, Pair a device shows a code and
-// its QR, Reload models answers; Italian and English, axe clean, no sideways scroll at 390 px. Invented data only.
+// its QR, Reload models answers; Italian and English, axe clean, no sideways scroll at 390 and 320 px. Invented data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -9,10 +9,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { SETTINGS_WORDS } from '../src/settings-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const SAVED = { en: 'Settings saved.', it: 'Impostazioni salvate.' };
+const ZONE = { en: 'Time zone', it: 'Fuso orario' };
+const UPDATES = { en: 'Updates', it: 'Aggiornamenti' };
 const SHOW_DONE = { en: 'Show done', it: 'Mostra fatti' };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -25,9 +28,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       cpSync(resolve('dist/web/browser'), root, { recursive: true });
       const store = new Store(':memory:', undefined, { home });
       let schedule = { brief: '07:30', timeZone: 'Europe/Rome', channelFreshSeconds: 90 };
+      let refuse = '';
+      const w = SETTINGS_WORDS[language];
       Object.assign(store, {
         scheduleSettings: () => schedule,
-        setScheduleSettings: (patch) => (schedule = { ...schedule, .../** @type {object} */ (patch) }),
+        setScheduleSettings: (patch) => {
+          if (refuse) throw new Error(refuse);
+          return (schedule = { ...schedule, .../** @type {object} */ (patch) });
+        },
         reloadModels: async () => ({ roles: {} }),
       });
       /** @type {unknown} */
@@ -59,24 +67,109 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          // Until both reads have come nothing can be changed or applied, and the line says why (review of #2636).
+          // `cut`: a call that fails; `hang`: one that never gets an answer. The page's time limit passes in 0.3 s here.
+          await page('Page.addScriptToEvaluateOnNewDocument', {
+            source: `{ const send = window.fetch, wait = window.setTimeout; window.cut = 'GET settings/schedule'; window.hang = '';
+              window.setTimeout = (f, ms, ...a) => wait(f, ms === 20000 ? 300 : ms, ...a);
+              window.fetch = (input, init) => { const call = (init?.method ?? 'GET') + ' ' + String(input?.url ?? input).split('/api/')[1];
+                return call === window.cut ? Promise.reject(new TypeError('invented')) : call === window.hang ? new Promise(() => {}) : send(input, init); }; }`,
+          });
+          const status = `(${panel}?.querySelector('[data-testid="st-status"]')?.textContent.trim() ?? '')`;
+          const says = (/** @type {string} */ text) => until(`${status}.includes(${JSON.stringify(text)})`, 10000);
           await page('Page.navigate', { url: origin + '/full#code=' + login.code });
-          await until(`${field('briefAt')}?.value === '07:30'`, 30000);
+          await until(`${status} === ${JSON.stringify(w.unread)}`, 30000);
+          assert.deepEqual(
+            await evaluate(
+              `[${panel}.querySelector('[data-testid="st-save"]').disabled, ${field('checkHour')}.disabled]`,
+            ),
+            [true, true],
+          );
+          await evaluate(`window.cut = ''; ${panel}.querySelector('[data-testid="st-read"]').click()`);
+          await until(`${field('briefAt')}?.value === '07:30' && !${field('checkHour')}.disabled`, 10000);
           assert.deepEqual(await evaluate(`[${field('mode')}.value, ${field('checkHour')}.value]`), ['notify', '6']);
+          // F-130-T38: the zone and the Telegram freshness can be changed; a wrong zone is said and saves nothing.
+          assert.deepEqual(await evaluate(`[${field('timeZone')}.value, ${field('channelFreshSeconds')}.value]`), [
+            'Europe/Rome',
+            '90',
+          ]);
+          assert.match(
+            await evaluate(`${panel}.querySelector('[data-testid="st-sync"]').textContent`),
+            /Sync Ratio.*80%/,
+          );
+          const type = (/** @type {string} */ name, /** @type {string} */ value) =>
+            evaluate(
+              `(() => { const f = ${field(name)}; f.value = '${value}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+            );
+          const apply = () => evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await type('channelFreshSeconds', '3600');
+          assert.ok(
+            await evaluate(
+              `(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(${field('channelFreshSeconds')})`,
+            ),
+            'the longest freshness is whole',
+          );
+          await type('timeZone', 'Europe/Nowhere');
+          await type('channelFreshSeconds', '120');
+          await apply();
+          await until(
+            `${panel}.querySelector('[data-testid="st-status"]').textContent.includes('Europe/Nowhere')`,
+            5000,
+          );
+          assert.deepEqual([saved, schedule.channelFreshSeconds], [null, 90], 'nothing is saved');
+          await type('timeZone', 'Europe/Lisbon');
           // Turn the brief off and Apply: the policy keeps its schedule and the brief is saved as "off".
           await evaluate(`(() => { const c = ${field('briefEnabled')}; c.click(); })()`);
-          await evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await apply();
           await until(
             `${panel}.querySelector('[data-testid="st-status"]').textContent.trim() === ${JSON.stringify(SAVED[language])}`,
             10000,
           );
-          assert.equal(schedule.brief, 'off');
+          assert.deepEqual(schedule, { brief: 'off', timeZone: 'Europe/Lisbon', channelFreshSeconds: 120 });
+          assert.deepEqual([saved], [null], 'the update schedule was not touched');
+          // A zone changed elsewhere meanwhile stays when only an hour is changed here, and the form shows it.
+          schedule = { ...schedule, timeZone: 'Europe/Paris' };
+          await type('checkHour', '7');
+          await apply();
+          await says(SAVED[language]);
           assert.deepEqual(/** @type {{ schedule: unknown }} */ (saved).schedule, {
             mode: 'notify',
-            checkHour: 6,
+            checkHour: 7,
             applyHour: 2,
             quietFrom: 8,
             quietUntil: 22,
           });
+          assert.deepEqual(
+            [schedule.timeZone, await evaluate(`${field('timeZone')}.value`)],
+            ['Europe/Paris', 'Europe/Paris'],
+          );
+          // Changed here and elsewhere: nothing is saved until the owner presses again.
+          schedule = { ...schedule, timeZone: 'Europe/Madrid' };
+          await type('timeZone', 'Europe/Lisbon');
+          await apply();
+          await says(w.clash(ZONE[language]));
+          assert.equal(schedule.timeZone, 'Europe/Madrid');
+          await apply();
+          await says(SAVED[language]);
+          assert.equal(schedule.timeZone, 'Europe/Lisbon');
+          // The second save refused: the line says that the first one holds.
+          refuse = 'Invented refusal.';
+          await type('checkHour', '8');
+          await type('channelFreshSeconds', '200');
+          await apply();
+          await says(w.partly(UPDATES[language]) + ' Invented refusal.');
+          assert.equal(/** @type {{ schedule: { checkHour: number } }} */ (saved).schedule.checkHour, 8);
+          refuse = '';
+          // An answer that never comes: the page stops waiting and the next Apply saves what is missing.
+          await evaluate(`window.hang = 'PUT settings/schedule'`);
+          await apply();
+          await says(w.late);
+          assert.equal(await evaluate(`${panel}.querySelector('[data-testid="st-save"]').disabled`), false);
+          await evaluate(`window.hang = ''`);
+          await type('channelFreshSeconds', '210');
+          await apply();
+          await says(SAVED[language]);
+          assert.equal(schedule.channelFreshSeconds, 210);
           // Pair a device: a code and its QR.
           await evaluate(`${panel}.querySelector('[data-testid="st-pair"]').click()`);
           await until(`!!${panel}.querySelector('[data-testid="st-code"]')?.textContent.trim()`, 10000);
@@ -95,17 +188,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(store.workshopViews().get().showDone, true);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-settings-panel')), { violations: [], undecided: [] }, 'axe');
-          await page('Emulation.setDeviceMetricsOverride', {
-            width: 390,
-            height: 844,
-            deviceScaleFactor: 1,
-            mobile: true,
-          });
-          await new Promise((done) => setTimeout(done, 300));
-          assert.ok(
-            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
-            'no sideways scroll at 390 px',
-          );
+          for (const width of [390, 320]) {
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 844,
+              deviceScaleFactor: 1,
+              mobile: true,
+            });
+            await new Promise((done) => setTimeout(done, 300));
+            assert.deepEqual(
+              await evaluate(`[document.documentElement.scrollWidth <= ${width}, [...${panel}.querySelectorAll('.grid > *, .grid input')]
+                .filter((e) => e.getBoundingClientRect().right > ${panel}.querySelector('.grid').getBoundingClientRect().right + 0.5)
+                .map((e) => e.dataset.field ?? e.textContent.trim())]`),
+              [true, []],
+              `no sideways scroll at ${width} px`,
+            );
+          }
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
