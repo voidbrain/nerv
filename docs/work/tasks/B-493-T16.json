@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-493-T16",
+  "parent": "B-493",
+  "title": "A push that changes a folder agy runs hooks from is never covered by a standing approval",
+  "goal": "A job cannot bring .agents/hooks.json to main without the owner's yes",
+  "status": "planned",
+  "acceptance": [
+    "protectedPushFiles (src/coding-job.ts) also lists .agents, .agent, _agents and _agent, at the top and in any folder below, in any letter case: a job can commit .agents/hooks.json through Git's index without writing the folder, and once it is on main agy runs those hooks outside its sandbox (reproduced in the review of #2379 at 4553b936, point 2; failing test first).",
+    "A job's own commit that adds or changes one of these folders is seen before its next agy run in that worktree: the self-check refuses a worktree that has one (B-493-T06), with a test for one that is only in the index."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/coding-job.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

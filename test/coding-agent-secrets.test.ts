@@ -8,6 +8,8 @@ import { createAgentRunner, type CodingAgentKind } from '../src/coding-agents.ts
 import { digestLine, codingNoticeHtml, codingNoticeText, readCodingJobNotice } from '../src/coding-job-notice.ts';
 import { databasePath } from '../src/config.ts';
 import { Store } from '../src/store.ts';
+import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
+import { folderOutsideTemp } from './fixtures/outside-temp.ts';
 
 // B-550-T03: a CLI job's last message reaches the inbox, Telegram, the queue and the job's stored detail; a secret in it
 // reaches none of them. Fake agents and invented secrets only.
@@ -29,20 +31,28 @@ const KINDS = Object.keys(says) as CodingAgentKind[];
 
 /** A fake agent that commits, prints, and exits. */
 function agent(kind: CodingAgentKind, out: { stdout?: string; stderr?: string; exit?: number }) {
-  const dir = mkdtempSync(join(tmpdir(), 'nerv-secret-agent-'));
-  dirs.push(dir);
-  const bin = join(dir, 'agent');
-  writeFileSync(
-    bin,
-    `#!/usr/bin/env node
-try {
+  const job = `try {
   require('node:child_process').execFileSync('git', ['-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'work'], { stdio: 'ignore' });
 } catch {}
 process.stdout.write(${JSON.stringify(out.stdout ?? '')});
 process.stderr.write(${JSON.stringify(out.stderr ?? '')});
 process.exitCode = ${out.exit ?? 0};
-`,
-  );
+`;
+  if (kind === 'antigravity') {
+    // It answers NERV's sandbox self-check first (B-493-T06), and leaves nothing running (B-493-T10).
+    const [agy, home] = [fakeAgy({ job }), fakeHome()];
+    dirs.push(agy.dir, home);
+    return createAgentRunner(kind, {
+      bin: agy.bin,
+      timeoutMs: 30_000,
+      env: { PATH: process.env.PATH ?? '', HOME: home },
+      findLeft: async () => [],
+    });
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-secret-agent-'));
+  dirs.push(dir);
+  const bin = join(dir, 'agent');
+  writeFileSync(bin, `#!/usr/bin/env node\n${job}`);
   chmodSync(bin, 0o755);
   return createAgentRunner(kind, {
     bin,
@@ -65,7 +75,7 @@ async function summary(kind: CodingAgentKind, out: Parameters<typeof agent>[1]):
 
 /** A queue job run by a real store with this agent, to its end. */
 async function run(kind: CodingAgentKind, runner: ReturnType<typeof createAgentRunner>): Promise<Store> {
-  const root = mkdtempSync(join(tmpdir(), 'nerv-secret-store-'));
+  const root = folderOutsideTemp('secret-store');
   dirs.push(root);
   const [repo, home] = [join(root, 'sample'), join(root, 'home')];
   const git = (...args: string[]) =>

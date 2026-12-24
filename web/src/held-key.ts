@@ -1,0 +1,38 @@
+import { Service } from '@angular/core';
+
+/**
+ * B-607: a key held down is one press, on every page. The browser clicks a focused button again and again while Enter is
+ * down, so the repeats do nothing on a button or in a one-line field; every other key, and Enter in a text area, repeats
+ * as ever. The app's root starts it. F-130-T33: `whenUp` moves the focus to a button only once Enter is up. Space
+ * clicks when it is let go.
+ */
+@Service()
+export class HeldKey {
+  private down = false;
+  private waiting: (() => void) | null = null;
+
+  constructor() {
+    // Before any part of the page hears the key.
+    document.addEventListener('keydown', (e) => this.pressed(e), true);
+    document.addEventListener('keyup', () => this.up(), true);
+    window.addEventListener('blur', () => this.up());
+  }
+
+  whenUp(then: () => void): void {
+    if (this.down) this.waiting = then;
+    else then();
+  }
+
+  private pressed(e: KeyboardEvent): void {
+    if (e.key !== 'Enter') return;
+    this.down = true;
+    if (e.repeat && e.target instanceof Element && e.target.closest('button, input')) e.preventDefault();
+  }
+
+  private up(): void {
+    const then = this.waiting;
+    this.down = false;
+    this.waiting = null;
+    then?.();
+  }
+}

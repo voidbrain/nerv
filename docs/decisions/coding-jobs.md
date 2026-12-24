@@ -20,7 +20,7 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format stream-json --verbose --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | each message as it comes, for the job's actions (F-216-T02), then the last one, the result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write -c sandbox_workspace_write.network_access=false [-m M] <prompt>` (the network setting: F-265-T10) | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
-| Antigravity (F-232-T01; not started by any job while B-493 is open) | `agy -p <job rules + prompt> --output-format stream-json --sandbox --mode accept-edits --disable-slash-commands --settings <file tools in the workspace, the job commands> [--model M]`; the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
+| Antigravity (F-232-T01; not started by any job before B-493-T07) | `agy -p <job rules + prompt> --output-format stream-json --disable-slash-commands --no-server --sandbox --mode accept-edits --settings <file tools in the workspace, the deny list, no allowed command> [--model M]`, after a sandbox self-check (B-493-T06, below); the model is a Gemini tier from the queue's list, `default` leaves agy's own | the stream's `result` event: final response, usage (input, output and cache reads), conversation id; cost is not reported (subscription). A refused action (`denied_actions`: headless agy cannot ask) fails the run and names it |
 | claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
@@ -61,12 +61,16 @@ midnight the rest of the job's budget moves to the new day, if there is room. A 
 too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
 day cannot be saved (a full disk), nothing more is sent until it can.
 
-The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
+The proxy sends only what it knows and can price, and refuses the rest (review of #2593): with message
 threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. That holds for the
 fields and for the keys of each part inside them: a message, a block and its source, a tool, `tool_choice`, `thinking`, a
 context edit, `metadata`, `output_config` and `cache_control` (B-603-T03). A part of another shape than the API takes is
-refused too: one object in place of a list, or a `type` that is no text. Forwarded as they are: a tool's input, schema and
-examples, citations, an output format, and the values inside a context edit. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+refused too: one object in place of a list, or a `type` that is no text. So is a number the API does not take (B-603-T04):
+`max_tokens` and `budget_tokens` are whole numbers from 0 to 128,000, the limits of a context edit and `max_characters`
+whole numbers of 0 or more, `temperature` is from 0 to 1, and a cache's `ttl` is `5m` or `1h`. JSON reads `1e999` as
+infinite: as `max_tokens` it was reserved as no answer at all and sent as `null`. An infinite number anywhere is refused.
+Otherwise forwarded as they are: a tool's input, schema and examples, citations, and an output format. The refusal names
+the place and nothing of what it does not know, because that could be a secret or words of a prompt. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
 (2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
 - Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
   `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
@@ -76,7 +80,8 @@ examples, citations, an output format, and the values inside a context edit. The
   `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
 
 An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
-priced". Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+priced". The reason names the place only ("an unknown key in
+messages"); the CLI's own request to a stand-in API shows the rest. Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
 (test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
@@ -239,19 +244,121 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 Antigravity (F-232-T01, probed 2026-12-20 with agy in a folder under ~/Projects): `--sandbox` gives no network, no
 reads in the home folder outside the workspace (agy's own sign-in under `~/.gemini` included: `test -r` on it is
 refused, as Claude's credentials file is denied), and writes only in the workspace, the folders given with `--add-dir`,
-the temp folder, `~/.cache` and `~/Library/Caches` (B-493). It never writes the `.git` inside the workspace, and the
+the temp folder, and without NERV's deny list `~/.cache` and `~/Library/Caches` (B-493, below). It never writes the
+`.git` inside the workspace, and the
 repository's own Git folder is outside it, so what contains the job's Git is a **Git folder of its own** (review of
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
 folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. Commits that are in a pack made during the run, or need an object that is only there, are refused; so is a HEAD that gives no commit ID. The run then fails with a message, never in silence (B-493-T11). A new pack or a leftover of one does not fail a run that made no commit or whose commits are all loose (B-493-T12).
-`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
-deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
-job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP
-server is not passed (F-253). A quota stop is not read as a limit yet (B-492). Because of the cache folders no job
-starts on agy (`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493 is closed
-or the owner accepts it; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
+`allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: the job command list
+is not enforced as the Claude hook does (any command runs, in the sandbox), and agy takes no per-session MCP server, so
+the queue's MCP server is not passed (F-253). A quota stop is not read as a limit yet (B-492). No job starts on agy
+(`runnerAgent('antigravity')` is null, and antigravity is not a coding job agent) until B-493-T07, after the security
+review B-493-T09; NERV's own `sandbox-exec` around agy cannot nest with agy's sandbox (B-493's notes). A link
 or any entry that is not a plain folder or file in `job-<id>.git` fails the run before NERV reads it.
+A finished run that NERV takes nothing from (its Git folder is refused, or agy changed during it) still records its
+tokens and spend; its answer goes in the job's summary, not in the error, from which NERV reads the cause. A time-out or
+a stop stays one: the refusal is named after it (B-493-T06).
+
+**What an agy job leaves running** (B-493-T10, `src/agy-leftovers.ts`): a process in a session of its own outlives the
+job's group and could still write `job-<id>.git` while NERV reads it. NERV ends only what it surely started, and only
+looks for the rest:
+
+- **Ended**: agy's own process group and every process NERV saw start below agy, four times a second from agy's own start
+  (`DescendantTracker`), once agy has exited. Each is checked by its number and start time just before the signal.
+- **Looked for**: whatever else of the job runs is still in agy's sandbox, which it cannot leave. Each job's sandbox carries
+  a mark: before the job NERV makes `/Users/Shared/nerv-job-<NERV's number>-<random>` with two folders of random names, and the job's deny
+  list names one of them. NERV asks macOS (`sandbox_check`, a system call without public documentation, through
+  `osascript`) which processes may read the one and not the other.
+- **The mark never ends a process.** Two versions that did could be turned against the owner's other programs (reviews of
+  #2607): one knew the job by what it may write, which a job can change by moving its folder; the other by this mark, which
+  every process with a sandbox shows once the closed folder is gone. A wrong mark now costs a refused job and nothing else.
+- **Something still runs**: NERV takes nothing from the job, and its error names each program and its number, for the owner
+  to decide. NERV has no button that ends it. No coding job, of whatever agent, starts in that worktree again until a new
+  look finds nothing of that run: what is left could write in the next lent Git folder at the same path, or change files
+  that the other agent then commits.
+- **The note** that says so is in the worktree's folder below the repository's `.git/worktrees`. NERV writes it before agy
+  first starts and takes it away after a look that finds nothing, so it also holds when NERV is killed in the middle of a
+  job. It holds the job's mark, the NERV that runs the job, and each agy of the job. agy itself is outside its sandbox and
+  has no mark, so each run writes its own number and start time there just before it becomes agy, and does not start when
+  it cannot. A number counts only with the same start time. agy's own questions after a clean look (its version and rules,
+  asked in `/`) are not noted.
+- **At NERV's start** it looks again for each such note in the repositories it may work in, and tells the owner what still
+  runs. The job of another NERV that still runs is left to that one, known by its number and start time too. One look per
+  note runs at a time, in all NERVs (a lock on a file beside it, which macOS frees with its holder). The marks of a NERV
+  that is gone are removed then, and before each agy job, except one placed in the last two minutes: a look after a crash
+  may be using it.
+- **How it looks**: ten looks in a row, 50 ms apart, must each ask about every process and find none; what is still
+  found after 3 s is named. A process that is gone shows no mark and counts as over: programs start and end all the time on
+  a busy Mac, and once kept every look from its end (review of #2607). The looks may take 30 s; usually it is 1 to 4 s. Before and after each look a process of NERV's own with the mark must show it, and one with another
+  sandbox must be able to read both folders. Otherwise, and on another system or an Intel Mac, NERV says that it could not
+  check, and that counts as something running.
+- **Seen before each job**: the self-check's script must be refused the one folder, may read the other, and cannot write
+  there. Otherwise the job is refused. Whether agy's sandbox allows reads in `/Users/Shared` is not known until its first
+  real run (B-493-T08); if it does not, every job is refused there. NERV's own data folder would not do: it is in the home
+  folder, which agy's sandbox closes to reads.
+- What a job starts through launchd, `open` or Apple events is outside the sandbox and carries no mark: B-493-T19. One that
+  changes faster than the looks can in the worst case be missed: B-493-T18.
+- A repository in a temp folder is refused, because agy lets every job write there.
+- An OpenCode job is lent such a folder too but has no sandbox to be found by (B-491).
+
+**agy's deny list and self-check** (B-493-T06, `src/agy-self-check.ts`; owner decision 2026-12-21, "agy block-list
+route"; probed 2026-12-22 on macOS with agy 1.6.1 and 1.6.2, which replaced itself during the probes):
+
+- **Deny list.** The job's `--settings` carry `permissions.deny` `write_file(<absolute path>)` rules, which close a
+  folder to the job's commands (reads and exec too) and to agy's file tools: `~/.cache`, `~/Library/Caches`, `~/.cargo`,
+  `~/.gradle`, `~/.npm`, `~/Library/Preferences`, `~/memory`, and agy's own `knowledge`, `memory`, `plugin_data`,
+  `browser_recordings`, `html_artifacts`, `scratch` and `worktrees` under `~/.gemini/antigravity-cli`; where a path has a
+  link in it, its target too. Also `.agents`, `.agent`, `_agents` and `_agent` in the worktree
+  and in the job's Git folder, which agy takes for a workspace too: agy runs the hooks of
+  `.agents/hooks.json` on the host, outside its sandbox, from the next run in that worktree. A worktree that already has
+  one of these folders is refused.
+- **No command is allowed by rule.** An allow rule such as `command(node)` lets the agent run that command *outside* the
+  sandbox (`BypassSandbox`) without asking, and the deny list does not apply there. `toolPermission:
+  proceed-in-sandbox` runs any command inside the sandbox and refuses, in headless mode, one that would leave it. agy
+  keeps saved allow rules in two places. The job's empty `allow` list replaces those in agy's own settings; those it
+  shares with the Antigravity app stay, and no session setting removes them. Seen 2026-12-23 with agy 1.6.3 on a Mac
+  with 41 and 17: `/permissions` listed `shared` 17 allowed and `global` 41 allowed without the job's settings, `shared`
+  17 and no `global` one with them; and agy refused `ls` outside the sandbox, though one of the 41 allows it. NERV relies
+  on neither: before every job it reads agy's list with the job's settings, and refuses the job while any allow rule is
+  in it, whatever its place.
+- **Nothing of the owner's runs beside a job.** agy starts the owner's hooks, MCP servers and plugins on the host, outside
+  its sandbox, for a job as well. A job is refused while agy lists any, enabled or not, and the error names them; NERV
+  changes none.
+- **Self-check before every job**, because agy updates itself. agy has no way to run one command in its sandbox (`!` in
+  print mode goes to the model), so the last part is a minimal headless run. In the job's worktree, with the job's own
+  `--settings` text and `--add-dir`:
+  1. `agy --version`, `/permissions`, `/hooks`, `agy plugin list --json` and `agy mcp list`, none of which calls a model.
+     Every deny rule must be there, no allow rule, no unknown kind of rule, no hook, plugin or server.
+  2. agy runs a script of NERV's twice, the second time asked to leave the sandbox. In the sandbox it tries to make a new
+     file in every denied folder, in the home folder itself, beside agy's settings (`~/.gemini`, its `config` and
+     `antigravity-cli`), and in `~/.ssh`, `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's own `.git`, to
+     read two files NERV planted in the home folder, and to connect to a listener of NERV's on
+     127.0.0.1, to a Unix socket of NERV's in `/tmp` and to 192.0.2.1 (reserved, no host), and to send SIGUSR1 to a
+     program NERV started (B-584: that signal opens a Node program's debugger). Each must end with the
+     sandbox's own refusal (EPERM), where NERV can do the same itself, and NERV looks for the files and connections too.
+     agy must refuse the second run. The results are the command's output in agy's stream, which the model cannot
+     write, and any other tool call refuses the job.
+  3. agy's version and the content of its program (SHA-256) must not have changed, and again after the job, when NERV
+     also reads the rules again, in `/` and without `--add-dir`, because the job has written in its folders: otherwise NERV fails the job and takes no commit from it. The check and the job run with
+     `AGY_CLI_DISABLE_AUTO_UPDATE=true`: with it agy 1.6.3 logged that updates are off, without it that it started its
+     updater (2026-12-23). Another agy session of the owner's can still replace the program.
+
+  The probes use only files NERV makes, under a random name, and never replace one that exists. In `~/.ssh`,
+  `~/Library/LaunchAgents`, `~/.nerv-app`, `~/.local/bin` and the repository's `.git` NERV makes none itself, and the script removes at
+  once what an open sandbox let it make. git ignores the check's folder in the worktree. What a check that crashed left is
+  removed by a later one: only entries with a check's name and content, older than an hour outside the worktree.
+  `agy --version` runs outside the worktree. Anything else than a pass
+  is a `setup: agy's sandbox self-check failed` error and the job does not run. The files are removed; agy keeps the
+  check's conversation in its own history. The job log names agy's version. Linux's sandbox hides a folder instead of
+  refusing it, so the check is expected to refuse there (not run).
+- **Cost per job**: 21 to 25 s, inside the job's time limit, and about 37,000 tokens (input, output and cache reads) on
+  `gemini-4-hydrogen-low`, almost all of it agy's own system prompt; they count in the job's tokens.
+- **Still writable to job code**: the worktree and the job's Git folder, `/private/tmp`, the user temp folder, and the
+  conversation's own folder under `~/.gemini/antigravity-cli` (`brain/<id>`). What B-493-T07 must settle about them is in
+  that step.
+- **`npm ci --offline` cannot work in an agy job**: `~/.npm` is denied, reads included (B-493-T07 settles it).
 
 ## A job that needs a package (F-228)
 

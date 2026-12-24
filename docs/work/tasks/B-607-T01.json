@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "B-607-T01",
+  "parent": "B-607",
+  "title": "One press, one action: a held Enter counts once on every page",
+  "goal": "No button acts twice because a key stayed down",
+  "status": "implemented",
+  "acceptance": [
+    "Failing first, in Chrome with real key events, Enter held for 1.5 s (`hold` in test/fixtures/home.mjs): Stop on a job's card asks once, Remember adds one fact, Pair a device asks for one code; two quick clicks on Add add one queue",
+    "Home's guard (web/src/held-key.ts, F-130-T33) moves to the app's root, so it holds on every page: a repeated Enter on a button or in a one-line field does nothing. Home keeps its rule that the focus moves to a button only once the key is up",
+    "The same change pressed again while it is on its way is sent once and both presses get its answer (Session.request, one lock for every button), so two quick clicks count once too: Stop, Open PR and Approve on a job; Launch, Accept, Decline and Explain in the Summary; Explain and the notes' commit in the Workshop; Create in the New record form; Remember, Forget and share in Lilith; Close in Terminals; Pair a device and Revoke in Settings. Another change in between counts: on, off and on again are three",
+    "A second Stop of the same run, from any page, the phone or a script, answers with the card that already waits; another job, a later run, or a Stop after the owner's no has a card of its own",
+    "Letters and spaces in a text field, new lines in a text area and arrows on a slider keep the key's repeat",
+    "Checked and safe, each has a lock: Needs you on the Dashboard (measured: one request), the job form's Start, Try again, the PR buttons, the Spear, Run doctor, Update now, Reload models, regrant"
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "web/src/held-key.ts",
+    "web/src/app.ts",
+    "web/src/home-page.ts",
+    "web/src/session.ts",
+    "web/src/queue-form.ts",
+    "src/store-sorties.ts",
+    "test/one-press.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2625,
+      "train": 2626,
+      "commit": "da5212b07a7e680508c031b13be6240553757d61"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2625,
+      "note": "recorded"
+    }
+  ]
+}

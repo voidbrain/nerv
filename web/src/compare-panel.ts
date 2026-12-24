@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, effect, inject } from '@angular/core';
 import { CompareOpener } from './compare-opener.ts';
+import { HeldKey } from './held-key.ts';
 import { CompareView } from './compare-view.ts';
 
 /**
@@ -33,6 +34,7 @@ import { CompareView } from './compare-view.ts';
 })
 export class ComparePanel {
   protected readonly opener = inject(CompareOpener);
+  private readonly heldKey = inject(HeldKey);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -52,7 +54,7 @@ export class ComparePanel {
     this.opener.open.set(false);
     this.drawn(() => {
       scrollTo(0, this.opener.from);
-      this.opener.released(() => {
+      this.heldKey.whenUp(() => {
         // Not when the owner opened it again or went on elsewhere meanwhile.
         if (!this.opener.open() && document.activeElement === document.body)
           this.opener.button?.focus({ preventScroll: true });

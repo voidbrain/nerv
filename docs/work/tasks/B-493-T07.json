@@ -7,7 +7,15 @@
   "status": "planned",
   "acceptance": [
     "2026-12-21, rewritten (owner decision 2026-12-21 in chat: \"agy block-list route\"); was: \"runnerAgent('antigravity') and antigravity as a coding job agent are on only through the container runner; with no runtime, image or signed-in volume an antigravity step fails with a named setup error and never runs agy on the host (tests). docs/decisions/coding-jobs.md's Antigravity row updated.\"",
-    "runnerAgent('antigravity') and antigravity as a coding job agent are on only with the deny list in the job's --settings and a passing per-job self-check (B-493-T06); without them an antigravity step fails with a named setup error and agy never runs (tests). docs/decisions/coding-jobs.md's Antigravity row updated. Only after B-493-T09's security review has no open finding."
+    "runnerAgent('antigravity') and antigravity as a coding job agent are on only with the deny list in the job's --settings and a passing per-job self-check (B-493-T06); without them an antigravity step fails with a named setup error and agy never runs (tests). docs/decisions/coding-jobs.md's Antigravity row updated. Only after B-493-T09's security review has no open finding.",
+    "2026-12-22 (found by B-493-T06): agy adds its saved allow rules to every session, and an allowed command may leave its sandbox, so the self-check refuses every agy job on a machine that has any (17 on the owner's Mac, among them gh, git commit and npm run build). The owner decides whether to remove them with /permissions in agy, which then asks before those commands in the owner's own sessions; until then switching agy jobs on starts none.",
+    "2026-12-22 (found by B-493-T06): the deny list closes ~/.npm to reads too, so npm ci --offline, which the job rules tell a job to run, cannot work in an agy job (probed: EPERM). Settle how an agy job gets its packages (for example NERV installs them before the run) with a test.",
+    "2026-12-22, conditions from the security review of #2379, each settled with a test or a recorded probe before agy jobs switch on: an agy job gets a temp folder of its own, and /private/tmp and the user temp folder are closed to it; whether agy's host process itself runs git in the worktree (a config, hook or filter the job wrote would then run outside the sandbox); who may reopen or read the conversation's folder under ~/.gemini/antigravity-cli/brain after the job.",
+    "2026-12-22, conditions from the re-review of #2379, settled the same way: whether a job's code reaches the Keychain, Apple events, open or launchctl from agy's sandbox; sockets of other programs already in /private/tmp and the user temp folder (the self-check tries only NERV's own); whether a job's tests may use localhost, which the sandbox refuses; agy --version never runs in the job's worktree (done in B-493-T06, with a test).",
+    "2026-12-23: 17 saved allow rules on the owner's Mac apply to a job, those agy shares with the Antigravity app. The 41 in agy's own settings do not: a job's empty allow list replaces them (docs/decisions/coding-jobs.md). The owner decision above is about the 17.",
+    "2026-12-23, conditions from the review of B-493-T09, each settled with a test or a recorded probe: a temp folder per job, with /private/tmp and the user temp folder closed to it, also because NERV itself works there (src/package-install.ts, src/coding-job.ts); Keychain, Apple events, open and launchctl from a job's command; whether agy's own process runs git in the worktree or reads its settings again during a job; who reads the conversation folders (brain); packages without ~/.npm.",
+    "2026-12-23: an agy that finds no sign-in opens a browser page and asks for a code (seen with an empty home folder). A job's agy, its self-check included, must stop with a named setup error instead and open nothing: a test first, then shown once. (Moved here from B-493-T08 on 2026-12-24; built in B-493-T15.)",
+    "2026-12-24, from the security review of #2379: the conditions above are steps of their own now, each to be closed first: B-493-T15 (one agy found, compared and started; no sign-in, no browser), T16 (pushes that change the folders agy runs hooks from), T17 (read again after the job), T18 (a temp folder per job), T19 (probes: Keychain, Apple events, open, launchctl, sockets, localhost), T20 (Git that agy itself may run), T21 (conversation folders, packages)."
   ],
   "dependsOn": [
     "B-493-T05",
@@ -15,7 +23,14 @@
     "B-493-T09",
     "B-493-T10",
     "B-493-T11",
-    "B-493-T13"
+    "B-493-T13",
+    "B-493-T15",
+    "B-493-T16",
+    "B-493-T17",
+    "B-493-T18",
+    "B-493-T19",
+    "B-493-T20",
+    "B-493-T21"
   ],
   "resources": [
     "AGENTS.md"

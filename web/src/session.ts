@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { deviceLabel, forgetDevice, isPairingCode, keepDevice, keptDevice, pairDevice } from './device-pairing.ts';
 
 /**
- * F-130-T01: one sign-in for both workspace layouts, the simple page (Nodo) and the full dashboard, with the rules
+ * F-130-T01: one sign-in for both workspace layouts, Home and the full dashboard, with the rules
  * Nodo already had (frontend area notes):
  * - `nerv open` lands with `#code=…`; main.ts takes it from the address before Angular starts and it is swapped once
  *   for a dashboard session (12 h). B-195: the dashboard session rides this tab's sessionStorage — a refresh keeps
@@ -78,6 +78,8 @@ export class Session {
   readonly updating = signal<'' | 'running' | 'off'>('');
   /** F-267-T03: the writes whose answer has not come. */
   private writes = 0;
+  /** B-607: the last change sent, while it is on its way. */
+  private last: { key: string; answer: Promise<unknown> } | null = null;
   /** Why signing in at start failed (the login code was refused), for the page to say. */
   readonly startFailure = signal<SignInFailure | null>(null);
   private readonly deps: SessionDeps;
@@ -169,8 +171,17 @@ export class Session {
   async request(path: string, init: RequestInit = {}): Promise<unknown> {
     if (init.method === 'GET') return this.send(path, init);
     if (init.method) {
+      // B-607: the same change pressed again gets the answer of the one on its way. Only the last one sent counts, so
+      // on, off and on again are three changes.
+      const key = JSON.stringify([init.method, path, init.body]);
+      if (this.last?.key === key) return this.last.answer;
       this.writes++;
-      return this.send(path, init).finally(() => this.writes--);
+      const answer = this.send(path, init).finally(() => {
+        this.writes--;
+        if (this.last?.answer === answer) this.last = null;
+      });
+      this.last = { key, answer };
+      return answer;
     }
     if (this.waitingReads.has(path)) return this.join(path);
     const reads = this.waitingReads;

@@ -22,7 +22,7 @@ export async function handleTerminalRoute(
     reply(403, { error: 'Terminals open only from the dashboard, signed in on this base.' });
     return;
   }
-  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket)?$/.exec(path);
+  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket|\/drop)?$/.exec(path);
   try {
     if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
     else if (path === '/api/terminals' && req.method === 'POST')
@@ -31,7 +31,9 @@ export async function handleTerminalRoute(
     else if (path === '/api/terminals/layout' && req.method === 'PUT') {
       await terminals.saveLayout(who.deviceId, await readBody(req));
       reply(200, { ok: true });
-    } else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
+    } else if (one?.[2] === '/drop' && req.method === 'POST')
+      reply(200, await terminals.dropped(one[1]!, await readBody(req)));
+    else if (one?.[2] === '/ticket' && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
     else if (one && !one[2] && req.method === 'DELETE') {
       terminals.close(one[1]!);
       reply(200, { ok: true });

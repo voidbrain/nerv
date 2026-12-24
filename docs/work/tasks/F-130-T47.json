@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-130-T47",
+  "parent": "F-130",
+  "title": "Health on /full: a folded \"All the details\" with what the service reports",
+  "goal": "Nothing the old diagnostics showed is lost",
+  "status": "planned",
+  "acceptance": [
+    "The simple page's Doctor view printed the whole answer of GET /api/doctor. Found in the second review of Home (F-130-T33, 2026-12-24), agreed with the coordinator the same day: a block in Health, folded until it is opened, that shows it",
+    "It shows each thing the new pages do not show yet: the last Instrumentality run, the prompt sizes, the silent usage sources, desktop control, the MCP server list (only its errors show today, under Degraded), and the coordinator's epoch and fence. The first-reply times and the local models have F-130-T40",
+    "The Degraded banner gets back its general hint: review the system notices in config.json, or run \"nerv doctor\"",
+    "Secrets are blanked as before: at any depth, also inside lists, a value whose name holds token, secret, password, bearer, auth or privateKey reads [redacted]",
+    "Failing first: a unit test of the blanking, lists included, and a browser test that opens the block and finds each thing named above; Italian and English; axe clean; no sideways scroll at 390 px; a picture before it lands"
+  ],
+  "dependsOn": [
+    "F-130-T33"
+  ],
+  "resources": [
+    "src/health-view.ts",
+    "web/src/health-panel.ts",
+    "web/src/i18n.ts",
+    "test/health-view.test.ts",
+    "test/health-panel.browser.mjs",
+    "docs/acceptance/f130-old-dashboard-moved.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

@@ -7,7 +7,9 @@
   "status": "planned",
   "acceptance": [
     "One small Antigravity queue step on the live service: the job log shows the self-check passed and agy's version; its commit is adopted on the job branch; its usage shows in the job view; a write to ~/.cache and to ~/Library/Caches by the job failed and left no file there. Job ID, date and outputs recorded here. (2026-12-21, rewritten for the block-list route, owner decision 2026-12-21 in chat: \"agy block-list route\"; was the same check in the container.)",
-    "2026-12-21: the agy job proves it loaded the repository's rules: a canary test (a word placed only in AGENTS.md, reached through GEMINI.md and/or AGENTS.md as agy reads them) is quoted back by the job; if agy loads neither, the job rules must point it at AGENTS.md before agy jobs switch on (B-493-T07)."
+    "2026-12-21: the agy job proves it loaded the repository's rules: a canary test (a word placed only in AGENTS.md, reached through GEMINI.md and/or AGENTS.md as agy reads them) is quoted back by the job; if agy loads neither, the job rules must point it at AGENTS.md before agy jobs switch on (B-493-T07).",
+    "2026-12-23, before it runs (review of B-493-T09): the review's blockers are fixed; the throw-away repository is outside every temp folder; the owner has decided about the 17 saved allow rules that apply to a job, and no copy of the check that skips their refusal is used; agy's updates are off; no other agent or NERV job runs; the prompt is harmless; afterwards NERV and a look by hand find nothing left running.",
+    "2026-12-23, before and after it (second review of B-493-T09): the repository is a throw-away one outside every temp folder; no other agent or job runs, the owner's included; afterwards a look by hand for processes left running and for new files in ~/.cache and ~/Library/Caches; and the job quotes a word that stands only in AGENTS.md, as the proof that it read it."
   ],
   "dependsOn": [
     "B-493-T07"
