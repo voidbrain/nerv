@@ -32,7 +32,7 @@ import {
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
-import type { Decision, Ledger, Proposal } from './ledger.ts';
+import type { Card, Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
@@ -869,6 +869,11 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const waits = this.waitingStop(sortieId, proposal);
+    if (waits) {
+      this.settle(sortieId, 'done');
+      return { result: waits };
+    }
     const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
       const proposed = this.host.ledger.propose(
@@ -899,6 +904,34 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-607: the owner's Stop pressed again, from any page or the phone: the card that already waits for that run. */
+  private waitingStop(sortieId: string, { tool, args }: Proposal): ActResult | undefined {
+    if (tool !== 'coding.stop_job') return undefined;
+    const card = this.host.db
+      .prepare(
+        `SELECT p.id AS approvalId, p.card FROM approvals p JOIN actions a ON a.id=p.action_id JOIN sorties s ON s.id=a.sortie_id
+         WHERE p.decision IS NULL AND p.expires>? AND a.tool=? AND s.source=? AND s.source=(SELECT source FROM sorties WHERE id=?)
+         AND json_extract(a.args,'$.jobId') IS ? AND json_extract(a.args,'$.runId') IS ?`,
+      )
+      .get(
+        new Date().toISOString(),
+        tool,
+        OWNER_SOURCE,
+        sortieId,
+        String(args.jobId),
+        typeof args.runId === 'string' ? args.runId : null,
+      ) as { approvalId: string; card: string } | undefined;
+    if (!card) return undefined;
+    const {
+      sortieId: first,
+      actionId,
+      pattern,
+      reason,
+      sync,
+    } = JSON.parse(card.card) as Card & Pick<ActResult, 'pattern'>;
+    return { sortieId: first, actionId, outcome: 'approval', pattern, reason, sync, approvalId: card.approvalId };
   }
 
   /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
