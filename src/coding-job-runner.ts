@@ -87,6 +87,8 @@ type JobLaunch = CodingJobStart & {
   resumes?: JobResume;
   /** B-614: what the job had used of its spending limit when this run began; only once it went on after a usage limit. */
   spentUsd?: number;
+  /** B-614: the job's runs that this one goes on from without anyone asking: a Stop of one of them ends this one too. */
+  goesOnFrom?: readonly string[];
 };
 
 /** B-614: the job cannot go on: its folder is gone, its work was changed meanwhile, its spending limit is used up. */
@@ -290,6 +292,8 @@ export class CodingJobs {
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
+  /** B-614: `JobLaunch.goesOnFrom` of the runs that have not ended. */
+  private readonly goesOnFrom = new Map<string, readonly string[]>();
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput; events: JobEvents }>();
   private readonly deps: CodingJobDeps;
   private readonly packageRestarts = new Map<string, number>();
@@ -340,10 +344,15 @@ export class CodingJobs {
    * A limited Claude job: recorded once, to go on after the reset (B-614: as a run of its own, `resumeLimited`); the same
    * session limited again needs attention. A job that cannot go on is told so here, never promised first.
    */
-  private async handOff(input: JobLaunch, sortieId: string, res: CodingJobResult): Promise<string | undefined> {
+  private async handOff(
+    input: JobLaunch,
+    sortieId: string,
+    res: CodingJobResult,
+    signal: AbortSignal,
+  ): Promise<string | undefined> {
     const jobId = input.runId;
     const limits = this.deps.sessionLimits;
-    if (!res.limit || !limits) return undefined;
+    if (!res.limit || !limits || signal.aborted) return undefined;
     const queued = /^queue /.test(input.onBehalfOf ?? '') && !input.byOwner;
     const after = queued ? 'the queue starts the step again in a new session' : 'ask for changes on its page to go on';
     if (input.spentUsd !== undefined || limits.list().some((r) => r.target.sessionId === res.limit!.sessionId))
@@ -357,6 +366,7 @@ export class CodingJobs {
     if (queued && input.runId !== input.jobId) return no('it had been started again after a package was installed');
     try {
       const work = await jobWorkState(res.worktreePath);
+      if (signal.aborted) return undefined;
       limits.record({
         agent: 'claude',
         sessionId: res.limit.sessionId,
@@ -418,6 +428,7 @@ export class CodingJobs {
             runId,
             resumes: { sessionId: target.sessionId, head: job.head, files: job.files },
             spentUsd: job.spentUsd,
+            goesOnFrom: [job.runId],
           },
           job.sortieId,
         );
@@ -573,14 +584,15 @@ export class CodingJobs {
   /**
    * F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. With `runId` only
    * that run (F-216-T10): the page of an ended run must not stop the job's next one, and a first run has its job's id.
-   * B-614: a job that waits for its usage limit does not go on (`goesOn: false`).
+   * B-614: a job that waits for its usage limit does not go on (`goesOn: false`); one that went on from that run by
+   * itself is stopped, because the owner's yes can come after the reset.
    */
   stop(jobId: string, runId?: string): { jobId: string; stopping: string[]; goesOn?: false } {
     const running = [...this.recent.values()].filter(
       (r) =>
         r.summary.state === 'running' &&
         (r.summary.jobId === jobId || r.summary.worktreeJob === jobId) &&
-        (!runId || r.summary.jobId === runId),
+        (!runId || r.summary.jobId === runId || !!this.goesOnFrom.get(r.summary.jobId)?.includes(runId)),
     );
     if (!running.length) {
       const waiting = this.deps.sessionLimits?.waiting(runId ?? jobId);
@@ -683,6 +695,7 @@ export class CodingJobs {
       this.recent.delete(old);
     const controller = new AbortController();
     this.controllers.set(runId, controller);
+    if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
     const record = this.keepRun(input, title, summary, output, events, queue);
     const ended = (state: CodingJobSummary['state']) => {
@@ -691,6 +704,7 @@ export class CodingJobs {
       output.end();
       parser.finish();
       this.controllers.delete(runId);
+      this.goesOnFrom.delete(runId);
     };
     let reported = false;
     const end = (outcome: { result?: CodingJobResult; error?: string }) => {
@@ -801,8 +815,17 @@ export class CodingJobs {
           const before = this.kept(() => this.history.headOf(jobId));
           const work = await jobBranchWork(repo, res.branch).catch(() => undefined);
           if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
-          ended(res.limit ? 'failed' : res.status);
-          const limited = await this.handOff(input, sortieId, res);
+          // B-614: the run can be stopped until it is known whether the job goes on; stopped, it is no limit any more.
+          let limited: string | undefined;
+          try {
+            limited = await this.handOff(input, sortieId, res, controller.signal);
+          } finally {
+            if (res.limit && !limited && controller.signal.aborted) {
+              const { limit: _over, ...rest } = res;
+              res = { ...rest, status: 'cancelled' };
+            }
+            ended(res.limit ? 'failed' : res.status);
+          }
           // B-476-T01, B-551-T01: a finished job on a 'Failing test first' step whose commits do not hold the test
           // first, or hold no fix, is sent back: no PR, and a failed end the queue retries once in a fresh session.
           const refusal =
@@ -864,6 +887,13 @@ export class CodingJobs {
                 ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
                 : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`;
               this.deps.notify(line, undefined, notice(installed.owner ? 'waiting' : 'failed', line));
+              end({ result: res });
+              return res;
+            }
+            // B-614: stopped after the install and before the run was over.
+            if (controller.signal.aborted) {
+              const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, and the job was stopped: it does not start again.`;
+              this.deps.notify(line, undefined, notice('stopped', line));
               end({ result: res });
               return res;
             }
@@ -1017,6 +1047,7 @@ export class CodingJobs {
       {
         ...rest,
         ...(input.spentUsd === undefined ? {} : { spentUsd: input.spentUsd + res.spend.costUsd }),
+        ...(input.goesOnFrom ? { goesOnFrom: [...input.goesOnFrom, input.runId] } : {}),
         basePrompt,
         prompt:
           `${basePrompt}\n\nNERV installed ${pkg.name}@${pkg.version} for this step: commit ${commit.slice(0, 12)} on ` +

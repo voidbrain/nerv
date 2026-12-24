@@ -50,6 +50,6 @@ Sections 1 to 4 are for sessions the owner records himself. A coding job that st
 
 - **What is recorded:** the session, the job's branch and commit, a Git tree of its files, the sortie it runs under, what it has spent and a hash of what it was told, in NERV's database, when the run has ended. A job whose cost is not known does not go on. HEAD of a job's worktree is detached (B-392), so the branch's commit is compared, not the name Git gives the current branch.
 - **Who starts it:** its queue, as any step (`startQueueStep`), so all that holds a queue holds it; for a job of the owner's own the pass of section 4, which waits for the repository, an update, the disk and 90% of the window. A queue's card that tells its agent something else than the session was told (note or brief) starts a new job.
-- **Who ends the wait:** the owner, with Stop or by asking for changes; a queue then leaves the step to him.
+- **Who ends the wait:** the owner, with Stop or by asking for changes; a queue then leaves the step to him. Stop is for the job: when his yes comes after the job went on, it ends the run that went on (also one started again after a package install), never a run he asked for since.
 - **What refuses the plain command there:** `nerv session-limit record`, `executeHeadlessResume`, the Claude Code adapter (`inJobWorktree`) and the engine (`coding-job` intents).
 - **Agents:** claude only. Others, and jobs with several steps, say at the limit that they do not go on by themselves.

@@ -16,6 +16,7 @@
     "Not promised, and said at the limit with what follows: a job with several steps, one with nothing left of its spending limit, one started again after a package install, and a codex session. NERV resumes sessions of claude only: codex, opencode and agy sessions never.",
     "The plain `claude --resume` is refused for a coding job's worktree by `nerv session-limit record`, by the program's start, by the Claude Code adapter (also when it is given no folder and would start in the current one) and by the engine; also for a job recorded before this step.",
     "Once the owner stops a queue's waiting job or asks for changes on it, the step is his, as after his Stop of a running one: the queue does not try the old session and does not become Stuck.",
+    "The owner's Stop is for the job, not for one run: approved after the job went on, it ends the run that went on, or that run's restart after a package install; approved while the limited run is just ending, nothing is recorded to go on. It never stops a run the owner asked for since. Left: a Stop during the install that follows the owner's own yes to a package finds no run, as for any job.",
     "Changed on purpose: test/queue-supervisor.test.ts asked that a queue leaves such a step to the session's own resume. The queue now starts it again after the reset.",
     "The coordinator decided on 2026-12-24: every claude job starts no MCP server but NERV's own (`--strict-mcp-config`) and has no tool to enter another worktree (`--disallowedTools EnterWorktree`). Tested on the arguments only.",
     "Not checked: the real Claude Code. B-614's notes say what its docs answer on three questions: a worktree the session had entered, a `.mcp.json` the job wrote, and what the budget and the reported cost count. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed."
@@ -67,10 +68,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.25 h remaining: second look of the security review",
+    "estimate": "0.1 h remaining: the review of the last change (Stop is for the job)",
     "basis": "Estimated 2026-12-24 at agent speed: 0.5 h for the check alone, 2 h once the resume became a run of the job, 1 h more for the review's findings. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.25
+    "agentHours": 0.1
   },
   "category": "code",
   "areas": [
