@@ -213,13 +213,13 @@ test('a dropped file is found by name, size and date where NERV may look, and no
   );
 });
 
-test('Documents, which can be large, is searched after the terminal’s folder, Desktop and Downloads', async (t) => {
+test('Documents, which can be large, is searched last, after the repositories', async (t) => {
   const m = mac(t);
-  const at = m.put('Desktop/a.txt');
+  const at = [m.put('Desktop/a.txt'), m.put('code/relay/a.txt')];
   for (let i = 0; i < 20; i++) m.put(`Documents/${i}.txt`);
   m.put('Documents/a.txt');
   const r = await findDropped(m.dropped('a.txt'), dropRoots(m.folders, m.folders[1]!), { entries: 10 });
-  assert.deepEqual([r.paths, r.partial], [[at], true]);
+  assert.deepEqual([r.paths, r.partial], [at, true]);
 });
 
 test('a terminal in the home folder looks at the files in it, not through all its folders', async (t) => {

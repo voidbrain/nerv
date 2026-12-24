@@ -684,6 +684,9 @@ describe('F-174-T13 more secrets in files', () => {
     [`https://maps.invalid/?key=AIza${'aB3-x'.repeat(7)}&v=1`, 'aB3-x'],
     [`    client-key-data: ${part}`, part],
     ['password: correct horse battery staple', 'horse'],
+    ['DB_PASS=invented1', 'invented1'],
+    ['export DB_PASS = invented1', 'invented1'],
+    ['  MYSQL_PASS: "invented one"', 'one'],
     ['  - Password: correct horse, battery', 'battery'],
     [`password = "correct horse battery"`, 'horse'],
     [`password: 'correct horse battery'`, 'battery'],
@@ -706,6 +709,8 @@ describe('F-174-T13 more secrets in files', () => {
       'const privateKey = readKey(path);',
       '| eyJ marks the start | of a token |',
       'client-key-data is a field of kubeconfig',
+      'const MAX_PASS = 3;',
+      'PASS: 12 tests, BYPASS=1',
       'aws_secret_access_key is read from the profile',
       'const secretAccessKey = await readFromTheProfileOfTheAccount(profileOfTheAccount);',
     ].join('\n');

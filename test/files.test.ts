@@ -2,7 +2,9 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import { chmodSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -152,6 +154,17 @@ const KEYS = [
   'credentials-prod.yml',
   'My Passwords.csv',
   'bitwarden_export.json',
+  'prod.env.bak',
+  'prod.env.local',
+  'prod.env~',
+  '.npmrc-ci',
+  '.docker/config.json',
+  '.docker/config.json.bak',
+  '.pgpass',
+  '.htpasswd',
+  'logins.csv',
+  'lastpass_export.csv',
+  'deploy_accessKeys.csv',
 ];
 const OPEN = [
   'credentials.ts',
@@ -164,9 +177,12 @@ const OPEN = [
   'id_rsa.test.ts',
   'api.key.ts',
   'env.ts',
+  'prod.env.ts',
+  'plugins.json',
   'keys.json',
   '.gitignore',
   '.github/ci.yml',
+  '.docker/Dockerfile',
 ];
 test('files that hold keys and passwords stay closed by their name in every place, code with such a name opens', async (t) => {
   const m = mac(t);
@@ -177,7 +193,9 @@ test('files that hold keys and passwords stay closed by their name in every plac
     // One folder each: the disk does not tell .npmrc from .NPMRC.
     for (const [i, path] of KEYS.entries()) {
       m.put(`${at}/k${i}/${path}`);
-      assert.deepEqual(await m.list(place, `k${i}`), path.startsWith('web/') ? ['web/'] : [], path);
+      const folder = path.startsWith('web/') || (place !== 'downloads' && path.startsWith('.docker/'));
+      assert.deepEqual(await m.list(place, `k${i}`), folder ? [`${path.split('/')[0]}/`] : [], path);
+      if (folder) assert.deepEqual(await m.list(place, `k${i}/${path.split('/')[0]}`), [], path);
       await assert.rejects(readShownFile(m.roots, { place, path: `k${i}/${path}` }), refused('not-shown'), path);
     }
     for (const [i, path] of OPEN.entries()) {
@@ -388,6 +406,41 @@ test('over HTTP: the dashboard and a phone only while terminals open, the admin 
   assert.deepEqual(await seen(phone), [403, 403, 403]);
   assert.deepEqual(await seen(session), [403, 403, 403]);
   installed = true;
+
+  /** The request's text comes only after `meanwhile`. */
+  const late = async (bearer: string, meanwhile: () => unknown) => {
+    const text = JSON.stringify(file);
+    const arrived = once(server, 'request');
+    const asks = request(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/files/read`, {
+      method: 'POST',
+      headers: {
+        'authorization': `Bearer ${bearer}`,
+        'content-type': 'application/json',
+        'content-length': text.length,
+      },
+    });
+    const status = new Promise((done, fail) => {
+      asks.once('response', (r) => done(r.resume().statusCode));
+      asks.once('error', fail);
+    });
+    asks.write(text.slice(0, 5));
+    await arrived;
+    await call('files', session);
+    await meanwhile();
+    asks.end(text.slice(5));
+    return status;
+  };
+  assert.equal(await late(session, () => {}), 200);
+  assert.equal(await late(session, () => (installed = false)), 403, 'terminals went off meanwhile');
+  installed = true;
+  const removed = async () => {
+    const r = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/devices`, {
+      headers: { authorization: `Bearer ${session}` },
+    });
+    const { devices } = (await r.json()) as { devices: { id: string }[] };
+    await fetch(`${r.url}/${devices[0]!.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${session}` } });
+  };
+  assert.equal(await late(phone, removed), 403, 'the phone was removed meanwhile');
   const refusal = await call('files/read', session, { place: 'home', path: '.ssh/secret-box' });
   assert.deepEqual(refusal, { status: 403, body: { error: 'NERV does not show this.', code: 'not-shown' } });
   assert.equal((await call('files/other', session, file)).status, 404);
