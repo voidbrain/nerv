@@ -46,6 +46,9 @@ async function turn(o: {
   context?: Turn[];
   offers?: { base: string; name: string; tools: string[] }[];
   busy?: boolean;
+  about?: string;
+  /** Turns of this sortie: the owner answers a question. */
+  answering?: boolean;
 }) {
   const gated: OwnerAction[] = [];
   const finished: Record<string, unknown>[] = [];
@@ -86,7 +89,12 @@ async function turn(o: {
     o.message ?? WORDS,
     o.steps ?? [slice()],
     o.context ?? [],
-    { consult: false, conversation: 'dashboard', ...(o.context ? { answering: true } : {}) },
+    {
+      consult: false,
+      conversation: 'dashboard',
+      ...(o.context && o.answering !== false ? { answering: true } : {}),
+      ...(o.about ? { about: o.about } : {}),
+    },
   );
   return { out, gated, finished, modelCalls: () => modelCalls };
 }
@@ -107,7 +115,7 @@ test('B-497-T09: a model that times out after the slice does not throw the plate
   const { out, finished } = await turn({ models: [TIMED_OUT] });
   assert.match(
     out.question?.text ?? '',
-    /il modello non ha finito la risposta.*La piastra è pronta: 1 × "GPS buzzer fin"/,
+    /Il modello non ha finito la risposta.*La piastra è pronta: 1 × "GPS buzzer fin"/,
   );
   assert.equal(out.error, undefined);
   assert.deepEqual(finished, []);
@@ -229,4 +237,64 @@ test('B-497-T09: two plates are both named, the question is recognised in both l
   assert.equal(startChoice('no'), 'no');
   for (const text of ['non lo so', 'sì ma domani', 'ok annulla', 'riprendi la stampa'])
     assert.equal(startChoice(text), undefined);
+});
+
+test('B-497-T08: words of an earlier, finished request and of the page line never reach the judges as the owner’s', async () => {
+  const other = { request: 'stampa le antenne di Wisp', reply: 'Fatto.', source: 'S-0000' };
+  const now = 'ora stampa la pinna gps di Wisp';
+  const later = await turn({ models: [{ plan: start }], message: now, context: [other], answering: false });
+  assert.deepEqual(later.gated[0]!.ownWords, [now]);
+  const page = await turn({ models: [{ plan: start }], message: now, about: 'le antenne' });
+  assert.match(page.gated[0]!.request, /^About: le antenne\n/);
+  assert.deepEqual(page.gated[0]!.ownWords, [now]);
+  // While he answers: the request he answers for, without its page line.
+  const question = startQuestion(
+    'it',
+    readyPlate([slice()], () => false)!,
+    'no-answer',
+  );
+  const yes = await turn({ message: 'sì', context: [{ request: `About: le antenne\n${WORDS}`, reply: question }] });
+  assert.deepEqual(yes.gated[0]!.ownWords, ['sì', WORDS]);
+});
+
+test('B-497-T09: once the start was sent, a model failure says to look at the printer, never "could not be completed"', async () => {
+  const sent = [
+    {
+      tool: 'printer.start',
+      args: lanPrint,
+      outcome: 'grant',
+      reason: 'The owner approved it; it ran.',
+      result: { state: 'SENT' },
+    },
+    { tool: 'printer.start', args: lanPrint, outcome: 'grant', reason: 'x', error: 'No answer from the printer.' },
+    { tool: 'kaji.run', args: { base: 'NERV-02', tool: 'printer.start', args: lanPrint }, outcome: 'grant' },
+  ] as Step[];
+  for (const step of sent) {
+    const { out } = await turn({ steps: [slice(), step], models: [TIMED_OUT] });
+    assert.match(out.reply ?? '', /può essere già in corso: guarda prima la stampante/);
+    assert.doesNotMatch(out.reply!, /Non ho potuto completare/);
+    assert.equal(out.question, undefined);
+  }
+});
+
+test('B-497-T09: with two plates, the question about the second says first that the first may be running', async () => {
+  const second = slice({ lanPrint: { ...lanPrint, gcode3mfPath: '/invented/prints-out/two.gcode.3mf' } });
+  const lost = new ActionOutcomeUnknown(-32005, 'the answer was lost');
+  const { out } = await turn({ steps: [slice(), second], models: [{ plan: start }, TIMED_OUT], gate: lost });
+  assert.match(
+    out.question?.text ?? '',
+    /^Una stampa di questa richiesta può essere già in corso: guarda prima la stampante\./,
+  );
+  assert.match(out.question!.text, /La stampo\? Rispondi/);
+});
+
+test('B-497-T09: the longest question fits the 1000 characters an answer gets back, and a yes to it is recognised', () => {
+  const plate = [{ name: 'n'.repeat(500), file: 'f', count: 1, said: 'n' }];
+  const steps = ['1', '2', '3'].map((n) => slice({ plate, lanPrint: { ...lanPrint, gcode3mfPath: n } }));
+  const ready = readyPlate(steps, () => false)!;
+  for (const language of ['it', 'en'] as const) {
+    const text = startQuestion(language, { ...ready, base: 'NERV-0000000000' }, 'refused', true);
+    assert.ok(text.length <= 1000, String(text.length));
+    assert.ok(askedStart(text.slice(0, 1000), ready));
+  }
 });

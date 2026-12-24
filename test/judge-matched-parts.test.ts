@@ -100,7 +100,7 @@ async function propose(request: string, options: { plate?: NamedPart[]; change?:
   try {
     await runtime.ready();
     const args = { ...reply.lanPrint, ...options.change };
-    const out = await runtime.act({ request, tool: 'printer.start', args }).then(
+    const out = await runtime.act({ request, ownWords: [request], tool: 'printer.start', args }).then(
       (r) => r.outcome,
       (e: Error) => e.message,
     );
@@ -154,20 +154,52 @@ test('B-497-T08: changed arguments get no list from NERV', async () => {
   assert.deepEqual(cards, []);
 });
 
-test("B-497-T08: only the owner's own words count, whole and from one message; kaji.run is read the same way", () => {
-  const words = (texts: string[]) =>
-    (judgedStart('printer.start', { material: 'TPU' }, plate(), texts).parts as Judged[]).map(
-      (p) => p.nervMatchedOwnerWords,
-    );
+const words = (texts: string[], list = plate()) =>
+  (judgedStart('printer.start', { material: 'TPU', drone: 'Wisp (kite 5.1)' }, list, texts).parts as Judged[]).map(
+    (p) => p.nervMatchedOwnerWords,
+  );
+
+test('B-497-T08: only a plain print sentence of the owner gives a part its words; a no in any wording gives none', () => {
   assert.deepEqual(words(['Stampa la pinna GPS, e le antenne!']), ['pinna gps', 'antenne']);
-  assert.deepEqual(words(['stampa le antenne di Wisp']), [undefined, 'antenne']);
-  assert.deepEqual(words(['stampa la pinna', 'dove è il gps?']), [undefined, undefined]);
-  // After a question: the first request named the parts, the answer is a short yes.
-  assert.deepEqual(words(['sì', 'stampa la pinna gps e le antenne di Wisp']), ['pinna gps', 'antenne']);
+  assert.deepEqual(words(['per favore ora stampami 2 antenne di Wisp']), [undefined, 'antenne']);
+  assert.deepEqual(words(['stampa la pinna gps di Wisp, non le antenne']), [undefined, undefined]);
+  for (const no of [
+    'tranne',
+    'senza',
+    'eccetto',
+    'lascia stare',
+    'meno',
+    'no',
+    'niente',
+    'invece di',
+    'not',
+    'except',
+    'without',
+    'skip',
+    'but',
+  ])
+    assert.deepEqual(words([`stampa la pinna gps ${no} le antenne`]), [undefined, undefined], no);
+  assert.deepEqual(words([]), [undefined, undefined]);
+});
+
+test('B-497-T08: an answer keeps the words of the request it answers, unless it names a part or changes the request', () => {
+  const first = 'stampa la pinna gps e le antenne di Wisp';
+  for (const answer of ['sì', 'Sì, grazie', 'Wisp', 'ok'])
+    assert.deepEqual(words([answer, first]), ['pinna gps', 'antenne']);
+  assert.deepEqual(words(['la pinna gps', first]), ['pinna gps', undefined]);
+  assert.deepEqual(words(['solo la pinna gps', first]), [undefined, undefined]);
+  assert.deepEqual(words(['ok annulla', first]), [undefined, undefined]);
+  assert.deepEqual(words(['sì', 'stampa la pinna gps, non le antenne']), [undefined, undefined]);
+});
+
+test('B-497-T08: kaji.run is read the same way, and nothing else is changed', () => {
   const remote = { base: 'NERV-02', tool: 'printer.start', args: { material: 'TPU', parts: 'x' } };
   const judged = judgedStart('kaji.run', remote, plate(), ['stampa le antenne']) as typeof remote;
   assert.equal(judged.base, 'NERV-02');
-  assert.equal((judged.args.parts as unknown as Judged[]).length, 2);
+  assert.deepEqual(
+    (judged.args.parts as unknown as Judged[]).map((p) => p.nervMatchedOwnerWords),
+    [undefined, 'antenne'],
+  );
   assert.equal(remote.args.parts, 'x', 'the proposed arguments are not changed');
   assert.equal(judgedStart('reminders.add', remote, plate(), []), remote);
 });
@@ -181,6 +213,8 @@ test("B-497-T08: the judge's prompt explains the list, and is unchanged for any 
   const listed = ask('printer.start', judgedStart('printer.start', {}, plate(), []));
   assert.match(listed, /written by NERV and not by the owner/);
   assert.match(listed, /exactly one part/);
-  assert.match(listed, /Reject when an entry is neither named/);
+  assert.match(listed, /only explain which part/);
+  assert.match(listed, /must still ask for that part and not exclude it/);
+  assert.doesNotMatch(listed, /counts as asked for/);
   assert.equal(ask('kaji.run', { base: 'NERV-02', tool: 'printer.start', args: { parts: [] } }), listed);
 });
