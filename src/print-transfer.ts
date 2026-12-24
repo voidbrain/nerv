@@ -18,6 +18,7 @@ import {
   type SlicedPlate,
 } from './print-job.ts';
 import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
+import { parsePlate } from './print-plate.ts';
 import { validateLanPrinterConfig, type LanPrinterConfig } from './printer-lan.ts';
 
 /**
@@ -286,6 +287,7 @@ export async function receivePartTransfer(
             outputPath: result.outputPath,
             profileName: result.profile.name,
             estimate: result.estimate,
+            plate: result.plate,
             ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
           },
         },
@@ -355,11 +357,13 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
     s.profileName.length > 200
   )
     return undefined;
+  const plate = parsePlate(s.plate);
   return {
     sliced: {
       outputPath: s.outputPath,
       profileName: s.profileName,
       estimate,
+      ...(plate ? { plate } : {}),
       ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
     },
   };

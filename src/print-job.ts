@@ -28,6 +28,7 @@ import {
 } from './slicer.ts';
 import { readConfig } from './config.ts';
 import { knownColour } from './print-colour.ts';
+import { plateLabel, type SlicePlate } from './print-plate.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -119,6 +120,8 @@ export interface PrintPartReply {
     parts?: string;
     drone?: string;
     sha256?: string;
+    /** B-613: "Textured PEI Plate, 45 °C": the plate it was sliced for and its bed temperature. */
+    plate?: string;
   };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
@@ -491,6 +494,8 @@ export interface SlicedPlate {
   outputPath: string;
   profileName: string;
   estimate: SliceResult['estimate'];
+  /** B-613: a base that names it also takes it as a printer.start label; an older one does neither. */
+  plate?: SlicePlate;
   /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
   lanPrinter?: true;
 }
@@ -625,6 +630,7 @@ export function finishPrintPart(
           .filter(Boolean)
           .join(' and ')} for all ${prints}`
       : '';
+  const plate = outcome.plate && plateLabel(outcome.plate);
   const handoff: Record<string, string | number> = {
     gcode3mfPath: outcome.outputPath,
     profileName: outcome.profileName,
@@ -633,6 +639,7 @@ export function finishPrintPart(
     amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${filament})`,
     sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
+    ...(plate ? { plateType: plate } : {}),
   };
   const where = slicedOn ? ` on ${slicedOn}` : '';
   // F-087-T08: the printer starts from the external spool only, one print per approval.
@@ -644,6 +651,7 @@ export function finishPrintPart(
           gcode3mfPath: outcome.outputPath,
           material,
           ...(colour ? { colour } : {}),
+          ...(labels && plate ? { plate } : {}),
           ...(labels
             ? {
                 ...prepared.label,
@@ -665,7 +673,7 @@ export function finishPrintPart(
     handoff,
     ...(lanPrint ? { lanPrint } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}${plate ? `, sliced for ${plate}` : ''}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
   };
 }
 
@@ -690,6 +698,7 @@ export function printPartByChat(
     outputPath: result.outputPath,
     profileName: result.profile.name,
     estimate: result.estimate,
+    plate: result.plate,
     ...(lanPrinter ? { lanPrinter: true as const } : {}),
   });
 }

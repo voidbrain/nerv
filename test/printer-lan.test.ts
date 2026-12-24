@@ -224,6 +224,7 @@ describe('F-087-T08: printer.start through the gate', () => {
           machineProfile: 'test-machine.json',
           materialProfile: 'test-tpu.json',
           processProfile: 'test-process.json',
+          plateType: 'Textured PEI Plate',
         },
       ];
       writeFileSync(join(home, 'config.json'), JSON.stringify({ prints: { printer: PRINTER } }));
@@ -269,6 +270,7 @@ describe('F-087-T08: printer.start through the gate', () => {
       assert.deepEqual(reply.lanPrint, {
         gcode3mfPath: reply.handoff!.gcode3mfPath,
         material: 'TPU',
+        plate: 'Textured PEI Plate, bed temperature unknown',
         parts: 'motor foot x1',
         drone: 'Wisp (Kite 5.1)',
         sha256: reply.request!.part.sha256,
