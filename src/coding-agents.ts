@@ -593,7 +593,7 @@ export function createAgentRunner(
         stopped = why;
         // B-591: the agent, or what it started, may ignore the first signal and hold the job open.
         // One that NERV cannot find may still hold its output: that is let go, so that the job ends.
-        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, endedAt).finally(() => {
+        stopping = endAgent(child, options.stopGraceMs ?? STOP_GRACE_MS, undefined, () => endedAt).finally(() => {
           child.stdout?.destroy();
           child.stderr?.destroy();
         });
