@@ -25,6 +25,7 @@
     "web/src/i18n.ts",
     "test/terminal-drop.test.ts",
     "test/terminal-drop-macos.test.ts",
+    "test/fixtures/silent-folders.mjs",
     "test/terminal-drop.browser.mjs",
     "docs/decisions/web-terminals.md"
   ],
