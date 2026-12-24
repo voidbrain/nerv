@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 10 | 101 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 10 | 102 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -20089,6 +20089,42 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-597
+
+**An inbox message on screen for a moment counts as read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-23: #2538 merged in train #2558 on green CI (run 51391614617); its browser case in test/angular.browser.mjs passed there (validate job). Nothing in its acceptance needs an owner or live check.
+
+| | |
+|---|---|
+| **Issue** | The workspace loads the reminders and the inbox separately. When the inbox answers first, its message stands about 500 px higher until the reminders push it down. If that place is on screen the app marks the message read at once, so its Telegram copy is skipped and the owner can miss it. Found on 2026-12-23 when B-149's browser check failed on PR #2523, which does not cause it. |
+| **Reproduce** | In `test/angular.browser.mjs`, hold the reminders answer back while the inbox row is on screen: `read_at` is set although the row then moves off screen. |
+| **Check** | The browser case "an inbox row on screen for a moment is not read" passes, and B-149's own checks pass unchanged. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-23: #2538 merged in train #2558 on green CI (run 51391614617); its browser case in test/angular.browser.mjs passed there (validate job). Nothing in its acceptance needs an owner or live check. 2026-12-23: opened; first step B-597-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
 
 </details>
 

@@ -17,6 +17,7 @@
             "index": "web/src/index.html",
             "styles": [
               "node_modules/@voidbrain/bricks/styles/bricks.css",
+              "node_modules/@voidbrain/bricks/styles/terminal.css",
               "web/src/styles.css",
               "web/src/eva-dashboard.css",
               {

@@ -4,9 +4,10 @@
   "parent": "B-558",
   "title": "A store in memory removes its photo folder when it closes",
   "goal": "A store in memory removes its photo folder when it closes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "`test/photos.test.ts`, \"B-558\": closing a store in memory removes the folder its first photo made; a base's own photos stay"
+    "`test/photos.test.ts`, \"B-558\": closing a store in memory removes the folder its first photo made; a base's own photos stay",
+    "2026-12-23, closed: #2537 merged in train #2558 on green CI (run 51391614617); its test in test/photos.test.ts passed there, and its acceptance needs no owner, live or picture check"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,16 +41,21 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. No actual: a records change cannot tell when the step started.",
     "reviewed": "2026-12-23",
-    "agentHours": 0.25
+    "agentHours": 0,
+    "estimateAgentHours": 0.25
   },
   "category": "code",
   "prs": [
     {
       "pr": 2537,
       "note": "recorded"
+    },
+    {
+      "pr": 2561,
+      "note": "closed, records PR"
     }
   ],
   "areas": [

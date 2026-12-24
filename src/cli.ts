@@ -21,7 +21,8 @@ import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
-import { sliceModelWithProfile, type SlicerProfile } from './slicer.ts';
+import { startAgyUsage } from './agy-usage.ts';
+import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
 import {
   buildHarnessPushProposal,
   runCodingJobInWorktree,
@@ -124,7 +125,10 @@ import {
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
-import { serviceSource } from './install-source.ts';
+import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { terminalGuard } from './terminal-guard.ts';
+import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
+import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
@@ -812,6 +816,7 @@ try {
         };
         let server: ReturnType<typeof makeServer>;
         let native: ReturnType<typeof makeServer> | undefined;
+        let terminals: Terminals;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
         // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
@@ -826,7 +831,23 @@ try {
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         const apps = new AppRunner(appsPlace(home));
         try {
+          // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
+          // (no macOS sandbox) every terminal is refused with that reason.
+          const repos = () => readConfig(home).codingRepos ?? [];
+          const installs = [installFolder(homedir()), runningCheckout()];
+          const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
+          terminals = new Terminals({
+            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
+            record: {
+              open: (opening) => runtime.recordTerminalOpen(opening),
+              close: (end) => runtime.recordTerminalClosed(end),
+            },
+            startHost: startTerminalHost,
+            installed: terminalPackageInstalled,
+            ...(guard && { guard: guard.shell, mains: guard }),
+          });
           server = makeServer(runtime, () => readToken(home), {
+            terminals,
             hostNames,
             onAttack,
             apps: appsApi(apps),
@@ -952,6 +973,9 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // B-439-T09: Antigravity's limits for the rings and the queues; only macOS can keep agy from opening a browser,
+        // and a test never runs the agy of this machine.
+        const stopAgyUsage = process.platform === 'darwin' && !underTestRunner() ? startAgyUsage(home) : undefined;
         // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
         const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
@@ -960,19 +984,21 @@ try {
           updates?.stop();
           clearInterval(updaterReport);
           stopIdleWatch?.();
+          stopAgyUsage?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
           stopCommon?.();
-          void Promise.all(
-            servers.map(
+          void Promise.all([
+            terminals.stop(),
+            ...servers.map(
               (s) =>
                 new Promise<void>((done) => {
                   s.close(() => done());
                   s.closeIdleConnections();
                 }),
             ),
-          )
+          ])
             .then(() => runtime.close())
             .finally(() => nativeAuth?.close());
         };

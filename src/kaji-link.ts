@@ -2,6 +2,7 @@ import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { validPage, wordsIfLong } from './comms-view.ts';
 import { validChatConversation } from './request-queue.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
+import { refusalLog } from './refusal-log.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
 import { plainHttpsOrigin } from './pairing-address.ts';
@@ -242,6 +243,8 @@ export class KajiLink {
   readonly publicKey: string;
   readonly port: RegistryPort;
   readonly log: (line: string) => void;
+  /** B-436-T04: a call the process queue refused or answered late is retried on the next pass; one line a minute per kind. */
+  private readonly refused: ReturnType<typeof refusalLog>;
   readonly linkLoad = new LinkLoadTracker();
   linkMetrics(): BaseLinkMetrics[] {
     return this.linkLoad.snapshot();
@@ -380,6 +383,7 @@ export class KajiLink {
     this.publicKey = options.publicKey;
     this.port = options.registry;
     this.log = options.log ?? ((l) => console.error(l));
+    this.refused = refusalLog(this.log);
     this.channel = options.channel;
     this.onChannel = options.onChannel;
     this.dashboard = options.dashboard;
@@ -664,7 +668,7 @@ export class KajiLink {
         await this.listen();
         if (!this.stopped) await this.heartbeat();
       } catch (e) {
-        this.log(`Kaji: ${e instanceof Error ? e.message : 'heartbeat failed'}.`);
+        this.refused('Kaji', e, 'heartbeat failed');
       } finally {
         this.ticking = false;
       }
@@ -1763,7 +1767,7 @@ export class KajiLink {
     const label = entry.name ? `${entry.name} (${entry.baseId})` : entry.baseId;
     await this.watcher
       .beat({ id: entry.baseId, label }, heard, (await this.port.lastSeen())[entry.baseId])
-      .catch((e: unknown) => this.log(`Kaji: the main base notice: ${e instanceof Error ? e.message : 'not sent'}.`));
+      .catch((e: unknown) => this.refused('Kaji: the main base notice', e, 'not sent'));
   }
 }
 /**

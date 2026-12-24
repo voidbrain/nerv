@@ -42,6 +42,11 @@ const minutes = (ms: number, language: DateLanguage) => {
 export class MainWatcher {
   /** The outage the owner was told about: which main, and when it was last heard. */
   private told?: { main: string; since: string };
+  /**
+   * B-436-T04: the main base answered again after `silentMs`, and that notice is not known to have arrived. Apart from
+   * `told`: a late call may have delivered it, so a new silence is a new outage to tell.
+   */
+  private back?: { main: string; silentMs: number };
   private readonly options: MainWatchOptions;
   constructor(options: MainWatchOptions) {
     this.options = options;
@@ -50,14 +55,20 @@ export class MainWatcher {
   async beat(main: { id: string; label: string }, heard: boolean, lastHeard: string | undefined, now = new Date()) {
     const language = this.options.language?.() ?? 'en';
     if (this.told && this.told.main !== main.id) this.told = undefined;
+    if (this.back && this.back.main !== main.id) this.back = undefined;
     if (heard) {
-      if (!this.told) return;
-      const since = this.told.since;
+      if (this.told) this.back = { main: main.id, silentMs: now.getTime() - Date.parse(this.told.since) };
       this.told = undefined;
-      await this.options.notify(
-        WORDS[language].back(main.label, minutes(now.getTime() - Date.parse(since), language)),
-        'info',
-      );
+      const back = this.back;
+      if (!back) return;
+      this.back = undefined;
+      try {
+        await this.options.notify(WORDS[language].back(main.label, minutes(back.silentMs, language)), 'info');
+      } catch (e) {
+        // Refused or late: told again on the next round that hears it.
+        this.back = back;
+        throw e;
+      }
       return;
     }
     if (this.told || !lastHeard || now.getTime() - Date.parse(lastHeard) < this.options.limitMs) return;
@@ -76,6 +87,8 @@ export class MainWatcher {
       this.told = undefined;
       throw e;
     }
+    // The new outage replaces the end of the one before it.
+    this.back = undefined;
   }
   /** A time, with the day when it is not today. */
   private when(at: string, now: Date, language: DateLanguage) {

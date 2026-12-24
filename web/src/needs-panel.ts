@@ -4,22 +4,27 @@ import { askedAgo, expiresIn, needCards, type NeedCard } from '../../src/needs-v
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Session } from './session.ts';
+import { SteadyCards } from './steady-cards.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
+
+/** The longest the buttons wait for the refreshed list after a decision. */
+const LOCK_MS = 5000;
 
 /**
  * F-130-T05: Misato's apartment on /full: each card that needs the owner, with its action, Sync Ratio, the MAGI votes,
  * why it stopped and when it expires; several facts of one sortie make one memory card. A decision posts to
  * /api/approvals/:id (the service applies its Scrolls) and the feed re-reads. Keys as on the old page: a approves, r
  * rejects, each pressed twice within 5 seconds (the focused card, else the first); any other key disarms.
+ * B-599: one decision at a time, until the refreshed list is there; a card that has just moved takes no press.
  * F-191-T10: on a phone the Land card is a swipe (Bricks) that stands in for Approve once; Approve on a wide screen.
  */
 @Component({
   selector: 'nerv-needs-panel',
   imports: [Panel, BxSwipeConfirm],
-  host: { '(document:keydown)': 'key($event)' },
+  host: { '(document:keydown)': 'key($event)', '(pointerdown)': 'steady.began($event)' },
   template: `
     <nerv-panel [heading]="t().ndTitle" headingId="dash-needs" id="needs">
       <span panel-meta class="nd-meta">{{ cards().length }}</span>
@@ -277,6 +282,7 @@ export class NeedsPanel {
   protected readonly cards = computed(() =>
     needCards(this.feed.approvals(), this.feed.sorties(), this.language(), this.eva()),
   );
+  protected readonly steady = new SteadyCards(this.cards);
   protected readonly busy = signal(false);
   protected readonly armed = signal<{ id: string; decision: 'approve' | 'reject' } | null>(null);
   protected readonly note = signal<{ text: string; bad: boolean } | null>(null);
@@ -300,6 +306,8 @@ export class NeedsPanel {
     if (e.metaKey || e.ctrlKey || e.altKey || target?.closest('input, textarea, select, [contenteditable="true"]'))
       return;
     const decision = e.key === 'a' ? 'approve' : e.key === 'r' ? 'reject' : null;
+    // A held key, and one pressed while a decision runs or the cards have just moved, does nothing.
+    if (decision && (e.repeat || this.busy() || !this.steady.settled(e.timeStamp))) return;
     clearTimeout(this.armTimer);
     if (!decision) {
       this.armed.set(null);
@@ -317,15 +325,20 @@ export class NeedsPanel {
     const armed = this.armed();
     if (armed && armed.id === card.id && armed.decision === decision) {
       this.armed.set(null);
-      void this.decide(card.kind === 'memory' ? card.ids : [card.id], decision);
+      void this.send(card.kind === 'memory' ? card.ids : [card.id], decision);
     } else {
       this.armed.set({ id: card.id, decision });
       this.armTimer = setTimeout(() => this.armed.set(null), 5000);
     }
   }
 
-  protected async decide(ids: string[], decision: Decision): Promise<void> {
-    if (this.busy()) return;
+  /** A press on a card's button; the card is the one that holds these approvals. */
+  protected decide(ids: string[], decision: Decision): void {
+    const card = this.cards().find((c) => (c.kind === 'memory' ? c.ids : [c.id]).includes(ids[0]!));
+    if (!this.busy() && this.steady.takes(card?.id)) void this.send(ids, decision);
+  }
+
+  private async send(ids: string[], decision: Decision): Promise<void> {
     this.busy.set(true);
     this.armed.set(null);
     this.note.set(null);
@@ -349,8 +362,9 @@ export class NeedsPanel {
     } catch (e) {
       this.note.set({ text: `${this.t().ndDecisionFailed} ${(e as Error).message}`, bad: true });
     } finally {
+      // The lock ends with the refreshed list, or after LOCK_MS when that read hangs.
+      await Promise.race([this.feed.fresh(), new Promise((done) => setTimeout(done, LOCK_MS))]);
       this.busy.set(false);
-      void this.feed.refresh();
     }
   }
 }

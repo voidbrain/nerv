@@ -8,10 +8,12 @@
   "acceptance": [
     "Split from F-181-T41 on 2026-12-21 (#2287 review): with the done fold and four open cards built, side-by-side-2026-12-21-t41-*-1440.png shows only Q-01's next waiting band in the first screen of a 1440 × 1036 window; Q-02's next band, the time rail's day line (\"Fri 12\") and \"Not in a batch yet\" are below it. Causes seen: NERV's app header and the Workshop's second toolbar row (B-381, owner 2026-12-14) take about 115 px the mock has not; the stacked band's Stack toggle row (🧱 Bricks 0.37.0); the mock fixture's two more future batches per queue before the pool. At 390 × 667 (side-by-side-2026-12-21-t41-en-dark-390.png) the app and Workshop heads fill the first screen and the River starts below it.",
     "Done when test/workshop-river-mock.browser.mjs asserts at 1440 × 1036, en and it, that every queue's next waiting band with its time, the rail's day line and the pool's head are inside the first screen, and a phone check at 390 × 667 asserts the River's first band starts in the first screen; failing first; axe clean; side-by-sides beside mock2-1440.png and mock2-390.png. Bricks first for any band or toolbar height; an owner decision if the Workshop's second toolbar row (B-381) must change.",
-    "2026-12-22, partial (owner in chat \"yes fix\", option b, so 𖣂 NERV#2292's Next band fits zone 12): the Italian River head is one row at 1440 × 1036, as mock2-1440.png: the title \"Lavoro tra i progetti\", the view tabs and the toolbar no longer wrap under the title (they took the whole line to the pixel and wrapped; the River gets 24 px of height back). The Find field takes the mock's width (about 150 px; 12rem → 9.5rem), leaving 40 px to spare in Italian and 91 px in English on the Mac; CI's wider system font still wrapped the Italian row (run 50924686682), so from 900 px the Find field gives up its width first, to 5rem, and only then does the row wrap as before (locally: text 6% wider, one row with Find at 126 px; 10% wider in Italian, the row wraps). The mock suite asserts that with the head's text 25% wider no control runs past the panel's edge (committed failing first: Now ran past it with a no-wrap row). test/workshop-river-mock.browser.mjs zone 1 asserts the title on the Find row, committed failing first (it failed, en passed). With #2292's Next band merged in a scratch branch, zone 12 passes: Q-01's next waiting band head ends 20 px above the 994 px fold in English and 7 px in Italian. Side-by-side: docs/design/river-v2/side-by-side-2026-12-22-t56-it-dark-1440.png (built left, mock right). Still open here: every queue's next band, the rail's day line and the pool's head in the first screen, and the 390 × 667 phone check."
+    "2026-12-22, partial (owner in chat \"yes fix\", option b, so 𖣂 NERV#2292's Next band fits zone 12): the Italian River head is one row at 1440 × 1036, as mock2-1440.png: the title \"Lavoro tra i progetti\", the view tabs and the toolbar no longer wrap under the title (they took the whole line to the pixel and wrapped; the River gets 24 px of height back). The Find field takes the mock's width (about 150 px; 12rem → 9.5rem), leaving 40 px to spare in Italian and 91 px in English on the Mac; CI's wider system font still wrapped the Italian row (run 50924686682), so from 900 px the Find field gives up its width first, to 5rem, and only then does the row wrap as before (locally: text 6% wider, one row with Find at 126 px; 10% wider in Italian, the row wraps). The mock suite asserts that with the head's text 25% wider no control runs past the panel's edge (committed failing first: Now ran past it with a no-wrap row). test/workshop-river-mock.browser.mjs zone 1 asserts the title on the Find row, committed failing first (it failed, en passed). With #2292's Next band merged in a scratch branch, zone 12 passes: Q-01's next waiting band head ends 20 px above the 994 px fold in English and 7 px in Italian. Side-by-side: docs/design/river-v2/side-by-side-2026-12-22-t56-it-dark-1440.png (built left, mock right). Still open here: every queue's next band, the rail's day line and the pool's head in the first screen, and the 390 × 667 phone check.",
+    "2026-12-23, partial: since F-238-T07 the River opens compact, and at 1440 × 1036 every queue's next waiting band with its time and the rail's day line are in the first screen (now asserted in test/workshop-river-mock.browser.mjs, en and it); at 390 × 667 the River starts there, down to its now line (test/workshop-river-phone-height.browser.mjs). Measured, not met: the pool's head is at 1315 px with the fixture's three waiting batches of Q-01 (fold at 995), and the phone's first band at 683 px, 16 px under the fold. No small change in NERV meets the first; the app's and the Workshop's heads take 180 px at 1440 px and 343 px on the phone (B-381, the owner's). Decision asked of the owner in F-181-T61, which this step waits on: accept this first screen as it is (recommended: the pool then follows the real batches, as in compact-1440.png), or make the heads smaller."
   ],
   "dependsOn": [
-    "F-181-T41"
+    "F-181-T41",
+    "F-181-T61"
   ],
   "resources": [
     "AGENTS.md"
@@ -20,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2550,
+      "train": 2574,
+      "commit": "2f4df978ace9858626dea3de84abe06adaa2ec33"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -41,6 +52,10 @@
     },
     {
       "pr": 2349,
+      "note": "recorded"
+    },
+    {
+      "pr": 2550,
       "note": "recorded"
     }
   ],
