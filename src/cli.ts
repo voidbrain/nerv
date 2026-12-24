@@ -867,6 +867,8 @@ try {
             sessionFile: join(home, 'sessions.json'),
             // F-118: paired devices (hashed, 90 days unused, bound to the admin token).
             deviceFile: join(home, 'devices.json'),
+            // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
+            sshConfig: join(homedir(), '.ssh', 'config'),
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).

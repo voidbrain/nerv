@@ -23,6 +23,20 @@ export interface SavedWindow {
   height: number;
 }
 
+/** F-174-T04: where a dropped file may lie. */
+export interface DropAnswer {
+  /** `text` is what to paste: the path as one word of the terminal's shell. */
+  found: { label: string; text: string }[];
+  /** The search stopped before it saw everything. */
+  partial: boolean;
+  /** Folders that could not be read, at most three: macOS protects Desktop and Downloads until the owner allows it. */
+  unread: string[];
+  /** Folders that did not answer, at most five; every other one was searched. */
+  silent: string[];
+  /** A match has a name that cannot be written safely at a prompt; it is left out. */
+  unsafe: boolean;
+}
+
 export interface TerminalList {
   /** null when terminals can be opened. */
   off: TerminalsOff | null;
