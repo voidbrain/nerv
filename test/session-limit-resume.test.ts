@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -194,6 +194,61 @@ describe('F-090-T04 resume a coding session once after its limit resets', () => 
       store.close();
     }
   });
+
+  // F-272-T04: a stand-in named claude, alone on PATH with the system tools, so no real agent can start. It writes a file,
+  // then works on past the time limit.
+  const cutOff = async (atStop: string) => {
+    const home = tempDir('nerv-limit-home-');
+    const bin = tempDir('nerv-limit-bin-');
+    const repoPath = makeRepo('main');
+    writeFileSync(
+      join(bin, 'claude'),
+      `#!/bin/sh\n${atStop}\necho half > piece.txt\nsleep 30 >/dev/null 2>&1 &\nwait\n`,
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    const store = open(home);
+    try {
+      process.env.PATH = `${bin}:/usr/bin:/bin`;
+      const { intent } = store.sessionLimits.record({
+        sessionId: 'sess-0009',
+        repoPath,
+        branch: 'main',
+        resetAt: RESET,
+        prompt: 'Private words of the owner',
+      });
+      const run = (now: number) =>
+        runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+          owner: 'test',
+          now,
+          timeoutMs: 1500,
+          notify: (message) => store.addBrief(message).id,
+        });
+      await run(RESET + 1);
+      assert.ok(existsSync(join(repoPath, 'piece.txt')), 'the stand-in ran');
+      rmSync(join(repoPath, 'piece.txt'));
+      await run(RESET + 3_600_000);
+      assert.ok(!existsSync(join(repoPath, 'piece.txt')), 'and never a second time');
+      return { told: notices(store), status: store.resumeIntents.get(intent.id)!.status };
+    } finally {
+      process.env.PATH = path;
+      store.close();
+    }
+  };
+
+  for (const [how, atStop] of [
+    ['is stopped', "trap 'kill $!; exit 143' TERM"],
+    ['ends without an error when stopped', "trap 'kill $!; exit 0' TERM"],
+  ] as const)
+    it(`a resume over its time limit that ${how} is told as work cut off, not as never resumed`, async () => {
+      const { told, status } = await cutOff(atStop);
+      assert.equal(status, 'failed');
+      assert.equal(told.length, 1);
+      assert.match(told[0]!, /^Needs attention: coding session sess-0009 on main in .* was resumed and then cut off/);
+      assert.match(told[0]!, /time limit of 2 seconds/);
+      assert.match(told[0]!, /uncommitted/);
+      assert.doesNotMatch(told[0]!, /not resumed|Private words/);
+    });
 
   it(
     'serve: the scheduler process resumes or flags a recorded session without being asked',
