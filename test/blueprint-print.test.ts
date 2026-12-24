@@ -494,3 +494,96 @@ for (const phrase of [
     assert.equal(request.prints, 1);
   });
 }
+
+// B-615 (owner 2026-12-24, "italian phrase had understanding problems"): the bumper words, "the new one" and words that
+// only describe the part. [part ids, in the order asked]
+const FIN = 'gps-buzzer-fin';
+const BACK = 'o4-antennas-back-bumper';
+const CAMERA = 'aos5-camera-bumper';
+for (const [phrase, parts] of [
+  ['stampa il paraurti posteriore di Smoke', [BACK]],
+  ['stampa il paraurti anteriore di Smoke', [CAMERA]],
+  ['stampa il paraurti della camera di Smoke', [CAMERA]],
+  ['print the rear bumper for Smoke', [BACK]],
+  ['print the front bumper for Smoke', [CAMERA]],
+  ['stampa la pinna nuova di Smoke', [FIN]],
+  ['stampa la nuova pinna di Smoke', [FIN]],
+  ["stampa l'ultima versione della pinna di Smoke", [FIN]],
+  ['stampa la pinna con il letto per il gps di Smoke', [FIN]],
+  ['stampa la pinna verde di Smoke', [FIN]],
+  ['print the new fin for Smoke', [FIN]],
+  ['print the latest version of the fin for Smoke', [FIN]],
+  ['print the fin with the gps bed for Smoke', [FIN]],
+  ["print Smoke's green fin", [FIN]],
+  ['stampa la pinna nuova e il paraurti posteriore di Smoke', [FIN, BACK]],
+  ['print the new fin and the rear bumper for Smoke', [FIN, BACK]],
+  ['stampa i piedini nuovi di Smoke', ['aos5-foot-left', 'aos5-foot-right']],
+  // "bordi" is a plural word, but no part: it asks for no pair.
+  ['stampa il piedino sx con i bordi spessi di Smoke', ['aos5-foot-left']],
+] as const) {
+  test(`B-615: "${phrase}" prepares ${parts.join(' and ')}, on one plate`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const [first, ...others] = parts.map(smokeFile);
+    // Two of each foot are on the drone: a side alone takes that quantity.
+    const copies = phrase.includes('piedino sx') ? 2 : 1;
+    assert.deepEqual(request.part, first);
+    assert.equal(request.copies ?? 1, copies);
+    assert.deepEqual(
+      request.others ?? [],
+      others.map((o) => ({ ...o, copies: 1 })),
+    );
+    assert.equal(request.prints, 1);
+  });
+}
+
+for (const [phrase, said] of [
+  ['stampa la pinna vecchia di Smoke', 'pinna vecchia'],
+  ['print the old fin for Smoke', 'old fin'],
+  ['stampa la pinna versione 2 di Smoke', 'pinna versione 2'],
+  ['stampa la pinna versione larga di Smoke', 'pinna versione larga'],
+  ['stampa la pinna senza il letto di Smoke', 'pinna senza letto'],
+  ['print the fin without the bed for Smoke', 'fin without bed'],
+  // The thing asked for is a mount or a cover, not the part its other word names.
+  ['stampa il supporto gps di Smoke', 'supporto gps'],
+  ['print the gps mount for Smoke', 'gps mount'],
+  ['print the fin cover for Smoke', 'fin cover'],
+  // The words name two different parts.
+  ['stampa la pinna posteriore di Smoke', 'pinna posteriore'],
+  ['stampa la pinna con il letto per le antenne di Smoke', 'pinna con letto per antenne'],
+] as const) {
+  test(`B-615: "${phrase}" is not the part on file: NERV asks, and slices nothing`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('reply' in out, JSON.stringify(out));
+    assert.equal(out.reply.needsAnswer, true);
+    assert.ok(out.reply.reply.includes(`"${said}"`), out.reply.reply);
+  });
+}
+
+for (const aliases of [undefined, ['paraurti']]) {
+  test(`B-615: "paraurti" alone asks which, in Italian, ${aliases ? 'also when Blueprints lists it for one of them' : 'with no aliases'}`, async () => {
+    const parts = SMOKE_BACK.map((p) => (p.part === CAMERA && aliases ? { ...p, aliases } : p));
+    for (const phrase of ['stampa il paraurti di Smoke', 'stampa il paraurti nuovo di Smoke']) {
+      const out = await prepareBlueprintPrint(phrase, smokeRead(parts));
+      assert.ok('reply' in out, JSON.stringify(out));
+      assert.equal(out.reply.needsAnswer, true);
+      assert.match(
+        out.reply.reply,
+        /più parti stampate di Smoke \(aos-5 5\.1\): paraurti posteriore \(O4 antennas, back bumper\), paraurti anteriore \(AOS 5 camera bumper\)\. Quale\?$/,
+      );
+    }
+    const english = await prepareBlueprintPrint('print the bumper for Smoke', smokeRead(parts));
+    assert.ok('reply' in english);
+    assert.match(english.reply.reply, /matches several printed parts .*back bumper.*camera bumper.*Which one\?$/);
+  });
+}
+
+test('B-615: an unknown part is asked back with the parts named in Italian', async () => {
+  const out = await prepareBlueprintPrint("stampa l'elica di Smoke", smokeRead(SMOKE_BACK));
+  assert.ok('reply' in out);
+  assert.match(
+    out.reply.reply,
+    /: piedino sinistro \(AOS 5 foot, left\), piedino destro \(AOS 5 foot, right\), pinna \(GPS buzzer fin\), paraurti posteriore \(O4 antennas, back bumper\), paraurti anteriore \(AOS 5 camera bumper\)\. Quale\?$/,
+  );
+});
