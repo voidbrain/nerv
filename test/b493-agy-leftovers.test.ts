@@ -321,6 +321,33 @@ describe(
       }
     });
 
+    it('leaves the mark of a job that still goes on, also when ps does not say who runs', async () => {
+      const mark = newMark();
+      const n = await noted({ pid: process.pid, started: (await processStarted(process.pid))! });
+      const { nerv } = JSON.parse(n.text) as { nerv: object };
+      writeFileSync(n.file, `${JSON.stringify({ closed: mark.closed, open: mark.open, nerv })}\n`);
+      try {
+        await openLentFolder(n.worktree, async () => [{ pid: 4242, name: 'invented' }]).catch(() => undefined);
+        assert.ok(existsSync(join(mark.closed, 'file')), 'the running job still needs its mark');
+        const told: string[] = [];
+        mock.method(childProcess, 'execFile', (...call: unknown[]) =>
+          (call.at(-1) as (e: Error) => void)(new Error('no ps')),
+        );
+        syncBuiltinESMExports();
+        await lookAgain(
+          [n.repo],
+          (line) => told.push(line),
+          async () => assert.fail('it must not look'),
+        );
+        assert.match(told.join('\n'), /could not look for what Antigravity's job-one/);
+        assert.ok(existsSync(n.file));
+      } finally {
+        mock.restoreAll();
+        syncBuiltinESMExports();
+        rmSync(n.root, { recursive: true, force: true });
+      }
+    });
+
     it('takes away only the note it looked for', async () => {
       const n = await noted({ pid: await gone(), started: 'then' });
       try {
