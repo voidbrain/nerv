@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "On the running service, with the coordinator's yes: a session pauses at 90%, its note is complete, and it goes on once after the reset with no work lost; times and shares in the record, no text of the session",
-    "The weekly question is seen on the page and on the phone the first time a week reaches 90%; until then the step says so and stays open"
+    "The weekly question is seen on the page and on the phone the first time a week reaches 90%; until then the step says so and stays open",
+    "Seen on the real program, which the stand-in could not show: the wake-up in an idle window, in a busy one, and after the Mac slept over the reset"
   ],
   "dependsOn": [
     "F-272-T04",

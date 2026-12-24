@@ -2,12 +2,13 @@
   "version": 1,
   "id": "F-273-T03",
   "parent": "F-273",
-  "title": "Owner: which agents a level may move work to, and a higher level for one queue",
+  "title": "Owner: which agents work may move to, a higher level for one queue, and a tap in Telegram for Ridiculous",
   "goal": "The page is decided after its review",
   "status": "planned",
   "acceptance": [
-    "Which agents may a level move work to? Recommended: only those signed in whose trial batch is done (docs/design/F-248.md)",
+    "Which agents may a level move work to? Recommended: a list for each project with agent, provider and model; only those signed in, whose trial is done and whose sandbox is at least as strict as the agent they replace",
     "May a queue or a job have a higher level than the global one? Recommended: yes, with its own Save and inside the global number of queues and money",
+    "Does a raise to Ridiculous also need a tap in Telegram? Recommended: yes. Asked on 2026-12-24, open",
     "The answers are written in docs/decisions/usage-levels.md, which is then decided. The maximum of Ridiculous is answered already (20 dollars in any 24 hours)"
   ],
   "dependsOn": [
