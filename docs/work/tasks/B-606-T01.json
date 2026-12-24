@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-606-T01",
+  "parent": "B-606",
+  "title": "The browser helper closes Chrome's pipe, and the exit guard names a pipe left open",
+  "goal": "No browser test file waits for a process that outlives Chrome",
+  "status": "implemented",
+  "acceptance": [
+    "Tests first, with a stand-in for Chrome that leaves a process behind (`test/held-pipe.test.ts`): a file that uses the browser helper ends; a file that leaves such a pipe open is still ended as failed, and the guard says that a pipe holds it",
+    "On a Mac the guard names the program at the other end, its pid and, for a process of Chrome's, its type; never a path. On Linux and Windows it names the pipe only",
+    "The guard's time limit and what it fails stay as they are"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/fixtures/browser.mjs",
+    "test/fixtures/exit-guard.ts",
+    "test/fixtures/held-pipes.ts",
+    "test/fixtures/held-pipe.probe.mjs",
+    "test/fixtures/stand-in-chrome.mjs",
+    "test/held-pipe.test.ts",
+    "docs/work/records/B-606.json",
+    "docs/work/records/B-606.md",
+    "docs/work/tasks/B-606-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24 with its tests. No actual measured.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -34,6 +34,8 @@ export async function browser(work){
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();
   if(child.exitCode===null)await new Promise(done=>{const timer=setTimeout(()=>child.kill('SIGKILL'),2000);child.once('exit',()=>{clearTimeout(timer);done(undefined);});child.kill();});
+  // B-606: a process that outlives Chrome may still hold this pipe; the test does not wait for it.
+  child.stderr.destroy();
   rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
  }
 }
