@@ -115,7 +115,7 @@ export interface CompareSides {
   /** Newest first. */
   branches: string[];
   worktrees: { name: string; branch: string | null }[];
-  /** How many branches and worktrees are left out because their name holds a secret value. */
+  /** How many branches and worktrees are left out because of their name: it holds a secret value or a sign NERV does not take. */
   hidden: number;
 }
 
@@ -927,11 +927,14 @@ export function compareSides(repo: AllowedCodingRepo, options: CompareOptions = 
       'refs/heads',
       'refs/remotes',
     ]);
-    const branches = refs.split('\n').filter((b) => BRANCH.test(b) && !b.endsWith('/HEAD'));
+    const branches = refs.split('\n').filter((b) => b && !b.endsWith('/HEAD'));
     const trees = await worktrees(repo.localPath);
     // A name that holds a secret cannot be given, nor chosen by a hidden one.
     const safe = (name: string) => redactOutput(name) === name;
-    const [branchesShown, treesShown] = [branches.filter(safe), trees.filter(({ name }) => safe(name))];
+    const [branchesShown, treesShown] = [
+      branches.filter((b) => BRANCH.test(b) && safe(b)),
+      trees.filter(({ name }) => safe(name)),
+    ];
     return {
       repo: repo.id,
       defaultBranch: repo.defaultBranch,

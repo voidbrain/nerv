@@ -122,6 +122,36 @@ describe('F-174-T32 the routes', () => {
     }
   });
 
+  it('writes one entry for a comparison and the one that follows it by itself, and no request goes round the ledger', async () => {
+    const p = project();
+    const s = await serve(p);
+    try {
+      const count = async () => (await s.runtime.sorties()).length;
+      const { list } = (await s.get('', query)).body as { list: string };
+      assert.equal(await count(), 1);
+      for (const after of ['', 'x', 'A'.repeat(64)]) assert.equal((await s.get('', { ...query, after })).status, 400);
+      // Not the list of these sides, and a list that NERV never gave: entries of their own.
+      assert.equal((await s.get('', { ...query, to: 'branch:work', after: list })).status, 200);
+      assert.equal((await s.get('', { ...query, after: 'a'.repeat(64) })).status, 200);
+      assert.equal(await count(), 3);
+      writeFileSync(join(p.lane, 'one.txt'), 'one\n');
+      const second = await s.get('', { ...query, after: list });
+      assert.deepEqual([second.status, await count()], [200, 3]);
+      // Once: neither the same list again nor the list of the one that followed is free.
+      assert.equal((await s.get('', { ...query, after: list })).status, 200);
+      assert.equal(await count(), 4);
+      writeFileSync(join(p.lane, 'one.txt'), 'two\n');
+      const third = (await s.get('', { ...query, after: 'b'.repeat(64) })).body as { list: string };
+      writeFileSync(join(p.lane, 'one.txt'), 'three\n');
+      const follows = (await s.get('', { ...query, after: third.list })).body as { list: string };
+      assert.equal(await count(), 5);
+      await s.get('', { ...query, after: follows.list });
+      assert.equal(await count(), 6);
+    } finally {
+      await s.close();
+    }
+  });
+
   it('keeps the two sides in the ledger, and no name or text of a file', async () => {
     const p = project();
     writeFileSync(join(p.lane, 'letter.txt'), 'words of the letter\n');
