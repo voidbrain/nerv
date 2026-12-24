@@ -41,6 +41,7 @@ import { usageTile } from '../../../src/coming-up-view.ts';
 import { shortId } from '../../../src/dashboard-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
 import { SettingsPanel } from '../settings-panel.ts';
+import { SshHostsPanel } from '../ssh-hosts-panel.ts';
 import { PushPanel } from '../push-panel.ts';
 import { SkillsPanel } from '../skills-panel.ts';
 import { PilotsPanel } from '../pilots-panel.ts';
@@ -113,6 +114,7 @@ function wideScreen() {
     UsagePanel,
     SettingsPanel,
     PushPanel,
+    SshHostsPanel,
     SkillsPanel,
     PilotsPanel,
     ToolsPanel,
@@ -335,6 +337,7 @@ function wideScreen() {
             <nerv-health-panel />
             <nerv-settings-panel />
             <nerv-push-panel />
+            <nerv-ssh-hosts-panel />
             <nerv-models-panel />
             <nerv-usage-panel />
             <nerv-modules-panel />

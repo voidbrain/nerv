@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-611",
+  "kind": "bug",
+  "title": "A new test file missing from a list is found only by the full run on GitHub",
+  "priority": "P3",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}
