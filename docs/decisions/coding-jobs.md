@@ -139,7 +139,9 @@ that fails blocks the command.
    index is the commit's and the job's result says that staged work may be lost. `HEAD` is read up to 1 KiB and the index up to 64 MiB (the rebuilt one too), checked on the open file. Both, and
    every file NERV takes from an agy or opencode job's lent folder, are opened with no link followed anywhere in the path
    (B-493-T05: `O_NOFOLLOW_ANY` on macOS, a walk from folder to folder on Linux; no folder is lent on Windows), so a
-   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A failed
+   process the job left running gains nothing by swapping an entry or a folder for a link after a check. A file there
+   with more than one link (a hard link) is refused, before anything is copied when it is an object, and so are objects
+   of more than 2 GiB together, each counted as 4 KiB at least, as the disk does (B-493-T10). A failed
    cleanup, or a run folder that is gone with the job's commits, is told in the job's result and never replaces it. A run
    folder a stopped service left is deleted before the job's next run: its commits are lost, their files stay as
    uncommitted work. Until then `git worktree remove` refuses that worktree (its `.git` does not point back). NERV
