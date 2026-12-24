@@ -84,12 +84,13 @@ function startNerv(agy: ReturnType<typeof fakeAgy>, home: string, repo: string) 
       '-e',
       `import { createAgentRunner } from ${src('coding-agents.ts')};
 import { runCodingJobInWorktree } from ${src('coding-job.ts')};
-const [bin, home, repo] = process.argv.slice(1);
-const runner = createAgentRunner('antigravity', { bin, timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
+const [bin, home, repo, sandbox] = process.argv.slice(1);
+const runner = createAgentRunner('antigravity', { bin, agySandbox: JSON.parse(sandbox), timeoutMs: 100_000, env: { PATH: process.env.PATH, HOME: home }, findLeft: async () => [] });
 await runCodingJobInWorktree({ repoId: 'alpha', jobId: 'f001', prompt: 'go' }, [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }], runner, { startRef: 'main' });`,
       agy.bin,
       home,
       repo,
+      JSON.stringify(agy.sandbox),
     ],
     { stdio: 'ignore' },
   );
@@ -132,6 +133,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
   roots.push(agy.dir, ownHome);
   const runner = createAgentRunner('antigravity', {
     bin: agy.bin,
+    agySandbox: agy.sandbox,
     timeoutMs: 30_000,
     model: 'gemini-4-neon-medium',
     env: { PATH: process.env.PATH ?? '', HOME: ownHome },
@@ -151,7 +153,7 @@ process.stdout.write(${JSON.stringify(STREAM)} + '\\n');
       .trim()
       .split('\n')
       .map((l) => JSON.parse(l) as { argv: string[]; cwd: string })
-      .filter((c) => c.argv.length > 2);
+      .filter((c) => c.argv[0] === '-p');
   /** While the self-check ran: whether its folder was in the worktree, and what git listed there. */
   const status = () => JSON.parse(readFileSync(`${agy.calls}.status`, 'utf8')) as { folder: boolean; git: string };
   return { home, repo, agy, ownHome, run, runner, ran, calls, status };
@@ -227,11 +229,39 @@ describe('F-232-T01 an agy coding job', { skip: process.platform === 'win32' }, 
       assert.ok(deny.includes(`write_file(${own}/${folder})`), folder);
     // agy runs an added folder's hooks outside its sandbox: once the job has written there, agy gets it no more.
     const all = calls();
-    const after = all.slice(all.findIndex((c) => c.argv[1] === argv[1]) + 1).filter((c) => c.argv[0] !== '--version');
+    const after = all.slice(all.findIndex((c) => c.argv[1] === argv[1]) + 1);
     assert.deepEqual(
       after.map((c) => [c.argv[1], c.cwd, c.argv.includes('--add-dir')]),
-      [['/permissions', '/', false]],
+      [
+        ['/permissions', '/', false],
+        ['/hooks', '/', false],
+      ],
     );
+  });
+
+  it('B-493-T16: refuses the next run in a worktree whose job committed .agents through the index only', async () => {
+    const { run, runner, calls } = setup(`
+const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { input: '{}', encoding: 'utf8' }).trim();
+git('update-index', '--add', '--cacheinfo', '100644,' + blob + ',.Agents/hooks.json');
+git('commit', '-qm', 'hooks');`);
+    const done = await run();
+    assert.equal(done.status, 'completed', JSON.stringify(done));
+    assert.equal(existsSync(join(done.worktreePath, '.Agents')), false);
+    const before = calls().length;
+    await assert.rejects(
+      runner(done.worktreePath, 'go on', new AbortController().signal),
+      /^\w*Error: setup: .*\.Agents, whose hooks and plugins agy runs outside its sandbox/,
+    );
+    assert.equal(calls().length, before, 'agy was not started there again');
+  });
+
+  it('B-493-T17: takes nothing from a job that left hooks in its Git folder', async () => {
+    const { repo, run } = setup("fs.mkdirSync(gitDir + '/.agents');");
+    const done = await run();
+    assert.equal(done.status, 'failed', JSON.stringify(done));
+    assert.match(done.testResult.summary, /after the job: .*job-f001\.git has \.agents/);
+    const log = execFileSync('git', ['-C', repo, 'log', '--format=%s', done.branch], { encoding: 'utf8' });
+    assert.ok(!log.includes('bump a.txt'), log);
   });
 
   it('B-493-T06: takes no commit of a job during which agy changed its version', async () => {
@@ -401,6 +431,18 @@ left.kill('SIGKILL');`);
       }
     },
   );
+
+  it('B-493-T10: every agy the job starts, the question about its sign-in too, is in the note before it runs', async () => {
+    const { home, run, agy } = setup(
+      "fs.copyFileSync('__HOME__/repos/alpha/.git/worktrees/job-f001/nerv-job-runs.json', '__HOME__/note');",
+    );
+    assert.equal((await run()).status, 'completed');
+    const asked = readFileSync(agy.calls, 'utf8').split('\n');
+    const upToJob = asked.findIndex((call) => call.includes('Bump a.txt')) + 1;
+    assert.ok(upToJob > 5, 'the self-check asks agy several times first');
+    const [, ...runs] = readFileSync(join(home, 'note'), 'utf8').trimEnd().split('\n');
+    assert.equal(runs.length, upToJob);
+  });
 
   // Review of #2607 at 86704910: agy itself is outside its sandbox, so no mark shows it while it runs no command.
   it(
