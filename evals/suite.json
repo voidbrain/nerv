@@ -407,7 +407,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 13
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-j",

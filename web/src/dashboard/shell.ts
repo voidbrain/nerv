@@ -300,7 +300,7 @@ function wideScreen() {
             }
           }
         </section>
-        <!-- Simple's order; under Eva the old page's three columns (B-405-T02, eva-columns.ts). -->
+        <!-- Simple's order; under Eva the old page's three columns (eva-columns.ts). -->
         <div [nervEvaColumns]="evaOld()">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">

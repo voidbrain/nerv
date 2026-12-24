@@ -352,7 +352,11 @@ test(
         await evaluate(`localStorage.setItem('nerv.dashboard.prefs', ${JSON.stringify(dark)})`);
         await page('Page.navigate', { url: 'about:blank' });
         await page('Page.navigate', { url: origin + '/dashboard/#code=' + (await code()) });
-        await until(`document.body?.classList.contains('mode-dark') && !!document.getElementById('btn-crt')`, 30000);
+        // The page's text has the class and the button before its script answers a click: the script has run once it is loaded.
+        await until(
+          `document.readyState === 'complete' && document.body.classList.contains('mode-dark') && !!document.getElementById('btn-crt')`,
+          30000,
+        );
         await evaluate(`document.getElementById('btn-crt').click()`);
         await until(`document.body.classList.contains('crt-on')`, 5000);
         const [was] = await evaluate(flicker('.wrap'));
