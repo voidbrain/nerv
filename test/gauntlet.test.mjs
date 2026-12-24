@@ -1223,7 +1223,8 @@ test(
     // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
     // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
     // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
-    assert.equal(listed.stdout.trim().split('\n').length, 358);
+    // B-615-T01 (deliberate): the planner's print phrases are eight more model cases.
+    assert.equal(listed.stdout.trim().split('\n').length, 366);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1589,11 +1590,12 @@ test(
       // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (220).
       // F-120-T12: the 0.12.0 pin's new and grown model cases (291; image-generation's runner is not registered in NERV, so its six do not follow the model).
       // F-126-T10 (deliberate): the four real-work packs add sixteen model cases (307).
-      assert.equal(modelChanged.pendingLines.length, 307);
+      // B-615-T01 (deliberate): the planner's print phrases add eight model cases (315).
+      assert.equal(modelChanged.pendingLines.length, 315);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
       // F-172-T01: the runtime and scenario counts grow by the same eight injection cases; F-120-T11 by grover's 37.
-      assert.equal(runtimeChanged.pendingLines.length, 307);
+      assert.equal(runtimeChanged.pendingLines.length, 315);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
       // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196);
@@ -1603,7 +1605,8 @@ test(
       // B-545-T01, F-238-T13 (deliberate): browser-workshop-n and -o are one more system case each.
       // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
       // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
-      assert.equal(scenarioChanged.pendingLines.length, 348);
+      // B-615-T01 (deliberate): the planner's print phrases add eight model cases (356).
+      assert.equal(scenarioChanged.pendingLines.length, 356);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

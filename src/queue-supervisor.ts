@@ -324,6 +324,8 @@ const WORDS = {
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
     stopped: 'stopped: Resume starts its step again',
+    pausedAbove: 'paused: starts again once the number of queues rises and you press Resume',
+    stoppedAbove: 'stopped: starts again once the number of queues rises and you press Resume',
     needsSave: 'waits for your Save: press Save in the River',
     grantEnd: "the queue grant's end passed",
     grantChanged: "the queue's runner or model changed",
@@ -464,6 +466,8 @@ const WORDS = {
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
     stopped: 'fermata: Riprendi riavvia il suo passo',
+    pausedAbove: 'in pausa: riparte quando il numero di code sale e premi Riprendi',
+    stoppedAbove: 'fermata: riparte quando il numero di code sale e premi Riprendi',
     needsSave: 'aspetta il tuo Salva: premi Salva nel River',
     grantEnd: 'il permesso della coda è scaduto',
     grantChanged: 'il runner o il modello della coda è cambiato',
@@ -723,15 +727,19 @@ export class QueueSupervisor {
       if (this.deps.coverBatch && !st.control) this.holdStanding(queue, now);
       const g = this.store.grants.get(queue, b.batch);
       st.grant = g?.state ?? null;
+      // B-612: above the count nothing new starts, whatever its control.
+      st.drains = queue > count;
       if (st.control) {
         // F-164-T93: a paused queue lets its running step finish and takes no more; a stopped one starts nothing.
-        st.wait = st.control === 'stopped' ? this.words.stopped : running ? this.words.pausing : this.words.paused;
+        const [paused, stopped] = st.drains
+          ? [this.words.pausedAbove, this.words.stoppedAbove]
+          : [this.words.paused, this.words.stopped];
+        st.wait = st.control === 'stopped' ? stopped : running ? this.words.pausing : paused;
         continue;
       }
-      if (queue > count) {
+      if (st.drains) {
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : this.words.above;
-        st.drains = true;
         continue;
       }
       let outside = this.store.agent(queue, b.batch);
@@ -1708,7 +1716,7 @@ export class QueueSupervisor {
     return Boolean(
       this.deps.db
         .prepare(
-          "SELECT 1 FROM queue_jobs j JOIN eva_jobs e ON e.id = 'coding-' || j.job_id WHERE j.queue = ? AND e.state = 'uncertain' LIMIT 1",
+          "SELECT 1 FROM queue_jobs j JOIN eva_jobs e ON (e.id = 'coding-' || j.job_id OR e.id LIKE 'coding-' || j.job_id || '-l%') WHERE j.queue = ? AND e.state = 'uncertain' LIMIT 1",
         )
         .get(queue),
     );
@@ -1857,7 +1865,9 @@ export class QueueSupervisor {
     let left = false;
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
-      const last = mine.at(-1);
+      // B-614: also a job of an earlier round that waits to go on after its usage limit.
+      const entry = g.steps.find((e) => e.step === s.step);
+      const last = mine.at(-1) ?? (entry && this.store.grants.limitedJob(queue, b.batch, entry));
       // B-582: a job of any round reached its use limit since the step was last opened: the step is left out and the
       // batch goes on without it.
       const spent = every.find((j) => j.step === s.step && j.cause === 'use-limit' && j.ended! >= (s.updated ?? ''));
@@ -1879,8 +1889,8 @@ export class QueueSupervisor {
         tried.delete(s.step);
         continue;
       }
-      // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
-      // the queue waits for that reset, then leaves the step to the resumed session.
+      // A stop by the owner is never retried. A job whose own session goes on after its limit is waited for until the
+      // reset; then the step starts as any other, under all that holds a start, and goes on in that session (B-614).
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
       if (last?.state === 'ended' && last.notified === null) {
         // B-441-T11 (B-437): the ended job's own branch has an open or merged PR: the step is marked done from that PR,
@@ -1908,7 +1918,11 @@ export class QueueSupervisor {
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {
-        if (!last.resetAt || Date.parse(last.resetAt) <= ctx.now.getTime()) continue;
+        if (!last.resetAt || Date.parse(last.resetAt) <= ctx.now.getTime()) {
+          retry.add(s.step);
+          tried.delete(s.step);
+          continue;
+        }
         ctx.health.until = last.resetAt;
         return void (st.wait = this.words.selfResume(this.at(last.resetAt, ctx.now)));
       }

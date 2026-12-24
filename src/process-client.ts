@@ -350,7 +350,11 @@ export class ProcessClient {
           timer = setTimeout(() => {
             late?.();
             reject(
-              new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
+              new RpcFault(
+                -32001,
+                `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`,
+                answer,
+              ),
             );
           }, timeoutMs);
         }),

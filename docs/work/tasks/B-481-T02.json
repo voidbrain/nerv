@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-481-T02",
+  "parent": "B-481",
+  "title": "Failing tests first: a digit count prints the parts asked, as a number word does, then the fix",
+  "goal": "'2 piedini' prints two feet as 'due piedini' does; what 'entrambi i piedini' prints is the owner's choice",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, in test/blueprint-print.test.ts, Italian and English: 'stampa 2 piedini e la pinna di Smoke' and 'print 2 feet and the fin for Smoke' prepare one left foot, one right foot and one fin (on 2026-12-22 they prepare 2 left, 2 right and 2 fins); 'stampa 2 piedini di Smoke' prepares one of each side; 'stampa 3 piedini di Smoke' asks which side. Cause: parsePrintPartPhrase (src/print-job.ts, LEADING_COUNT) reads the digit as copies of the whole plate.",
+    "🧑 The owner says what 'stampa entrambi i piedini e la pinna di Smoke' ('print both feet and the fin for Smoke') prints. On 2026-12-22: 2 left, 2 right and 1 fin, because 'both' sets no count and each side takes its quantity in the parts list (2). test/blueprint-print.test.ts expects that since F-121-T06 ('stampa entrambi i piedini di Smoke' gives 2 and 2); 'i piedini' gives one of each. If the owner wants one of each, that expectation changes and names the answer; the digit part does not wait for it.",
+    "Kept: '2 piedini sx e dx' prepares two of each side; copies said at the end ('due copie', 'x2') multiply the whole plate; a leading digit before one single part keeps its meaning.",
+    "2026-12-24: the digit part is done in B-615-T01 (PR #2637), with its tests. Left: the owner's choice for 'entrambi i piedini'."
+  ],
+  "dependsOn": [
+    "B-481-T01"
+  ],
+  "resources": [
+    "src/print-job.ts",
+    "src/blueprint-print.ts",
+    "test/blueprint-print.test.ts",
+    "docs/work/records/B-481.md",
+    "docs/work/tasks/B-481-T02.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Only the owner's choice and its expectation are left, 2026-12-24. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2415,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}

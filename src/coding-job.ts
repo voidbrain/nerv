@@ -47,6 +47,8 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+  costUnknown?: true;
   /** F-166-T27: what the agent reported as usage (Claude, Codex), one delta per report; none: nothing was reported. */
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
@@ -111,6 +113,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+    costUnknown?: true;
     /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
     unsettledUsd?: number;
     /** F-166-T27: the agent's usage deltas of this run; an error path carries none (unknown is never zero). */
@@ -1815,6 +1819,53 @@ async function keepWork(
   }
 }
 
+/** B-614: a job's work as its run left it: the commit, and every file that Git does not ignore. */
+export interface JobWorkState {
+  head: string;
+  /** The Git tree of the files as they are, committed or not. */
+  files: string;
+}
+
+/**
+ * B-614: the state of a job's worktree between two runs. Throws when its HEAD is not detached at its branch, as NERV
+ * leaves it (`adoptJobCommits`). Read as `commitOnJobTip` reads it, and written nowhere: the index and the new objects go
+ * into a folder of NERV's own, deleted at the end.
+ */
+export async function jobWorkState(worktreePath: string): Promise<JobWorkState> {
+  const { repoPath, common, branch } = jobGitDirs(worktreePath);
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-state-'));
+  try {
+    const objects = join(scratch, 'objects');
+    mkdirSync(objects);
+    const env = {
+      ...(await jobWorktreeGitEnvAsync(worktreePath)),
+      GIT_INDEX_FILE: join(scratch, 'index'),
+      GIT_OBJECT_DIRECTORY: objects,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
+    };
+    const git = async (...args: string[]) =>
+      (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+    const tip = (
+      await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+        cwd: repoPath,
+        encoding: 'utf8',
+        env: await repositoryGitEnvAsync(repoPath),
+      })
+    ).stdout.trim();
+    const attached = await git('symbolic-ref', '-q', 'HEAD').then(
+      () => true,
+      () => false,
+    );
+    if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
+      throw new Error(`HEAD is not at ${branch}`);
+    await git('read-tree', tip);
+    await git('add', '-A');
+    return { head: tip, files: await git('write-tree') };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 /**
  * B-392, B-376: a commit NERV makes on the job's branch (keepWork's WIP commit, F-228's package files), built with
  * plumbing, never through the job's HEAD, index, COMMIT_EDITMSG or logs: `stage` adds the worktree's files into an index
@@ -2087,6 +2138,7 @@ export async function runCodingJobInWorktree(
     spend = {
       tokens: out.tokens,
       costUsd: out.costUsd,
+      ...(out.costUnknown ? { costUnknown: true as const } : {}),
       ...(out.usage ? { usage: out.usage } : {}),
       ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
     };

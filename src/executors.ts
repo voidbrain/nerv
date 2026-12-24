@@ -2099,9 +2099,9 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      // B-497-T01: colour, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
-      only(args, ['gcode3mfPath', 'material', 'colour', 'parts', 'drone', 'sha256']);
-      for (const key of ['colour', 'parts', 'drone', 'sha256'])
+      // B-497-T01: colour, plate, warning, estimate, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256']);
+      for (const key of ['colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256'])
         if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
           throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;

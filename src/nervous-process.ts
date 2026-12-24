@@ -17,7 +17,7 @@ import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from
 import type { SavedWindow } from './terminal-view.ts';
 import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
-import { liveDesktopControl } from './desktop-macos-driver.ts';
+import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
@@ -79,6 +79,8 @@ if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
+// B-436-T09: the first permission check runs now, beside the rest, so the first doctor has its answer.
+store.desktop.status();
 // F-185-T04: before any job begins, a coding job whose runner (a nervous process before this one) is gone becomes
 // uncertain, and the queue jobs and grants it ran under are interrupted (docs/design/F-185-T04.md, item 10).
 await step('recovering interrupted jobs');
@@ -148,6 +150,8 @@ const resumeLimited = () => {
     // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
     lastLookMs: 1500,
     holdUnseen: true,
+    // Read only when a job is due: reading it makes tables, and none may come after the Store has opened (B-444-T11).
+    jobs: { resumeDue: (jobId, now) => store.codingJobs?.resumeDue(jobId, now) },
     onStart: () => {
       started = true;
       say(true);
@@ -720,9 +724,7 @@ process.on('message', (value: unknown) => {
         store.ledger.setExternal(external());
         return {
           ...store.ledger.preview(params.sortieId as string, params.tool as string),
-          ...(params.args
-            ? { plate: store.slicedPlate(params.tool as string, params.args as Record<string, unknown>) }
-            : {}),
+          ...(params.args ? store.slicedStart(params.tool as string, params.args as Record<string, unknown>) : {}),
         };
       case 'coding.press':
         return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
@@ -805,6 +807,7 @@ function stop() {
   clearInterval(resumeTimer);
   stopResumes.abort();
   prPoller.stop();
+  endMacHelpers();
   const end = () => {
     store.close();
     if (process.connected) process.disconnect();

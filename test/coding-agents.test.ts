@@ -74,6 +74,10 @@ describe('F-090-T06 coding agent adapters', () => {
       JSON.stringify(settings),
       '--append-system-prompt',
       JOB_RULES,
+      // B-614: no MCP server but NERV's own, and no other worktree to work in or to come back to.
+      '--strict-mcp-config',
+      '--disallowedTools',
+      'EnterWorktree',
       '--max-budget-usd',
       '2',
       '--model',

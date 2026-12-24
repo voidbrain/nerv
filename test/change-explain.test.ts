@@ -211,9 +211,11 @@ test('only a new question reads the goal: a look and a stop work also when it ca
   try {
     await runtime.ready();
     assert.equal((await explain()).state, 'working');
-    runtime.codingJobList = () => Promise.reject(new Error('invented: the process is gone'));
+    // The question itself reads the goal, after the first answer: it has done so when the model is asked.
     for (let i = 0; !open.size && i < 60; i++) assert.equal((await explain({ do: 'watch' })).state, 'working');
     assert.equal(open.size, 1);
+    runtime.codingJobList = () => Promise.reject(new Error('invented: the process is gone'));
+    assert.equal((await explain({ do: 'watch' })).state, 'working');
     assert.deepEqual(await explain({ do: 'stop' }), { state: 'failed', reason: 'stopped' });
     for (let i = 0; open.size && i < 500; i++) await new Promise((done) => setTimeout(done, 20));
     assert.equal(open.size, 0, 'the model stopped');

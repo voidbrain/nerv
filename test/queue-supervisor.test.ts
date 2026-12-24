@@ -684,7 +684,9 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
   };
   const reset = '2030-01-08T12:00:00.000Z';
 
-  it('a limited session that resumes itself is never retried by the queue, and nobody is asked to act', async () => {
+  // B-614 changed the requirement: after the reset the queue itself starts the step again, and the nervous process goes
+  // on in the limited session. Before, the queue left the step to a resume that never worked.
+  it('a limited session is waited for until its reset, then its step starts again, and nobody is asked to act', async () => {
     const h = harness({ queues: 1 });
     await approved(h);
     h.endJob('job-1', 'failed', 'Coding job job-1 stopped at its usage limit; session sess-1 resumes once', {
@@ -696,13 +698,25 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     assert.match(h.status(1).wait!, /resumes on its own/);
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
     await h.supervisor.tick();
-    assert.equal(
-      h.starts.filter((x) => x.step === A1).length,
-      1,
-      'one run of the step: the session’s own resume (in its own worktree); the next step may start',
-    );
+    assert.equal(h.starts.length, 2, 'once');
     assert.equal(h.notes.length, 0);
+  });
+
+  it('B-614: after a restart of NERV a limited session is waited for too, then starts under the next card', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'invented limit', { cause: 'session-resume', resetAt: reset });
+    h.queues.grants.recover();
+    await h.supervisor.tick();
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'no new session on a used-up limit');
+    assert.match(h.status(1).wait!, /resumes on its own/);
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-2', retry: true });
   });
 
   it('a job the owner stopped is never retried and sends no message', async () => {

@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
   "goal": "Return lines: work sent back points at the batch that fixes it, or says nobody is on it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "APPROVED with its arrows, owner 2026-12-22 in chat (\"yep\"): every line 2 px, red dashed, amber dotted with close dots, a dot only where lines join (the dots at the drawing's corners mean nothing). docs/design/river-v2/return-lines-1440.png (source return-lines.html). A red dashed line with an arrow runs from a PR sent back, or a failed train, down to the batch whose step fixes it, which says \"fixing\" and the PR; an amber dotted line from a batch to the one that took its carried step. Bricks first: 🧱 Bricks draws the lines, NERV gives the links",
     "Sent back, only when known: the newest \"Review verdict:\" comment by a trusted reviewer (src/queue-land.ts reads it for landing) or GitHub's review says CHANGES on the PR's current head; or the PR is a draft and its newest verdict is CHANGES. A draft with no such verdict, or a verdict on an older head of a PR that is not a draft, draws no line. The verdicts reach the River with F-241-T03",
@@ -14,7 +14,10 @@
     "Failing tests first: each rule above in src/ as plain TypeScript, with its unknown case, and one test across the reader and the River; en and it, axe, 390 and 1440 px; the lines are also said in words for a screen reader",
     "Before any PR is marked ready: a real screenshot of the built page with several repositories is put side by side with the approved drawing, and every difference is fixed or named",
     "2026-12-22: first part built in the F-238-T04 PR (src/river-returns.ts, test/river-returns.test.ts, test/workshop-river-returns.browser.mjs): the failed train whose broken PR and fixing batch are known, and the carried step. The dependency-lines switch now draws every line and is off by default (the drawing has no grey lines). Still to do, with F-241-T03: the PR sent back, \"being fixed outside the queues\" and \"nobody on it\"; until then the River draws and says nothing for them",
-    "2026-12-22 (F-241-T08): the PR sent back draws its line, with who fixes it or \"nobody on it\". As asked that day, a newer head ends it, a draft's too, and only the repository's own account is heard. Still to do here: \"being fixed outside the queues\" in words; until then the River draws no line for such a PR"
+    "2026-12-22 (F-241-T08): the PR sent back draws its line, with who fixes it or \"nobody on it\". As asked that day, a newer head ends it, a draft's too, and only the repository's own account is heard. Still to do here: \"being fixed outside the queues\" in words; until then the River draws no line for such a PR",
+    "2026-12-23, Implemented: the last part, \"being fixed outside the queues\": a PR sent back, or the PR that broke a train, that a live outside agent, a running job or a live claim works on while no drawn batch has it, says so on its card; said only when the queues and the jobs were read. A failed train still never says \"nobody\". src/river-returns.ts, test/river-returns.test.ts and test/workshop-river-returns.browser.mjs (an outside agent through the store to the page), committed failing first, en and it, axe, 1440 and 390 px. On 🧱 Bricks:B-121-T01 (the River's outside word).",
+    "2026-12-23, side-by-side docs/design/river-v2/side-by-side-2026-12-23-t08-en-dark-1440.png beside docs/design/river-v2/return-lines-1440.png (built left, on the two Bricks heads together, with invented data). Differences, named: one project's lander and fewer queues in the test data; no carried step in this picture; the right column is F-261-T01.",
+    "2026-12-23: a PR sent back that no queue has says \"not in a queue\" / \"in nessuna coda\", in place of \"nobody on it\", as 🧱 Bricks:B-121-T01 words it"
   ],
   "dependsOn": [
     "F-238-T04",
@@ -28,6 +31,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2573,
+      "train": 2666,
+      "commit": "977af53f06028a00773a20a4edf67eb6aed7a7a8"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -36,10 +48,10 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 5
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -50,6 +62,10 @@
     {
       "pr": 2392,
       "note": "first part built"
+    },
+    {
+      "pr": 2573,
+      "note": "recorded"
     }
   ],
   "areas": [

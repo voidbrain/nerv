@@ -959,6 +959,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      said?: string[];
+      asked?: string;
       about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;

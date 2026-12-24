@@ -26,6 +26,35 @@ export async function stackAll({ evaluate, until }) {
 }
 
 /**
+ * In the page: `held` keeps the reads whose path has it until `letGo()`; `refresh()` runs the River's 30 s timer.
+ * `watchNow()` gives the now line's top at every painted frame until `stopNow()`.
+ */
+export const GATE = `(() => {
+  const real = fetch, timer = setInterval, every = [];
+  let open; const gate = new Promise((done) => { open = done; });
+  window.letGo = () => open();
+  window.refresh = () => every.forEach((f) => f());
+  window.fetch = async (...a) => {
+    const url = String(a[0]?.url ?? a[0]), held = sessionStorage.getItem('held');
+    if (held && url.includes(held)) await gate;
+    return real(...a);
+  };
+  window.setInterval = (f, ms, ...a) => { if (ms === 30000) every.push(f); return timer(f, ms, ...a); };
+  let tops = null;
+  window.watchNow = () => {
+    tops = [];
+    const look = () => {
+      if (!tops) return;
+      const line = document.querySelector('[data-testid="wg-river"] .bx-rv-now');
+      if (line) tops.push(line.getBoundingClientRect().top);
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  };
+  window.stopNow = () => { const seen = tops; tops = null; return seen; };
+})();`;
+
+/**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
  * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[], landers?: object[], trains?: (at: (min: number) => string) => object[], repos?: { id: string, emoji: string, label: string }[], batches?: string[][], titles?: string[], later?: boolean, landingRead?: () => object | null | Promise<object>, openPrs?: Record<string, number[]>, dependsOn?: Record<string, string[]> }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
@@ -211,15 +240,6 @@ export async function riverMock({
       await until(`document.documentElement.lang === '${language}'`, 10000);
       await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
-    },
-    /**
-     * B-535: opens the past, folded to the last landed train until then, with its own button.
-     * @param {{ evaluate: Function, until: Function }} b
-     */
-    async openPast({ evaluate, until }) {
-      const button = `document.querySelector('[data-testid="wg-river"] .bx-rv-past-open')`;
-      await until(`!!${button}`, 10000);
-      if (await evaluate(`${button}.getAttribute('aria-expanded') === 'false'`)) await evaluate(`${button}.click()`);
     },
     /** F-164-T93: the queues' stored controls, without their times. */
     controls() {

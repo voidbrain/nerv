@@ -56,11 +56,12 @@ import {
   startChoice,
   startQuestion,
   startReply,
-  startSent,
+  startNews,
   startedReply,
+  type StartNews,
 } from './print-question.ts';
 import { isPrinterStatusAsk, printerStatusText } from './printer-status.ts';
-import { withContext, withoutPage } from './comms-view.ts';
+import { withContext } from './comms-view.ts';
 import { blueprintPrintReady, printRequestRoute } from './blueprint-print.ts';
 import type { ProcessClient } from './process-client.ts';
 import { reconcileReminderArgs } from './reminder-time.ts';
@@ -165,6 +166,9 @@ export class RuntimePlanning {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      /** B-497-T08: all the owner wrote in this sortie before this answer, the oldest first; the whole question he answers. */
+      said?: string[];
+      asked?: string;
       /** F-250-T01: the page the owner writes from: for the models that plan, advise and judge, beside his words. */
       about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
@@ -185,7 +189,7 @@ export class RuntimePlanning {
           .catch(() => new Date().toISOString());
     const fromPage = withContext(message, followup?.about ?? '');
     // B-497-T08: the owner's own words for the judges: earlier ones only while he answers a question about them.
-    const ownWords = [message, ...(followup?.answering ? context.map((t) => withoutPage(t.request)).reverse() : [])];
+    const ownWords = [message, ...(followup?.answering ? (followup.said ?? []).toReversed() : [])];
     const queryText = [message, ...context.map((t) => t.request)].join(' ').slice(0, 8000);
     // LCL fill: Lilith's facts and matching pending reminders for this request and its recent conversation.
     const memory = (await this.host.nervous.call('memory.recall', { text: queryText }).catch(() => [])) as Recalled[];
@@ -225,8 +229,13 @@ export class RuntimePlanning {
         durationMs !== undefined ? stepModel : undefined,
         durationMs !== undefined ? roundTokens : undefined,
       );
-    // B-497-T09: a print of this request was sent to the printer, or may have been: it can be running now.
-    const maybeStarted = () => steps.some((s) => startSent(s, (x) => x.reason === GATE_UNKNOWN));
+    // B-497-T09: what came of the prints this request started: one can be running now.
+    const printNews = async (): Promise<StartNews | undefined> => {
+      const maybe = (x: Step) => x.reason === GATE_UNKNOWN;
+      if (!steps.some((x) => startNews([x], maybe).running || startNews([x], maybe).why)) return undefined;
+      const remote = await this.host.nervous.call('sorties.remoteResults', { sortieId }).catch(() => []);
+      return startNews(steps, maybe, Array.isArray(remote) ? (remote as string[]) : []);
+    };
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
@@ -249,7 +258,8 @@ export class RuntimePlanning {
       // A blank error gets the fixed reason, so the reply never ends in ": ".
       const said = status === 'failed' && !reply && !proactive;
       const why = error?.trim();
-      if (said && maybeStarted()) reply = startedReply(lang());
+      const news = said ? await printNews() : undefined;
+      if (news) reply = startedReply(lang(), news);
       else if (said)
         reply = (
           lang() === 'it'
@@ -338,16 +348,17 @@ export class RuntimePlanning {
     const askStart = async (why: 'refused' | 'no-answer' | 'offline'): Promise<ChatReply | undefined> => {
       const plate = plateReady();
       if (!plate) return undefined;
-      const text = startQuestion(lang(), plate, why, maybeStarted());
+      const news = await printNews();
+      const text = startQuestion(lang(), plate, why, news);
       const question = (await this.host.nervous
         .call('misato.ask', { sortieId, text, conversation: followup?.conversation ?? 'cli' })
         .catch(() => undefined)) as { text: string; expires: string } | undefined;
       // Another question already waits in this conversation: the owner still learns that the plate is ready.
-      if (!question) return finish('done', startReply(lang(), plate, 'closed', maybeStarted()));
+      if (!question) return finish('done', startReply(lang(), plate, 'closed', news));
       return { sortieId, reply: question.text, question, steps, waiting };
     };
     const asked = followup?.answering ? plateReady() : undefined;
-    const choice = asked && askedStart(context.at(-1)?.reply, asked) ? startChoice(message) : undefined;
+    const choice = asked && askedStart(followup?.asked, asked) ? startChoice(message) : undefined;
     if (asked && choice === 'no') return finish('done', startReply(lang(), asked, 'no'));
     if (asked && choice === 'yes') {
       const { tool, args, base } = asked;
