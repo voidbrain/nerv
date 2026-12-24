@@ -26,9 +26,9 @@ const MAX_VIEWERS = 8;
 /** A page that reads slower than the shell writes: the shell waits above this. */
 const MAX_BEHIND = 1024 * 1024;
 const CHECK_SESSION_MS = 10_000;
-/** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 /** How often a page hears of one agent's state and line at most. */
 const SAYS_EVERY_MS = 300;
+/** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
 /**
