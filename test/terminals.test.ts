@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -39,6 +39,9 @@ interface Answer {
   devices: { id: string }[];
   windows: SavedWindow[];
   agents: TerminalList['agents'];
+  found: { label: string; text: string }[];
+  partial: boolean;
+  unsafe: boolean;
 }
 
 const TOKEN = 't'.repeat(32);
@@ -872,3 +875,66 @@ test("an agent's terminal names it, in the list and in the kept windows, and get
   const odd = { ...window, agent: 'rm -rf' };
   assert.equal((await b.call('PUT', '/api/terminals/layout', b.session, { windows: [odd] })).status, 400);
 });
+
+const noTerminal = {
+  skip: process.platform === 'win32' && 'NERV opens no terminal on Windows (F-174-T29: no guard there)',
+};
+test(
+  'F-174-T04: a dropped file answers its quoted path; nothing is typed, kept or written down',
+  noTerminal,
+  async (t) => {
+    const b = await base(t, { env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' } });
+    const id = await b.open();
+    const at = join(b.home, "it's a plan.txt");
+    writeFileSync(at, 'invented');
+    const { size, mtimeMs } = statSync(at);
+    const file = { name: "it's a plan.txt", size, modified: Math.floor(mtimeMs) };
+    const drop = (value: unknown, bearer = b.session, to = id) =>
+      b.call('POST', `/api/terminals/${to}/drop`, bearer, value);
+    const r = await drop(file);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body, {
+      found: [{ label: "~/it's a plan.txt", text: `'${b.home}/it'\\''s a plan.txt' ` }],
+      partial: false,
+      unread: [],
+      silent: [],
+      unsafe: false,
+    });
+    assert.equal(
+      b.host.asked.filter((m) => m.type === 'input').length,
+      0,
+      'the page pastes it, the base types nothing',
+    );
+
+    const bad = 'x\x1b[201~\rtouch ran';
+    writeFileSync(join(b.home, bad), 'invented');
+    const made = statSync(join(b.home, bad));
+    assert.deepEqual((await drop({ name: bad, size: made.size, modified: Math.floor(made.mtimeMs) })).body, {
+      found: [],
+      partial: false,
+      unread: [],
+      silent: [],
+      unsafe: true,
+    });
+    for (const wrong of [
+      {},
+      { ...file, name: '' },
+      { ...file, name: '../x' },
+      { ...file, name: 'a/b' },
+      { ...file, name: '..' },
+      { ...file, size: -1 },
+      { ...file, size: '1' },
+      { ...file, modified: null },
+      { ...file, more: 1 },
+    ])
+      assert.equal((await drop(wrong)).status, 400, JSON.stringify(wrong));
+    assert.equal((await drop(file, TOKEN)).status, 403, 'the admin token');
+    assert.equal((await drop(file, b.session, '0'.repeat(36))).status, 404);
+    const [sortie] = b.store.ledger.sorties(1) as { id: string }[];
+    assert.equal(
+      JSON.stringify(b.store.ledger.events(sortie!.id)).includes('a plan'),
+      false,
+      'no file name in the ledger',
+    );
+  },
+);

@@ -181,7 +181,7 @@ test(
         assert.equal(await evaluate(TEXT), '');
         await shot('1440-4-back');
 
-        // The phone, on the simple page, with a message half written.
+        // The phone, on Home, with a message half written.
         await width(390, 844);
         await open('/');
         const field = `document.querySelector('main textarea, main input[type="text"], main input:not([type])')`;
@@ -191,7 +191,7 @@ test(
         await evaluate(`scrollTo(0, 0); window.before = true`);
         markUpdaterRunning(home, RUN);
         markUpdaterStep(home, UPDATE_STEPS.en.plan);
-        // This page has no stream: shown again, it looks at once.
+        // Shown again, the page looks at once.
         await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);
         await until(says('Checking the update plan'), 10000);
         await shot('390-1-running');
@@ -212,7 +212,7 @@ test(
         await until(`window.before === undefined && !!${field}`, 30000);
 
         // An update that did not complete says why, in the page's language, until it is closed.
-        await until(`!document.querySelector('.connect')`, 15000);
+        await until(`!!document.querySelector('nerv-home-chat')`, 15000);
         await evaluate(
           `{ const s = document.querySelector('nerv-language-control select'); s.value = 'it'; s.dispatchEvent(new Event('change')); }`,
         );

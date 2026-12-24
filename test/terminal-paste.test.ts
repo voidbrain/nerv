@@ -24,3 +24,12 @@ test('the wish is read when split over frames, set together with others, and cle
   mode.see(bytes('\x1b[?1049;2004h\x1b[?25l'));
   assert.match(mode.text('x'), /200~/);
 });
+
+test('F-174-T04: a dropped path goes only between marks, never as keys', () => {
+  const mode = new PasteMode();
+  assert.equal(mode.path("'/tmp/a' "), undefined, 'the program asked for none');
+  mode.see(bytes('\x1b[?2004h'));
+  assert.equal(mode.path("'/tmp/a' "), "\x1b[200~'/tmp/a' \x1b[201~");
+  mode.see(bytes('\x1b[?2004l'));
+  assert.equal(mode.path("'/tmp/a' "), undefined);
+});
