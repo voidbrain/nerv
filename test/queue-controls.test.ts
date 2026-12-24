@@ -15,6 +15,7 @@ import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
 import { QueueStore, type QueueControlRow } from '../src/queue-store.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { makeServer } from '../src/server.ts';
+import { ownerSession } from './fixtures/owner-session.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
@@ -68,6 +69,8 @@ describe('F-164-T93 /api/queues/controls', () => {
       queueControls: () => rows,
       // F-213-T06: the GET also lists each queue's claude-sdk spend, for the queue card's cap line.
       queueSpend: () => [{ queue: 1, usd: 1.5 }],
+      // F-268-T03: and the API credit's limits in force, so a missing setting is seen.
+      creditLimits: () => ({ jobUsd: 1, dayUsd: 5 }),
       queueControl: async (queue: number | 'all', action: string) => {
         calls.push([queue, action]);
         return rows;
@@ -77,16 +80,20 @@ describe('F-164-T93 /api/queues/controls', () => {
     const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const call = async (method: string, body?: unknown, auth = true) => {
+    const call = async (method: string, body?: unknown, auth: string | false = token) => {
       const r = await fetch(origin + '/api/queues/controls', {
         method,
-        headers: { ...(auth ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' },
+        headers: { ...(auth ? { authorization: 'Bearer ' + auth } : {}), 'content-type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       return { status: r.status, json: (await r.json()) as unknown };
     };
     try {
-      assert.deepEqual((await call('GET')).json, { controls: rows, spend: [{ queue: 1, usd: 1.5 }] });
+      assert.deepEqual((await call('GET')).json, {
+        controls: rows,
+        spend: [{ queue: 1, usd: 1.5 }],
+        credit: { jobUsd: 1, dayUsd: 5 },
+      });
       assert.deepEqual((await call('POST', { queue: 2, action: 'stop' })).json, { controls: rows });
       assert.equal((await call('POST', { queue: 'all', action: 'pause' })).status, 200);
       for (const bad of [
@@ -107,9 +114,19 @@ describe('F-164-T93 /api/queues/controls', () => {
         body: '{queue: 1',
       });
       assert.equal(notJson.status, 400);
+      // Review of #2530: a queue's approval outlives Pause and Stop, so Resume starts work with no card: the owner's
+      // page or phone, never the admin token.
+      for (const queue of [2, 'all']) {
+        const refused = await call('POST', { queue, action: 'resume' });
+        assert.equal(refused.status, 403);
+        assert.match((refused.json as { error: string }).error, /press Resume on the page or the phone/);
+      }
+      const session = await ownerSession(origin, token);
+      assert.equal((await call('POST', { queue: 2, action: 'resume' }, session)).status, 200);
       assert.deepEqual(calls, [
         [2, 'stop'],
         ['all', 'pause'],
+        [2, 'resume'],
       ]);
     } finally {
       await new Promise((done) => {

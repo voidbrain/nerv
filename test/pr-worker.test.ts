@@ -649,8 +649,8 @@ test(
 async function covered(b: Awaited<ReturnType<typeof bench>>, jobs: string[]) {
   b.store.forecastSettings().save({ queues: 1 });
   const { grants } = b.store.queues();
-  const grant = grants.proposeStanding(1, { runner: 'claude', model: 'default', until: null, steps: null })!;
-  b.store.db.prepare("UPDATE queue_standing SET state='approved' WHERE id=?").run(grant.id);
+  grants.setStanding({ queue: 1, runner: 'claude', model: 'default', base: null }, 'invented-save');
+  const grant = grants.standing(1)!;
   const cover = grants.pushCover.bind(grants);
   const pushes: CodingPrProposal['args'][] = [];
   grants.pushCover = () => grants.standingById(grant.id);
@@ -788,7 +788,7 @@ test(
       const [one, two] = ['f-902-t01-0a1b2c3d', 'f-902-t02-0a1b2c3d'] as const;
       const args = await covered(b, [one, two]);
       await b.until(() => b.began(one));
-      b.store.queues().grants.endStanding(1, 'the queue was stopped');
+      b.store.queues().setControl(1, 'stopped');
       b.go(one);
       b.go(two);
       await b.until(() => lines(b.store) === 0);
@@ -797,6 +797,27 @@ test(
       assert.deepEqual([b.began(two), told(b.store, two).length, used(b.store, two)], [false, 1, [0]]);
       assert.deepEqual([...waitingJobCards(b.store.db, new Date()).keys()], []);
       assert.ok(b.store.proposeCodingPr({ jobId: two, args: args[1]! }), 'a new card waits for the owner');
+    } finally {
+      await b.close();
+    }
+  },
+);
+
+test(
+  'F-268-T04: a covered push that waits in line opens its PR though the owner saved the queue again meanwhile',
+  { skip },
+  async () => {
+    const b = await bench();
+    try {
+      const [one, two] = ['f-903-t01-0a1b2c3d', 'f-903-t02-0a1b2c3d'] as const;
+      await covered(b, [one, two]);
+      await b.until(() => b.began(one));
+      b.store.queues().grants.endStanding(1, 'the owner saved the queue again');
+      b.go(one);
+      b.go(two);
+      await b.until(() => lines(b.store) === 0);
+      assert.deepEqual([b.began(one), b.began(two)], [true, true]);
+      assert.deepEqual(used(b.store, two), [1]);
     } finally {
       await b.close();
     }

@@ -11,7 +11,7 @@ import type { CodingJobAgentRunner } from '../src/coding-job.ts';
 import { batchBrief } from '../src/batch-brief.ts';
 import { SDK_MODELS } from '../src/cloud-models.ts';
 import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
-import { DEFAULT_QUEUE_RUNNER, RUNNERS, runnerAgent, runnerModels, stepRunner } from '../src/queue-runs.ts';
+import { RUNNERS, runnerAgent, runnerModels } from '../src/queue-runs.ts';
 import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import { parseRunnerPrRequest, suggestRunners, withRunner } from '../src/step-runner.ts';
 import { Store } from '../src/store.ts';
@@ -63,9 +63,8 @@ describe('F-213-T04 claude-sdk as a queue runner', () => {
       );
       const written = (JSON.parse(file) as { runner: string }).runner;
       assert.equal(written, 'claude-sdk');
-      // The queue's card takes the step's runner over the default.
-      const choice = stepRunner(written, null, DEFAULT_QUEUE_RUNNER);
-      assert.deepEqual(choice, { runner: 'claude-sdk', model: 'default' });
+      // F-268-T04: the owner's queue, not the step's file, chooses the runner: here a queue he set on claude-sdk.
+      const choice = { runner: 'claude-sdk' as const, model: 'default' };
 
       const home = mkdtempSync(join(tmpdir(), 'nerv-f213t04-'));
       roots.push(home);

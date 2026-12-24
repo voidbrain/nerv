@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: { title: "Misato's apartment · needs you", approve: 'Approve once', remember: 'Remember these facts?' },
@@ -93,7 +93,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               await choose(evaluate, 1, theme);
               await choose(evaluate, 2, mode);
               assert.deepEqual(
-                await evaluate(axeRun('nerv-dashboard')),
+                await evaluate(axeRun('nerv-dashboard', SEPHIROT_TEXT)),
                 { violations: [], undecided: [] },
                 `axe ${theme} · ${mode}`,
               );
