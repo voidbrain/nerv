@@ -80,7 +80,7 @@ for (const [language, words] of /** @type {const} */ ([
           state: 'waiting',
           batch: null,
           wait: live(queue) ? null : 'waits for your Save',
-          causes: used && queue === 1 ? ['approval-limit'] : live(queue) ? [] : ['needs-save'],
+          causes: used && queue === 1 && !live(1) ? ['approval-limit'] : live(queue) ? [] : ['needs-save'],
           noEnd: null,
           since: null,
           action: null,
@@ -152,14 +152,19 @@ for (const [language, words] of /** @type {const} */ ([
         const [first, other] = [store.queues().grants.standing(1), store.queues().grants.standing(2)];
         store.queues().grants.endStanding(1, 'used up');
         used = true;
-        await page('Page.reload');
-        await until(`${text('rv-jobs-used')}.includes(${JSON.stringify(words.used)})`, 30000);
+        // The River reads the queues' health every 30 seconds.
+        await until(`${text('rv-jobs-used')}.includes(${JSON.stringify(words.used)})`, 60000);
         assert.equal(await evaluate(`!!${q('rv-needs-save')}`), false);
-        await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="rv-jobs-used"]')), { violations: [], undecided: [] });
+        if (process.env.NEEDS_SAVE_SHOTS) {
+          const { data } = await page('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(
+            join(process.env.NEEDS_SAVE_SHOTS, `jobs-used-390-${language}.png`),
+            Buffer.from(data, 'base64'),
+          );
+        }
         await evaluate(`${q('rv-jobs-used')}.querySelector('button').click()`);
-        await until(`!${q('rv-jobs-used')}?.querySelector('button:disabled')`, 10000);
-        for (let i = 0; i < 100 && !live(1); i++) await new Promise((done) => setTimeout(done, 100));
+        await until(`!${q('rv-jobs-used')}`, 15000);
         assert.equal(live(1), true);
         assert.notEqual(store.queues().grants.standing(1)?.id, first?.id, 'a new approval');
         assert.equal(store.queues().grants.standing(2)?.id, other?.id, 'the other queue keeps its own');

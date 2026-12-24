@@ -17,7 +17,8 @@ const settings = { queues: 3, runs: [run(1, { steps: 28 }), run(2), run(3, { ste
 const lines = (causes: Record<number, string>, language: 'en' | 'it', of: Parameters<typeof saveLines>[0] = settings) =>
   saveLines(
     of,
-    Object.entries(causes).map(([queue, cause]) => ({ queue: Number(queue), causes: [cause] })),
+    // As the page gives them: a Map's values, which can be read only once.
+    new Map(Object.entries(causes).map(([q, cause]) => [q, { queue: Number(q), causes: [cause] }])).values(),
     NOW,
     language,
   );

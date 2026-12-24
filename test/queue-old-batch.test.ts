@@ -446,7 +446,7 @@ describe('B-604 what a queue says while it starts nothing', () => {
   const T05 = 'alpha:F-001-T05';
 
   it('a step that waits on unfinished work names it, and nothing asks to mark it done', async () => {
-    const locked = { state: 'locked', agentReady: false, dependsOn: [id(6)] } as const;
+    const locked: Partial<WorkGraphNode> = { state: 'locked', agentReady: false, dependsOn: [id(6)] };
     const en = await wait(locked);
     assert.ok(en.wait!.includes(`${T05} is blocked: it waits for ${id(6)}`), en.wait!);
     assert.doesNotMatch(en.wait!, /done or skipped/);

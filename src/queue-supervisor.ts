@@ -28,7 +28,7 @@ import {
 } from './queue-health.ts';
 import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { RpcFault } from './rpc.ts';
-import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
+import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, stepBlock, type NervHold, type StepBlock } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import { queueName, runnerAgent, runRows, type QueueRun, type Runner, type RunnerChoice } from './queue-runs.ts';
 import {
@@ -246,6 +246,20 @@ const WORDS = {
     stepInPr: (step: string, pr: number) => `${step} is in the open PR #${pr}`,
     cannotStart: (steps: string) =>
       `nothing in the batch can start: the work graph has no open work for ${steps}. Mark each done or skipped (nerv queue) to go on`,
+    // B-604: a step with work left that cannot start: never one to mark done.
+    blocked: (step: string, by: StepBlock | null) =>
+      by === null
+        ? `${step} is blocked in the work graph, which names no cause`
+        : `${step} is blocked: ${
+            {
+              step: `it waits for ${by.id}`,
+              owner: `it waits for the owner's step ${by.id}`,
+              unknown: `it waits for ${by.id}, which the work graph does not know`,
+              unavailable: `it waits for ${by.id}, which cannot be read now`,
+              cycle: `its prerequisites wait for one another (${by.id})`,
+              'record-blocked': `the record ${by.id} is marked Blocked`,
+            }[by.kind]
+          }`,
     jobOpeningWait: (step: string, job: string) => `${step} is done in ${job}, and its approved PR is not open yet`,
     githubBusy: (n: number) => `GitHub is busy: ${n} ${n === 1 ? 'check' : 'checks'} waiting`,
     githubBusyLong: (since: string, n: number, oldest: string) =>
@@ -296,6 +310,7 @@ const WORDS = {
     grantEnd: "the queue grant's end passed",
     grantChanged: "the queue's runner or model changed",
     runEnded: "the queue's end passed: nothing more starts",
+    jobsUsed: 'its jobs are used up: a Save in the River gives it new ones',
     stepsDone: "the queue grant's steps are done",
     aboveCount: 'the queue is above the queue count',
     stuckHead: (letter: string) =>
@@ -365,6 +380,19 @@ const WORDS = {
     stepInPr: (step: string, pr: number) => `${step} è nella PR aperta #${pr}`,
     cannotStart: (steps: string) =>
       `niente nel lotto può partire: il grafo del lavoro non ha lavoro aperto per ${steps}. Segna ognuno fatto o saltato (nerv queue) per andare avanti`,
+    blocked: (step: string, by: StepBlock | null) =>
+      by === null
+        ? `${step} è bloccato nel grafo del lavoro, che non dice da cosa`
+        : `${step} è bloccato: ${
+            {
+              step: `aspetta ${by.id}`,
+              owner: `aspetta il passo del proprietario ${by.id}`,
+              unknown: `aspetta ${by.id}, che il grafo del lavoro non conosce`,
+              unavailable: `aspetta ${by.id}, che ora non si può leggere`,
+              cycle: `i suoi prerequisiti si aspettano a vicenda (${by.id})`,
+              'record-blocked': `il record ${by.id} è segnato Bloccato`,
+            }[by.kind]
+          }`,
     jobOpeningWait: (step: string, job: string) =>
       `${step} è fatto in ${job}: la sua PR è approvata ma non ancora aperta`,
     githubBusy: (n: number) => `GitHub è occupato: ${n} ${n === 1 ? 'controllo' : 'controlli'} in attesa`,
@@ -416,6 +444,7 @@ const WORDS = {
     grantEnd: 'il permesso della coda è scaduto',
     grantChanged: 'il runner o il modello della coda è cambiato',
     runEnded: 'la fine della coda è passata: non parte altro',
+    jobsUsed: 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi',
     stepsDone: 'i passi del permesso della coda sono finiti',
     aboveCount: 'la coda è oltre il numero di code',
     stuckHead: (letter: string) =>
@@ -727,7 +756,7 @@ export class QueueSupervisor {
       // B-602: a closed batch with no job left under the queue's limit: that is why nothing follows it.
       const closed = !st.job && !b.steps.some((s) => s.state === 'open') && !this.store.night(queue);
       if (closed && !st.causes.length && !health.stuck && this.jobsLeft(queue, now) === 0) {
-        st.wait = this.words.runEnded;
+        st.wait = this.words.jobsUsed;
         st.causes = ['approval-limit'];
       }
     }
@@ -1517,7 +1546,7 @@ export class QueueSupervisor {
       if (terms.until !== null && terms.until <= ctx.now.toISOString()) return void (st.wait = this.words.runEnded);
       // B-441-T07: the queue health names the used-up step limit, not 'other'.
       st.causes = [used ? 'approval-limit' : 'needs-save'];
-      return void (st.wait = used ? this.words.runEnded : this.words.needsSave);
+      return void (st.wait = used ? this.words.jobsUsed : this.words.needsSave);
     }
     const nodes = await ctx.graph();
     if (!nodes) {
@@ -2033,6 +2062,15 @@ export class QueueSupervisor {
     }
     // B-516-T01: a candidate the queue did not start — an open PR from an earlier job, another agent's claim, or a step
     // no longer ready — names the reason on the River, so an idle queue shows why rather than just "idle".
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    // B-604: a step with work left that is blocked says by what.
+    const sayBlocked = (step: string): boolean => {
+      const block = stepBlock(byId.get(step), (id) => byId.get(id)?.state === 'done');
+      if (!block) return false;
+      waits.push(w.blocked(step, block.by));
+      causes.add(block.by?.kind === 'owner' ? 'owner' : block.by?.kind === 'step' ? 'prerequisite' : 'not-ready');
+      return true;
+    };
     for (const s of next.skipped) {
       if (s.kind === 'pr') {
         waits.push(w.inPrWait(s.step, s.pr!));
@@ -2047,7 +2085,7 @@ export class QueueSupervisor {
         waits.push(w.jobCardWait(s.step, s.card!.job));
         causes.add('card');
         st.approval ??= s.card!.approval;
-      } else {
+      } else if (!sayBlocked(s.step)) {
         waits.push(w.notReadyWait(s.step));
         causes.add('not-ready');
       }
@@ -2058,8 +2096,14 @@ export class QueueSupervisor {
     }
     // B-602-T02: a queue that starts nothing always says why.
     if (!waits.length) {
-      waits.push(w.cannotStart(open.map((s) => s.step).join(', ')));
-      causes.add('not-ready');
+      const left = open.filter((s) => !sayBlocked(s.step));
+      // Beside a blocked step a finished one needs nothing: settleOld closes it with the batch.
+      const finished = (n: WorkGraphNode | undefined) => !!n && (n.state === 'done' || toVerify(n));
+      const rest = left.length < open.length ? left.filter((s) => !finished(byId.get(s.step))) : left;
+      if (rest.length) {
+        waits.push(w.cannotStart(rest.map((s) => s.step).join(', ')));
+        causes.add('not-ready');
+      }
     }
     st.wait = waits.join('; ') || null;
     st.causes = [...causes];

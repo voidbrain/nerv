@@ -118,6 +118,7 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { saveLines } from '../../src/queue-save-line.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -305,7 +306,7 @@ function storedFlag(key: string): boolean {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length || waitForSave() || store.queuesRefused() || phoneStates()) {
+      @if (store.controlsRead() === false || failedControls().length || waitForSave().length || store.queuesRefused() || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -323,11 +324,11 @@ function storedFlag(key: string): boolean {
               </span>
             </bx-alert>
           }
-          @if (waitForSave(); as wait) {
-            <bx-alert tone="warn" announce="polite" data-testid="rv-needs-save">
-              {{ wait.words }}
+          @for (line of waitForSave(); track line.used ? line.queues[0] : 0) {
+            <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
+              {{ line.words }}
               <span bx-alert-actions>
-                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(wait.queues)">{{
+                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.queues)">{{
                   t().rvModelSave
                 }}</bx-button>
               </span>
@@ -2183,14 +2184,10 @@ export class RiverView {
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
   }
-  /** F-268-T03: the queues that wait for one Save by the owner, in one line with its button; null when none does. */
-  protected readonly waitForSave = computed(() => {
-    const queues = [...this.health().values()].filter((h) => h.causes.includes('needs-save')).map((h) => h.queue);
-    if (!queues.length) return null;
-    const t = this.t();
-    const words = queues.length > 1 ? t.rvNeedsSaveMany : t.rvNeedsSave;
-    return { queues, words: words.replace('{queues}', queues.map((q) => this.queueName(q)).join(', ')) };
-  });
+  /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
+  protected readonly waitForSave = computed(() =>
+    saveLines(this.store.saved(), this.health().values(), this.now, this.language()),
+  );
   protected readonly saving = signal(false);
   protected async saveQueues(queues: readonly number[]): Promise<void> {
     this.saving.set(true);

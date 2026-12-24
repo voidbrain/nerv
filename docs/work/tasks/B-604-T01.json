@@ -3,14 +3,24 @@
   "id": "B-604-T01",
   "parent": "B-604",
   "title": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
-  "goal": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
+  "goal": "While a queue starts nothing, its reason never asks to mark unfinished work done, and the owner reads before a Save how many jobs it allows.",
   "status": "planned",
   "acceptance": [
-    "test/queue-old-batch.test.ts, test/queue-save-line.test.ts and test/queue-needs-save.browser.mjs pass; the owner reads the Save line in the River."
+    "A step with work left that cannot start is named as blocked, with what blocks it when the work graph names it; only a step with no open work is asked to be marked done or skipped (test/queue-old-batch.test.ts).",
+    "A queue with its jobs used up says so, and that a Save in the River gives it new ones; the River has that Save, on a line of its own, so that a Save meant for other queues never renews it.",
+    "The Save line names each queue it approves with its number of jobs, or that it has no job limit (test/queue-save-line.test.ts; test/queue-needs-save.browser.mjs at 1440 and 390 px, English and Italian)."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/queue-supervisor.ts",
+    "src/queue-hold.ts",
+    "src/queue-idle.ts",
+    "src/queue-save-line.ts",
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/queue-old-batch.test.ts",
+    "test/queue-save-line.test.ts",
+    "test/queue-needs-save.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
