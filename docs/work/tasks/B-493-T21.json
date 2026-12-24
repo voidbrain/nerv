@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-493-T21",
+  "parent": "B-493",
+  "title": "An agy job's conversation folder and its packages: who may read the one, and how it gets the other without ~/.npm",
+  "goal": "It is settled who reads an agy job's conversation, and a job has its packages without ~/.npm",
+  "status": "planned",
+  "acceptance": [
+    "Recorded: what agy keeps of a job under ~/.gemini/antigravity-cli (brain and the conversation), who may read or reopen it afterwards, whether another agy job can, and how long it stays. A job cannot read another job's (test or recorded probe).",
+    "npm ci --offline cannot work in an agy job, because ~/.npm is closed to reads too (probed 2026-12-22, EPERM): NERV installs the packages before the run, or gives the job a cache of its own, with a test. The job rules no longer tell an agy job to run a command that must fail."
+  ],
+  "dependsOn": [
+    "B-493-T06"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/job-commands.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

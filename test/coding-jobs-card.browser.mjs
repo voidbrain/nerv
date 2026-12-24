@@ -18,6 +18,7 @@ import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-chang
 import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { hold } from './fixtures/home.mjs';
 
 const AXE = axeRun('nerv-coding-jobs-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -83,6 +84,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     setLanguage: async (language) => ({ language }),
     // The service's /api/actions path: one sortie per owner action, through the gate (cards for these tools).
     act: (action) => {
+      asked.push(action.tool);
       const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
       return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
     },
@@ -112,6 +114,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       );
     },
   });
+  /** B-607: every action the page asked for. @type {string[]} */
+  const asked = [];
   const pendingTools = () =>
     store.db
       .prepare('SELECT a.tool AS tool FROM approvals p JOIN actions a ON a.id = p.action_id WHERE p.decision IS NULL')
@@ -178,11 +182,14 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       // F-090-T12: while it runs, Stop is the only action, and it is the owner's card.
       await until(`!!document.querySelector('${row} [data-testid="cj-stop"]')`, 5000);
-      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"] button').click()`);
+      // B-607: Enter held down on Stop asks once.
+      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"] button').focus()`);
+      await hold(page, 'Enter', 1500);
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
       );
+      assert.deepEqual(asked, ['coding.stop_job']);
       assert.deepEqual(pendingTools(), ['coding.stop_job']);
       const [stopCard] = store.ledger.pendingApprovals();
       store.decide(stopCard.id, 'reject', 'owner');
@@ -221,11 +228,15 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         ),
         false,
       );
-      await evaluate(`document.querySelector('${row} [data-testid="cj-open-pr"] button').click()`);
+      // B-607: two quick clicks ask once.
+      await evaluate(
+        `{ const b = document.querySelector('${row} [data-testid="cj-open-pr"] button'); b.click(); b.click(); }`,
+      );
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
       );
+      assert.equal(asked.filter((t) => t === 'coding.push_pr').length, 1);
       assert.ok(pendingTools().includes('coding.push_pr'));
       const cards = store.db.prepare("SELECT args FROM actions WHERE tool = 'coding.push_pr'").all();
       assert.match(JSON.stringify(cards), /1 secret value hidden in these changes/);

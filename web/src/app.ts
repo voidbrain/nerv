@@ -11,6 +11,7 @@ import { SwUpdate, provideServiceWorker } from '@angular/service-worker';
 import { BaseOffer } from './base-offer.ts';
 import { BaseSwitch } from './base-switch.ts';
 import { isInstalled } from './device-pairing.ts';
+import { HeldKey } from './held-key.ts';
 import { LiveFeed } from './live-feed.ts';
 import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
@@ -87,6 +88,8 @@ export class App {
   constructor() {
     // B-588: the chosen theme goes on the document root, for every page and for the lines above it.
     inject(ThemeService);
+    // B-607: a key held down is one press, on every page.
+    inject(HeldKey);
     const session = inject(Session);
     const router = inject(Router);
     // B-436-T06: another page: what the one before was waiting for is no longer said.

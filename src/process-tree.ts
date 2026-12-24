@@ -30,6 +30,24 @@ function listProcesses(psPath: string): Promise<ProcessEntry[] | null> {
   });
 }
 
+/** What `started` below prints is the same whatever the language and the time zone are later. */
+export const START_ENV = { LC_ALL: 'C', TZ: 'UTC' };
+
+/**
+ * When the process with this number started, for a number kept over a restart of NERV: it stays the same when the process
+ * becomes another program (exec). Null: there is no such process; undefined: `ps` could not tell.
+ */
+export function processStarted(pid: number): Promise<string | null | undefined> {
+  return new Promise((resolve) => {
+    const env = { ...process.env, ...START_ENV };
+    execFile('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 10_000, env }, (err, out) => {
+      if (!err) return resolve(out.trim() || undefined);
+      // It ends with 1 and prints nothing for a number no process has.
+      resolve(err.code === 1 && !out.trim() ? null : undefined);
+    });
+  });
+}
+
 const signal = (pids: number[], sig: NodeJS.Signals) => {
   for (const pid of pids)
     try {
