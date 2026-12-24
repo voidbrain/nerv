@@ -13,6 +13,7 @@ import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-dro
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { readWindows } from './terminal-layout.ts';
 import { PasteMode } from './terminal-paste.ts';
+import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
@@ -25,6 +26,8 @@ const MAX_VIEWERS = 8;
 /** A page that reads slower than the shell writes: the shell waits above this. */
 const MAX_BEHIND = 1024 * 1024;
 const CHECK_SESSION_MS = 10_000;
+/** How often a page hears of one agent's state and line at most. */
+const SAYS_EVERY_MS = 300;
 /** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
@@ -75,6 +78,8 @@ export type HostEvent =
   | { type: 'failed'; id: string; error: string }
   | { type: 'data'; id: string; data: Buffer }
   | { type: 'exit'; id: string; code: number }
+  /** F-174-T05: another program is in front now. */
+  | { type: 'front'; id: string; name: string }
   /** The host process is gone, and every pty with it. */
   | { type: 'gone' };
 export interface HostLink {
@@ -99,6 +104,8 @@ interface Entry extends TerminalView {
   mains: ReadonlyMap<string, string>;
   /** The agent's command, until it is typed; `enter` when the owner ran it before. */
   toType?: { line: string; enter: boolean; shell: PasteMode; quiet?: NodeJS.Timeout; end?: NodeJS.Timeout };
+  /** F-174-T05: an agent's state and line, what of them the pages know, and when it counts as quiet. */
+  status?: { now: AgentStatus; told: string; quiet?: NodeJS.Timeout; hold?: NodeJS.Timeout };
   /** The command typed that waits for the owner's Enter. */
   waits?: string;
 }
@@ -253,7 +260,14 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent }) => ({ id, folder, label, started, ...(agent && { agent }) })),
+        .map(({ id, folder, label, started, agent, status }) => ({
+          id,
+          folder,
+          label,
+          started,
+          ...(agent && { agent }),
+          ...(status && { says: status.now.read(this.now()) }),
+        })),
       folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
         label,
@@ -317,7 +331,7 @@ export class Terminals {
       id,
       folder: place.id,
       label: place.label,
-      ...(agent && { agent: agent.id }),
+      ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -423,13 +437,17 @@ export class Terminals {
       if (binary) {
         const bytes = Buffer.isBuffer(data) ? data : Buffer.concat([data].flat() as Buffer[]);
         entry.bytesIn += bytes.length;
+        entry.status?.now.typed(bytes, this.now());
+        this.says(entry);
         this.pressed(entry, bytes);
         this.host?.send({ type: 'input', id, data: bytes });
         return;
       }
       const size = readSize(String(data));
-      if (size) this.host?.send({ type: 'resize', id, ...size });
-      else client.close(1003, 'Send bytes, or the size.');
+      if (size) {
+        entry.status?.now.resized(this.now());
+        this.host?.send({ type: 'resize', id, ...size });
+      } else client.close(1003, 'Send bytes, or the size.');
     });
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
     // at its start; a later one after the kept output, whose questions nobody asks any more.
@@ -437,6 +455,7 @@ export class Terminals {
     if (!entry.joined) live();
     if (entry.keptBytes) client.send(Buffer.concat(entry.kept));
     if (entry.joined) live();
+    if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
     entry.joined = true;
     entry.viewers.add(client);
   }
@@ -559,10 +578,38 @@ export class Terminals {
       entry.opened.done();
     } else if (event.type === 'failed') this.ended(entry, null, event.error);
     else if (event.type === 'exit') this.ended(entry, event.code);
-    else this.show(entry, event.data);
+    else if (event.type === 'front') {
+      const shell = basename(loginShell(terminalEnv(this.deps.env ?? process.env)));
+      // A login shell may call itself "-zsh".
+      entry.status?.now.front(event.name.replace(/^-/, '') === shell);
+      this.says(entry);
+    } else this.show(entry, event.data);
+  }
+
+  /** Tells the pages when an agent's state or line changed; looks again once it may have become quiet. */
+  private says(entry: Entry): void {
+    const { status, viewers } = entry;
+    if (!status || status.hold) return;
+    const says = JSON.stringify({ says: status.now.read(this.now()) });
+    if (says === status.told) return;
+    for (const client of viewers) client.send(says);
+    status.told = says;
+    // A spinner in the title changes it ten times a second; what comes meanwhile is told at the end.
+    status.hold = setTimeout(() => {
+      status.hold = undefined;
+      this.says(entry);
+    }, SAYS_EVERY_MS);
+    status.hold.unref();
   }
 
   private show(entry: Entry, data: Buffer): void {
+    if (entry.status) {
+      entry.status.now.see(data, this.now());
+      this.says(entry);
+      clearTimeout(entry.status.quiet);
+      entry.status.quiet = setTimeout(() => this.says(entry), WORKING_MS + 50);
+      entry.status.quiet.unref();
+    }
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     entry.kept.push(data);
@@ -597,6 +644,8 @@ export class Terminals {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
     this.untype(entry);
+    clearTimeout(entry.status?.quiet);
+    clearTimeout(entry.status?.hold);
     entry.opened.fail(new TerminalRefused(503, error ?? 'The terminal ended.'));
     for (const client of entry.viewers) {
       client.send(JSON.stringify({ exit: exitCode }));
