@@ -2,13 +2,13 @@
   "version": 1,
   "id": "F-011-T09",
   "parent": "F-011",
-  "title": "The panel link: pausing a queue, the printer's progress and a renewal without the owner",
+  "title": "The panel link: pausing a queue, the printer's progress and a notice before the key ends",
   "goal": "The panel shows and does what the first version leaves out, each behind a check NERV already has or the owner accepts",
   "status": "planned",
   "acceptance": [
-    "Pause, stop and resume of a queue from a panel, only after the owner says which of them a panel may do: Resume starts work and needs an owner session today (F-268-T03)",
+    "Pause, stop and resume of a queue from a panel, a panel may do all three (owner, 2026-12-24); Resume starts work and needs an owner session today (F-268-T03), so it gets its own scope, given at the invitation",
     "Percent and minutes of the print, from a reading NERV keeps; today it reads the printer only when asked, through the gate",
-    "The owner decides whether a panel may renew its own key before its 30 days end; today a renewal needs a new invitation"
+    "A panel's key ends after 30 days and a renewal needs a new invitation: kept as it is (owner, 2026-12-24); the panel says in time that the end is near"
   ],
   "dependsOn": [
     "F-011-T08"
