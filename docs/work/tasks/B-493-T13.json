@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-493-T13",
+  "parent": "B-493",
+  "title": "Giving an agy job's Git folder back does not block NERV",
+  "goal": "While NERV takes back a lent Git folder, its other work goes on",
+  "status": "planned",
+  "acceptance": [
+    "Before any agy job starts (B-493-T07). giveBack reads and copies in one go: 2 to 4 seconds at 5,000 objects (review of #2590), and the 2 GiB limit allows about 524,000. The work goes to a process of its own, or in small pieces; a test with many objects shows that NERV answers meanwhile (failing test first)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-job.ts",
+    "test/coding-job-lend.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

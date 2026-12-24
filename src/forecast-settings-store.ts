@@ -122,6 +122,20 @@ export class ForecastSettingsStore {
     return saved;
   }
 
+  /** F-268-T03: replaces every setting but the queues and their runs, which only Store.saveQueueSetting changes. */
+  saveOthers(input: unknown): Partial<ForecastSettings> {
+    const {
+      queues: _queues,
+      runs: _runs,
+      ...others
+    } = parseForecastSettings(
+      input,
+      (this.get().runs ?? []).map((r) => r.model),
+    );
+    const { queues, runs } = this.get();
+    return this.save({ ...others, ...(queues !== undefined ? { queues } : {}), ...(runs ? { runs } : {}) });
+  }
+
   /** Replaces the saved settings with checked ones. */
   save(input: unknown): Partial<ForecastSettings> {
     const before = this.get().runs ?? [];

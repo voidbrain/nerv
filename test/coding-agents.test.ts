@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
 import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
-import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
+import {
+  buildAgentCommand,
+  createAgentRunner,
+  isLocalModel,
+  parseAgentOutput,
+  scrubAgentEnv,
+} from '../src/coding-agents.ts';
+import { fakeAgy, fakeHome } from './fixtures/fake-agy.ts';
 
 const NO_CODING_ON_WINDOWS = 'setup: coding jobs run on macOS and Linux bases, not Windows';
 
@@ -434,6 +441,120 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.ok(Date.now() - t0 < 10000);
   });
 
+  // The second agent ends at once, but what it started, with no output to hold open, does not.
+  for (const [what, trap, output] of [
+    ['an agent that ignores the stop, with what it started', "trap '' TERM", ''],
+    ['what an agent started that ignores the stop', '', '>/dev/null 2>&1'],
+  ])
+    it(`B-591: ends ${what}`, { skip: !unix && 'process groups are POSIX-only' }, async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-stop-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // Both end by themselves after 20 s, whatever the test does.
+      const wait = 'for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; done';
+      writeFileSync(
+        bin,
+        `#!/bin/sh\n${trap}\n(trap '' TERM; echo > '${dir}/up'; ${wait}) ${output} &\necho $! > '${dir}/child'\n${wait}\n`,
+      );
+      chmodSync(bin, 0o755);
+      const from = Date.now();
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up')) || !existsSync(join(dir, 'child')))
+        await new Promise((r) => setTimeout(r, 20));
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 15_000, 'not at its own end');
+      await new Promise((r) => setTimeout(r, 200));
+      assert.throws(() => process.kill(Number(readFileSync(join(dir, 'child'), 'utf8')), 0), /ESRCH/);
+    });
+
+  /** Stops an agent that has started `command` (JavaScript, ended after 5 s at the latest) in a group of its own or not. */
+  async function stopWith(command: string, own: boolean, stopGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-tree-'));
+    dirs.push(dir);
+    const bin = join(dir, 'agent');
+    const script = `const fs = require('node:fs'); setTimeout(() => process.exit(), 5000); ${command} fs.writeFileSync('up', '');`;
+    writeFileSync(
+      bin,
+      `#!${process.execPath}
+const child = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(script)}], { detached: ${own}, stdio: 'ignore' });
+require('node:fs').writeFileSync('child', String(child.pid));
+setTimeout(() => process.exit(), 5000);
+`,
+    );
+    chmodSync(bin, 0o755);
+    const stop = new AbortController();
+    const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs })(dir, 'p', stop.signal);
+    while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+    const pid = Number(readFileSync(join(dir, 'child'), 'utf8'));
+    stop.abort();
+    await assert.rejects(p, /cancelled/);
+    const runs = () => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    // One left is not signalled here: it ends by itself.
+    const left = runs();
+    return { left, said: (file: string) => existsSync(join(dir, file)) };
+  }
+
+  // Claude Code runs each command in a process group of its own.
+  it(
+    'B-591: ends a command in a process group of its own',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const polite = await stopWith(
+        "process.on('SIGTERM', () => { fs.writeFileSync('asked', ''); process.exit(); });",
+        true,
+        3000,
+      );
+      assert.deepEqual([polite.left, polite.said('asked')], [false, true]);
+      assert.equal((await stopWith("process.on('SIGTERM', () => {});", true, 300)).left, false);
+    },
+  );
+
+  it(
+    'B-591: gives what the agent started its time to end, although the agent ended at once',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const slow =
+        "process.on('SIGTERM', () => setTimeout(() => { fs.writeFileSync('done', ''); process.exit(); }, 700));";
+      const { left, said } = await stopWith(slow, false, 4000);
+      assert.deepEqual([left, said('done')], [false, true]);
+    },
+  );
+
+  it(
+    'B-591: a stopped job ends although a program NERV cannot find holds its output open',
+    { skip: !unix && 'process groups are POSIX-only' },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-agent-orphan-'));
+      dirs.push(dir);
+      const bin = join(dir, 'agent');
+      // In a group of its own, and its parent has ended; it ends by itself after 12 s.
+      const middle = `require('node:child_process').spawn(process.execPath, ['-e', "require('node:fs').writeFileSync('up', ''); setTimeout(() => {}, 12000)"], { detached: true, stdio: ['ignore', 'inherit', 'inherit'] }).unref();`;
+      writeFileSync(
+        bin,
+        `#!${process.execPath}
+require('node:child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(middle)}], { stdio: 'inherit' });
+setTimeout(() => {}, 12000);
+`,
+      );
+      chmodSync(bin, 0o755);
+      const stop = new AbortController();
+      const p = createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 })(dir, 'p', stop.signal);
+      while (!existsSync(join(dir, 'up'))) await new Promise((r) => setTimeout(r, 20));
+      const from = Date.now();
+      stop.abort();
+      await assert.rejects(p, /cancelled/);
+      assert.ok(Date.now() - from < 6000, 'not when that program ends');
+    },
+  );
+
   it('names a missing binary as a setup error', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     await assert.rejects(
       createAgentRunner('opencode', { bin: '/nonexistent/opencode', model: 'm', timeoutMs: 1000 })(
@@ -566,8 +687,16 @@ const agyStream = (result: Record<string, unknown>) =>
     .map((l) => JSON.stringify(l))
     .join('\n') + '\n';
 
+it('F-216-T09: a local model is any name Ollama gives one, also a long one from Hugging Face; never a -cloud tag', () => {
+  const long = `hf.co/invented-team/${'Invented-Coder-30B-A3B-Instruct-'.repeat(2)}GGUF:UD-Q4_K_XL`;
+  assert.ok(long.length > 60);
+  for (const name of ['qwen3-coder:30b', 'team/coder:7b', long]) assert.equal(isLocalModel(name), true, name);
+  for (const name of ['', 'two words', '-flag', 'x'.repeat(201), 'qwen3-coder:480b-cloud'])
+    assert.equal(isLocalModel(name), false, name);
+});
+
 describe('F-232-T01 the agy (Antigravity) adapter', () => {
-  it('runs agy in print mode with stream-json, its sandbox, workspace-only files and the job commands; never a bypass', () => {
+  it('runs agy in print mode with stream-json, its sandbox, workspace-only files and no allowed command; never a bypass', () => {
     const wt = mkdtempSync(join(tmpdir(), 'nerv-agy-wt-'));
     dirs.push(wt);
     const agy = buildAgentCommand('antigravity', { prompt: 'do X', worktree: wt, model: 'gemini-4-neon-medium' });
@@ -579,20 +708,21 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
       `${JOB_RULES}\n\nRead AGENTS.md in the working directory before anything else: its rules hold except where the job rules above replace them.\n\ndo X`,
       '--output-format',
       'stream-json',
+      '--disable-slash-commands',
+      // B-493-T06: no shared agy server, whose version and sandbox the self-check would not see.
+      '--no-server',
       '--sandbox',
       '--mode',
       'accept-edits',
-      '--disable-slash-commands',
       '--settings',
       JSON.stringify(settings),
       '--model',
       'gemini-4-neon-medium',
     ]);
-    // B-377: file tools stay in the worktree; B-375: the commands the job rules name, and no others asked for.
+    // B-377: file tools stay in the worktree. B-493-T06 changed the requirement (it was the job commands of B-375): agy
+    // lets a command allowed by rule leave its sandbox without asking, so none is allowed by rule.
     assert.equal(settings.allowNonWorkspaceAccess, false);
-    assert.ok(settings.permissions.allow.includes('command(npm test)'));
-    assert.ok(settings.permissions.allow.includes('command(git commit)'));
-    assert.ok(!settings.permissions.allow.some((a: string) => /push|curl|regex/.test(a)), settings.permissions.allow);
+    assert.deepEqual(settings.permissions.allow, []);
     assert.ok(!agy.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), agy.args.join(' '));
     // "default" (no model) leaves agy's own default.
     assert.ok(!buildAgentCommand('antigravity', { prompt: 'x', worktree: wt }).args.includes('--model'));
@@ -628,14 +758,24 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     'runs a fake agy in the worktree with the job git objects of its own and maps its stream',
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
-      const fake = fakeAgent(agyStream({}));
+      // B-493-T06: the fake answers the sandbox self-check first; the job's run records its environment.
+      const agy = fakeAgy({
+        job: `fs.writeFileSync('env.json', JSON.stringify({ argv, env: process.env })); process.stdout.write(${JSON.stringify(agyStream({}))});`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-fake-worktree-'));
+      dirs.push(agy.dir, home, work);
       const out = await createAgentRunner('antigravity', {
-        bin: fake.bin,
-        timeoutMs: 10000,
-        env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
-      })(fake.work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 420, costUsd: 0 });
-      const rec = fake.recorded();
+        bin: agy.bin,
+        agySandbox: agy.sandbox,
+        timeoutMs: 40000,
+        env: { PATH: process.env.PATH ?? '', HOME: home, NERV_SECRET: 'no' },
+      })(work, 'fix it', new AbortController().signal);
+      assert.deepEqual(out, { testPassed: true, testSummary: 'Done', tokens: 530, costUsd: 0 });
+      const rec = JSON.parse(readFileSync(join(work, 'env.json'), 'utf8')) as {
+        argv: string[];
+        env: Record<string, string>;
+      };
       assert.equal(rec.argv[0], '-p');
       assert.ok(rec.argv[1]!.endsWith('fix it'));
       assert.equal(rec.env.NERV_SECRET, undefined);
@@ -657,19 +797,18 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     'agy that stops because headless mode cannot ask says so in the job',
     { skip: !unix && 'process groups are POSIX-only' },
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'nerv-agy-refused-'));
-      dirs.push(dir);
-      const bin = join(dir, 'agy');
-      writeFileSync(
-        bin,
-        '#!/bin/sh\necho \'jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.\' >&2\nexit 1\n',
-      );
-      chmodSync(bin, 0o755);
-      const out = await createAgentRunner('antigravity', { bin, timeoutMs: 10000 })(
-        dir,
-        'p',
-        new AbortController().signal,
-      );
+      const agy = fakeAgy({
+        job: `console.error('jetski: no output produced — a tool required the "command" permission that headless mode cannot prompt for, so it was auto-denied.'); process.exit(1);`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-agy-refused-'));
+      dirs.push(agy.dir, home, work);
+      const out = await createAgentRunner('antigravity', {
+        bin: agy.bin,
+        agySandbox: agy.sandbox,
+        timeoutMs: 40000,
+        env: { PATH: process.env.PATH ?? '', HOME: home },
+      })(work, 'p', new AbortController().signal);
       assert.equal(out.testPassed, false);
       assert.match(out.testSummary, /antigravity exit 1: .*headless mode cannot prompt/s);
     },

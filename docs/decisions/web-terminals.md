@@ -4,8 +4,8 @@ Status: **approved by the owner** (2026-12-09, 2026-12-15 and 2026-12-22, answer
 end). Owner direction 2026-12-03 ("part of the porting of herdr, with
 windows with magnetic borders"; "drag and drop in future terminal in browser for path") and 2026-12-04 (live coding
 gets its own page). This is stage 3 of [coding jobs](coding-jobs.md), which left web terminals out of scope. The
-Coding page is built (F-174-T11). The terminals are built (F-174-T02) and stay refused until the guard of section 2
-is in place (F-174-T29).
+Coding page is built (F-174-T11). The terminals are built (F-174-T02) and open only inside the guard of section 2
+(F-174-T29).
 
 ## 1. The Coding page
 
@@ -51,15 +51,18 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   primary checkouts and `~/.nerv-app` are offered read-only once the guard is there, and never used as a default.
 - **The guard** (F-174-T29, answer 6). A macOS sandbox around every terminal refuses writes to `~/.nerv-app` and the
   primary checkouts, also after a `cd` from another folder; what a worktree needs of its repository's `.git` stays
-  writable. It stops mistakes; it is not a wall against a program that asks another app to write. Without it NERV refuses
-  every terminal and says why. Built in `src/terminal-guard.ts`:
+  writable. It stops mistakes; it is not a wall against a program that asks another app to write or read. Without it NERV
+  refuses every terminal and says why. Built in `src/terminal-guard.ts`:
   - From a worktree, commit, branch, new worktree, fetch and push work. Refused: `git pull` in a primary checkout, its
     files, hooks, git config, index and `main`, and so also what writes that config from a worktree (`git push -u`). A
     new branch gets no upstream (`branch.autoSetupMerge=false`, set for these terminals only); `git push origin <branch>`
     works. The files that tie an existing worktree to its repository cannot be pointed elsewhere, because another
     folder's config and hooks would then run in the owner's own shell. For a refused command: the Mac's Terminal app.
-  - NERV's data folder (`~/.nerv`: tokens, keys, conversations) is closed for reading and writing, so a lost phone that
-    may type does not read NERV's token there. The cost: `nerv` commands do not work in these terminals.
+  - NERV's data folder (`~/.nerv`: tokens, keys, conversations) is closed for reading and writing to everything that
+    runs inside the guard, so a lost phone that may type does not open NERV's token from the terminal itself. Known
+    limit: a terminal can have something started outside the guard (a launchd job, a start-up file of the shell, another
+    app), and that can read the data folder as well as write to it. The cost: `nerv` commands do not work in these
+    terminals.
   - macOS lets nothing with raised rights start inside a sandbox: `sudo`, `ps` and `top` answer "Operation not permitted".
   - `.git/packed-refs` has to stay writable, so a program that edits it by hand can move `main`. After each terminal NERV
     compares `main` with where it was; when it moved to a commit `origin/main` does not have, the page and the ledger
@@ -73,7 +76,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     hand the profile refuses the socket of Codex's server. For a plain `agy`, whose server has a changing port, the
     terminals set `AGY_ENABLE_SHARED_SERVER=0`: the name is in agy 1.6.2 itself, not in its help, and its effect is not
     tried. Whoever changes that variable, or gives Codex another server's address, is at the known limit: a program that
-    asks another app to write. Codex's second socket (`ipc`) is closed as well.
+    asks another app to write or read. Codex's second socket (`ipc`) is closed as well.
   - OpenCode 2.1.2 does the same with a background service. The files with that service's address and password are
     closed for reading and writing, in OpenCode's state and config folders, and so is its port, for connecting and for
     listening: the fixed one, the one the owner set there, the one a running service wrote down and the one another
@@ -92,7 +95,20 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
   - Gemini's and Qwen Code's help name none; their programs were not read.
   - Codex's window (F-174-T12) gets a tighter one, because Codex's own sandbox cannot start inside another: writes only
     in the chosen worktree, that repository's git data, Codex's own folder and the temporary folders. Codex's network
-    block for its commands is lost with its sandbox (owner 2026-12-22: "1a").
+    block for its commands is lost with its sandbox (owner 2026-12-22: "1a"). Its shell starts there too, so zsh says
+    once that it cannot write its history file.
+  - The launch buttons (F-174-T12) type one of the fixed commands of `src/terminal-agents.ts` into a login shell and
+    never a text the page sends. The first time it waits for the owner's Enter; once run unchanged it starts by itself
+    on this base. What the owner types before the command stands there cancels it: nothing joins it in one line, and
+    the page says that it was not typed in. It is typed only at a prompt, when the shell asks for paste marks (mode
+    2004), so an ordinary question of a start-up file does not get it. **Known limit:** a question that itself asks for
+    paste marks (zsh's `vared`, or one after a program that left mode 2004 on) still gets the command, and Enter on it
+    then counts as a run. A shell that asks for none within 10 seconds (macOS's own bash 3.2) gets no command, and the
+    page shows it for the owner to type.
+  - "Run once" counts for the whole base: a later press in a coding job's worktree starts the agent at once, with
+    whatever project settings that job left there.
+  - NERV passes no key to that shell, but a key that the owner's own shell start-up files export does reach the agent,
+    as in any terminal: "only the subscription" holds only without one.
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.
@@ -149,12 +165,25 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 A browser never gives a page the absolute path of a file dropped from Finder: it sees only the name, size and date.
 So, by source:
 
-- **From NERV** (a blueprint file, an upload, a worktree file in the tree view): the drag carries NERV's own path in a
-  private data type, and the drop pastes it quoted. No question.
+- **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
+  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T66).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
-  terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
-  offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
-  nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
+  terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
+  Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+  nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
+  The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
+  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
+  does not let NERV read is named in the window. One that does not answer within a second is left out and named apart;
+  the others are searched all the same. The search runs in a process of its own that ends with it, so a dead disk holds
+  nothing of the service.
+
+**A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
+sequence or a sign that is not seen or reorders text is refused, never cleaned. The quoting has one form for every shell
+(each quote, backslash and "!" stands outside the quotes), since another shell may run in the terminal than the login
+one. Quoting alone does not protect: macOS's bash 3.2, with no language set, takes the bytes of an accent as the key
+"expand this line", and on 2026-12-24 a well quoted name ran its command there with no Enter. So a path is pasted only
+between paste marks, to a program that asked for them, as zsh and the agents do; any other gets nothing, and the window
+says so.
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 
@@ -167,6 +196,19 @@ The drop never presses Enter: it pastes, quoted for the owner's shell, and the o
 | The usage bar | The header usage bar (F-170-T06) on the page and per agent window (F-174-T05) |
 | The Coordinator panel (coordinator:F-026-T06) | Superseded by F-174-T05 and the agents panel (F-174-T07) |
 | Saved workspace | Saved layouts per device (section 4) |
+
+**How an agent's window knows** (F-174-T05). The base reads only the terminal's output, in memory, and the terminal host
+names the program in front. *Working*: the agent wrote by itself in the last 3 seconds; the answer to a key or a resize
+does not count. *Waiting for you*: it gave a sign, which is a terminal bell, a notification sequence (OSC 9, 99 or 777)
+or a title that says so, and since then the owner did not answer and it wrote nothing new. *Quiet*, with the time from
+the first minute on: neither. Silence does not say whether it thinks, runs a long command, is done or asks without a
+sign. When the shell is in front again the agent has ended, and the window is a plain terminal. The line is the window
+title the agent sets, redacted and cut to 120 characters; an agent that sets none shows no line. A page hears of a
+change at most about three times a second, and always of the last one. The bar is the shortest window of its provider
+that still holds, from the header's reading and with its age from 15 minutes on, or the limit once one is reached.
+Readings do not record their account: when two of one provider contradict each other (a window with two resets), the
+terminal shows no bar. Two accounts whose windows never overlapped are not noticed. No real agent was run to build this;
+which signs each agent really gives is the owner's check, F-174-T06.
 
 herdr is retired after the owner's check (F-174-T06: two terminals side by side, a dropped path, the layout back after
 a reload).

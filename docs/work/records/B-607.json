@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-607",
+  "kind": "bug",
+  "title": "A held Enter presses a button again and again on the Dashboard, the coding pages and the Workshop",
+  "priority": "P2",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

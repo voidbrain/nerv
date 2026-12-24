@@ -224,6 +224,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** B-497-T08: what the owner himself wrote about this action, the newest first; set only by the chat loop. */
+  ownWords?: string[];
   /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
   lane?: string;
   /** F-121-T09: set only by runFromPeer, from the worker item: the gate uses it only with that worker lease. */
@@ -298,16 +300,27 @@ export interface StoreApi {
   gapDecisions?(): import('./gap-decisions.ts').GapDecisionStore;
   /** F-166-T18: the owner's decisions on review findings. */
   findingDecisions?(): import('./finding-decisions.ts').FindingDecisionStore;
+  /** F-174-T24: the SSH hosts the owner saved, label and alias only. */
+  sshHosts?(): import('./ssh-hosts.ts').SshHostStore;
   /** F-170-T04: the forecast's saved baselines. */
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** F-268-T03: the owner's Save of the queues from a page or phone session, which is their approval. */
+  saveQueueSetting?(
+    setting: import('./queue-setting.ts').QueueSetting,
+    by: 'page' | 'phone',
+  ):
+    | { settings: Partial<import('./forecast.ts').ForecastSettings> }
+    | Promise<{ settings: Partial<import('./forecast.ts').ForecastSettings> }>;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
   /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
   queueControls?(): import('./queue-store.ts').QueueControlRow[];
   /** F-213-T06: each queue's claude-sdk spend, for the queue card's cap line. */
   queueSpend?(): { queue: number; usd: number }[];
+  /** F-268-T03: the API credit's limits in force (config apiCredit, else the default), for the Run panel. */
+  creditLimits?(): { jobUsd: number; dayUsd: number };
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
@@ -507,6 +520,8 @@ export interface StoreApi {
       about?: string;
     },
   ): Promise<ChatReply>;
+  /** B-605: whether spoken words are a whole command of the conversation's open cooking session: they need no yes. */
+  handsFree?(message: string, conversation?: string): boolean;
   /** F-250-T01: the exchanges of a conversation Misato still sees (GET /api/chat). */
   chatHistory?(conversation: string): Promise<{ request: string; reply?: string }[]>;
   queueStatus?(): QueueSnapshot;
@@ -544,6 +559,8 @@ export interface StoreApi {
   codingRuns?(
     query: import('./coding-job-history.ts').CodingRunsQuery,
   ): import('./coding-job-history.ts').CodingRunsPage | Promise<import('./coding-job-history.ts').CodingRunsPage>;
+  /** F-216-T11: the owner's own press on a coding job: no card. */
+  pressJob?(ask: import('./job-press.ts').JobPress): Promise<import('./job-press.ts').JobPressed>;
   /** F-090-T10: a job's redacted live output after an offset; undefined for an unknown job. */
   codingJobOutput?(
     jobId: string,
@@ -561,6 +578,8 @@ export interface StoreApi {
     | undefined
     | Promise<import('./job-events.ts').JobActionsRead | undefined>;
   codingJobView?(jobId: string): CodingJobView | undefined | Promise<CodingJobView | undefined>;
+  /** F-174-T32: compares two versions of a project; it only reads. */
+  compare?(): import('./version-compare-routes.ts').CompareApi;
   /** F-216-T04: a coding job's changed files, and one of them as its two texts. */
   codingJobChanges?(jobId: string): Promise<import('./coding-job-changes.ts').CodingJobChanges | undefined>;
   codingJobFile?(

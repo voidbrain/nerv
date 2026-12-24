@@ -2,26 +2,49 @@
   "version": 1,
   "id": "F-174-T13",
   "parent": "F-174",
-  "title": "Coding page: folder tree and file viewer for the Mac's folders, open a project from it",
-  "goal": "Coding page: folder tree and file viewer for the Mac's folders, open a project from it",
-  "status": "planned",
+  "title": "Coding page: the Files window, a folder tree and a read-only file window",
+  "goal": "Coding page: the Files window, a folder tree and a read-only file window",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
-    "A tree of the allowlisted repositories, Desktop, Downloads and the home folder (read-only outside repositories), files open in a read-only viewer with syntax colours; \"open a terminal here\" on any folder (F-174-T02's terminal); ~/.nerv-app and the primary checkouts shown read-only as the web-terminals design says (a terminal there waits for the guard of F-174-T29); Bricks first (tree, viewer); browser test with axe",
-    "Owner 2026-12-15: a file dragged from the Mac onto a folder of the tree is uploaded into that folder (named in the owner's words, refused for ~/.nerv-app and the primary checkouts, an existing name asks before replacing); a drop on a terminal still only pastes the path (F-174-T04)",
-    "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 2: \"Open folder\" takes any folder under his home that he picks, never above it and never the coding jobs' denied folders",
-    "2026-12-23: the words on each place while a file is dragged, and the drop on the empty area, are F-174-T50. A drop on the file viewer uploads nothing any more, it opens the file read-only (F-174-T50): the owner, 2026-12-23 in chat, \"ok\", in place of their words of 2026-12-15. Opening any Git folder as a project is F-174-T47",
-    "Coordinator 2026-12-22, from the drawing of the whole page: the launch row has a button for Files too, and the Files window and an open file close like a terminal window does",
-    "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)"
+    "Cut in three on 2026-12-24 (the coordinator's yes to the plan): this step shows; F-174-T66 opens a terminal or a project from the tree; F-174-T67 uploads into it",
+    "A button \"Files\" in the launch row opens a tree of the repositories and worktrees, Desktop, Downloads, Documents and the home folder. A file opens read-only with syntax colours in a window of its own, its secrets hidden as in a job's changes. Both close like a terminal window and keep their place with the layout",
+    "Coordinator 2026-12-24, from the first pictures: the tree opens at about a third of the width and what is there keeps its arrangement beside it; a place the owner dragged stays; the home folder has the page's own name for it; a folder that is empty, may not be read or does not answer says so in one quiet line inside it",
+    "What may be shown is decided in the base, on the real path with links resolved: nothing with a hidden part under home, no Library, nothing outside home and the repositories, never NERV's data or install folder; in a repository its own hidden files show, but no .git and no .env file (src/files.ts, test/files.test.ts)",
+    "Security review 2026-12-24: closed by name in every place, in any case, are the files git and tools keep sign-ins in (.npmrc, .netrc, .git-credentials, .pypirc, .pgpass, .htpasswd, .docker/config.json, .aws, .ssh, .gnupg, .kube, .env and *.env, *.tfstate, *.git) and data files named as private keys, key stores, credentials or lists of passwords; code with such a name opens. They are left out of their folder, as .git and .env already were, and asking for one is refused. A file with a second name (hard link) opens only in a repository. A folder is listed by its number, so one swapped for a link meanwhile shows nothing of the other",
+    "Each look runs in a process that ends with it (src/apart.ts), so a folder that never answers holds nothing of the service; one that macOS protects is named with the way to allow it",
+    "The admin token is refused, and every sign-in, the dashboard too, sees files only while terminals are on for the base. A device's saved layout goes with the device, also one that was still on its way. A look and a refusal write no path to logs or records",
+    "Owner 2026-12-24, yes to the coordinator's question: a file dropped on a terminal is looked for in Documents too, last, after the repositories, and the tree has Documents beside them by the same rules",
+    "Open question to the owner, 2026-12-24: this step said ~/.nerv-app is shown read-only, docs/decisions/coding-remote-hosts.md that the denied folders never are. Until the answer it is not shown. Proposal: its own read-only place, never reached through \"Open folder\"",
+    "Bricks' tree and code view; browser test in English and Italian with axe"
   ],
   "dependsOn": [
     "F-174-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/apart.ts",
+    "src/files.ts",
+    "src/files-view.ts",
+    "src/terminal-drop.ts",
+    "src/terminal-layout.ts",
+    "src/server.ts",
+    "src/terminal-routes.ts",
+    "src/cli.ts",
+    "web/src/files-window.ts",
+    "web/src/file-window.ts",
+    "web/src/code-theme.ts",
+    "web/src/terminals-panel.ts",
+    "test/files.test.ts",
+    "test/coding-job-output.test.ts",
+    "test/files-window.browser.mjs",
+    "src/coding-job-output.ts",
+    "src/terminal-windows.ts",
+    "test/terminal-windows.test.ts",
+    "test/terminals.test.ts"
   ],
   "capabilities": [
-    "bounded-edit"
+    "typescript",
+    "regression-design"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
@@ -31,16 +54,20 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "large",
-    "estimate": "6 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 6
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Its share of the 6 h estimated for the whole step on 2026-12-14; the rest is F-174-T66 and F-174-T67. Not a measurement. Built 2026-12-24.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1774,
+      "note": "recorded"
+    },
+    {
+      "pr": 2631,
       "note": "recorded"
     }
   ],

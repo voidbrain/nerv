@@ -1,6 +1,7 @@
-// F-185-T34 (owner 2026-12-16 "make queue B run without a card each batch"; 2026-12-17 "queue request, not per job"):
-// one queue.allow card per queue; once approved, each next batch of that queue starts and each of its jobs' PRs opens
-// with no card, every start and push still its own Ledger action approved with source 'grant:<id>' and never delivered.
+// F-185-T34 (owner 2026-12-16 "make queue B run without a card each batch"; 2026-12-17 "queue request, not per job"),
+// F-268 (owner 2026-12-23 "work has to be done, dont need auth card"): the owner's Save of a queue is its approval; each
+// next batch of that queue starts and each of its jobs' PRs opens with no card, every start and push still its own Ledger
+// action approved with source 'grant:<id>' and never delivered.
 // Across the join: a real Store (ledger, gate, executors, queue tables, CodingJobs with a fake agent that commits in
 // its real worktree), the QueueSupervisor wired to it as the service wires it over RPC, a bare origin and a fake PR
 // opener. Invented steps and repositories only; nothing reaches GitHub.
@@ -12,22 +13,18 @@ import { DatabaseSync } from 'node:sqlite';
 import { delimiter, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
-import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { protectedPushFiles, type CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import {
-  allowRequest,
-  approveQueueAllow,
-  nightRequest,
-  parseNightCard,
-  type StartBatchCard,
-} from '../src/queue-start.ts';
+import type { StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, DEFAULT_QUEUE_RUNNER, type QueueRun, type RunnerChoice } from '../src/queue-runs.ts';
+import { queueTerms } from '../src/queue-setting.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { RpcFault } from '../src/rpc.ts';
 import { waitingJobCards } from '../src/step-taken.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
+import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const A1 = 'alpha:F-001-T01';
 const A2 = 'alpha:F-001-T02';
@@ -98,6 +95,12 @@ function setup(
     agentMarks?: { step: string; state: 'done' | 'skipped'; note: string };
     /** B-582: the fake agent writes a file, commits nothing and ends so, by the number of its run (from 1). */
     agentStops?: (run: number) => CodingJobAgentOutput | undefined;
+    /** Review of #2530: runs while a pass reads the graph. */
+    duringPass?: () => void;
+    /** The local model of an opencode-local queue. */
+    localModel?: string;
+    /** The readings of the subscriptions' limits. */
+    allowances?: AllowanceSnapshot[];
     /** B-581: what the service answers a proposed card instead of making it (`made`: it made it, and answered late). */
     actFails?: (call: number, tool: string) => { error: Error; made?: true } | undefined;
   } = {},
@@ -179,18 +182,20 @@ function setup(
   };
   const requests: { tool: string; request: string }[] = [];
   let clock: Date | null = null;
-  let quietEnd: Date | null = null;
-  let quietStart: Date | null = null;
   let runner: RunnerChoice = options.runner ?? { runner: 'claude', model: 'default' };
   // B-463-T01: a restart is a new supervisor on the same database.
   const newSupervisor = () =>
     new QueueSupervisor({
       db: store.db,
       settings: () => store.forecastSettings().get(),
-      nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
+      nodes: async () => {
+        options.duringPass?.();
+        return options.nodes ?? [node(A1), node(A2), node(A3)];
+      },
       repos: () => ['alpha'],
       queueRunner: () => runner,
-      localModel: () => undefined,
+      localModel: () => options.localModel,
+      allowances: () => options.allowances ?? [],
       language: () => options.language ?? 'en',
       timeZone: () => 'UTC',
       note: () => undefined,
@@ -213,11 +218,9 @@ function setup(
       cancelCard: async (id) => store.decide(id, 'reject', 'queue-supervisor'),
       coverBatch: options.coverBatch ? (p) => options.coverBatch!(store, p) : async (p) => store.queueCoverBatch(p),
       now: () => clock ?? new Date(),
-      quietEnd: () => quietEnd,
-      quietStart: () => quietStart,
     });
   let supervisor = newSupervisor();
-  // B-499: the owner's queue.allow decision checks the card's end on the supervisor's clock, as in the service.
+  // B-499: the owner's Save checks the run's end on the supervisor's clock.
   store.queueNow = () => clock ?? new Date();
   const rows = (): Row[] =>
     (
@@ -271,23 +274,37 @@ function setup(
       };
     },
     setClock: (d: Date) => (clock = d),
-    /** F-185-T35: quiet hours run until this time (null: they do not run); B-463-T01: they began at `start`. */
-    setQuietEnd: (d: Date | null, start: Date | null = d && new Date(d.getTime() - 14 * 3_600_000)) => {
-      quietEnd = d;
-      quietStart = start;
-    },
     setRunner: (r: RunnerChoice) => (runner = r),
     queues: store.queues(),
   };
 }
 
-const approveAllow = (h: ReturnType<typeof setup>) => {
-  const card = h.pending().find((r) => r.tool === 'queue.allow');
-  assert.ok(card, 'a queue card waits');
-  const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
-  assert.equal(out.error, undefined, 'the queue card approves its grant');
-  return card;
+/** B-604: queues whose Save is pressed on a page that shows them, with `of`, as they are now. */
+const pressed = (
+  store: Store,
+  queues: readonly number[],
+  of: { queues?: number; runs?: readonly QueueRun[] } = store.forecastSettings().get(),
+) =>
+  queues.map((queue) => ({
+    queue,
+    grant: store.queues().grants.standing(queue)?.id ?? null,
+    agent: queueTerms(of, queue, new Date(), DEFAULT_QUEUE_RUNNER, undefined).runner,
+  }));
+
+/** F-268: the owner presses Save on the page: every queue as the settings have it now. */
+const ownerSaves = (h: ReturnType<typeof setup>) => {
+  const seen = h.store.forecastSettings().get();
+  const { queues = 1, runs = [] } = seen;
+  const save = pressed(
+    h.store,
+    Array.from({ length: queues }, (_, i) => i + 1),
+  );
+  const { approved } = h.store.saveQueueSetting({ queues, runs, seen, save }, 'page');
+  assert.ok(approved.length, 'the Save approves a queue');
 };
+
+/** The owner allows the queue: his Save (F-268), where a queue card was approved before. */
+const approveAllow = ownerSaves;
 
 // B-447-T03: after a coverBatch refusal the batch asks with the owner's card: made through the gate as the
 // supervisor's act makes it, it waits for the owner, neither approved nor covered by the grant.
@@ -300,69 +317,20 @@ const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
   assert.equal(row.source, null, 'no grant approved it');
 };
 
-// B-447-T05: a card made without an end carries the default one, about 12 hours on; the rest of its arguments are as given.
-/** B-444-T07: a card's arguments without the id of the grant it was made for (which it must carry). */
-const withoutGrant = (args: Record<string, unknown>) => {
-  const { grant, ...rest } = args;
-  assert.equal(typeof grant, 'string', 'the card names its grant');
-  return rest;
-};
-/** B-444-T07: a night card's arguments without each queue's grant id. */
-const withoutNightGrants = (args: Record<string, unknown>) => ({
-  queues: (args.queues as Record<string, unknown>[]).map(withoutGrant),
-});
-const withoutDefaultEnd = (args: Record<string, unknown>) => {
-  const { until, ...rest } = withoutGrant(args);
-  const ahead = Date.parse(String(until)) - Date.now();
-  assert.ok(Math.abs(ahead - 12 * 3_600_000) < 60_000, `the card's default end is 12 hours on (${String(until)})`);
-  return rest;
-};
-
-// B-447-T05 (owner B-447-T04 "1 B"): a standing approval proposed without an end time gets one 12 hours on; the card
-// shows it; the step limit stays optional with no default.
-// prettier-ignore
-describe('B-447-T05 a standing approval with no end time ends 12 hours on', { skip: process.platform === 'win32' }, () => {
-  it('the card carries an end 12 hours after the proposal and says so; the grant holds it; no step limit is added', async () => {
-    const h = setup();
-    const now = new Date('2026-12-20T10:00:00.000Z');
-    h.setClock(now);
-    h.queues.freeze(1, [A1]);
-    await h.supervisor.tick();
-    const end = new Date(now.getTime() + 12 * 3_600_000).toISOString();
-    const card = h.pending().find((r) => r.tool === 'queue.allow');
-    assert.ok(card, 'a queue card waits');
-    assert.deepEqual(withoutGrant(card.args), { queue: 1, runner: 'claude', model: 'default', until: end });
-    assert.match(h.requests[0]!.request, /until .*22:00/, 'the card text shows the end time');
-    assert.doesNotMatch(h.requests[0]!.request, /until you stop it/);
-    const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
-    assert.equal(out.error, undefined, 'the card with its default end approves');
-    const grant = h.store.db.prepare("SELECT until, steps FROM queue_standing WHERE state = 'approved'").get() as
-      | { until: string | null; steps: number | null }
-      | undefined;
-    assert.deepEqual({ ...grant }, { until: end, steps: null });
-  });
-});
-
 describe(
   'F-185-T34 one queue approval: batches start and PRs open with no card each',
   { skip: process.platform === 'win32' },
   () => {
-    it('the join: grant → batch 1 and its push with no card → batch 2 with no card → Pause: push asks → Stop, Resume: the queue asks again', async () => {
+    it('the join: grant → batch 1 and its push with no card → batch 2 with no card → Pause, Stop and Resume ask nothing', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      // One queue card, and no batch card: nothing starts before the owner approves the queue.
-      assert.deepEqual(
-        h.pending().map((r) => r.tool),
-        ['queue.allow'],
-      );
-      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
-      assert.match(
-        h.requests[0]!.request,
-        /^Q-01 runs on claude until \S+ \d\d:\d\d \(repository: alpha\): each next batch starts and each job's PR opens without a card\. It holds across a service restart; Pause or Stop ends it; the lander still merges\. Exact end \(until, UTC\): \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\.$/,
-      );
+      // Nothing starts before the owner's Save, and no card asks for it.
+      assert.deepEqual(h.rows(), []);
+      assert.match(h.supervisor.status()[0]!.wait ?? '', /waits for your Save/);
+      assert.deepEqual(h.supervisor.status()[0]!.causes, ['needs-save']);
       assert.equal(h.agents.length, 0);
-      approveAllow(h);
+      ownerSaves(h);
       const grant = h.grantId();
       assert.ok(grant, 'the queue grant is approved');
 
@@ -397,28 +365,32 @@ describe(
       assert.equal(h.of('queue.start_batch')[1]!.source, `grant:${grant}`);
       assert.deepEqual(h.pending(), [], 'still no card');
 
-      // Pause ends the grant: the running job finishes, and its push asks with the owner's card.
+      // Pause: the running job finishes and its PR opens; nothing more starts. Resume goes on with no card.
       await h.supervisor.control(1, 'pause');
       release();
       await h.settled();
-      const second = h.of('coding.push_pr')[1]!;
-      assert.equal(second.decision, null, 'the push waits for the owner');
-      assert.equal(h.opened.length, 1, 'nothing more was pushed');
-      assert.equal(h.grantId(), undefined, 'no approved queue grant is left');
-
-      // Stop, then Resume: the queue asks again, and no batch starts on the old grant.
-      await h.supervisor.control(1, 'stop');
-      await h.supervisor.control(1, 'resume');
+      assert.equal(h.of('coding.push_pr')[1]!.source, `grant:${grant}`);
+      assert.equal(h.opened.length, 2, 'its PR opened');
+      h.queues.progress(1, A2, { state: 'done', pr: 2 });
       await h.supervisor.tick();
-      assert.equal(h.agents.length, 2, 'nothing started after Resume');
-      assert.equal(h.of('queue.start_batch').length, 2);
-      assert.deepEqual(
-        h
-          .pending()
-          .map((r) => r.tool)
-          .sort(),
-        ['coding.push_pr', 'queue.allow'],
-      );
+      assert.equal(h.agents.length, 2, 'a paused queue starts nothing');
+      const stopped = h.hold();
+      await h.supervisor.control(1, 'resume');
+      await h.started(3);
+      assert.equal(h.agents.length, 3, 'Resume goes on');
+      assert.deepEqual(h.pending(), [], 'with no card');
+
+      // Stop ends the running job; Resume starts its step again, with no card.
+      await h.supervisor.control(1, 'stop');
+      stopped();
+      await h.settled();
+      await h.supervisor.tick();
+      assert.equal(h.agents.length, 3, 'a stopped queue starts nothing');
+      await h.supervisor.control(1, 'resume');
+      await h.started(4);
+      assert.equal(h.agents.length, 4, 'the stopped step starts again');
+      assert.equal(h.grantId(), grant, 'on the same approval');
+      assert.deepEqual(h.pending(), []);
     });
 
     // B-447-T03: Store.queueCoverBatch refuses what the grant may not cover; nothing is written, so the batch asks
@@ -427,13 +399,13 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const grant = h.grantId()!;
       await h.supervisor.tick();
       await h.settled();
       const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
       const before = h.rows().length;
-      // The Pause as the owner's button makes it: it also ends the grant, and the store names the Pause.
+      // The Pause as the owner's button makes it.
       h.queues.setControl(1, 'paused');
       const next = { ...card, batch: card.batch + 1 };
       assert.throws(
@@ -449,7 +421,7 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const grant = h.grantId()!;
       await h.supervisor.tick();
       await h.settled();
@@ -485,7 +457,7 @@ describe(
       });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const grant = h.grantId()!;
       await h.supervisor.tick();
       assert.equal(calls, 1, 'the first cover timed out');
@@ -512,12 +484,83 @@ describe(
       });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.agents.length, 1, 'the step started with no save');
     });
+
+    it('F-268: a NERV that stays busy is asked again with growing pauses, at most five minutes, never refused', async () => {
+      const calls: number[] = [];
+      const t0 = Date.parse('2030-01-08T09:00:00.000Z');
+      let minute = 0;
+      const h = setup({
+        coverBatch: async (store, p) => {
+          calls.push(minute);
+          if (minute < 20) throw new RpcFault(-32004, 'Process queue is full.');
+          return store.queueCoverBatch(p);
+        },
+      });
+      h.setClock(new Date(t0));
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      ownerSaves(h);
+      for (; minute <= 24; minute++) {
+        h.setClock(new Date(t0 + minute * 60_000));
+        await h.supervisor.tick();
+        assert.notEqual(h.queues.grants.get(1, 1)?.state, 'refused');
+        if (h.queues.grants.get(1, 1)?.state === 'approved') break;
+      }
+      await h.settled();
+      assert.deepEqual(calls, [0, 1, 3, 7, 12, 17, 22]);
+      assert.equal(h.agents.length, 1, 'the step started with no save and no card');
+      assert.deepEqual(h.pending(), []);
+    });
+
+    // Live 2026-12-23: queues 2, 3 and 4 stood since the evening before with exactly this row, and after NERV's restart
+    // the River said "stuck since" the restart. The owner approved nothing, so one Save starts them, with no card.
+    it('F-268: a queue whose old card NERV itself refused says since when it stands, and one Save starts it', async () => {
+      const h = setup();
+      const refused = '2030-01-08T21:27:00.000Z';
+      h.setClock(new Date('2030-01-08T21:26:00.000Z'));
+      h.queues.freeze(1, [A1], new Date('2030-01-08T20:00:00.000Z'));
+      h.store.db
+        .prepare(
+          "INSERT INTO queue_standing(id, queue, runner, model, state, reason, created, decided) VALUES('old', 1, 'claude', 'default', 'refused', 'no card: Process queue is full.', ?, ?)",
+        )
+        .run(refused, refused);
+      h.setClock(new Date('2030-01-09T09:16:00.000Z'));
+      h.restart();
+      await h.supervisor.tick();
+      const [health] = h.supervisor.health();
+      assert.deepEqual([health!.state, health!.since, health!.causes], ['idle', refused, ['needs-save']]);
+      assert.deepEqual(h.rows(), [], 'no card');
+      ownerSaves(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1);
+      assert.deepEqual(h.pending(), []);
+    });
+
+    for (const reason of [
+      'no card: Process queue is full.',
+      'no card: nervous actions.run timed out after 5000 ms; outcome may be unknown.',
+    ])
+      it(`F-268: a batch NERV itself refused before its restart goes on by itself (${reason})`, async () => {
+        const h = setup();
+        h.queues.freeze(1, [A1]);
+        ownerSaves(h);
+        const grants = h.queues.grants;
+        const b = h.queues.current(1)!;
+        grants.propose(1, 1, b.frozen, [{ step: A1, repo: 'alpha', runner: 'claude', model: 'default' }]);
+        grants.refuse(1, 1, reason, new Date(Date.now() - 60_000));
+        h.restart();
+        await h.supervisor.tick();
+        await h.settled();
+        assert.equal(h.agents.length, 1);
+        assert.deepEqual(h.pending(), []);
+      });
 
     it('B-490-T01: a timed-out coverBatch that did run starts its batch once', async () => {
       let calls = 0;
@@ -531,7 +574,7 @@ describe(
       });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.supervisor.tick();
       await h.settled();
@@ -547,7 +590,7 @@ describe(
       });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.supervisor.tick();
       assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
@@ -573,7 +616,7 @@ describe(
       h.setClock(t0);
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
       assert.match(h.queues.grants.get(1, 1)!.reason!, /^no card: nervous queue\.coverBatch timed out/);
@@ -600,88 +643,12 @@ describe(
       assert.equal(h.agents.length, 0);
     });
 
-    // B-444-T08 (CI of #2176, 2026-12-20): the nervous process writes the owner's approval to the Ledger, then runs the
-    // queue.allow executor; a supervisor pass in between read 'approve' on a still-proposed grant as a re-check refusal
-    // and refused the grant, so the executor then refused the owner's tap ('This card is not the card Q-01 waits for').
-    // The pass is forced in between here: the Ledger's approval, a pass, then the executor.
-    it('B-444-T08: a pass between the Ledger approval and the queue.allow executor leaves the grant to the executor', async () => {
+    it('the grant is bound to the queue’s runner and model: a change without a Save ends it, and nothing starts', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
-      h.store.ledger.decide(card.approvalId, 'approve', 'telegram');
-      await h.supervisor.tick();
-      // B-447-T05: on main a queue card with no end gets a default end; the executor returns the card's.
-      assert.deepEqual(h.store.queueAllow(card.args, card.approvalId), {
-        queue: 1,
-        approved: true,
-        until: (card.args.until as string | undefined) ?? null,
-      });
-      await h.supervisor.tick();
-      await h.settled();
-      assert.equal(h.agents.length, 1, 'the batch started under the approved queue card');
-    });
-
-    it('B-444-T08: an approved card past its expiry whose executor never ran refuses the grant', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
-      h.store.ledger.decide(card.approvalId, 'approve', 'telegram');
-      const { expires } = h.store.db.prepare('SELECT expires FROM approvals WHERE id = ?').get(card.approvalId) as {
-        expires: string;
-      };
-      h.setClock(new Date(Date.parse(expires) + 1_000));
-      await h.supervisor.tick();
-      assert.deepEqual(
-        { ...(h.store.db.prepare('SELECT state, reason FROM queue_standing').get() as object) },
-        { state: 'refused', reason: 'refused when approved: save the queue count to ask again' },
-      );
-      assert.equal(h.agents.length, 0);
-    });
-
-    it("B-444-T08: a re-check refusal is the executor's: the grant is refused with its reason", async () => {
-      const h = setup();
-      h.store.forecastSettings().save({ queues: 2 });
-      h.queues.freeze(2, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
-      // The count drops before the owner taps and before the supervisor's next pass.
-      h.store.forecastSettings().save({ queues: 1 });
-      const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
-      assert.match(out.error ?? '', /Q-02 is above the 1 that run: nothing runs\./);
-      assert.deepEqual(
-        { ...(h.store.db.prepare('SELECT state, reason FROM queue_standing').get() as object) },
-        { state: 'refused', reason: 'Q-02 is above the 1 that run: nothing runs.' },
-      );
-    });
-
-    it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending()[0]!;
-      h.store.decide(card.approvalId, 'reject', 'telegram');
-      await h.supervisor.tick();
-      await h.supervisor.tick();
-      assert.equal(h.agents.length, 0);
-      assert.equal(h.of('queue.start_batch').length, 0, 'no batch card either: the declined queue waits');
-      assert.equal(h.supervisor.status()[0]!.wait, 'declined: save the queue count to ask again');
-      await h.supervisor.saved();
-      assert.deepEqual(
-        h.pending().map((r) => r.tool),
-        ['queue.allow'],
-      );
-    });
-
-    it('the grant is bound to the queue’s runner and model: a change ends it and asks again', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const first = h.grantId();
       h.setRunner({ runner: 'codex', model: 'default' });
-      h.hold();
       await h.supervisor.tick();
       assert.equal(h.agents.length, 0, 'no batch starts on a grant for another runner');
       assert.equal(h.grantId(), undefined);
@@ -689,54 +656,42 @@ describe(
         state: string;
       };
       assert.equal(ended.state, 'ended');
-      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'codex', model: 'default' });
+      assert.deepEqual(h.supervisor.status()[0]!.causes, ['needs-save']);
+      assert.deepEqual(h.pending(), []);
     });
 
-    it('F-185-T33: Change agent… on the queue’s run ends its grant; the running job goes on; the next start card names the new runner', async () => {
+    it('F-185-T33, F-268: Change agent… is one Save: the running job goes on and its PR opens; the next start names the new runner', async () => {
       const h = setup();
       h.store.forecastSettings().save({ queues: 1, runs: [{ runner: 'claude', model: 'default', start: 'now' }] });
       h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      assert.deepEqual(withoutDefaultEnd(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default' });
-      approveAllow(h);
+      ownerSaves(h);
       const first = h.grantId();
       const release = h.hold();
       await h.supervisor.tick();
       await h.started(1);
       assert.equal(h.agents.length, 1, 'batch 1 runs under the claude grant');
 
-      // The ⋯ menu's save, as the service takes it: the same function, then a settings save.
-      const s = h.store.forecastSettings();
-      s.save(changeQueueAgent(s.get(), 1, 'codex', 'default', Date.now()));
-      await h.supervisor.settingsSaved(false);
-      assert.equal(h.grantId(), undefined, 'no approved grant is left');
-      const ended = h.store.db.prepare('SELECT state FROM queue_standing WHERE id = ?').get(first!) as {
-        state: string;
-      };
-      assert.equal(ended.state, 'ended', 'the claude grant ended');
+      // The ⋯ menu's Save, as the page sends it.
+      const seen = h.store.forecastSettings().get();
+      const next = changeQueueAgent(seen, 1, 'codex', 'default', Date.now());
+      const { approved } = h.store.saveQueueSetting({ queues: 1, runs: next.runs!, seen, save: [] }, 'page');
+      assert.deepEqual(approved, [1]);
+      await h.supervisor.settingsSaved(true);
+      const second = h.grantId();
+      assert.notEqual(second, first, 'a new approval');
       const running = h.store.codingJobs!.list();
       assert.deepEqual(
         running.map((j) => j.state),
         ['running'],
         'the running job was not stopped',
       );
-      assert.deepEqual(
-        withoutDefaultEnd(h.pending()[0]!.args),
-        { queue: 1, runner: 'codex', model: 'default' },
-        'the queue asks for codex',
-      );
 
-      // The running job goes on to its end; its push, no longer covered, asks.
       release();
       await h.settled();
-      assert.equal(h.store.codingJobs!.list()[0]!.jobId, running[0]!.jobId);
-      assert.notEqual(h.store.codingJobs!.list()[0]!.state, 'stopped');
       assert.equal(h.of('coding.push_pr').length, 1, 'the job reached its push');
-      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'its push asks the owner');
+      assert.equal(h.of('coding.push_pr')[0]!.source, `grant:${first}`, 'approved as its start was');
+      assert.equal(h.opened.length, 1, 'its PR opened');
 
-      // The codex grant approved, the next batch's start card names codex.
-      approveAllow(h);
-      const second = h.grantId();
       h.queues.progress(1, A1, { state: 'done', pr: 1 });
       await h.supervisor.tick();
       h.queues.sweep(1, 'done', '#1');
@@ -744,26 +699,48 @@ describe(
       h.queues.freeze(1, [A2]);
       h.hold();
       await h.supervisor.tick();
-      const starts = h.of('queue.start_batch');
-      assert.equal(starts.length, 2);
-      assert.equal(starts[1]!.source, `grant:${second}`);
+      const start = h.of('queue.start_batch').at(-1)!;
+      assert.equal(start.source, `grant:${second}`);
       assert.deepEqual(
-        (starts[1]!.args as unknown as StartBatchCard).steps.map((x) => x.runner),
+        (start.args as unknown as StartBatchCard).steps.map((x) => x.runner),
         ['codex'],
       );
+      assert.deepEqual(h.pending(), [], 'no card');
     });
 
-    it('a step on another runner than the grant’s asks with its batch card', async () => {
-      const h = setup({ nodes: [node(A1, { runner: 'codex' } as Partial<WorkGraphNode>), node(A2)] });
+    it('F-268: a step whose task file names another runner runs on the queue’s', async () => {
+      const h = setup({
+        nodes: [
+          node(A1, { runner: 'claude-sdk' } as Partial<WorkGraphNode>),
+          node(A2, { runner: 'opencode-local' } as Partial<WorkGraphNode>),
+        ],
+      });
+      h.queues.freeze(1, [A1, A2]);
+      ownerSaves(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const [start] = h.of('queue.start_batch');
+      assert.deepEqual(
+        (start!.args as unknown as StartBatchCard).steps.map((x) => [x.runner, x.model]),
+        [
+          ['claude', 'default'],
+          ['claude', 'default'],
+        ],
+      );
+      assert.equal(h.agents.length, 1);
+      assert.deepEqual(h.pending(), []);
+    });
+
+    it('F-268: a restart asks nothing, and with no end set the queue still works a day later', async () => {
+      const h = setup();
       h.queues.freeze(1, [A1]);
+      ownerSaves(h);
+      h.setClock(new Date(Date.now() + 25 * 3_600_000));
+      h.restart();
       await h.supervisor.tick();
-      approveAllow(h);
-      await h.supervisor.tick();
-      assert.equal(h.agents.length, 0);
-      const start = h.of('queue.start_batch');
-      assert.equal(start.length, 1);
-      assert.equal(start[0]!.decision, null, 'the batch card waits for the owner');
-      assert.equal((start[0]!.args as unknown as StartBatchCard).steps[0]!.runner, 'codex');
+      await h.settled();
+      assert.equal(h.opened.length, 1);
+      assert.deepEqual(h.pending(), []);
     });
 
     it('its end time ends it: the covered batch takes no more steps and, the queue’s run over, nothing asks again', async () => {
@@ -774,14 +751,7 @@ describe(
         runs: [{ runner: 'claude', model: 'default', start: 'now', until: { at } }],
       });
       h.queues.freeze(1, [A1, A2]);
-      await h.supervisor.tick();
-      const until = new Date(at).toISOString();
-      assert.deepEqual(withoutGrant(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default', until });
-      assert.match(
-        h.requests[0]!.request,
-        /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it \(repository: alpha\):/,
-      );
-      approveAllow(h);
+      ownerSaves(h);
       h.hold();
       await h.supervisor.tick();
       await h.started(1);
@@ -791,7 +761,7 @@ describe(
       const g = h.queues.grants.get(1, 1)!;
       assert.equal(g.state, 'interrupted', 'the covered batch takes no more steps');
       assert.equal(h.grantId(), undefined);
-      assert.equal(h.pending().length, 0, 'no new queue card past the run’s end');
+      assert.equal(h.pending().length, 0);
       assert.equal(h.supervisor.status()[0]!.wait, "the queue's end passed: nothing more starts");
       assert.equal(h.agents.length, 1, 'no second step started');
     });
@@ -804,7 +774,7 @@ describe(
       });
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.agents.length, 1, 'the one step the grant allows started');
@@ -814,24 +784,14 @@ describe(
       assert.equal(h.agents.length, 1, 'no second step starts');
       const [health] = h.supervisor.health();
       assert.deepEqual(health!.causes, ['approval-limit']);
-      assert.match(health!.action!, /approve a new queue card|raise/);
-    });
-
-    it('the card speaks Italian when NERV does', async () => {
-      const h = setup({ language: 'it' });
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      assert.match(
-        h.requests[0]!.request,
-        /^Q-01 gira su claude fino a \S+ \d\d:\d\d \(repository: alpha\): ogni lotto successivo parte e la PR di ogni job si apre senza carta\. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander\. Fine esatta \(until, UTC\): \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\.$/,
-      );
+      assert.match(health!.action!, /save the queue/);
     });
 
     it('a push outside the grant asks: a job outside a queue, and a branch or worktree not the job’s own', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const covered = h.of('coding.push_pr')[0]!;
@@ -861,7 +821,7 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       h.hold();
       await h.supervisor.tick();
       const g = h.queues.grants.get(1, 1)!;
@@ -873,48 +833,12 @@ describe(
       );
     });
 
-    it('the queue card approves only the grant proposed with it, unchanged, for a running queue', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending()[0]!;
-      const stores = { grants: h.queues.grants, queues: h.queues, count: 1 };
-      assert.throws(() => approveQueueAllow(stores, { ...card.args, model: 'opus' }, card.approvalId), /differ/);
-      assert.throws(() => approveQueueAllow(stores, card.args, 'another-card'), /not the card/);
-      assert.throws(() => approveQueueAllow({ ...stores, count: 0 }, card.args, card.approvalId), /above/);
-      h.queues.setControl(1, 'paused');
-      assert.throws(() => approveQueueAllow(stores, card.args, card.approvalId), /not the card|paused/);
-      assert.equal(h.grantId(), undefined, 'nothing approved');
-    });
-
-    // Security review of #1888 (findings 1 to 8), each test committed failing before its fix.
-    it('review 1: the queue card is approved only by a tap in Telegram; the dashboard, CLI or API may only reject it', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending()[0]!;
-      for (const source of ['api', 'cli', 'dashboard'])
-        assert.throws(() => h.store.decide(card.approvalId, 'approve', source), /Telegram/);
-      assert.equal(h.grantId(), undefined, 'nothing approved');
-      approveAllow(h);
-      assert.ok(h.grantId());
-    });
-
-    it('B-462-T01: a Telegram tap relayed by the main base (peer:<id>) approves the queue card', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      const card = h.pending().find((r) => r.tool === 'queue.allow')!;
-      const out = h.store.decide(card.approvalId, 'approve', 'peer:NERV-01') as { error?: string };
-      assert.equal(out.error, undefined);
-      assert.ok(h.grantId(), 'the relayed tap approved the grant');
-    });
-
+    // Security review of #1888 (findings 2 to 8), each test committed failing before its fix.
     it('review 2: a Stop from another connection cannot land between the push check and its approval', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const other = new DatabaseSync(h.dbPath);
       const otherQueues = new QueueStore(other);
       let stopLanded = false;
@@ -942,7 +866,7 @@ describe(
     const crashBeforePush = async (h: ReturnType<typeof setup>, stop = false) => {
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const decide = h.store.decide.bind(h.store);
       h.store.decide = ((id: string, d: never, source?: string) => {
         if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
@@ -1009,10 +933,10 @@ describe(
       const other = new DatabaseSync(h.dbPath);
       const otherQueues = new QueueStore(other);
       const grants = restarted.queues().grants;
-      const live = grants.standingLive.bind(grants);
+      const live = grants.coversPr.bind(grants);
       let tried = false;
       let stopped = false;
-      grants.standingLive = ((...args: Parameters<typeof live>) => {
+      grants.coversPr = ((...args: Parameters<typeof live>) => {
         const out = live(...args);
         // The owner's Stop tries to commit right after the first check. Inside the resume's write transaction it is
         // locked out and lands after; outside one it lands between the check and the approval.
@@ -1026,9 +950,9 @@ describe(
           }
         }
         return out;
-      }) as typeof grants.standingLive;
+      }) as typeof grants.coversPr;
       restarted.resumeGrantPushes();
-      grants.standingLive = live;
+      grants.coversPr = live;
       other.close();
       assert.equal(tried, true);
       if (stopped) {
@@ -1057,7 +981,7 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 1, 'the PR opened');
@@ -1094,7 +1018,7 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const decide = h.store.decide.bind(h.store);
       h.store.decide = ((id: string, d: never, source?: string) =>
         source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id)
@@ -1126,7 +1050,7 @@ describe(
         const h = setup();
         h.queues.freeze(1, [A1]);
         await h.supervisor.tick();
-        approveAllow(h);
+        ownerSaves(h);
         const bin = join(dirname(h.dbPath), 'other-pr-bin');
         mkdirSync(bin);
         const other = [
@@ -1157,7 +1081,7 @@ describe(
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       // The service stops while the push runs: its executor never answers here.
       const decide = h.store.decide.bind(h.store);
       h.store.decide = ((id: string, d: never, source?: string) =>
@@ -1183,11 +1107,11 @@ describe(
       assert.equal(h.notices(restarted).length, 1, 'told once');
     });
 
-    it('review 4: covered starts and pushes put nothing in the inbox; only the queue card does', async () => {
+    it('review 4: covered starts and pushes put no card in the inbox', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve');
@@ -1198,7 +1122,7 @@ describe(
         .all() as { tool: string }[];
       assert.deepEqual(
         delivered.map((r) => r.tool),
-        ['queue.allow'],
+        [],
       );
     });
 
@@ -1210,12 +1134,7 @@ describe(
       });
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      assert.deepEqual(withoutGrant(h.pending()[0]!.args), { queue: 1, runner: 'claude', model: 'default', steps: 1 });
-      assert.match(
-        h.requests[0]!.request,
-        /^Q-01 runs on claude for 1 step or until you stop it \(repository: alpha\):/,
-      );
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 1, 'the one step’s PR opened under the grant');
@@ -1226,13 +1145,13 @@ describe(
       assert.deepEqual(h.pending(), [], 'no new queue card');
     });
 
-    it('review 7: a queue above the count loses its grant, and its push asks', async () => {
+    it('review 7, F-268: a queue above the count loses its grant; the PR of the job it started opens', async () => {
       // The count's least is 1, so queue 2 is the one that drops above it.
       const h = setup();
       h.store.forecastSettings().save({ queues: 2 });
       h.queues.freeze(2, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const release = h.hold();
       await h.supervisor.tick();
       await h.started(1);
@@ -1240,9 +1159,9 @@ describe(
       h.store.forecastSettings().save({ queues: 1 });
       release();
       await h.settled();
-      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');
+      assert.equal(h.opened.length, 1, 'the PR opened');
       await h.supervisor.tick();
-      assert.equal(h.grantId(), undefined, 'the grant ended');
+      assert.equal(h.queues.grants.standing(2)?.state, 'ended', 'the grant ended');
     });
   },
 );
@@ -1255,7 +1174,7 @@ describe(
       const h = setup({ agentFile: '.github/workflows/ci.yml' });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const push = h.of('coding.push_pr')[0]!;
@@ -1278,7 +1197,7 @@ describe(
     const asks = async (h: ReturnType<typeof setup>, path: string) => {
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const push = h.of('coding.push_pr')[0]!;
@@ -1297,10 +1216,27 @@ describe(
       'tools/guard.mjs',
       'tools/forked-check.mjs',
       'AGENTS.md',
+      // B-493-T16: agy runs the hooks in these on the host, outside its sandbox.
+      '.agents/hooks.json',
     ])
       it(`a job that edits ${path}: its push asks the owner`, async () => {
         await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
       });
+    it('B-493-T16 lists every folder agy may read hooks from, at any depth and in any letter case, and the name itself', () => {
+      const agy = [
+        '.agent/hooks.json',
+        '_agents/plugins/x/plugin.json',
+        '_agent/a',
+        '.AGENTS/hooks.json',
+        // APFS reads the long s as an s.
+        '.agent\u017f/hooks.json',
+        'packages/one/.agents/hooks.json',
+        // A link or a submodule.
+        '.agents',
+      ];
+      const others = ['docs/agents/areas.md', 'agents/a.ts', '.agentsrc', 'my_agents/a', 'src/_agents.ts'];
+      assert.deepEqual(protectedPushFiles([...others, ...agy], null), agy);
+    });
     it('a job that edits a harness file with no .harness.json on main: .harness.json it adds asks', async () => {
       await asks(setup({ agentFile: '.harness.json' }), '.harness.json');
     });
@@ -1320,7 +1256,7 @@ describe(
       const h = setup({ baseGoneFromRemote: true });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const push = h.of('coding.push_pr')[0]!;
@@ -1336,7 +1272,7 @@ describe(
       const h = setup({ baseFiles: { '.harness.json': harness } });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const push = h.of('coding.push_pr')[0]!;
@@ -1346,295 +1282,25 @@ describe(
   },
 );
 
-describe(
-  'F-185-T35 a night card: one approval lets every running queue work until quiet hours end',
-  { skip: process.platform === 'win32' },
-  () => {
-    const end = new Date(Date.now() + 6 * 3_600_000);
-    const until = new Date(Math.floor(end.getTime() / 60_000) * 60_000).toISOString();
-    const nightCard = (h: ReturnType<typeof setup>) => h.pending().find((r) => r.tool === 'queue.allow_night');
-
-    it('quiet hours: one card names every queue; approved, batches start and PRs open with no card', async () => {
-      const h = setup();
-      h.store.forecastSettings().save({ queues: 2 });
-      h.queues.freeze(1, [A1]);
-      h.queues.freeze(2, [A2]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      assert.deepEqual(
-        h.pending().map((r) => r.tool),
-        ['queue.allow_night'],
-        'one card, no per-queue card',
-      );
-      assert.deepEqual(withoutNightGrants(h.pending()[0]!.args), {
-        queues: [
-          { queue: 1, runner: 'claude', model: 'default', until },
-          { queue: 2, runner: 'claude', model: 'default', until },
-        ],
-      });
-      // Review of #1991 (requirement made explicit): the card names each queue's runner and model, as queue.allow's does.
-      assert.match(h.requests[0]!.request, /^Night, until .*, with no more cards: Q-01 on claude, Q-02 on claude\. /);
-      assert.match(h.requests[0]!.request, /holds across a service restart/);
-      assert.equal(h.agents.length, 0, 'nothing starts before the owner approves');
-      // Like a queue card, it turns on only by a tap in Telegram.
-      assert.throws(
-        () => h.store.decide(nightCard(h)!.approvalId, 'approve', 'dashboard'),
-        /only by a tap in Telegram/,
-      );
-      const out = h.store.decide(nightCard(h)!.approvalId, 'approve', 'telegram') as { error?: string };
-      assert.equal(out.error, undefined);
-      const grants = h.store.db.prepare('SELECT queue, until, state FROM queue_standing ORDER BY queue').all();
-      assert.deepEqual(
-        grants.map((g) => ({ ...g })),
-        [
-          { queue: 1, until, state: 'approved' },
-          { queue: 2, until, state: 'approved' },
-        ],
-      );
-      await h.supervisor.tick();
-      await h.settled();
-      const starts = h.of('queue.start_batch');
-      assert.ok(starts.length >= 1, 'a batch started');
-      assert.match(starts[0]!.source ?? '', /^grant:/);
-      assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve', 'the PR opened with no push card');
-      assert.deepEqual(h.pending(), [], 'no card at all');
-    });
-
-    // Review of #1991, owner B-447 "2 B" (docs/decisions/standing-approval-limits.md): opencode-local runs unsandboxed
-    // and is refused under a standing approval, so the night card leaves it out and names it as asking with its own card.
-    it('an opencode-local queue is left off the night card, which names it as needing its own card', async () => {
-      const h = setup();
-      h.store
-        .forecastSettings()
-        .save({ queues: 2, runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }] });
-      h.queues.freeze(1, [A1]);
-      h.queues.freeze(2, [A2]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      const card = nightCard(h);
-      assert.ok(card);
-      assert.deepEqual(withoutNightGrants(card.args), {
-        queues: [{ queue: 1, runner: 'claude', model: 'default', until }],
-      });
-      const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
-      assert.match(request, /^Night, until .*, with no more cards: Q-01 on claude\. /);
-      assert.match(request, /Q-02 runs on opencode-local, unsandboxed: it asks with its own cards\./);
-      h.store.decide(card.approvalId, 'approve', 'telegram');
-      const rows = h.store.db.prepare("SELECT queue FROM queue_standing WHERE state = 'approved'").all();
-      assert.deepEqual(
-        rows.map((r) => r.queue),
-        [1],
-        'no standing grant for the opencode-local queue',
-      );
-    });
-
-    it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
-      assert.throws(
-        () =>
-          parseNightCard({
-            queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until, grant: 'invented' }],
-          }),
-        /opencode-local/,
-      );
-      const it = nightRequest(
-        { queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until, grant: 'invented' }] },
-        'it',
-        {
-          now: new Date(),
-          timeZone: 'Europe/Rome',
-          own: [3],
-        },
-      );
-      assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
-      assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
-      assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
-    });
-
-    // B-447-T06 (owner B-447-T04 "2 B"): a queue whose runner is opencode-local (unsandboxed) is not covered by a standing
-    // approval: its batch waits on its own start card, which names why; a queue on another runner keeps the queue card.
-    it('an opencode-local queue asks with its own start card that names why; no queue card is made', async () => {
-      const h = setup({ runner: { runner: 'opencode-local', model: 'default' } });
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      assert.deepEqual(h.of('queue.allow'), [], 'no standing queue card for an unsandboxed runner');
-      const card = h.pending().find((r) => r.tool === 'queue.start_batch');
-      assert.ok(card, 'the batch waits on its own start card');
-      const request = h.requests.find((r) => r.tool === 'queue.start_batch')!.request;
-      assert.match(request, /opencode-local runs unsandboxed: it asks with its own cards\./);
-      h.store.decide(card.approvalId, 'approve', 'telegram');
-      assert.deepEqual(
-        h.store.db.prepare('SELECT queue FROM queue_standing').all(),
-        [],
-        'approving the own card makes no standing grant',
-      );
-    });
-
-    it('a claude queue still asks one queue card, not a start card', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      assert.equal(h.of('queue.allow').length, 1);
-      assert.deepEqual(h.of('queue.start_batch'), []);
-    });
-
-    // B-447-T02: the standing card names every repository in codingRepos the approval covers, in en and it; a queue
-    // limited to fewer repositories names only those.
-    it('the standing queue card names the repositories it covers, in English and Italian', () => {
-      const card = { queue: 1, runner: 'claude' as const, model: 'default', grant: 'invented' };
-      const now = new Date();
-      assert.match(
-        allowRequest(card, 'en', { now, repos: ['alpha', 'beta'] }),
-        /until you stop it \(repositories: alpha, beta\):/,
-      );
-      assert.match(
-        allowRequest(card, 'it', { now, repos: ['alpha', 'beta'] }),
-        /finché non la fermi \(repository: alpha, beta\):/,
-      );
-      const one = allowRequest(card, 'en', { now, repos: ['beta'] });
-      assert.match(one, /\(repository: beta\)/);
-      assert.doesNotMatch(one, /alpha/);
-      assert.match(allowRequest(card, 'it', { now, repos: ['beta'] }), /\(repository: beta\)/);
-    });
-
-    it('declined: the queue starts nothing and no second card is made', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      h.store.decide(nightCard(h)!.approvalId, 'reject', 'telegram');
-      await h.supervisor.tick();
-      await h.supervisor.tick();
-      assert.equal(h.agents.length, 0);
-      assert.deepEqual(h.pending(), []);
-      assert.equal(h.of('queue.allow_night').length, 1, 'asked once');
-    });
-
-    // B-463-T01: one night card per night: a pass that finds tonight's card, answered or not, makes none.
-    for (const answer of ['approve', 'reject', null] as const) {
-      it(`a second pass in the same quiet hours makes no second night card (card ${answer ?? 'unanswered'})`, async () => {
-        const h = setup();
-        h.store.forecastSettings().save({ queues: 2 });
-        h.queues.freeze(1, [A1]);
-        h.setQuietEnd(new Date(until));
-        await h.supervisor.tick();
-        if (answer) h.store.decide(nightCard(h)!.approvalId, answer, 'telegram');
-        // Another queue starts working later the same night.
-        h.queues.freeze(2, [A2]);
-        await h.supervisor.tick();
-        await h.supervisor.tick();
-        assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
-      });
-    }
-
-    // B-463-T01, review of #2148: tonight starts when the quiet hours began, however long they are.
-    it('long quiet hours (19:00-09:00): a card made at 19:30 still blocks a second card at 21:00', async () => {
-      const h = setup();
-      h.store.forecastSettings().save({ queues: 2 });
-      h.queues.freeze(1, [A1]);
-      // The card is made now, 19:30: quiet hours began 30 min ago and end 13 h 30 min from now.
-      const now = Date.now();
-      h.setQuietEnd(new Date(now + 13.5 * 3_600_000), new Date(now - 0.5 * 3_600_000));
-      await h.supervisor.tick();
-      h.queues.freeze(2, [A2]);
-      await h.supervisor.tick();
-      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
-    });
-
-    it('the next night a night card is proposed again', async () => {
-      const h = setup();
-      h.store.forecastSettings().save({ queues: 2 });
-      h.queues.freeze(1, [A1]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      h.store.decide(nightCard(h)!.approvalId, 'reject', 'telegram');
-      // The next night's quiet hours begin after last night's card.
-      await new Promise((r) => setTimeout(r, 5));
-      const next = new Date();
-      h.setQuietEnd(new Date(next.getTime() + 14 * 3_600_000), next);
-      h.queues.freeze(2, [A2]);
-      await h.supervisor.tick();
-      assert.equal(h.of('queue.allow_night').length, 2, 'one card each night');
-    });
-
-    it("after a restart the ledger keeps tonight's card: no second card the same night", async () => {
-      const h = setup();
-      h.store.forecastSettings().save({ queues: 2 });
-      h.queues.freeze(1, [A1]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      h.restart();
-      h.queues.freeze(2, [A2]);
-      await h.supervisor.tick();
-      await h.supervisor.tick();
-      assert.equal(h.of('queue.allow_night').length, 1, 'one night card for the night');
-    });
-
-    it('a Pause ends the night grant of that queue at once', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      h.store.decide(nightCard(h)!.approvalId, 'approve', 'telegram');
-      assert.ok(h.grantId(), 'approved');
-      await h.supervisor.control(1, 'pause');
-      assert.equal(h.grantId(), undefined);
-    });
-
-    it('with a queue grant already, or outside quiet hours, no night card is made', async () => {
-      const h = setup();
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      assert.deepEqual(
-        h.pending().map((r) => r.tool),
-        ['queue.allow'],
-      );
-      h.setQuietEnd(new Date(until));
-      await h.supervisor.tick();
-      assert.equal(h.of('queue.allow_night').length, 0);
-    });
-  },
-);
-
-// B-478 (2026-12-20, live): Casper refused queue 4's night card because its text said "until today 08:00" (the
-// configured zone) while its action carried until 2026-12-20T07:00:00.000Z; the seat has no clock and no zone. Every
-// queue card with an end names the exact until its action carries, in English and Italian.
-describe(
-  'B-478 a queue card with an end names the until its action carries',
-  { skip: process.platform === 'win32' },
-  () => {
-    for (const language of ['en', 'it'] as const) {
-      it(`the night card (${language})`, async () => {
-        const h = setup({ language });
-        h.queues.freeze(1, [A1]);
-        const end = new Date(Math.floor((Date.now() + 2 * 3_600_000) / 60_000) * 60_000);
-        h.setQuietEnd(end);
-        await h.supervisor.tick();
-        const card = h.of('queue.allow_night')[0];
-        assert.ok(card, 'a night card was made');
-        const until = (card.args.queues as { until: string }[])[0]!.until;
-        const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
-        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
-      });
-
-      it(`the queue card of a run with an end time (${language})`, async () => {
-        const h = setup({ language });
-        const at = Date.now() + 3_600_000;
-        h.store.forecastSettings().save({
-          queues: 1,
-          runs: [{ runner: 'claude', model: 'default', start: 'now', until: { at } }],
-        });
-        h.queues.freeze(1, [A1]);
-        await h.supervisor.tick();
-        const card = h.of('queue.allow')[0];
-        assert.ok(card, 'a queue card was made');
-        const until = card.args.until as string;
-        assert.equal(until, new Date(at).toISOString());
-        const request = h.requests.find((r) => r.tool === 'queue.allow')!.request;
-        assert.ok(request.includes(until), `the text names ${until}: ${request}`);
-      });
-    }
-  },
-);
+describe('B-447-T06 an unsandboxed queue asks', { skip: process.platform === 'win32' }, () => {
+  // B-447-T06 (owner B-447-T04 "2 B"): a queue whose runner is opencode-local (unsandboxed) is not covered by a standing
+  // approval: its batch waits on its own start card, which names why; a queue on another runner needs none.
+  it('an opencode-local queue asks with its own start card that names why', async () => {
+    const h = setup({ runner: { runner: 'opencode-local', model: 'default' } });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    const card = h.pending().find((r) => r.tool === 'queue.start_batch');
+    assert.ok(card, 'the batch waits on its own start card');
+    const request = h.requests.find((r) => r.tool === 'queue.start_batch')!.request;
+    assert.match(request, /opencode-local runs unsandboxed: it asks with its own cards\./);
+    h.store.decide(card.approvalId, 'approve', 'telegram');
+    assert.deepEqual(
+      h.store.db.prepare('SELECT queue FROM queue_standing').all(),
+      [],
+      'approving the own card makes no standing grant',
+    );
+  });
+});
 
 // B-476-T01: a queue job on a 'Failing test first' step must commit its failing test before the fix. Across the join:
 // the job runner reads the job's commits at its end, and the supervisor acts on the end it records.
@@ -1650,7 +1316,7 @@ describe(
       const h = setup({ nodes: [node(B1)], baseFiles: task, agentCommits: together });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.agents.length, 1, 'the step started');
@@ -1687,7 +1353,7 @@ describe(
       });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 0, 'no PR opened');
@@ -1705,7 +1371,7 @@ describe(
       });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 1, 'the PR opened');
@@ -1720,7 +1386,7 @@ describe(
       });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.queues.grants.jobs(1, 1)[0]!.cause, null, 'not sent back');
@@ -1735,7 +1401,7 @@ describe(
       });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.opened.length, 1, 'the PR opened');
@@ -1758,7 +1424,7 @@ describe(
       const h = setup({ nodes: [node(B1)], baseFiles: task(['AGENTS.md']), ...options });
       h.queues.freeze(1, [B1]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       assert.equal(h.agents.length, 1, 'the step started');
@@ -1859,36 +1525,6 @@ describe(
     const full = () => new RpcFault(-32004, 'Process queue is full.');
     const late = () => new RpcFault(-32001, 'nervous actions.run timed out after 5000 ms; outcome may be unknown.');
 
-    for (const [name, error] of [
-      ['a full process queue', full],
-      ['a late answer', late],
-    ] as const)
-      it(`${name}: the queue card is asked again on the next pass, with no save`, async () => {
-        const h = setup({ actFails: (call) => (call === 1 ? { error: error() } : undefined) });
-        h.queues.freeze(1, [A1]);
-        await h.supervisor.tick();
-        assert.equal(h.pending().length, 0);
-        assert.notEqual(h.queues.grants.standing(1)?.state, 'refused', 'a busy NERV refuses nothing');
-        assert.match(h.supervisor.status()[0]!.wait ?? '', /Tried again on the next pass/);
-        await h.supervisor.tick();
-        approveAllow(h);
-        await h.supervisor.tick();
-        await h.settled();
-        assert.equal(h.agents.length, 1, 'the step started');
-      });
-
-    it('a queue card made after all, its answer late: one card waits, and it approves the queue', async () => {
-      const h = setup({ actFails: (call) => (call === 1 ? { error: late(), made: true } : undefined) });
-      h.queues.freeze(1, [A1]);
-      await h.supervisor.tick();
-      await h.supervisor.tick();
-      assert.equal(h.pending().length, 1, 'one card waits');
-      approveAllow(h);
-      await h.supervisor.tick();
-      await h.settled();
-      assert.equal(h.agents.length, 1);
-    });
-
     it("a batch's own card made after all, its answer late: the same card waits, no second one", async () => {
       const h = setup({
         runner: { runner: 'opencode-local', model: 'default' },
@@ -1914,25 +1550,16 @@ describe(
       assert.equal(h.pending().filter((r) => r.tool === 'queue.start_batch').length, 1);
     });
 
-    it('the night card is asked again on the next pass', async () => {
-      const h = setup({ actFails: (call) => (call === 1 ? { error: full() } : undefined) });
-      h.queues.freeze(1, [A1]);
-      const now = new Date('2026-12-20T23:00:00.000Z');
-      h.setClock(now);
-      h.setQuietEnd(new Date('2026-12-21T07:00:00.000Z'), new Date('2026-12-20T22:00:00.000Z'));
-      await h.supervisor.tick();
-      // The same pass then asks with the queue's own card, as for any queue with no grant; either card lets it work.
-      await h.supervisor.tick();
-      assert.equal(h.pending().length, 1, 'one card waits');
-    });
-
     it('any other answer still refuses until a save', async () => {
-      const h = setup({ actFails: () => ({ error: new Error('the gate answered reject') }) });
+      const h = setup({
+        runner: { runner: 'opencode-local', model: 'default' },
+        actFails: () => ({ error: new Error('the gate answered reject') }),
+      });
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
       await h.supervisor.tick();
       assert.equal(h.requests.length, 1);
-      assert.equal(h.queues.grants.standing(1)?.state, 'refused');
+      assert.equal(h.queues.grants.get(1, 1)?.state, 'refused');
     });
   },
 );
@@ -1952,7 +1579,7 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
       const h = setup({ language, agentStops: (run) => (run === 1 ? limited : undefined) });
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       await h.supervisor.tick();
       await h.settled();
       const first = h.queues.grants.jobs(1, 1)[0]!;
@@ -1987,7 +1614,7 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
       const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
-      approveAllow(h);
+      ownerSaves(h);
       const release = h.hold();
       await h.supervisor.tick();
       await h.started(1);
@@ -1997,8 +1624,6 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
       if (cut === 'restart') h.queues.grants.recover();
       else {
         await h.supervisor.control(1, 'resume');
-        await h.supervisor.tick();
-        approveAllow(h);
       }
       for (let i = 0; i < 4; i++) {
         await h.supervisor.tick();
@@ -2013,7 +1638,7 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
     const h = setup({ agentStops: (run) => (run === 1 ? limited : undefined) });
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
-    approveAllow(h);
+    ownerSaves(h);
     await h.supervisor.tick();
     await h.settled();
     await h.supervisor.tick();
@@ -2027,78 +1652,369 @@ describe('B-582 a job that reaches its use limit', { skip: process.platform === 
   });
 });
 
-// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run.
-describe('B-479 a queue count change asks only for the queue it adds', { skip: process.platform === 'win32' }, () => {
+// Review of #2530: a pass ended the fresh approval of a Save made while it ran, with the settings it had read before.
+describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex') => ({ runner, model: 'default', start: 'now' as const });
+  for (const [name, before, after] of [
+    ['turns a queue on', [run('claude')], [run('claude'), run('claude')]],
+    ['changes its agent', [run('claude'), run('claude')], [run('claude'), run('codex')]],
+  ] as const)
+    it(`${name}: its approval stays`, async () => {
+      const at: { save: (() => void) | null } = { save: null };
+      const h = setup({
+        duringPass: () => {
+          const save = at.save;
+          at.save = null;
+          save?.();
+        },
+      });
+      const saves = (runs: readonly ReturnType<typeof run>[]) =>
+        h.store.saveQueueSetting(
+          {
+            queues: runs.length,
+            runs,
+            seen: h.store.forecastSettings().get(),
+            save: pressed(h.store, [1, 2], { queues: runs.length, runs }),
+          },
+          'page',
+        );
+      saves(before);
+      h.queues.freeze(1, [A1]);
+      h.queues.freeze(2, [A2]);
+      at.save = () => void saves(after);
+      await h.supervisor.tick();
+      assert.equal(at.save, null, 'the Save came during the pass');
+      const s = h.queues.grants.standing(2);
+      assert.equal(h.queues.grants.standingLive(s), true);
+      assert.equal(s?.runner, after[1].runner);
+    });
+
+  it('a queue whose saved end has passed starts nothing, also on an approval with no end', async () => {
+    const h = setup();
+    h.store.saveQueueSetting(
+      {
+        queues: 1,
+        runs: [run('claude')],
+        seen: h.store.forecastSettings().get(),
+        save: pressed(h.store, [1], { queues: 1, runs: [run('claude')] }),
+      },
+      'page',
+    );
+    h.queues.freeze(1, [A1]);
+    h.store.forecastSettings().save({ queues: 1, runs: [{ ...run('claude'), until: { at: Date.now() - 60_000 } }] });
+    await h.supervisor.tick();
+    await h.settled();
+    assert.equal(h.agents.length, 0);
+    assert.equal(h.queues.grants.standing(1)?.state, 'ended');
+  });
+});
+
+// B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run. The
+// owner's Save approves (F-268), so it must approve the queue it adds and no other.
+// B-604-T03: the added queue waits for its own Save, which is pressed here; until then the count approves none.
+describe('B-479 a queue count change touches only the queue it adds', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex' | 'antigravity') => ({ runner, model: 'default', start: 'now' as const });
+  /** The owner's Save with this count on the page, then the supervisor's pass; the queues it approved. */
+  const saves = async (
+    h: ReturnType<typeof setup>,
+    queues: number,
+    runs?: ReturnType<typeof run>[],
+    save: number[] = [],
+  ) => {
+    const seen = h.store.forecastSettings().get();
+    const { approved } = h.store.saveQueueSetting(
+      {
+        queues,
+        runs: runs ?? seen.runs ?? [],
+        seen,
+        save: pressed(h.store, save, { queues, runs: runs ?? seen.runs ?? [] }),
+      },
+      'page',
+    );
+    await h.supervisor.settingsSaved(false);
+    await h.supervisor.tick();
+    return approved;
+  };
+  const grants = (h: ReturnType<typeof setup>) =>
+    h.store.db
+      .prepare("SELECT id, queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
+      .all()
+      .map((g) => ({ ...g })) as { id: string; queue: number; runner: string }[];
+  const named = (h: ReturnType<typeof setup>) => grants(h).map((g) => `${g.queue} ${g.runner}`);
+
   it('two approved queues keep their approval when a third is added and removed again', async () => {
     const h = setup();
-    const s = h.store.forecastSettings();
-    s.save({
-      queues: 2,
-      runs: [
-        { runner: 'claude', model: 'default', start: 'now' },
-        { runner: 'codex', model: 'default', start: 'now' },
-      ],
-    });
     h.queues.freeze(1, [A1]);
     h.queues.freeze(2, [A2]);
     h.hold();
-    await h.supervisor.tick();
-    for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
-      h.store.decide(card.approvalId, 'approve', 'telegram');
-    const grants = () =>
-      h.store.db
-        .prepare("SELECT queue, runner FROM queue_standing WHERE state IN ('proposed', 'approved') ORDER BY queue")
-        .all()
-        .map((g) => ({ ...g }));
-    const both = [
-      { queue: 1, runner: 'claude' },
-      { queue: 2, runner: 'codex' },
-    ];
-    assert.deepEqual(grants(), both);
-    const cards = h.of('queue.allow').length;
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), [1, 2]);
+    const both = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
 
-    for (const queues of [3, 2]) {
-      s.save({ ...s.get(), queues });
-      await h.supervisor.settingsSaved(false);
-      await h.supervisor.tick();
-      assert.deepEqual(grants(), both, `with ${queues} queues both approvals hold`);
-      assert.equal(h.of('queue.allow').length, cards, `with ${queues} queues nothing is asked again`);
-    }
+    assert.deepEqual(await saves(h, 3), [], 'the count approves none');
+    assert.deepEqual(grants(h), both, 'and ends none');
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3]);
+    assert.deepEqual(grants(h).slice(0, 2), both, 'with 3 queues both approvals hold');
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), both, 'with 2 queues both approvals hold');
+    assert.equal(h.of('queue.set').length, 3, 'nothing is approved again');
+    assert.deepEqual(h.pending(), [], 'nothing is asked');
   });
 
-  it('an added queue with a batch is the only one asked for; the count lowered again ends its approval alone', async () => {
+  it('an added queue with a batch is the only one approved; the count lowered again ends its approval alone', async () => {
     const h = setup();
-    const s = h.store.forecastSettings();
     // As an older NERV saved them: no run names its queue.
-    const run = (runner: string) => ({ runner, model: 'default', start: 'now' });
     h.store.db
       .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
       .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
     for (const [i, step] of [A1, A2, A3].entries()) h.queues.freeze(i + 1, [step]);
     h.hold();
-    const pass = async () => {
-      await h.supervisor.settingsSaved(false);
-      await h.supervisor.tick();
-      for (const card of h.pending().filter((r) => r.tool === 'queue.allow'))
-        h.store.decide(card.approvalId, 'approve', 'telegram');
+    ownerSaves(h);
+    await h.supervisor.tick();
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    const both = grants(h);
+
+    assert.deepEqual(await saves(h, 3), [], 'the added queue waits for its Save');
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3], 'one approval, for the added queue');
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+    assert.deepEqual(grants(h).slice(0, 2), both);
+
+    assert.deepEqual(await saves(h, 2), [], 'nothing is approved again');
+    assert.deepEqual(grants(h), both);
+  });
+
+  it('three queues, one fewer, then two more: the last one ends and no other changes its agent', async () => {
+    const h = setup();
+    h.hold();
+    await saves(h, 3, [run('claude'), run('codex'), run('antigravity')]);
+    const first = grants(h);
+    assert.deepEqual(named(h), ['1 claude', '2 codex', '3 antigravity']);
+    assert.deepEqual(await saves(h, 2), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4, undefined, [3, 4]), [3, 4]);
+    assert.deepEqual(grants(h).slice(0, 2), first.slice(0, 2));
+    assert.deepEqual(named(h).slice(2), ['3 claude', '4 claude'], 'an added queue has no run of its own');
+  });
+
+  it('the first Save after runs were saved without their queue approves only the queue that changed', async () => {
+    const h = setup();
+    h.hold();
+    h.store.db
+      .prepare('INSERT OR REPLACE INTO forecast_settings(id, settings) VALUES(1, ?)')
+      .run(JSON.stringify({ queues: 2, runs: [run('claude'), run('codex')] }));
+    // The page may send its runs as it first read them, with no queue either.
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('codex')]), []);
+    assert.deepEqual(await saves(h, 2, [run('claude'), run('antigravity')]), [2]);
+    assert.deepEqual(named(h), ['2 antigravity']);
+  });
+});
+
+// Second security review of #2530: a batch started on a card of its own (an unsandboxed queue's, or the switch to
+// another agent) went on with that agent after a Save that had chosen another one.
+describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: process.platform === 'win32' }, () => {
+  const run = (runner: 'claude' | 'codex' | 'opencode-local', extra: Partial<QueueRun> = {}): QueueRun => ({
+    runner,
+    model: 'default',
+    start: 'now',
+    ...extra,
+  });
+  const saves = (h: ReturnType<typeof setup>, queues: number, runs: QueueRun[], save: number[] = []) =>
+    h.store.saveQueueSetting(
+      { queues, runs, seen: h.store.forecastSettings().get(), save: pressed(h.store, save, { queues, runs }) },
+      'page',
+    ).approved;
+  const passes = async (h: ReturnType<typeof setup>) => {
+    for (let i = 0; i < 3; i++) {
+      await h.supervisor.settingsSaved(true);
+      await h.settled();
+    }
+  };
+  const runners = (h: ReturnType<typeof setup>) => h.queues.grants.jobs(1, 1).map((j) => j.runner);
+  const ownCard = (h: ReturnType<typeof setup>) => h.pending().filter((r) => r.tool === 'queue.start_batch');
+  /** Queue 1 on opencode-local, its batch of three steps waiting on its own card. */
+  const asked = async (options: Parameters<typeof setup>[0] = {}) => {
+    const h = setup({ localModel: 'invented-model:4b', ...options });
+    saves(h, 1, [run('opencode-local')]);
+    h.queues.freeze(1, [A1, A2, A3]);
+    await h.supervisor.tick();
+    assert.equal(ownCard(h).length, 1);
+    return { h, card: ownCard(h)[0]!.approvalId };
+  };
+  /** The same with the card approved and the first step tried. */
+  const started = async () => {
+    const { h, card } = await asked();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    assert.deepEqual(runners(h), ['opencode-local']);
+    return h;
+  };
+
+  it('a Save on another agent: the next step starts on that agent', async () => {
+    const h = await started();
+    assert.deepEqual(saves(h, 1, [run('claude')]), [1]);
+    await passes(h);
+    assert.ok(runners(h).length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h).slice(1))], ['claude']);
+  });
+
+  it('a Save whose end has passed: nothing more starts', async () => {
+    const h = await started();
+    assert.deepEqual(saves(h, 1, [run('opencode-local', { until: { at: Date.now() - 60_000 } })]), []);
+    await passes(h);
+    assert.deepEqual(runners(h), ['opencode-local']);
+  });
+
+  it('the queue removed and added again on another agent: the next step starts on that agent', async () => {
+    const h = setup({ localModel: 'invented-model:4b' });
+    const second = () => h.queues.grants.jobs(2, 1).map((j) => j.runner);
+    saves(h, 2, [run('claude', { queue: 1 }), run('opencode-local', { queue: 2 })]);
+    h.queues.freeze(2, [A1, A2, A3]);
+    await h.supervisor.tick();
+    h.store.decide(ownCard(h)[0]!.approvalId, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    assert.deepEqual(second(), ['opencode-local']);
+    assert.deepEqual(saves(h, 1, [run('claude', { queue: 1 })]), []);
+    assert.deepEqual(saves(h, 2, [run('claude', { queue: 1 }), run('claude', { queue: 2 })]), [2]);
+    await passes(h);
+    assert.ok(second().length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(second().slice(1))], ['claude']);
+  });
+
+  it('a start card not answered yet is declined with the Save; a late tap starts nothing', async () => {
+    const { h, card } = await asked();
+    saves(h, 1, [run('claude')]);
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, 'reject', 'declined in the Save itself');
+    h.store.decide(card, 'approve', 'telegram');
+    await passes(h);
+    assert.deepEqual([...new Set(runners(h))], ['claude']);
+  });
+
+  it('a Save that fails keeps the batch and its card', async () => {
+    const { h, card } = await asked();
+    const brief = h.store.addBrief.bind(h.store);
+    h.store.addBrief = () => {
+      throw new Error('disk I/O error');
     };
-    const approved = () =>
-      h.store.db
-        .prepare("SELECT queue, runner FROM queue_standing WHERE state = 'approved' ORDER BY queue")
-        .all()
-        .map((g) => `${g.queue} ${g.runner}`);
-    await pass();
-    assert.deepEqual(approved(), ['1 claude', '2 codex']);
-    const cards = h.of('queue.allow').length;
+    assert.throws(() => saves(h, 1, [run('claude')]), /disk I\/O error/);
+    h.store.addBrief = brief;
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, null);
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+  });
 
-    s.save({ ...s.get(), queues: 3 });
-    await pass();
-    assert.equal(h.of('queue.allow').length, cards + 1, 'one card, for the added queue');
-    assert.deepEqual(approved(), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
+  it('a running job goes on and hands in its work', async () => {
+    const { h, card } = await asked();
+    const release = h.hold();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.started(1);
+    saves(h, 1, [run('claude')]);
+    await h.supervisor.settingsSaved(true);
+    assert.equal(h.queues.grants.jobs(1, 1)[0]!.state, 'running');
+    release();
+    await h.settled();
+    const [job] = h.queues.grants.jobs(1, 1);
+    assert.equal(job!.state, 'ended');
+    const push = h.of('coding.push_pr').find((r) => r.args.branch === `coding/${job!.jobId}`);
+    assert.equal(push?.decision, null, 'its PR asks, as it did under its own card');
+  });
 
-    s.save({ ...s.get(), queues: 2 });
-    await pass();
-    assert.deepEqual(approved(), ['1 claude', '2 codex']);
-    assert.equal(h.of('queue.allow').length, cards + 1, 'nothing is asked again');
+  it('a Save of the same setting keeps the approved batch', async () => {
+    const h = await started();
+    saves(h, 1, [run('opencode-local')], [1]);
+    await passes(h);
+    assert.ok(runners(h).length > 1, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h))], ['opencode-local']);
+    assert.equal(h.of('queue.start_batch').length, 1, 'no second card');
+  });
+
+  for (const when of ['before the card is claimed', 'while the card is made'] as const)
+    it(`a Save during the pass, ${when}, leaves no card of the old agent waiting`, async () => {
+      const at: { save: (() => void) | null } = { save: null };
+      const once = () => {
+        const save = at.save;
+        at.save = null;
+        save?.();
+      };
+      const h = setup(
+        when === 'before the card is claimed' ? { duringPass: once } : { actFails: () => void once() as undefined },
+      );
+      saves(h, 1, [run('opencode-local')]);
+      h.queues.freeze(1, [A1, A2, A3]);
+      at.save = () => void saves(h, 1, [run('claude')]);
+      await h.supervisor.tick();
+      assert.equal(at.save, null, 'the Save came during the pass');
+      await passes(h);
+      assert.deepEqual(ownCard(h), []);
+      assert.deepEqual([...new Set(runners(h))], ['claude']);
+    });
+
+  /** Queue 1 on claude, stopped by its limit: the card that offers codex waits (F-221-T02). */
+  const offered = async () => {
+    const now = new Date().toISOString();
+    const reset = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    const snap = (provider: string, usedPercent: number): AllowanceSnapshot => ({
+      provider,
+      observedAt: now,
+      buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
+    });
+    const h = setup({ allowances: [snap('claude', 100), snap('codex', 20)] });
+    saves(h, 1, [run('claude')]);
+    h.queues.freeze(1, [A1, A2, A3]);
+    const release = h.hold();
+    await h.supervisor.tick();
+    await h.started(1);
+    const { jobId } = h.queues.grants.jobs(1, 1)[0]!;
+    h.queues.grants.endJob(jobId, 'failed', 'usage limit reached', new Date(), { cause: 'quota', resetAt: reset });
+    release();
+    await h.settled();
+    await h.supervisor.tick();
+    assert.equal(ownCard(h).length, 1, 'codex is offered');
+    return { h, card: ownCard(h)[0]!.approvalId };
+  };
+  const later = () => run('claude', { until: { at: Date.now() + 3_600_000 } });
+
+  it('the offer of another agent is declined with a Save that changes the queue; a late tap starts nothing', async () => {
+    const { h, card } = await offered();
+    saves(h, 1, [later()]);
+    assert.equal(h.rows().find((r) => r.approvalId === card)!.decision, 'reject');
+    h.store.decide(card, 'approve', 'telegram');
+    await passes(h);
+    assert.deepEqual([...new Set(runners(h))], ['claude']);
+  });
+
+  it('an approved switch ends with a Save that changes the queue: the next step starts on the saved agent', async () => {
+    const { h, card } = await offered();
+    h.store.decide(card, 'approve', 'telegram');
+    await h.supervisor.tick();
+    await h.settled();
+    const before = runners(h);
+    assert.equal(before.at(-1), 'codex');
+    saves(h, 1, [later()]);
+    await passes(h);
+    assert.ok(runners(h).length > before.length, 'the queue goes on');
+    assert.deepEqual([...new Set(runners(h).slice(before.length))], ['claude']);
+  });
+
+  it('a Save during the last job of a limited run approves the next ones, once', async () => {
+    const h = setup();
+    const runs = [run('claude', { until: { steps: 1 } })];
+    saves(h, 1, runs);
+    h.queues.freeze(1, [A1, A2, A3]);
+    const release = h.hold();
+    await h.supervisor.tick();
+    await h.started(1);
+    assert.deepEqual(saves(h, 1, runs, [1]), [1]);
+    assert.deepEqual(saves(h, 1, runs, [1]), [], 'a second press adds nothing');
+    await h.supervisor.settingsSaved(true);
+    release();
+    await h.settled();
+    await passes(h);
+    assert.equal(h.opened.length, 2, 'the PR of the running job opens, and one more step starts');
+    assert.equal(runners(h).length, 2);
   });
 });

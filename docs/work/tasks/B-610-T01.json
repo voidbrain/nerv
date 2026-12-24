@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-610-T01",
+  "parent": "B-610",
+  "title": "The test of the Workshop's top waits for the header's answer too",
+  "goal": "The test measures the header once its own data is there",
+  "status": "implemented",
+  "acceptance": [
+    "Failing first: with the header's answer a second after the steps', the test fails as on Linux, in English and Italian",
+    "The test waits until the age, the link to the index screen and the page's language are there, then measures; no check is dropped or loosened",
+    "The same for test/live-index.browser.mjs, which read the header after waiting for its rows only"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "test/workshop-top.browser.mjs",
+    "test/live-index.browser.mjs",
+    "docs/work/records/B-610.json",
+    "docs/work/records/B-610.md",
+    "docs/work/tasks/B-610-T01.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2620,
+      "train": 2622,
+      "commit": "7a572e2f6e0d06c9b18227a4e653654b46c51e37"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-24 with its test. No actual measured.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2620,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

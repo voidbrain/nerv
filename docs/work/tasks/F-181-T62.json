@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-181-T62",
+  "parent": "F-181",
+  "title": "River: a paused queue's waiting cards and lines go quiet",
+  "goal": "River: a paused queue's waiting cards and lines go quiet",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-24 in chat: \"river disabled / stopped queues / should their cards / lines go disabled\", then \"the disabled q cards and lines color?\"",
+    "Owner 2026-12-24 in chat, on the pictures of that day (today beside proposed, invented data; not in Git): \"yes grey queues\": grey with the pause sign, and no times on the waiting cards",
+    "Paused queue: its head says Paused, in an outlined badge beside its name; its waiting batches and the lines between them and to the future take the theme's existing quiet grey (--bx-text-muted), no new colour and no opacity on text, contrast AA in light, dark and Eva. The queue's own colour stays only as the mark at its name. The cards still open and work",
+    "A line says it without colour too: thin, with no arrowhead and a pause sign near the card it leads to (chosen), never cut by another line. Grey alone is not enough: a line that follows in a working queue is the same solid grey today, dashes already mean a dependency, and Eva has no neutral grey (its quiet colour is a brown, in light the accent)",
+    "A job still running or landing in a paused queue keeps its full colour until it ends, and the past is unchanged. A line to another queue's work that waits on the paused one stays clear, in its colour",
+    "Over the maximum of the level (F-274): the same quiet look with its own reason in words",
+    "Stopped, as the River is on 2026-12-24: the queue keeps its head with the word \"stopped\" and draws no batches (src/batch-river.ts); its steps go to the other queues' plan, its open and done ones stay held. That stays; the head gets the same outlined badge",
+    "Today a paused queue's cards still say \"waiting\" in the warning colour, and the paused word stands only in the head's small text and the card's note. F-221-T04 asks for the badge's word (Paused in place of Running or Waiting) and the buttons: this step takes the look, and whichever is built first does the badge",
+    "Bricks first: bx-river has no input for a quiet queue. It needs one on RiverQueue that its bands, their badge and meter, and its lines follow, and the pause sign; no rule of NERV's reaches into the part. Its lines have a \"faded\" tone (one pixel, border colour), too faint here. The Bricks step is bricks:F-033-T63",
+    "Seen while drawing: a paused queue's cards still give times (\"next … ~11:00\"), though nobody knows when it goes on. They go (owner, 2026-12-24)",
+    "After #2573 and #2577, which change the same files. Failing browser test first, Italian and English, axe in light, dark and Eva, 1440 and 390 px"
+  ],
+  "dependsOn": [
+    "F-238-T08"
+  ],
+  "resources": [
+    "web/src/river-view.ts",
+    "web/src/i18n.ts",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24, without the Bricks part. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2632,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

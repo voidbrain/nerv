@@ -46,7 +46,11 @@ describe('B-441-T01 queue health', () => {
     ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
     ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
     ['card', 'waits for your start card', /your card in the inbox/],
-    ['approval-limit', "the queue's end passed: nothing more starts", /approve a new queue card.*raise the limit/],
+    [
+      'approval-limit',
+      'its jobs are used up: a Save in the River gives it new ones',
+      /once you save the queue in the River/,
+    ],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
     ['disk', 'the disk is full', /disk has room/],
     ['verification', 'nerv:B-1-T02 waits on nerv:B-1-T01 (verification)', /prerequisite is verified/],

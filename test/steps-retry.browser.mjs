@@ -64,7 +64,8 @@ for (const [language, again] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${button}`, 30000);
-        assert.equal(await evaluate(`${button}.textContent.trim()`), again, 'Try again in its language');
+        // In its language, which can reach the page after the failed read.
+        await until(`${button}?.textContent.trim() === ${JSON.stringify(again)}`, 10000);
         assert.ok(
           await evaluate(
             `document.querySelector('[data-testid="wg-status"]').textContent.includes(${JSON.stringify(BUSY)})`,

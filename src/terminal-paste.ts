@@ -21,9 +21,23 @@ export class PasteMode {
     this.tail = text.slice(-TAIL);
   }
 
+  /** Whether the program reads a line of the owner's now, as a shell does at its prompt. */
+  get asked(): boolean {
+    return this.on;
+  }
+
   /** What to send for a paste: Enter as the keyboard sends it, and no escape that could end the marks early. */
   text(pasted: string): string {
     const lines = pasted.replaceAll(/\r?\n/g, '\r');
     return this.on ? `${ESC}[200~${lines.replaceAll(ESC, '')}${ESC}[201~` : lines;
+  }
+
+  /**
+   * F-174-T04: what to send for a dropped file's quoted path; undefined when the program asked for no marks. Without
+   * them its keys act: macOS's bash 3.2, with no language set, takes the bytes of an accent as "expand this line", and a
+   * well quoted name ran its command with no Enter.
+   */
+  path(quoted: string): string | undefined {
+    return this.on ? this.text(quoted) : undefined;
   }
 }

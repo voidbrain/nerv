@@ -4,10 +4,11 @@
   "parent": "B-584",
   "title": "Failing test for each class, then the profile refuses signals that leave the sandbox",
   "goal": "Failing test for each class, then the profile refuses signals that leave the sandbox",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children.",
-    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. With the fix, on a Mac at 2dd9dc642: all 38 tests of the EVA classes, the EVA-03 gate, the job user (with stand-in programs) and the runner pass, none skipped."
+    "2026-12-23, implemented: the macOS profile refuses signals to anything outside the job's sandbox. The four signal tests failed before the fix; the four time-limit tests passed before it. With the fix, on a Mac at 2dd9dc642: all 38 tests of the EVA classes, the EVA-03 gate, the job user (with stand-in programs) and the runner pass, none skipped.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2517 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -26,6 +27,13 @@
       "pr": 2517,
       "train": 2535,
       "commit": "a861053da961b7ce1ef28653130698f5d81bb59a"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2585,
+      "train": 2612,
+      "commit": "703b657345f05d7002d61359d914049332244b2c"
     }
   ],
   "validation": [
@@ -46,6 +54,10 @@
     {
       "pr": 2517,
       "note": "recorded"
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
     }
   ],
   "areas": [

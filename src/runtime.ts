@@ -3,12 +3,15 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
 import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
+import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
+import { watchQuiet, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -43,6 +46,7 @@ import {
   validateChannelFresh,
   validateLanguage,
   validateTimeZone,
+  DEFAULT_API_CREDIT_CAPS,
   DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
   type ScheduleSettings,
@@ -182,6 +186,7 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -200,6 +205,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
@@ -844,6 +850,20 @@ export class Runtime implements StoreApi {
   async recordTerminalClosed(end: TerminalEnd): Promise<void> {
     await this.nervous.call('terminal.closed', { ...end });
   }
+  /** F-174-T03: where a device last had its terminal windows. */
+  terminalLayout(device: string): Promise<SavedWindow[]> {
+    return this.nervous.call('terminal.layout', { device }) as Promise<SavedWindow[]>;
+  }
+  async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
+    await this.nervous.call('terminal.saveLayout', { device, windows });
+  }
+  /** F-174-T12: the launch buttons' commands the owner has run once. */
+  terminalCommandsUsed(): Promise<string[]> {
+    return this.nervous.call('terminal.usedCommands', {}) as Promise<string[]>;
+  }
+  async terminalCommandUsed(line: string): Promise<void> {
+    await this.nervous.call('terminal.useCommand', { line });
+  }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
@@ -860,6 +880,9 @@ export class Runtime implements StoreApi {
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
+  }
+  handsFree(message: string, conversation?: string): boolean {
+    return this.chatController.handsFree(message, conversation);
   }
   /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
   async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
@@ -1979,6 +2002,14 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
   /** F-216-T08: a page of every coding job's runs. */
+  /** F-216-T11: the owner's own press on a coding job (StoreSorties.pressJob). */
+  async pressJob(ask: import('./job-press.ts').JobPress) {
+    return (await this.nervous.call(
+      'coding.press',
+      { ...ask },
+      gateCallTimeoutMs('coding.start_job'),
+    )) as import('./job-press.ts').JobPressed;
+  }
   async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
     return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
   }
@@ -1997,6 +2028,16 @@ export class Runtime implements StoreApi {
   codingJobView(jobId: string): CodingJobView | undefined {
     const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. */
+  compare() {
+    return compareApi(
+      () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+      async (title) => {
+        const sortieId = await this.nervous.call('sorties.open', { title });
+        return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+      },
+    );
   }
   async codingJobChanges(jobId: string) {
     const job = this.codingJob(jobId);
@@ -2090,6 +2131,13 @@ export class Runtime implements StoreApi {
     this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
     return this.findingDecisionStore;
   }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
+  sshHosts(): SshHostStore {
+    this.orderDrafts();
+    this.sshHostStore ??= new SshHostStore(this.healthDb!);
+    return this.sshHostStore;
+  }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
   indexCache(): LiveIndexCache {
@@ -2133,6 +2181,10 @@ export class Runtime implements StoreApi {
       grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
       spentSince: (asOf) => spend.spentSince(asOf),
     };
+  }
+  creditLimits(): { jobUsd: number; dayUsd: number } {
+    const { jobUsd, dayUsd } = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
+    return { jobUsd, dayUsd };
   }
   /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
   queueSpend(): { queue: number; usd: number }[] {
@@ -2184,6 +2236,13 @@ export class Runtime implements StoreApi {
       queue,
       run?.steps ?? [],
       run?.verify === true,
+      () => {
+        const now = new Date();
+        const config = this.home ? readConfig(this.home) : undefined;
+        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+        return jobsLeft(terms, q.grants, queue, now);
+      },
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
@@ -2209,8 +2268,10 @@ export class Runtime implements StoreApi {
     const home = this.home;
     const config = () => (home ? readConfig(home) : undefined);
     const waiting = new WaitingChecks();
+    const base = config()?.base.id;
     this.queueSupervisorValue = new QueueSupervisor({
       db,
+      ...(base ? { base } : {}),
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
@@ -2230,11 +2291,10 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
-      // its own source, so the ledger does not say someone declined it.
+      // B-444-T10: under its own source, so the ledger does not say the owner declined it.
       cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
-      // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
+      // F-185-T34: each batch under the owner's Save starts in the nervous process with no card.
       coverBatch: (params) =>
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
           approvalId: string;
@@ -2268,10 +2328,6 @@ export class Runtime implements StoreApi {
         void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // F-185-T35: the end of quiet hours, for the one night card.
-      quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // B-463-T01: when tonight's quiet hours began, for one night card per night.
-      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => allowanceReadings(home),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
@@ -2300,6 +2356,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */
+  async saveQueueSetting(
+    setting: QueueSetting,
+    by: 'page' | 'phone',
+  ): Promise<{ settings: Partial<ForecastSettings>; approved: number[] }> {
+    return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
+      ReturnType<Runtime['saveQueueSetting']>
+    >;
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {

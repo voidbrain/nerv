@@ -179,6 +179,7 @@ const row = (realId: string, status: SortieRow['status'], ended: number | null):
   ended,
   actions: 0,
   waiting: 0,
+  patterns: [],
 });
 
 test('F-130-T26: the away debrief counts what ended since the visit, newest first, with the last reply', () => {

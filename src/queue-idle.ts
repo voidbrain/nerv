@@ -5,6 +5,7 @@
  * notice (src/stall-notices.ts). Plain TypeScript.
  */
 import type { DateLanguage } from './dates.ts';
+import type { Runner } from './queue-runs.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
@@ -22,6 +23,8 @@ export type QueueCause =
   | 'owner'
   | 'release'
   | 'card'
+  // F-268-T03: the queue was saved before a Save was its approval, on another base, or changed with none.
+  | 'needs-save'
   | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
@@ -47,6 +50,10 @@ export interface QueueIdleStatus {
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
   approval?: string | null;
+  /** B-604: the queue's latest approval as the pass that says it waits for a Save read it (null: none). */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 export interface QueueHealth {
@@ -69,6 +76,10 @@ export interface QueueHealth {
   action: string | null;
   /** B-545: the approval id of the card the queue waits for; absent when it waits for none. */
   approval?: string;
+  /** B-604: the queue's latest approval, or null, when it waits for the owner's Save: what a press on it names. */
+  standing?: string | null;
+  /** B-604: with it, the agent that Save approves: its run's, else config queueRunner. */
+  agent?: Runner;
 }
 
 const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
@@ -86,8 +97,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
-    'approval-limit':
-      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
+    'needs-save': 'starts once you press Save in the River',
+    'approval-limit': 'starts again once you save the queue in the River: the same limit gives it that many new jobs',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -106,8 +117,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
-    'approval-limit':
-      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
+    'needs-save': 'parte quando premi Salva nel River',
+    'approval-limit': 'riparte quando salvi la coda nel River: lo stesso limite le dà altrettanti job nuovi',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",
@@ -129,16 +140,18 @@ export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.
- * Returns the new map; `prev` is left as it is.
+ * Returns the new map; `prev` is left as it is. `start`: since when a queue not in `prev` stands; else now.
  */
 export function trackIdle(
   prev: ReadonlyMap<number, string>,
   statuses: readonly QueueIdleStatus[],
   count: number,
   now: Date,
+  start: (queue: number) => string | null = () => null,
 ): Map<number, string> {
   const next = new Map<number, string>();
-  for (const s of statuses) if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? now.toISOString());
+  for (const s of statuses)
+    if (shouldWork(s, count)) next.set(s.queue, prev.get(s.queue) ?? start(s.queue) ?? now.toISOString());
   return next;
 }
 
@@ -187,6 +200,7 @@ function healthOf(
         since: null,
         action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
         ...(s.approval ? { approval: s.approval } : {}),
+        ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
       };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
@@ -198,6 +212,7 @@ function healthOf(
       since: from,
       action: causes.map((c) => ACTIONS[language][c]).join('; '),
       ...(s.approval ? { approval: s.approval } : {}),
+      ...(s.standing !== undefined ? { standing: s.standing, agent: s.agent } : {}),
     };
   });
 }

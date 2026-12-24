@@ -70,6 +70,9 @@ const RESTART_WAIT_MS = 16 * 60_000;
               <dt>{{ r.label }}</dt>
               <dd>
                 <span [class]="r.tone">{{ mark(r.tone) }} {{ r.text }}</span>
+                @if (r.hint) {
+                  <span class="hint">{{ r.hint }}</span>
+                }
                 @if (r.key === 'update' && updateAvailable()) {
                   <button type="button" class="open" data-testid="hl-apply" [disabled]="applying()" (click)="apply()">
                     {{ applying() ? t().hlUpdating : t().hlUpdateNow }}
@@ -208,6 +211,10 @@ const RESTART_WAIT_MS = 16 * 60_000;
       gap: 6px;
       justify-content: flex-end;
       flex-wrap: wrap;
+    }
+    .hint {
+      flex-basis: 100%;
+      color: var(--muted);
     }
     .diag {
       display: grid;

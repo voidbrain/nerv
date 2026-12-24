@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-272-T02",
+  "parent": "F-272",
+  "title": "One reading for sessions: free, slow or stop for the five-hour and the weekly window, with the reset",
+  "goal": "A session or agent learns from NERV what it may do now, as it cannot read its own percentages",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, on invented readings: under 80% free, from 80% slow, from 90% stop, for the five-hour and the weekly window of each subscription, with the share, the reset time and the age of the reading; a window that has renewed since is free",
+    "It extends src/window-hold.ts (F-268-T07), which holds the numbers once for queues and keeper jobs, and reads the data behind the header's rings (F-170-T06, B-439-T09 for Antigravity). No second source and no second 90%",
+    "A read-only command prints it for a session on this machine; it gives shares and times only, never an account, a token or a session's text",
+    "No reading, or an old one: unknown, with its age. The session goes on and says so once, as the queues do"
+  ],
+  "dependsOn": [
+    "F-272-T01",
+    "F-268-T07"
+  ],
+  "resources": [
+    "src/window-hold.ts",
+    "src/usage-allowance.ts",
+    "src/cli-commands.ts",
+    "src/cli-help.ts",
+    "test/window-hold.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

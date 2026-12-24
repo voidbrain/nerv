@@ -120,6 +120,8 @@ export interface PrintPartReply {
     drone?: string;
     sha256?: string;
   };
+  /** B-497-T08: the parts on that plate, one by one, for the judges; never an argument of a tool. */
+  plate?: NamedPart[];
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -471,6 +473,17 @@ function duration(total: number): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/**
+ * B-497-T08: one part of a sliced plate as NERV resolved it: a list, because a name can hold a comma ("O4 antennas,
+ * back bumper"). `said`: the words of the print phrase that named it.
+ */
+export interface NamedPart {
+  name: string;
+  file: string;
+  count: number;
+  said: string;
+}
+
 /** A resolved, read and hashed print request, before any slicer runs. */
 export interface PreparedPrint {
   /** "motor foot for Wisp (Kite 5.1): file …, 4 prints, profile … (TPU, external spool, …)". */
@@ -484,6 +497,8 @@ export interface PreparedPrint {
   check?: string;
   /** B-497-T01: the parts on the plate ("AOS 5 foot (left) x1 and …") and the drone, as printer.start names them. */
   label?: { parts: string; drone: string };
+  /** B-497-T08: the same parts one by one, in the request's order (`part`, then `others`). */
+  named?: Pick<NamedPart, 'name' | 'said'>[];
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -652,6 +667,11 @@ export function finishPrintPart(
             : {}),
         }
       : undefined;
+  const files = [{ ...request.part, copies: request.copies ?? 1 }, ...(request.others ?? [])];
+  const named =
+    prepared.named?.length === files.length
+      ? prepared.named.map((part, i) => ({ ...part, file: files[i]!.file, count: files[i]!.copies }))
+      : [];
   const card = lanPrint
     ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${filament} on the external spool first.`
     : slicedOn
@@ -664,6 +684,7 @@ export function finishPrintPart(
     estimate,
     handoff,
     ...(lanPrint ? { lanPrint } : {}),
+    ...(lanPrint && named.length ? { plate: named } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
     reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
   };

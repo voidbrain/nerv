@@ -81,6 +81,10 @@ import {
   RpcFault,
   SLOW,
 } from './rpc.ts';
+import { killChild } from './kill-child.ts';
+/** How long a child has to end after SIGTERM; and more, while it ends a resumed coding session (B-608). */
+const END_MS = 2000;
+const RESUME_END_MS = 2500;
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
@@ -100,6 +104,8 @@ export class ProcessClient {
      after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
   private readonly ready: Promise<boolean>;
   private isReady = false;
+  /** B-608: a resumed coding session runs in the child, which must end it before it ends itself. */
+  private resuming = false;
   private readonly startupMs: number;
   /** B-126-T02: when the child was started, and the last of its error output, to say why it never became ready. */
   private readonly startedAt = Date.now();
@@ -160,6 +166,11 @@ export class ProcessClient {
         this.lastStep = { step: step.slice(0, 80), atMs: Date.now() - this.startedAt };
         return;
       }
+      const resume = value as { nerv?: unknown; on?: unknown };
+      if (resume.nerv === 'resuming') {
+        this.resuming = resume.on === true;
+        return;
+      }
       const auth = value as { nerv?: unknown; credential?: unknown; ok?: unknown };
       if (auth.nerv === 'auth') {
         if (this.role === 'brain' && auth.credential === 'cloud' && typeof auth.ok === 'boolean')
@@ -208,7 +219,8 @@ export class ProcessClient {
       this.pending.clear();
     };
     this.child.once('exit', fail);
-    this.child.once('error', fail);
+    // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
+    this.child.on('error', fail);
     this.child.once('disconnect', fail);
   }
   async call(
@@ -375,21 +387,33 @@ export class ProcessClient {
       : 'no start-up step reported';
     return `${state}; ${step}; last error output: ${output}${output.endsWith('.') ? '' : '.'}`;
   }
-  /** SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever). */
+  /** B-608-T04: ends a coding session that is being resumed, beside the rest of the closing; `now`: kills it at once. */
+  stopResumes(now = false): void {
+    if (this.child.connected) this.child.send({ nerv: 'stop-resumes', now }, () => undefined);
+  }
+  /**
+   * SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever).
+   * B-608: SIGKILL after 4.5 s while a resumed session runs, which ends in 3 s. macOS kills the service 5 s after its
+   * signal (launchd's default; NERV's definition names no other time): what is left then is ended at the next start.
+   */
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
-      const timer = setTimeout(() => {
-        this.child.kill('SIGKILL');
+      const kill = () => {
+        killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
-      }, 2000);
+      };
+      let timer = setTimeout(() => {
+        if (this.resuming) timer = setTimeout(kill, RESUME_END_MS);
+        else kill();
+      }, END_MS);
       this.child.once('exit', () => {
         clearTimeout(timer);
         clearTimeout(last);
         resolve();
       });
-      this.child.kill('SIGTERM');
+      killChild(this.child, 'SIGTERM');
     });
   }
 }

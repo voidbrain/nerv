@@ -13,6 +13,7 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { BLUEPRINTS_READS, BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { effects, type Effect } from './policy.ts';
+import { killChild } from './kill-child.ts';
 
 export interface McpTool {
   name: string;
@@ -342,8 +343,10 @@ export class McpClient implements McpConnection {
       },
     });
     this.child = child;
-    child.stdout!.setEncoding('utf8');
-    child.stdout!.on('data', (d: string) => {
+    // B-586-T03: first of all: with no file number left the child has no streams, and this error comes a moment later.
+    child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
+    child.stdout?.setEncoding('utf8');
+    child.stdout?.on('data', (d: string) => {
       this.buffer += d;
       let i;
       while ((i = this.buffer.indexOf('\n')) >= 0) {
@@ -353,8 +356,8 @@ export class McpClient implements McpConnection {
       }
     });
     // B-019: the last lines of the server's error output, so "it ended" says why (a broken npx, a wrong path).
-    child.stderr!.setEncoding('utf8');
-    child.stderr!.on('data', (d: string) => {
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (d: string) => {
       this.stderr = (this.stderr + d).slice(-2000);
     });
     const tail = () => {
@@ -377,9 +380,14 @@ export class McpClient implements McpConnection {
       }
       this.pending.clear();
     };
-    // B-586: a server that ended or closed its input (EPIPE) fails its calls by its exit or their time limit.
-    child.stdin!.on('error', () => undefined);
-    child.on('error', (e) => fail(`MCP server could not start: ${e.message}`));
+    // B-586: a write failed (EPIPE). A server that ended says why with its exit, which comes just after; one that lives
+    // on with its input closed can answer nothing more, so it is ended.
+    child.stdin?.on('error', () => {
+      setTimeout(() => {
+        fail(`MCP server closed its input${tail()}.`);
+        killChild(child);
+      }, 2000).unref();
+    });
     child.on('exit', (code) => fail(`MCP server ended${code !== null ? ` (exit ${code})` : ''}${tail()}.`));
     this.ready = this.request('initialize', {
       protocolVersion: '2025-06-18',
@@ -409,7 +417,7 @@ export class McpClient implements McpConnection {
   }
   private notify(method: string, params?: object) {
     if (!this.closed)
-      this.child!.stdin!.write(JSON.stringify({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }) + '\n');
+      this.child!.stdin?.write(JSON.stringify({ jsonrpc: '2.0', method, ...(params ? { params } : {}) }) + '\n');
   }
   private request(method: string, params: object): Promise<unknown> {
     if (this.closed) return Promise.reject(new Error('MCP server is not running.'));
@@ -420,7 +428,7 @@ export class McpClient implements McpConnection {
         reject(new Error(`MCP server did not answer ${method} in time.`));
       }, this.timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      this.child!.stdin!.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+      this.child!.stdin?.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
     });
   }
   async listTools(): Promise<McpTool[]> {
@@ -447,7 +455,7 @@ export class McpClient implements McpConnection {
     this.closed = true;
     for (const p of this.pending.values()) clearTimeout(p.timer);
     this.pending.clear();
-    this.child?.kill();
+    if (this.child) killChild(this.child);
   }
 }
 

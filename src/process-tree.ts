@@ -1,0 +1,352 @@
+import { execFile, type ChildProcess } from 'node:child_process';
+
+/** One process as `ps` lists it; `started` tells a reused pid from the process that had it before. */
+export interface ProcessEntry {
+  readonly pid: number;
+  readonly ppid: number;
+  readonly pgid: number;
+  readonly started: string;
+}
+
+/** For a reading that may take as long as it needs, on a very busy Mac. */
+export const SLOW_PS_MS = 20_000;
+/** A process by its number and start time (epoch ms), as it is written down for the next start of NERV (B-608-T04). */
+export type KnownProcess = readonly [pid: number, started: number];
+export const isRunning = (table: readonly ProcessEntry[], [pid, started]: KnownProcess): boolean =>
+  table.some((e) => e.pid === pid && Date.parse(e.started) === started);
+
+/** The process table, or null when it could not be read (a missing or hung `ps`, a full process table). */
+export function listProcesses(psPath = '/bin/ps', timeout = 2000): Promise<ProcessEntry[] | null> {
+  return new Promise((resolve) => {
+    execFile(
+      psPath,
+      ['-A', '-o', 'pid=,ppid=,pgid=,lstart='],
+      // In one language, so that a start time can be read as a date.
+      { maxBuffer: 8 * 1024 * 1024, timeout, env: { ...process.env, LC_ALL: 'C' } },
+      (err, out) => {
+        if (err) return resolve(null);
+        resolve(
+          out
+            .split('\n')
+            .map((line) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+?)\s*$/.exec(line))
+            .filter((m): m is RegExpExecArray => m !== null)
+            .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), started: m[4]! })),
+        );
+      },
+    );
+  });
+}
+
+/** What `started` below prints is the same whatever the language and the time zone are later. */
+export const START_ENV = { LC_ALL: 'C', TZ: 'UTC' };
+
+/**
+ * When the process with this number started, for a number kept over a restart of NERV: it stays the same when the process
+ * becomes another program (exec). Null: there is no such process; undefined: `ps` could not tell.
+ */
+export function processStarted(pid: number): Promise<string | null | undefined> {
+  return new Promise((resolve) => {
+    const env = { ...process.env, ...START_ENV };
+    execFile('/bin/ps', ['-o', 'lstart=', '-p', String(pid)], { timeout: 10_000, env }, (err, out) => {
+      if (!err) return resolve(out.trim() || undefined);
+      // It ends with 1 and prints nothing for a number no process has.
+      resolve(err.code === 1 && !out.trim() ? null : undefined);
+    });
+  });
+}
+
+const signal = (pids: number[], sig: NodeJS.Signals) => {
+  for (const pid of pids)
+    try {
+      process.kill(pid, sig);
+    } catch {
+      // already gone
+    }
+};
+
+interface TrackerOptions {
+  readonly intervalMs?: number;
+  readonly group?: { readonly endedAt: number | undefined };
+  /** How long one reading of the table may take; 2 seconds. */
+  readonly psTimeoutMs?: number;
+  /** B-608-T04: the job and its descendants, when they changed, and this process. */
+  readonly onChange?: (processes: KnownProcess[], self: KnownProcess) => void;
+  /** Processes of the job known from before, each just found in the table with this start time. */
+  readonly known?: Iterable<readonly [number, string]>;
+}
+
+/**
+ * B-099: the processes a job started, including one in its own session (setsid) that its process-group kill misses.
+ * The job's process tree is sampled while it runs; a process whose parent has exited is still known from an earlier
+ * sample. Best effort: a process that detaches and loses its parent between two samples is never seen.
+ *
+ * B-591: another program can get the number of one that ended. So a process is only signalled just after the table showed
+ * its number with the start time noted for it, and the job's own number names its children only while the job runs or
+ * that number still has the job's start time. Nothing is signalled on a table that cannot be read.
+ */
+export class DescendantTracker {
+  private readonly known: Map<number, string> = new Map();
+  private timer: NodeJS.Timeout | undefined;
+  private sampling: Promise<void> = Promise.resolve();
+  private readonly rootPid: number;
+  private readonly psPath: string;
+  /** False once the process table could not be read: what the job left running is then unknown. */
+  tracked = true;
+  /** Whether the job has not been seen to end: until then nobody else can have its number. */
+  private readonly runs: () => boolean;
+  private rootStarted: string | undefined;
+  private readonly group: { readonly endedAt: number | undefined } | undefined;
+  private readonly onChange: TrackerOptions['onChange'];
+  private readonly psTimeoutMs: number | undefined;
+  private waiting = 0;
+  private noted = '';
+  /** When the table was last read, and which of the known were then in a process group of their own. */
+  private readAt = -Infinity;
+  private outside = new Set<number>();
+  private stopped = false;
+  /**
+   * `group`: the job leads a process group, whose members count as its descendants also with their parent gone. With the
+   * job gone, its number names that group only while a process of the job is in it, or for one started before `endedAt`.
+   */
+  constructor(
+    rootPid: number,
+    psPath: string,
+    runs: () => boolean,
+    { intervalMs = 100, group, onChange, known, psTimeoutMs }: TrackerOptions = {},
+  ) {
+    this.rootPid = rootPid;
+    this.psPath = psPath;
+    this.runs = runs;
+    this.group = group;
+    this.onChange = onChange;
+    this.psTimeoutMs = psTimeoutMs;
+    if (known) this.known = new Map(known);
+    // One at a time: slow readings would queue up, and the one that counts would wait behind them.
+    this.timer = setInterval(() => this.waiting === 0 && void this.sample(), intervalMs);
+    this.timer.unref();
+    void this.sample();
+  }
+  /** Adds the job's descendants; returns how many were new, or null when the table could not be read. */
+  sample(): Promise<number | null> {
+    this.waiting++;
+    const next = this.sampling.then(async () => {
+      const table = await listProcesses(this.psPath, this.psTimeoutMs);
+      // A failed listing keeps what is known: it never counts as "everything ended".
+      if (!table) {
+        this.tracked = false;
+        return null;
+      }
+      let added = 0;
+      const live = new Map(table.map((e) => [e.pid, e.started]));
+      for (const [pid, started] of this.known) if (live.get(pid) !== started) this.known.delete(pid);
+      const root = live.get(this.rootPid);
+      const runs = this.runs();
+      if (runs) this.rootStarted ??= root;
+      const own = runs || (root !== undefined && root === this.rootStarted);
+      const parents = new Set([...(own ? [this.rootPid] : []), ...this.known.keys()]);
+      let held = own || table.some((e) => e.pgid === this.rootPid && this.known.has(e.pid));
+      const inGroup = (e: ProcessEntry) =>
+        this.group !== undefined &&
+        e.pgid === this.rootPid &&
+        (held || (this.group.endedAt !== undefined && Date.parse(e.started) <= this.group.endedAt));
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const e of table)
+          if (!parents.has(e.pid) && e.pid !== process.pid && (parents.has(e.ppid) || inGroup(e))) {
+            held ||= e.pgid === this.rootPid;
+            parents.add(e.pid);
+            this.known.set(e.pid, e.started);
+            added++;
+            grew = true;
+          }
+      }
+      this.readAt = Date.now();
+      this.outside = new Set(table.filter((e) => this.known.has(e.pid) && e.pgid !== this.rootPid).map((e) => e.pid));
+      this.note(live.get(process.pid));
+      return added;
+    });
+    this.sampling = next.then(() => void this.waiting--);
+    return next;
+  }
+  private note(self: string | undefined): void {
+    if (!this.onChange || this.stopped || this.rootStarted === undefined || self === undefined) return;
+    const now = [[this.rootPid, this.rootStarted] as const, ...this.known].map(([pid, started]): KnownProcess => [
+      pid,
+      Date.parse(started),
+    ]);
+    const text = JSON.stringify(now);
+    if (text === this.noted) return;
+    this.noted = text;
+    this.onChange(now, [process.pid, Date.parse(self)]);
+  }
+  /** Ends the sampling; `onChange` is not called any more. */
+  stop(): void {
+    this.stopped = true;
+    clearInterval(this.timer);
+  }
+  /** Set by `endWithin`: the job is held, not ended. */
+  held = false;
+  /** Whether the job itself was found, with its start time. */
+  get identified(): boolean {
+    return this.rootStarted !== undefined;
+  }
+  readSince(time: number): boolean {
+    return this.readAt >= time;
+  }
+  /** The descendants as last read, without reading again; none when that was so long ago that a number can be another's. */
+  lastSeen(outsideGroup = false): number[] {
+    if (Date.now() - this.readAt > 30_000) return [];
+    return [...this.known.keys()].filter((pid) => !outsideGroup || this.outside.has(pid));
+  }
+  /** The known descendants still running (`outsideGroup`: not in the job's process group); null: no table read. */
+  async running(outsideGroup = false): Promise<number[] | null> {
+    const table = await listProcesses(this.psPath, this.psTimeoutMs);
+    if (!table) {
+      this.tracked = false;
+      return null;
+    }
+    const live = new Map(table.map((e) => [e.pid, e.started]));
+    const group = new Set(outsideGroup ? table.filter((e) => e.pgid === this.rootPid).map((e) => e.pid) : []);
+    return [...this.known].filter(([pid, started]) => live.get(pid) === started && !group.has(pid)).map(([pid]) => pid);
+  }
+  private ended?: Promise<{ killed: number; survivors: number[] }>;
+  /**
+   * Stops sampling and ends every known descendant: each is stopped first (SIGSTOP, so it can start nothing more), the
+   * tree is sampled again until nothing new appears, then all are killed (SIGKILL) and the table is read once more.
+   */
+  endAll(): Promise<{ killed: number; survivors: number[] }> {
+    return (this.ended ??= this.end());
+  }
+  private async end(): Promise<{ killed: number; survivors: number[] }> {
+    clearInterval(this.timer);
+    for (let round = 0; round < 10; round++) {
+      const added = await this.sample();
+      const now = await this.running();
+      if (now) signal(now, 'SIGSTOP');
+      if (!added) break;
+    }
+    // Read once more when it fails; then what is left stays, and `tracked` says that it is unknown.
+    const first = (await this.running()) ?? (await this.running()) ?? [];
+    signal(first, 'SIGKILL');
+    signal(first, 'SIGCONT');
+    await new Promise((done) => setTimeout(done, 50));
+    const survivors = (await this.running()) ?? [];
+    return { killed: first.length - survivors.length, survivors };
+  }
+}
+
+/**
+ * B-591: stops an agent (`child`, the leader of a process group) with what it started, also a command in a group of its
+ * own, as Claude Code runs each: SIGTERM, then `graceMs` for all of them to end, then SIGKILL for what is left. What
+ * they started is noted before the first signal, because a process whose parent has ended can no longer be told by it;
+ * one that had lost its parent before that and is in a group of its own is not found. `endedAt`: when the agent ended, if
+ * it had before the stop.
+ */
+export async function endAgent(
+  child: ChildProcess,
+  graceMs: number,
+  psPath = '/bin/ps',
+  endedAt?: number,
+): Promise<void> {
+  const pid = child.pid;
+  if (pid === undefined) return;
+  const runs = () => child.exitCode === null && child.signalCode === null;
+  const tracker = new DescendantTracker(pid, psPath, runs, { intervalMs: 250, group: { endedAt } });
+  await tracker.sample();
+  // The group by its number only while the agent runs: afterwards it can be another program's.
+  const others = (await tracker.running(true)) ?? [];
+  if (runs()) signal([-pid, ...others], 'SIGTERM');
+  else signal((await tracker.running()) ?? [], 'SIGTERM');
+  for (const until = Date.now() + graceMs; Date.now() < until;) {
+    if (!runs() && (await tracker.running())?.length === 0) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  if (runs()) signal([-pid], 'SIGKILL');
+  await tracker.endAll();
+}
+
+/** What `work` gives, or undefined when it takes longer than `ms`. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<undefined>((done) => (timer = setTimeout(() => done(undefined), ms)));
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * B-608-T04: ends a job (`child`, the leader of a process group) and what it started in a fixed time, for a NERV that is
+ * killed itself a few seconds later, however slow the process table is: SIGTERM at once, SIGKILL after `killMs` or as
+ * soon as `force` says so, both to the processes that `tracker` last saw, then one last look of `lookMs` at most.
+ *
+ * On a very busy Mac no reading comes in that time. What the job had started is then only found through the job, so the
+ * job is held (SIGSTOP) instead of killed, and `endLeftOver` ends all of it later; without `holdUnseen`, because nobody
+ * comes later, it is killed after the look. False: something can be left.
+ */
+export async function endWithin(
+  child: ChildProcess,
+  tracker: DescendantTracker,
+  killMs: number,
+  force?: AbortSignal,
+  lookMs = 10_000,
+  holdUnseen = true,
+): Promise<boolean> {
+  const runs = () => child.exitCode === null && child.signalCode === null;
+  // The group by its number only while the job runs: afterwards it can be another program's.
+  const send = (sig: NodeJS.Signals) =>
+    signal(runs() ? [-child.pid!, ...tracker.lastSeen(true)] : tracker.lastSeen(), sig);
+  const started = Date.now();
+  if (!force?.aborted) send('SIGTERM');
+  let forced: (() => void) | undefined;
+  const now = new Promise<void>((done) => force?.addEventListener('abort', (forced = () => done()), { once: true }));
+  const look = async () => {
+    await tracker.sample();
+    await new Promise((done) => setTimeout(done, 100));
+  };
+  try {
+    // One reading can take seconds: the first one starts with the signal.
+    for (let left = killMs; !force?.aborted && left > 0; left = started + killMs - Date.now()) {
+      await Promise.race([within(look(), left), now]);
+      if (!runs() && tracker.lastSeen().length === 0) break;
+    }
+    const hold = !force?.aborted && runs() && tracker.identified && !tracker.readSince(started);
+    // What is held keeps its number, so these stay the right ones however long the look takes.
+    const frozen = hold ? [-child.pid!, ...tracker.lastSeen(true)] : [];
+    if (hold) signal(frozen, 'SIGSTOP');
+    else send('SIGKILL');
+    const read = await Promise.race([within(tracker.sample(), lookMs), ...(hold ? [now] : [])]);
+    const seen = typeof read === 'number';
+    tracker.held = hold && !seen && holdUnseen && !force?.aborted;
+    if (!tracker.held) {
+      signal(runs() ? frozen : frozen.slice(1), 'SIGKILL');
+      send('SIGKILL');
+    }
+    return seen;
+  } finally {
+    if (forced) force?.removeEventListener('abort', forced);
+  }
+}
+
+/**
+ * B-608-T04: ends what a job left running when the NERV that had started it was killed. `known`: its processes that were
+ * just found in the table with the start time written down for them. True when none is left.
+ */
+export async function endLeftOver(
+  rootPid: number,
+  known: Iterable<readonly [number, string]>,
+  graceMs: number,
+): Promise<boolean> {
+  const tracker = new DescendantTracker(rootPid, '/bin/ps', () => false, {
+    intervalMs: 250,
+    group: { endedAt: undefined },
+    known,
+    psTimeoutMs: SLOW_PS_MS,
+  });
+  // Few readings: on a very busy Mac each takes seconds.
+  if ((await tracker.sample()) !== null) signal(tracker.lastSeen(), 'SIGTERM');
+  await new Promise((done) => setTimeout(done, graceMs));
+  const { survivors } = await tracker.endAll();
+  return survivors.length === 0 && tracker.tracked;
+}

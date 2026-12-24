@@ -18,11 +18,15 @@ const CHILD_FLAG = '--nerv-terminal-host';
 const HOLD = 512 * 1024;
 const GO_ON = 128 * 1024;
 const HANG_UP_MS = 1500;
+/** A program that starts or ends writes something: the one in front is looked up this long after. */
+const FRONT_MS = 250;
 
 /** The part of node-pty NERV uses; its own types are missing where the package is. */
 interface Pty {
   /** The terminal's device, `/dev/ttys001`. */
   readonly ptsName: string;
+  /** The program in front, looked up when read. */
+  readonly process: string;
   onData(hear: (data: Buffer) => void): void;
   onExit(hear: (e: { exitCode: number; signal?: number }) => void): void;
   write(data: Buffer): void;
@@ -95,7 +99,7 @@ export function startTerminalHost(hear: (event: HostEvent) => void): HostLink {
     else if (event.type === 'data') hear({ ...event, data: Buffer.from(event.data) });
     else hear(event);
   });
-  child.once('error', end);
+  child.on('error', end);
   child.once('exit', end);
   return {
     send(message) {
@@ -201,8 +205,17 @@ function runHost(): void {
       });
       const entry = { pty, tty: pty.ptsName.replace('/dev/', ''), held: 0, waiting: false };
       ptys.set(m.id, entry);
+      let front = '';
+      let looks: NodeJS.Timeout | undefined;
+      const look = () => {
+        looks = undefined;
+        if (!ptys.has(m.id)) return;
+        const name = pty.process;
+        if (name && name !== front) say({ type: 'front', id: m.id, name: (front = name) });
+      };
       pty.onData((data) => {
         entry.held += data.length;
+        looks ??= setTimeout(look, FRONT_MS);
         say({ type: 'data', id: m.id, data });
         if (entry.held > HOLD && !entry.waiting) {
           entry.waiting = true;

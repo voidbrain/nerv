@@ -124,6 +124,8 @@ import {
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { saveKey, saveLines } from '../../src/queue-save-line.ts';
+import type { PressedSave } from '../../src/queue-setting.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { queueHealthHead, queueHealthWait, type QueueHealth } from '../../src/queue-idle.ts';
 import { expectedMerge, riverTrain, trainId, trainPanelLabels } from './river-trains.ts';
@@ -325,7 +327,7 @@ interface ServedBatch extends ServedLane {
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
       <p class="bx-sr-only" data-testid="rv-control-said" role="status">{{ controlSaid() }}</p>
-      @if (store.controlsRead() === false || failedControls().length || phoneStates()) {
+      @if (store.controlsRead() === false || failedControls().length || waitForSave().length || store.queuesRefused() || phoneStates()) {
         <div class="rv-alerts" [class.rv-alerts-under]="unreadWords()">
           @if (store.controlsRead() === false) {
             <bx-alert tone="warn" announce="polite" data-testid="rv-controls-unread">{{ t().rvControlsUnread }}</bx-alert>
@@ -340,6 +342,24 @@ interface ServedBatch extends ServedLane {
                 <bx-button size="sm" variant="ghost" data-testid="rv-control-dismiss" (pressed)="store.dismissFailed(f.queue)">{{
                   t().rvDismiss
                 }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+          @for (line of waitForSave(); track line.used ? line.save[0]!.queue : 0) {
+            <bx-alert tone="warn" announce="polite" [attr.data-testid]="line.used ? 'rv-jobs-used' : 'rv-needs-save'">
+              {{ line.words }}
+              <span bx-alert-actions>
+                <bx-button size="sm" data-testid="rv-save-queues" [disabled]="saving()" (pressed)="saveQueues(line.save)">{{
+                  t().rvModelSave
+                }}</bx-button>
+              </span>
+            </bx-alert>
+          }
+          @if (store.queuesRefused(); as refused) {
+            <bx-alert tone="danger" announce="assertive" data-testid="rv-queues-refused">
+              {{ refused.changed ? t().rvQueuesChanged : t().rvQueuesRefused.replace('{why}', refused.words) }}
+              <span bx-alert-actions>
+                <bx-button size="sm" variant="ghost" (pressed)="store.queuesRefused.set(null)">{{ t().rvDismiss }}</bx-button>
               </span>
             </bx-alert>
           }
@@ -2217,9 +2237,33 @@ export class RiverView {
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
   }
+  /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
+  protected readonly waitForSave = computed(() =>
+    saveLines(
+      this.store.saved(),
+      this.health().values(),
+      this.now,
+      this.language(),
+      this.store.credit(),
+      this.pressed(),
+    ),
+  );
+  /** B-604: the Saves pressed, so their line goes at once; one that uses up its jobs again has a new approval. */
+  private readonly pressed = signal<ReadonlySet<string>>(new Set());
+  protected readonly saving = signal(false);
+  protected async saveQueues(save: readonly PressedSave[]): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    if (await this.store.saveQueues(save)) this.pressed.update((all) => new Set([...all, ...save.map(saveKey)]));
+    this.saving.set(false);
+    this.readHealthSoon();
+  }
   /** B-545: the pass that obeys a control goes on after the answer: the queue's health is read as it ends, too. */
   protected async control(queue: number, action: QueueControlAction): Promise<void> {
     await this.store.control(queue, action);
+    this.readHealthSoon();
+  }
+  private readHealthSoon(): void {
     this.readHealth();
     for (const ms of [3_000, 10_000]) this.healthReads.push(setTimeout(() => this.readHealth(), ms));
   }

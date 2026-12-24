@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-272-T04",
+  "parent": "F-272",
+  "title": "After the reset the paused session wakes in its own window and takes its pause; if it does not, the owner gets one message",
+  "goal": "A paused session goes on by itself, and NERV never puts a second session on its branch",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first, as docs/decisions/session-limits.md says: the session reads the limits, then takes the pause; still over, the pause moves to the new reset; the week at its stop on waking, the five-hour pause becomes a weekly one, with no wake-up, and waits for the card (tested); NERV not reachable, it does not go on. NERV starts nothing",
+    "A pause is taken once, in one transaction, also across a restart of NERV; whoever comes second is told so. A wake-up that finds its own session has taken the pause already (the owner wrote first) does nothing more and reports no conflict",
+    "Not taken after 15 minutes past the reset with the Mac awake (after a sleep the count starts again): one message with the session, its folder and what to do, close the old window first. Tested with a clock over a sleep, a busy window and a restart",
+    "The owner can see the pause with its time of return and cancel it (`nerv session-limit list`)",
+    "A session recorded by hand whose resume (F-090-T04) hits its time limit gets a notice that work was cut off, not that it was not resumed (found in F-272-T01's test). Done 2026-12-24 in B-608-T01",
+    "A pause for the week has no wake-up and cannot be taken until the owner has answered its card (F-272-T06); until then no message of this step is sent for it. While that card is not built, the owner answers by writing in the window",
+    "2026-12-24, The two tests of a resume cut off at its time limit are skipped on Windows: their stand-in is a shell script with signal traps, which Windows cannot start (PR #2630, windows-1). So that end is not tested on Windows."
+  ],
+  "dependsOn": [
+    "F-272-T03"
+  ],
+  "resources": [
+    "src/session-limit-resume.ts",
+    "src/nervous-process.ts",
+    "src/cli-commands.ts",
+    "test/session-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

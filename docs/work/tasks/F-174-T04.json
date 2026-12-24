@@ -4,20 +4,30 @@
   "parent": "F-174",
   "title": "Drag a file onto a terminal to paste its path",
   "goal": "Paths without typing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 (\"we talked about it, part of the porting of herdr, with windows with magnetic borders\"; \"drag and drop in future terminal in browser for path\")",
     "A failing test first; a file dropped from the Mac pastes its quoted absolute path; a file from NERV (a blueprint file or an upload) pastes its stored path; nothing is uploaded or run by the drop itself",
-    "2026-12-23: what a terminal says while a file is dragged over it (\"paste the path\") and the other places of the page are F-174-T50; this step keeps the paste itself"
+    "2026-12-23: what a terminal says while a file is dragged over it (\"paste the path\") and the other places of the page are F-174-T50; this step keeps the paste itself",
+    "2026-12-24: a file from NERV waits for the Files window (F-174-T13): no page shows a file with its path yet",
+    "Built 2026-12-24: a name that could act as keys is refused, and a path is pasted only to a program that asked for paste marks (docs/decisions/web-terminals.md, section 5). Checked in a real zsh with no language set, and with real files in Chrome; not on the running service"
   ],
   "dependsOn": [
     "F-174-T02"
   ],
   "resources": [
-    "src/**",
-    "test/**",
-    "docs/work/records/F-161.md",
-    "generated:backlog-views"
+    "src/terminal-drop.ts",
+    "src/terminals.ts",
+    "src/terminal-routes.ts",
+    "src/terminal-paste.ts",
+    "src/terminal-view.ts",
+    "web/src/terminal-window.ts",
+    "web/src/i18n.ts",
+    "test/terminal-drop.test.ts",
+    "test/terminal-drop-macos.test.ts",
+    "test/fixtures/silent-folders.mjs",
+    "test/terminal-drop.browser.mjs",
+    "docs/decisions/web-terminals.md"
   ],
   "capabilities": [
     "typescript",
@@ -25,6 +35,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2618,
+      "train": 2622,
+      "commit": "069e37704ab585e135a77225913b8a95fbff4ca5"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -36,10 +55,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-03 at agent speed, to re-estimate at design. Not a measurement. Built 2026-12-24.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -51,6 +70,10 @@
     {
       "pr": 985,
       "note": "Planned"
+    },
+    {
+      "pr": 2618,
+      "note": "recorded"
     }
   ]
 }

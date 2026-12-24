@@ -12,11 +12,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { explainActionFailure } from '../src/action-failure.ts';
 import { CodingAgentError } from '../src/coding-job.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
+/** What the failed job was started with. */
+const TASK_WORDS = 'Show the week number beside each Monday in the calendar. The print view stays as it is.';
 const NO_FINDINGS = { violations: [], undecided: [] };
 const SHOTS = process.env.JOB_PAGE_SHOTS;
 const DONE = 'Reminders are listed by due day, the soonest first; those with no day come last. A test covers both.';
@@ -43,6 +46,14 @@ const WORDS = {
     gone: 'NERV no longer keeps what this job did step by step.',
     unknown: 'NERV does not know this job.',
     back: '← Coding jobs',
+    offers: [
+      'Try again',
+      'Starts the same job once more, from the newest main, in a new folder. This one stays in the list.',
+      'Ask for changes',
+      "You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.",
+    ],
+    sending: 'Starting…',
+    busy: 'Not started. Another coding job already works in this project. Wait until it ends or stop it, then start this one again.',
   },
   it: {
     finished: 'Finito',
@@ -64,6 +75,14 @@ const WORDS = {
     gone: 'NERV non conserva più i singoli passi di questo lavoro.',
     unknown: 'NERV non conosce questo lavoro.',
     back: '← Lavori di codice',
+    offers: [
+      'Riprova',
+      'Avvia di nuovo lo stesso lavoro, dal main più recente, in una cartella nuova. Questo resta nella lista.',
+      'Chiedi modifiche',
+      'Scrivi che cosa cambiare. Lo stesso agente continua nella cartella e nel ramo di questo lavoro, con quello che ha già fatto.',
+    ],
+    sending: 'Avvio…',
+    busy: 'Non avviato. Un altro lavoro di codice è già in corso in questo progetto. Aspetta che finisca o fermalo, poi avvia di nuovo questo.',
   },
 };
 
@@ -168,7 +187,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         reviewDecision: '',
         statusCheckRollup: [],
       });
-      const sdk = { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: 'p' };
+      const sdk = { repoId: 'bricks', agent: 'claude-sdk', model: 'claude-sonnet-5-5', prompt: TASK_WORDS };
       const failed = jobs.start(
         /** @type {any} */ ({ ...sdk, stepId: 'F-901-T04', onBehalfOf: 'queue 2' }),
         sortie,
@@ -186,6 +205,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         `(document.querySelector(${JSON.stringify(sel)})?.innerText ?? '').replace(/\\s+/g, ' ').trim()`;
       const facts = `[...document.querySelectorAll('nerv-job-page .facts > *')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim())`;
       const came = '[data-testid="jg-came"]';
+      const offers = `[...document.querySelectorAll('[data-testid="jg-offers"] > *')].map((e) => e.innerText.replace(/\\s+/g, ' ').trim())`;
+      /** What the owner pressed; its answer comes when the test says so. */
+      const sent = /** @type {any[]} */ ([]);
+      let answer = (/** @type {object} */ _reply) => {};
+      Object.assign(store, {
+        pressJob: (/** @type {any} */ { press, from, ...ask }) => {
+          sent.push([press, from, ask]);
+          return new Promise((resolve) => (answer = resolve));
+        },
+      });
       await browser(async ({ page, evaluate, until, errors }) => {
         for (const width of [1440, 390]) {
           const wide = width === 1440;
@@ -262,6 +291,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             'the result stands above the panel',
           );
+          // Its PR is merged: nothing to try again, nothing to change.
+          assert.deepEqual(await evaluate(offers), []);
           await check('job-page');
 
           await open(failed);
@@ -271,7 +302,39 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const bad = await evaluate(facts);
           assert.deepEqual(bad.slice(0, 3), W.failedFacts);
           assert.deepEqual(bad.slice(4), [W.failedCost, W.queue]);
+          assert.deepEqual(await evaluate(offers), W.offers);
+          // Whoever wrote the job's words: the owner reads all of them beside the press that starts it.
+          assert.equal(await evaluate(text('[data-testid="jg-retry-text"]')), TASK_WORDS);
           await check('job-page-failed');
+          await evaluate(`document.querySelector('[data-testid="jg-ask"] button').click()`);
+          await until(`document.activeElement?.matches('[data-testid="cj-change-text"]')`, 5000);
+          await check('job-page-ask');
+          if (wide) {
+            // Each starts at once on the owner's press (no card), says so while it is sent, and says a refusal in words.
+            const note = text('[data-testid="cj-act-note"]');
+            const goes = async (/** @type {string} */ button, /** @type {object} */ what) => {
+              await evaluate(`document.querySelector('[data-testid="${button}"] button').click()`);
+              await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
+              assert.equal(await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`), true);
+              assert.deepEqual(sent.at(-1).slice(1), ['dashboard', what]);
+              answer({ sortieId: 's', failure: explainActionFailure('coding:bricks is held by EVA job x (running);') });
+              await until(`${note} === ${JSON.stringify(W.busy)}`, 10000);
+              assert.equal(
+                await evaluate(`document.querySelector('[data-testid="${button}"] button').disabled`),
+                false,
+              );
+            };
+            await evaluate(`document.querySelector('[data-testid="cj-change-text"]').value = 'Only the types.'`);
+            await goes('cj-ask-changes', { changes: { jobId: failed, prompt: 'Only the types.' } });
+            await goes('jg-retry', { again: failed });
+            assert.equal(new Set(sent.map(([press]) => press)).size, sent.length, 'each press has its own ID');
+            await evaluate(`document.querySelector('[data-testid="jg-retry"] button').click()`);
+            await until(`${note} === ${JSON.stringify(W.sending)}`, 10000);
+            answer({ sortieId: 's', started: done });
+            await until(`location.pathname === '/coding/jobs/${done}'`, 10000);
+            await open(failed);
+            await until(`${text('nerv-job-panel .state')} === ${JSON.stringify(W.failed)}`, 30000);
+          }
           // Where the work is stands in the PR tab, not in the result.
           await evaluate(`document.querySelectorAll('nerv-job-page [role=tab]')[2].click()`);
           await until(`${text('[data-testid="cj-leftover"]')}.includes('branch coding/${failed}')`, 10000);
@@ -316,9 +379,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await check('job-page-unknown');
 
           if (wide) {
-            // The list leads to the page; a job that runs has no result until it ends, then it comes by itself.
+            // The lists lead to the page, and the page back to every job; a job that runs has no result until it ends, then it comes by itself.
             const { jobId } = jobs.start(/** @type {any} */ ({ ...claude, prompt: 'invented-wait' }), sortie);
             await evaluate(`document.querySelector('nerv-job-page .back a').click()`);
+            await until(`!!document.querySelector('nerv-jobs-list')`, 20000);
+            await evaluate(`document.querySelector('nerv-jobs-list .head a').click()`);
             const link = `li[data-job="${jobId}"] .title a`;
             await until(`!!document.querySelector('${link}')`, 20000);
             await evaluate(`document.querySelector('${link}').click()`);

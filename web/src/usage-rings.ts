@@ -11,6 +11,7 @@ import type {
 import { formatDate, nearWhen, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** The snapshots change when an agent session ends; a minute is often enough. */
 const EVERY_MS = 60_000;
@@ -167,7 +168,7 @@ export class UsageRings {
   protected readonly lang = this.language.lang;
   protected readonly formatDate = formatDate;
   protected readonly timeLeft = timeLeft;
-  protected readonly view = signal<UsageView | null>(null);
+  protected readonly view = inject(UsageReading).view;
   /** Refreshed with each load, so the countdown moves with the minute timer. */
   protected readonly now = signal(Date.now());
   /** The panel opens from its name's end edge when the screen has no room after its start edge. */

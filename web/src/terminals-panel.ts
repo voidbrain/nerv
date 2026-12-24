@@ -1,93 +1,248 @@
-import { Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { BxButton, BxSelect } from '@voidbrain/bricks/components';
-import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
-import { PasteMode } from '../../src/terminal-paste.ts';
-import type { TerminalList, TerminalView } from '../../src/terminal-view.ts';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
+  BxBadge,
+  BxButton,
+  BxIconButton,
+  BxMeter,
+  BxSelect,
+  BxWindow,
+  BxWindowLayout,
+  WINDOW_PRESETS,
+  presetLayout,
+  type WindowPreset,
+  type WindowRect,
+} from '@voidbrain/bricks/components';
+import type { TerminalSize } from '@voidbrain/bricks/terminal';
+import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
+import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../../src/terminal-windows.ts';
+import { FileWindow } from './file-window.ts';
+import { FilesWindow, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { Panel } from './ui.ts';
+import { TerminalOpener } from './terminal-opener.ts';
+import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
+import { TerminalWindow } from './terminal-window.ts';
+import { UsageReading } from './usage-reading.ts';
 
-const FRAME = 32 * 1024;
+/** What the base keeps for one device (src/terminal-layout.ts). */
+const MAX_WINDOWS = 16;
+const SAVE_AFTER_MS = 1000;
+/** The two windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
+const FILES_ID = '00000000-0000-4000-8000-000000000001';
+const FILE_ID = '00000000-0000-4000-8000-000000000002';
+const CLOCK_EVERY_MS = 10_000;
 
 /**
- * F-174-T02: the terminals of this base (`/api/terminals`), one shown at a time until the windows of F-174-T03. A
- * terminal goes on when the page closes; showing it again brings back its last output. Each connection takes a new
- * one-time ticket. Nothing typed or shown is kept here.
+ * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
+ * the windows stand is kept on the base for each device. A terminal goes on when the page closes; one that ended while
+ * nobody looked keeps its window, closed, until the owner opens it again or closes it.
  */
 @Component({
   selector: 'nerv-terminals-panel',
-  imports: [BxButton, BxSelect, BxTerminal, Panel],
+  imports: [
+    BxBadge,
+    BxButton,
+    BxIconButton,
+    BxMeter,
+    BxSelect,
+    BxWindow,
+    BxWindowLayout,
+    FileWindow,
+    FilesWindow,
+    TerminalWindow,
+  ],
+  host: { '[attr.data-on]': 'on()' },
   template: `
     @if (list() || note()) {
-      <nerv-panel [heading]="t().tmTitle" headingId="coding-terminals">
-        @if (list(); as l) {
-          @if (l.off) {
-            <p class="meta" data-testid="tm-off">{{ l.off === 'no-guard' ? t().tmNoGuard : t().tmNoPackage }}</p>
-          } @else {
-            <div class="row">
-              <bx-select
-                data-testid="tm-folder"
-                [ariaLabel]="t().tmFolder"
-                [options]="folders()"
-                [value]="folder()"
-                (valueChange)="picked.set($event)"
-              />
-              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="open()">{{
-                t().tmOpen
-              }}</bx-button>
-              <span class="meta">{{ t().tmCount }} {{ l.terminals.length }} / {{ l.max }}</span>
-            </div>
-            <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
-            @if (l.mainMoved.length) {
-              <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ l.mainMoved.join(', ') }}</p>
-            }
-            @if (l.terminals.length) {
-              <ul class="rows" data-testid="tm-list">
-                @for (x of l.terminals; track x.id) {
-                  <li class="row">
-                    <span class="title">{{ x.label }}</span>
-                    <bx-button size="sm" variant="secondary" [disabled]="shown() === x.id" (click)="show(x.id)"
-                      >{{ t().tmShow }}<span class="sr-only"> · {{ x.label }}</span></bx-button
-                    >
-                    <bx-button size="sm" variant="secondary" data-testid="tm-close" (click)="close(x)"
-                      >{{ t().tmClose }}<span class="sr-only"> · {{ x.label }}</span></bx-button
-                    >
-                  </li>
+      <section aria-labelledby="coding-terminals">
+        <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
+        @if (list()?.off; as off) {
+          <p class="meta" data-testid="tm-off">{{ off === 'no-guard' ? t().tmNoGuard : t().tmNoPackage }}</p>
+        } @else if (list()) {
+          <div class="row">
+            <bx-select
+              data-testid="tm-folder"
+              [ariaLabel]="t().tmFolder"
+              [options]="folders()"
+              [value]="folder()"
+              (valueChange)="picked.set($event)"
+            />
+            <bx-button
+              class="plus"
+              size="sm"
+              data-testid="tm-plus"
+              controls="tm-launch"
+              [ariaLabel]="t().tmOpen"
+              [expanded]="plus()"
+              (click)="plus.set(!plus())"
+              >+</bx-button
+            >
+            <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
+              @for (a of list()?.agents; track a.id) {
+                <bx-button
+                  size="sm"
+                  [attr.data-agent]="a.id"
+                  [disabled]="busy() || full() || !folder() || !!whyOff(a)"
+                  (click)="launch(a.id)"
+                  >{{ a.name }}</bx-button
+                >
+                @if (whyOff(a); as why) {
+                  <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
                 }
-              </ul>
+              }
+              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
+                t().tmOne
+              }}</bx-button>
+              <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="meta count" data-testid="tm-count">{{ count() }}</span>
+            @if (windows().length) {
+              <div class="row presets" role="group" [attr.aria-label]="t().tmPresets">
+                @for (p of presets; track p) {
+                  <bx-button size="sm" [attr.data-preset]="p" (click)="arrange(p)">{{ presetWord()[p] }}</bx-button>
+                }
+              </div>
             }
+          </div>
+          <div class="row">
+            <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+            <bx-button
+              size="sm"
+              variant="ghost"
+              data-testid="tm-more"
+              controls="tm-guard-more"
+              [expanded]="more()"
+              (click)="more.set(!more())"
+              >{{ t().tmMore }}</bx-button
+            >
+          </div>
+          <p class="meta" id="tm-guard-more" [hidden]="!more()">{{ t().tmGuardMore }}</p>
+          @if (list()?.mainMoved?.length) {
+            <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ list()?.mainMoved?.join(', ') }}</p>
           }
         }
         <p class="meta" role="status" data-testid="tm-note">{{ note() }}</p>
-        @if (lost()) {
-          <bx-button size="sm" variant="secondary" data-testid="tm-again" (click)="show(lost())">{{ t().tmAgain }}</bx-button>
-        }
-        @if (shown(); as id) {
-          @for (one of [id]; track one) {
-            <bx-terminal
-              data-testid="tm-screen"
-              [label]="t().tmTitle + ' · ' + label()"
-              (key)="type($event)"
-              (pasted)="paste($event)"
-              (resized)="fit($event)"
-            />
+        @if (on() !== null) {
+          @if (windows().length) {
+            <div class="area" [style.--rows]="rows()">
+              <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
+                @for (w of windows(); track w.id) {
+                  <ng-template #state>
+                    @if (told(w.id); as s) {
+                      @if (s.state === 'quiet') {
+                        <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                          quiet(s.since)
+                        }}</bx-badge>
+                      } @else {
+                        <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
+                          s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
+                        }}</bx-badge>
+                      }
+                    } @else if (!w.show) {
+                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                        runs(w.id) ? t().tmStateOpen : t().tmStateClosed
+                      }}</bx-badge>
+                    }
+                    @if (!w.show && readOnly(w.folder)) {
+                      <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
+                    }
+                  </ng-template>
+                  <ng-template #actions>
+                    <bx-icon-button
+                      icon="close"
+                      size="sm"
+                      data-testid="tm-close"
+                      [label]="t().tmClose + ' · ' + title(w)"
+                      (pressed)="close(w.id)"
+                    />
+                  </ng-template>
+                  <ng-template
+                    [bxWindow]="w.id"
+                    [bxWindowTitle]="title(w)"
+                    [bxWindowState]="state"
+                    [bxWindowActions]="actions"
+                  >
+                    @if (w.show === 'files') {
+                      <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
+                    } @else if (w.show === 'file') {
+                      <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                    } @else {
+                      <nerv-terminal-window
+                        [terminal]="w.id"
+                        [label]="title(w)"
+                        [running]="runs(w.id)"
+                        [fresh]="fresh() === w.id"
+                        [busy]="busy() || full()"
+                        (size)="size = $event"
+                        (dropped)="refresh()"
+                        (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
+                        (reopen)="open(w.folder, w.agent, w)"
+                        (says)="hear(w.id, $event)"
+                      >
+                        @if (told(w.id); as s) {
+                          @let u = usage(w.agent);
+                          @if (s.line || u) {
+                            <div class="says">
+                              <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
+                              @if (u) {
+                                <bx-meter
+                                  data-testid="tm-usage"
+                                  [title]="u.title"
+                                  [label]="u.label"
+                                  [value]="u.used"
+                                  [valueText]="u.text"
+                                  [tone]="u.tone"
+                                />
+                                <!-- The meter says it to a screen reader. -->
+                                <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
+                              }
+                            </div>
+                          }
+                        }
+                      </nerv-terminal-window>
+                    }
+                  </ng-template>
+                }
+              </bx-window-layout>
+            </div>
+          } @else {
+            <p class="meta" data-testid="tm-none">{{ t().tmNone }}</p>
           }
         }
-      </nerv-panel>
+      </section>
     }
   `,
   styles: `
-    nerv-panel {
+    :host {
+      display: block;
+      min-width: 0;
+      container: terminals / inline-size;
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--panel);
       --bx-control-bg: var(--panel2);
       --bx-control-fg: var(--text);
       --bx-control-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-focus: var(--accent);
+      --bx-warn: var(--warn);
       --bx-terminal-bg: var(--bg);
       --bx-terminal-fg: var(--text);
       --bx-terminal-cursor: var(--accent);
@@ -97,90 +252,242 @@ const FRAME = 32 * 1024;
       --bx-terminal-green: var(--ok);
       --bx-terminal-yellow: var(--warn);
     }
+    section {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
     .row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
-    .rows {
-      list-style: none;
-      margin: 12px 0 0;
-      padding: 0;
-      display: grid;
-      gap: 8px;
+    .plus {
+      display: none;
     }
-    .title {
+    .count {
       flex: 1;
-      min-width: 0;
-      overflow-wrap: anywhere;
     }
     .meta {
       margin: 0;
       font-size: 12px;
       color: var(--muted);
     }
+    .says {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .last {
+      flex: 1 1 128px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .use {
+      white-space: nowrap;
+    }
+    .full {
+      color: var(--danger);
+    }
+    .says bx-meter {
+      flex: 0 1 96px;
+    }
     .moved {
       color: var(--warn);
     }
-    p.meta:not(:empty) {
-      margin-top: 8px;
+    /* Its end stays clear of the chat button in the page's corner, where a terminal prints: above it where the page fits
+       the screen, and with that room below where it scrolls. */
+    .area {
+      height: max(calc(100dvh - 332px), var(--rows) * 240px);
+      margin-bottom: 72px;
     }
-    bx-terminal {
-      display: block;
-      height: 420px;
-      margin-top: 12px;
+    /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
+    @container terminals (max-width: 719.98px) {
+      .presets,
+      .launch:not([data-open]) {
+        display: none;
+      }
+      .plus {
+        display: block;
+      }
+      .area {
+        height: auto;
+      }
     }
   `,
 })
 export class TerminalsPanel {
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  private readonly lang = this.language.lang;
   private readonly session = inject(Session);
+  private readonly injector = inject(Injector);
+  protected readonly presets = WINDOW_PRESETS;
+  protected readonly presetWord = computed<Record<WindowPreset, string>>(() => ({
+    one: this.t().tmPresetOne,
+    side: this.t().tmPresetSide,
+    grid: this.t().tmPresetGrid,
+  }));
   protected readonly list = signal<TerminalList | null>(null);
+  /** Set while terminals can be opened here: the page then gives them the wide column. */
+  protected readonly on = computed(() => (this.list()?.off === null ? '' : null));
+  protected readonly windows = signal<SavedWindow[]>([]);
+  /** F-174-T05: what each agent's terminal says, and its provider's use as the header read it. */
+  protected readonly says = signal<Record<string, AgentSays>>({});
+  private readonly reading = inject(UsageReading).view;
+  /** For "quiet for 2 min"; moves while an agent's window is here. */
+  private readonly now = signal(Date.now());
   protected readonly picked = signal('');
-  protected readonly shown = signal('');
-  /** The terminal whose connection broke while it still ran. */
-  protected readonly lost = signal('');
+  /** The terminal opened just now, whose window takes the typing. */
+  protected readonly fresh = signal('');
+  protected readonly more = signal(false);
+  /** On a phone the launch buttons stand behind a "+". */
+  protected readonly plus = signal(false);
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly folders = computed(() =>
     (this.list()?.folders ?? []).map((f) => ({
       value: f.id,
-      label: (f.id === 'home' ? this.t().tmHome : f.label) + (f.readOnly ? ` · ${this.t().tmReadOnly}` : ''),
+      label: this.name(f.id) + (f.readOnly ? ` · ${this.t().tmReadOnly}` : ''),
     })),
   );
   protected readonly folder = computed(
     () => this.picked() || (this.list()?.folders.find((f) => !f.readOnly)?.id ?? ''),
   );
   protected readonly full = computed(() => (this.list()?.terminals.length ?? 0) >= (this.list()?.max ?? 0));
-  protected readonly label = computed(() => this.list()?.terminals.find((x) => x.id === this.shown())?.label ?? '');
-  private readonly screen = viewChild(BxTerminal);
-  private socket: WebSocket | undefined;
-  private size: TerminalSize | undefined;
-  /** Off while the last output is shown again: the emulator would answer the questions in it. */
-  private live = false;
-  private pasting = new PasteMode();
+  protected readonly count = computed(() =>
+    this.t()
+      .tmCount.replace('{n}', String(this.list()?.terminals.length ?? 0))
+      .replace('{max}', String(this.list()?.max ?? 0)),
+  );
+  /** How many windows stand above each other at most, so each keeps a usable height. */
+  protected readonly rows = computed(() =>
+    Math.max(1, ...this.windows().map((w) => Math.round(1 / Math.max(w.height, 0.1)))),
+  );
+  protected size: TerminalSize | undefined;
+  private readonly layout = viewChild(BxWindowLayout);
+  /** Closed by the owner and still ending on the base: no window comes back for them. */
+  private readonly closing = new Set<string>();
+  /** Whether the kept layout arrived: before, saving would replace it with less. */
+  private known = false;
+  private saving: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    const opener = inject(TerminalOpener);
     effect(() => {
-      if (this.session.token()) void this.read();
+      opener.jobs();
+      if (this.session.token()) untracked(() => void this.load());
     });
     effect(() => {
-      const screen = this.screen();
-      const id = this.shown();
-      if (screen && id) void this.connect(id, screen);
+      const off = this.on() === null || this.busy() || this.full();
+      opener.folders.set(new Set(off ? [] : this.list()?.folders.map((f) => f.id)));
     });
-    inject(DestroyRef).onDestroy(() => this.drop());
+    effect(() => {
+      const folder = opener.asked();
+      if (!folder) return;
+      opener.asked.set('');
+      untracked(() => void this.open(folder));
+    });
+    const agents = computed(() => this.windows().some((w) => w.agent && this.runs(w.id)));
+    effect((clean) => {
+      if (!agents()) return;
+      const clock = setInterval(() => this.now.set(Date.now()), CLOCK_EVERY_MS);
+      clean(() => clearInterval(clock));
+    });
+    inject(DestroyRef).onDestroy(() => {
+      opener.folders.set(new Set());
+      if (this.saving) void this.save();
+    });
   }
 
-  private async read(): Promise<void> {
+  protected name(folder: string): string {
+    return folder === 'home' ? this.t().tmHome : (this.list()?.folders.find((f) => f.id === folder)?.label ?? folder);
+  }
+  /** The window's name; a second one of its kind in the same folder is "Terminal 2" or "Codex 2". */
+  protected title(w: SavedWindow): string {
+    if (w.show === 'files') return this.t().fwTitle;
+    if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
+    const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
+    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent);
+    const n = same.findIndex((x) => x.id === w.id) + 1;
+    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${this.name(w.folder)}`;
+  }
+  /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
+  private place(id: string): string {
+    const own: Record<string, string> = { desktop: 'Desktop', downloads: 'Downloads', documents: 'Documents' };
+    return own[id] ?? this.name(id.replace(/^project:/, ''));
+  }
+  /** Why an agent does not open in the folder picked: missing, or Codex outside a worktree. */
+  protected whyOff(agent: TerminalList['agents'][number]): string {
+    if (agent.install) return this.t().tmMissing.replace('{command}', agent.install);
+    const inWorktree = this.list()?.folders.find((f) => f.id === this.folder())?.worktree;
+    return agent.worktreeOnly && !inWorktree ? this.t().tmWorktreeOnly : '';
+  }
+  protected readOnly(folder: string): boolean {
+    return this.list()?.folders.find((f) => f.id === folder)?.readOnly === true;
+  }
+  protected runs(id: string): boolean {
+    return this.list()?.terminals.some((x) => x.id === id) === true;
+  }
+
+  /** What a running agent says; nothing once it has ended and the window is a plain terminal again. */
+  protected told(id: string): AgentSays | undefined {
+    const says = this.runs(id) ? this.says()[id] : undefined;
+    return says?.state === 'ended' ? undefined : says;
+  }
+  protected hear(id: string, says: AgentSays): void {
+    this.now.set(Date.now());
+    this.says.update((all) => ({ ...all, [id]: says }));
+  }
+  /** "quiet" in its first minute, then with the time. */
+  protected quiet(since = this.now()): string {
+    const minutes = Math.floor((this.now() - since) / 60_000);
+    if (minutes < 1) return this.t().tmStateQuiet;
+    return this.t().tmStateQuietFor.replace('{time}', spanText(minutes));
+  }
+  protected usage(agent?: string): AgentUse | undefined {
+    return agentUse(this.reading(), agent, this.now(), this.lang());
+  }
+
+  private async load(): Promise<void> {
+    if (!this.known) {
+      try {
+        const { windows } = (await this.session.request('terminals/layout')) as { windows: SavedWindow[] };
+        if (!this.known) this.windows.set(windows);
+        this.known = true;
+      } catch (e) {
+        // A base without terminals knows no such route: no panel.
+        if (!(e instanceof RequestError && e.status === 404)) this.failed(e);
+        return;
+      }
+    }
+    await this.refresh();
+  }
+
+  /**
+   * Reads what is open; a terminal without a window here, opened on another device say, gets one. `swap` puts a new
+   * terminal in the window of one that ended.
+   */
+  protected async refresh(swap?: { from: string; to: string }): Promise<void> {
     try {
-      this.list.set((await this.session.request('terminals')) as TerminalList);
+      const list = (await this.session.request('terminals')) as TerminalList;
+      const open = new Set(list.terminals.map((x) => x.id));
+      for (const id of this.closing) if (!open.has(id)) this.closing.delete(id);
+      const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
+      this.list.set({ ...list, terminals });
+      this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
+      if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
+      for (const x of terminals) if (!this.windows().some((w) => w.id === x.id)) this.add(x);
     } catch (e) {
-      this.list.set(null);
-      // A base without terminals knows no such route: no panel.
-      if (e instanceof RequestError && e.status === 404) this.note.set('');
-      else this.failed(e);
+      this.failed(e);
     }
   }
   private failed(e: unknown): void {
@@ -189,17 +496,23 @@ export class TerminalsPanel {
     this.note.set(status === 0 ? this.t().tmOffline : status === 403 ? this.t().tmSignIn : (e as Error).message);
   }
 
-  protected async open(): Promise<void> {
+  protected launch(agent?: string): Promise<void> {
+    this.plus.set(false);
+    return this.open(this.folder(), agent);
+  }
+  /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
+  protected async open(folder: string, agent?: string, instead?: SavedWindow): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
-      const { id } = (await this.session.request('terminals', {
+      const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
-        body: JSON.stringify({ folder: this.folder(), ...this.size }),
-      })) as { id: string };
-      this.note.set('');
-      await this.read();
-      this.show(id);
+        body: JSON.stringify({ folder, ...(agent && { agent }), ...this.size }),
+      })) as { id: string; waits: boolean };
+      this.note.set(waits ? this.t().tmPressEnter : '');
+      this.fresh.set(id);
+      await this.refresh(instead && { from: instead.id, to: id });
+      this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
     } finally {
@@ -207,99 +520,101 @@ export class TerminalsPanel {
     }
   }
 
-  protected show(id: string): void {
-    this.drop();
-    this.lost.set('');
-    this.note.set('');
-    this.shown.set(id);
+  /** Shows the Files window, a new one or the one that is there. */
+  protected files(): void {
+    this.plus.set(false);
+    if (!this.windows().some((w) => w.id === FILES_ID)) this.put({ id: FILES_ID, show: 'files', folder: 'files' });
+    this.bring(FILES_ID);
+  }
+  protected readonly shownFile = computed<FileAt | null>(() => {
+    const w = this.windows().find((x) => x.id === FILE_ID);
+    return w?.path ? { place: w.folder, path: w.path } : null;
+  });
+  /** Shows a file of the tree in the one file window. */
+  protected file({ place, path }: FileAt): void {
+    if (this.windows().some((w) => w.id === FILE_ID))
+      this.change(this.windows().map((w) => (w.id === FILE_ID ? { ...w, folder: place, path } : w)));
+    else this.put({ id: FILE_ID, show: 'file', folder: place, path });
+    this.bring(FILE_ID);
+  }
+  /** A window that was only just added is drawn first. */
+  private bring(id: string): void {
+    afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
   }
 
-  protected async close(x: TerminalView): Promise<void> {
-    try {
-      await this.session.request(`terminals/${x.id}`, { method: 'DELETE' });
-      if (this.shown() !== x.id) setTimeout(() => void this.read(), 500);
-    } catch (e) {
-      this.failed(e);
-      await this.read();
+  protected async close(id: string): Promise<void> {
+    if (this.runs(id)) {
+      this.closing.add(id);
+      try {
+        await this.session.request(`terminals/${id}`, { method: 'DELETE' });
+      } catch (e) {
+        // Gone already is what was asked; anything else leaves the window as it is.
+        if (!(e instanceof RequestError && e.status === 404)) {
+          this.closing.delete(id);
+          this.failed(e);
+          return;
+        }
+      }
     }
+    this.note.set('');
+    this.change(this.windows().filter((w) => w.id !== id));
+    await this.refresh();
+    // What a terminal moved is known once it has ended.
+    if (this.closing.size) setTimeout(() => void this.refresh(), 500);
   }
 
-  private drop(): void {
-    const socket = this.socket;
-    this.socket = undefined;
-    this.live = false;
-    this.pasting = new PasteMode();
-    socket?.close();
+  private add({ id, folder, agent }: TerminalList['terminals'][number]): void {
+    this.put({ id, folder, ...(agent && { agent }) });
   }
-
-  private async connect(id: string, screen: BxTerminal): Promise<void> {
-    let ticket: string;
-    try {
-      ({ ticket } = (await this.session.request(`terminals/${id}/ticket`, { method: 'POST' })) as { ticket: string });
-    } catch (e) {
-      this.failed(e);
-      this.shown.set('');
-      await this.read();
+  private put(w: Pick<SavedWindow, 'id' | 'folder' | 'agent' | 'show' | 'path'>): void {
+    let windows = this.windows();
+    if (windows.length >= MAX_WINDOWS) {
+      const closed = windows.find((x) => !x.show && !this.runs(x.id)) ?? windows.find((x) => x.show);
+      windows = windows.filter((x) => x !== closed);
+    }
+    if (w.show === 'files') {
+      this.change([...besideTree(windows), { ...w, ...TREE_PLACE }]);
       return;
     }
-    if (this.shown() !== id) return;
-    const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/terminal?ticket=${ticket}`);
-    socket.binaryType = 'arraybuffer';
-    this.socket = socket;
-    let ended = false;
-    // Output waits for what came before it: written in one go with it, the emulator would answer before `live`.
-    let turn = Promise.resolve();
-    socket.onopen = () => {
-      if (this.size) this.fit(this.size);
-    };
-    socket.onmessage = ({ data }) => {
-      if (typeof data !== 'string') {
-        const output = new Uint8Array(data as ArrayBuffer);
-        if (this.socket === socket) this.pasting.see(output);
-        turn = turn.then(() => void screen.write(output));
-        return;
-      }
-      const said = JSON.parse(data) as { live: true } | { exit: number | null };
-      if ('live' in said) {
-        // The emulator loads on its own: focus works once it is there.
-        turn = turn
-          .then(() => screen.write(''))
-          .then(() => {
-            if (this.socket !== socket) return;
-            this.live = true;
-            screen.focus();
-          });
-        return;
-      }
-      ended = true;
-      const { exit } = said;
-      this.note.set(exit === null ? this.t().tmEnded : `${this.t().tmExit} ${exit}`);
-    };
-    socket.onclose = () => {
-      if (this.socket !== socket) return;
-      this.socket = undefined;
-      this.shown.set('');
-      if (!ended) {
-        this.note.set(this.t().tmLost);
-        this.lost.set(id);
-      }
-      void this.read();
-    };
+    const tree = windows.some((x) => x.id === FILES_ID);
+    const cell = tree && windows.length === 1 ? undefined : freeCell(windows);
+    const beside = tree && !cell ? placeBesideTree(windows, FILES_ID) : undefined;
+    const place = beside?.place ?? cell;
+    const next = [...(beside?.windows ?? windows), { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
+    this.change(place ? next : tiled(next, 'grid'));
+  }
+  protected arrange(preset: WindowPreset): void {
+    this.change(tiled(this.windows(), preset));
+  }
+  protected move(places: readonly WindowRect[]): void {
+    this.change(placed(this.windows(), places));
   }
 
-  protected paste(text: string): void {
-    this.type(this.pasting.text(text));
+  private change(windows: SavedWindow[]): void {
+    this.windows.set(windows);
+    clearTimeout(this.saving);
+    this.saving = setTimeout(() => void this.save(), SAVE_AFTER_MS);
   }
-  protected type(text: string): void {
-    if (!this.live) return;
-    const bytes = new TextEncoder().encode(text);
-    // A frame over the service's limit ends the connection, so a long paste goes in parts.
-    for (let i = 0; i < bytes.length; i += FRAME)
-      if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(bytes.subarray(i, i + FRAME));
-  }
-  protected fit(size: TerminalSize): void {
-    this.size = size;
-    if (this.socket?.readyState === WebSocket.OPEN)
-      this.socket.send(JSON.stringify({ cols: size.cols, rows: size.rows }));
+  private async save(): Promise<void> {
+    clearTimeout(this.saving);
+    this.saving = undefined;
+    try {
+      await this.session.request('terminals/layout', {
+        method: 'PUT',
+        // Each at its own place, trimmed: a layout kept from before F-174-T65 may end a hair outside the area.
+        body: JSON.stringify({ windows: placed(this.windows(), this.windows()) }),
+      });
+    } catch (e) {
+      this.failed(e);
+    }
   }
 }
+
+const tiled = (windows: SavedWindow[], preset: WindowPreset): SavedWindow[] =>
+  placed(
+    windows,
+    presetLayout(
+      preset,
+      windows.map((w) => w.id),
+    ),
+  );

@@ -1,6 +1,7 @@
 // @ts-check
-// F-090-T12 adds the job view: PR, checks, changes, and the actions as the owner's cards (Stop, Open PR, Approve,
-// Ask for changes), with no merge button; an approved Approve card runs gh pr review --approve.
+// F-090-T12 adds the job view: PR, checks, changes, and the actions as the owner's cards (Stop, Open PR, Approve),
+// with no merge button; an approved Approve card runs gh pr review --approve. F-216-T11: Ask for
+// changes is the owner's own press and starts at once, without a card.
 // F-090-T10: the Coding jobs card end to end (on /coding since F-174-T11, moved from /full) in Chrome (run `npm run build` first): a running job's output
 // streams from the service, redacted; it ends with the job; a reload shows it again; Italian, axe in Simple and Eva,
 // dark and light, and at 320 px. Neutral invented data and an invented secret only.
@@ -17,6 +18,7 @@ import { readCodingJobChanges, readCodingJobFile } from '../src/coding-job-chang
 import { findCodingJob, readCodingJobView } from '../src/coding-job-view.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { hold } from './fixtures/home.mjs';
 
 const AXE = axeRun('nerv-coding-jobs-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
@@ -40,15 +42,18 @@ test('the Coding jobs card streams a running job’s redacted output until it en
   let say = () => {};
   /** @type {() => void} */
   let finish = () => {};
+  /** @type {{ folder: string, prompt: string }[]} */
+  const runs = [];
   const finished = new Promise((r) => (finish = () => r(undefined)));
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-    runnerFor: () => async (folder, _p, _s, onOutput) => {
+    runnerFor: () => async (folder, prompt, _s, onOutput) => {
+      runs.push({ folder, prompt });
       say = (t) => onOutput?.(t);
       await finished;
       // B-565: a commit with an invented token; the job view and the PR's card say that a value is hidden.
-      writeFileSync(join(folder, 'b.txt'), 'shown\nghp_inventedINVENTED0123456789ABCD\n');
+      writeFileSync(join(folder, 'b.txt'), `shown ${runs.length}\nghp_inventedINVENTED0123456789ABCD\n`);
       execFileSync('git', ['-C', folder, 'add', '.']);
       execFileSync('git', [
         '-C',
@@ -79,6 +84,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
     setLanguage: async (language) => ({ language }),
     // The service's /api/actions path: one sortie per owner action, through the gate (cards for these tools).
     act: (action) => {
+      asked.push(action.tool);
       const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
       return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
     },
@@ -108,6 +114,8 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       );
     },
   });
+  /** B-607: every action the page asked for. @type {string[]} */
+  const asked = [];
   const pendingTools = () =>
     store.db
       .prepare('SELECT a.tool AS tool FROM approvals p JOIN actions a ON a.id = p.action_id WHERE p.decision IS NULL')
@@ -174,11 +182,14 @@ test('the Coding jobs card streams a running job’s redacted output until it en
 
       // F-090-T12: while it runs, Stop is the only action, and it is the owner's card.
       await until(`!!document.querySelector('${row} [data-testid="cj-stop"]')`, 5000);
-      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"] button').click()`);
+      // B-607: Enter held down on Stop asks once.
+      await evaluate(`document.querySelector('${row} [data-testid="cj-stop"] button').focus()`);
+      await hold(page, 'Enter', 1500);
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
       );
+      assert.deepEqual(asked, ['coding.stop_job']);
       assert.deepEqual(pendingTools(), ['coding.stop_job']);
       const [stopCard] = store.ledger.pendingApprovals();
       store.decide(stopCard.id, 'reject', 'owner');
@@ -217,11 +228,15 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         ),
         false,
       );
-      await evaluate(`document.querySelector('${row} [data-testid="cj-open-pr"] button').click()`);
+      // B-607: two quick clicks ask once.
+      await evaluate(
+        `{ const b = document.querySelector('${row} [data-testid="cj-open-pr"] button'); b.click(); b.click(); }`,
+      );
       await until(
         `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.includes('approval card')`,
         10000,
       );
+      assert.equal(asked.filter((t) => t === 'coding.push_pr').length, 1);
       assert.ok(pendingTools().includes('coding.push_pr'));
       const cards = store.db.prepare("SELECT args FROM actions WHERE tool = 'coding.push_pr'").all();
       assert.match(JSON.stringify(cards), /1 secret value hidden in these changes/);
@@ -229,9 +244,30 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         `(() => { const t = document.querySelector('${row} [data-testid="cj-change-text"]'); t.value = 'rename the helper'; })()`,
       );
       await evaluate(`document.querySelector('${row} [data-testid="cj-ask-changes"] button').click()`);
-      await until(`!!document.querySelector('${row} [data-testid="cj-act-note"]')`, 5000);
-      await new Promise((r) => setTimeout(r, 300));
-      assert.ok(pendingTools().includes('coding.followup_job'));
+      // F-216-T11 (owner, 2026-12-23): the press itself starts it, with no card. The note of Open PR stands there until then.
+      const note = `document.querySelector('${row} [data-testid="cj-act-note"]')?.textContent.trim()`;
+      await until(`${note} && !${note}.includes('approval card') && ${note} !== 'Starting…'`, 10000);
+      assert.equal(await evaluate(note), 'Started.');
+      assert.ok(!pendingTools().includes('coding.followup_job'), 'no card waits');
+      const followUps = store.db
+        .prepare(
+          "SELECT s.source AS source, a.args AS args FROM actions a JOIN sorties s ON s.id = a.sortie_id WHERE a.tool = 'coding.followup_job'",
+        )
+        .all()
+        .map((r) => ({ source: r.source, args: JSON.parse(String(r.args)) }));
+      assert.deepEqual(followUps, [{ source: 'owner-press', args: { jobId, prompt: 'rename the helper' } }]);
+      // The new run is a job of its own in the list, in the first one's folder; the rest of the test stays on the first.
+      const next = `nerv-coding-jobs-card li[data-job^="${jobId}-c"]`;
+      await until(`/completed/.test(document.querySelector('${next} .state')?.textContent ?? '')`, 30000);
+      assert.equal(runs.length, 2);
+      assert.equal(runs[1].folder, runs[0].folder);
+      assert.match(runs[1].prompt, /rename the helper/);
+      assert.equal(await evaluate(`document.querySelectorAll('nerv-coding-jobs-card li[data-job]').length`), 2);
+      assert.equal(
+        await evaluate(`document.querySelector('${row} .toggle button').getAttribute('aria-expanded')`),
+        'true',
+        'the first job stays open',
+      );
 
       // With its PR open: Approve, whose approved card runs gh pr review --approve and nothing that merges.
       prOpen = true;

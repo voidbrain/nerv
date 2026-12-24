@@ -5,29 +5,43 @@ import { servesHost, type HostNames } from './host-check.ts';
 import { MAX_FRAME, TerminalRefused, type Terminals } from './terminals.ts';
 
 export const TERMINAL_PATH = '/terminal';
+const SIGN_IN = 'Terminals open only from the dashboard, signed in on this base.';
 
 /**
  * `who` is the owner's sign-in that asked: a dashboard session or a paired device, which may type too (owner
- * 2026-12-22, F-174-T28). The admin token, which programs hold, is none and is refused.
+ * 2026-12-22, F-174-T28). The admin token, which programs hold, is none and is refused. It is asked again once the
+ * request has fully arrived: a device removed meanwhile opens and keeps nothing (F-174-T13).
  */
 export async function handleTerminalRoute(
   terminals: Terminals,
   req: IncomingMessage,
   path: string,
-  who: { bearer: string; device: string } | undefined,
+  signIn: () => { bearer: string; device: string; deviceId: string } | undefined,
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
+  const who = signIn();
   if (!who) {
-    reply(403, { error: 'Terminals open only from the dashboard, signed in on this base.' });
+    reply(403, { error: SIGN_IN });
     return;
   }
-  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket)?$/.exec(path);
+  const input = async () => {
+    const value = await readBody(req);
+    if (!signIn()) throw new TerminalRefused(403, SIGN_IN);
+    return value;
+  };
+  const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket|\/drop)?$/.exec(path);
   try {
     if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
     else if (path === '/api/terminals' && req.method === 'POST')
-      reply(201, await terminals.open(await readBody(req), who.device));
-    else if (one?.[2] && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
+      reply(201, await terminals.open(await input(), who.device));
+    else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
+    else if (path === '/api/terminals/layout' && req.method === 'PUT') {
+      await terminals.saveLayout(who.deviceId, await input());
+      reply(200, { ok: true });
+    } else if (one?.[2] === '/drop' && req.method === 'POST')
+      reply(200, await terminals.dropped(one[1]!, await input()));
+    else if (one?.[2] === '/ticket' && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
     else if (one && !one[2] && req.method === 'DELETE') {
       terminals.close(one[1]!);
       reply(200, { ok: true });
