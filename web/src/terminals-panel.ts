@@ -3,6 +3,7 @@ import {
   BxBadge,
   BxButton,
   BxIconButton,
+  BxMeter,
   BxSelect,
   BxWindow,
   BxWindowLayout,
@@ -12,16 +13,19 @@ import {
   type WindowRect,
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
-import type { SavedWindow, TerminalList } from '../../src/terminal-view.ts';
+import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { freeCell, placed } from '../../src/terminal-windows.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
+import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
 import { TerminalWindow } from './terminal-window.ts';
+import { UsageReading } from './usage-reading.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 16;
 const SAVE_AFTER_MS = 1000;
+const CLOCK_EVERY_MS = 10_000;
 
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
@@ -30,7 +34,7 @@ const SAVE_AFTER_MS = 1000;
  */
 @Component({
   selector: 'nerv-terminals-panel',
-  imports: [BxBadge, BxButton, BxIconButton, BxSelect, BxWindow, BxWindowLayout, TerminalWindow],
+  imports: [BxBadge, BxButton, BxIconButton, BxMeter, BxSelect, BxWindow, BxWindowLayout, TerminalWindow],
   host: { '[attr.data-on]': 'on()' },
   template: `
     @if (list() || note()) {
@@ -109,9 +113,21 @@ const SAVE_AFTER_MS = 1000;
               <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
                 @for (w of windows(); track w.id) {
                   <ng-template #state>
-                    <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                      runs(w.id) ? t().tmStateOpen : t().tmStateClosed
-                    }}</bx-badge>
+                    @if (told(w.id); as s) {
+                      @if (s.state === 'quiet') {
+                        <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                          quiet(s.since)
+                        }}</bx-badge>
+                      } @else {
+                        <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
+                          s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
+                        }}</bx-badge>
+                      }
+                    } @else {
+                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                        runs(w.id) ? t().tmStateOpen : t().tmStateClosed
+                      }}</bx-badge>
+                    }
                     @if (readOnly(w.folder)) {
                       <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
                     }
@@ -141,7 +157,29 @@ const SAVE_AFTER_MS = 1000;
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
                       (reopen)="open(w.folder, w.agent, w)"
-                    />
+                      (says)="hear(w.id, $event)"
+                    >
+                      @if (told(w.id); as s) {
+                        @let u = usage(w.agent);
+                        @if (s.line || u) {
+                          <div class="says">
+                            <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
+                            @if (u) {
+                              <bx-meter
+                                data-testid="tm-usage"
+                                [title]="u.title"
+                                [label]="u.label"
+                                [value]="u.used"
+                                [valueText]="u.text"
+                                [tone]="u.tone"
+                              />
+                              <!-- The meter says it to a screen reader. -->
+                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
+                            }
+                          </div>
+                        }
+                      }
+                    </nerv-terminal-window>
                   </ng-template>
                 }
               </bx-window-layout>
@@ -202,6 +240,32 @@ const SAVE_AFTER_MS = 1000;
       font-size: 12px;
       color: var(--muted);
     }
+    .says {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .last {
+      flex: 1 1 128px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .use {
+      white-space: nowrap;
+    }
+    .full {
+      color: var(--danger);
+    }
+    .says bx-meter {
+      flex: 0 1 96px;
+    }
     .moved {
       color: var(--warn);
     }
@@ -227,7 +291,9 @@ const SAVE_AFTER_MS = 1000;
   `,
 })
 export class TerminalsPanel {
-  protected readonly t = inject(Language).t;
+  private readonly language = inject(Language);
+  protected readonly t = this.language.t;
+  private readonly lang = this.language.lang;
   private readonly session = inject(Session);
   protected readonly presets = WINDOW_PRESETS;
   protected readonly presetWord = computed<Record<WindowPreset, string>>(() => ({
@@ -239,6 +305,11 @@ export class TerminalsPanel {
   /** Set while terminals can be opened here: the page then gives them the wide column. */
   protected readonly on = computed(() => (this.list()?.off === null ? '' : null));
   protected readonly windows = signal<SavedWindow[]>([]);
+  /** F-174-T05: what each agent's terminal says, and its provider's use as the header read it. */
+  protected readonly says = signal<Record<string, AgentSays>>({});
+  private readonly reading = inject(UsageReading).view;
+  /** For "quiet for 2 min"; moves while an agent's window is here. */
+  private readonly now = signal(Date.now());
   protected readonly picked = signal('');
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
@@ -290,6 +361,12 @@ export class TerminalsPanel {
       opener.asked.set('');
       untracked(() => void this.open(folder));
     });
+    const agents = computed(() => this.windows().some((w) => w.agent && this.runs(w.id)));
+    effect((clean) => {
+      if (!agents()) return;
+      const clock = setInterval(() => this.now.set(Date.now()), CLOCK_EVERY_MS);
+      clean(() => clearInterval(clock));
+    });
     inject(DestroyRef).onDestroy(() => {
       opener.folders.set(new Set());
       if (this.saving) void this.save();
@@ -319,6 +396,25 @@ export class TerminalsPanel {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
 
+  /** What a running agent says; nothing once it has ended and the window is a plain terminal again. */
+  protected told(id: string): AgentSays | undefined {
+    const says = this.runs(id) ? this.says()[id] : undefined;
+    return says?.state === 'ended' ? undefined : says;
+  }
+  protected hear(id: string, says: AgentSays): void {
+    this.now.set(Date.now());
+    this.says.update((all) => ({ ...all, [id]: says }));
+  }
+  /** "quiet" in its first minute, then with the time. */
+  protected quiet(since = this.now()): string {
+    const minutes = Math.floor((this.now() - since) / 60_000);
+    if (minutes < 1) return this.t().tmStateQuiet;
+    return this.t().tmStateQuietFor.replace('{time}', spanText(minutes));
+  }
+  protected usage(agent?: string): AgentUse | undefined {
+    return agentUse(this.reading(), agent, this.now(), this.lang());
+  }
+
   private async load(): Promise<void> {
     if (!this.known) {
       try {
@@ -345,6 +441,7 @@ export class TerminalsPanel {
       for (const id of this.closing) if (!open.has(id)) this.closing.delete(id);
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
+      this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
       if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
       for (const x of terminals) if (!this.windows().some((w) => w.id === x.id)) this.add(x);
     } catch (e) {
