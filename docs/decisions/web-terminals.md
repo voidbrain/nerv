@@ -165,12 +165,20 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 A browser never gives a page the absolute path of a file dropped from Finder: it sees only the name, size and date.
 So, by source:
 
-- **From NERV** (a blueprint file, an upload, a worktree file in the tree view): the drag carries NERV's own path in a
-  private data type, and the drop pastes it quoted. No question.
+- **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
+  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T13).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
   terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
   offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
   nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
+  The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
+  the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04).
+
+**A file's name is another person's text** (F-174-T04). A path with a control character, a line break, an escape
+sequence or a mark that reorders text is refused, never cleaned. Quoting alone does not protect: macOS's bash 3.2, with no
+language set, takes the bytes of an accent as the key "expand this line", and on 2026-12-24 a well quoted name ran its
+command there with no Enter. So a path is pasted only between paste marks, to a program that asked for them, as zsh and
+the agents do; any other gets nothing, and the window says so.
 
 The drop never presses Enter: it pastes, quoted for the owner's shell, and the owner runs it.
 

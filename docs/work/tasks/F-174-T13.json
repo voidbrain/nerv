@@ -12,7 +12,8 @@
     "Owner 2026-12-19 in chat: \"ok\" to docs/decisions/coding-remote-hosts.md question 2: \"Open folder\" takes any folder under his home that he picks, never above it and never the coding jobs' denied folders",
     "2026-12-23: the words on each place while a file is dragged, and the drop on the empty area, are F-174-T50. A drop on the file viewer uploads nothing any more, it opens the file read-only (F-174-T50): the owner, 2026-12-23 in chat, \"ok\", in place of their words of 2026-12-15. Opening any Git folder as a project is F-174-T47",
     "Coordinator 2026-12-22, from the drawing of the whole page: the launch row has a button for Files too, and the Files window and an open file close like a terminal window does",
-    "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)"
+    "Owner 2026-12-22, from the picture of the whole page: on a folder in the tree, 'Open a terminal here' is also in a right-click menu, and the same menu opens from the keyboard (Shift+F10 or the menu key)",
+    "2026-12-24, from F-174-T04: a file of the tree dragged onto a terminal pastes its path, by the same rules (src/terminal-drop.ts, PasteMode.path); the base checks that the path lies in a folder the tree may show"
   ],
   "dependsOn": [
     "F-174-T02"
