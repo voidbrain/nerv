@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-613-T02",
+  "parent": "B-613",
+  "title": "Failing tests first: the slicer's warning is on the print card in plain words, and time and grams come from its result.json",
+  "goal": "Failing tests first: the slicer's warning is on the print card in plain words, and time and grams come from its result.json",
+  "status": "planned",
+  "acceptance": [
+    "Bambu Studio writes sliced_plates[].warning_message in result.json in the slice's temporary folder and NERV dropped it; for a part with floating regions the print card now says so in plain words with the part's name, in English and Italian. It does not refuse the print. A warning NERV does not know is said as such, without its text.",
+    "The estimate was \"unknown\" although result.json has total_predication (seconds) and total_used_g: time and grams come from there, and from the slicer's text when the file is missing or broken. Tests use an invented result.json."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

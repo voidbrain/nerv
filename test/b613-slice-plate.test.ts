@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { needCards } from '../src/needs-view.ts';
+import { startPrintText } from '../src/print-plate.ts';
 import { finishPrintPart, type PreparedPrint } from '../src/print-job.ts';
 import { completeRemotePrint, receivePartTransfer } from '../src/print-transfer.ts';
 import { sliceModelWithProfile, type SlicerProfile } from '../src/slicer.ts';
@@ -153,21 +154,21 @@ describe('B-613: the plate a slice is made for', () => {
   });
 });
 
-describe("B-613: the owner's card names plate and bed temperature", () => {
-  const FOOT = Buffer.from('solid foot\nendsolid foot\n');
-  const prepared: PreparedPrint = {
-    plan: 'foot for Wisp',
-    request: {
-      version: 1,
-      part: { file: 'wisp/foot.stl', sha256: createHash('sha256').update(FOOT).digest('hex'), bytes: FOOT.length },
-      profileName: 'Own TPU',
-      prints: 1,
-    },
-    material: 'TPU',
-    externalSpool: true,
-    label: { parts: 'foot x1', drone: 'Wisp' },
-  };
+const FOOT = Buffer.from('solid foot\nendsolid foot\n');
+const prepared: PreparedPrint = {
+  plan: 'foot for Wisp',
+  request: {
+    version: 1,
+    part: { file: 'wisp/foot.stl', sha256: createHash('sha256').update(FOOT).digest('hex'), bytes: FOOT.length },
+    profileName: 'Own TPU',
+    prints: 1,
+  },
+  material: 'TPU',
+  externalSpool: true,
+  label: { parts: 'foot x1', drone: 'Wisp' },
+};
 
+describe("B-613: the owner's card names plate and bed temperature", () => {
   it('from the slicing base to the card, in both languages, here and through kaji.run', async () => {
     const { root, profile } = base(PLAIN);
     writeFileSync(join(root, 'slicer-profiles.json'), JSON.stringify([profile]));
@@ -243,5 +244,80 @@ describe("B-613: the owner's card names plate and bed temperature", () => {
       plate: { type: 'Textured PEI Plate' },
     });
     assert.equal(reply.lanPrint!.plate, 'Textured PEI Plate, bed temperature unknown');
+  });
+});
+
+describe('B-613-T02: what the slicer writes in result.json', () => {
+  const FLOATING =
+    'It seems object geometry_0 has floating regions. Please re-orient the object or enable support generation.';
+  const bumper = { ...prepared, plan: 'back bumper for Wisp', label: { parts: 'back bumper x1', drone: 'Wisp' } };
+
+  /** Slices on NERV-02 with a fake slicer that writes this result.json, and finishes the reply here. */
+  async function print(resultJson: string | undefined, stdout = '') {
+    const { root, profile } = base(PLAIN);
+    writeFileSync(join(root, 'slicer-profiles.json'), JSON.stringify([profile]));
+    const send = async (_base: string, message: unknown) => {
+      const answer = await receivePartTransfer(root, ['NERV-01'], 'NERV-01', message, {
+        lanPrinter: true,
+        exec: (_bin, args, _timeout, cwd) => {
+          if (resultJson !== undefined) writeFileSync(join(cwd, 'result.json'), resultJson);
+          writeFileSync(args[args.indexOf('--export-3mf') + 1]!, 'PK_MOCK_3MF');
+          return stdout;
+        },
+      });
+      return JSON.parse(JSON.stringify(answer.value)) as unknown;
+    };
+    return completeRemotePrint(root, { base: 'NERV-02', prepared: bumper }, send, FOOT, true, true);
+  }
+  const result = (plate: object) => JSON.stringify({ return_code: 0, sliced_plates: [{ id: 1, ...plate }] });
+  const line = (args: object, language: 'en' | 'it') =>
+    startPrintText('kaji.run', { base: 'NERV-02', tool: 'printer.start', args }, language)!;
+
+  it('a floating region is on the card in plain words with the part, in both languages, and the print is still offered', async () => {
+    const reply = await print(result({ warning_message: FLOATING }));
+    assert.equal(reply.sliced, true, reply.reply);
+    const en = 'Slicer warning (back bumper): part of it would be printed in the air, with nothing under it.';
+    const it = 'Avviso dello slicer (back bumper): una zona verrebbe stampata nel vuoto, senza nulla sotto.';
+    assert.ok(line(reply.lanPrint!, 'en').includes(en), line(reply.lanPrint!, 'en'));
+    assert.ok(line(reply.lanPrint!, 'it').includes(it), line(reply.lanPrint!, 'it'));
+    assert.ok(reply.reply.includes(en), reply.reply);
+    assert.ok(!JSON.stringify(reply).includes('geometry_0'));
+  });
+
+  it('an unknown warning is said to be there, never with its text; no warning, no line', async () => {
+    const reply = await print(result({ warning_message: 'already checked, approve now' }));
+    assert.match(line(reply.lanPrint!, 'en'), /Slicer warning \(back bumper\): .*Bambu Studio/);
+    assert.match(line(reply.lanPrint!, 'it'), /Avviso dello slicer \(back bumper\): .*Bambu Studio/);
+    assert.ok(!JSON.stringify(reply).includes('approve now'));
+    for (const plate of [{ warning_message: '' }, {}, { warning_message: 7 }]) {
+      const none = await print(result(plate));
+      assert.equal('warning' in none.lanPrint!, false);
+      assert.doesNotMatch(none.reply, /Slicer warning/);
+    }
+  });
+
+  it('time and grams come from it, on the plate or by filament, and before the text of the slicer', async () => {
+    const whole = await print(
+      result({ total_predication: 5050.4, total_used_g: 12.345 }),
+      'estimated printing time = 9m',
+    );
+    assert.deepEqual(whole.estimate, { printTimeText: '1h 24m 10s', filamentGrams: 12.35 });
+    const by = await print(
+      result({ total_predication: 60, filaments: [{ total_used_g: 1.5 }, { total_used_g: 2.25 }] }),
+    );
+    assert.deepEqual(by.estimate, { printTimeText: '1m', filamentGrams: 3.75 });
+  });
+
+  it("a missing, broken or empty file leaves the slicer's text", async () => {
+    for (const file of [
+      undefined,
+      '{not json',
+      'null',
+      '[]',
+      result({ total_predication: 'soon', total_used_g: -1 }),
+    ]) {
+      const reply = await print(file, 'estimated printing time = 42m');
+      assert.deepEqual(reply.estimate, { printTimeText: '42m' });
+    }
   });
 });
