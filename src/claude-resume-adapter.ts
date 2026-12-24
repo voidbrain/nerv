@@ -82,10 +82,11 @@ const defaultRunner =
 
 const LIMIT = /\b(rate|usage|token)[_ ]?limit/i;
 
-/** What `--output-format json` printed, as coding jobs read it; null when it printed no result. */
+/** What `--output-format json` printed, as coding jobs read it; null when it does not say how it went (`is_error`). */
 function claudeResult(stdout: string): { ok: boolean; text: string } | null {
   try {
-    return parseAgentOutput('claude', stdout);
+    const { is_error: failed } = JSON.parse(stdout) as { is_error?: unknown };
+    return typeof failed === 'boolean' ? parseAgentOutput('claude', stdout) : null;
   } catch {
     return null;
   }
@@ -223,8 +224,9 @@ export class ClaudeCodeResumeAdapter {
     // B-608-T03: the program's own result says whether it failed; what a finished session wrote says nothing of a limit.
     const said = claudeResult(result.stdout);
     if (result.exitCode !== 0 || said?.ok === false) {
-      // The text of a failed result is Claude's own message; without one, all it printed is read, more broadly.
-      const words = `${said ? said.text : result.stdout}\n${result.stderr}`;
+      // The text of a failed result is Claude's own message, that of a success its answer, which says nothing here;
+      // without a result, all it printed is read, more broadly.
+      const words = said?.ok ? '' : `${said ? said.text : result.stdout}\n${result.stderr}`;
       const limit = saysLimit(words) || LIMIT.test(words) || (!said && /quota|try again/i.test(words));
       if (limit && result.exitCode !== 0)
         return { kind: 'deferred', reason: 'Provider token/rate limit still active at deadline.' };

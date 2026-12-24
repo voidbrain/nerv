@@ -114,6 +114,9 @@ const AT_LIMIT =
   /(?<!not your )\b(usage|session|weekly) limit\b|\byou['’]ve (hit|reached) your (?!fast )(\w+ )?limit\b/i;
 /** The program's own words that its usage limit is reached (F-090-T14). */
 export const saysLimit = (text: string): boolean => AT_LIMIT.test(text);
+/** The same for a run that ended well: only when it says nothing before them, as its answer may be about a limit. */
+export const saysOnlyLimit = (text: string): boolean =>
+  new RegExp(`^(claude ai )?(${AT_LIMIT.source})`, 'i').test(text.trim());
 
 const startFailure = (bin: string, err: unknown): ResumeRunError => {
   const code = (err as NodeJS.ErrnoException).code;

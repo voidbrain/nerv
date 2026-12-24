@@ -13,6 +13,7 @@
     "The first Ctrl-C says at once that NERV is stopping; a second one kills the session and ends the command. A session whose program had not started waits again, with its attempt. A second signal within a second is the same press: `npm start` passes on what the terminal has sent already.",
     "2026-12-24, as an invented launchd service (exit timeout 5), stopped while it resumed a stand-in that ignores the signal and has a child in a group of its own: at load 30, 4 of 4 stops left nothing. At load 50 to 125, 5 of 8 left something behind; the next start ended all of it within 6 to 23 seconds once the load was over, told the owner once and ran nothing again (8 of 8). While a load of 140 or more goes on, that takes longer than two and a half minutes.",
     "saysLimit has the words of the installed Claude Code 2.1.358, read in the program and not run: \"You've hit your limit\", the same with one word before limit, and \"You've reached your Fable limit\"; not the fast limit, the monthly spend limit or \"not your usage limit\". \"5-hour limit reached\" is no message there.",
+    "From the work on Antigravity, 2026-12-24, for the two helpers that read start times: they are better read in UTC, and \"the table could not be read\" is not \"the process is gone\". How the two are joined is written in B-493-T15's record.",
     "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start."
   ],
   "dependsOn": [

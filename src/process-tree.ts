@@ -294,11 +294,17 @@ export async function endWithin(
       if (!runs() && tracker.lastSeen().length === 0) break;
     }
     const hold = !force?.aborted && runs() && tracker.identified && !tracker.readSince(started);
-    send(hold ? 'SIGSTOP' : 'SIGKILL');
+    // What is held keeps its number, so these stay the right ones however long the look takes.
+    const frozen = hold ? [-child.pid!, ...tracker.lastSeen(true)] : [];
+    if (hold) signal(frozen, 'SIGSTOP');
+    else send('SIGKILL');
     const read = await Promise.race([within(tracker.sample(), lookMs), ...(hold ? [now] : [])]);
     const seen = typeof read === 'number';
     tracker.held = hold && !seen && holdUnseen && !force?.aborted;
-    if (!tracker.held) send('SIGKILL');
+    if (!tracker.held) {
+      signal(runs() ? frozen : frozen.slice(1), 'SIGKILL');
+      send('SIGKILL');
+    }
     return seen;
   } finally {
     if (forced) force?.removeEventListener('abort', forced);
