@@ -4,14 +4,23 @@
   "parent": "B-405",
   "title": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
   "goal": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test, committed failing first, compares the computed styles (border-radius, font-size, font-family, line-height, padding, border) of matching parts in the old and the new dashboard under Eva, orange, dark and light, and they match; screenshots of both side by side at 1440 px match for the owner; Simple is unchanged (its tests unchanged and passing).",
-    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt: test/eva-old-look.browser.mjs and the EVA rules in web/src/dashboard/shell.ts, web/src/ui.ts and web/src/styles.css; the 🧱 Bricks eva.css spacing sits on Bricks branch fix/b-405-eva-old-look, no PR. Bricks first. The record came from branch fix/b-405-eva-old-look (PR #1765, closed, branch kept)."
+    "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt: test/eva-old-look.browser.mjs and the EVA rules in web/src/dashboard/shell.ts, web/src/ui.ts and web/src/styles.css; the 🧱 Bricks eva.css spacing sits on Bricks branch fix/b-405-eva-old-look, no PR. Bricks first. The record came from branch fix/b-405-eva-old-look (PR #1765, closed, branch kept).",
+    "Owner 2026-12-23 on the old and new pictures: \"new page still missing japan text\", \"sizes seems fine\". Every Japanese and Hebrew text of the old page is on the new one, under Eva only, named as such and not read aloud; the header has the old words on one line at 1440 px, and what the old header did not have (connection, links, language) stands in the line above it",
+    "2026-12-23, the review's small point: the MAGI's result word stays on one line at 1240, 1440 and 1600 px while its reason wraps (test/sortie-flow.browser.mjs)"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "web/src/eva-dashboard.css",
+    "web/src/dashboard/eva-columns.ts",
+    "web/src/crt-overlay.ts",
+    "test/eva-old-look.browser.mjs",
+    "test/eva-columns.browser.mjs",
+    "web/src/dashboard/shell.ts",
+    "web/src/sephirot-tree.ts",
+    "web/src/pixel-mark.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -43,6 +52,10 @@
     {
       "pr": 2068,
       "note": "salvaged from the stale PRs closed 2026-12-19"
+    },
+    {
+      "pr": 2554,
+      "note": "recorded"
     }
   ],
   "areas": [

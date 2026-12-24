@@ -12,6 +12,7 @@ import {
 } from '../../src/settings-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 
@@ -29,6 +30,12 @@ type Note = {
   key?: 'stSaved' | 'stReloaded' | 'stNotReloaded' | 'stRevoked';
   text?: string;
 } | null;
+
+const CHECK = { key: 'checkHour', label: 'stCheckAt' } as const;
+const APPLY = { key: 'applyHour', label: 'stApplyAt' } as const;
+const QUIET_FROM = { key: 'quietFrom', label: 'stQuietFrom' } as const;
+const QUIET_UNTIL = { key: 'quietUntil', label: 'stQuietUntil' } as const;
+const HOURS = [CHECK, APPLY, QUIET_FROM, QUIET_UNTIL];
 
 /**
  * F-130-T03: the Settings section on /full, moved from the old dashboard: the update schedule and daily brief (GET and
@@ -52,9 +59,10 @@ type Note = {
               <option value="apply" [selected]="draft().mode === 'apply'">{{ t().stApply }}</option>
               <option value="notify" [selected]="draft().mode === 'notify'">{{ t().stNotify }}</option>
             </select>
-            @for (f of hours; track f.key) {
-              <span>{{ t()[f.label] }}</span>
+            @for (row of hours(); track row[0].key) {
+              <span>{{ row.length > 1 ? t().stQuiet : t()[row[0].label] }}</span>
               <span class="hour">
+                @for (f of row; track f.key) {
                 <input
                   type="number"
                   min="0"
@@ -64,7 +72,8 @@ type Note = {
                   [attr.aria-label]="t()[f.label]"
                   [value]="draft()[f.key]"
                   [disabled]="busy()"
-                />:00
+                />:00{{ $last ? '' : ' –' }}
+                }
               </span>
             }
             <span>{{ t().stBrief }}</span>
@@ -319,14 +328,13 @@ type Note = {
 })
 export class SettingsPanel {
   private readonly session = inject(Session);
+  private readonly theme = inject(ThemeService);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
-  protected readonly hours = [
-    { key: 'checkHour', label: 'stCheckAt' },
-    { key: 'applyHour', label: 'stApplyAt' },
-    { key: 'quietFrom', label: 'stQuietFrom' },
-    { key: 'quietUntil', label: 'stQuietUntil' },
-  ] as const;
+  /** A row each; under Eva the two quiet hours share one, as on the old page. */
+  protected readonly hours = computed(() =>
+    this.theme.choice().theme === 'eva' ? [[CHECK], [APPLY], [QUIET_FROM, QUIET_UNTIL]] : HOURS.map((h) => [h]),
+  );
 
   private readonly policy = signal<unknown>(null);
   private readonly schedule = signal<unknown>(null);

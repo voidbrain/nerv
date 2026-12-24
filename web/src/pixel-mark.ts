@@ -25,7 +25,7 @@ import { pixelMark, type MarkKey } from '../../src/pixel-mark.ts';
       width: 20px;
       height: 20px;
       border: 1px solid currentColor;
-      background: var(--bg);
+      background: #000;
     }
     svg,
     img {

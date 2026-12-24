@@ -43,10 +43,21 @@ export class LedgerApprovals {
     return (
       this.host.db
         .prepare(
-          'SELECT id,card,expires,decision FROM approvals WHERE decision IS NULL AND expires>? ORDER BY expires,rowid LIMIT ? OFFSET ?',
+          `SELECT a.id,a.card,a.expires,a.decision,x.created FROM approvals a JOIN actions x ON x.id=a.action_id
+           WHERE a.decision IS NULL AND a.expires>? ORDER BY a.expires,a.rowid LIMIT ? OFFSET ?`,
         )
-        .all(iso(now), limit, offset) as { id: string; card: string; expires: string; decision: null }[]
-    ).map((r) => ({ ...r, card: JSON.parse(r.card) as Card }));
+        .all(iso(now), limit, offset) as {
+        id: string;
+        card: string;
+        expires: string;
+        decision: null;
+        created: string;
+      }[]
+    ).map((r) => {
+      const card = JSON.parse(r.card) as Card;
+      const tool = card.tool === 'kaji.run' ? String(card.args.tool) : card.tool;
+      return { ...r, card, undo: this.host.tools.get(tool)?.inverse ?? null };
+    });
   }
   /** F-042: open clarification questions currently waiting for the owner's answer. */
   waitingQuestions(now = new Date(), limit = 10): { sortieId: string; title: string; text: string; expires: string }[] {
