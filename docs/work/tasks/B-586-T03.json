@@ -4,13 +4,14 @@
   "parent": "B-586",
   "title": "With no file number left, a child process that cannot start costs one piece of work, never NERV",
   "goal": "Each spawn in src/ has its error handler before it uses the child's streams",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test first, failing without the change, for each spawn that reads the child's streams before its error handler is set.",
     "`nerv update --background` that cannot start prints its own message, not the raw error (src/update-cli.ts).",
     "2026-12-24, tests first (test/b586-no-file-number.test.ts, a child as Node gives it back with EMFILE): also a coding agent, the inspection of another machine and the desktop input helper, which the list above missed.",
     "2026-12-24, tests first: NERV's own processes, the terminal host and the lander listened for the first error of a child only; a later one, such as a signal that could not be sent, ended NERV.",
-    "2026-12-24, test first: when `git index-pack` cannot be asked for at all (Node throws at once), pack-objects is ended; it waited for ever before."
+    "2026-12-24, test first: when `git index-pack` cannot be asked for at all (Node throws at once), pack-objects is ended; it waited for ever before.",
+    "2026-12-25, closed (derived closing, F-034-T02): #2601 merged 2026-12-24, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-586-T02"

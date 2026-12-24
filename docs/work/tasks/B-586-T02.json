@@ -4,12 +4,13 @@
   "parent": "B-586",
   "title": "A Git that cannot start fails the coding job, never NERV",
   "goal": "The three git children that take a job's objects have an error handler of their own",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test first, failing without the change, for each: pack-objects and index-pack that cannot start, and index-pack for a job's pack. The job's result says NERV could not take its objects.",
     "2026-12-23 (review of B-493-T09): ending a child that never started signals nobody else. On Node 24 it reached NERV's own process group; tests first, each in a process group of its own.",
     "An MCP server that closed its input but lives on fails a call within seconds, not at its time limit. Not on Windows, which reports no write error: there the time limit stays.",
-    "2026-12-23, on macOS: before the fixes the three cannot-start cases and the MCP case fail on Node 24.19, and both cases of test/b586-kill-child.test.ts; with them 9 of 9 pass on Node 24.19 and 26.15, and 177 of 177 in nine related files on Node 24.19."
+    "2026-12-23, on macOS: before the fixes the three cannot-start cases and the MCP case fail on Node 24.19, and both cases of test/b586-kill-child.test.ts; with them 9 of 9 pass on Node 24.19 and 26.15, and 177 of 177 in nine related files on Node 24.19.",
+    "2026-12-25, closed (derived closing, F-034-T02): #2584 merged 2026-12-24, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-586-T01"

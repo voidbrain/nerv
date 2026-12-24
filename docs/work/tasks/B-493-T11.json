@@ -4,9 +4,10 @@
   "parent": "B-493",
   "title": "Packed refs in the lent Git folder lose a job's commits without a word",
   "goal": "A job whose branch is only in packed-refs of its lent Git folder keeps its commits, or its result says they were not taken",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "When the lent folder's HEAD names a branch that has no loose ref file (git pack-refs moved it to packed-refs), or its objects are in a pack, NERV takes the commits or the job's result says they were not taken; never silent (failing test first; security review of #2383)."
+    "When the lent folder's HEAD names a branch that has no loose ref file (git pack-refs moved it to packed-refs), or its objects are in a pack, NERV takes the commits or the job's result says they were not taken; never silent (failing test first; security review of #2383).",
+    "2026-12-25, closed (derived closing, F-034-T02): #2383 merged 2026-12-22 and #2580 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [

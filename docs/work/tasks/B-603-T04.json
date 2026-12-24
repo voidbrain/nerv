@@ -4,12 +4,13 @@
   "parent": "B-603",
   "title": "The paid proxy refuses numbers no model takes, and repeats nothing it does not know",
   "goal": "No request goes out without its largest price, and no error carries a secret or words of a prompt",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "max_tokens is a whole number from 0 to 128,000 (both models' limit); 1e999, a negative number, a text, null and an integer that loses digits are refused. So are such values in thinking.budget_tokens, a context edit's limits, max_characters and temperature, a cache ttl other than 5m or 1h, and an infinite number anywhere (review of #2613, point 2; failing test first).",
     "An error names the place and none of the text of an unknown key, type, beta header, API version or address option (point 1; failing test first).",
     "A tool_addition or tool_removal whose tool has no type is refused; a type that is an object and parts nested without end get their own reason, not 'the API could not be reached' (small points; failing test first).",
-    "Not taken from that review: a queue's row still says only 'job ended, step still open: waits for you', with the reason in the inbox; that text is every job's (src/queue-supervisor.ts)."
+    "Not taken from that review: a queue's row still says only 'job ended, step still open: waits for you', with the reason in the inbox; that text is every job's (src/queue-supervisor.ts).",
+    "2026-12-25, closed (derived closing, F-034-T02): #2617 merged 2026-12-24, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-603-T03"
@@ -43,7 +44,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
