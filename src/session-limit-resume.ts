@@ -4,9 +4,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   computeHeadlessResumeFingerprint,
   createHeadlessResumeDeps,
-  CUT_OFF,
   type HeadlessResumeOptions,
   type HeadlessResumeTarget,
+  saysLimit,
 } from './headless-resume.ts';
 import {
   runResumeEngineTick,
@@ -171,7 +171,7 @@ export class SessionLimitResumes {
 
 export interface SessionLimitTickOptions extends Pick<
   HeadlessResumeOptions,
-  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs'
+  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal'
 > {
   owner: string;
   now?: number;
@@ -188,14 +188,15 @@ export function sessionLimitNotice(intent: ResumeIntent, target: HeadlessResumeT
   if (intent.status === 'resumed') {
     const output = typeof intent.outcome?.output === 'string' ? intent.outcome.output : '';
     // F-090-T14: one resume only; a resumed run stopped at the limit again is the owner's, never another resume.
-    if (/\b(usage|session) limit\b/i.test(output))
+    if (saysLimit(output))
       return `${NEEDS_ATTENTION}: coding session ${what} hit its limit again after the resume; it was not resumed a second time.`;
     const tail = output.length > 1500 ? `…${output.slice(-1500)}` : output;
     return `Resumed coding session ${what} after its limit reset.${tail ? `\n\n${tail}` : ''}`;
   }
   if (intent.status === 'expired')
     return `${NEEDS_ATTENTION}: coding session ${what} was not resumed before its window closed (${intent.lastError ?? 'no run finished'}).`;
-  if (intent.lastError?.startsWith(CUT_OFF))
+  // B-608: once it was started, work may be half done, so "not resumed" is only for what stopped it before.
+  if (intent.outcome?.ran === true)
     return `${NEEDS_ATTENTION}: coding session ${what} was resumed and then ${intent.lastError}. Its work may be half done: look for uncommitted changes there. Nothing runs a second time.`;
   return `${NEEDS_ATTENTION}: coding session ${what} was not resumed: ${intent.lastError ?? 'unknown failure'}. Nothing ran a second time.`;
 }
@@ -220,8 +221,9 @@ export async function runSessionLimitTick(
         intent.id,
         {
           kind: 'failed',
-          reason: 'the service stopped while it ran; it may or may not have finished',
+          reason: 'NERV stopped while it ran, so it may or may not have finished',
           retryable: false,
+          detail: { ran: true },
         },
         now,
       );
@@ -232,6 +234,8 @@ export async function runSessionLimitTick(
       owner: options.owner,
       now,
       timeoutMs,
+      ...(options.stopGraceMs !== undefined ? { stopGraceMs: options.stopGraceMs } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
       ...(options.execFn ? { execFn: options.execFn } : {}),
       ...(options.getBranch ? { getBranch: options.getBranch } : {}),
       ...(options.sessionExists ? { sessionExists: options.sessionExists } : {}),

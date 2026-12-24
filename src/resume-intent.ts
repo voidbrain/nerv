@@ -54,7 +54,12 @@ export interface CreateResumeIntentInput {
 export type ResumeAttemptOutcome =
   | { readonly kind: 'resumed'; readonly detail?: Record<string, unknown> }
   | { readonly kind: 'deferred'; readonly reason: string; readonly nextResetAt?: number }
-  | { readonly kind: 'failed'; readonly reason: string; readonly retryable?: boolean };
+  | {
+      readonly kind: 'failed';
+      readonly reason: string;
+      readonly retryable?: boolean;
+      readonly detail?: Record<string, unknown>;
+    };
 
 export const RESUME_INTENT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS resume_intents (
@@ -320,10 +325,18 @@ export class ResumeIntentStore {
              lease_owner = NULL,
              lease_expires_at = NULL,
              last_error = ?,
+             outcome_json = ?,
              updated_at = ?
          WHERE id = ?`,
       )
-      .run(canRetry ? 'pending' : 'failed', nextAttemptAt, outcome.reason, now, id);
+      .run(
+        canRetry ? 'pending' : 'failed',
+        nextAttemptAt,
+        outcome.reason,
+        outcome.detail ? JSON.stringify(outcome.detail) : null,
+        now,
+        id,
+      );
     return this.get(id)!;
   }
 

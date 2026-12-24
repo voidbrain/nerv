@@ -1,6 +1,6 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { promisify } from 'node:util';
+import { endAgent } from './process-tree.ts';
 import type {
   ResumeAttemptOutcome,
   ResumeAvailabilityCheck,
@@ -29,12 +29,14 @@ export type HeadlessExecFn = (
   timeoutMs: number,
 ) => HeadlessResumeExecResult | Promise<HeadlessResumeExecResult>;
 
-const execFileAsync = promisify(execFile);
-
 export interface HeadlessResumeOptions {
   owner: string;
   now?: number;
   timeoutMs?: number;
+  /** How long a stopped session has to end by itself; default 5 seconds. */
+  stopGraceMs?: number;
+  /** NERV is stopping: the running session is ended too. */
+  signal?: AbortSignal;
   checkAvailability?: (intent: ResumeIntent) => Promise<ResumeAvailabilityCheck> | ResumeAvailabilityCheck;
   getBranch?: (repoPath: string) => string | null;
   sessionExists?: (target: HeadlessResumeTarget) => boolean;
@@ -44,8 +46,11 @@ export interface HeadlessResumeOptions {
 
 const DEFAULT_PROMPT = 'Continue the interrupted task from the last checkpoint.';
 const DEFAULT_TIMEOUT_MS = 300_000;
-/** How the reason begins when a resume ran and was stopped at its time limit: its work may be half done. */
-export const CUT_OFF = 'cut off at its time limit';
+/** How long a stopped session and what it started have to end by themselves. */
+const STOP_GRACE_MS = 5000;
+/** The same while NERV stops: it is itself killed two seconds after the signal (src/process-client.ts). */
+const ABORT_GRACE_MS = 1000;
+const MAX_OUTPUT = 4 << 20;
 
 const duration = (ms: number): string => {
   const [n, unit] = ms < 60_000 ? [Math.round(ms / 1000), 'second'] : [Math.round(ms / 60_000), 'minute'];
@@ -70,25 +75,98 @@ function defaultGetBranch(repoPath: string): string | null {
   }
 }
 
-// Asynchronous, so a long resume never blocks the process that runs it (the scheduler during `serve`, F-090-T04).
-async function defaultExecHeadless(
+/**
+ * B-608: how a resume that did not finish ended. `ran`: the program was started, so its work may be half done. The
+ * message goes to the owner and into the database: fixed words, a code or a signal's name, never the command, which
+ * holds the owner's prompt, or what the program wrote.
+ */
+export class ResumeRunError extends Error {
+  readonly ran: boolean;
+  constructor(message: string, ran: boolean) {
+    super(message);
+    this.ran = ran;
+  }
+}
+
+const AT_LIMIT = /\b(usage|session) limit\b/i;
+/** The program's own words that its usage limit is reached (F-090-T14). */
+export const saysLimit = (text: string): boolean => AT_LIMIT.test(text);
+
+const startFailure = (bin: string, err: unknown): ResumeRunError => {
+  const code = (err as NodeJS.ErrnoException).code;
+  return new ResumeRunError(
+    code === 'ENOENT' ? `${bin} is not installed or not on PATH` : `${bin} could not start (${code ?? 'no code'})`,
+    false,
+  );
+};
+
+/**
+ * Asynchronous, so a long resume never blocks the process that runs it (the scheduler during `serve`, F-090-T04). The
+ * program leads a process group of its own, so that a stop ends it with everything it started, also when it ignores the
+ * first signal (B-608, as coding jobs do since B-591).
+ */
+function runHeadless(
   bin: string,
   args: string[],
   cwd: string,
   timeoutMs: number,
+  { stopGraceMs = STOP_GRACE_MS, signal }: Pick<HeadlessResumeOptions, 'stopGraceMs' | 'signal'>,
 ): Promise<HeadlessResumeExecResult> {
-  const run = execFileAsync(bin, args, { cwd, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 4 << 20 });
-  // F-272-T04: a program may end without an error when it is stopped, so what tells is that it was stopped.
-  const stopped = () => new Error(`${CUT_OFF} of ${duration(timeoutMs)}`);
-  try {
-    const { stdout } = await run;
-    if (run.child.killed) throw stopped();
-    return { stdout };
-  } catch (err) {
-    // Too much output stops it too, and says so in its own error code.
-    if (run.child.killed && (err as { code?: unknown }).code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw stopped();
-    throw err;
-  }
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new ResumeRunError('NERV was stopping', false));
+    const windows = process.platform === 'win32';
+    let child: ChildProcess;
+    try {
+      child = spawn(bin, args, { cwd, detached: !windows, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (err) {
+      return reject(startFailure(bin, err));
+    }
+    let stdout = '';
+    let stderr = '';
+    let stopped: string | undefined;
+    let ended: Promise<void> = Promise.resolve();
+    let endedAt: number | undefined;
+    const stop = (why: string, graceMs = stopGraceMs) => {
+      if (stopped !== undefined) return;
+      stopped = why;
+      if (windows) child.kill();
+      else
+        // What NERV cannot find may still hold the output: that is let go, so that the resume ends.
+        ended = endAgent(child, graceMs, undefined, endedAt).finally(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+        });
+    };
+    const timer = setTimeout(() => stop(`cut off at its time limit of ${duration(timeoutMs)}`), timeoutMs);
+    const onAbort = () => stop('stopped, because NERV was stopping', Math.min(stopGraceMs, ABORT_GRACE_MS));
+    signal?.addEventListener('abort', onAbort, { once: true });
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+    };
+    child.stdout?.setEncoding('utf8').on('data', (d: string) => {
+      if (stopped !== undefined) return;
+      stdout += d;
+      if (stdout.length > MAX_OUTPUT) stop('stopped because it wrote too much');
+    });
+    // Read only for the limit's words: its end is enough.
+    child.stderr?.setEncoding('utf8').on('data', (d: string) => (stderr = (stderr + d).slice(-10_000)));
+    child.once('exit', () => (endedAt = Date.now()));
+    child.once('error', (err) => {
+      done();
+      reject(startFailure(bin, err));
+    });
+    child.once('close', (code, by) => {
+      done();
+      void ended.then(() => {
+        if (stopped !== undefined) return reject(new ResumeRunError(stopped, true));
+        if (code === 0) return resolve({ stdout });
+        const how = by ? `by the signal ${by}` : `with exit code ${code}`;
+        const limited = saysLimit(stdout) || saysLimit(stderr);
+        reject(new ResumeRunError(limited ? `ended at its usage limit again (${how})` : `ended ${how}`, true));
+      }, reject);
+    });
+  });
 }
 
 /**
@@ -115,7 +193,7 @@ export function verifyHeadlessResumeIdentity(
  */
 export async function executeHeadlessResume(
   target: HeadlessResumeTarget,
-  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs'> = {},
+  options: Pick<HeadlessResumeOptions, 'execFn' | 'timeoutMs' | 'stopGraceMs' | 'signal'> = {},
 ): Promise<ResumeAttemptOutcome> {
   if (target.agent !== 'claude') {
     return {
@@ -125,7 +203,8 @@ export async function executeHeadlessResume(
     };
   }
   const args = ['-p', '--resume', target.sessionId, target.prompt?.trim() || DEFAULT_PROMPT];
-  const execFn = options.execFn ?? defaultExecHeadless;
+  const execFn: HeadlessExecFn =
+    options.execFn ?? ((bin, args, cwd, timeoutMs) => runHeadless(bin, args, cwd, timeoutMs, options));
   try {
     const result = await execFn('claude', args, target.repoPath, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     return {
@@ -140,11 +219,12 @@ export async function executeHeadlessResume(
       },
     };
   } catch (err) {
-    return {
-      kind: 'failed',
-      reason: err instanceof Error ? err.message : String(err),
-      retryable: false,
-    };
+    // Another error's message may quote the command, so only what is known of it is told.
+    const { message, ran } =
+      err instanceof ResumeRunError
+        ? err
+        : new ResumeRunError(saysLimit(String(err)) ? 'ended: usage limit reached again' : 'ended with an error', true);
+    return { kind: 'failed', reason: message, retryable: false, detail: { ran } };
   }
 }
 

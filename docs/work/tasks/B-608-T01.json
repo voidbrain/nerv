@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-608-T01",
+  "parent": "B-608",
+  "title": "A resumed session ends with everything it started, and its notice says what happened without the prompt",
+  "goal": "No resumed session works on after its limit or after NERV has stopped, and the owner knows when work may be half done",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first, stand-ins only (test/b608-resume-stop.test.ts, test/session-limit-resume.test.ts): a child that does not end by itself, a program that ignores SIGTERM with a second session waiting, an error exit with a private prompt and an invented token on both outputs, a signal from elsewhere, too much output, the usage limit again, a program that is not there.",
+    "The program leads its own process group and is stopped as coding jobs are (endAgent, B-591): SIGTERM, five seconds, SIGKILL, with what it started.",
+    "As its own group is not reached by Ctrl-C or by the end of the service, both now stop it: `nerv headless-resume` on SIGINT and SIGTERM, and the scheduler process when NERV stops, with one second to end. Tested.",
+    "The reason kept in the database, told to the owner and printed by `nerv headless-resume` is made of fixed words with the exit code or the signal's name; NERV writes no log line of it.",
+    "Not checked: the real Claude Code, and Windows, where only the program itself is ended, as before."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/headless-resume.ts",
+    "src/session-limit-resume.ts",
+    "src/resume-intent.ts",
+    "src/nervous-process.ts",
+    "src/cli.ts",
+    "test/b608-resume-stop.test.ts",
+    "test/session-limit-resume.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": []
+}

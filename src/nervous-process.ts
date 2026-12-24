@@ -133,11 +133,13 @@ const timer = setInterval(() => {
 // F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
 // child process, so the scheduler keeps ticking meanwhile; one pass at a time.
 let resuming = false;
+const stopResumes = new AbortController();
 const resumeLimited = () => {
   if (resuming) return;
   resuming = true;
   void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
+    signal: stopResumes.signal,
     notify: (message, level) =>
       store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
         .id,
@@ -773,6 +775,7 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  stopResumes.abort();
   prPoller.stop();
   store.close();
   if (process.connected) process.disconnect();
