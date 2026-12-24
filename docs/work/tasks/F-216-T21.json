@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-216-T21",
+  "parent": "F-216",
+  "title": "The New job browser test waits for the press it counts",
+  "goal": "A slow machine no longer fails the test, and a landing with it",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2026-12-24: test/jobs-list.browser.mjs counted the presses as soon as the page said \"starting\", which is before the request reaches the server. On a slow GitHub runner it counted none (\"a double press is sent once\", 0 !== 1) and stopped the train of #2653 and #2657, which do not touch it",
+    "The test's server now takes each press 300 ms late, so the fault shows every time; the test waits for the press, then still wants exactly one, and checks again after the next press that no second one came late"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2669,
+      "note": "the test waits for the press it counts"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
