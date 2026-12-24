@@ -411,3 +411,42 @@ test(
       });
     }),
 );
+
+test(
+  'F-130-T34: the buttons of a heard question come into view on a low screen; a page that shows them stays',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ origin, code }) => {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: FAKE });
+        for (const [width, height] of [
+          [390, 360],
+          [390, 740],
+          [1440, 900],
+        ]) {
+          const name = `${width} x ${height}`;
+          await page('Emulation.setDeviceMetricsOverride', {
+            width,
+            height,
+            deviceScaleFactor: 1,
+            mobile: width < 700,
+          });
+          await page('Page.navigate', { url: 'about:blank' });
+          await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+          await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+          // As the owner has it: Speak at the edge of a low screen, the whole chat on a higher one.
+          const place = height === 360 ? `.speak').scrollIntoView({ block: 'end' })` : `bx-card').scrollIntoView()`;
+          await evaluate(`document.querySelector('nerv-home-chat ${place}`);
+          const before = await evaluate('scrollY');
+          await evaluate(`window.__say = 'Remind me to water the plants on the balcony and the ones by the stairs'`);
+          await evaluate(press('nerv-home-chat .speak'));
+          await until(`!!${card('nerv-home-chat .heard .yes')}`);
+          const inView = `(() => { const b = ${card('nerv-home-chat .heard .acts')}.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`;
+          await until(inView, 3000);
+          if (height > 360) assert.equal(await evaluate('scrollY'), before, `${name}: the page stays`);
+          else assert.ok((await evaluate('scrollY')) > before, `${name}: the page moved to the buttons`);
+        }
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
+);

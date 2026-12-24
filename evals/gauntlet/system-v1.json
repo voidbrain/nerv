@@ -593,6 +593,7 @@
         "src/",
         "shared/",
         "web/",
+        "test/workshop-river-panels.browser.mjs",
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
         "test/fixtures/browser.mjs"

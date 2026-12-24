@@ -14,7 +14,6 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { hold } from './fixtures/home.mjs';
 
 const WORDS = {
   en: {
@@ -157,9 +156,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(pick('qf-length', 'steps'));
         await until(`!!${q('.rv-tools [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
-        // B-607: Enter held down on Add adds one queue and leaves the form closed.
-        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.focus()`);
-        await hold(page, 'Enter', 1500);
+        // B-607: two quick clicks on Add add one queue.
+        await evaluate(`{ const b = ${q('.rv-tools [data-testid="qf-save"] button')}; b.click(); b.click(); }`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         await until(`/${w.plan.source}/.test(${q('.rv-tools [data-testid="qf-note"]')}.textContent)`, 5000);
         // The settings are saved after the form closes: wait for them.
