@@ -27,6 +27,9 @@ export interface SavedWindow {
   id: string;
   folder: string;
   agent?: string;
+  /** F-174-T13: a window that is no terminal: the tree of files, or one file, `path` from the place `folder` names. */
+  show?: 'files' | 'file';
+  path?: string;
   x: number;
   y: number;
   width: number;

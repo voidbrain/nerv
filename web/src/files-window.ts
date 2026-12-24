@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxFileTree, type FileTreeEntry } from '@voidbrain/bricks/components';
 import type { FileListing, FilePlace } from '../../src/files-view.ts';
 import { Language } from './language.ts';
@@ -9,6 +9,10 @@ export interface FileAt {
   place: string;
   path: string;
 }
+
+/** The heading over the repositories; its name is in the page's language. */
+const PROJECTS = 'projects';
+const top = (p: FilePlace): string => (p.group ? `${PROJECTS}/${p.label}` : p.label);
 
 /**
  * F-174-T13: the tree of the Files window, read from the base folder by folder as the owner opens them. What may be shown
@@ -38,13 +42,21 @@ export interface FileAt {
       height: 100%;
       min-height: 0;
       background: var(--panel);
-      --bx-accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+      --bx-listbox-active: var(--accent);
     }
     .tree {
       flex: 1;
       min-height: 0;
       overflow: auto;
       padding: 8px;
+    }
+    .tree ::ng-deep [data-path$='/'] {
+      color: var(--muted);
+      background: none;
+      cursor: default;
+    }
+    .tree ::ng-deep [data-path$='/'] bx-icon {
+      visibility: hidden;
     }
     .note {
       margin: 0;
@@ -62,25 +74,27 @@ export class FilesWindow {
   protected readonly t = inject(Language).t;
   /** A file the owner picked, to be shown. */
   readonly open = output<FileAt>();
+  readonly shown = input<FileAt | null>(null);
   protected readonly expanded = signal<readonly string[]>([]);
-  protected readonly picked = signal('');
   protected readonly note = signal('');
   private readonly places = signal<FilePlace[]>([]);
-  /** What each opened folder holds, by its path in the tree. */
-  private readonly listed = signal<Record<string, FileListing['entries']>>({});
+  /** What each opened folder holds, or the error that came instead, by its path in the tree. */
+  private readonly listed = signal<Record<string, FileListing | { failed: unknown }>>({});
 
   protected readonly tree = computed<FileTreeEntry[]>(() => {
-    const top = (p: FilePlace, under = ''): FileTreeEntry => this.folder(under + p.label, p.label);
-    const projects = this.places().filter((p) => p.group === 'projects');
-    const heading = this.t().fwProjects;
-    return [
-      ...(projects.length
-        ? [{ path: heading, name: heading, kind: 'folder' as const, children: projects.map((p) => top(p, `${heading}/`)) }]
-        : []),
-      ...this.places()
-        .filter((p) => !p.group)
-        .map((p) => top(p)),
-    ];
+    const [projects, rest] = [true, false].map((grouped) =>
+      this.places()
+        .filter((p) => !!p.group === grouped)
+        .map((p) => this.folder(top(p), p.id === 'home' ? this.t().tmHome : p.label)),
+    ) as [FileTreeEntry[], FileTreeEntry[]];
+    const heading = { path: PROJECTS, name: this.t().fwProjects, kind: 'folder' as const, children: projects };
+    return [...(projects.length ? [heading] : []), ...rest];
+  });
+  /** The file in the file window: with that closed, a press on the same file opens it again. */
+  protected readonly picked = computed(() => {
+    const file = this.shown();
+    const place = this.places().find((p) => p.id === file?.place);
+    return file && place ? `${top(place)}/${file.path}` : '';
   });
 
   constructor() {
@@ -90,28 +104,47 @@ export class FilesWindow {
   private async start(): Promise<void> {
     try {
       this.places.set(((await this.session.request('files')) as { places: FilePlace[] }).places);
-      this.expanded.set([this.t().fwProjects]);
+      this.expanded.set([PROJECTS]);
     } catch (e) {
-      this.failed(e, '');
+      this.note.set(filesProblem(e, this.t(), this.t().fwTitle));
     }
   }
 
   private folder(path: string, name: string): FileTreeEntry {
-    const children = this.listed()[path]?.map((e) =>
-      e.kind === 'folder'
-        ? this.folder(`${path}/${e.name}`, e.name)
-        : { path: `${path}/${e.name}`, name: e.name, kind: 'file' as const },
-    );
-    return { path, name, kind: 'folder', children: children ?? [] };
+    const read = this.listed()[path];
+    if (!read) return { path, name, kind: 'folder' };
+    const entries = 'failed' in read ? [] : read.entries;
+    const line = this.line(read, name);
+    return {
+      path,
+      name,
+      kind: 'folder',
+      children: [
+        ...entries.map((e) =>
+          e.kind === 'folder'
+            ? this.folder(`${path}/${e.name}`, e.name)
+            : { path: `${path}/${e.name}`, name: e.name, kind: 'file' as const },
+        ),
+        // No file has a path that ends so.
+        ...(line ? [{ path: `${path}/`, name: line, kind: 'file' as const }] : []),
+      ],
+    };
+  }
+  /** One quiet line in the folder: it is empty, was cut, or why it could not be read. */
+  private line(read: FileListing | { failed: unknown }, name: string): string {
+    const t = this.t();
+    if ('failed' in read) {
+      return { 503: t.fwRowUnread, 504: t.fwRowSilent }[statusOf(read.failed)] ?? filesProblem(read.failed, t, name);
+    }
+    if (read.more) return t.fwMore.replace('{n}', String(read.entries.length));
+    return read.entries.length ? '' : t.fwEmpty;
   }
 
   /** Where a path of the tree is on the base. */
   private at(path: string): FileAt | undefined {
-    const heading = `${this.t().fwProjects}/`;
     for (const p of this.places()) {
-      const top = p.group ? heading + p.label : p.label;
-      if (path === top) return { place: p.id, path: '' };
-      if (path.startsWith(`${top}/`)) return { place: p.id, path: path.slice(top.length + 1) };
+      if (path === top(p)) return { place: p.id, path: '' };
+      if (path.startsWith(`${top(p)}/`)) return { place: p.id, path: path.slice(top(p).length + 1) };
     }
     return undefined;
   }
@@ -120,37 +153,32 @@ export class FilesWindow {
     const at = this.at(path);
     if (!at) return;
     this.note.set('');
+    let read: FileListing | { failed: unknown };
     try {
-      const { entries, more } = (await this.session.request('files/list', {
-        method: 'POST',
-        body: JSON.stringify(at),
-      })) as FileListing;
-      this.listed.update((all) => ({ ...all, [path]: entries }));
-      const name = path.split('/').at(-1)!;
-      if (more) this.note.set(this.t().fwMore.replace('{n}', String(entries.length)).replace('{folder}', () => name));
-      else if (!entries.length) this.note.set(this.t().fwEmpty.replace('{folder}', () => name));
-    } catch (e) {
-      this.failed(e, path);
-      // Pressed again it is read again.
-      this.expanded.update((all) => all.filter((x) => x !== path));
+      const body = JSON.stringify(at);
+      read = (await this.session.request('files/list', { method: 'POST', body })) as FileListing;
+    } catch (failed) {
+      read = { failed };
+      // How to allow it is too long for the line in the folder.
+      if (statusOf(failed) === 503) this.note.set(filesProblem(failed, this.t(), path.split('/').at(-1)!));
     }
+    this.listed.update((all) => ({ ...all, [path]: read }));
   }
 
   protected pick(path: string): void {
     const at = this.at(path);
-    if (!at || !at.path) return;
-    this.picked.set(path);
+    if (!at?.path || path.endsWith('/')) return;
     this.open.emit(at);
-  }
-
-  private failed(e: unknown, path: string): void {
-    this.note.set(filesProblem(e, this.t(), path.split('/').at(-1)!));
   }
 }
 
+/** 0 without an answer. A full queue says so in its own words, whatever its status. */
+const statusOf = (e: unknown): number => (e instanceof RequestError ? (e.waits ? -1 : e.status) : 0);
+
 /** Why a folder or file is not shown, in the owner's words. */
 export function filesProblem(e: unknown, t: ReturnType<Language['t']>, name: string): string {
-  const status = e instanceof RequestError ? e.status : 0;
-  const why = { 0: t.tmOffline, 403: t.fwNotShown, 404: t.fwGone, 503: t.fwUnread }[status] ?? (e as Error).message;
+  const why =
+    { 0: t.tmOffline, 403: t.fwNotShown, 404: t.fwGone, 503: t.fwUnread, 504: t.fwSilent }[statusOf(e)] ??
+    (e as Error).message;
   return why.replace('{name}', () => name);
 }

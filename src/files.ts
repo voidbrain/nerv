@@ -6,13 +6,13 @@
  *   agents and tools) and nothing in a `Library`, where macOS keeps browser profiles and keys;
  * - nothing outside home and the repositories, and never NERV's data or its install folder, wherever they are.
  */
-import { constants, type Dir } from 'node:fs';
+import { constants, type Dirent, type Stats } from 'node:fs';
 import { open, opendir, readlink, realpath, stat, type FileHandle } from 'node:fs/promises';
+import type { IncomingMessage } from 'node:http';
 import { basename, isAbsolute, join, relative, sep } from 'node:path';
-import { redactFile } from './coding-job-output.ts';
-import { MAX_TEXT } from './file-texts.ts';
+import { answerApart, askApart, NoAnswer, within } from './apart.ts';
+import { MAX_TEXT, redactFile } from './coding-job-output.ts';
 import type { FileListing, FilePlace, FileRead } from './files-view.ts';
-import { NoAnswer, refusedRead, within } from './slow-folder.ts';
 
 export interface FileRoots {
   home: string;
@@ -22,13 +22,23 @@ export interface FileRoots {
   denied: readonly string[];
 }
 
+/** What the page asks for: a place of the tree's top, and the way from there. */
+interface Asked {
+  place: string;
+  path: string;
+}
+
 const MAX_LISTED = 1000;
-const FOLDER_MS = 1000;
+const READ_MS = 1500;
+/** One link to a dead disk does not hold back the folder it lies in. */
+const LINK_MS = 500;
+const CHILD_FLAG = '--nerv-files';
 /** macOS: an open fails when any part of the path is a link (sys/fcntl.h; Node names no constant for it). */
 const O_NOFOLLOW_ANY = 0x20000000;
 const WHY = {
   'not-shown': [403, 'NERV does not show this.'],
   unread: [503, 'This could not be read.'],
+  silent: [504, 'This does not answer.'],
   gone: [404, 'It is not there.'],
 } as const;
 
@@ -41,8 +51,12 @@ export class FilesRefused extends Error {
     this.code = code;
   }
 }
-const refusal = (e: unknown): FilesRefused =>
-  e instanceof FilesRefused ? e : new FilesRefused(refusedRead(e) || e instanceof NoAnswer ? 'unread' : 'gone');
+const refusal = (e: unknown): FilesRefused => {
+  if (e instanceof FilesRefused) return e;
+  if (e instanceof NoAnswer) return new FilesRefused('silent');
+  const closed = ['EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
+  return new FilesRefused(closed ? 'unread' : 'gone');
+};
 
 /** The disks here do not tell capitals apart, so no comparison does. */
 const inside = (path: string, folder: string): boolean =>
@@ -57,19 +71,23 @@ interface Known {
   denied: string[];
 }
 
-async function known(roots: FileRoots): Promise<Known> {
-  const real = (path: string) => within(FOLDER_MS, path, () => realpath(path)).catch(() => undefined);
-  const all = async (paths: readonly string[]) =>
-    (await Promise.all(paths.map(real))).filter((p): p is string => p !== undefined);
-  const home = (await real(roots.home)) ?? roots.home;
+/** The folders as they really are; another project counts as it is written, since opening it is not what was asked. */
+async function known(roots: FileRoots, place: string): Promise<Known> {
+  const real = (path: string) =>
+    realpath(path).catch((e: NodeJS.ErrnoException) => {
+      if (e.code === 'ENOENT') return path;
+      throw e;
+    });
+  const [home, projects, denied] = await Promise.all([
+    real(roots.home),
+    Promise.all(roots.projects.map((p) => (`project:${p.id}` === place ? real(p.path) : p.path))),
+    Promise.all(roots.denied.map(real)),
+  ]);
   return {
     home,
     // One in a hidden folder, or above home, would open what is closed there.
-    projects: (await all(roots.projects.map((p) => p.path))).filter(
-      (p) => !inside(home, p) && !(inside(p, home) && closed(names(p, home))),
-    ),
-    // Also one that cannot be found now stays closed.
-    denied: [...roots.denied, ...(await all(roots.denied))],
+    projects: projects.filter((p) => !inside(home, p) && !(inside(p, home) && closed(names(p, home)))),
+    denied: [...roots.denied, ...denied],
   };
 }
 
@@ -88,7 +106,7 @@ export const filePlaces = (roots: FileRoots): FilePlace[] => [
   { id: 'home', label: '~' },
 ];
 
-function placePath(roots: FileRoots, place: unknown): string {
+function placePath(roots: FileRoots, place: string): string {
   if (place === 'desktop') return join(roots.home, 'Desktop');
   if (place === 'downloads') return join(roots.home, 'Downloads');
   if (place === 'home') return roots.home;
@@ -98,102 +116,70 @@ function placePath(roots: FileRoots, place: unknown): string {
 }
 
 /** The real path of what the page asks for, when it may be shown. */
-async function resolved(roots: FileRoots, input: Record<string, unknown>): Promise<{ path: string; k: Known }> {
-  const { place, path: asked } = input;
-  if (typeof asked !== 'string' || asked.length > 4096 || asked.includes('\0') || isAbsolute(asked))
-    throw new FilesRefused('not-shown');
-  if (asked.split(/[\\/]/).includes('..')) throw new FilesRefused('not-shown');
-  const at = join(placePath(roots, place), asked);
-  const k = await known(roots);
-  try {
-    const path = await within(FOLDER_MS, at, () => realpath(at));
-    if (!shown(path, k)) throw new FilesRefused('not-shown');
-    return { path, k };
-  } catch (e) {
-    throw refusal(e);
-  }
+async function resolved(roots: FileRoots, { place, path }: Asked): Promise<{ path: string; k: Known }> {
+  const k = await known(roots, place);
+  const at = join(await realpath(placePath(roots, place)), path);
+  // Before it is looked for: whether something closed is there is not told either.
+  if (!shown(at, k)) throw new FilesRefused('not-shown');
+  const found = await realpath(at);
+  if (!shown(found, k)) throw new FilesRefused('not-shown');
+  return { path: found, k };
 }
 
 /** One folder's entries, folders first. What is not shown is left out. */
-export async function listFolder(
-  roots: FileRoots,
-  input: Record<string, unknown>,
-  openFolder: (path: string) => Promise<Dir> = (path) => opendir(path),
-): Promise<FileListing> {
-  const { path, k } = await resolved(roots, input);
-  const entries: FileListing['entries'] = [];
+export async function listFolder(roots: FileRoots, asked: Asked): Promise<FileListing> {
+  const { path, k } = await resolved(roots, asked);
+  const found: Dirent[] = [];
   let more = false;
-  let dir: Dir | undefined;
-  try {
-    dir = await within(
-      FOLDER_MS,
-      path,
-      () => openFolder(path),
-      (late) => late.close(),
-    );
-    for (let e; (e = await within(FOLDER_MS, path, () => dir!.read())); ) {
-      const at = join(path, e.name);
-      if (!shown(at, k)) continue;
-      if (entries.length === MAX_LISTED) {
-        more = true;
-        break;
-      }
-      // A link shows as what it leads to, when that may be shown itself.
-      const is = e.isSymbolicLink()
-        ? await within(FOLDER_MS, at, async () => {
-            const target = await realpath(at);
-            return shown(target, k) ? stat(target) : undefined;
-          }).catch(() => undefined)
-        : e;
-      if (is?.isDirectory()) entries.push({ name: e.name, kind: 'folder' });
-      else if (is?.isFile()) entries.push({ name: e.name, kind: 'file' });
-    }
-    // A folder swapped for a link meanwhile would have listed another one.
-    if ((await within(FOLDER_MS, path, () => realpath(path))) !== path) throw new FilesRefused('gone');
-  } catch (e) {
-    throw refusal(e);
-  } finally {
-    void dir?.close().catch(() => {});
+  for await (const e of await opendir(path)) {
+    if (!shown(join(path, e.name), k)) continue;
+    if ((more = found.length === MAX_LISTED)) break;
+    found.push(e);
   }
-  entries.sort((a, b) =>
-    a.kind === b.kind ? a.name.localeCompare(b.name, 'en', { numeric: true }) : a.kind === 'folder' ? -1 : 1,
-  );
+  // A folder swapped for a link meanwhile would have listed another one.
+  if ((await realpath(path)) !== path) throw new FilesRefused('gone');
+  // A link shows as what it leads to, when that may be shown itself.
+  const target = async (e: Dirent): Promise<Dirent | Stats | undefined> => {
+    if (!e.isSymbolicLink()) return e;
+    const to = await realpath(join(path, e.name));
+    return shown(to, k) ? stat(to) : undefined;
+  };
+  const kinds = await Promise.all(found.map((e) => within(LINK_MS, target(e)).catch(() => undefined)));
+  const entries = found.flatMap(({ name }, i) => {
+    const kind = kinds[i]?.isDirectory() ? ('folder' as const) : kinds[i]?.isFile() ? ('file' as const) : undefined;
+    return kind ? [{ name, kind }] : [];
+  });
+  const order = new Intl.Collator('en', { numeric: true });
+  entries.sort((a, b) => (a.kind === b.kind ? order.compare(a.name, b.name) : a.kind === 'folder' ? -1 : 1));
   return { entries, more };
 }
 
 /** Opens a real path with no link followed anywhere in it, and never waits on a pipe. */
 async function openReal(path: string): Promise<FileHandle> {
-  const flags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOFOLLOW ?? 0);
-  const file = await open(path, process.platform === 'darwin' ? constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY : flags);
+  const noLinks = process.platform === 'darwin' ? O_NOFOLLOW_ANY : (constants.O_NOFOLLOW ?? 0);
+  const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | noLinks);
   if (process.platform !== 'linux' || (await readlink(`/proc/self/fd/${file.fd}`)) === path) return file;
   await file.close();
   throw new FilesRefused('gone');
 }
 
 /** A file's text with its secrets hidden, or why there is none. */
-export async function readShownFile(roots: FileRoots, input: Record<string, unknown>): Promise<FileRead> {
-  const { path } = await resolved(roots, input);
+export async function readShownFile(roots: FileRoots, asked: Asked): Promise<FileRead> {
+  const { path } = await resolved(roots, asked);
   const name = basename(path);
+  const file = await openReal(path);
   try {
-    return await within(FOLDER_MS, path, async (): Promise<FileRead> => {
-      const file = await openReal(path);
-      try {
-        const info = await file.stat();
-        if (!info.isFile()) return { name, missing: 'binary' };
-        const { size } = info;
-        if (size > MAX_TEXT) return { name, missing: 'large', size };
-        const bytes = Buffer.alloc(size);
-        let read = 0;
-        for (let n = -1; n !== 0 && read < size; read += n)
-          n = (await file.read(bytes, read, size - read, read)).bytesRead;
-        const text = readable(bytes.subarray(0, read));
-        return text === undefined ? { name, missing: 'binary', size } : { name, ...redactFile(text) };
-      } finally {
-        await file.close();
-      }
-    });
-  } catch (e) {
-    throw refusal(e);
+    const info = await file.stat();
+    if (!info.isFile()) return { name, missing: 'binary' };
+    const { size } = info;
+    if (size > MAX_TEXT) return { name, missing: 'large', size };
+    const bytes = Buffer.alloc(size);
+    let read = 0;
+    for (let n = -1; n !== 0 && read < size; read += n) n = (await file.read(bytes, read, size - read, read)).bytesRead;
+    const text = readable(bytes.subarray(0, read));
+    return text === undefined ? { name, missing: 'binary', size } : { name, ...redactFile(text) };
+  } finally {
+    await file.close();
   }
 }
 
@@ -205,3 +191,95 @@ function readable(bytes: Buffer): string | undefined {
     return undefined;
   }
 }
+
+function asked({ place, path }: Record<string, unknown>): Asked {
+  if (typeof place !== 'string') throw new FilesRefused('gone');
+  if (typeof path !== 'string' || path.length > 4096 || path.includes('\0') || isAbsolute(path))
+    throw new FilesRefused('not-shown');
+  if (path.split(/[\\/]/).includes('..')) throw new FilesRefused('not-shown');
+  return { place, path };
+}
+
+/** What waits for an answer, and what did not answer a moment ago: neither is asked twice. */
+const waiting = new Map<string, Promise<unknown>>();
+/** How many are asked at the same moment; one that did not answer no longer counts. */
+const MAX_BUSY = 8;
+let busy = 0;
+const AGAIN_MS = 5000;
+
+/** Lists or reads in a process of its own (src/apart.ts), so a folder that never answers holds nothing here. */
+export async function filesApart(
+  what: 'list' | 'read',
+  roots: FileRoots,
+  input: Record<string, unknown>,
+  { execArgv = [], againMs = AGAIN_MS }: { execArgv?: string[]; againMs?: number } = {},
+): Promise<unknown> {
+  const request = { what, roots, asked: asked(input) };
+  // Refused before a process starts.
+  placePath(roots, request.asked.place);
+  const key = JSON.stringify(request);
+  const running = waiting.get(key);
+  if (running) return running;
+  if (busy >= MAX_BUSY) throw new FilesRefused('silent');
+  const { answer, gone } = askApart<{ done: unknown } | { refused: FilesRefused['code'] }>(
+    import.meta.url,
+    CHILD_FLAG,
+    request,
+    { ms: READ_MS, threads: 32, execArgv },
+  );
+  busy++;
+  let silent = false;
+  const result = answer.then(
+    (a) => {
+      if ('refused' in a) {
+        silent = a.refused === 'silent';
+        throw new FilesRefused(a.refused);
+      }
+      return a.done;
+    },
+    () => {
+      silent = true;
+      throw new FilesRefused('silent');
+    },
+  );
+  waiting.set(key, result);
+  const forget = () => waiting.delete(key);
+  const over = () => {
+    busy--;
+    if (silent) void gone.then(() => setTimeout(forget, againMs).unref());
+    else forget();
+  };
+  result.then(over, over);
+  return result;
+}
+
+/** `/api/files`: the places; `/list` and `/read` take theirs in the body, since addresses of refused requests are kept. */
+export async function handleFilesRoute(
+  roots: FileRoots,
+  req: IncomingMessage,
+  path: string,
+  readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
+  reply: (status: number, value: unknown) => void,
+): Promise<void> {
+  try {
+    if (path === '/api/files' && req.method === 'GET') reply(200, { places: filePlaces(roots) });
+    else if (path === '/api/files/list' && req.method === 'POST')
+      reply(200, await filesApart('list', roots, await readBody(req)));
+    else if (path === '/api/files/read' && req.method === 'POST')
+      reply(200, await filesApart('read', roots, await readBody(req)));
+    else reply(404, { error: 'Unknown operation.' });
+  } catch (e) {
+    if (!(e instanceof FilesRefused)) throw e;
+    reply(e.status, { error: e.message, code: e.code });
+  }
+}
+
+answerApart<{ what: 'list' | 'read'; roots: FileRoots; asked: Asked }>(CHILD_FLAG, async ({ what, roots, asked }) => {
+  try {
+    return {
+      done: await within<object>(READ_MS, what === 'list' ? listFolder(roots, asked) : readShownFile(roots, asked)),
+    };
+  } catch (e) {
+    return { refused: refusal(e).code };
+  }
+});
