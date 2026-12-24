@@ -90,3 +90,31 @@ test('B-195: a paired device still signs the installed app in, and the session s
   assert.equal(session.paired(), true);
   assert.equal(tab.map.size, 0, 'a device sign-in is not kept as a dashboard session');
 });
+
+test('B-607: the same change pressed again while it is on its way is sent once; another one between them is not lost', async () => {
+  const sent: string[] = [];
+  const answers: (() => void)[] = [];
+  const session = new Session(
+    deps(memoryStorage(), {
+      fetch: async (_url, init) => {
+        sent.push(String(init?.body));
+        await new Promise<void>((done) => answers.push(done));
+        return new Response(JSON.stringify({ n: sent.length }), {
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    }),
+  );
+  await session.signIn('t'.repeat(32));
+  const press = (body: string) => session.request('memory/1/share', { method: 'POST', body });
+  const twice = [press('on'), press('on')];
+  assert.deepEqual(sent, ['on']);
+  answers.shift()!();
+  const [first, second] = await Promise.all(twice);
+  assert.deepEqual(second, first, 'both presses get the one answer');
+  // Answered: the next press is a new one. On, off and on again are three changes, so the last one wins.
+  const three = [press('on'), press('off'), press('on')];
+  assert.deepEqual(sent, ['on', 'on', 'off', 'on']);
+  for (const answer of answers.splice(0)) answer();
+  await Promise.all(three);
+});

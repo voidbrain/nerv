@@ -156,7 +156,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(pick('qf-length', 'steps'));
         await until(`!!${q('.rv-tools [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
-        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
+        // B-607: two quick clicks on Add add one queue.
+        await evaluate(`{ const b = ${q('.rv-tools [data-testid="qf-save"] button')}; b.click(); b.click(); }`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         await until(`/${w.plan.source}/.test(${q('.rv-tools [data-testid="qf-note"]')}.textContent)`, 5000);
         // The settings are saved after the form closes: wait for them.
