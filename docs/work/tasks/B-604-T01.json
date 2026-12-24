@@ -4,7 +4,7 @@
   "parent": "B-604",
   "title": "The queue names what blocks a step and that its jobs are used up, and the Save line gives each queue's number of jobs",
   "goal": "While a queue starts nothing, its reason never asks to mark unfinished work done, and the owner reads before a Save how many jobs it allows.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A step with work left that cannot start is named as blocked, with what blocks it when the work graph names it; only a step with no open work is asked to be marked done or skipped (test/queue-old-batch.test.ts).",
     "A queue with its jobs used up says so, and that a Save in the River gives it new ones; the River has that Save, on a line of its own, so that a Save meant for other queues never renews it.",
@@ -42,13 +42,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 1.5
+    "agentHours": 0,
+    "estimateAgentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2609,
+      "note": "fix"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
