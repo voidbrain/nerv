@@ -45,5 +45,9 @@
   "areas": [
     "coding-agents"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2630
+    }
+  ]
 }
