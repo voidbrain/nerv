@@ -83,6 +83,7 @@ import {
 } from './queue-start.ts';
 import {
   changedQueues,
+  hasOwnRun,
   parseQueueSet,
   parseQueueSetting,
   queuesSetText,
@@ -2194,6 +2195,13 @@ export class Store {
           isDeepStrictEqual([live.runner, live.model, live.until, live.steps], [t.runner, t.model, t.until, t.steps])
         )
           continue;
+        // B-604-T03: a queue that was added by the number alone, or lost its own agent, has the default one, which this
+        // Save did not name: it waits for its own Save, whose line does.
+        if (!save.some((s) => s.queue === queue) && !hasOwnRun(settings, queue, now)) {
+          grants.endStanding(queue, ended, now);
+          endOwnBatch(queue);
+          continue;
+        }
         const action: QueueSetAction = {
           queue,
           runner: t.runner,

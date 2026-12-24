@@ -1694,7 +1694,8 @@ describe('F-268 a Save while a pass runs', { skip: process.platform === 'win32' 
 
 // B-479: a queue count change asked again for every queue's approval, because each queue took another queue's run. The
 // owner's Save approves (F-268), so it must approve the queue it adds and no other.
-describe('B-479 a queue count change approves only the queue it adds', { skip: process.platform === 'win32' }, () => {
+// B-604-T03: the added queue waits for its own Save, which is pressed here; until then the count approves none.
+describe('B-479 a queue count change touches only the queue it adds', { skip: process.platform === 'win32' }, () => {
   const run = (runner: 'claude' | 'codex' | 'antigravity') => ({ runner, model: 'default', start: 'now' as const });
   /** The owner's Save with this count on the page, then the supervisor's pass; the queues it approved. */
   const saves = async (
@@ -1733,7 +1734,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     const both = grants(h);
     assert.deepEqual(named(h), ['1 claude', '2 codex']);
 
-    assert.deepEqual(await saves(h, 3), [3]);
+    assert.deepEqual(await saves(h, 3), [], 'the count approves none');
+    assert.deepEqual(grants(h), both, 'and ends none');
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3]);
     assert.deepEqual(grants(h).slice(0, 2), both, 'with 3 queues both approvals hold');
     assert.deepEqual(await saves(h, 2), []);
     assert.deepEqual(grants(h), both, 'with 2 queues both approvals hold');
@@ -1754,7 +1757,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     assert.deepEqual(named(h), ['1 claude', '2 codex']);
     const both = grants(h);
 
-    assert.deepEqual(await saves(h, 3), [3], 'one approval, for the added queue');
+    assert.deepEqual(await saves(h, 3), [], 'the added queue waits for its Save');
+    assert.deepEqual(named(h), ['1 claude', '2 codex']);
+    assert.deepEqual(await saves(h, 3, undefined, [3]), [3], 'one approval, for the added queue');
     assert.deepEqual(named(h), ['1 claude', '2 codex', '3 claude'], 'it runs on config queueRunner');
     assert.deepEqual(grants(h).slice(0, 2), both);
 
@@ -1770,7 +1775,9 @@ describe('B-479 a queue count change approves only the queue it adds', { skip: p
     assert.deepEqual(named(h), ['1 claude', '2 codex', '3 antigravity']);
     assert.deepEqual(await saves(h, 2), []);
     assert.deepEqual(grants(h), first.slice(0, 2));
-    assert.deepEqual(await saves(h, 4), [3, 4]);
+    assert.deepEqual(await saves(h, 4), []);
+    assert.deepEqual(grants(h), first.slice(0, 2));
+    assert.deepEqual(await saves(h, 4, undefined, [3, 4]), [3, 4]);
     assert.deepEqual(grants(h).slice(0, 2), first.slice(0, 2));
     assert.deepEqual(named(h).slice(2), ['3 claude', '4 claude'], 'an added queue has no run of its own');
   });

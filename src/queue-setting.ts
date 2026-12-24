@@ -76,6 +76,9 @@ const runOf = (settings: Queues, queue: number, now: Date): QueueRun | null | un
     ? undefined
     : (runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run ?? null);
 
+/** Whether the owner chose the queue's agent for it; without a run of its own a queue has config queueRunner's. */
+export const hasOwnRun = (settings: Queues, queue: number, now: Date): boolean => !!runOf(settings, queue, now);
+
 /** The runner, model and end of a queue: its own run's, else config queueRunner. */
 export function queueTerms(
   settings: Queues,

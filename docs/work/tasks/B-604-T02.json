@@ -4,7 +4,7 @@
   "parent": "B-604",
   "title": "A Save press names the agent its line was drawn with",
   "goal": "NERV's default agent for queues can change between the Save line and the press: a press never approves an agent, or paid work, that its line did not show.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a queue with no agent of its own, its line drawn with codex, config queueRunner then set to claude-sdk: the press saves nothing (409) and approves no paid work; the line read again names the paid work, and its press approves it (test/queue-owner-setting.test.ts, test/queue-save-line.test.ts)."
   ],
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
