@@ -5,7 +5,7 @@
  * here decides on its own. Plain TypeScript, no framework; Italian and English.
  */
 import type { ApprovalRow, HealthGlance, SortieRow } from './dashboard-view.ts';
-import { startColourText } from './print-colour.ts';
+import { startPrintText, startsPrint } from './print-plate.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 
 /** The Sync Ratio a card must reach to pass without the owner (dashboard.js SCROLLS.syncThreshold). */
@@ -175,8 +175,11 @@ export function needCards(
       sortieTitle: title(a.sortieId),
       tool: a.tool,
       args: [
-        githubCardText(a.tool, a.args, language) ?? JSON.stringify(a.args, null, 1),
-        startColourText(a.tool, a.args, language),
+        githubCardText(a.tool, a.args, language) ??
+          (startsPrint(a.tool, a.args)
+            ? JSON.stringify(a.args, null, 1).replace(/[\p{Cf}\p{Zl}\p{Zp}]/gu, ' ')
+            : JSON.stringify(a.args, null, 1)),
+        startPrintText(a.tool, a.args, language),
       ]
         .filter((line) => line !== null)
         .join('\n'),

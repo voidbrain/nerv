@@ -434,11 +434,12 @@ export class RuntimeApprovals {
     }
   }
 
-  async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
+  async gate(sortieId: string, proposed: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
+    let action = proposed;
     if (GITHUB_WRITE_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
     const startsPrint =
       action.tool === 'printer.start' || (action.tool === 'kaji.run' && action.args.tool === 'printer.start');
-    const { pattern, effect, intent, cloudAllowed, plate } = (await this.host.nervous.call('actions.preview', {
+    const { pattern, effect, intent, cloudAllowed, plate, start } = (await this.host.nervous.call('actions.preview', {
       sortieId,
       tool: action.tool,
       ...(startsPrint ? { args: action.args } : {}),
@@ -448,7 +449,11 @@ export class RuntimeApprovals {
       intent?: boolean;
       cloudAllowed?: boolean;
       plate?: NamedPart[];
+      start?: Record<string, unknown>;
     };
+    // B-613: the judges and the owner read the whole start, also when a model left arguments out. Another base's
+    // request stays as it was approved there.
+    if (start && !worker) action = { ...action, args: start };
     let casper: Verdict | undefined, casperError: string | undefined;
     let extras: Verdict[] = [];
     let late: PeerSeat[] = [];

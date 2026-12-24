@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-497-T10",
+  "parent": "B-497",
+  "title": "Failing test first: NERV's question before the print card names the plate and says the slicer's warning, as the card does",
+  "goal": "The owner knows the plate, its temperature and the warning before he says yes",
+  "status": "implemented",
+  "acceptance": [
+    "Review of PR #2634, 2026-12-24: the question \"La stampo?\" (B-497-T09) named the parts but not the plate it was sliced for, nor the slicer's warning; both came only on the card after the yes.",
+    "The question holds the card's own lines, from the same function: estimate, plate and bed temperature, the slicer's warnings, colour. An unknown plate is said to be not known.",
+    "Tests in Italian and English, among them \"stampa la pinna gps e le antenne di Butter\" and \"due piedini\"; a yes is still recognised and proposes the start with plate and warning; a name writes no line of its own."
+  ],
+  "dependsOn": [
+    "B-497-T09",
+    "B-613-T02",
+    "B-615-T01"
+  ],
+  "resources": [
+    "src/print-question.ts",
+    "test/print-question.test.ts",
+    "test/blueprint-print.test.ts",
+    "docs/work/records/B-497.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [{ "pr": 2648 }],
+  "areas": [
+    "fpv"
+  ]
+}

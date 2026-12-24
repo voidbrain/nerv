@@ -1204,6 +1204,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
@@ -1295,6 +1296,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
       machineProfile: 'test-machine.json',
       materialProfile: 'test-tpu.json',
       processProfile: 'test-process.json',
+      plateType: 'Textured PEI Plate',
     },
   ];
   writeFileSync(join(tabgha, 'slicer-profiles.json'), JSON.stringify(profiles));
@@ -1446,6 +1448,7 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
           amsMapping: 'External spool (TPU)',
           sourceFile: 'kite-5/foot.stl',
           repeats: 4,
+          plateType: 'Textured PEI Plate, bed temperature unknown',
         });
         assert.deepEqual(
           sent.map((m) => m.content !== undefined),
@@ -1621,6 +1624,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
@@ -1787,6 +1791,7 @@ test(
             machineProfile: 'test-machine.json',
             materialProfile: 'test-tpu.json',
             processProfile: 'test-process.json',
+            plateType: 'Textured PEI Plate',
           },
         ]),
       );
