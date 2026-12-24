@@ -47,6 +47,8 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+  costUnknown?: true;
   /** F-166-T27: what the agent reported as usage (Claude, Codex), one delta per report; none: nothing was reported. */
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
@@ -107,6 +109,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+    costUnknown?: true;
     /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
     unsettledUsd?: number;
     /** F-166-T27: the agent's usage deltas of this run; an error path carries none (unknown is never zero). */
@@ -2108,6 +2112,7 @@ export async function runCodingJobInWorktree(
     spend = {
       tokens: out.tokens,
       costUsd: out.costUsd,
+      ...(out.costUnknown ? { costUnknown: true as const } : {}),
       ...(out.usage ? { usage: out.usage } : {}),
       ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
     };

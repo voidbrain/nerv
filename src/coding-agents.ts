@@ -246,7 +246,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
             ],
           }
         : {}),
-      costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
+      costUsd: typeof j.total_cost_usd === 'number' && j.total_cost_usd >= 0 ? j.total_cost_usd : null,
       ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
@@ -637,6 +637,7 @@ export function createAgentRunner(
                 testSummary: kept(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                ...(r.costUsd === null ? { costUnknown: true as const } : {}),
                 ...(r.usage ? { usage: r.usage } : {}),
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               };
@@ -672,6 +673,7 @@ export function createAgentRunner(
             testSummary: kept(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            ...(kind === 'claude' && result.costUsd === null ? { costUnknown: true as const } : {}),
             ...(result.usage ? { usage: result.usage } : {}),
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }

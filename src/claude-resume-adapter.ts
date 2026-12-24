@@ -209,7 +209,8 @@ export class ClaudeCodeResumeAdapter {
       return { kind: 'failed', reason: VSCODE_CLAUDE_INFEASIBILITY_NOTE, retryable: false };
     }
 
-    if (meta.cwd !== undefined && inJobWorktree(meta.cwd))
+    // Without a folder of its own the program starts in the current one.
+    if (inJobWorktree(meta.cwd ?? process.cwd()))
       return { kind: 'failed', reason: JOB_WORKTREE_REFUSED, retryable: false };
 
     const sessionId = meta.sessionId ?? intent.targetId;

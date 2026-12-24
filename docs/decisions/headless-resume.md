@@ -48,7 +48,8 @@ Before spawning the headless resume process:
 
 Sections 1 to 4 are for sessions the owner records himself. A coding job that stops at its usage limit never goes on with that command: it would run outside the job's sandbox and limits. It goes on once, after the reset, as a new run of the same job (`CodingJobs.resumeLimited`), with the job's own command and `--resume <sessionId>`:
 
-- **What is recorded:** the session, the job's branch and commit, a Git tree of its files, the sortie it runs under and what it has spent, in NERV's database, when the run has ended. HEAD of a job's worktree is detached (B-392), so the branch's commit is compared, not the name Git gives the current branch.
-- **Who starts it:** its queue, as any step (`startQueueStep`), so all that holds a queue holds it; for a job of the owner's own the pass of section 4, which waits for the repository, an update, the disk and 90% of the window.
+- **What is recorded:** the session, the job's branch and commit, a Git tree of its files, the sortie it runs under, what it has spent and a hash of what it was told, in NERV's database, when the run has ended. A job whose cost is not known does not go on. HEAD of a job's worktree is detached (B-392), so the branch's commit is compared, not the name Git gives the current branch.
+- **Who starts it:** its queue, as any step (`startQueueStep`), so all that holds a queue holds it; for a job of the owner's own the pass of section 4, which waits for the repository, an update, the disk and 90% of the window. A queue's card that tells its agent something else than the session was told (note or brief) starts a new job.
+- **Who ends the wait:** the owner, with Stop or by asking for changes; a queue then leaves the step to him.
 - **What refuses the plain command there:** `nerv session-limit record`, `executeHeadlessResume`, the Claude Code adapter (`inJobWorktree`) and the engine (`coding-job` intents).
 - **Agents:** claude only. Others, and jobs with several steps, say at the limit that they do not go on by themselves.

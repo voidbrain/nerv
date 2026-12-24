@@ -9,14 +9,15 @@
     "Failing test first (test/b614-job-limit-resume.test.ts), with a real Git worktree and a stand-in program through a whole run, limit, restart of NERV and resume: no new run, and \"fingerprint mismatch\".",
     "The owner's coordinator decided on 2026-12-24: never plain `claude -p --resume` for a job, always a new run of the same job through the ordinary door. Why, and what was weighed: B-614's notes.",
     "It goes on only from the commit, branch and files NERV wrote down at the limit; the session ID, too, comes from NERV's database. A file edited or added, another commit, the branch checked out there or the folder gone: it does not run, and the owner is told once.",
-    "Same sandbox, command check, environment, model and agent as the first run. Its spending limit is what the first run left of the job's.",
+    "Same sandbox, command check, environment, model and agent as the first run. Its spending limit is what the runs before left of the job's, also for the run after a package install, which is told the whole task. A cost that claude did not report is unknown, not 0: the job does not go on and says so.",
     "Once only: with two NERV processes asking at the same time, at later passes and after a restart. Limited again: the owner's.",
-    "A queue's job goes on only when its queue starts the step again: not paused or stopped, under a card or Save that holds and names the same agent and model, one job a queue, the repository free, no update about to start, enough disk. After a restart of NERV the next card's round takes it over. With another agent on the card the step starts in a new job and the old session is dropped (test/b614-queue-limit-resume.test.ts).",
-    "The owner's own job goes on by itself, and waits while the repository is held, an update is about to start, the disk is low or 90% of a Claude window is used.",
+    "A queue's job goes on only when its queue starts the step again: not paused or stopped, under a card or Save that holds and names the same agent and model and tells it the same (note and brief), one job a queue, the repository free, no update about to start, enough disk. After a restart of NERV the next card's round takes it over, also when NERV died just as the queue took the job back. With anything else on the card the step starts in a new job and the old session is dropped (test/b614-queue-limit-resume.test.ts).",
+    "The owner's own job goes on by itself, and waits while the repository is held, an update is about to start, the disk is low or 90% of a Claude window is used. Its page says when it goes on, and Stop there ends the wait.",
     "Not promised, and said at the limit with what follows: a job with several steps, one with nothing left of its spending limit, one started again after a package install, and a codex session. NERV resumes sessions of claude only: codex, opencode and agy sessions never.",
-    "The plain `claude --resume` is refused for a coding job's worktree by `nerv session-limit record`, by the program's start, by the Claude Code adapter and by the engine; also for a job recorded before this step.",
+    "The plain `claude --resume` is refused for a coding job's worktree by `nerv session-limit record`, by the program's start, by the Claude Code adapter (also when it is given no folder and would start in the current one) and by the engine; also for a job recorded before this step.",
+    "Once the owner stops a queue's waiting job or asks for changes on it, the step is his, as after his Stop of a running one: the queue does not try the old session and does not become Stuck.",
     "Changed on purpose: test/queue-supervisor.test.ts asked that a queue leaves such a step to the session's own resume. The queue now starts it again after the reset.",
-    "Not checked: the real Claude Code, above all whether `--max-budget-usd` and the cost it reports count a resumed run alone. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed."
+    "Not checked: the real Claude Code. B-614's notes say what its docs answer on three questions: a worktree the session had entered, a `.mcp.json` the job wrote, and what the budget and the reported cost count. What agy prints at its limit is still not known (B-492), so such a job says no more than that it failed."
   ],
   "dependsOn": [
     "B-608-T04"
@@ -25,9 +26,13 @@
     "docs/decisions/headless-resume.md",
     "src/claude-resume-adapter.ts",
     "src/coding-agents.ts",
+    "src/coding-job-history.ts",
+    "src/coding-job-output.ts",
     "src/coding-job-runner.ts",
     "src/coding-job.ts",
+    "src/executors.ts",
     "src/headless-resume.ts",
+    "src/job-panel.ts",
     "src/nervous-process.ts",
     "src/queue-grants.ts",
     "src/queue-health.ts",
@@ -38,7 +43,11 @@
     "src/store.ts",
     "test/b614-job-limit-resume.test.ts",
     "test/b614-queue-limit-resume.test.ts",
-    "test/queue-supervisor.test.ts"
+    "test/claude-resume-adapter.test.ts",
+    "test/external-readers.test.ts",
+    "test/job-panel.test.ts",
+    "test/queue-supervisor.test.ts",
+    "web/src/job-panel.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -52,10 +61,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0.5 h remaining: security review and its findings",
-    "basis": "Estimated 2026-12-24 at agent speed: 0.5 h for the check alone, 2 h once the resume became a run of the job. Not a measurement.",
+    "estimate": "0.25 h remaining: second look of the security review",
+    "basis": "Estimated 2026-12-24 at agent speed: 0.5 h for the check alone, 2 h once the resume became a run of the job, 1 h more for the review's findings. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "agentHours": 0.25
   },
   "category": "code",
   "areas": [

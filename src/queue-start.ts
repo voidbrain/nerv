@@ -11,6 +11,7 @@ import { activeDrain, EvaDrainingError, EvaLockedError, lockHolder } from './eva
 import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
 import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
+import { promptHash } from './session-limit-resume.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { waitingJobCards } from './step-taken.ts';
@@ -206,10 +207,15 @@ export function startQueueStep(
   deps: Stores & {
     db: DatabaseSync;
     start: (input: CodingJobStart, sortieId: string) => { jobId: string };
-    /** B-614: a job stopped at its usage limit goes on (`CodingJobs.resumeLimited`). */
-    resume?: (jobId: string) => { jobId: string };
-    /** B-614: a job whose step starts in a new session does not go on as well. */
-    dropResume?: (jobId: string) => void;
+    /** B-614: the jobs stopped at their usage limit. */
+    limited?: {
+      /** What its session was told (`promptHash`). */
+      told: (jobId: string) => string | undefined;
+      /** It goes on (`CodingJobs.resumeLimited`), `prompt` being what it was told. */
+      resume: (jobId: string, prompt: string) => { jobId: string };
+      /** A job whose step starts in a new session does not go on as well. */
+      drop: (jobId: string) => void;
+    };
   },
   params: StartStepParams,
 ): StartStepReply {
@@ -252,7 +258,10 @@ export function startQueueStep(
     if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))
       throw new Error(`${step} was already tried under this card.`);
     // B-614: also a job of an earlier round, as a restart of NERV ends the round.
-    const limited = deps.resume && deps.grants.limitedJob(queue, batch, entry);
+    const waits = deps.limited && deps.grants.limitedJob(queue, batch, entry);
+    // The session knows only what it was told: a newer card with another note or brief starts a new one.
+    const limited =
+      waits && deps.limited!.told(waits.jobId) === promptHash(stepPrompt(card, entry)) ? waits : undefined;
     if (limited?.resetAt && Date.parse(limited.resetAt) > Date.now())
       throw new Error(`${step} waits for its usage limit's reset.`);
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
@@ -263,8 +272,7 @@ export function startQueueStep(
       deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
       return { claim: limited.jobId, card, entry, agent, sortieId: row.sortieId, limited };
     }
-    for (const j of deps.grants.jobs(queue, batch))
-      if (j.step === step && j.cause === 'session-resume') deps.dropResume?.(j.jobId);
+    for (const j of deps.grants.jobs(queue, batch)) if (j.step === step) deps.limited?.drop(j.jobId);
     const claim = deps.grants.claimJob({
       queue,
       batch,
@@ -280,7 +288,7 @@ export function startQueueStep(
   const { claim, card, entry, agent, sortieId } = claimed;
   if ('limited' in claimed)
     try {
-      deps.resume!(claim);
+      deps.limited!.resume(claim, stepPrompt(card, entry));
       return { state: 'running', jobId: claim };
     } catch (e) {
       if (e instanceof EvaLockedError || e instanceof EvaDrainingError) {

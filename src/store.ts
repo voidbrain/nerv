@@ -393,9 +393,10 @@ export class Store {
       runnerFor: (agent, model, { queue, step, laneId, resume, spentUsd = 0 } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
-        // B-614: a job that goes on after its usage limit has what its first run left of its limit.
+        // B-614: a job that goes on after its usage limit has what its runs left of its limit.
         const maxBudgetUsd = claudeJobLimitUsd(readConfig(home).apiCredit) - spentUsd;
-        if (resume && maxBudgetUsd < MIN_LEFT_USD) throw new NotResumedError('its spending limit is used up');
+        if ((resume || spentUsd) && maxBudgetUsd < MIN_LEFT_USD)
+          throw new NotResumedError('its spending limit is used up');
         const goesOn = resume ? { resume } : {};
         const own = this.codingAgentRunner?.(agent, model, { ...goesOn, maxBudgetUsd });
         if (own) return own;
@@ -457,6 +458,7 @@ export class Store {
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
+      onTakenOver: (jobId) => this.queues().grants.leaveLimited(jobId),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
       requestPackageApproval: (card) => this.proposePackageCard(card),
     });
@@ -2307,8 +2309,11 @@ export class Store {
         queues: this.queues(),
         count: this.queueCount(),
         start: (input, sortieId) => jobs.start(input, sortieId),
-        resume: (jobId) => jobs.resumeLimited(jobId),
-        dropResume: (jobId) => this.sessionLimits.dropJob(jobId, 'its queue started the step in a new session'),
+        limited: {
+          told: (jobId) => this.sessionLimits.told(jobId),
+          resume: (jobId, prompt) => jobs.resumeLimited(jobId, Date.now(), prompt),
+          drop: (jobId) => this.sessionLimits.dropJob(jobId, 'its queue started the step in a new session'),
+        },
       },
       params,
     );
@@ -2358,7 +2363,17 @@ export class Store {
     transaction(this.db, () => {
       new EvaJobs(this.db).recover(this.ledger, now);
       this.codingHistory.settle();
-      this.queues().grants.recover(now);
+      const { grants } = this.queues();
+      // B-614: a job that still waits for its usage limit never started: its queue had only just taken it back.
+      for (const { intent, job } of this.sessionLimits.list())
+        if (job?.byQueue && intent.status === 'pending')
+          grants.limitedAgain({
+            jobId: job.jobId,
+            reason: 'NERV stopped before it went on after its usage limit',
+            ended: now.toISOString(),
+            resetAt: new Date(intent.resetAt).toISOString(),
+          });
+      grants.recover(now);
     });
   }
   /** B-439-T06: when each runner last started a queue job, for the silent-source check. */

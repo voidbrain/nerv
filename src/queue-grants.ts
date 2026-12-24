@@ -487,8 +487,23 @@ export class QueueGrants {
     if (!changed) throw new Error(`Job ${jobId} does not wait for its usage limit.`);
   }
 
-  /** B-614: the repository was held, or NERV is about to update: the job waits for its next turn. */
-  limitedAgain(job: QueueJob): void {
+  /**
+   * B-614: the owner stopped a job that waited for its usage limit, or ran it again himself: its step is his, as after
+   * his Stop of a running job, and the queue goes on without trying the old session.
+   */
+  leaveLimited(jobId: string): void {
+    this.db
+      .prepare(
+        "UPDATE queue_jobs SET cause = 'cancelled', reason = ?, reset_at = NULL WHERE job_id = ? AND state = 'failed' AND cause = 'session-resume'",
+      )
+      .run('cancelled: the owner took it over while it waited for its usage limit', jobId);
+  }
+
+  /**
+   * B-614: the job waits for its next turn: the repository was held, NERV is about to update, or it ended just after the
+   * queue took the job back.
+   */
+  limitedAgain(job: Pick<QueueJob, 'jobId' | 'reason' | 'ended' | 'resetAt'>): void {
     this.db
       .prepare(
         "UPDATE queue_jobs SET state = 'failed', reason = ?, ended = ?, cause = 'session-resume', reset_at = ? WHERE job_id = ? AND state = 'running'",

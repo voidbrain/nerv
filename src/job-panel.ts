@@ -41,6 +41,7 @@ const WORDS = {
     soFar: (time: string) => `${time} so far`,
     files: (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`,
     took: (time: string) => `took ${time}`,
+    goesOn: (day: string, time: string) => `goes on after ${day ? `${day} ` : ''}${time}`,
     subscription: (agent: string) => `${agent} subscription`,
     local: 'local model',
     credit: 'API credit',
@@ -54,6 +55,7 @@ const WORDS = {
     soFar: (time: string) => `${time} finora`,
     files: (n: number) => (n ? `${n} file` : 'nessun file'),
     took: (time: string) => `durato ${time}`,
+    goesOn: (day: string, time: string) => `riprende dopo ${day ? `il ${day} alle` : 'le'} ${time}`,
     subscription: (agent: string) => `abbonamento ${agent}`,
     local: 'modello locale',
     credit: 'credito API',
@@ -169,6 +171,9 @@ export const tokenCount = (n: number, language: DateLanguage): string =>
 export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
   job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
 
+/** B-614: a job runs, or waits for its usage limit to go on by itself: the owner can stop either. */
+export const canStop = (job: CodingJobSummary): boolean => (job.state === 'running' || !!job.goesOn) && !job.external;
+
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
   job: CodingJobSummary,
@@ -186,6 +191,8 @@ export function jobLines(
       : job.ended
         ? words.took(span(Date.parse(job.ended) - Date.parse(job.started)))
         : '';
+  const on = job.goesOn ? formatDate(job.goesOn, language, { now: new Date(now), ...options }) : undefined;
+  const goesOn = on ? words.goesOn(on.short === today ? '' : on.short, on.time) : '';
   const used = job.spend?.tokens || job.tokensSoFar;
   const count = used ? tokenCount(used, language) : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
@@ -197,7 +204,7 @@ export function jobLines(
         ? words.local
         : '';
   return {
-    who: [job.agent, job.model, began, lasted].filter(Boolean).join(' · '),
+    who: [job.agent, job.model, began, lasted, goesOn].filter(Boolean).join(' · '),
     cost: (paid === 'credit'
       ? [job.spend ? `$${job.spend.costUsd.toFixed(2)}` : '', tokens, words.credit]
       : [account, tokens]

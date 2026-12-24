@@ -1,4 +1,5 @@
 import type { NoticeLevel } from './notice-levels.ts';
+import { createHash } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
@@ -39,7 +40,9 @@ CREATE TABLE IF NOT EXISTS session_limit_targets (
   by_queue INTEGER NOT NULL DEFAULT 0,
   head TEXT,
   files TEXT,
-  spent_usd REAL
+  spent_usd REAL,
+  run_id TEXT,
+  told TEXT
 );
 `;
 
@@ -51,6 +54,8 @@ const JOB_COLUMNS = {
   head: 'TEXT',
   files: 'TEXT',
   spent_usd: 'REAL',
+  run_id: 'TEXT',
+  told: 'TEXT',
 };
 export function openSessionLimits(db: DatabaseSync): void {
   db.exec(SESSION_LIMIT_SCHEMA);
@@ -64,6 +69,10 @@ export function openSessionLimits(db: DatabaseSync): void {
 /** B-614: a coding job stopped at its usage limit, as NERV itself read it when the run ended. */
 export interface LimitedJob {
   jobId: string;
+  /** The run that was limited. */
+  runId: string;
+  /** What that run was told (`promptHash`): a newer approval that says something else starts a new session. */
+  told: string;
   /** The sortie of the approval it was started on. */
   sortieId: string;
   /** A queue's job goes on only when its queue starts the step again (`startQueueStep`), under all that holds a queue. */
@@ -108,7 +117,12 @@ interface TargetRow {
   head: string | null;
   files: string | null;
   spent_usd: number | null;
+  run_id: string | null;
+  told: string | null;
 }
+
+/** B-614: a prompt, to compare with another; its text stays out of the table. */
+export const promptHash = (prompt: string): string => createHash('sha256').update(prompt.trim()).digest('hex');
 
 const SAFE_SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/;
 const DEFAULT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -178,7 +192,7 @@ export class SessionLimitResumes {
     });
     this.db
       .prepare(
-        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt,job_id,sortie_id,by_queue,head,files,spent_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+        'INSERT INTO session_limit_targets(intent_id,agent,session_id,repo_path,branch,prompt,job_id,sortie_id,by_queue,head,files,spent_usd,run_id,told) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
       )
       .run(
         intent.id,
@@ -193,6 +207,8 @@ export class SessionLimitResumes {
         job?.head ?? null,
         job?.files ?? null,
         job?.spentUsd ?? null,
+        job?.runId ?? null,
+        job?.told ?? null,
       );
     return { intent, target, ...(job ? { job } : {}) };
   }
@@ -232,10 +248,34 @@ export class SessionLimitResumes {
     return run;
   }
 
-  /** B-614: a job that has been run again by other means does not also go on by itself. */
-  dropJob(jobId: string, why: string): void {
-    for (const { intent, job } of this.list())
-      if (job?.jobId === jobId && intent.status === 'pending') this.intents.cancel(intent.id, why);
+  /**
+   * B-614: a job that has been run again by other means, or that the owner stopped, does not go on by itself. False when
+   * it did not wait (any more): another NERV may just have started it.
+   */
+  dropJob(jobId: string, why: string): boolean {
+    return transaction(this.db, () => {
+      const waiting = this.list().filter((r) => r.job?.jobId === jobId && r.intent.status === 'pending');
+      for (const { intent } of waiting) this.intents.cancel(intent.id, why);
+      return waiting.length > 0;
+    });
+  }
+
+  /** B-614: the job that waits to go on after the limit of this run, or of any run of this job. */
+  waiting(id: string): (Pick<LimitedJob, 'jobId' | 'runId'> & { resetAt: string }) | undefined {
+    const r = this.db
+      .prepare(
+        "SELECT t.job_id AS jobId, t.run_id AS runId, i.reset_at AS resetAt FROM session_limit_targets t JOIN resume_intents i ON i.id = t.intent_id WHERE i.status = 'pending' AND t.job_id IS NOT NULL AND ? IN (t.job_id, t.run_id) LIMIT 1",
+      )
+      .get(id) as { jobId: string; runId: string; resetAt: number } | undefined;
+    return r && { jobId: r.jobId, runId: r.runId, resetAt: new Date(r.resetAt).toISOString() };
+  }
+
+  /** B-614: what the job's newest limited run was told (`promptHash`), also when it waits no more. */
+  told(jobId: string): string | undefined {
+    const r = this.db
+      .prepare('SELECT told FROM session_limit_targets WHERE job_id = ? ORDER BY rowid DESC LIMIT 1')
+      .get(jobId) as { told: string | null } | undefined;
+    return r?.told ?? undefined;
   }
 
   targets(): Map<string, HeadlessResumeTarget> {
@@ -269,6 +309,8 @@ export class SessionLimitResumes {
             : {
                 job: {
                   jobId: r.job_id,
+                  runId: r.run_id ?? r.job_id,
+                  told: r.told ?? '',
                   sortieId: r.sortie_id!,
                   byQueue: r.by_queue === 1,
                   head: r.head!,

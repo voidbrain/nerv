@@ -36,6 +36,8 @@ export interface CodingJobSummary {
   pr?: number;
   /** F-216-T11: its folder is gone, so it cannot be asked for changes. */
   noFolder?: true;
+  /** B-614: it waits for its usage limit: it goes on by itself, once, after this time (ISO), unless the owner stops it. */
+  goesOn?: string;
   /** F-216-T11: what a failed or stopped job was started with (`coding.start_job`); only the job's page has it. */
   retry?: CodingJobRetry;
   /** F-216-T08: what NERV did with the work a failed run left; only the job's page has it. */
