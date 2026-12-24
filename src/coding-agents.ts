@@ -12,8 +12,10 @@ import {
   openLentFolder,
   type JobMark,
 } from './agy-leftovers.ts';
+import type { AgySandbox } from './agy-program.ts';
 import {
   agyChanged,
+  agyFile,
   agyJobSettings,
   agySandboxArgs,
   agySelfCheck,
@@ -350,6 +352,8 @@ export interface AgentRunnerOptions {
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
   queueMcp?: QueueMcpServer;
+  /** B-493-T15: how agy is asked whether it is signed in; replaced in tests, whose agy is a script. */
+  agySandbox?: AgySandbox;
   /** B-493-T10: looks for what an agy job left running; tests limit it to their own processes. */
   findLeft?: typeof findJobProcesses;
   /** B-591: `STOP_GRACE_MS`, shorter in tests. */
@@ -455,6 +459,11 @@ export function createAgentRunner(
     const agentEnv = scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME)));
     // B-493-T06: agy stays the one that was checked while the job runs.
     if (kind === 'antigravity') agentEnv.AGY_CLI_DISABLE_AUTO_UPDATE = 'true';
+    // B-493-T15: found once, so that the file that is checked is the one that starts.
+    const agy =
+      kind === 'antigravity'
+        ? agyFile(agentEnv.PATH ?? '', options.bin ?? DEFAULT_BIN[kind], options.agySandbox)
+        : undefined;
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -481,11 +490,12 @@ export function createAgentRunner(
     const agySettings = mark && agyJobSettings(env.HOME || homedir(), worktree, added, mark);
     const deadline = Date.now() + options.timeoutMs;
     const check: AgySelfCheckInput | undefined =
-      agySettings === undefined || !mark
+      agySettings === undefined || !mark || agy === undefined
         ? undefined
         : {
             mark,
-            bin: options.bin ?? DEFAULT_BIN[kind],
+            bin: agy,
+            ...(options.agySandbox ? { sandbox: options.agySandbox } : {}),
             env: agentEnv,
             worktree,
             home: env.HOME || homedir(),
@@ -542,7 +552,7 @@ export function createAgentRunner(
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
-      const bin = options.bin ?? command.file;
+      const bin = agy ?? options.bin ?? command.file;
       const child = spawn(...notedStart(note, bin, command.args), {
         cwd: worktree,
         // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
