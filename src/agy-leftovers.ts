@@ -377,11 +377,14 @@ async function lookFor(file: string, { mark, runs, text }: Note, find?: typeof f
 
 /** The same for a job that is over or was cut off, with its mark placed again. */
 async function lookOnceMore(file: string, note: Note, find?: typeof findJobProcesses): Promise<string | undefined> {
+  const folder = dirname(note.mark.closed);
+  // A job that still goes on needs it afterwards.
+  const inUse = existsSync(folder) && ofLiveNerv(basename(folder));
   const mark = placeMark(note.mark.closed, note.mark.open);
   try {
     return await lookFor(file, note, find);
   } finally {
-    mark.remove();
+    if (!inUse) mark.remove();
   }
 }
 
@@ -433,7 +436,10 @@ export async function lookAgain(
       try {
         const why = await inTurn(file, async () => {
           const note = readNote(file);
-          if (!note || (await processStarted(note.nerv.pid)) === note.nerv.started) return undefined;
+          if (!note) return undefined;
+          const now = await processStarted(note.nerv.pid);
+          if (now === undefined) throw new Error('ps did not answer');
+          if (now === note.nerv.started) return undefined;
           return lookOnceMore(file, note, find);
         });
         if (why)
