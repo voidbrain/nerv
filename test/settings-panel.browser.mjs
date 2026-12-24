@@ -16,6 +16,25 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const SAVED = { en: 'Settings saved.', it: 'Impostazioni salvate.' };
 const ZONE = { en: 'Time zone', it: 'Fuso orario' };
 const UPDATES = { en: 'Updates', it: 'Aggiornamenti' };
+/** F-130-T48: what leaves the form, is cut, or stands on two rows; `extra`: the time drawn that much wider, as on Linux. */
+const FIT = (/** @type {number} */ extra) => `(() => {
+  const form = document.querySelector('nerv-settings-panel form'), field = (n) => form.querySelector('[data-field=' + n + ']');
+  const wider = form.appendChild(document.createElement('style'));
+  wider.textContent = 'nerv-settings-panel input[type=time]::-webkit-datetime-edit { padding-right: ${extra}px }';
+  const box = (e) => e.getBoundingClientRect(), mid = (n) => (box(field(n)).top + box(field(n)).bottom) / 2;
+  const out = [...form.querySelectorAll('.grid *')].filter((e) => box(e).right > box(form).right + 0.5).map((e) => (e.dataset.field ?? e.textContent.trim()) + ' outside');
+  for (const n of ['briefAt', ...(form.closest('.eva-old') ? ['mode'] : [])]) {
+    const alone = field(n).cloneNode(true);
+    alone.style.cssText = 'position:absolute;flex:none;width:max-content;max-width:none';
+    field(n).after(alone);
+    if (box(field(n)).width < box(alone).width - 0.5) out.push(n + ' cut');
+    alone.remove();
+  }
+  if (Math.abs(mid('briefEnabled') - mid('briefAt')) > 1.5) out.push('the brief on two rows');
+  if (box(field('quietFrom').parentElement).height > box(field('quietFrom')).height * 1.5) out.push('the quiet hours on two rows');
+  wider.remove();
+  return out;
+})()`;
 const SHOW_DONE = { en: 'Show done', it: 'Mostra fatti' };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -237,6 +256,32 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `no sideways scroll at ${width} px`,
             );
           }
+          // F-130-T48: the brief and the quiet hours whole and on one row each, in both looks, however wide the time is drawn.
+          const fits = async (/** @type {string} */ look, /** @type {number[]} */ widths) => {
+            /** @type {string[]} */
+            const found = [];
+            for (const width of widths) {
+              await page('Emulation.setDeviceMetricsOverride', {
+                width,
+                height: 900,
+                deviceScaleFactor: 1,
+                mobile: false,
+              });
+              await new Promise((done) => setTimeout(done, 100));
+              for (const extra of [0, 18, 40])
+                for (const what of await evaluate(FIT(extra))) found.push(`${look} ${width} px +${extra}: ${what}`);
+            }
+            assert.deepEqual(found, []);
+          };
+          await fits('Simple', [320, 390, 1280, 1440]);
+          await evaluate(
+            `localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify({ theme: 'eva', mode: 'dark', accent: 'orange' }))})`,
+          );
+          await page('Page.reload');
+          await until(`!!document.querySelector('.eva-old') && ${status} === ${JSON.stringify(w.unread)}`, 30000);
+          await evaluate(`window.cut = ''; ${panel}.querySelector('[data-testid="st-read"]').click()`);
+          await until(`!${field('checkHour')}.disabled`, 10000);
+          await fits('Eva', [320, 600, 1100, 1280, 1366, 1440]);
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
