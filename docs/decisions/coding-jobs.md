@@ -48,18 +48,33 @@ spend and the reservations of running jobs apart; a reservation whose process is
 
 B-603 (2026-12-24): before a paid request is sent, the proxy reserves the most it can cost, beside what the job spent and
 what its running requests may still cost. That is its largest answer (`max_tokens`) and its whole input written to the
-cache, a token for each byte. When this does not fit, or the request holds a picture or a file, the proxy asks the API
+cache, a token for each byte. When this does not fit, or the request holds a picture, a file or a tool given by its name, the proxy asks the API
 for its token count, which is free, and adds 5% and 2,000 tokens. What does not fit is not sent, and the job ends with
 the reason. The answer settles the reservation to its cost; one without a whole count (cut short, no usage, no reply)
-keeps all of it, an error of the API none. A request with fees or rates outside the price list is not sent: the API's own
-tools, `mcp_servers`, `fallbacks`, `speed`, `inference_geo`, compaction by the API. The CLI may ask for answers of a
+keeps all of it, an error of the API none. The CLI may ask for answers of a
 quarter of the job's budget at most (8,000 to 64,000 tokens): its own 128,000 would reserve $1.28 on Sonnet for each
 request.
 
 The day's cap holds because each job reserves its whole budget in it when it starts, in one database transaction with the
 day's total, so two processes never both take what is left. A request counts on the day it ends: with the first one after
 midnight the rest of the job's budget moves to the new day, if there is room. A reservation from another day counts today
-too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next.
+too for an hour, longer than a job runs; after a crash it stays on its own day in full and is gone the next. When the new
+day cannot be saved (a full disk), nothing more is sent until it can.
+
+The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. The lists are in
+src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+(2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
+- Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
+  `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
+- Beta headers: `claude-code-20250219`, `interleaved-thinking-2025-05-14`, `context-management-2025-06-27`,
+  `per-turn-control-2026-07-01`, `mid-conversation-tool-changes-2026-07-01`, `thinking-token-count-2026-05-13`,
+  `effort-2025-11-24`, `thinking-display-updates-2026-08-18`, and after a long prompt or a refusal
+  `fallback-credit-2026-06-01`. API version `2023-06-01`, address option `?beta=true`.
+
+An update of the CLI that sends something else ends its jobs with "Stopped: a request was not sent, because … cannot be
+priced". Read in the API's docs what the new part bills before adding it to the list. A test with the bundled CLI
+(test/b603-credit-reserve.test.ts) shows this on CI before the update is merged.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
 servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never

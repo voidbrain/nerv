@@ -11,6 +11,8 @@ import type { AddressInfo } from 'node:net';
  * B-603: before a paid request is sent, the most it can cost is reserved in the job's budget, beside what the job spent
  * and what its running requests may still cost; one that does not fit is not sent and says why. Its answer settles the
  * reservation to the real cost. An answer without a whole count (cut short, no usage) keeps all of it.
+ * Only what NERV knows and can price is sent (FIELDS, BETAS): the API bills input that is not in the request for some
+ * of its features, such as message threads.
  */
 
 /** Dollars per million tokens. Sonnet 5.5 and Haiku 5.5 (Haiku above 100K input tokens: its long-prompt rate). */
@@ -71,17 +73,84 @@ const COUNTED = ['model', 'messages', 'system', 'tools', 'tool_choice', 'thinkin
 /** Tools the job runs itself; the API's own tools have fees or fetch more input. */
 const OWN_TOOL = /^(custom|(bash|text_editor|memory)_\d+)$/;
 
-/** Why a request's cost has no upper limit here: fees or rates that are not in PRICES. */
-function unpriced(body: Body): string | undefined {
-  const list = (v: unknown) => (Array.isArray(v) ? (v as { type?: unknown }[]) : []);
+/**
+ * The fields, blocks, beta headers and API version a request may have: what the bundled CLI sends (0.3.346, seen with
+ * both models against a stand-in API) and a few documented ones, all priced by the request's own tokens. An update of
+ * the CLI that sends another is refused with its name: read in the API's docs what it bills before adding it here.
+ */
+const FIELDS = new Set([
+  ...['model', 'messages', 'system', 'tools', 'tool_choice', 'max_tokens', 'stream', 'thinking', 'output_config'],
+  ...['context_management', 'metadata', 'cache_control', 'stop_sequences', 'temperature'],
+]);
+const MESSAGE_FIELDS = new Set(['role', 'content', 'output_config']);
+const OUTPUT_FIELDS = new Set(['effort', 'format']);
+const EDITS = new Set(['clear_tool_uses_20250919', 'clear_thinking_20251015']);
+const BLOCKS = new Set([
+  ...['text', 'thinking', 'redacted_thinking', 'tool_use', 'tool_result', 'image', 'document'],
+  ...['tool_reference', 'tool_addition', 'tool_removal'],
+]);
+const BETAS = new Set([
+  'claude-code-20250219',
+  'interleaved-thinking-2025-05-14',
+  'context-management-2025-06-27',
+  'per-turn-control-2026-07-01',
+  'mid-conversation-tool-changes-2026-07-01',
+  'thinking-token-count-2026-05-13',
+  'effort-2025-11-24',
+  'thinking-display-updates-2026-08-18',
+  // Only asks for a token after a refusal; the field that would use it is not sent.
+  'fallback-credit-2026-06-01',
+]);
+const API_VERSION = '2023-06-01';
+
+const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]) : []);
+/** The first key of an object that is not among the known ones. */
+const other = (v: unknown, known: Set<string>) =>
+  v && typeof v === 'object' ? Object.keys(v).find((k) => !known.has(k)) : undefined;
+
+/** The first block that is not known, also inside a tool's result or a document. */
+function otherBlock(content: unknown): string | undefined {
+  for (const block of list(content)) {
+    if (!BLOCKS.has(String(block?.type))) return `the block ${String(block?.type)}`;
+    const tool = (block.tool as { type?: unknown } | undefined)?.type;
+    if (tool !== undefined && tool !== 'tool_reference') return `the block ${String(tool)}`;
+    const inner = otherBlock(block.content) ?? otherBlock((block.source as { content?: unknown } | undefined)?.content);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
+/** What in a request NERV does not know, or has no price for: its cost then has no upper limit here. */
+function unpriced(body: Body, headers: Record<string, string>, query: string): string | undefined {
+  const field = other(body, FIELDS);
+  if (field) return field;
+  const beta = headers['anthropic-beta']
+    ?.split(',')
+    .map((b) => b.trim())
+    .find((b) => b && !BETAS.has(b));
+  if (beta) return `the beta header ${beta}`;
+  const version = headers['anthropic-version'];
+  if (version !== undefined && version !== API_VERSION) return `the API version ${version}`;
+  if (query && query !== '?beta=true') return `the address option ${query}`;
   const tool = list(body.tools).find((t) => t?.type !== undefined && !OWN_TOOL.test(String(t.type)));
   if (tool) return `the tool ${String(tool.type)}`;
-  if (list(body.mcp_servers).length) return 'mcp_servers';
-  if (body.fallbacks !== undefined) return 'fallbacks';
-  if (body.speed !== undefined && body.speed !== 'standard') return 'speed';
-  if (body.inference_geo !== undefined && body.inference_geo !== 'global') return 'inference_geo';
-  const edits = list((body.context_management as { edits?: unknown } | undefined)?.edits);
-  if (edits.some((e) => String(e?.type).startsWith('compact'))) return 'compaction';
+  const context = other(body.context_management, new Set(['edits']));
+  if (context) return `context_management.${context}`;
+  const edit = list((body.context_management as { edits?: unknown } | undefined)?.edits).find(
+    (e) => !EDITS.has(String(e?.type)),
+  );
+  if (edit) return `the context edit ${String(edit.type)}`;
+  const system = otherBlock(body.system);
+  if (system) return system;
+  for (const one of [body, ...list(body.messages)]) {
+    const output = other(one?.output_config, OUTPUT_FIELDS);
+    if (output) return `output_config.${output}`;
+    if (one === body) continue;
+    const part = other(one, MESSAGE_FIELDS);
+    if (part) return `messages.${part}`;
+    const block = otherBlock(one?.content);
+    if (block) return block;
+  }
   return undefined;
 }
 
@@ -245,10 +314,9 @@ export class ApiCreditProxy {
       if (size > MAX_BODY) return refuse(res, 413, 'the request is too large.');
       chunks.push(chunk);
     }
-    const raw = Buffer.concat(chunks);
     let body: Body;
     try {
-      body = JSON.parse(raw.toString('utf8')) as Body;
+      body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as Body;
     } catch {
       return refuse(res, 400, 'the request is not JSON.');
     }
@@ -256,15 +324,24 @@ export class ApiCreditProxy {
     if (typeof model !== 'string' || !Object.hasOwn(PRICES, model))
       return refuse(res, 400, `a job runs on ${Object.keys(PRICES).join(' or ')} only.`);
     const free = url.pathname !== '/v1/messages';
-    const extra = free ? undefined : unpriced(body);
-    if (extra) return refuse(res, 400, `the request was not sent: ${extra} cannot be priced.`);
-    const key = this.key();
-    if (!key) return refuse(res, 401, 'no API-credit key: run nerv job key.');
-    const headers: Record<string, string> = { 'x-api-key': key };
+    const known: Record<string, string> = {};
     for (const name of FORWARD) {
       const value = req.headers[name];
-      if (typeof value === 'string') headers[name] = value;
+      if (typeof value === 'string') known[name] = value;
     }
+    const extra = unpriced(body, known, url.search);
+    if (extra) {
+      const why =
+        `${extra.slice(0, 100)} cannot be priced. NERV sends only what it knows; ` +
+        'a new version of the Claude CLI may need an update of NERV.';
+      job.refused = { byJob: false, why };
+      return refuse(res, 400, `the request was not sent: ${why}`);
+    }
+    // What was checked is what is sent: another reader could take the other one of a key given twice.
+    const text = JSON.stringify(body);
+    const key = this.key();
+    if (!key) return refuse(res, 401, 'no API-credit key: run nerv job key.');
+    const headers = { ...known, 'x-api-key': key };
     // The upstream call stops when the job hangs up, so a cancelled job stops generating; a redirect is never followed
     // (fetch would resend x-api-key to the new host).
     const hangUp = new AbortController();
@@ -273,17 +350,21 @@ export class ApiCreditProxy {
     });
     let most = 0;
     if (!free) {
-      const text = JSON.stringify(body);
-      // A token has at least one byte, but a picture or a file can have more tokens than bytes.
-      const sized = !/"type":"(image|document)"/.test(text);
-      most = sized ? mostCost(body, text, raw.length + PROMPT_SLACK) : Infinity;
+      // A token has at least one byte, but a picture, a file or a tool given by name can have more tokens than bytes.
+      const sized = !/"type":"(image|document|tool_reference)"/.test(text);
+      most = sized ? mostCost(body, text, Buffer.byteLength(text) + PROMPT_SLACK) : Infinity;
       if (!fits(job, most)) {
         const answer = mostCost(body, text, 0);
         // Counting helps only when the largest answer fits by itself.
         if (fits(job, answer)) {
           const input = await this.countInput(body, headers, hangUp.signal);
           if (input !== undefined) most = mostCost(body, text, Math.ceil(input * COUNT_MARGIN) + PROMPT_SLACK);
-          else if (!sized) return refuse(res, 400, 'the request was not sent: its pictures or files cannot be priced.');
+          else if (!sized)
+            return refuse(
+              res,
+              400,
+              'the request was not sent: its pictures, files or tools given by name cannot be priced.',
+            );
         } else if (!sized) most = answer;
       }
       if (job.ended) return refuse(res, 401, 'this token is not a running job.');
@@ -300,7 +381,7 @@ export class ApiCreditProxy {
       upstream = await fetch(this.upstream + url.pathname + url.search, {
         method: 'POST',
         headers,
-        body: raw,
+        body: text,
         redirect: 'error',
         signal: hangUp.signal,
       });
@@ -371,12 +452,12 @@ function reserve(job: Job, most: number): CreditRefusal | undefined {
         `(${usd(spent(job))} spent, ${usd(job.heldUsd)} held by its running requests).`,
     };
   }
-  const day = job.day?.({
-    spentUsd: spent(job),
-    countedUsd: job.costUsd,
-    heldUsd: job.heldUsd,
-    needUsd: most,
-  });
+  let day: ReturnType<CreditDay> | undefined;
+  try {
+    day = job.day?.({ spentUsd: spent(job), countedUsd: job.costUsd, heldUsd: job.heldUsd, needUsd: most });
+  } catch {
+    return { byJob: false, why: "NERV could not save the day's API-credit spend (is the disk full?)." };
+  }
   if (day && 'refused' in day) return { byJob: false, why: day.refused };
   if (day) job.budgetUsd = day.budgetUsd;
   job.heldUsd += most;
@@ -391,7 +472,7 @@ function settle(job: Job, most: number, counted: { tokens: number; costUsd: numb
     const day = job.day?.({ spentUsd: spent(job), countedUsd: job.costUsd, heldUsd: job.heldUsd, needUsd: 0 });
     if (day && 'budgetUsd' in day) job.budgetUsd = day.budgetUsd;
   } catch {
-    // The day could not be read: the cost still counts, on the day of the job's reservation.
+    // The new day could not be saved: the job's next request tries again, and is not sent before it is.
   }
   job.heldUsd = Math.max(0, job.heldUsd - most);
   job.tokens += counted.tokens;
@@ -426,7 +507,8 @@ function counter(model: string, contentType: string) {
         if (event.type === 'message_start') merge(event.message?.usage);
         if (event.type === 'message_delta') {
           merge(event.usage);
-          output = isCount(usage.output_tokens);
+          // Its own count: message_start already carries a first output token.
+          output = isCount((event.usage as Usage | undefined)?.output_tokens);
         }
         if (event.type === 'message_stop') whole = true;
       } catch {

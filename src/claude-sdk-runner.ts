@@ -345,28 +345,35 @@ export function createClaudeSdkRunner(
       ended = true;
       options.spend.leaveUnsettled(row.id, round(costUsd - row.countedUsd));
     };
+    /** What the job had spent when its new day began, until that day is saved. */
+    let midnight: { spentUsd: number; countedUsd: number } | undefined;
     /** B-603: what a request costs counts on the day it ends, so after midnight the rest of the budget moves to today. */
     const onDay: CreditDay = ({ spentUsd, countedUsd, heldUsd, needUsd }) => {
       const today = options.today();
       if (ended || today === row.day) return { budgetUsd: total };
-      return options.spend.atomically(() => {
+      const at = (midnight ??= { spentUsd, countedUsd });
+      const moved = options.spend.atomically(() => {
         const used = options.spend.usedOn(today, row.id);
         const left = round(options.caps.dayUsd - used.settled - used.held);
-        const least = heldUsd + needUsd;
+        const least = spentUsd - at.spentUsd + heldUsd + needUsd;
         if (needUsd && left < least)
           return {
             refused:
               `it may cost up to ${usd(needUsd)}, and the daily API-credit cap of ${usd(options.caps.dayUsd)} has no ` +
               `room for it (${usd(used.settled)} spent today, ${usd(used.held)} held by other running jobs).`,
           };
-        const hold = round(Math.max(least, Math.min(total - spentUsd, left)));
-        const [spent, counted] = [round(spentUsd - row.spentUsd), round(countedUsd - row.countedUsd)];
+        const hold = round(Math.max(least, Math.min(total - at.spentUsd, left)));
+        const [spent, counted] = [round(at.spentUsd - row.spentUsd), round(at.countedUsd - row.countedUsd)];
         if (spent > counted) options.spend.leaveUnsettled(row.id, counted, spent);
         else options.spend.settle(row.id, counted);
-        row = { id: options.spend.reserve(today, hold, lane?.id, options.queue?.id), day: today, spentUsd, countedUsd };
-        total = spentUsd + hold;
-        return { budgetUsd: total };
+        return { hold, id: options.spend.reserve(today, hold, lane?.id, options.queue?.id) };
       });
+      if (moved.refused !== undefined) return { refused: moved.refused };
+      // Only once it is saved: a failed commit (a full disk) leaves the old row, and the next request tries again.
+      row = { id: moved.id, day: today, ...at };
+      total = at.spentUsd + moved.hold;
+      midnight = undefined;
+      return { budgetUsd: total };
     };
     let grant: CreditGrant;
     try {

@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing tests first, stand-in API only (test/b603-credit-reserve.test.ts): one request over the budget, six at once, two jobs in two processes, an answer cut short, without usage or without a reply, fees that have no price here, a picture that cannot be counted, a job over midnight, a new day that is already full, a crash.",
     "2026-12-24: the bundled CLI, run against the stand-in API, asks for answers of up to 128,000 tokens, which is $1.28 on Sonnet and fits in no $1 job. It now gets a quarter of the job's budget as its limit (8,000 to 64,000 tokens).",
-    "2026-12-24: consequence, on purpose: a job ends earlier than before, when its next request might not fit in what is left. How much of a $1 budget real jobs then use has not been measured."
+    "2026-12-24: consequence, on purpose: a job ends earlier than before, when its next request might not fit in what is left. How much of a $1 budget real jobs then use has not been measured.",
+    "2026-12-24, review of #2593: only fields, blocks, beta headers and an API version that NERV knows are sent, as NERV read them, and any other is refused by its name (message threads billed 5.90 on a budget of 1); a stream whose last event has no count keeps its reservation; when the new day cannot be saved, nothing more is sent until it can. Failing tests first."
   ],
   "dependsOn": [],
   "resources": [
