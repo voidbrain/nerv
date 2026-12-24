@@ -259,7 +259,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const pressed = /** @type {any[]} */ ([]);
     let answer = (/** @type {object} */ _reply) => {};
     Object.assign(store, {
-      pressJob: (/** @type {any} */ { press, from, ...ask }) => {
+      pressJob: async (/** @type {any} */ { press, from, ...ask }) => {
+        // As on a slow machine: the page says "starting" well before the press is here.
+        await new Promise((resolve) => setTimeout(resolve, 300));
         pressed.push([press, from, ask]);
         return new Promise((resolve) => (answer = resolve));
       },
