@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 105 | 102 |
+| **This week** | 21 | 10 | 108 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 173 |
+| **Open** | 136 | 176 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1285.5 h agent + 30.75 h owner across 878 open steps of 134 features and 168 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1288.25 h agent + 30.75 h owner across 884 open steps of 134 features and 171 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -430,6 +430,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-603-T01: [PR #2593](https://github.com/voidbrain/nerv/pull/2593) · B-603-T03: [PR #2613](https://github.com/voidbrain/nerv/pull/2613) · B-603-T04: [PR #2617](https://github.com/voidbrain/nerv/pull/2617). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-613"></a>[🐞 B-613](#top)
+
+**A slice is made for the Cool Plate whatever plate is on the printer, and an own filament profile cannot inherit one of Bambu Studio's**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 3 h | — | [B-497-T10](#b-497-t10) | 🤖 | — | — |
+
+💻 **→** Next: B-613-T01 — Failing tests first: the plate comes from the profile's entry and is on the card; an own filament profile inherits from the vendor's filament folder (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Checked by the coordinator on NERV-02 on 2026-12-24, without printing. (1) Every slice is made for "Cool Plate", because nothing sets curr_bed_type: the bed is at 30 degrees and the gcode has no "G29.1 Z-0.02", where "Textured PEI Plate" gives 45 degrees and that line. Nothing says so on the owner's card. (2) A filament profile in the owner's own folder that inherits "Generic TPU" is refused: src/slicer.ts (flattenProfile) looks for a parent only beside the profile. Both block the owner's print. |
+| **Reproduce** | Slice with an entry of slicer-profiles.json whose process profile has no curr_bed_type; the sliced project_settings.config says "Cool Plate". Slice with a materialProfile outside Bambu Studio's folder that inherits "Generic TPU": "which is not in ...", nothing sliced. Test: test/b613-slice-plate.test.ts. |
+| **Check** | An entry of slicer-profiles.json names its plate (plateType) and the slice is made for it; an entry without one, or with a name the slicer does not know, is refused before slicing in a clear sentence; the owner's card names plate and bed temperature. A parent of a filament profile is also looked for in the filament folder of the vendor folder its machine profile is in, nowhere else; a missing parent is refused by name. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-613-t01"></a>B-613-T01 — Failing tests first: the plate comes from the profile's entry and is on the card; an own filament profile inherits from the vendor's filament folder | — | 0 h | 2 h | Implemented; verification pending | — | — | fpv | [PR #2634](https://github.com/voidbrain/nerv/pull/2634) |
+| 🟢 Small | <a id="b-613-t02"></a>B-613-T02 — Failing tests first: the slicer's warning is on the print card in plain words, and time and grams come from its result.json | — | 0 h | 1 h | Implemented; verification pending | — | [B-497-T10](#b-497-t10) | fpv | [PR #2634](https://github.com/voidbrain/nerv/pull/2634) |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-613.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-613-T01: [PR #2634](https://github.com/voidbrain/nerv/pull/2634) · B-613-T02: [PR #2634](https://github.com/voidbrain/nerv/pull/2634). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
@@ -3272,13 +3314,96 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-481"></a>[🐞 B-481](#top)
+
+**'stampa due piedini e la pinna di smoke' prints two fins and two pairs of feet instead of two feet and one fin**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 0.25 h | — | [B-615-T01](#b-615-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. Reproduced 2026-12-20 on main with the pure functions parsePrintPartPhrase (src/print-job.ts, which strips the verb 'stampa' itself, so the verb is not the cause) and wantedParts (src/blueprint-print.ts): the part text 'due piedini e la pinna' gives [{words:[piedini],count:2},{words:[pinna],count:2}]. (1) The count carries from one piece to the next (the 'item.count === undefined && i > 0' line copies the previous piece's count), so 'la pinna' gets 2; a singular article (la, il, una, un, lo) means one. (2) 'due piedini' is a count of 2 on a plural word with no side: B-455-T01 reads a plural word as the left and right pair, a count there must mean single parts, not pairs. Related: F-121-T06 (the carry-over rule), B-455-T01 (plural word is a pair). |
+| **Reproduce** | Call wantedParts('due piedini e la pinna', false) in src/blueprint-print.ts, or ask Misato 'stampa due piedini e la pinna di smoke': the plate holds two of the fin and two pairs of feet (two feet, assumed one left, one right). 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' work today and must keep working. |
+| **Check** | A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side (owner-confirmed 2026-12-20); (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, and the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count) (owner-confirmed 2026-12-20); (d) 'due coppie di piedini e la pinna di smoke' prepares two pairs (two left, two right) and one fin; (e) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side counts single parts, split left and right (an odd count asks which side: owner-confirmed 2026-12-20); the PAIR pattern also takes coppie (owner) and paia (owner-confirmed 2026-12-20). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-481-t01"></a>B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts | — | 0 h | 0 h | Implemented; verification pending | — | [B-481-T02](#b-481-t02), [B-615-T01](#b-615-t01) | fpv | [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded; [PR #2415](https://github.com/voidbrain/nerv/pull/2415) opened by NERV |
+| 🟢 Small | <a id="b-481-t02"></a>B-481-T02 — Failing tests first: a digit count prints the parts asked, as a number word does, then the fix | — | 0 h | 0.25 h | Planned | [B-481-T01](#b-481-t01) | — | fpv | [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-481.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded; [PR #2415](https://github.com/voidbrain/nerv/pull/2415) opened by NERV · B-481-T02: [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | Pending |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### <a id="b-615"></a>[🐞 B-615](#top)
+
+**Print phrases stop at "paraurti", "la pinna nuova" and words that only describe the part**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | [B-481-T01](#b-481-t01) | [B-497-T10](#b-497-t10) | 🤖 | — | — |
+
+💻 **→** Next: B-615-T01 — Failing tests first: bumper words, "the new one" and describing words in a print phrase, then the fix (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-24, about the last print of a fin and a bumper: the fin had been changed to hold a bed for the GPS, and the "italian phrase had understanding problems". Tried on the installed version (53f62be57) with parsePrintPartPhrase and wantedParts: "la pinna e il retro" is read right, but "paraurti" and "paraurti posteriore" name no part, and "la pinna nuova" or "la pinna con il letto per il gps" stop the match, because every word had to be in the part's name. |
+| **Reproduce** | Ask "stampa il paraurti posteriore di Smoke" or "stampa la pinna nuova di Smoke": NERV answers that the drone has no such printed part. |
+| **Check** | Tests in test/blueprint-print.test.ts, Italian and English, with an invented blueprint; no slicer and no printer: - "paraurti posteriore" is the back bumper and "paraurti anteriore" the camera bumper; "paraurti" alone asks which. - Only a short closed list of words is ignored: "nuovo", "new", "latest", "ultima versione", "nuova versione", one colour word, and "con il letto per il gps" (only for the part that holds the GPS). Any other word that no part has is asked back, with the part it could be: "Intendi pinna (GPS buzzer fin) ...? Non conosco "penultima"." - NERV also asks when another drone is named, when one part is in the request twice, and for "front rear bumper". - A count belongs to its own part, in digits as in words: "2 piedini e la pinna" and "due piedini e pinna" are two feet and one fin. - An Italian question names the parts in Italian, with their Blueprints name. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-615-t01"></a>B-615-T01 — Failing tests first: bumper words, "the new one" and describing words in a print phrase, then the fix | — | 0 h | 0 h | Implemented; verification pending | [B-481-T01](#b-481-t01) | [B-497-T10](#b-497-t10) | fpv | [PR #2637](https://github.com/voidbrain/nerv/pull/2637) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-615.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-615-T01: [PR #2637](https://github.com/voidbrain/nerv/pull/2637). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
 ### <a id="b-497"></a>[🐞 B-497](#top)
 
 **After a fleet.print clarification a two-part print becomes two slices, and printer.start names only a hashed path, so Casper refuses it and nothing prints**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 9 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 9 h | [B-613-T02](#b-613-t02), [B-615-T01](#b-615-t01) | — | 🤖 | — | — |
 
 💻 **→** Next: B-497-T02 — Failing test first: after a clarification fleet.print keeps a multi-part request as one plate (Planned).
 
@@ -3296,8 +3421,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-497-t04"></a>B-497-T04 — printer.start checks the sliced file's own SHA-256, so a file changed after the slice is refused | — | 0 h | 2 h | Planned | — | — | fpv | — |
 | 🟡 Medium | <a id="b-497-t06"></a>B-497-T06 — Failing test first: the other owner cards show no words a model wrote as if NERV had checked them | — | 0 h | 4 h | Planned | — | — | fpv | — |
 | 🟢 Small | <a id="b-497-t08"></a>B-497-T08 — Failing test first: the judges get a print's parts one by one, with the owner's word that named each, so "antenne" or a comma in a name is no extra part | — | 0 h | 0 h | Implemented; verification pending | — | [B-497-T09](#b-497-t09) | fpv | [PR #2641](https://github.com/voidbrain/nerv/pull/2641) |
-| 🟢 Small | <a id="b-497-t09"></a>B-497-T09 — Failing test first: a sliced plate is not lost when the judge refuses its start or the model times out; NERV asks yes or no itself | — | 0 h | 0 h | Implemented; verification pending | [B-497-T08](#b-497-t08) | — | fpv | [PR #2641](https://github.com/voidbrain/nerv/pull/2641) |
-| 🟣 Very large | **Total** | — | 0 h (0 of 9 steps recorded) | 9 h | 4 of 9 completed | | | | |
+| 🟢 Small | <a id="b-497-t09"></a>B-497-T09 — Failing test first: a sliced plate is not lost when the judge refuses its start or the model times out; NERV asks yes or no itself | — | 0 h | 0 h | Implemented; verification pending | [B-497-T08](#b-497-t08) | [B-497-T10](#b-497-t10) | fpv | [PR #2641](https://github.com/voidbrain/nerv/pull/2641) |
+| 🟢 Small | <a id="b-497-t10"></a>B-497-T10 — Failing test first: NERV's question before the print card names the plate and says the slicer's warning, as the card does | — | 0 h | 0 h | Implemented; verification pending | [B-497-T09](#b-497-t09), [B-613-T02](#b-613-t02), [B-615-T01](#b-615-t01) | — | fpv | [PR #2648](https://github.com/voidbrain/nerv/pull/2648) |
+| 🟣 Very large | **Total** | — | 0 h (0 of 10 steps recorded) | 9 h | 4 of 10 completed | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -3317,7 +3443,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T08: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T09: [PR #2641](https://github.com/voidbrain/nerv/pull/2641). — |
+| PR / evidence | Steps: B-497-T01: [PR #2227](https://github.com/voidbrain/nerv/pull/2227) failing test first, then fix; back bumper aliases; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-497-T03: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-497-T05: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T07: [PR #2408](https://github.com/voidbrain/nerv/pull/2408) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-497-T08: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T09: [PR #2641](https://github.com/voidbrain/nerv/pull/2641) · B-497-T10: [PR #2648](https://github.com/voidbrain/nerv/pull/2648). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -7573,47 +7699,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-20 |
-| Verification | Pending |
-| Reviewed | 2026-12-20 |
-
-</details>
-
----
-
-### <a id="b-481"></a>[🐞 B-481](#top)
-
-**'stampa due piedini e la pinna di smoke' prints two fins and two pairs of feet instead of two feet and one fin**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. Reproduced 2026-12-20 on main with the pure functions parsePrintPartPhrase (src/print-job.ts, which strips the verb 'stampa' itself, so the verb is not the cause) and wantedParts (src/blueprint-print.ts): the part text 'due piedini e la pinna' gives [{words:[piedini],count:2},{words:[pinna],count:2}]. (1) The count carries from one piece to the next (the 'item.count === undefined && i > 0' line copies the previous piece's count), so 'la pinna' gets 2; a singular article (la, il, una, un, lo) means one. (2) 'due piedini' is a count of 2 on a plural word with no side: B-455-T01 reads a plural word as the left and right pair, a count there must mean single parts, not pairs. Related: F-121-T06 (the carry-over rule), B-455-T01 (plural word is a pair). |
-| **Reproduce** | Call wantedParts('due piedini e la pinna', false) in src/blueprint-print.ts, or ask Misato 'stampa due piedini e la pinna di smoke': the plate holds two of the fin and two pairs of feet (two feet, assumed one left, one right). 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' work today and must keep working. |
-| **Check** | A failing test first, in test/blueprint-print.test.ts: (a) 'due piedini e la pinna di smoke' prepares one left foot, one right foot and one fin; (b) 'quattro piedini' prepares two of each side (owner-confirmed 2026-12-20); (c) a singular article ('la pinna', 'il piedino', 'una pinna') after a counted piece means count 1, and the previous count carries only into a piece with no article ('due piedini sx e dx' keeps its count) (owner-confirmed 2026-12-20); (d) 'due coppie di piedini e la pinna di smoke' prepares two pairs (two left, two right) and one fin; (e) 'una coppia di piedini e una pinna di smoke' and 'un piedino sx, un piedino dx e una pinna di smoke' still give one pair and one fin / one left, one right and one fin. Then the fix in wantedParts: a count on a plural word with no side counts single parts, split left and right (an odd count asks which side: owner-confirmed 2026-12-20); the PAIR pattern also takes coppie (owner) and paia (owner-confirmed 2026-12-20). Owner wording 2026-12-20: 'stampa due piedini e la pinna di smoke'. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-481-t01"></a>B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts | — | 0 h | 1.5 h | Planned | fpv | [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-481.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -12779,6 +12864,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-611-T01: [PR #2620](https://github.com/voidbrain/nerv/pull/2620) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | Pending |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-616"></a>[🐞 B-616](#top)
+
+**Two Gauntlet tests with a fake model fail now and then on a loaded Mac, with no reason shown**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-616-T01 — The two fake-model Gauntlet tests say which case failed and why; then find the cause (Planned).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-24, on a Mac with a load of 20 to 40, two tests that run a pack against a fake model failed now and then and passed when repeated: - "F-120-T09: a fake model run grades the decision exactly and never needs a real model" (test/gauntlet-planner.test.mjs): once, after 9.4 s, on a tree without the change of B-615; it passed in the other runs of that day. The values it compared were not kept. - "NERV consumes shared machine/scenario contracts and common evidence across consumer boundaries" (test/gauntlet.test.mjs): in two of five runs. In one of the two, the first model run's `passed` was false where true was expected; the other kept no detail. The cause is not known. Time is unlikely: the limit is 120 s. The reviewer of #2637 repeated both tests under load without a failure. |
+| **Reproduce** | Not yet: it needs repeated runs of the two files on a loaded machine. |
+| **Check** | The tests say which case failed and why. The cause is found and fixed, or the test no longer depends on the machine's state. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-616-t01"></a>B-616-T01 — The two fake-model Gauntlet tests say which case failed and why; then find the cause | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-616.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-616-T01: [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |
