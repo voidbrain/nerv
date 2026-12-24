@@ -62,8 +62,11 @@ too for an hour, longer than a job runs; after a crash it stays on its own day i
 day cannot be saved (a full disk), nothing more is sent until it can.
 
 The proxy sends only what it knows and can price, and refuses the rest by its name (review of #2593): with message
-threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. The lists are in
-src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
+threads, for example, a request of a few hundred bytes bills a whole conversation kept by the API. That holds for the
+fields and for the keys of each part inside them: a message, a block and its source, a tool, `tool_choice`, `thinking`, a
+context edit, `metadata`, `output_config` and `cache_control` (B-603-T03). A part of another shape than the API takes is
+refused too: one object in place of a list, or a `type` that is no text. Forwarded as they are: a tool's input, schema and
+examples, citations, an output format, and the values inside a context edit. The lists are in src/api-credit-proxy.ts. The bundled CLI (Agent SDK 0.3.346) sent the following with both models against a stand-in API
 (2026-12-24: file reads, a picture, an MCP tool, thinking, a compaction, an answer cut at its limit, a refusal, an error):
 - Fields: `model`, `messages`, `system`, `tools`, `metadata`, `max_tokens`, `thinking`, `context_management` (only
   `clear_thinking_20251015`), `output_config` (only `effort`), `stream`.
@@ -241,7 +244,7 @@ repository's own Git folder is outside it, so what contains the job's Git is a *
 NERV#2195): for each run NERV makes `job-<id>.git` next to the worktree, with a shallow copy of the start commit,
 points the worktree's `.git` file at it and passes it with `--add-dir`. The job's hooks, refs and objects land there;
 the repository's hooks, refs, packed-refs, info and objects are neither read nor written. After the run NERV reads that
-folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. A pack that was not there at the start, or a HEAD that gives no commit ID, fails the run with a message, never in silence (B-493-T11).
+folder's HEAD (its branch may be in `packed-refs`), index and loose objects as files (never running git in it, whose config and hooks the job wrote), puts them in the job's run folder, deletes the lent folder, takes the commits as B-392 does and points `.git` back. Commits that are in a pack made during the run, or need an object that is only there, are refused; so is a HEAD that gives no commit ID. The run then fails with a message, never in silence (B-493-T11). A new pack or a leftover of one does not fail a run that made no commit or whose commits are all loose (B-493-T12).
 `allowNonWorkspaceAccess: false` keeps agy's file tools in the workspace. Still looser than Claude: agy has no per-path
 deny list, merges the owner's saved allow rules into the session's and matches a rule by the command's start (so the
 job command list is not enforced as the Claude hook does), and takes no per-session MCP server, so the queue's MCP

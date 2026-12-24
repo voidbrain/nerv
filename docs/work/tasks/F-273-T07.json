@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-273-T07",
+  "parent": "F-273",
+  "title": "Low and Normal: queues, keeper jobs and sessions follow the level",
+  "goal": "The two careful levels work from end to end",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: queues and keeper jobs hold at 90% of the five hours until the reset, and at 90% of the week until the owner answers F-272-T06's one card. The weekly hold is built by F-272-T11; this step ties it to the level (the coordinator's proposal of 2026-12-24, which the owner accepted with the four levels: \"yes, add the four levels and the balancing to the backlog\")",
+    "Low runs at most 1 queue, Normal at most 3; each queue keeps its own agent. Local models are not chosen by a level yet (F-273-T08); opencode-local keeps its own card for each job (B-447-T06), also on Low",
+    "A queue over the maximum takes no new step and says why; its running step finishes, its setting and approval stay",
+    "No paid use beyond today's: on Normal a queue the owner saved on the API agent works as now, inside today's limits; on Low it waits and says why. Another agent is offered, never taken",
+    "With T04, T05, T06 and T11 this is the first part and is useful alone"
+  ],
+  "dependsOn": [
+    "F-273-T06",
+    "F-272-T06",
+    "F-268-T07"
+  ],
+  "resources": [
+    "src/queue-supervisor.ts",
+    "src/queue-health.ts",
+    "src/window-hold.ts",
+    "test/usage-level-queues.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
