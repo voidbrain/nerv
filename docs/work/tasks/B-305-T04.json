@@ -4,7 +4,7 @@
   "parent": "B-305",
   "title": "Close the seven CodeQL alerts that are no danger in code: tests 165 to 169, chronicle 150 and 151",
   "goal": "Every open CodeQL alert on main is fixed or named with its reason for the owner's dismissal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Full audit 2026-12-24, finding 1: alerts 165, 167, 168 and 169 (test/terminal-guard.test.ts:243, 263, 328, 424) and 166 (test/agy-usage.test.ts:288), all js/shell-command-injection-from-environment, are open on main and named by no record",
     "2026-12-24, changed in code instead of dismissed: the shell gets no path from the test any more. In test/terminal-guard.test.ts the folder is the working folder of the run without the guard; the guarded runs are unchanged. In test/agy-usage.test.ts the script goes in as input and Node's path in the environment",
@@ -30,16 +30,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2649,
       "note": "recorded"
+    },
+    {
+      "pr": 2657
     }
   ],
   "areas": [
@@ -49,7 +52,7 @@
     {
       "step": "B-305-T03",
       "kind": "distinct",
-      "why": "T03 covers the four alerts in src/ (146, 148, 150, 151); T04 covers the five opened in tests on 2026-12-23"
+      "why": "T03 judged the four alerts in src/ (146, 148, 150, 151); T04 closes the five opened in tests on 2026-12-23, and 150 and 151, in code"
     }
   ]
 }
