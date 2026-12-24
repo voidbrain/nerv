@@ -1,10 +1,9 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { redactDiff, redactFile } from './coding-job-output.ts';
+import { MAX_TEXT, redactDiff, redactFile } from './coding-job-output.ts';
 import { repositoryGitEnvAsync, SUBMODULES_TOO } from './coding-job.ts';
 
-/** F-216-T04: the most of one file the page gets, in bytes. */
-export const MAX_TEXT = 256 * 1024;
+export { MAX_TEXT };
 
 /** One side of a file: its text with secrets hidden, or why there is none. */
 export type FileText =

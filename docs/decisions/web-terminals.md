@@ -166,11 +166,11 @@ A browser never gives a page the absolute path of a file dropped from Finder: it
 So, by source:
 
 - **From NERV** (a file in the tree view): the drag carries NERV's own path in a private data type, and the drop pastes
-  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T13).
+  it quoted. No question. No page shows a file with its path yet, so this comes with the Files window (F-174-T66).
 - **From the Mac** (answer 4): the base looks for the dropped file by name, size and modification time in the
-  terminal's folder, the allowlisted repositories, Desktop and Downloads; one match pastes its quoted path, several
-  offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
-  nothing; a drop on a folder of the tree uploads into it (F-174-T13); on the file viewer it only opens the file.
+  terminal's folder, Desktop and Downloads, then in the allowlisted repositories, and last, since it can be large, in
+  Documents (owner's yes, 2026-12-24); one match pastes its quoted path, several offer a choice, none says so. It works when the browser runs on the base itself. A drop on a terminal uploads
+  nothing; a drop on a folder of the tree uploads into it (F-174-T67); on the file viewer it only opens the file.
   The search enters no hidden folder, `node_modules` or `~/Library`, follows no link, and of the home folder reads only
   the files directly in it. It stops after 3 seconds or 100,000 entries and says so (F-174-T04). A folder that macOS
   does not let NERV read is named in the window. One that does not answer within a second is left out and named apart;
