@@ -275,6 +275,8 @@ export async function endAgent(
     if (!runs() && (await left())?.length === 0) break;
     await new Promise((done) => setTimeout(done, 100));
   }
+  // What it started since the last look is found by it only now.
+  if (runs()) await tracker.sample();
   if (runs()) signal([-pid], 'SIGKILL');
   await tracker.endAll();
 }

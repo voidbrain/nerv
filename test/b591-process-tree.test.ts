@@ -195,7 +195,7 @@ describe(
 
     it('B-614: the agent ends while the table is read, and another program had its number before the reading came', async () => {
       const m = machine([[FOREIGN, 1, AGENT, LATE]]);
-      let endedAt: number | undefined;
+      let endedAt: number | undefined = undefined;
       const stop = endAgent(m.child, 300, m.ps, () => endedAt);
       m.agent.exitCode = 0;
       endedAt = Date.parse(EARLY) + 60_000;
