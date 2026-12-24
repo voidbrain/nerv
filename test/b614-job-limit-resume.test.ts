@@ -471,6 +471,29 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
     assert.deepEqual(s.notes, [], 'he stopped it himself');
   });
 
+  it('says in the inbox that it was stopped, after the line that it resumes', async () => {
+    const s = setup();
+    const store = s.open();
+    const job = await s.limited(store);
+    assert.match(inbox(store)[0]!, /resumes once after its limit resets/);
+    assert.equal(stopCard(store, job.jobId, job.jobId)(), undefined);
+    const lines = store.inboxPage(0, 20).items.filter((i) => i.kind === 'coding_job');
+    assert.match(lines.at(-1)!.message, /was stopped.*does not go on after its usage limit/);
+    assert.equal(lines.at(-1)!.notice?.outcome, 'stopped');
+  });
+
+  it('says "up to" beside the cost too, which may include the run before', async () => {
+    const s = setup();
+    const store = s.open();
+    const job = await s.limited(store);
+    await s.tick(store, s.resetAt + 1000);
+    await laterRuns(store, job.jobId);
+    assert.ok(
+      inbox(store).some((m) => /up to 2 tokens, up to \$0\.50\./.test(m)),
+      inbox(store).join('\n'),
+    );
+  });
+
   describe('the owner’s Stop is for the job, also when it goes on around his yes', () => {
     it('just before it: the run that went on ends, or never starts its agent', async () => {
       for (const started of [false, true]) {
