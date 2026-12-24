@@ -369,7 +369,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 23
+      "minimumTests": 24
     },
     {
       "id": "browser-workshop-h",

@@ -47,6 +47,19 @@ export const press = (/** @type {string} */ selector) =>
 /** What the chat shows, a line each: "you: …". */
 export const SAID = `[...document.querySelectorAll('nerv-home-chat bx-message')].map((m) => m.dataset.who + ': ' + m.textContent.replace(/\\s+/g, ' ').trim())`;
 
+/** The cards that cut off what is in them, or scroll inside; asked again with wider letters, as another system has. */
+export const TOO_SMALL = `(() => {
+  const small = (letters) => [...document.querySelectorAll('nerv-home .bx-card, nerv-home .bx-card-body')]
+    .filter((e) => e.scrollHeight > e.clientHeight)
+    .map((e) => e.closest('bx-card').parentElement.tagName + ' ' + e.className + letters + ': ' + e.scrollHeight + ' in ' + e.clientHeight);
+  const wide = document.head.appendChild(document.createElement('style'));
+  const found = small('');
+  wide.textContent = 'nerv-home * { font-family: Verdana, sans-serif !important; letter-spacing: 0.6px !important; }';
+  found.push(...small(' with wide letters'));
+  wide.remove();
+  return found;
+})()`;
+
 const KEYS = { Enter: { code: 'Enter', text: '\r', vk: 13 }, ' ': { code: 'Space', text: ' ', vk: 32 } };
 /**
  * Holds Enter or Space down on what has the focus, repeating as a keyboard does, and lets it go.

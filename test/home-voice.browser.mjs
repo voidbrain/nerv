@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
-import { card, hold, homeService, press, SAID } from './fixtures/home.mjs';
+import { card, hold, homeService, press, SAID, TOO_SMALL } from './fixtures/home.mjs';
 import { cookingPackManifest } from '../src/cooking-pack.ts';
 
 /**
@@ -350,4 +350,53 @@ test('F-130-T34: a key held down on the yes sends once and does not open the mic
       assert.deepEqual(errors, [], 'no page errors');
     });
   }),
+);
+
+test(
+  'F-130-T34: on a phone the chat holds a long question that waits, and a long talk scrolls',
+  { timeout: 180000 },
+  () =>
+    homeService(async ({ store, origin, code }) => {
+      const long = 'Remind me to water the plants on the balcony and the ones by the stairs. '.repeat(4).trim();
+      store.chat = async () => ({ sortieId: '', reply: long.repeat(6), steps: [], waiting: [] });
+      await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', {
+          source: FAKE + `window.__voices = [{ lang: 'xx', localService: false, name: 'Neutral far voice' }];`,
+        });
+        for (const lang of ['en', 'it'])
+          for (const width of [320, 360, 390]) {
+            const name = `${lang} at ${width}`;
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 740,
+              deviceScaleFactor: 1,
+              mobile: true,
+            });
+            await page('Page.navigate', { url: 'about:blank' });
+            await page('Page.navigate', { url: origin + '/#code=' + (await code()) });
+            await until(`!!${card('nerv-home-chat .speak button')}`, 30000);
+            await evaluate(
+              `(() => { const s = ${card('nerv-language-control select')}; s.value = '${lang}'; s.dispatchEvent(new Event('change')); })()`,
+            );
+            await until(`document.documentElement.lang === '${lang}'`);
+            await evaluate(`window.__say = ${JSON.stringify(long)}`);
+            await evaluate(press('nerv-home-chat .speak'));
+            await until(`!!${card('nerv-home-chat .heard .yes')}`);
+            assert.deepEqual(await evaluate(TOO_SMALL), [], name + ': the card holds the question');
+            await evaluate(AXE_SOURCE);
+            const clean = { violations: [], undecided: [] };
+            assert.deepEqual(await evaluate(axeRun('nerv-home')), clean, name + ': axe');
+            // Sent: the long answer scrolls in the talk, and the card stays about a screen high.
+            await evaluate(press('nerv-home-chat .heard .yes'));
+            await until(`${SAID}.some((l) => l.length > 1500)`);
+            const [talk, whole, high] = await evaluate(
+              `(() => { const l = ${card('nerv-home-chat bx-message-log')}; return [l.clientHeight, l.scrollHeight, ${card('nerv-home-chat')}.offsetHeight]; })()`,
+            );
+            assert.ok(talk >= 120 && whole > talk, `${name}: the talk scrolls, ${talk} of ${whole}`);
+            assert.ok(high <= 740, `${name}: the card is ${high} px high`);
+            assert.deepEqual(await evaluate(TOO_SMALL), [], name + ': the card holds the talk');
+          }
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    }),
 );
