@@ -43,10 +43,13 @@ test('B-607: a held Enter and two quick clicks act once on the Dashboard', { tim
       await write('Neutral fact two');
       await evaluate(`${remember}.click(); ${remember}.click()`);
       await rest();
-      assert.deepEqual(memory.list().map((/** @type {{ text: string }} */ f) => f.text).sort(), [
-        'Neutral fact one',
-        'Neutral fact two',
-      ]);
+      assert.deepEqual(
+        memory
+          .list()
+          .map((/** @type {{ text: string }} */ f) => f.text)
+          .sort(),
+        ['Neutral fact one', 'Neutral fact two'],
+      );
 
       await evaluate(`${pair}.focus()`);
       await hold(page, 'Enter', 1500);

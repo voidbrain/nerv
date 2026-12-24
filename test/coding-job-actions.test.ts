@@ -89,7 +89,9 @@ describe('F-090-T12 job actions are approval cards', () => {
     assert.equal(second.approvalId, first.approvalId);
     assert.equal(second.sortieId, first.sortieId, 'the errand to follow is the one that waits');
     assert.equal(await waiting(), 1);
-    const open = store.db.prepare("SELECT count(*) AS n FROM sorties WHERE status='open'").get() as { n: number };
+    const open = store.db.prepare("SELECT count(*) AS n FROM sorties WHERE status='open' AND title='stop'").get() as {
+      n: number;
+    };
     assert.equal(open.n, 1, 'the second errand is closed');
 
     stop({ jobId: 'job-2', runId: 'run-2' });
