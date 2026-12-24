@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-273-T09",
+  "parent": "F-273",
+  "title": "Paid API by level: one total for queues, keeper jobs and sessions",
+  "goal": "All paid use together stays inside the level's limit",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: Low none; Normal after a yes; High without a question up to `apiCredit.dayUsd` (5 dollars), after the subscriptions",
+    "One total over all providers and all kinds of job. What running jobs may still use is reserved before a new one starts (as claude-sdk-runner.ts holds it now), so two that start together cannot pass the limit",
+    "The limit per job (`apiCredit.jobUsd`, F-268-T05) holds at every level; an unknown cost counts as possibly over. The per-route window of cloud chat routes stays F-140-T03's",
+    "Raising the level gives no new allowance: what was already spent counts. No level buys extra subscription use or credit"
+  ],
+  "dependsOn": [
+    "F-273-T08",
+    "F-268-T05"
+  ],
+  "resources": [
+    "src/claude-sdk-runner.ts",
+    "src/usage-level.ts",
+    "src/config.ts",
+    "test/usage-level-money.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

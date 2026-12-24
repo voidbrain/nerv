@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-273-T05",
+  "parent": "F-273",
+  "title": "Failing tests first: the level is stored with the owner's approval",
+  "goal": "One stored level that only the owner can change",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: no stored level is Normal; the level and its approval are written in one transaction and in the Ledger, with who, when and the maximum approved; every refused source of the decision page has a test",
+    "It uses the approval of F-268-T03 for the kind of session and the audit, no second mechanism",
+    "A restored copy, or a row with no approval, falls back to Normal or lower and says so; it is never higher than what was approved",
+    "Nothing follows the level yet: this step changes no behaviour of queues or jobs"
+  ],
+  "dependsOn": [
+    "F-273-T03",
+    "F-268-T03",
+    "F-268-T04",
+    "B-479-T01"
+  ],
+  "resources": [
+    "src/usage-level.ts",
+    "src/store.ts",
+    "src/server.ts",
+    "test/usage-level.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
