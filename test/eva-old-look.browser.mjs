@@ -147,6 +147,18 @@ const WORDS = `(async () => {
   };
 })()`;
 
+/** F-130-T38: the fields of Settings that leave their column, and Telegram's freshness if its longest value is cut. */
+const SETTINGS_FIT = `(() => {
+  const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
+  const edge = form.getBoundingClientRect().right + 0.5;
+  const out = [...form.querySelectorAll('input, select')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.dataset.field);
+  const fresh = form.querySelector('[data-field=channelFreshSeconds]'), was = fresh.value;
+  fresh.value = '3600';
+  if (fresh.scrollWidth > fresh.clientWidth) out.push('3600 is cut');
+  fresh.value = was;
+  return out;
+})()`;
+
 test(
   'B-405: under EVA · orange the new dashboard looks as the old one, dark and light',
   { timeout: 300000 },
@@ -320,6 +332,7 @@ test(
             { asked: [true, true], mode: true, usage: true, update: true },
             `${mode}: the old page's lines`,
           );
+          assert.deepEqual(await evaluate(SETTINGS_FIT), [], `${mode}: Settings' fields in their column`);
           const tones = ['--ok', '--danger', '--warn'];
           assert.deepEqual(
             await evaluate(
@@ -410,6 +423,7 @@ test(
           true,
           'no field over Pair a device',
         );
+        assert.deepEqual(await evaluate(SETTINGS_FIT), [], "a phone: Settings' fields in their column");
 
         // Simple keeps its own look.
         await size(1440, 1000);
