@@ -118,6 +118,10 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // hooks, plugins and MCP servers are not the job's, and a failing user hook ended job coding-f-104-t02-ff022e81).
     assert.deepEqual(options.settingSources, []);
     assert.deepEqual(options.tools, SDK_TOOLS);
+    // B-614: with no server of NERV's own too: one that a file names would be started outside the sandbox.
+    assert.equal(options.strictMcpConfig, true);
+    assert.equal(options.mcpServers, undefined);
+    assert.ok(!SDK_TOOLS.includes('EnterWorktree'));
     assert.equal(options.maxBudgetUsd, 1);
     assert.deepEqual(out, {
       testPassed: true,

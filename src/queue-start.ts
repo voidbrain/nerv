@@ -11,6 +11,7 @@ import { activeDrain, EvaDrainingError, EvaLockedError, lockHolder } from './eva
 import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
 import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
+import { promptHash } from './session-limit-resume.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { waitingJobCards } from './step-taken.ts';
@@ -206,6 +207,15 @@ export function startQueueStep(
   deps: Stores & {
     db: DatabaseSync;
     start: (input: CodingJobStart, sortieId: string) => { jobId: string };
+    /** B-614: the jobs stopped at their usage limit. */
+    limited?: {
+      /** What its session was told (`promptHash`). */
+      told: (jobId: string) => string | undefined;
+      /** It goes on (`CodingJobs.resumeLimited`), `prompt` being what it was told. */
+      resume: (jobId: string, prompt: string) => { jobId: string };
+      /** A job whose step starts in a new session does not go on as well. */
+      drop: (jobId: string) => void;
+    };
   },
   params: StartStepParams,
 ): StartStepReply {
@@ -247,10 +257,22 @@ export function startQueueStep(
     const earlier = deps.grants.jobs(queue, batch, grant.round).filter((j) => j.step === step);
     if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))
       throw new Error(`${step} was already tried under this card.`);
+    // B-614: also a job of an earlier round, as a restart of NERV ends the round.
+    const waits = deps.limited && deps.grants.limitedJob(queue, batch, entry);
+    // The session knows only what it was told: a newer card with another note or brief starts a new one.
+    const limited =
+      waits && deps.limited!.told(waits.jobId) === promptHash(stepPrompt(card, entry)) ? waits : undefined;
+    if (limited?.resetAt && Date.parse(limited.resetAt) > Date.now())
+      throw new Error(`${step} waits for its usage limit's reset.`);
     // B-516-T05: the supervisor may have read the repository as free just before another queue's start took it.
     if (lockHolder(deps.db, `coding:${entry.repo}`)) return null;
     // B-516-T07: or just between a job's end and its Open PR card, both written by this process: the card is here now.
     if (waitingJobCards(deps.db, new Date()).has(step)) return null;
+    if (limited) {
+      deps.grants.reopenLimited(limited.jobId, grant.round, grant.cover);
+      return { claim: limited.jobId, card, entry, agent, sortieId: row.sortieId, limited };
+    }
+    for (const j of deps.grants.jobs(queue, batch)) if (j.step === step) deps.limited?.drop(j.jobId);
     const claim = deps.grants.claimJob({
       queue,
       batch,
@@ -264,6 +286,19 @@ export function startQueueStep(
   });
   if (!claimed) return { state: 'held' };
   const { claim, card, entry, agent, sortieId } = claimed;
+  if ('limited' in claimed)
+    try {
+      deps.limited!.resume(claim, stepPrompt(card, entry));
+      return { state: 'running', jobId: claim };
+    } catch (e) {
+      if (e instanceof EvaLockedError || e instanceof EvaDrainingError) {
+        deps.grants.limitedAgain(claimed.limited!);
+        return { state: 'held' };
+      }
+      const reason = e instanceof Error ? e.message : String(e);
+      deps.grants.endJob(claim, 'failed', reason, new Date(), { cause: 'not-resumed' });
+      return { state: 'failed', reason: reason.slice(0, 500) };
+    }
   try {
     const out = deps.start(
       {

@@ -31,7 +31,7 @@ import {
   type OutputRead,
 } from '../../src/coding-job-output.ts';
 import type { JobAction, JobActionsRead } from '../../src/job-events.ts';
-import { jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
+import { canStop, jobLines, jobRows, mergeActions, timelineWords } from '../../src/job-panel.ts';
 import type { JobAsk } from '../../src/job-press.ts';
 import { projectName } from '../../src/running-agents.ts';
 import { retryText, type jobOffers, type resultOf } from '../../src/job-page.ts';
@@ -103,7 +103,7 @@ const AGAIN_MS = 3000;
         <bx-badge class="state" [attr.data-state]="j.state" [tone]="tone()">{{ stateWord() }}</bx-badge>
       }
       <ng-content select="[panel-pr]" />
-      @if (j.state === 'running' && !j.external) {
+      @if (canStop(j)) {
         <bx-button variant="secondary" size="sm" data-testid="cj-stop" [ariaLabel]="t().cjStop + ' · ' + name()" (pressed)="act('coding.stop_job', { jobId: j.worktreeJob, runId: j.jobId })">{{ t().cjStop }}</bx-button>
       }
       <!-- Its worktree is one of the terminals' folders until it is cleaned up. -->
@@ -454,6 +454,7 @@ export class JobPanel {
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
   protected readonly offersJobActions = offersJobActions;
+  protected readonly canStop = canStop;
   protected readonly opener = inject(TerminalOpener);
   protected readonly folder = computed(() => `${this.job().repoId}/job-${this.job().worktreeJob}`);
 

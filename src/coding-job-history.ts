@@ -252,6 +252,11 @@ export class CodingJobHistory {
     return row?.head;
   }
 
+  /** B-614: what a run was told, if NERV could keep it. */
+  promptOf(runId: string): string | undefined {
+    return this.row(runId)?.prompt ?? undefined;
+  }
+
   /** F-216-T11: the first run of a job: what it was started with is what it is asked again, or tried again, with. */
   firstOf(jobId: string): (CodingRun & { prompt: string | null }) | undefined {
     const row = this.row(jobId);
