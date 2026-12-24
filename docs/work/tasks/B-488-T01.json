@@ -4,9 +4,11 @@
   "parent": "B-488",
   "title": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
   "goal": "Failing test first: update --release-stop passes the startup guard and releases the stop; then the fix",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced."
+    "B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced.",
+    "2026-12-24, implemented: the startup guard lets plain nerv update and --release-stop through only when a stop is what holds the operation, and --confirm-running (B-589), which checks the held update itself. Everything else stays refused, also update --check, --background and --cancel-drain. test/b488-release-stop.test.ts runs the real cli.ts on macOS and Linux with an invented home and stand-ins for the service manager; on Windows the same guard is not run end to end.",
+    "2026-12-24, Seen again on NERV-02 on 2026-12-24 (fence 22, released by hand with nodes lifecycle-release): the stop had planned only the starter while cmd and three node processes ran on. The installed ec8c7b46f is older than the fix of B-487-T01 (bbde07c71, #2215), which finds the quoted command line and its whole tree, also with the starter gone (test/windows-stop-process-tree.test.ts, an invented process table). Not yet seen on NERV-02 itself: an update is stopped by the installed version, so the first stop by a version with that fix is the proof."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +32,7 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [{ "pr": 2638 }],
   "areas": [
     "updates-and-reliability"
   ]
