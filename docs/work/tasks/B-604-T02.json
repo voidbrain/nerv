@@ -12,7 +12,13 @@
     "B-604-T01"
   ],
   "resources": [
-    "AGENTS.md"
+    "src/queue-setting.ts",
+    "src/queue-save-line.ts",
+    "src/store.ts",
+    "test/queue-owner-setting.test.ts",
+    "test/queue-save-line.test.ts",
+    "test/queue-old-batch.test.ts",
+    "test/queue-standing-grant.test.ts"
   ],
   "capabilities": [
     "bounded-edit"
