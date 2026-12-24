@@ -345,6 +345,106 @@ describe('B-493-T11: giveBack takes packed branches and never loses commits in s
     assert.throws(() => repacked.giveBack(), /commits were not taken.*in a pack/i);
   });
 
+  /** The lent folder without its invented object, and git as the job runs it. */
+  const plainJob = async () => {
+    const t = await lend();
+    rmSync(join(t.gitDir, 'objects', 'ab', OBJECT));
+    const jobGit = lentGit(t.worktree, t.gitDir);
+    const commit = (text: string) => {
+      writeFileSync(join(t.worktree, 'a.txt'), `${text}\n`);
+      jobGit('add', 'a.txt');
+      jobGit('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', text);
+      return jobGit('rev-parse', 'HEAD');
+    };
+    const repo = join(t.worktree, '..', '..', 'sample');
+    const branch = () => execFileSync('git', ['-C', repo, 'rev-parse', 'coding/b493'], { encoding: 'utf8' }).trim();
+    return { ...t, repo, jobGit, commit, branch, packs: join(t.gitDir, 'objects', 'pack') };
+  };
+
+  it('B-493-T12: a job that made no commit but repacked its folder ends normally', unixOnly, async () => {
+    for (const staged of [false, true]) {
+      const t = await plainJob();
+      if (staged) {
+        writeFileSync(join(t.worktree, 'a.txt'), 'staged only\n');
+        t.jobGit('add', 'a.txt');
+      }
+      t.jobGit('repack', '-a', '-d', '-q');
+      assert.ok(readdirSync(t.packs).some((f) => f.endsWith('.pack')));
+      t.giveBack();
+      await adoptJobCommits(t.worktree);
+      assert.equal(t.branch(), t.start);
+      // The worktree is whole: what the job changed can be committed there.
+      const after = (...args: string[]) =>
+        execFileSync('git', ['-C', t.worktree, ...args], { encoding: 'utf8' }).trim();
+      assert.equal(readFileSync(join(t.worktree, 'a.txt'), 'utf8'), staged ? 'staged only\n' : '1\n');
+      if (staged) after('add', 'a.txt');
+      after('write-tree');
+      after('fsck', '--connectivity-only');
+    }
+  });
+
+  it('B-493-T12: leftovers of a pack do not refuse a commit whose objects are all loose', unixOnly, async () => {
+    const t = await plainJob();
+    const commit = t.commit('loose');
+    for (const name of ['tmp_pack_Ab12Cd', 'tmp_idx_Ab12Cd', 'multi-pack-index', '.tmp-123-pack-x.pack'])
+      writeFileSync(join(t.packs, name), 'left behind');
+    t.giveBack();
+    assert.equal(await adoptJobCommits(t.worktree), '');
+    assert.equal(t.branch(), commit);
+  });
+
+  it('B-493-T12: a commit on objects that are only in a pack is refused, and says so', unixOnly, async () => {
+    const t = await plainJob();
+    t.commit('packed');
+    t.jobGit('repack', '-a', '-d', '-q');
+    t.commit('loose on top');
+    await assert.rejects(async () => {
+      t.giveBack();
+      await adoptJobCommits(t.worktree);
+    }, /commits were not taken.*in a pack/i);
+    assert.equal(t.branch(), t.start);
+    assert.equal(readFileSync(join(t.worktree, 'a.txt'), 'utf8'), 'loose on top\n');
+    execFileSync('git', ['-C', t.repo, 'fsck', '--connectivity-only'], { stdio: 'pipe' });
+  });
+
+  it('B-493-T12: takes the commits of a branch with an unusual name, loose or in packed-refs', unixOnly, async () => {
+    for (const name of ['fix#12', 'été/a+b@c', "it's,(ok)=1%"])
+      for (const packed of [false, true]) {
+        const t = await plainJob();
+        t.jobGit('checkout', '-q', '-b', name);
+        const commit = t.commit('odd');
+        if (packed) t.jobGit('pack-refs', '--all');
+        t.giveBack();
+        assert.equal(await adoptJobCommits(t.worktree), '');
+        assert.equal(t.branch(), commit, name);
+      }
+  });
+
+  it('B-493-T12: names a branch it cannot read, shortened and in printable text', unixOnly, async () => {
+    for (const [head, said] of [
+      ['ref: refs/heads/fix#13', /names refs\/heads\/fix#13, which is in neither/],
+      [
+        'ref: refs/heads/a..\u001b[31mb\u0007\u202ec',
+        /names refs\/heads\/a\.\.\?\[31mb\?\?c, which is not a branch name/,
+      ],
+      [`ref: refs/heads/${'x'.repeat(900)}`, /names refs\/heads\/x{60,100}…, which/],
+      ['ref: refs/tags/v1', /names refs\/tags\/v1, which is not a branch name/],
+    ] as const) {
+      const t = await lend();
+      writeFileSync(join(t.gitDir, 'HEAD'), `${head}\n`);
+      assert.throws(
+        () => t.giveBack(),
+        (e: Error) => {
+          assert.match(e.message, said);
+          assert.match(e.message, /commits were not taken/);
+          // eslint-disable-next-line no-control-regex
+          assert.doesNotMatch(e.message, /[\u0000-\u001f\u007f\u202e]/);
+          return true;
+        },
+      );
+    }
+  });
+
   it('refuses packed-refs when replaced by a link, before or during the read', unixOnly, async () => {
     const before = await lend();
     writeFileSync(join(before.other, 'packed-refs'), `${FOREIGN} refs/heads/main\n`);
