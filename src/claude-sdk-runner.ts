@@ -457,9 +457,7 @@ export function createClaudeSdkRunner(
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           },
           tools: SDK_TOOLS,
-          ...(options.queueMcp
-            ? { mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } } }
-            : {}),
+          ...(options.queueMcp ? { mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } } } : {}),
           // B-614: as `claude -p`: no other server is started, whoever names it. SDK_TOOLS has no EnterWorktree.
           strictMcpConfig: true,
           permissionMode: 'default',
