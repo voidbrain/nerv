@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-216-T20",
+  "parent": "F-216",
+  "title": "A refused action is still said when the job's panel is opened again",
+  "goal": "The owner learns that Stop, Approve or another press was refused, also when the panel was closed before the answer came",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-23 in the review of #2549 (not blocking): the job panel (web/src/job-panel.ts) drops an answer that arrives after the panel was hidden. A refused action is then said nowhere in the panel, and opened again it only shows that the job goes on",
+    "A failing browser test first: press an action, close the panel, let the refusal arrive, open the panel again: the refusal and its reason are there. An answer to an accepted action still goes with the panel",
+    "Changes one point of F-216-T03 on purpose (\"an action's answer goes when the panel is hidden\") for refusals only; an old refusal never replaces the answer to a newer press, and it goes at the next press. Italian and English; axe; 390 px"
+  ],
+  "dependsOn": [
+    "F-216-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2587,
+      "note": "records this step only"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
