@@ -17,7 +17,9 @@ export type RunFailureCause =
   | 'timeout'
   | 'test-first'
   | 'fix-missing'
-  | 'use-limit';
+  | 'use-limit'
+  /** B-614: a job stopped at its usage limit could not go on after the reset. */
+  | 'not-resumed';
 export interface Words {
   en: string;
   it: string;
@@ -166,6 +168,17 @@ function texts(
           fix: 'Il suo lavoro è sul suo branch; la coda continua con il passo successivo.',
         },
       };
+    case 'not-resumed':
+      return {
+        en: {
+          reason: `The job stopped at ${runner}'s usage limit could not go on after the reset.`,
+          fix: 'Its work is on its branch and in its folder. Look at it on the job’s page, then press Pause, then Resume, on the queue in the River: the step starts in a new session.',
+        },
+        it: {
+          reason: `Il lavoro fermato dal limite di utilizzo di ${runner} non è potuto proseguire dopo il ripristino.`,
+          fix: 'Quello che ha fatto è sul suo branch e nella sua cartella. Guardalo nella pagina del lavoro, poi premi Metti in pausa e poi Riprendi sulla coda nel River: il passo parte in una nuova sessione.',
+        },
+      };
     case 'crash':
       return {
         en: {
@@ -207,6 +220,7 @@ export function afterRunFailure(
     case 'runner-missing':
     case 'signed-out':
     case 'bad-config':
+    case 'not-resumed':
       return { do: 'stuck', stepBack: true, notify: true, logTail: null };
     case 'quota':
     case 'rate-limit':
@@ -247,6 +261,17 @@ export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnap
  */
 export const allowanceProvider = (runner: string, model: string): string =>
   runner === 'antigravity' && /^(claude|gpt)/i.test(model) ? AGY_OTHERS : runner;
+
+/**
+ * B-614: whether a window of `provider` is used to 90% or more and has not renewed: a job that goes on by itself waits. A
+ * queue's own hold at 90% is F-268-T07's.
+ */
+export const nearLimit = (provider: string, snapshots: readonly AllowanceSnapshot[], now: number): boolean =>
+  snapshots.some(
+    (s) =>
+      s.provider === provider &&
+      s.buckets.some((b) => b.usedPercent >= 90 && b.resetsAt !== null && !isStaleBucket(b, s.observedAt, now)),
+  );
 
 /** The provider whose allowance a runner spends; null for a local model, which has none. */
 const PROVIDER: Record<string, string | null | undefined> = {
