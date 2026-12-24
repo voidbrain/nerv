@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1306 h agent + 30.75 h owner across 899 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1305.75 h agent + 30.75 h owner across 899 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3408,7 +3408,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.25 h | — | [B-615-T01](#b-615-t01) | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | [B-615-T01](#b-615-t01) | 🤖 | — | — |
 
 💻 **→** Next: B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts (Implemented; verification pending).
 
@@ -3423,8 +3423,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-481-t01"></a>B-481-T01 — Failing tests first for the count carry-over and 'due piedini', then the fix in wantedParts | — | 0 h | 0 h | Implemented; verification pending | — | [B-481-T02](#b-481-t02), [B-615-T01](#b-615-t01) | fpv | [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded; [PR #2415](https://github.com/voidbrain/nerv/pull/2415) opened by NERV |
-| 🟢 Small | <a id="b-481-t02"></a>B-481-T02 — Failing tests first: a digit count prints the parts asked, as a number word does, then the fix | — | 0 h | 0.25 h | Planned | [B-481-T01](#b-481-t01) | — | fpv | [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 0 of 2 completed | | | | |
+| 🟢 Small | <a id="b-481-t02"></a>B-481-T02 — Failing tests first: a digit count, "entrambi i piedini" and "due copie di" print the parts asked, then the fix | — | 0 h | 0 h | Implemented; verification pending | [B-481-T01](#b-481-t01) | — | fpv | [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded; [PR #2653](https://github.com/voidbrain/nerv/pull/2653) |
+| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3433,7 +3433,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded; [PR #2415](https://github.com/voidbrain/nerv/pull/2415) opened by NERV · B-481-T02: [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded. — |
+| PR / evidence | Steps: B-481-T01: [PR #2162](https://github.com/voidbrain/nerv/pull/2162) recorded; [PR #2415](https://github.com/voidbrain/nerv/pull/2415) opened by NERV · B-481-T02: [PR #2415](https://github.com/voidbrain/nerv/pull/2415) recorded; [PR #2653](https://github.com/voidbrain/nerv/pull/2653). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
