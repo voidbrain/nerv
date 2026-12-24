@@ -9,6 +9,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadNativeTLS, NativeAuth, nativeAdmin, type Invitation } from '../src/native-auth.ts';
 import { readToken } from '../src/config.ts';
+import { panelAddress } from '../src/panel-server.ts';
 test(
   'native TLS listener joins service lifecycle and paired credentials survive restart',
   { timeout: 90000 },
@@ -123,6 +124,13 @@ test(
         { env, encoding: 'utf8' },
       );
       assert.equal(pair.status, 0, pair.stderr);
+      // A mistyped option never makes a panel that may do more.
+      const typo = spawnSync(process.execPath, ['src/cli.ts', 'pair', '--panel', 'Kitchen', '--readonly'], {
+        env,
+        encoding: 'utf8',
+      });
+      assert.notEqual(typo.status, 0);
+      assert.doesNotMatch(typo.stdout, /nerv1:/);
       assert.match(
         pair.stdout,
         new RegExp(`^nerv1:192\\.168\\.0\\.2:${panelPort}:${tls.fingerprint}:[a-f0-9]{64}$`, 'm'),
@@ -133,7 +141,22 @@ test(
         .flatMap((all) => all ?? [])
         .filter((a) => a.family === 'IPv4' && !a.internal)) {
         if (await reaches(free, address)) continue;
-        assert.equal(await reaches(panelPort, address), true);
+        // It answers on the home network's addresses and hangs up on any other.
+        const answered = await new Promise<number | undefined>((done) => {
+          const req = request(
+            {
+              hostname: address,
+              port: panelPort,
+              path: '/api/panel',
+              ca: tls.cert,
+              checkServerIdentity: () => undefined,
+            },
+            (res) => (res.resume(), done(res.statusCode)),
+          );
+          req.on('error', () => done(undefined));
+          req.end();
+        });
+        assert.equal(answered, panelAddress(address) ? 401 : undefined);
         for (const to of [webPort, nativePort]) assert.equal(await reaches(to, address), false);
       }
       await stop(third);

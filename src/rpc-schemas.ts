@@ -596,6 +596,7 @@ export const methodSchemas = {
         pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64}|panel:[a-f0-9-]{36})$',
       },
       useSuggestedFix: { type: 'boolean' },
+      version: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     },
     additionalProperties: false,
   },

@@ -9,7 +9,8 @@
     "Off by default: without panel in config.json nothing of NERV listens on the network; the web and the companion listeners stay on 127.0.0.1 in both cases",
     "A panel has its own key with scopes fixed in the owner's invitation (read, decide, ask), withdrawn by the existing revoke; companions stay read-only, and neither kind of key opens the other's listener",
     "A decision names the card and the version the panel showed; a changed, expired or decided card is refused, and a high-risk, cut or secret-bearing card is decided only in the dashboard",
-    "Bounded bodies, limits a minute and a notice to the owner about repeated wrong keys, tested with a real TLS listener and client (test/panel-server.test.ts, test/native-process.integration.ts)"
+    "Bounded bodies, limits a minute and a notice to the owner about repeated wrong keys, tested with a real TLS listener and client (test/panel-server.test.ts, test/native-process.integration.ts)",
+    "2026-12-24, security review by agy at b4751c6af: CHANGES with 9 findings; fixed: the version is compared in the decision's own step, a slow or lost decision is told from the ledger, blocked addresses reach no ticket, cards with NERV's own paths or control characters go to the dashboard, a mistyped option makes no invitation, and the tests cover each refusal alone"
   ],
   "dependsOn": [],
   "resources": [

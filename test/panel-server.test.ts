@@ -21,7 +21,7 @@ type Json = Record<string, any>;
 type Answer = { status: number; value: Json; protocol: string | null };
 const ROOT = 'r'.repeat(32);
 
-async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs = 300) {
+async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs = 200) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-panel-'));
   const tls = initializeNativeTLS(home);
   const auth = new NativeAuth(home);
@@ -89,7 +89,7 @@ async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs =
   };
   const cards = async (token: string) => (await call('/api/panel/approvals', { token })).value.cards as Json[];
   const reminders = () => (store.db.prepare('SELECT count(*) AS n FROM reminders').get() as { n: number }).n;
-  return { auth, store, attacks, reminders, native, call, pair, card, cards };
+  return { home, auth, store, attacks, reminders, native, call, pair, card, cards };
 }
 const reminder = (title = 'Water the plants') => ({ title, due: '2099-01-01T00:00:00Z' });
 
@@ -155,23 +155,72 @@ test('a card that changed, expired, or was not shown is never decided', async (t
   assert.equal(p.reminders(), 0);
 });
 
+test('a decision that races another, or whose action is slow, is told as the ledger has it', async (t) => {
+  const p = await panelLink(t);
+  const { token } = await p.pair();
+  const real = p.store.decide.bind(p.store);
+  const never = new Promise<never>(() => undefined);
+  const during: Record<string, (id: string, ...rest: unknown[]) => unknown> = {
+    changed: (id, ...rest) => {
+      const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+      const card = JSON.stringify({ ...JSON.parse(row.card), heldUntil: '2098-01-01T00:00:00.000Z' });
+      p.store.db.prepare('UPDATE approvals SET card=? WHERE id=?').run(card, id);
+      return (real as (...a: unknown[]) => unknown)(id, ...rest);
+    },
+    rejectedElsewhere: (id) => (real(id, 'reject', 'dashboard'), never),
+    approvedElsewhere: (id) => (real(id, 'approve', 'dashboard'), never),
+    slow: (id, ...rest) => ((real as (...a: unknown[]) => unknown)(id, ...rest), never),
+    stuck: () => never,
+  };
+  const status: Record<string, number> = {};
+  for (const [name, decide] of Object.entries(during)) {
+    const id = p.card('reminders.add', reminder(name));
+    const shown = (await p.cards(token)).find((c) => c.id === id)!;
+    p.store.decide = decide as unknown as typeof p.store.decide;
+    const json = { version: shown.version, decision: 'approve' };
+    status[name] = (await p.call(`/api/panel/approvals/${id}`, { token, json })).status;
+    p.store.decide = real;
+  }
+  assert.deepEqual(status, { changed: 409, rejectedElsewhere: 409, approvedElsewhere: 409, slow: 200, stuck: 503 });
+});
+
 test('high-risk, cut and secret-bearing cards are readable and decided only in the dashboard', async (t) => {
   const p = await panelLink(t);
   const { token } = await p.pair();
   const secret = 'ghp_' + 'a1B2'.repeat(10);
-  p.card('reminders.add', reminder('Invented mail says so'), 'tainted');
   p.card('reminders.add', reminder('Long '.repeat(80)));
   p.card('reminders.add', reminder(`Key ${secret}`));
   p.card('reminders.add', reminder('Turned \u202Earound'));
-  const shown = await p.cards(token);
-  // The strongest class, whatever its tool.
-  const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(shown[0]!.id) as { card: string };
-  p.store.db
-    .prepare('UPDATE approvals SET card=? WHERE id=?')
-    .run(JSON.stringify({ ...JSON.parse(row.card), pattern: 'blue', args: reminder('Blue') }), shown[0]!.id);
-  const cards = await p.cards(token);
-  assert.equal(cards.length, 4);
+  p.card('reminders.add', reminder('Escaped \u001b[8m'));
+  p.card('reminders.add', reminder(`Read ${p.home}/config.json`));
+  // Each reason alone, on a card that could otherwise be decided.
+  for (const change of [
+    { pattern: 'blue' },
+    { effect: 'physical' },
+    { effect: 'irreversible' },
+    { outside: 'Text from outside is in the request.' },
+    { tool: 'reminders.cancel' },
+    { tool: 'kaji.run' },
+    { tool: 'someserver.write' },
+  ]) {
+    const id = p.card('reminders.add', reminder());
+    const row = p.store.db.prepare('SELECT card FROM approvals WHERE id=?').get(id) as { card: string };
+    p.store.db
+      .prepare('UPDATE approvals SET card=? WHERE id=?')
+      .run(JSON.stringify({ ...JSON.parse(row.card), ...change }), id);
+  }
+  const cards: Json[] = [];
+  // Five at a time, as the panel gets them.
+  for (let page = 0; page < 3; page++) {
+    const shown = await p.cards(token);
+    cards.push(...shown);
+    for (const c of shown) p.store.db.prepare("UPDATE approvals SET decision='edit' WHERE id=?").run(`${c.id}`);
+  }
+  assert.equal(cards.length, 12);
+  p.store.db.prepare("UPDATE approvals SET decision=NULL WHERE decision='edit'").run();
   for (const c of cards) {
+    // A new key each time: ten decisions a minute is a panel's limit.
+    const { token } = await p.pair(['decide'], 'Fresh');
     assert.equal(c.canDecide, false, c.text);
     assert.ok(c.title.length <= 60 && c.text.length <= 240 && !/[\n\u202E]/.test(c.text));
     for (const decision of ['approve', 'reject'])
@@ -181,7 +230,8 @@ test('high-risk, cut and secret-bearing cards are readable and decided only in t
       );
   }
   assert.ok(!JSON.stringify(cards).includes(secret));
-  assert.equal(p.store.approvals(10).length, 4);
+  assert.equal(p.store.approvals(20).length, 12);
+  assert.ok(!JSON.stringify(cards).includes(p.home));
 });
 
 test('each kind of key opens only its own listener, and a panel only its own routes', async (t) => {
@@ -245,6 +295,10 @@ test('oversized, slow-to-guess and too frequent requests are refused', async (t)
   assert.deepEqual(p.attacks, []);
   assert.equal((await p.call('/api/panel', { token: 'f'.repeat(64) })).status, 429);
   assert.equal(p.attacks.length, 1);
+  // Past the limit not even a good ticket is looked at; it stays good.
+  const { ticket } = p.auth.issuePanel('Other', ['read']);
+  assert.equal((await p.call('/api/pairing/claim', { json: { ticket } })).status, 429);
+  assert.ok(p.auth.claimPanel(ticket));
   // A paired panel at the same address goes on, up to its own limit.
   let last = 0;
   for (let i = 0; i < 61; i++) last = (await p.call('/api/panel', { token })).status;

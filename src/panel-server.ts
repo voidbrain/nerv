@@ -4,7 +4,6 @@
  * routes of `makeServer`: it knows a panel's key and nothing else (no admin token, session, companion, page or socket),
  * and answers the five operations below. Its answers are short plain text without secrets or folders of this machine.
  */
-import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
@@ -16,6 +15,7 @@ import type { DateLanguage } from './dates.ts';
 import { builtinTools } from './executors.ts';
 import { askWords } from './home-view.ts';
 import type { Approval, Card } from './ledger.ts';
+import { cardVersion } from './ledger-approvals.ts';
 import type { NativeAuth, PanelClient } from './native-auth.ts';
 import { privateIpv4 } from './printer-lan.ts';
 import type { StoreApi } from './runtime-api.ts';
@@ -56,7 +56,7 @@ export const panelAddress = (address = ''): boolean => address.startsWith('127.'
 function line(text: string, max: number, home: string): { text: string; whole: boolean } {
   const shown = redactOutput(text);
   const flat = shown
-    .replaceAll(home, '~')
+    .replaceAll(home, '[NERV data]')
     .replaceAll(homedir(), '~')
     .replace(/[\p{C}\s]+/gu, ' ')
     .trim();
@@ -70,8 +70,9 @@ function line(text: string, max: number, home: string): { text: string; whole: b
       else break;
     cut += '…';
   }
-  // A hidden secret, or a character that shows nothing or turns the text around, is something the owner cannot judge.
-  return { text: cut, whole: fits && shown === text && !/[\p{Cf}\p{Co}\p{Cn}]/u.test(text) };
+  // What the owner cannot judge: a hidden secret, NERV's own data, a character that shows nothing or turns the text around.
+  const odd = /[^\P{C}\t\n\r]/u.test(text);
+  return { text: cut, whole: fits && shown === text && !odd && !text.includes(home) };
 }
 
 /** The strongest class, what removes or cannot be undone, what outside text asked for, and any tool not NERV's own. */
@@ -87,12 +88,6 @@ const dashboardOnly = (card: Card): boolean => {
   );
 };
 
-/** What the panel showed: any change to the card or its end is another version. */
-const versionOf = (a: Approval): string =>
-  createHash('sha256')
-    .update(JSON.stringify([a.id, a.card, a.expires]))
-    .digest('hex');
-
 function panelCard(a: Approval, panel: PanelClient, options: PanelOptions, now: number) {
   const { language, timeZone } = options.settings();
   const words = askWords(toApproval(a), language, timeZone);
@@ -107,7 +102,7 @@ function panelCard(a: Approval, panel: PanelClient, options: PanelOptions, now: 
   const ends = Date.parse(a.expires);
   return {
     id: a.id,
-    version: versionOf(a),
+    version: cardVersion(a),
     title: title.text,
     text: text.text,
     canDecide: panel.scopes.includes('decide') && title.whole && text.whole && !dashboardOnly(a.card),
@@ -145,6 +140,10 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     counts.set(key, { ...count, n: count.n + 1 });
     return count.n >= LIMITS[kind];
   };
+  const blocked = (address: string): boolean => {
+    const count = counts.get(`wrong key ${address}`);
+    return !!count && count.n >= LIMITS['wrong key'] && Date.now() - count.since < MINUTE;
+  };
   const wrongKey = (address: string, message: string): Refusal => {
     if (!over(address, 'wrong key')) return new Refusal(401, message);
     options.onAttack?.(`from ${address}`);
@@ -166,6 +165,19 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     return { v: 1, approvals: last.approvals, queues: last.queues, printer: null, ageMs: Date.now() - last.at };
   };
 
+  const recorded = async ({ id, card }: Approval, decision: 'approve' | 'reject', source: string) => {
+    for (let after = 0; ;) {
+      const page = await store.events(card.sortieId, after);
+      for (const e of page)
+        if (e.kind === `approval.${decision}`) {
+          const said = e.payload as { approvalId: string; source: string };
+          if (said.approvalId === id && said.source === source) return true;
+        }
+      if (!page.length) return false;
+      after = page.at(-1)!.sequence;
+    }
+  };
+
   const decide = async (id: string, panel: PanelClient, b: Record<string, unknown>) => {
     const { version, decision } = b;
     if (
@@ -174,25 +186,19 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       (decision !== 'approve' && decision !== 'reject')
     )
       throw new Refusal(400, 'Give version and decision: approve or reject.');
-    const pending = async () => (await allApprovals(store)).find((a) => a.id === id);
-    const card = await pending();
-    if (!card || versionOf(card) !== version || Date.parse(card.expires) <= Date.now())
-      throw new Refusal(409, 'This card changed, expired or was decided.');
+    const shown = async () => (await allApprovals(store)).find((a) => a.id === id && cardVersion(a) === version);
+    const changed = new Refusal(409, 'This card changed, expired or was decided.');
+    const card = await shown();
+    if (!card || !(Date.parse(card.expires) > Date.now())) throw changed;
     if (!panelCard(card, panel, options, Date.now()).canDecide)
       throw new Refusal(403, 'Decide this card in the dashboard.');
-    const deciding = (async () => store.decide(id, decision, `panel:${panel.id}`))().catch(async (e: unknown) => {
-      // Refused by the ledger, or no answer: what counts is whether the card still waits.
-      if (await pending()) throw e;
-      return { decision: 'unknown' };
-    });
-    // The action itself may take minutes: after the wait, the answer is whether the decision was recorded.
-    deciding.catch(() => undefined);
-    const done = await within(deciding, waitMs);
-    if (done ? done.decision !== decision : await pending())
-      throw done
-        ? new Refusal(409, 'This card was already decided, or its outcome is not known.')
-        : new Refusal(503, 'NERV is busy. Look at the card again.');
-    return { ok: true };
+    const source = `panel:${panel.id}` as const;
+    // The store compares the version again, in the same step as the decision.
+    const deciding = (async () => store.decide(id, decision, source, { version }))();
+    // The action may take minutes, and an answer can be lost: then the ledger says whether this decision was recorded.
+    const done = await within(deciding, waitMs).catch(() => undefined);
+    if (done ? done.decision === decision : await recorded(card, decision, source)) return { ok: true };
+    throw done || !(await shown()) ? changed : new Refusal(503, 'NERV is busy. Look at the card again.');
   };
 
   const ask = async (panel: PanelClient, b: Record<string, unknown>, res: ServerResponse) => {
@@ -248,6 +254,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       }
     };
     if (route === 'POST /api/pairing/claim') {
+      if (blocked(address)) throw wrongKey(address, '');
       const b = await read();
       try {
         if (Object.keys(b).join() !== 'ticket') throw new Error('Invalid invitation.');

@@ -493,7 +493,7 @@ export interface StoreApi {
     id: string,
     decision: Decision,
     source?: 'api' | 'dashboard' | 'cli' | 'telegram' | `panel:${string}`,
-    options?: { useSuggestedFix?: boolean },
+    options?: { useSuggestedFix?: boolean; version?: string },
   ):
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;
