@@ -1,8 +1,8 @@
 // B-591: a stop signals only what the agent started. The process table and the signals are invented here: `ps` is a
 // script that prints a file, `process.kill` only notes what it is asked, so nothing on this machine is signalled.
 import assert from 'node:assert/strict';
-import type { ChildProcess } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
@@ -133,6 +133,29 @@ describe(
         );
     });
 
+    it("B-614: what the agent's group got after the last look is ended, never what came there once the agent was gone", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([
+          [STARTED, 1, AGENT, EARLY],
+          [FOREIGN, 1, FOREIGN, EARLY],
+        ]);
+      });
+      await endAgent(m.child, 300, m.ps);
+      assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
+
+      const later = machine([[AGENT, 1, AGENT, EARLY]]);
+      later.onFirstSignal(() => {
+        later.agent.exitCode = 0;
+        later.table([[FOREIGN, 1, AGENT, 'Thu Dec  1 10:00:00 2095']]);
+      });
+      await endAgent(later.child, 300, later.ps);
+      assert.deepEqual(later.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
     it('an agent that never started is not signalled', async () => {
       const m = machine([[FOREIGN, 1, FOREIGN, EARLY]]);
       await endAgent({ pid: undefined, exitCode: null, signalCode: null } as unknown as ChildProcess, 100, m.ps);
@@ -140,3 +163,41 @@ describe(
     });
   },
 );
+
+describe('B-614: a stop with real stand-in processes', { skip: process.platform === 'win32' }, () => {
+  it('ends a child that starts between the last look and SIGTERM and ignores it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-late-child-'));
+    dirs.push(dir);
+    const file = (name: string) => join(dir, name);
+    const script = (name: string, body: string) => {
+      writeFileSync(file(name), `#!/bin/sh\n${body}\n`);
+      chmodSync(file(name), 0o755);
+      return file(name);
+    };
+    const child = script('child', `trap '' TERM\necho $$ > '${file('new')}'\nmv '${file('new')}' '${file('pid')}'\nexec sleep 30`);
+    const agent = script('agent', `while [ ! -e '${file('go')}' ]; do sleep 0.05; done\n'${child}' &\nwait`);
+    // The second look, the last one before the signal, is as it was before the child came.
+    const ps = script(
+      'ps',
+      `table=$(/bin/ps "$@") || exit 1\nif [ ! -e '${file('one')}' ]; then : > '${file('one')}'\n` +
+        `elif [ ! -e '${file('pid')}' ]; then : > '${file('go')}'; while [ ! -e '${file('pid')}' ]; do sleep 0.05; done; fi\necho "$table"`,
+    );
+    const proc = spawn(agent, { detached: true, stdio: 'ignore' });
+    const alive = (pid: number) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    const pid = () => (existsSync(file('pid')) ? Number(readFileSync(file('pid'), 'utf8')) : 0);
+    try {
+      await endAgent(proc, 1000, ps);
+      assert.ok(pid() > 0, 'the child came');
+      assert.equal(alive(pid()), false, 'nothing stays behind');
+    } finally {
+      if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+      if (pid() > 0 && alive(pid())) process.kill(pid(), 'SIGKILL');
+    }
+  });
+});

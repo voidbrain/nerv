@@ -607,6 +607,39 @@ describe('B-614 a coding job goes on after its usage limit', { skip: process.pla
       }
     });
 
+    it('also after a restart of NERV: a card made before the package ends the wait, or the run that went on', async () => {
+      for (const wentOn of [false, true]) {
+        const s = setup();
+        const before = s.open();
+        s.wantsPackage(before);
+        writeFileSync(join(s.root, 'early'), '');
+        const sortie = before.ledger.openSortie('owner', 'x', 'trusted');
+        const { jobId } = before.codingJobs!.start(
+          { repoId: 'sample', agent: 'claude', prompt: 'invented task' },
+          sortie,
+        );
+        const args = { jobId, runId: jobId };
+        const card = before.runAction(sortie, { tool: 'coding.stop_job', args, stage: 'production' });
+        await before.codingJobs!.settled(jobId);
+        await laterRuns(before, jobId);
+        assert.match(inbox(before)[0]!, /resumes once after its limit resets/);
+        s.close(before);
+
+        const store = s.open();
+        if (wentOn) {
+          writeFileSync(join(s.root, 'slow'), '3');
+          await s.tick(store, s.resetAt + 1000);
+          await until(() => s.calls().length === 3);
+        }
+        assert.equal(store.decide(card.approvalId!, 'approve', 'owner').error, undefined);
+        await laterRuns(store, jobId);
+        await s.tick(store, s.resetAt + 61_000);
+        await laterRuns(store, jobId);
+        assert.equal(s.calls().length, wentOn ? 3 : 2);
+        assert.ok(!store.codingJobs!.list().some((r) => r.state === 'running'));
+      }
+    });
+
     it('never another run: the changes the owner asked for since are not stopped', async () => {
       const s = setup();
       const store = s.open();
