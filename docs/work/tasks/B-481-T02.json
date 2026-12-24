@@ -2,14 +2,16 @@
   "version": 1,
   "id": "B-481-T02",
   "parent": "B-481",
-  "title": "Failing tests first: a digit count prints the parts asked, as a number word does, then the fix",
-  "goal": "'2 piedini' prints two feet as 'due piedini' does; what 'entrambi i piedini' prints is the owner's choice",
-  "status": "planned",
+  "title": "Failing tests first: a digit count, \"entrambi i piedini\" and \"due copie di\" print the parts asked, then the fix",
+  "goal": "'2 piedini' and 'entrambi i piedini' print one left and one right foot; a number that may belong to one part or to all is asked back",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, in test/blueprint-print.test.ts, Italian and English: 'stampa 2 piedini e la pinna di Smoke' and 'print 2 feet and the fin for Smoke' prepare one left foot, one right foot and one fin (on 2026-12-22 they prepare 2 left, 2 right and 2 fins); 'stampa 2 piedini di Smoke' prepares one of each side; 'stampa 3 piedini di Smoke' asks which side. Cause: parsePrintPartPhrase (src/print-job.ts, LEADING_COUNT) reads the digit as copies of the whole plate.",
-    "🧑 The owner says what 'stampa entrambi i piedini e la pinna di Smoke' ('print both feet and the fin for Smoke') prints. On 2026-12-22: 2 left, 2 right and 1 fin, because 'both' sets no count and each side takes its quantity in the parts list (2). test/blueprint-print.test.ts expects that since F-121-T06 ('stampa entrambi i piedini di Smoke' gives 2 and 2); 'i piedini' gives one of each. If the owner wants one of each, that expectation changes and names the answer; the digit part does not wait for it.",
+    "The owner decided on 2026-12-24: \"entrambi i piedini\" prints one left and one right (\"yes, was already clearified\"). So 'entrambi i piedini', 'tutti e due i piedini', 'i due piedini', 'la coppia di piedini', 'both feet' and 'a pair of feet' prepare one left and one right, whatever number the parts list has; the same for any left and right pair. 'tutti i piedini', 'tutti e quattro', 'all the feet' keep the parts list's number. With copies, a side word, another number or a second plural part beside such a word, NERV asks how many and names the numbers (review of #2653). The expectation of F-121-T06 in test/blueprint-print.test.ts ('stampa entrambi i piedini di Smoke' gave 2 and 2) is changed on purpose to 1 and 1.",
     "Kept: '2 piedini sx e dx' prepares two of each side; copies said at the end ('due copie', 'x2') multiply the whole plate; a leading digit before one single part keeps its meaning.",
-    "2026-12-24: the digit part is done in B-615-T01 (PR #2637), with its tests. Left: the owner's choice for 'entrambi i piedini'."
+    "2026-12-24: the digit part is done in B-615-T01 (PR #2637), with its tests.",
+    "From the review of #2637: 'due copie della pinna e delle antenne' and 'two copies of the fin and the antennas' ask whether the number is for the first part or for all.",
+    "Still to see: a real print request on the live base once this is installed."
   ],
   "dependsOn": [
     "B-481-T01"
@@ -25,6 +27,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2653,
+      "train": 2668,
+      "commit": "aec9bd42188fbe4e3313975f23c680749f1b0d95"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,16 +44,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Only the owner's choice and its expectation are left, 2026-12-24. Not a measurement.",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2415,
       "note": "recorded"
+    },
+    {
+      "pr": 2653
     }
   ],
   "areas": [
