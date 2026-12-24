@@ -534,7 +534,8 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
+    source:
+      'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` | `panel:${string}` = 'api',
     options?: { useSuggestedFix?: boolean },
   ) {
     // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.

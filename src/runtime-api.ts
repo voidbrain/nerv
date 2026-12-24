@@ -492,7 +492,7 @@ export interface StoreApi {
   decide(
     id: string,
     decision: Decision,
-    source?: 'api' | 'dashboard' | 'cli' | 'telegram',
+    source?: 'api' | 'dashboard' | 'cli' | 'telegram' | `panel:${string}`,
     options?: { useSuggestedFix?: boolean },
   ):
     | { decision: string; result?: unknown; error?: string }

@@ -589,8 +589,12 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
+      // F-011-T08: a paired panel's decision names that panel.
       // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
+      source: {
+        type: 'string',
+        pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64}|panel:[a-f0-9-]{36})$',
+      },
       useSuggestedFix: { type: 'boolean' },
     },
     additionalProperties: false,

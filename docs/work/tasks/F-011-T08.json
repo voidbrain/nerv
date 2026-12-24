@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-011-T08",
+  "parent": "F-011",
+  "title": "The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato",
+  "goal": "A small screen on the home Wi-Fi can approve and ask, and nothing else of NERV opens on the network",
+  "status": "implemented",
+  "acceptance": [
+    "Off by default: without panel in config.json nothing of NERV listens on the network; the web and the companion listeners stay on 127.0.0.1 in both cases",
+    "A panel has its own key with scopes fixed in the owner's invitation (read, decide, ask), withdrawn by the existing revoke; companions stay read-only, and neither kind of key opens the other's listener",
+    "A decision names the card and the version the panel showed; a changed, expired or decided card is refused, and a high-risk, cut or secret-bearing card is decided only in the dashboard",
+    "Bounded bodies, limits a minute and a notice to the owner about repeated wrong keys, tested with a real TLS listener and client (test/panel-server.test.ts, test/native-process.integration.ts)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/panel-server.ts",
+    "src/native-auth.ts",
+    "src/cli.ts",
+    "docs/decisions/native-approvals.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

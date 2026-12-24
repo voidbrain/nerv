@@ -24,6 +24,30 @@ T02 supplies the read-only polling surface. T03 adds durable generic approval no
 
 Notification enable/re-enable starts at the current head, deliberately skipping older notices; the pending-card preview remains available. Catch-up reads up to five entries per refresh. A decision can race the server pending snapshot and OS submission, so a generic banner may be stale; it offers no approval authority and directs the owner to current NERV state. OS acceptance, checkpoint persistence and dismissal cannot be atomic: documented crash windows can repeat banners. Restored-history mismatch resets to the head with a warning, never replaying every old notice. No notification action decides a card or transfers a credential. Keychain, menu interaction, VoiceOver, banner and sleep behavior require explicit live Mac acceptance; compile/schema/HTTPS fixtures prove their named contracts only.
 
+## Panels
+
+Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a Mosaico) may read the status, decide cards and ask Misato. This is the separate explicit contract that the last section asks for. The companion's credential stays read-only.
+
+**Off by default.** Only `"panel": {"port": 4320}` in `config.json` opens the listener (`src/panel-server.ts`), after a restart and with `native-init` done. It is NERV's only listener on the network, a server of its own that knows no admin token, session, companion, page or socket. It hangs up on an address outside 127/8, 10/8, 172.16/12 and 192.168/16. It takes TLS 1.2 with forward secrecy and authenticated encryption, because small boards have no 1.3; the other listeners are unchanged.
+
+**Keys.** `nerv pair --panel NAME [--read-only] [--host ADDRESS]` prints one line, `nerv1:<host>:<port>:<certificate sha256>:<ticket>`, good once and for two minutes. The panel pins the certificate and gets a key for 30 days with the invitation's scopes: `read`, `decide`, `ask`. `nerv clients` lists panels, `nerv revoke ID` withdraws one, a new invitation for the same name replaces its key. Panels have their own tables in `native-auth.sqlite`, whose schema version stays 1: an earlier version refuses a higher one, so an update rolled back could not start.
+
+| Route | Answer |
+|---|---|
+| `POST /api/pairing/claim` `{"ticket"}` | 201 `{"token","expiresAt","scopes",…}` |
+| `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped"},"printer":null,"ageMs"}` |
+| `GET /api/panel/approvals` | `{"cards":[{"id","version","title","text","canDecide","expiresInS"}]}`, at most 5 |
+| `POST /api/panel/approvals/<id>` `{"version","decision":"approve" or "reject"}` | `{"ok":true}`; 409 changed, expired or decided; 403 dashboard only |
+| `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer"}`, up to 300; 503 when Misato has none within 18 seconds |
+
+Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null until NERV keeps a reading (F-011-T09). `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
+
+**No blind yes.** `version` is a hash of the whole card and its end, compared again right before the decision. `canDecide` is false, and the server refuses, for Pattern Blue, a physical or irreversible effect, a tool that removes something, an action on another base, a request with text from outside, a tool that is not NERV's own, and any card the panel would not show whole: longer than 240 characters, with a hidden secret or with invisible characters. A panel that cannot draw a character of a card must not offer the decision either. The ledger records `panel:<id>` as the source, which is never the owner's tap in Telegram, so a lane still turns on only there.
+
+**A question** goes through Misato and the gate like any chat message, so what the gate grants without a card runs without one. It takes no slash commands, and its words never pause a print by themselves: a microphone hears more people than the owner.
+
+**Remaining risk.** Whoever holds the panel can press its buttons, so it decides only ordinary cards. A key copied from the panel works on the home network until it is withdrawn or ends. Queue controls and a renewal without the owner are left out (F-011-T09).
+
 ## Alternatives and reconsideration
 
 Retain the established dashboard owner path now. Reject placing the administrative token in the app or URL, broadening paired credentials, or minting a web session from a read-only token: each would violate the existing authority boundary. A dedicated native write credential or one-shot decision capability needs a separate explicit security contract and owner authorization before implementation. Reconsider if dashboard navigation cannot meet observed owner needs; convenience alone cannot silently widen native scope.

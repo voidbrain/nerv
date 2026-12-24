@@ -90,7 +90,7 @@ function resolvePhotoOwner(s: PhotoStoreHost, kind: PhotoOwnerKind, id: string):
   if (kind === 'recipe') return s.documents?.get(id)?.id;
   return builtinPackRegistry.resolvePhotoOwner(s, kind, id);
 }
-async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
+export async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -119,7 +119,7 @@ export function makeServer(
     timeZone?: string;
     base?: { id: string; name: string };
     tls?: { key: Buffer; cert: Buffer };
-    native?: { auth: NativeAuth; fingerprint: string; port: number; webPort: number };
+    native?: { auth: NativeAuth; fingerprint: string; port: number; webPort: number; panelPort?: number };
     loginCodeTtlMs?: number;
     sessionTtlMs?: number;
     onStop?: () => void;
@@ -546,6 +546,19 @@ export function makeServer(
           runtimeId: options.native.auth.runtimeId,
           port: options.native.port,
           webPort: options.native.webPort,
+          fingerprint: options.native.fingerprint,
+        });
+      } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/panel-tickets') {
+        const value = await body(req);
+        if (Object.keys(value).some((k) => k !== 'label' && k !== 'scopes'))
+          throw new Error('Invalid panel invitation.');
+        if (!options.native.panelPort) {
+          reply(409, { error: 'The panel link is off.' });
+          return;
+        }
+        reply(201, {
+          ...options.native.auth.issuePanel(value.label, value.scopes),
+          port: options.native.panelPort,
           fingerprint: options.native.fingerprint,
         });
       } else if (options.native && admin && req.method === 'GET' && path === '/api/clients')
