@@ -285,11 +285,12 @@ try { for (;;) held.push(fs.openSync('/dev/null')); } catch {}
 const usage = await askAgy(${options});
 held.forEach((f) => fs.closeSync(f));
 fs.writeFileSync(${JSON.stringify(join(dir, 'state'))}, usage.state);`;
-    execFileSync(
-      '/bin/sh',
-      ['-c', 'ulimit -n 128; exec "$@"', 'sh', process.execPath, '--input-type=module', '-e', script],
-      { stdio: 'pipe' },
-    );
+    // The script goes in as input and Node's path in the environment: no path is a word of the shell's (B-305-T04).
+    execFileSync('/bin/sh', ['-c', 'ulimit -n 128; exec "$NODE_UNDER_TEST" --input-type=module -'], {
+      env: { ...process.env, NODE_UNDER_TEST: process.execPath },
+      input: script,
+      stdio: 'pipe',
+    });
     assert.equal(readFileSync(join(dir, 'state'), 'utf8'), 'failed');
   });
 
