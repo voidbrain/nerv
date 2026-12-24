@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-603",
+  "kind": "bug",
+  "title": "Paid API jobs can spend more than their budget and the day's limit",
+  "priority": "P1",
+  "opened": "2026-12-24",
+  "reviewed": "2026-12-24"
+}

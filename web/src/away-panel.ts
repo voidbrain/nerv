@@ -23,7 +23,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
   template: `
     <nerv-panel [heading]="t().awTitle" headingId="dash-away" id="away">
       <span panel-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
-      <p class="aw-summary" data-testid="aw-summary">{{ debrief().summary }}</p>
+      <p class="aw-summary" data-testid="aw-summary">@for (p of debrief().parts; track $index) {<span [attr.data-tone]="p.tone">{{ p.text }}</span>}</p>
       <ul class="aw-rows">
         @for (s of debrief().rows; track s.realId) {
           <li [attr.data-away]="s.realId">

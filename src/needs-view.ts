@@ -32,6 +32,9 @@ export interface SingleCard {
   verdicts: { label: string; mark: string; vote: string; reason: string }[];
   reason: string;
   expires: number;
+  /** B-405: when NERV asked and the tool that undoes the action (null: nothing does); undefined when not told. */
+  asked: number | undefined;
+  undo: string | null | undefined;
   fix: string | null;
   /**
    * F-223-T04: where alone this card can be approved, as a short reason shown by its disabled Approve button; null
@@ -106,9 +109,12 @@ const WORDS = {
   },
 } satisfies Record<DateLanguage, unknown>;
 
-/** A seat's name: the three MAGI by their role, another base's seat by its id (dashboard.js seatName). */
-export function seatLabel(seat: string, language: DateLanguage): string {
+const MAGI = ['melchior', 'balthasar', 'casper'];
+
+/** A seat's name: the three MAGI by their role, or by name under Eva; another base's seat by its id (dashboard.js seatName). */
+export function seatLabel(seat: string, language: DateLanguage, eva = false): string {
   if (seat.startsWith('extra:')) return seat.slice(6);
+  if (eva && MAGI.includes(seat)) return seat.toUpperCase();
   return WORDS[language].seats[seat] ?? seat;
 }
 
@@ -130,6 +136,7 @@ export function needCards(
   approvals: readonly ApprovalRow[],
   sorties: readonly SortieRow[],
   language: DateLanguage,
+  eva = false,
 ): NeedCard[] {
   const title = (realId: string) => sorties.find((s) => s.realId === realId)?.title ?? '';
   const groups: ApprovalRow[][] = [];
@@ -180,13 +187,17 @@ export function needCards(
         : null,
       verdicts: a.verdicts.map((v) => ({
         label:
-          seatLabel(v.seat, language) + (v.confidence ? ` ${v.confidence}` : '') + (v.shadow ? ` ${w.shadow}` : ''),
+          seatLabel(v.seat, language, eva) +
+          (v.confidence ? ` ${v.confidence}` : '') +
+          (v.shadow ? ` ${w.shadow}` : ''),
         mark: v.vote === 'approve' ? '✓' : v.vote === 'reject' ? '✗' : '·',
         vote: v.vote,
         reason: v.reason,
       })),
       reason: a.reason,
       expires: a.expires,
+      asked: a.created,
+      undo: a.undo,
       fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
       approveOnlyIn: TELEGRAM_ONLY.has(a.tool) ? w.approveInTelegram : null,
       land: a.tool === 'github.land_pr' && Number.isSafeInteger(a.args.pr) ? Number(a.args.pr) : null,
@@ -200,6 +211,13 @@ export function expiresIn(expires: number, now: number): { text: string; soon: b
   const m = Math.floor(left / 60_000);
   const s = Math.floor((left % 60_000) / 1000);
   return { text: `${m}:${String(s).padStart(2, '0')}`, soon: left < 15 * 60_000 };
+}
+
+/** How long ago NERV asked, as the old card (dashboard.js ago): seconds, minutes, then hours. */
+export function askedAgo(asked: number, now: number, language: DateLanguage): string {
+  const s = Math.max(0, Math.round((now - asked) / 1000));
+  const text = s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+  return language === 'it' ? `chiesto ${text} fa` : `asked ${text} ago`;
 }
 
 export interface GlanceTile {
