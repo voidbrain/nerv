@@ -391,6 +391,7 @@
         "test/workshop-river-live.browser.mjs",
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
+        "test/sortie-flow.browser.mjs",
         "test/sortie-spear.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
@@ -421,7 +422,8 @@
         "test/terminals.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/queue-needs-save.browser.mjs"
       ],
       "families": [
         "workshop-graph",

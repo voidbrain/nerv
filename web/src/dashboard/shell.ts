@@ -33,6 +33,7 @@ import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
 import { GauntletPanel } from '../gauntlet-panel.ts';
+import { SortieFlow } from '../sortie-flow.ts';
 import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
@@ -54,7 +55,7 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveFlow', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveEva', 'moveBases'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -102,6 +103,7 @@ const ACCENT_KEY = {
     NeedsPanel,
     SortiesPanel,
     GauntletPanel,
+    SortieFlow,
     SortieDetail,
     ComingUp,
     UsagePanel,
@@ -309,6 +311,7 @@ const ACCENT_KEY = {
           <nerv-sorties-panel [(selected)]="picked" />
           <nerv-needs-panel />
         </div>
+        <nerv-sortie-flow [sortie]="picked()" />
         <nerv-sortie-detail [sortie]="picked()" />
         <nerv-coming-up />
         <!-- The card exists only while its module is on, so off also stops its polling. -->

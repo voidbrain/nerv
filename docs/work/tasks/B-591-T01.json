@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "B-591-T01",
+  "parent": "B-591",
+  "title": "A stop ends an agent that ignores SIGTERM, with what it started",
+  "goal": "Five seconds after a stop, NERV ends the agent and every process it started that can be told by its parent or its process group",
+  "status": "implemented",
+  "acceptance": [
+    "A test first, failing without the change: an agent and a child of it that both ignore SIGTERM are gone after a cancel, and the job settles.",
+    "2026-12-23 (review of B-493-T09), tests first: a command in a process group of its own, as Claude Code runs each, gets the stop too and is ended after the five seconds; what the agent started has the full five seconds, although the agent has ended.",
+    "2026-12-23: a number is signalled only while its start time is the noted one (`src/process-tree.ts`, taken from the EVA runner), and the agent's group only while the agent runs.",
+    "2026-12-23: the index.lock of a killed commit is in the job's run folder, which NERV deletes with the job's end; the next Git command works (test). NERV removes none by itself.",
+    "2026-12-24, tests first (test/b591-process-tree.test.ts, an invented process table): a number another program got is never signalled, neither the agent's own nor one it had started; nothing is signalled on a table that cannot be read; a stopped job ends although a program NERV cannot find holds its output open. On macOS 213 of 213 in 12 files (coding agents, coding jobs, EVA) on Node 24.19 and 26.15."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/eva-runner.ts",
+    "src/process-tree.ts",
+    "test/b591-process-tree.test.ts",
+    "test/coding-agents.test.ts",
+    "test/coding-job-timeout.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2586,
+      "train": 2595,
+      "commit": "e766cdcc7e35ab7d854a85503c4a054c5c9717d2"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2586
+    }
+  ]
+}

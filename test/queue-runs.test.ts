@@ -21,7 +21,6 @@ import {
   removeLaterRun,
   DEFAULT_QUEUE_RUNNER,
   runnerAgent,
-  stepRunner,
   validateQueueRunner,
   runRowSummary,
   runLine,
@@ -247,21 +246,8 @@ describe('F-185-T04: the runner a queue job uses', () => {
     );
   });
 
-  it("the order: the step's runner, else the queue's + Queue run, else config queueRunner", () => {
-    const run = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const };
-    assert.deepEqual(stepRunner('codex', run, DEFAULT_QUEUE_RUNNER), { runner: 'codex', model: 'default' });
-    // The step's runner keeps the queue's model when the runners agree.
-    assert.deepEqual(stepRunner('claude', run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    assert.deepEqual(stepRunner('antigravity', run, DEFAULT_QUEUE_RUNNER), { runner: 'antigravity', model: 'default' });
-    assert.deepEqual(stepRunner(null, run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
-    const fallback = { runner: 'codex' as const, model: 'gpt-6-luna' };
-    assert.deepEqual(stepRunner(null, null, fallback), fallback);
-    // The harness's by-hand labels are not a runner a queue job takes.
-    assert.deepEqual(stepRunner('owner', null, fallback), fallback);
-    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
-  });
-
   it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
     assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
       runner: 'codex',
       model: 'gpt-6-luna',

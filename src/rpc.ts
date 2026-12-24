@@ -41,6 +41,8 @@ export const REFUSED_BEFORE_GATE = -32011;
 export const MAY_HAVE_RUN = -32012;
 /** B-542-T03: the child process is gone: a call it had not answered may have run, a call not yet sent did not. */
 export const PROCESS_GONE = -32013;
+/** F-268-T03: the queues changed since the page read them: nothing was saved. */
+export const SETTING_CHANGED = -32014;
 const ajv = new Ajv({ allErrors: false, strict: true });
 const validators = new Map(Object.entries(methodSchemas).map(([name, schema]) => [name, ajv.compile(schema)]));
 export function validateParams(method: string, params: unknown): asserts method is Method {
@@ -112,6 +114,7 @@ export const communicationGraph = [
       'lanes.propose',
       'queue.startStep',
       'queue.coverBatch',
+      'queue.saveSetting',
       'queue.landGreen',
       'queue.stopJob',
       'runtime.ping',

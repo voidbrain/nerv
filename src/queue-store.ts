@@ -211,7 +211,8 @@ export class QueueStore {
   private readonly db: DatabaseSync;
   /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
   readonly grants: QueueGrants;
-  constructor(db: DatabaseSync) {
+  /** `base`: this base's id, read when a grant is checked (F-268-T03: a queue saved on another base starts nothing here). */
+  constructor(db: DatabaseSync, base: () => string | null = () => null) {
     this.db = db;
     db.exec(
       'CREATE TABLE IF NOT EXISTS queue_batches(queue INTEGER NOT NULL, batch INTEGER NOT NULL, frozen TEXT NOT NULL, ' +
@@ -258,7 +259,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_busy_hold(id INTEGER PRIMARY KEY CHECK(id = 1), since INTEGER NOT NULL, ' +
         "seen INTEGER NOT NULL, said TEXT CHECK(said IN ('info','important')))",
     );
-    this.grants = new QueueGrants(db);
+    this.grants = new QueueGrants(db, base);
   }
 
   /** F-164-T93: every controlled queue, by number. */
@@ -282,16 +283,12 @@ export class QueueStore {
     checkQueue(queue);
     if (control === null) return void this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
     if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
-    transaction(this.db, () => {
-      // F-185-T34: a Pause or Stop ends the queue's grant at once; Resume asks for a new one.
-      this.grants.endStanding(queue, control === 'stopped' ? 'the queue was stopped' : 'the queue was paused', now);
-      this.db
-        .prepare(
-          'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
-            "control = excluded.control, since = excluded.since WHERE control = 'paused'",
-        )
-        .run(queue, control, now.toISOString());
-    });
+    this.db
+      .prepare(
+        'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
+          "control = excluded.control, since = excluded.since WHERE control = 'paused'",
+      )
+      .run(queue, control, now.toISOString());
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
@@ -301,8 +298,6 @@ export class QueueStore {
         this.db
           .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
           .run(queue, now.toISOString());
-        // F-185-T34: Pause all ends every queue's grant.
-        this.grants.endStanding(queue, 'the queue was paused', now);
       }
     });
   }

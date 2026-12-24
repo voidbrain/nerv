@@ -253,6 +253,11 @@ process.on('message', (value: unknown) => {
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
+      case 'queue.saveSetting':
+        return store.saveQueueSetting(
+          params.setting as import('./queue-setting.ts').QueueSetting,
+          params.by as 'page' | 'phone',
+        );
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return store.queueLandGreen(params.repo as string).catch((e: unknown) => {

@@ -31,7 +31,7 @@ test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room un
   for (const language of ['it', 'en'] as const) {
     const index = systemBytes([], language);
     // kaji.run's tools come from live offers; lane.approve's card is made only by `nerv lane propose` (F-223-T03), and
-    // queue.start_batch and queue.allow are the queue supervisor's alone (F-185-T04, F-185-T34); every other built-in
+    // queue.start_batch is the queue supervisor's alone (F-185-T04), queue.set the owner's Save (F-268); every other built-in
     // tool is listed, except the episode tools, which wait for room (B-443-T02, offered in B-443-T03), and
     // coding.install_package, which only a coding job's package request proposes (F-228-T05), and
     // the printer.status, printer.pause and printer.resume tools, which NERV runs itself for the owner's own words
@@ -40,8 +40,7 @@ test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room un
       'kaji.run',
       'lane.approve',
       'queue.start_batch',
-      'queue.allow',
-      'queue.allow_night',
+      'queue.set',
       'memory.forget_episode',
       'memory.restore_episode',
       'coding.install_package',
