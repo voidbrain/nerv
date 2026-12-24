@@ -82,8 +82,8 @@ const ANSWER_MS = 20_000;
                 }
               </span>
             }
-            <span>{{ t().stBrief }}</span>
-            <span class="hour">
+            <span class="brief">{{ t().stBrief }}</span>
+            <span class="hour brief">
               <input type="checkbox" data-field="briefEnabled" [attr.aria-label]="t().stBrief" [checked]="draft().briefEnabled" [disabled]="off()" />
               <input
                 type="time"
@@ -265,9 +265,14 @@ const ANSWER_MS = 20_000;
     form {
       container-type: inline-size;
     }
-    /* No room for both quiet hours beside their label: it stands above them. */
+    /* No room for both quiet hours, or the brief's switch and time, beside their label: it stands above them. */
     @container (max-width: 25em) {
       .pair {
+        grid-column: 1 / -1;
+      }
+    }
+    @container (max-width: 22em) {
+      .brief {
         grid-column: 1 / -1;
       }
     }
@@ -292,7 +297,7 @@ const ANSWER_MS = 20_000;
     label {
       margin: 0;
     }
-    /* Never narrower than its time, which some systems draw wider: the label beside it gives way. */
+    /* Never narrower than its time, which some systems draw wider: in a narrow form its label stands above. */
     input[type='time'] {
       flex: 1 0 auto;
       width: auto;

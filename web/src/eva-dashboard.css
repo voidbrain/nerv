@@ -313,7 +313,7 @@
     gap: 0 8px;
   }
   & nerv-settings-panel .nerv-panel .grid {
-    grid-template-columns: fit-content(45%) minmax(min-content, 1fr);
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
   }
   & nerv-settings-panel .nerv-panel label {
     color: inherit;
@@ -324,6 +324,26 @@
   }
   & nerv-settings-panel .nerv-panel input[type='time'] {
     padding: 4px 0 4px 4px;
+  }
+  /* Its boxes are wide for its small letters: the labels stand above sooner than in Simple. */
+  @container (max-width: 30em) {
+    & nerv-settings-panel .nerv-panel :is(.pair, .brief) {
+      grid-column: 1 / -1;
+    }
+  }
+  /* The narrowest column: the choice of mode stays whole. */
+  @container (max-width: 18em) {
+    & nerv-settings-panel .nerv-panel .grid > select {
+      padding: 4px 0;
+      font-size: 10px;
+      letter-spacing: -0.02em;
+    }
+  }
+  /* And its longest label ("Aggiornamenti") stands above its switch. */
+  @container (max-width: 17em) {
+    & nerv-settings-panel .nerv-panel .grid > :is(span:first-child, label) {
+      grid-column: 1 / -1;
+    }
   }
   /* Rows of their own, so that the first column stays narrow and the rows above keep their places. */
   & nerv-settings-panel .nerv-panel .wide {

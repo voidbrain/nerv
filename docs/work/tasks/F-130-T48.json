@@ -7,10 +7,10 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"yes settings\", to tidy the column seen in the pictures of F-130-T38",
-    "Each label stands level with its box, and the Daily brief's checkbox beside its time, on a wide page and at 390 px",
+    "Each label stands level with its box, and the Daily brief's checkbox beside its time, on a wide page and at 390 px; in a column too narrow for both (Eva's on a wide page, a phone under 390 px) the label stands above, and the checkbox and time stay on one row",
     "The two quiet hours share a row, in Simple as under Eva; where the column is too narrow for the label as well, the label stands above them; a long label wraps instead of squeezing the boxes",
     "\"Updates\" stands once, as the first row's label",
-    "No hour or time is cut under Eva, the brief's beside its Italian label too; in Simple the Automatic row stands as close as the others",
+    "No hour, time or mode is cut under Eva, in Italian too, and nothing leaves the form, also where the system draws the time wider (Linux); in Simple the Automatic row stands as close as the others",
     "Failing first: test/settings-panel.browser.mjs and test/eva-old-look.browser.mjs; pictures before and after for the owner"
   ],
   "dependsOn": [
