@@ -1781,7 +1781,7 @@ export class RiverView {
       // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
       const health = this.health().get(b.queue);
       // B-602: a queue just resumed is read as paused until NERV's next pass.
-      // Its words for a used-up limit ask for a save, which alone does not go on yet (STOPS_AFTER says what does).
+      // A used-up limit is said once, by STOPS_AFTER.
       const usedUp = !!health?.causes.includes('approval-limit');
       const wait = state ?? (health && !usedUp && !this.resumedSince(health) ? queueHealthWait(health) : null);
       const stops = usedUp ? 0 : (b.stopsAfter ?? null);

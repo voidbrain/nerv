@@ -208,19 +208,19 @@ export const APPROVAL_NEXT: Record<DateLanguage, string> = {
 export const JOBS_USED: Record<DateLanguage, string> = { en: 'jobs used up', it: 'job finiti' };
 
 /**
- * B-602: that a queue stops after the `n` jobs its limit leaves of a larger batch; with none left, what goes on: until
- * B-602-T02 NERV asks again only once the number of queues changes, not at a save with more jobs.
+ * B-602: that a queue stops after the `n` jobs its limit leaves of a larger batch; with none left, the queue's own words
+ * for it (src/queue-supervisor.ts `jobsUsed`, B-604): only a Save gives it new ones.
  */
 export const STOPS_AFTER: Record<DateLanguage, (n: number) => string> = {
   en: (n) =>
     n === 0
-      ? 'its jobs are used up: add or remove a queue and NERV asks you again'
+      ? 'its jobs are used up: a Save in the River gives it new ones'
       : n === 1
         ? 'stops after this job'
         : `stops after these ${n} jobs`,
   it: (n) =>
     n === 0
-      ? 'i suoi job sono finiti: aggiungi o togli una coda e NERV te lo chiede di nuovo'
+      ? 'i suoi job sono finiti: un Salva nel River gliene dà di nuovi'
       : n === 1
         ? 'si ferma dopo questo job'
         : `si ferma dopo questi ${n} job`,
