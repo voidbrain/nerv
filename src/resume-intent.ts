@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { KnownProcess } from './process-tree.ts';
+import { transaction } from './sqlite-transaction.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
 export type ResumeTargetKind = 'web-chat' | 'vscode-claude' | 'cli-job' | 'worker-job';
@@ -186,6 +187,11 @@ export class ResumeIntentStore {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
+  }
+
+  /** `work` in one transaction. */
+  atOnce(work: () => void): void {
+    transaction(this.db, work);
   }
 
   noteRun({ intentId, pid, processes, owner }: ResumeRun): void {

@@ -1,5 +1,6 @@
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { onStopSignal } from './stop-signals.ts';
 import { DescendantTracker, endAgent, endWithin, type KnownProcess, SLOW_PS_MS } from './process-tree.ts';
 import type {
   ResumeAttemptOutcome,
@@ -42,6 +43,13 @@ export interface HeadlessResumeOptions {
   force?: AbortSignal;
   /** How long the last look at the process table may take when NERV stops; 10 seconds. */
   lastLookMs?: number;
+  /**
+   * When that look does not come in time, the program is held for the next start of NERV, which finds what it started
+   * and ends all of it: only for the service, which starts again. Otherwise it is killed with what is known of it.
+   */
+  holdUnseen?: boolean;
+  /** `/bin/ps`, another in tests. */
+  psPath?: string;
   /** The program has started. */
   onStart?: () => void;
   /** B-608-T04: where a running program is written down, for a NERV that starts after a crash. */
@@ -100,7 +108,10 @@ export class ResumeRunError extends Error {
   }
 }
 
-const AT_LIMIT = /\b(usage|session|weekly) limit\b/i;
+// Claude Code 2.1.358 also says "You've hit your limit" and "You've reached your Fable limit for this week"; a fast limit
+// only makes it slower, and of a busy server it says "not your usage limit".
+const AT_LIMIT =
+  /(?<!not your )\b(usage|session|weekly) limit\b|\byou['’]ve (hit|reached) your (?!fast )(\w+ )?limit\b/i;
 /** The program's own words that its usage limit is reached (F-090-T14). */
 export const saysLimit = (text: string): boolean => AT_LIMIT.test(text);
 
@@ -132,14 +143,16 @@ export const badEnd = ({ stopped, by, code }: Pick<ProgramEnd, 'stopped' | 'by' 
  */
 export function stopWithCommand(): { signal: AbortSignal; force: AbortSignal } {
   const [stopping, force] = [new AbortController(), new AbortController()];
-  const stop = () => {
-    if (!stopping.signal.aborted) {
+  const stop = onStopSignal(
+    () => {
       console.error('Stopping: a resumed session has 2 seconds to end. Press Ctrl-C again to end it at once.');
-      return stopping.abort();
-    }
-    force.abort();
-    setTimeout(() => process.exit(130), 1000).unref();
-  };
+      stopping.abort();
+    },
+    () => {
+      force.abort();
+      setTimeout(() => process.exit(130), 1000).unref();
+    },
+  );
   for (const by of ['SIGINT', 'SIGTERM'] as const) process.on(by, stop);
   return { signal: stopping.signal, force: force.signal };
 }
@@ -147,7 +160,7 @@ export function stopWithCommand(): { signal: AbortSignal; force: AbortSignal } {
 /** What a run needs to be stopped and to be found again: `onProcesses` gets null once nothing of it is left. */
 export interface RunOptions extends Pick<
   HeadlessResumeOptions,
-  'stopGraceMs' | 'signal' | 'force' | 'lastLookMs' | 'onStart'
+  'stopGraceMs' | 'signal' | 'force' | 'lastLookMs' | 'holdUnseen' | 'psPath' | 'onStart'
 > {
   onProcesses?: (pid: number, processes: readonly KnownProcess[] | null, self?: KnownProcess) => void;
 }
@@ -171,7 +184,16 @@ export function runProgram(
   args: readonly string[],
   cwd: string | undefined,
   timeoutMs: number,
-  { stopGraceMs = STOP_GRACE_MS, signal, force, lastLookMs, onStart, onProcesses }: RunOptions,
+  {
+    stopGraceMs = STOP_GRACE_MS,
+    signal,
+    force,
+    lastLookMs,
+    holdUnseen = false,
+    psPath = '/bin/ps',
+    onStart,
+    onProcesses,
+  }: RunOptions,
 ): Promise<ProgramEnd> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new ResumeRunError('NERV was stopping', false));
@@ -206,7 +228,7 @@ export function runProgram(
         },
       };
       const onChange = (processes: KnownProcess[], self: KnownProcess) => note(pid, processes, self);
-      tracker = new DescendantTracker(pid, '/bin/ps', runs, {
+      tracker = new DescendantTracker(pid, psPath, runs, {
         intervalMs: 1000,
         psTimeoutMs: SLOW_PS_MS,
         group,
@@ -236,14 +258,18 @@ export function runProgram(
     const onAbort = () => {
       if (!tracker) return stop('stopped, because NERV was stopping');
       stopped ??= 'stopped, because NERV was stopping';
-      void endWithin(child, tracker, Math.min(stopGraceMs, ABORT_GRACE_MS), force, lastLookMs).then((all) => {
-        left = !all;
-        letGo();
-        if (all) return;
-        // It may be held, and then does not end now.
-        child.unref();
-        finish(child.exitCode, child.signalCode);
-      }, letGo);
+      void endWithin(child, tracker, Math.min(stopGraceMs, ABORT_GRACE_MS), force, lastLookMs, holdUnseen).then(
+        (all) => {
+          left = !all;
+          if (tracker?.held) stopped = 'held, because NERV was stopping; it is ended when NERV starts again';
+          letGo();
+          if (all) return;
+          // It may be held, and then does not end now.
+          child.unref();
+          finish(child.exitCode, child.signalCode);
+        },
+        letGo,
+      );
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     const done = () => {

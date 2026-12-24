@@ -2,6 +2,7 @@ import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
 import { readModelLists } from './model-discovery.ts';
+import { onStopSignal } from './stop-signals.ts';
 import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
@@ -146,6 +147,7 @@ const resumeLimited = () => {
     force: killResumes.signal,
     // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
     lastLookMs: 1500,
+    holdUnseen: true,
     onStart: () => {
       started = true;
       say(true);
@@ -807,7 +809,10 @@ function stop() {
 process.on('disconnect', stop);
 process.on('SIGTERM', stop);
 // Ctrl-C in a terminal reaches this process too.
-process.on('SIGINT', () => (stopped ? killResumes.abort() : stop()));
+process.on(
+  'SIGINT',
+  onStopSignal(stop, () => killResumes.abort()),
+);
 watch.done();
 process.send?.(READY);
 // F-193-T13: under the test runner only, a test's Runtime has a prepared plan run.

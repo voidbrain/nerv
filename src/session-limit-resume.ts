@@ -174,7 +174,17 @@ export class SessionLimitResumes {
 
 export interface SessionLimitTickOptions extends Pick<
   HeadlessResumeOptions,
-  'execFn' | 'getBranch' | 'sessionExists' | 'timeoutMs' | 'stopGraceMs' | 'signal' | 'force' | 'lastLookMs' | 'onStart'
+  | 'execFn'
+  | 'getBranch'
+  | 'sessionExists'
+  | 'timeoutMs'
+  | 'stopGraceMs'
+  | 'signal'
+  | 'force'
+  | 'lastLookMs'
+  | 'holdUnseen'
+  | 'psPath'
+  | 'onStart'
 > {
   owner: string;
   now?: number;
@@ -232,19 +242,22 @@ async function endLeftRuns(
         ours.map((e) => [e.pid, e.started] as const),
         LEFT_GRACE_MS,
       ));
-    if (intents.get(intentId)?.status === 'leased') {
-      const reason = ours.length
-        ? 'worked on after NERV had been killed, and was ended when NERV started again'
-        : 'NERV stopped while it ran, so it may or may not have finished';
-      const intent = intents.recordAttemptOutcome(
-        intentId,
-        { kind: 'failed', reason, retryable: false, detail: { ran: true } },
-        now,
-      );
-      // One of the session limits is told with the others, once; one resumed by hand here.
-      if (!targets.has(intentId)) options.notify(sessionLimitNotice(intent, undefined), 'important');
-    }
-    if (ended) intents.clearRun(intentId);
+    // The end, the telling and the note of the run at once: a NERV that dies in between does all of it again.
+    intents.atOnce(() => {
+      if (intents.get(intentId)?.status === 'leased') {
+        const reason = ours.length
+          ? 'worked on after NERV had been killed, and was ended when NERV started again'
+          : 'NERV stopped while it ran, so it may or may not have finished';
+        const intent = intents.recordAttemptOutcome(
+          intentId,
+          { kind: 'failed', reason, retryable: false, detail: { ran: true } },
+          now,
+        );
+        // One of the session limits is told with the others, once; one resumed by hand here.
+        if (!targets.has(intentId)) options.notify(sessionLimitNotice(intent, undefined), 'important');
+      }
+      if (ended) intents.clearRun(intentId);
+    });
   }
 }
 
@@ -287,6 +300,8 @@ export async function runSessionLimitTick(
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.force ? { force: options.force } : {}),
       ...(options.lastLookMs !== undefined ? { lastLookMs: options.lastLookMs } : {}),
+      ...(options.holdUnseen ? { holdUnseen: true } : {}),
+      ...(options.psPath ? { psPath: options.psPath } : {}),
       ...(options.onStart ? { onStart: options.onStart } : {}),
       ...(options.execFn ? { execFn: options.execFn } : {}),
       ...(options.getBranch ? { getBranch: options.getBranch } : {}),

@@ -21,6 +21,7 @@ import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
 import { createHeadlessResumeDeps, stopWithCommand, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
+import { onStopSignal } from './stop-signals.ts';
 import { startAgyUsage } from './agy-usage.ts';
 import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
 import {
@@ -1279,14 +1280,16 @@ try {
           // F-016-T20: while this base is the active main, each committed batch goes to the named standby.
           lease.shipper(leaseLink, { log: (line) => console.log(line) }).start();
         }
-        const onSignal = () => {
-          if (!stopped) {
+        const onSignal = onStopSignal(
+          () => {
             console.log('NERV is stopping. Press Ctrl-C again to end it at once.');
-            return close();
-          }
-          runtime.nervous.stopResumes(true);
-          setTimeout(() => process.exit(130), 500);
-        };
+            close();
+          },
+          () => {
+            runtime.nervous.stopResumes(true);
+            setTimeout(() => process.exit(130), 500);
+          },
+        );
         process.on('SIGINT', onSignal);
         process.on('SIGTERM', onSignal);
         break;

@@ -166,6 +166,8 @@ export class DescendantTracker {
     this.stopped = true;
     clearInterval(this.timer);
   }
+  /** Set by `endWithin`: the job is held, not ended. */
+  held = false;
   /** Whether the job itself was found, with its start time. */
   get identified(): boolean {
     return this.rootStarted !== undefined;
@@ -262,7 +264,8 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
  * soon as `force` says so, both to the processes that `tracker` last saw, then one last look of `lookMs` at most.
  *
  * On a very busy Mac no reading comes in that time. What the job had started is then only found through the job, so the
- * job is held (SIGSTOP) instead of killed, and `endLeftOver` ends all of it later. False: something can be left.
+ * job is held (SIGSTOP) instead of killed, and `endLeftOver` ends all of it later; without `holdUnseen`, because nobody
+ * comes later, it is killed after the look. False: something can be left.
  */
 export async function endWithin(
   child: ChildProcess,
@@ -270,6 +273,7 @@ export async function endWithin(
   killMs: number,
   force?: AbortSignal,
   lookMs = 10_000,
+  holdUnseen = true,
 ): Promise<boolean> {
   const runs = () => child.exitCode === null && child.signalCode === null;
   // The group by its number only while the job runs: afterwards it can be another program's.
@@ -293,7 +297,8 @@ export async function endWithin(
     send(hold ? 'SIGSTOP' : 'SIGKILL');
     const read = await Promise.race([within(tracker.sample(), lookMs), ...(hold ? [now] : [])]);
     const seen = typeof read === 'number';
-    if (seen || !hold || force?.aborted) send('SIGKILL');
+    tracker.held = hold && !seen && holdUnseen && !force?.aborted;
+    if (!tracker.held) send('SIGKILL');
     return seen;
   } finally {
     if (forced) force?.removeEventListener('abort', forced);
