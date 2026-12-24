@@ -507,7 +507,7 @@ export const messages = {
       'Quale di questi è {name}? Potrebbero essercene altri: la ricerca si è fermata prima della fine.',
     tmDropNo: 'Nessuno di questi',
     tmDropUnsafe:
-      'Un percorso contiene caratteri che nel terminale potrebbero agire come tasti, quindi non è stato incollato.',
+      'Un percorso contiene un carattere invisibile o che nel terminale potrebbe agire come un tasto (alcune emoji ne nascondono uno), quindi non è stato incollato.',
     tmDropNoPaste:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
     tmDropFolder: 'Qui si incollano i percorsi dei file, non delle cartelle.',
@@ -2433,7 +2433,8 @@ export const messages = {
     tmDropPick: 'Which of these is {name}?',
     tmDropPickPartial: 'Which of these is {name}? There may be more: the search stopped before the end.',
     tmDropNo: 'None of these',
-    tmDropUnsafe: 'A path has characters that could act as keys in a terminal, so it was not pasted.',
+    tmDropUnsafe:
+      'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
     tmDropNoPaste: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
     tmDropFolder: 'Only the path of a file is pasted here, not of a folder.',
     tmDropUnread:

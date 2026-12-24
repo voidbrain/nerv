@@ -16,7 +16,8 @@ const WORDS = {
   en: {
     pick: 'Which of these is plan.stl?',
     no: 'None of these',
-    unsafe: 'A path has characters that could act as keys in a terminal, so it was not pasted.',
+    unsafe:
+      'A path has a character that is invisible or could act as a key in a terminal (some emoji hide one), so it was not pasted.',
     plain: 'The program in this terminal does not take pasted text safely, so the path was not pasted.',
     none: "other.stl was not found. NERV looks in this terminal's folder, the repositories, the Desktop and Downloads.",
     folder: 'Only the path of a file is pasted here, not of a folder.',
@@ -31,7 +32,7 @@ const WORDS = {
     pick: 'Quale di questi è plan.stl?',
     no: 'Nessuno di questi',
     unsafe:
-      'Un percorso contiene caratteri che nel terminale potrebbero agire come tasti, quindi non è stato incollato.',
+      'Un percorso contiene un carattere invisibile o che nel terminale potrebbe agire come un tasto (alcune emoji ne nascondono uno), quindi non è stato incollato.',
     plain:
       'Il programma in questo terminale non accetta testo incollato in modo sicuro, quindi il percorso non è stato incollato.',
     none: 'Non trovo other.stl. NERV cerca nella cartella di questo terminale, nei repository, nella Scrivania e in Download.',
