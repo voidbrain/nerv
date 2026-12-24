@@ -147,16 +147,19 @@ const WORDS = `(async () => {
   };
 })()`;
 
-/** F-130-T38: the fields of Settings that leave their column, and Telegram's freshness if its longest value is cut. */
+/** F-130-T38: the fields of Settings that leave their column or cut their value, and quiet hours that take two rows. */
 const SETTINGS_FIT = `(() => {
   const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
+  const field = (name) => form.querySelector('[data-field=' + name + ']');
+  const top = (name) => Math.round(field(name).getBoundingClientRect().top);
   const edge = form.getBoundingClientRect().right + 0.5;
-  const out = [...form.querySelectorAll('input, select')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.dataset.field);
-  const fresh = form.querySelector('[data-field=channelFreshSeconds]'), was = fresh.value;
+  const fresh = field('channelFreshSeconds'), was = fresh.value;
   fresh.value = '3600';
-  if (fresh.scrollWidth > fresh.clientWidth) out.push('3600 is cut');
+  const out = [...form.querySelectorAll('input, select')]
+    .filter((e) => e.getBoundingClientRect().right > edge || (/text|number/.test(e.type) && e.scrollWidth > e.clientWidth))
+    .map((e) => e.dataset.field);
   fresh.value = was;
-  return out;
+  return top('quietFrom') === top('quietUntil') ? out : [...out, 'quiet hours on two rows'];
 })()`;
 
 test(

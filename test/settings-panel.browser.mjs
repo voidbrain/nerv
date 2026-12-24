@@ -76,6 +76,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `(() => { const f = ${field(name)}; f.value = '${value}'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`,
             );
           const apply = () => evaluate(`${panel}.querySelector('[data-testid="st-save"]').click()`);
+          await type('channelFreshSeconds', '3600');
+          assert.ok(
+            await evaluate(
+              `(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(${field('channelFreshSeconds')})`,
+            ),
+            'the longest freshness is whole',
+          );
           await type('timeZone', 'Europe/Nowhere');
           await type('channelFreshSeconds', '120');
           await apply();
