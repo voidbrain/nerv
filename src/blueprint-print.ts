@@ -159,8 +159,11 @@ const NEW_VERSION = /(?<=\s)(?:(?:ultima|nuova)\s+versione|versione\s+nuova|(?:l
 const GPS_BED =
   /(?:^|\s)(?:con\s+il\s+letto\s+per\s+il\s+gps|with\s+the\s+(?:bed\s+for\s+the\s+gps|gps\s+bed))(?=\s|$)/gu;
 const ARM_GUARD = /\barm\s+guards?\b/gu;
-/** "entrambi", "tutti e due", "both": the left and the right part. */
-const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+due|entramb[ie]|ambedue|both)(?=\s|$)/gu;
+/** "entrambi", "tutti e due", "both": one left and one right part, as a pair (B-481-T02, owner 2026-12-24). */
+const BOTH = /(?:^|\s)(?:tutt[ie]\s+e\s+(?:due|2)|entramb[ie]|ambedue|both)(?=\s|$)/gu;
+/** B-481-T02: "tutti i", "tutti e quattro", "all the", "all four": as many as the parts list has. */
+const ALL =
+  /(?:^|\s)(?:tutt[ie]\s+(?:i|gli|le|e\s+(tre|quattro|cinque|sei|otto|\d{1,3}))|all(?:\s+of)?\s+(?:the\s+)?(two|three|four|five|six|eight|\d{1,3})|all(?:\s+of)?\s+the)(?=\s|$)/gu;
 /**
  * F-121-T06: "una coppia di", "due coppie di", "un paio di", "due paia di", "a pair of": one left and one right part
  * each. B-481-T01: only these words mean a pair; a count on a plural word ("due piedini") counts single parts.
@@ -199,6 +202,12 @@ interface Wanted {
   count?: number;
   /** B-455-T01: a pair was asked ("i piedini", "una coppia di"): one of each side unless a count says more. */
   pair?: boolean;
+  /** B-481-T02: a pair by its word ("entrambi", "una coppia di"); with one side named ("both left feet") it is two. */
+  two?: boolean;
+  /** B-481-T02: all of them ("tutti i piedini"): the parts list's number; `count` is then the number said with it. */
+  all?: boolean;
+  /** B-481-T02: "due copie della pinna e delle antenne": the count may belong to this part or to all. */
+  unclear?: boolean;
   /** B-481-T01: the piece began with an article ("la pinna", "i piedini"): it does not take the count before it. */
   article?: 'one' | 'unset';
   /** B-615: the words right after "di", "for" and the like: a colour there may be a drone's name. */
@@ -215,25 +224,48 @@ export function wantedParts(text: string, one = false): Wanted[] {
     .replace(ELIDED, '$1la ')
     .replace(GPS_BED, ' gps ')
     .replace(PAIR, ' @pair ')
-    .replace(BOTH, ' @both ')
+    .replace(BOTH, ' @pair ')
+    .replace(ALL, (_, it?: string, en?: string) => ` @all${it ?? en ?? ''} `)
     .split(AND)
     .map((piece) => piece.trim())
     .filter(Boolean);
   const wanted = pieces.map((piece): Wanted => {
     const item: Wanted = { words: [] };
     let before = '';
+    let copies = false;
     for (const word of piece.split(/\s+/u)) {
       if (OF.has(before)) (item.of ??= []).push(word);
       before = word;
       const count = /^\d{1,3}$/u.test(word) ? Number(word) : NUMBER_WORDS[word];
-      if (word === '@both') item.side = 'both';
-      else if (word === '@pair') Object.assign(item, { side: 'both', pair: true });
-      else if (SIDES[word]) item.side = SIDES[word];
+      if (word === 'copie' || word === 'copies') copies = true;
+      if (word === '@pair') item.two = true;
+      else if (word.startsWith('@all')) {
+        item.all = true;
+        const said = word.slice(4);
+        if (said) item.count = NUMBER_WORDS[said] ?? Number(said);
+      } else if (SIDES[word]) item.side = SIDES[word];
       else if (count !== undefined && item.count === undefined && !item.words.length) item.count = count;
       else if (ARTICLES[word] && !item.words.length) item.article = ARTICLES[word];
       else if (!FILLER.has(word)) item.words.push(word);
     }
+    if (copies && (item.count ?? 1) > 1) item.unclear = true;
     return item;
+  });
+  wanted.forEach((item, i) => {
+    const next = wanted[i + 1];
+    if (item.unclear && !(next?.words.length && next.count === undefined)) delete item.unclear;
+    if (!item.two) return;
+    // "both the left and the right foot" is a pair too; "both left feet" are two of one side.
+    const otherSide =
+      next?.side !== undefined &&
+      next.side !== item.side &&
+      !next.two &&
+      next.count === undefined &&
+      !(item.words.length && next.words.length) &&
+      (item.article === 'one' || next.article !== 'one');
+    if (!item.side) Object.assign(item, { side: 'both', pair: true });
+    else if (otherSide) next.count = item.count ??= 1;
+    else item.count = 2 * (item.count ?? 1);
   });
   if (one && wanted[0] && wanted[0].count === undefined) wanted[0].count = 1;
   wanted.forEach((item, i) => {
@@ -318,6 +350,7 @@ async function preparePlate(
     };
     // The plate: each part once, in the order asked, with its copies.
     const plate: { part: PartFile; copies: number; said: string }[] = [];
+    let unclear: { count: number; parts: PartFile[] } | undefined;
     for (const item of wantedParts(partWords, one)) {
       const said = item.words.join(' ');
       const picked = await pickParts(printed, item, detail, lang);
@@ -343,9 +376,18 @@ async function preparePlate(
             : `Do you mean ${names} of ${who}? I do not know ${words}. Nothing was prepared.`,
         );
       }
+      const listedQty = picked.reduce((sum, part) => sum + part.qty, 0);
+      if (item.all && item.count !== undefined && item.count !== listedQty)
+        return ask(
+          it
+            ? `Di "${said}" per ${who} nella lista delle parti ce ne sono ${listedQty}, non ${item.count}. Quanti ne stampo?`
+            : `The parts list of ${who} has ${listedQty} of "${said}", not ${item.count}. How many should I print?`,
+        );
+      if (item.unclear) unclear ??= { count: item.count!, parts: picked };
       for (const part of picked) {
-        const copies =
-          item.count === undefined && count === undefined
+        const copies = item.all
+          ? part.qty * (count ?? 1)
+          : item.count === undefined && count === undefined
             ? item.pair
               ? 1
               : part.qty
@@ -360,6 +402,12 @@ async function preparePlate(
         plate.push({ part, copies, said });
       }
     }
+    if (unclear)
+      return ask(
+        it
+          ? `${unclear.count} copie solo di ${listed(unclear.parts.map(italianName), 'e')} o di tutte le parti chieste per ${who}? Non ho preparato niente.`
+          : `${unclear.count} copies of ${listed(unclear.parts.map(label))} only, or of every part asked for ${who}? Nothing was prepared.`,
+      );
     const total = plate.reduce((sum, p) => sum + p.copies, 0);
     if (!plate.length || total < 1)
       return ask(it ? `Quale parte stampata di ${who} stampo?` : `Which printed part of ${who} should I print?`);
@@ -532,7 +580,7 @@ async function pickParts(
     details.some((d) => d.side === 'right')
   ) {
     // B-481-T01: "due piedini" counts single parts, split left and right; an odd count asks which side.
-    if (item.count !== undefined) {
+    if (item.count !== undefined && !item.all) {
       if (item.count % 2) return described(details, lang);
       item.count /= 2;
     }

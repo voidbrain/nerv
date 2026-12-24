@@ -139,7 +139,8 @@ for (const [phrase, l, r] of [
   ['stampa 2 piedini sx e dx per Smoke', 2, 2],
   ['stampa un piedino sx e due dx per Smoke', 1, 2],
   ['stampa un braccetto sinistro e uno destro per Smoke', 1, 1],
-  ['stampa entrambi i piedini di Smoke', 2, 2],
+  // B-481-T02: was 2 and 2; the owner decided on 2026-12-24 that "entrambi i piedini" is one left and one right.
+  ['stampa entrambi i piedini di Smoke', 1, 1],
   ['stampa tutti e due i braccetti di Smoke, due copie', 2, 2],
   ['stampa i piedi sinistro e destro di Smoke', 2, 2],
   ['print two left feet and two right feet for Smoke', 2, 2],
@@ -660,6 +661,125 @@ for (const [phrase, left, right, fin] of [
     );
   });
 }
+
+// B-481-T02 (owner 2026-12-24: "entrambi i piedini" prints one left and one right): words for a pair are one of each,
+// for any left and right part; words for all of them keep the parts list's number (invented here: 2 feet, 3 skids a side).
+const SKIDS: FixturePart[] = [
+  ...SMOKE_BACK,
+  { part: 'aos5-skid-left', name: 'AOS 5 skid, left', side: 'left', qty: 3, aliases: ['pattino'] },
+  { part: 'aos5-skid-right', name: 'AOS 5 skid, right', side: 'right', qty: 3, aliases: ['pattino'] },
+];
+for (const [phrase, feet, skids, fin] of [
+  ['stampa entrambi i piedini di Smoke', [1, 1], [0, 0], 0],
+  ['stampa entrambi i piedini e la pinna di Smoke', [1, 1], [0, 0], 1],
+  ['stampa la pinna ed entrambi i piedini di Smoke', [1, 1], [0, 0], 1],
+  ['stampa due pinne ed entrambi i piedini di Smoke', [1, 1], [0, 0], 2],
+  ['stampa tutti e due i piedini di Smoke', [1, 1], [0, 0], 0],
+  ['stampa tutti e 2 i piedini di Smoke', [1, 1], [0, 0], 0],
+  ['stampa i due piedini di Smoke', [1, 1], [0, 0], 0],
+  ['stampa la coppia di piedini di Smoke', [1, 1], [0, 0], 0],
+  ['stampa la pinna e la coppia di piedini di Smoke', [1, 1], [0, 0], 1],
+  ['print both feet for Smoke', [1, 1], [0, 0], 0],
+  ['print both feet and the fin for Smoke', [1, 1], [0, 0], 1],
+  ['print both of the feet for Smoke', [1, 1], [0, 0], 0],
+  ['print the two feet for Smoke', [1, 1], [0, 0], 0],
+  ['print a pair of feet for Smoke', [1, 1], [0, 0], 0],
+  ['print both the left and the right foot for Smoke', [1, 1], [0, 0], 0],
+  ['stampa entrambi i piedini sx e dx di Smoke', [1, 1], [0, 0], 0],
+  ['stampa entrambi i piedini di Smoke, due copie', [2, 2], [0, 0], 0],
+  ['stampa due coppie di piedini di Smoke', [2, 2], [0, 0], 0],
+  // Two of one side, not a pair.
+  ['stampa entrambi i piedini sinistri di Smoke', [2, 0], [0, 0], 0],
+  ['print both right feet for Smoke', [0, 2], [0, 0], 0],
+  ['stampa entrambi i piedini sinistri e il destro di Smoke', [2, 1], [0, 0], 0],
+  ['stampa entrambi i pattini di Smoke', [0, 0], [1, 1], 0],
+  ['stampa i due pattini di Smoke', [0, 0], [1, 1], 0],
+  ['print both skids for Smoke', [0, 0], [1, 1], 0],
+  ['print both skids and both feet for Smoke', [1, 1], [1, 1], 0],
+  // All of them.
+  ['stampa tutti i piedini di Smoke', [2, 2], [0, 0], 0],
+  ['stampa tutti e quattro i piedini di Smoke', [2, 2], [0, 0], 0],
+  ['stampa tutti e 4 i piedini e la pinna di Smoke', [2, 2], [0, 0], 1],
+  ['stampa i piedini tutti e quattro di Smoke', [2, 2], [0, 0], 0],
+  ['stampa tutti i piedini sinistri di Smoke', [2, 0], [0, 0], 0],
+  ['stampa tutti i piedini di Smoke, due copie', [4, 4], [0, 0], 0],
+  ['stampa tutti e sei i pattini di Smoke', [0, 0], [3, 3], 0],
+  ['print all the feet for Smoke', [2, 2], [0, 0], 0],
+  ['print all four feet for Smoke', [2, 2], [0, 0], 0],
+  ['print all of the skids for Smoke', [0, 0], [3, 3], 0],
+] as [string, number[], number[], number][]) {
+  test(`B-481-T02: "${phrase}" prepares feet ${feet}, skids ${skids}, fin ${fin}`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SKIDS));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const copies = new Map([
+      [(request.part as { file: string }).file, request.copies ?? 1],
+      ...(request.others ?? []).map((o) => [(o as { file: string }).file, o.copies] as const),
+    ]);
+    assert.deepEqual(
+      ['aos5-foot-left', 'aos5-foot-right', 'aos5-skid-left', 'aos5-skid-right', FIN].map(
+        (p) => copies.get(smokeFile(p).file) ?? 0,
+      ),
+      [...feet, ...skids, fin],
+    );
+  });
+}
+
+test('B-481-T02: "all" with a number the parts list does not have asks how many', async () => {
+  for (const [phrase, said] of [
+    ['stampa tutti e tre i piedini di Smoke', /sono 4, non 3\. Quanti/],
+    ['print all six feet for Smoke', /has 4 .*not 6\. How many/],
+  ] as const) {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SKIDS));
+    assert.ok('reply' in out, JSON.stringify(out));
+    assert.equal(out.reply.needsAnswer, true);
+    assert.match(out.reply.reply, said);
+  }
+});
+
+// Review of #2637: the number may belong to the first part or to all of them.
+for (const phrase of [
+  'stampa due copie della pinna e delle antenne di Smoke',
+  'stampa 2 copie della pinna e delle antenne di Smoke',
+  'stampa due copie della pinna, delle antenne e un piedino sx di Smoke',
+  'print two copies of the fin and the antennas for Smoke',
+  'print 2 copies of the fin and the antennas for Smoke',
+]) {
+  test(`B-481-T02: "${phrase}" asks which parts the number is for`, async () => {
+    const parts = SKIDS.map((p) => (p.part === BACK ? { ...p, aliases: ['antennas'] } : p));
+    const out = await prepareBlueprintPrint(phrase, smokeRead(parts));
+    assert.ok('reply' in out, JSON.stringify(out));
+    assert.equal(out.reply.needsAnswer, true);
+    assert.match(
+      out.reply.reply,
+      phrase.startsWith('stampa')
+        ? /^2 copie solo di pinna \(GPS buzzer fin\) o di tutte le parti .*Non ho preparato niente\.$/
+        : /^2 copies of GPS buzzer fin only, or of every part .*Nothing was prepared\.$/,
+    );
+  });
+}
+
+for (const [phrase, fin, back] of [
+  ['stampa due copie della pinna di Smoke', 2, 0],
+  ['stampa due copie della pinna e una delle antenne di Smoke', 2, 1],
+  ['stampa la pinna e due copie delle antenne di Smoke', 1, 2],
+  ['stampa la pinna e le antenne di Smoke, due copie', 2, 2],
+] as const) {
+  test(`B-481-T02: "${phrase}" is clear: ${fin} fin(s), ${back} bumper(s)`, async () => {
+    const out = await prepareBlueprintPrint(phrase, smokeRead(SMOKE_BACK));
+    assert.ok('prepared' in out, JSON.stringify(out));
+    const { request } = out.prepared;
+    const copies = new Map([
+      [(request.part as { file: string }).file, request.copies ?? 1],
+      ...(request.others ?? []).map((o) => [(o as { file: string }).file, o.copies] as const),
+    ]);
+    assert.deepEqual(
+      [FIN, BACK].map((p) => copies.get(smokeFile(p).file) ?? 0),
+      [fin, back],
+    );
+  });
+}
+
 test('B-615: "stampa 3 piedini di Smoke" asks which side', async () => {
   const out = await prepareBlueprintPrint('stampa 3 piedini di Smoke', smokeRead(SMOKE_BACK));
   assert.ok('reply' in out, JSON.stringify(out));
