@@ -2,7 +2,14 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { agyJobSettings, agySandboxArgs, agySelfCheck, agyTokens, agyVersion } from './agy-self-check.ts';
+import {
+  agyChanged,
+  agyJobSettings,
+  agySandboxArgs,
+  agySelfCheck,
+  agyTokens,
+  type AgySelfCheckInput,
+} from './agy-self-check.ts';
 import { JobOutput, redactOutput } from './coding-job-output.ts';
 import {
   CodingAgentError,
@@ -43,8 +50,8 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
-  /** F-232-T01: the job's own Git folder for an agy run (`lendJobGitFolder`), which agy may write. */
-  gitDir?: string;
+  /** F-232-T01: the job's own folders beside its worktree, which agy may write: its Git folder (`lendJobGitFolder`). */
+  added?: readonly string[];
   /** B-493-T06: an agy run's `--settings`, the text its self-check ran with; default this user's home folder's. */
   agySettings?: string;
   /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
@@ -156,7 +163,7 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
     // B-523-T01: whether agy loads AGENTS.md is unverified (B-493-T08), so it is told to read it first.
     const args = ['-p', `${JOB_RULES}\n\n${READ_AGENTS_FIRST}\n\n${input.prompt}`, '--output-format', 'stream-json'];
     const settings = input.agySettings ?? agyJobSettings(homedir(), input.worktree);
-    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.gitDir));
+    args.push('--disable-slash-commands', ...agySandboxArgs(settings, input.added));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
@@ -409,6 +416,8 @@ export function createAgentRunner(
     const env = options.env ?? process.env;
     // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
     const agentEnv = scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME)));
+    // B-493-T06: agy stays the one that was checked while the job runs.
+    if (kind === 'antigravity') agentEnv.AGY_CLI_DISABLE_AUTO_UPDATE = 'true';
     // F-232-T01, review of #2195: an agy job commits in a Git folder of its own, never the repository's.
     // B-491-T01: so does an opencode job, which has no sandbox of its own.
     // B-436-T05: made with child processes the nervous event loop does not wait for.
@@ -421,9 +430,24 @@ export function createAgentRunner(
     }
     // B-493-T06: agy updates itself, so its sandbox is checked before each run, with the job's own folders and
     // settings, inside the job's time limit; the check's tokens are the job's.
-    const agy = { bin: options.bin ?? DEFAULT_BIN[kind], env: agentEnv };
-    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree) : undefined;
+    const added = lent ? [lent.gitDir] : [];
+    const agySettings = kind === 'antigravity' ? agyJobSettings(env.HOME || homedir(), worktree, added) : undefined;
     const deadline = Date.now() + options.timeoutMs;
+    const check: AgySelfCheckInput | undefined =
+      agySettings === undefined
+        ? undefined
+        : {
+            bin: options.bin ?? DEFAULT_BIN[kind],
+            env: agentEnv,
+            worktree,
+            home: env.HOME || homedir(),
+            settings: agySettings,
+            added,
+            ...(lent ? { repositoryGitDir: jobGitDirs(worktree).common } : {}),
+            signal,
+            timeoutMs: options.timeoutMs,
+            deadline,
+          };
     /** Ends the loan of the job's own Git folder, and says why when it cannot; `take` false takes no commit from it. */
     const giveBack = (take: boolean): Error | undefined => {
       try {
@@ -436,18 +460,9 @@ export function createAgentRunner(
       }
     };
     let checked: Awaited<ReturnType<typeof agySelfCheck>> | undefined;
-    if (agySettings !== undefined) {
+    if (check) {
       try {
-        checked = await agySelfCheck({
-          ...agy,
-          worktree,
-          home: env.HOME || homedir(),
-          settings: agySettings,
-          ...(lent ? { gitDir: lent.gitDir, repositoryGitDir: jobGitDirs(worktree).common } : {}),
-          signal,
-          timeoutMs: options.timeoutMs,
-          deadline,
-        });
+        checked = await agySelfCheck(check);
       } catch (e) {
         const back = giveBack(false);
         if (back && e instanceof CodingAgentError) throw new CodingAgentError(`${e.message}; ${back.message}`, e.spend);
@@ -455,21 +470,17 @@ export function createAgentRunner(
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
     }
-    /** Why nothing may be taken from an agy run: the agy that ran may not be the one that was checked. */
-    const agyChanged = async (version: string): Promise<string | undefined> => {
-      try {
-        const now = await agyVersion({ ...agy, deadline: Date.now() + 30_000 });
-        return now === version ? undefined : `agy changed from ${version} to ${now} while the job ran`;
-      } catch (e) {
-        return `agy's version could not be read after the job: ${e instanceof Error ? e.message : e}`;
-      }
-    };
+    /** Whether agy is still what was checked, asked of a stopped job too, whose time and signal are over. */
+    const changedAgy = async (): Promise<string | undefined> =>
+      check &&
+      checked &&
+      agyChanged({ ...check, signal: new AbortController().signal, deadline: Date.now() + 60_000 }, checked);
     const ended = new Promise<CodingJobAgentOutput>((resolve, reject) => {
       const command = buildAgentCommand(kind, {
         prompt,
         worktree,
         ...(agySettings === undefined ? {} : { agySettings }),
-        ...(lent ? { gitDir: lent.gitDir } : {}),
+        added,
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
         ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
@@ -613,7 +624,7 @@ export function createAgentRunner(
         errors.end();
         const read = claude?.end();
         if (read) stdout = read.result || read.other || read.cut;
-        const changed = checked && (await agyChanged(checked.version));
+        const changed = await changedAgy();
         const back = done(!changed);
         // B-493-T06: a time-out or a stop comes first, whatever NERV then refuses: the job's end is read from it.
         const why = [
