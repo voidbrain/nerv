@@ -25,8 +25,8 @@ export function createMacAppWorkflowDriver(
 ): AppWorkflowDriver {
   const call = macHelperCaller('App workflow helper', options.helperPath ?? MAC_APP_WORKFLOW_HELPER, options);
   return {
-    openApp: async (app) => asReadback(call('open-app', { app })),
-    openFile: async (app, path) => asReadback(call('open-file', { app, path })),
-    saveAs: async (app, path) => asReadback(call('save-as', { app, path })),
+    openApp: async (app) => asReadback(await call('open-app', { app })),
+    openFile: async (app, path) => asReadback(await call('open-file', { app, path })),
+    saveAs: async (app, path) => asReadback(await call('save-as', { app, path })),
   };
 }

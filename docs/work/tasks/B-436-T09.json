@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "B-436-T09",
+  "parent": "B-436",
+  "title": "Failing test, then fix: every page's doctor read holds the nervous process on a permission helper and over a thousand files",
+  "goal": "What doctor reports never holds up another answer of the nervous process",
+  "status": "implemented",
+  "acceptance": [
+    "Seen 2026-12-24 on a busy Mac (load 74): requests of the owner, Telegram and Kaji timed out after 5000 ms. A sample of the nervous process showed its main thread in a synchronous child process (the macOS permission helper, 1 to 2 s each) and in file reads. Both belong to runtime.doctor, which an open page asks at least every 30 s (every 5 s when its stream is down): the helper ran again for every answer older than 30 s, and all the usage readings of the work-usage store, 1333 files that day, were read again each time.",
+    "A failing test first: a helper that takes 3 s does not delay the answer, and it is asked once for several questions. Doctor gives the last known answer at once; a check that is due (when doctor is asked 20 s or more after the last answer, and at the service's start) runs beside it. Before the first one ends doctor says 'being checked'; an answer older than a minute says its age. So a grant or a removal shows at an open page's next read or the one after. A recording or a replay still asks anew, without holding the process, and doctor keeps its answer.",
+    "One helper at a time. One that ignores the request to end at its time limit is killed 2 s later, and one that still runs ends with the service (tests failing first).",
+    "A usage reading is read from the disk once per process, and again when its file's time or size changed; new, removed and unreadable files are noticed (test failing first). The queues and the header's usage rings use the same reader.",
+    "Still on the nervous process's own thread, not moved here: doctor's PRAGMA quick_check of the whole database (40 to 95 ms measured, more under load) needs a second connection in a thread of its own, and the first read of all the readings after a start took about 170 ms for 1333 files.",
+    "Limit: the first doctor after a start still reads all the readings once, and each later one asks the time and size of every file. The scheduler's own reads of config.json, a few at each pass of 250 ms, are as before."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/desktop-macos-driver.ts",
+    "src/desktop-service.ts",
+    "src/desktop-control.ts",
+    "src/desktop-recording.ts",
+    "src/desktop-editor-resume-adapter.ts",
+    "src/app-workflow-macos.ts",
+    "src/usage-allowance.ts",
+    "src/nervous-process.ts",
+    "test/b436-off-the-loop.test.ts",
+    "test/desktop-macos-driver.test.ts",
+    "docs/work/tasks/B-436-T09.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2642,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
