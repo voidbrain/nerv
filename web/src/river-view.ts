@@ -95,7 +95,7 @@ import { CONTROL_AFTER, ForecastStore, type QueueControlAction } from './forecas
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { blockText } from './runway-panel.ts';
-import { Session } from './session.ts';
+import { RequestError, Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
@@ -2285,11 +2285,10 @@ export class RiverView {
     try {
       await this.session.request('queues/window', { method: 'POST', body: JSON.stringify({ queue, provider, on }) });
     } catch (e) {
-      this.goOnRefused.set(
-        this.t()
-          .rvGoOnRefused.replace('{queue}', this.queueName(queue))
-          .replace('{why}', e instanceof Error ? e.message : String(e)),
-      );
+      const t = this.t();
+      const status = e instanceof RequestError && !e.late ? e.status : 0;
+      const words = status === 409 ? t.rvGoOnNotHeld : status ? t.rvGoOnRefused : t.rvControlSilent;
+      this.goOnRefused.set(words.replace('{queue}', this.queueName(queue)));
     }
     this.goingOn.set(false);
     this.readHealthSoon();

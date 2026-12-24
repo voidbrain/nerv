@@ -47,6 +47,10 @@
     {
       "date": "2026-12-24",
       "text": "Failing tests first (test/window-hold.test.ts, test/queue-supervisor.test.ts, test/queue-window.browser.mjs). Requirement changed: a press is for one queue (coordinator, 2026-12-24), so the line has a button per queue. It no longer waits for B-516-T10, which is not built: the line stands with the River's other queue lines (rv-needs-save), and B-516-T10 can use the same place. Not done yet: the owner has not seen the picture."
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Security review of #2546 at 855b5916a: CHANGES. Fixed with failing tests first: a press counted for a window that began after an early renewal; a queue removed or given another agent kept its press for the next one with its number; a reading with no five-hour window counted as free and nothing was said; the reason for a refused press was in English on the Italian page. Found on the way: a press for a queue that is not on was kept for a queue added later."
     }
   ]
 }

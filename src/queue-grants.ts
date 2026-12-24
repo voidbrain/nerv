@@ -3,7 +3,7 @@
  * started under it, in NERV's SQLite beside the batches (operational state). One grant per queue and batch: its key is
  * the no-duplicate-card rule. Plain TypeScript; the tables are created when missing, so no migration.
  */
-import type { GoesOn, Subscription } from './window-hold.ts';
+import { isPressedWindow, type GoesOn, type Subscription, type WindowHold } from './window-hold.ts';
 import { randomUUID } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
@@ -190,15 +190,20 @@ export class QueueGrants {
       )
       .run(queue, provider, until, approval);
   }
-  /** The subscriptions a queue goes on with past 90% at `now`. */
-  goingOn(queue: number, now: Date): GoesOn[] {
+  /** The presses of a queue that have not ended at `now`; each counts only for its own window (`goesOn`). */
+  presses(queue: number, now: Date): GoesOn[] {
     const rows = this.db
       .prepare('SELECT provider, until FROM queue_go_on WHERE queue = ? AND until > ? ORDER BY provider')
       .all(queue, now.toISOString()) as unknown as GoesOn[];
     return rows.map(({ provider, until }) => ({ provider, until }));
   }
-  goesOn(queue: number, provider: Subscription, now: Date): boolean {
-    return this.goingOn(queue, now).some((g) => g.provider === provider);
+  /** Whether the owner's press moves the queue past the 90% that holds now (`hold`). */
+  goesOn(queue: number, provider: Subscription, hold: WindowHold, now: Date): boolean {
+    return this.presses(queue, now).some((p) => p.provider === provider && isPressedWindow(p.until, hold));
+  }
+  /** A queue that is removed, or whose agent changes, loses its presses: one added again starts with none. */
+  clearGoOn(queue: number): void {
+    this.db.prepare('DELETE FROM queue_go_on WHERE queue = ?').run(queue);
   }
   /** F-268-T07: marks that the subscription's use cannot be read; true the first time since it last could. */
   markUnread(provider: string, now: Date): boolean {

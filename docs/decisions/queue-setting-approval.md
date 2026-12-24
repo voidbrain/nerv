@@ -92,12 +92,15 @@ The owner on 2026-12-23, to "Should the queues stop at 90% of the subscription w
   own 90%. Only a page or phone session can press it; it is written in the Ledger and can be taken back. No card asks for
   it. The River says which queues wait and which go on, with one button per queue. (Until 2026-12-24 the plan was one
   press for every queue on the subscription.)
+- A press counts only for the window it was pressed for: when the limit renews early, the new window ends later, and 90%
+  holds again. When the readings name no reset, or one too far ahead, two windows cannot be told apart, so the press ends with the first
+  reading that is more than five minutes newer. A queue that is removed, or whose agent changes, loses its press.
 - Going on past 90% can also run past 100%, which costs money if the owner has switched on paid extra use in the
   subscription account. NERV cannot see that for sure, so the River's line says it beside the buttons.
 - A window ends at most five hours after its reading, whatever reset the reading names. A reading dated more than five
   minutes ahead counts as no reading. The queue's line names the time of the reading.
 - The same rule and number hold for Misato's keeper jobs ([coordinator session](coordinator-session.md)).
-- When there is no reading, or the newest is over a day old, the queues run and NERV says so once: a failed read must
+- When there is no reading, the newest is over a day old or it has no five-hour window, the queues run and NERV says so once: a failed read must
   not stop the work. A window that renewed after its last reading counts as free.
 - NERV reads what the Claude Code status line and the Codex collector wrote. A window that fills while neither writes is
   not seen; the provider's own limit then stops a job, and the queue waits for its reset as before.

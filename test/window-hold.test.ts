@@ -108,6 +108,7 @@ describe('F-268-T07 Go on anyway', () => {
     mkdirSync(join(dir, 'allowances'));
     process.env.NERV_WORK_USAGE_STORE = dir;
     store = new Store(':memory:');
+    store.forecastSettings().save({ queues: 2 });
   });
   afterEach(() => {
     store.close();
@@ -192,6 +193,7 @@ describe('F-268-T07 Go on anyway', () => {
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     try {
       await runtime.ready();
+      runtime.forecastSettings().save({ queues: 1 });
       assert.deepEqual(await runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), {
         queue: 1,
         provider: 'claude',

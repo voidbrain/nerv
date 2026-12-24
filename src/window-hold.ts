@@ -9,7 +9,7 @@ export const WINDOW_HOLD_PERCENT = 90;
 const WINDOW_MINUTES = 300;
 /** Older than this, a reading says nothing of the window now. */
 const READ_WITHIN_MS = 24 * 60 * 60_000;
-/** A reading dated further ahead than two clocks differ is not believed. */
+/** How far two clocks, or two readings of one window's end, may differ. A reading dated further ahead is not believed. */
 const CLOCK_SLACK_MS = 5 * 60_000;
 
 /** The subscriptions whose window NERV reads. */
@@ -34,7 +34,9 @@ export function windowUse(provider: Subscription, snapshots: readonly AllowanceS
   const observed = Date.parse(last?.observedAt ?? '');
   if (!last || !(now - observed <= READ_WITHIN_MS && observed - now <= CLOCK_SLACK_MS)) return { state: 'unread' };
   const window = last.buckets.find((b) => b.windowMinutes === WINDOW_MINUTES);
-  if (!window || window.usedPercent < WINDOW_HOLD_PERCENT) return { state: 'free' };
+  // A reading without that window says nothing of it.
+  if (!window) return { state: 'unread' };
+  if (window.usedPercent < WINDOW_HOLD_PERCENT) return { state: 'free' };
   // The window ends at most its own length after the reading, whatever reset the reading names.
   const end = observed + WINDOW_MINUTES * 60_000;
   const reset = Date.parse(window.resetsAt ?? '');
@@ -42,6 +44,13 @@ export function windowUse(provider: Subscription, snapshots: readonly AllowanceS
   if (until <= now) return { state: 'free' };
   return { state: 'held', percent: window.usedPercent, until: new Date(until).toISOString(), read: last.observedAt };
 }
+
+/**
+ * Whether a press that lasts until `pressed` (ISO) is for the window that holds now: a window that ends later is a new
+ * one, with its own 90%. A reading that names no reset puts the end later each time, so there the press ends early.
+ */
+export const isPressedWindow = (pressed: string, hold: WindowHold): boolean =>
+  Date.parse(hold.until) - Date.parse(pressed) <= CLOCK_SLACK_MS;
 
 /** The owner's press for one queue: go on past 90% of a subscription's window, or take that back. */
 export interface GoOn {

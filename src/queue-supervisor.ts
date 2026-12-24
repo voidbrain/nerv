@@ -1119,7 +1119,7 @@ export class QueueSupervisor {
       return false;
     }
     grants.markRead(provider);
-    if (use.state === 'free' || grants.goesOn(st.queue, provider, now)) return false;
+    if (use.state === 'free' || grants.goesOn(st.queue, provider, use, now)) return false;
     const { percent, until, read } = use;
     const clock = (at: string) => formatDate(at, this.deps.language(), { now, timeZone: this.deps.timeZone?.() }).time;
     st.wait = this.words.window(SUBSCRIPTION_NAME[provider], Math.floor(percent), clock(until), clock(read));
@@ -1186,7 +1186,10 @@ export class QueueSupervisor {
     });
     return queueHealth(statuses, this.idleSince, now, this.deps.language()).map((h) => {
       // F-268-T08: read now, so a press shows before the next pass.
-      const goesOn = this.store.grants.goingOn(h.queue, now);
+      const goesOn = this.store.grants.presses(h.queue, now).filter(({ provider }) => {
+        const use = windowUse(provider, this.deps.allowances?.() ?? [], now.getTime());
+        return use.state === 'held' && this.store.grants.goesOn(h.queue, provider, use, now);
+      });
       return goesOn.length ? { ...h, goesOn } : h;
     });
   }

@@ -2172,6 +2172,7 @@ export class Store {
         // An earlier Save's permission never outlives this one: off, past its end, or (B-447-T06) on an unsandboxed
         // agent, which asks with its own cards.
         const off = queue > queues || (t.until !== null && t.until <= now.toISOString());
+        if (off || was.runner !== t.runner) grants.clearGoOn(queue);
         if (off || t.runner === 'opencode-local') {
           grants.endStanding(queue, ended, now);
           if (off || !isDeepStrictEqual([was.runner, was.until, was.steps], [t.runner, t.until, t.steps]))
@@ -2223,6 +2224,7 @@ export class Store {
   saveQueueGoOn(input: GoOn, by: 'page' | 'phone'): GoOnAction {
     const { queue, provider, on } = parseGoOn(input);
     const q = queueName(queue);
+    if (on && queue > this.queueCount()) throw new RpcFault(SETTING_CHANGED, `${q} is not on.`);
     const now = this.queueNow();
     const use = on ? windowUse(provider, allowanceReadings(this.home), now.getTime()) : null;
     const name = SUBSCRIPTION_NAME[provider];
