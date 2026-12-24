@@ -861,14 +861,41 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
     const tree = git(p.lane, 'write-tree');
     git(p.repo, 'branch', 'deep', git(p.repo, 'commit-tree', '-m', 'deep', tree));
     writeFileSync(join(p.lane, 'index.ts'), 'mine\n');
-    const listed = async (from: string) =>
-      (await compareVersions(p.allowed, ask(from, 'worktree:lane'))).files.map((f) => [f.path.slice(0, 8), f.missing]);
-    assert.deepEqual(await listed('branch:work'), [
+    const listed = async (from: string, files: unknown[]) => {
+      const answer = compareVersions(p.allowed, ask(from, 'worktree:lane'));
+      // Git for Windows can refuse such a path where it looks at the disk: then NERV refuses too, with no list at all.
+      if (windows && (await answer.then(() => false, status(409)))) return;
+      assert.deepEqual(
+        (await answer).files.map((f) => [f.path.slice(0, 8), f.missing]),
+        files,
+      );
+    };
+    await listed('branch:work', [
       ['a-folder', 'name'],
       ['index.ts', undefined],
     ]);
     // Both sides have it: that no disk can hold it is no change.
-    assert.deepEqual(await listed('branch:deep'), [['index.ts', undefined]]);
+    await listed('branch:deep', [['index.ts', undefined]]);
+  });
+
+  it('lists the files under a path of over 300 characters, which Windows takes only when asked', async () => {
+    const p = project();
+    const far = Array.from({ length: 5 }, (_, i) => `${i}`.padEnd(60, 'x')).join('/');
+    mkdirSync(join(p.lane, far), { recursive: true });
+    for (const name of ['changed.txt', 'gone.txt', 'same.txt']) writeFileSync(join(p.lane, far, name), 'one\n');
+    git(p.lane, '-c', 'core.longpaths=true', 'add', '-A');
+    git(p.lane, '-c', 'core.longpaths=true', 'commit', '-qm', 'far');
+    writeFileSync(join(p.lane, far, 'changed.txt'), 'two\n');
+    writeFileSync(join(p.lane, far, 'new.txt'), 'new\n');
+    rmSync(join(p.lane, far, 'gone.txt'));
+    const request = ask('branch:work', 'worktree:lane');
+    const r = await compareVersions(p.allowed, request);
+    assert.deepEqual(states(r.files), [
+      `modified ${far}/changed.txt`,
+      `deleted ${far}/gone.txt`,
+      `added ${far}/new.txt`,
+    ]);
+    assert.equal(text((await open(p, request, `${far}/changed.txt`)).after), 'two\n');
   });
 
   it('refuses a project with more filters or worktrees than any has', async () => {
