@@ -977,7 +977,7 @@ test('F-174-T05: a title that changes all the time reaches the page a few times 
 });
 
 test('F-174-T05: the window hears that its agent has ended when the shell is in front again', async (t) => {
-  const b = await base(t, { hasProgram: () => true, env: { SHELL: '/bin/zsh', HOME: '/tmp', PATH: '/usr/bin' } });
+  const b = await base(t, { hasProgram: () => true, env: { SHELL: '/bin/sh', HOME: '/tmp', PATH: '/usr/bin' } });
   const id = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'claude' })).body.id;
   const { text } = await joined(b, id);
   const last = () =>
@@ -985,7 +985,7 @@ test('F-174-T05: the window hears that its agent has ended when the shell is in 
   b.host.say({ type: 'front', id, name: 'claude' });
   b.host.say({ type: 'data', id, data: Buffer.from('\x1b]2;Sort the list\x07') });
   await until(() => last()?.line === 'Sort the list');
-  b.host.say({ type: 'front', id, name: 'zsh' });
+  b.host.say({ type: 'front', id, name: 'sh' });
   await until(() => last()?.state === 'ended');
   assert.deepEqual(last(), { state: 'ended' });
 });
