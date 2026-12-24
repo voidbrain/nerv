@@ -54,6 +54,8 @@ export interface Config {
   language: 'it' | 'en';
   timeZone: string;
   nativePort?: number;
+  /** F-011-T08: opens the panel listener on the home network (src/panel-server.ts); absent: nothing listens there. */
+  panel?: { port: number };
   models: Models;
   telegram?: { chatId: number };
   brief?: { at: string };
@@ -107,12 +109,26 @@ export interface Config {
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
+function validatePanel(value: unknown, taken: number[]): { port: number } {
+  const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const port = v.port as number;
+  if (
+    Object.keys(v).join() !== 'port' ||
+    !Number.isInteger(port) ||
+    port < 1024 ||
+    port > 65535 ||
+    taken.includes(port)
+  )
+    throw new Error('Invalid panel: {"port": 4320}, 1024 to 65535 and neither the web nor the native port.');
+  return { port };
+}
 /** Every setting by name; the type keeps the list complete. */
 const SETTINGS: Record<keyof Config, true> = {
   port: true,
   language: true,
   timeZone: true,
   nativePort: true,
+  panel: true,
   models: true,
   telegram: true,
   brief: true,
@@ -421,6 +437,7 @@ export function readConfig(home: string): Config {
     const jobUser = validateJobUser((e as Record<string, unknown>).jobUser);
     config.eva = { limits: validateEvaLimits((e as Record<string, unknown>).limits), ...(jobUser ? { jobUser } : {}) };
   }
+  if ('panel' in raw) config.panel = validatePanel(raw.panel, [config.port, config.nativePort ?? 4319]);
   if (config.port === (config.nativePort ?? 4319)) throw new Error('Web and native ports must differ.');
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535)
     throw new Error('Invalid NERV Agency port.');

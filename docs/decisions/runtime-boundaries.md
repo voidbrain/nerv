@@ -49,6 +49,8 @@ Pinned localhost HTTPS on optional port 4319 carries a two-minute single-use inv
 
 These are workload/client capability boundaries under one user, not protection against compromise of that user's filesystem or private TLS key. Owner-ticket-authorized credential renewal is implemented as a transactional token replacement with unchanged read-only scope and runtime/pin checks. Certificate replacement has an explicit stopped-profile recovery procedure and isolated regression evidence; automatic certificate rotation, scoped native WebSocket sessions and live Keychain/menu/OS acceptance remain incomplete. See [native guide](../../native/README.md). Service controls are separate user-initiated OS actions with local runtime-directory matching; the read-only network credential does not authorize mutation. Quit companion does not stop NERV Agency.
 
+Since F-011-T08 a separate listener, off by default, serves paired panels on the home network with their own scoped keys: [Panels](native-approvals.md#panels).
+
 ## Overlay and sleeping workers
 
 Optional Tailscale transport uses explicit host enrolment, scoped grants and reviewed bootstrap credentials. Do not give the model a reusable tailnet administration key or change system network settings automatically. LAN printers can be reached through an enrolled LAN worker without joining the overlay. A worker transitions online → suspected/offline → reconnecting → online; a heartbeat timeout never proves a physical action stopped. Reconcile state, job expiry and resource ownership after wake before granting work again. Wake-on-LAN may be an explicit supported capability where hardware permits; it is not a cross-platform guarantee. Coordinator relocation is a separate later milestone.

@@ -26,7 +26,7 @@
     "ci:status": "node tools/ci-status.mjs",
     "reconcile:draft": "node tools/reconcile-draft.mjs",
     "code:map": "node tools/code-map.mjs",
-    "test:headless": "node --test --test-timeout=120000 \"test/!(*-alone).integration.ts\" && node --test --test-timeout=120000 \"test/*-alone.integration.ts\"",
+    "test:headless": "node --test --test-timeout=120000 \"test/!(*-alone).integration.ts\" && node --test --test-concurrency=1 --test-timeout=120000 \"test/*-alone.integration.ts\"",
     "backlog:recap": "node tools/backlog-recap.mjs",
     "check:recap": "node tools/backlog-recap.mjs --check",
     "check:architecture-map": "node tools/architecture-map.mjs --check",

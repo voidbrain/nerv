@@ -534,8 +534,9 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
-    options?: { useSuggestedFix?: boolean },
+    source:
+      'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` | `panel:${string}` = 'api',
+    options?: { useSuggestedFix?: boolean; version?: string },
   ) {
     // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
     const pending = await allApprovals(this).catch(() => []);
@@ -551,6 +552,7 @@ export class Runtime implements StoreApi {
             decision,
             source,
             ...(options?.useSuggestedFix ? { useSuggestedFix: true } : {}),
+            ...(options?.version ? { version: options.version } : {}),
           },
           decision === 'approve' ? gateCallTimeoutMs(match?.card.tool) : undefined,
         ),
