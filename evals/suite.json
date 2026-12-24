@@ -480,7 +480,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 8
+      "minimumTests": 10
     },
     {
       "id": "browser-workshop-m",
