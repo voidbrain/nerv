@@ -52,18 +52,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok((await evaluate(text(`${li} nerv-job-changes`))).includes(W.folder));
         assert.ok((await evaluate(text(`${li} bx-file-tree`))).includes('src'));
         await fits('the list');
-        // The editor's scripts are the only ones over 1 MB; its stylesheet and its icon font go by their names.
-        const editor = async () => {
-          const urls = network.map((r) => r.url).filter((u) => u.startsWith(origin));
-          const big = await Promise.all(
-            [...new Set(urls.filter((u) => u.endsWith('.js')))].map(async (u) => {
-              const size = (await (await fetch(u)).arrayBuffer()).byteLength;
-              return size > 1_000_000;
-            }),
-          );
-          return big.filter(Boolean).length + urls.filter((u) => /monaco|\.ttf/.test(u)).length;
-        };
-        if (wide) assert.equal(await editor(), 0, 'nothing of the editor before a file opens');
+        // The editor's files are those the build names as such for the service worker (tools/lazy-editor.mjs): a size
+        // does not tell them apart, the workspace's own largest script is as large as some of them.
+        const { assetGroups } = await (await fetch(origin + '/ngsw.json')).json();
+        /** @type {string[]} */
+        const editorFiles = assetGroups.find((/** @type {{ name: string }} */ g) => g.name === 'editor').urls;
+        assert.ok(editorFiles.length > 0, 'the build names the files of the editor');
+        const ofEditor = (/** @type {string[]} */ urls) =>
+          urls.filter((u) => u.startsWith(origin) && editorFiles.includes(new URL(u).pathname));
+        const editor = () => ofEditor(network.map((r) => r.url)).length;
+        if (wide) assert.equal(editor(), 0, 'nothing of the editor before a file opens');
         // The service worker fetches the workspace ahead of time, without the editor.
         if (wide) {
           await evaluate(`navigator.serviceWorker.ready.then(() => true)`);
@@ -78,16 +76,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await new Promise((done) => setTimeout(done, 3000));
           const urls = await evaluate(kept);
-          const sizes = await Promise.all(urls.map(async (u) => (await (await fetch(u)).arrayBuffer()).byteLength));
-          assert.ok(Math.max(...sizes) < 1_000_000, 'no large file ahead of time');
-          assert.ok(!urls.some((u) => u.includes('monaco')), 'nor the stylesheet of the editor');
+          assert.deepEqual(ofEditor(urls), [], 'nothing of the editor ahead of time');
         }
 
         // A changed file: its two texts beside each other in a wide panel, in one column on the phone.
         const sort = at('src/reminders/sort.ts');
         await press(`${file(sort)} .file`);
         await until(`${code(sort)}.includes('byDueDay')`, 30000);
-        if (wide) assert.ok((await editor()) > 0, 'the editor comes with the first file');
+        if (wide) assert.ok(editor() > 0, 'the editor comes with the first file');
         assert.equal(await evaluate(`${text(file(sort) + ' .bx-code-view-error')}`), '');
         assert.deepEqual(await evaluate(texts(`${file(sort)} [role=tab]`)), views);
         assert.equal(await evaluate(text(`${file(sort)} [role=tab][aria-selected=true]`)), views[0]);
