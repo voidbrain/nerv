@@ -87,6 +87,10 @@ test('readings of two accounts of one provider give no number, since none names 
     ]),
   );
   assert.equal(use('claude', readAllowances(store))!.used, 42);
+  // Unused, a window has no real reset yet: it moves with each reading.
+  keep(3, reading('codex', -60, [['primary', 300, 0, 240]]));
+  keep(4, reading('codex', -5, [['primary', 300, 12, 295]]));
+  assert.equal(use('codex', readAllowances(store))!.used, 12);
   keep(
     3,
     reading('claude', -30, [

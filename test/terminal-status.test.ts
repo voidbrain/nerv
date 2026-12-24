@@ -49,6 +49,8 @@ test('what only looks like a sign is none', () => {
     'a progress report': '\x1b]9;4;1;40\x07',
     'a link': '\x1b]8;;http://x.example\x07text\x1b]8;;\x07',
     'a title about something else that waits': '\x1b]2;Fix the waiting list\x07',
+    'a title about the words themselves': '\x1b]2;\u2733 Fix the "waiting for you" badge\x07',
+    'a title about what an app needs': '\x1b]2;Explain why the app needs your location\x07',
     'the end of an endless title': `\x1b]2;${'y'.repeat(20_000)}\x07`,
   };
   for (const [what, output] of Object.entries(none))
