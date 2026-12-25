@@ -42,12 +42,16 @@ export interface Probes {
 
 /** What NERV itself is doing or left half done with an app: F-265-T04 (lock, start) and F-265-T07 (update) tell it. */
 export interface AppWork {
+  /** The record of its last update cannot be read: nothing about the app is sure. */
+  unsure?: string;
   updating?: boolean;
   startedAt?: number;
   /** NERV's last start of it had no answer in time. */
   didNotStart?: boolean;
   /** The phase written last when no process holds the lock, and the new version folder of that update. */
   unfinished?: { phase: 'switch' | 'try' | 'back'; folder: string; back: NonNullable<AppRow['back']> };
+  /** Why the last update did not end well, and the version folder it began from. */
+  failed?: NonNullable<AppRow['failed']> & { from: string };
 }
 
 const LOOK_MS = 5_000;
@@ -131,8 +135,13 @@ interface Loaded {
   args: string[];
 }
 /** What launchd has under the app's label; null: nothing. Throws when launchd does not say. */
-export async function askLaunchd(probes: Probes, uid: number, id: string): Promise<Loaded | null> {
-  const { status, out } = await probes.run('/bin/launchctl', ['print', `gui/${uid}/${appLabel(id)}`]);
+export async function askLaunchd(
+  probes: Probes,
+  uid: number,
+  id: string,
+  label = appLabel(id),
+): Promise<Loaded | null> {
+  const { status, out } = await probes.run('/bin/launchctl', ['print', `gui/${uid}/${label}`]);
   if (status === 113) return null; // "Could not find service"
   const path = /^\tpath = (.+)$/m.exec(out)?.[1];
   if (status !== 0 || !path) throw new Error('launchd did not say whether it runs.');
@@ -258,6 +267,7 @@ export async function appRow(place: AppsPlace, probes: Probes, entry: MacApp, wo
     runs: app.runs,
     idleMinutes: idleMinutes(entry),
   };
+  if (work.unsure) return { ...row, why: work.unsure };
   let now: InstalledApp | undefined;
   let installed = true;
   let changed: string | undefined;
@@ -309,9 +319,13 @@ export async function appRow(place: AppsPlace, probes: Probes, entry: MacApp, wo
       ...(state === 'port-used' ? { usedBy: listeners.find((l) => l.pid !== loaded?.pid)?.command ?? null } : {}),
       ...(health ? { busy: health.busy, lastUse: health.lastUse } : loaded?.pid ? { busy: null } : {}),
       ...(update ? { update } : {}),
-      ...(now && (state === 'not-answering' || work.didNotStart) ? { log: now.log } : {}),
+      ...(now && (state === 'not-answering' || state === 'unfinished' || work.didNotStart) ? { log: now.log } : {}),
       ...(work.didNotStart && (state === 'not-answering' || state === 'off') ? { didNotStart: true as const } : {}),
       ...(state === 'unfinished' ? { back: work.unfinished?.back } : {}),
+      // An old failure says nothing once the app is another version, or no update is left to try.
+      ...(work.failed && (state === 'unfinished' || (update && work.failed.from === entry.current))
+        ? { failed: { why: work.failed.why, ...(work.failed.detail ? { detail: work.failed.detail } : {}) } }
+        : {}),
     };
   } catch (e) {
     // launchd or lsof did not answer: nothing is proven, so nothing is offered.
@@ -324,15 +338,15 @@ export async function appRows(
   place: AppsPlace,
   probes: Probes = macProbes,
   platform: NodeJS.Platform = process.platform,
-  work: (id: string) => AppWork | undefined = () => undefined,
+  work: (id: string) => AppWork | Promise<AppWork> | undefined = () => undefined,
 ): Promise<AppsAnswer> {
   const mac = platform === 'darwin';
   const rows = [...readApps(place.home).values()]
     .filter((e) => mac || e.kind === 'site')
     .map(async (e): Promise<AppRow> =>
       e.kind === 'site'
-        ? { id: e.id, kind: 'site', name: e.name, address: e.address, state: 'online', buttons: ['open'] }
-        : appRow(place, probes, e, work(e.id) ?? {}),
+        ? { ...e, state: 'online', buttons: ['open'] }
+        : appRow(place, probes, e, (await work(e.id)) ?? {}),
     );
   return { mac, apps: await Promise.all(rows) };
 }

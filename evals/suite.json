@@ -427,6 +427,7 @@
         "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
         "test/coding-page.browser.mjs",
+        "test/apps-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
         "test/workshop-river-folds.browser.mjs"
