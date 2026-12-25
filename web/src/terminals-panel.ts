@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -36,6 +37,15 @@ import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
+import {
+  HIDE_WINDOWS_KEY,
+  NARROW_WINDOWS_PX,
+  hideWindowsLabel,
+  isHideWindowsKey,
+  isTypingTarget,
+  readWindowsHidden,
+  saveWindowsHidden,
+} from './windows-hidden.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
@@ -70,7 +80,7 @@ const OLDER_EVERY_MS = 10_000;
     HeldTerminals,
     TerminalWindow,
   ],
-  host: { '[attr.data-on]': 'on()' },
+  host: { '[attr.data-on]': 'on()', '(document:keydown)': 'onKey($event)' },
   template: `
     <section [attr.aria-labelledby]="list() || note() ? 'coding-terminals' : null">
       @if (list() || note()) {
@@ -128,6 +138,18 @@ const OLDER_EVERY_MS = 10_000;
                   <bx-button size="sm" [attr.data-preset]="p" (click)="arrange(p)">{{ presetWord()[p] }}</bx-button>
                 }
               </div>
+              <bx-button
+                class="hide-windows"
+                size="sm"
+                [variant]="windowsHidden() && waiting() ? 'primary' : 'secondary'"
+                data-testid="tm-hide"
+                controls="tm-windows"
+                [expanded]="!windowsHidden()"
+                [title]="hideKey"
+                (pointerdown)="rememberPointerFocus()"
+                (pressed)="toggleHidden(true)"
+                >{{ hideLabel() }}</bx-button
+              >
             }
           </div>
           <div class="row">
@@ -154,8 +176,15 @@ const OLDER_EVERY_MS = 10_000;
         <p class="meta" role="status" data-testid="tm-note">{{ note() }}</p>
         @if (on() !== null) {
           @if (windows().length) {
-            <div class="area" [style.--rows]="rows()">
-              <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
+            <div class="area-slot" [class.hidden]="windowsHidden()">
+              <div
+                class="area"
+                id="tm-windows"
+                [style.--rows]="rows()"
+                [style.width.px]="windowsHidden() ? frozenWidth() : null"
+                [attr.inert]="windowsHidden() ? '' : null"
+              >
+                <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
                 @for (w of windows(); track w.id) {
                   <ng-template #state>
                     @if (told(w.id); as s) {
@@ -234,6 +263,7 @@ const OLDER_EVERY_MS = 10_000;
                   </ng-template>
                 }
               </bx-window-layout>
+              </div>
             </div>
           } @else if (!list()?.terminals?.length) {
             <p class="meta" data-testid="tm-none">{{ t().tmNone }}</p>
@@ -270,6 +300,7 @@ const OLDER_EVERY_MS = 10_000;
       --bx-terminal-yellow: var(--warn);
     }
     section {
+      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
@@ -330,9 +361,26 @@ const OLDER_EVERY_MS = 10_000;
       height: max(calc(100dvh - 332px), var(--rows) * 240px);
       margin-bottom: 72px;
     }
+    .area-slot.hidden {
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .area-slot.hidden .area {
+      position: absolute;
+      inset-inline-start: 0;
+      top: 0;
+      width: 100%;
+      margin-bottom: 0;
+    }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {
       .presets,
+      .hide-windows,
       .launch:not([data-open]) {
         display: none;
       }
@@ -349,6 +397,18 @@ const OLDER_EVERY_MS = 10_000;
       .area {
         height: auto;
       }
+      .area-slot.hidden {
+        position: static;
+        height: auto;
+        overflow: visible;
+        visibility: visible;
+        pointer-events: auto;
+      }
+      .area-slot.hidden .area {
+        position: static;
+        width: auto;
+        margin-bottom: 72px;
+      }
     }
   `,
 })
@@ -358,6 +418,8 @@ export class TerminalsPanel {
   private readonly lang = this.language.lang;
   private readonly session = inject(Session);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly hideKey = HIDE_WINDOWS_KEY;
   protected readonly presets = WINDOW_PRESETS;
   protected readonly presetWord = computed<Record<WindowPreset, string>>(() => ({
     one: this.t().tmPresetOne,
@@ -379,6 +441,16 @@ export class TerminalsPanel {
   protected readonly more = signal(false);
   /** On a phone the launch buttons stand behind a "+". */
   protected readonly plus = signal(false);
+  private readonly hidden = signal(readWindowsHidden());
+  private readonly narrow = signal(false);
+  protected readonly frozenWidth = signal<number | null>(null);
+  protected readonly windowsHidden = computed(() => this.hidden() && !this.narrow() && this.windows().length > 0);
+  protected readonly waiting = computed(
+    () => this.windows().filter((w) => this.told(w.id)?.state === 'waiting').length,
+  );
+  protected readonly hideLabel = computed(() =>
+    hideWindowsLabel(this.windowsHidden(), this.windows().length, this.waiting(), this.lang()),
+  );
   protected readonly busy = signal(false);
   protected readonly note = signal('');
   protected readonly folders = computed(() =>
@@ -418,8 +490,22 @@ export class TerminalsPanel {
   /** Whether the kept layout arrived: before, saving would replace it with less. */
   private known = false;
   private saving: ReturnType<typeof setTimeout> | undefined;
+  /** The window that held focus before hiding, so showing again puts focus back there. */
+  private returnFocus: { id: string; el: HTMLElement } | null = null;
+  /** Focus inside the windows captured on pointerdown, before a click moves it to the hide button. */
+  private pointerFocus: { id: string | null; el: HTMLElement } | null = null;
 
   constructor() {
+    const updateWidth = () => {
+      const width = this.host.clientWidth;
+      if (width <= 0) return;
+      const narrow = width < NARROW_WINDOWS_PX;
+      if (narrow) this.frozenWidth.set(null);
+      this.narrow.set(narrow);
+    };
+    afterNextRender(updateWidth);
+    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(updateWidth) : undefined;
+    sized?.observe(this.host);
     const opener = inject(TerminalOpener);
     effect(() => {
       opener.jobs();
@@ -451,9 +537,78 @@ export class TerminalsPanel {
       clean(() => clearInterval(clock));
     });
     inject(DestroyRef).onDestroy(() => {
+      sized?.disconnect();
       opener.folders.set(new Set());
       if (this.saving) void this.save();
     });
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    if (this.on() === null || !this.windows().length || this.narrow()) return;
+    if (!isHideWindowsKey(event) || isTypingTarget(event.target)) return;
+    event.preventDefault();
+    this.toggleHidden(false);
+  }
+
+  protected rememberPointerFocus(): void {
+    if (this.windowsHidden()) return;
+    this.pointerFocus = this.findWindowFocus();
+    const clear = () => setTimeout(() => (this.pointerFocus = null));
+    window.addEventListener('pointerup', clear, { once: true });
+    window.addEventListener('pointercancel', clear, { once: true });
+  }
+
+  protected toggleHidden(fromClick: boolean): void {
+    const fromPointer = fromClick ? this.pointerFocus : null;
+    this.pointerFocus = null;
+    if (!this.windows().length || this.narrow()) return;
+    if (this.hidden()) {
+      this.showWindows(true);
+      return;
+    }
+    const area = this.host.querySelector<HTMLElement>('#tm-windows');
+    const width = area?.offsetWidth ?? 0;
+    if (width > 0) this.frozenWidth.set(width);
+    const wasIn = this.findWindowFocus() ?? fromPointer;
+    this.returnFocus = wasIn?.id ? { id: wasIn.id, el: wasIn.el } : null;
+    if (wasIn) {
+      const button = this.host.querySelector<HTMLButtonElement>('[data-testid="tm-hide"] button');
+      button?.focus({ preventScroll: true });
+    }
+    this.hidden.set(true);
+    saveWindowsHidden(true);
+  }
+
+  /** Shows all windows; `restoreFocus` puts focus back in the window that had it before hiding. */
+  private showWindows(restoreFocus: boolean): void {
+    const back = restoreFocus ? this.returnFocus : null;
+    this.returnFocus = null;
+    this.frozenWidth.set(null);
+    if (this.hidden()) {
+      this.hidden.set(false);
+      saveWindowsHidden(false);
+    }
+    if (!back) return;
+    afterNextRender(
+      () => {
+        if (this.windowsHidden() || !this.windows().some((w) => w.id === back.id)) return;
+        const selector = `.bx-wl-window[data-window-id="${CSS.escape(back.id)}"]`;
+        const frame = this.host.querySelector<HTMLElement>(selector);
+        if (!frame) return;
+        const target = back.el.isConnected && frame.contains(back.el) ? back.el : frame;
+        target.focus({ preventScroll: true });
+        if (document.activeElement !== target) frame.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private findWindowFocus(): { id: string | null; el: HTMLElement } | null {
+    const active = document.activeElement;
+    const area = this.host.querySelector<HTMLElement>('#tm-windows');
+    if (!(active instanceof HTMLElement) || !area?.contains(active)) return null;
+    const id = active.closest<HTMLElement>('.bx-wl-window')?.getAttribute('data-window-id') ?? null;
+    return { id, el: active };
   }
 
   protected name(folder: string): string {
@@ -568,6 +723,7 @@ export class TerminalsPanel {
       })) as { id: string; waits: boolean };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
+      this.showWindows(false);
       await this.refresh(instead && { from: instead.id, to: id });
       this.layout()?.show(id);
     } catch (e) {
@@ -580,6 +736,7 @@ export class TerminalsPanel {
   /** Shows the Files window, a new one or the one that is there. */
   protected files(): void {
     this.plus.set(false);
+    this.showWindows(false);
     if (!this.windows().some((w) => w.id === FILES_ID)) this.put({ id: FILES_ID, show: 'files', folder: 'files' });
     this.bring(FILES_ID);
   }
@@ -589,6 +746,7 @@ export class TerminalsPanel {
   });
   /** Shows a file of the tree in the one file window. */
   protected file({ place, path }: FileAt): void {
+    this.showWindows(false);
     if (this.windows().some((w) => w.id === FILE_ID))
       this.change(this.windows().map((w) => (w.id === FILE_ID ? { ...w, folder: place, path } : w)));
     else this.put({ id: FILE_ID, show: 'file', folder: place, path });
