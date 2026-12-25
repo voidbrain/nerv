@@ -47,6 +47,7 @@ import { UpdatePrompt } from './update-prompt';
         <a routerLink="/full">{{ t().dashBrand }}</a>
         <a routerLink="/workshop">{{ t().wsBrand }}</a>
         <a routerLink="/coding">{{ t().codingBrand }}</a>
+        <a routerLink="/apps">{{ t().appsBrand }}</a>
         <a routerLink="/gauntlet">{{ t().gaTitle }}</a>
       </nav>
       <bx-toolbar-overflow class="display" [label]="t().displayLabel"><nerv-display-controls /></bx-toolbar-overflow>

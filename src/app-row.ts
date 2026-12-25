@@ -15,6 +15,21 @@ export type AppState =
   | 'off';
 export type AppButton = 'open' | 'stop' | 'update' | 'back';
 
+export type UpdateFailure =
+  | 'busy'
+  | 'state'
+  | 'build'
+  | 'different'
+  | 'exists'
+  | 'list'
+  | 'stop'
+  | 'copy'
+  | 'changed'
+  | 'try'
+  | 'missing'
+  | 'interrupted'
+  | 'other';
+
 export interface AppRow {
   id: string;
   /** An app on this Mac, or a website: a link that nobody checks. */
@@ -43,8 +58,10 @@ export interface AppRow {
   lastUse?: string;
   /** A newer commit is known on this Mac: the installed one, the newest one and when this Mac last saw it. */
   update?: { installed: string; newest: string; seenAt?: string };
-  /** Update unfinished: what Put back sets aside, from when, and where it goes. */
-  back?: { since: string; folder: string };
+  /** Update unfinished: the version Put back brings, since when the new one was there, and where its data then goes. */
+  back?: { version: string; since: string; folder?: string };
+  /** Why the last update or way back did not end well; `detail` is a path to look at. */
+  failed?: { why: UpdateFailure; detail?: string };
 }
 
 /**
@@ -61,6 +78,8 @@ export interface PanelLink {
 /** What `GET /api/apps` answers. `mac`: whether this base can have apps of its own; a website works on every base. */
 export interface AppsAnswer {
   mac: boolean;
+  /** Where this NERV answers on its own machine: only there does the page offer Open for an app. */
+  local?: string;
   apps: AppRow[];
   /** F-011-T08: absent when this base has no panel link. */
   panels?: PanelLink[];

@@ -26,6 +26,8 @@ import { realpath, stat, readFile } from 'node:fs/promises';
 import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { validPage } from './comms-view.ts';
+import { ownerApproval } from './batch-river.ts';
+import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -47,7 +49,7 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
-import { parseQueueSetting } from './queue-setting.ts';
+import { parseQueueSetting, queueTerms } from './queue-setting.ts';
 import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
 import type { ModelChange } from './model-setup.ts';
@@ -983,8 +985,62 @@ export function makeServer(
           return;
         }
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
+        const now = new Date(options.clock ? options.clock() : Date.now());
+        const settings = store.queueHealth ? (store.forecastSettings?.().get() ?? {}) : {};
+        const home = (store as { home?: string }).home;
+        const config = home ? readConfig(home) : undefined;
         reply(200, {
-          batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
+          // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval, and the jobs its
+          // limit leaves.
+          batches: store.queueBatches().map((b) => {
+            const grants = store.queueHealth ? store.queues?.().grants : undefined;
+            const own = grants?.get(b.queue, b.batch) ?? null;
+            const terms = queueTerms(
+              settings,
+              b.queue,
+              now,
+              config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
+              config?.models?.local?.model,
+            );
+            // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card.
+            const counted = terms.runner !== 'opencode-local';
+            const limit = !grants
+              ? null
+              : counted
+                ? grants.jobLimit(b.queue, terms.steps, now)
+                : terms.steps === null
+                  ? null
+                  : { left: terms.steps, started: [] };
+            // The limit binds the jobs of the queue's own approval: a batch started on a card of its own, or run by an
+            // agent outside NERV, runs whole while it is on its lane.
+            const open = b.steps.some((s) => s.state === 'open');
+            const whole = open && ((own?.state === 'approved' && !own.cover) || (!!b.agent && !b.agent.ended));
+            // Once the limit is used up only a save asks again.
+            const used = limit?.left === 0 && !whole;
+            const standing = grants?.standing(b.queue) ?? null;
+            const standingLive =
+              !!grants &&
+              grants.standingLive(standing, now) &&
+              standing.runner === terms.runner &&
+              standing.model === terms.model;
+            const ended = terms.until !== null && terms.until <= now.toISOString();
+            const off = settings.queues !== undefined && b.queue > settings.queues;
+            const needs = (card: typeof own) =>
+              grants && !off ? ownerApproval(card, { runner: terms.runner, standingLive, ended }) : null;
+            const approval = used ? null : needs(open ? own : null);
+            // The River may know that this batch is over (overQueues): its decided card is not the next batch's. One that
+            // still waits is said, over or not.
+            const after =
+              open && ['approved', 'refused'].includes(own?.state ?? '') && limit?.left !== 0 ? needs(null) : null;
+            return {
+              ...b,
+              prWait: store.queuePrWait?.(b) ?? null,
+              ...(approval ? { approval } : {}),
+              ...(after ? { approvalAfter: after } : {}),
+              ...(grants ? { limit } : {}),
+              ...(grants && whole ? { whole: true } : {}),
+            };
+          }),
           past: store.queuePast?.() ?? [],
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],

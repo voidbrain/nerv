@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 110 | 102 |
+| **This week** | 21 | 10 | 111 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 178 |
+| **Open** | 136 | 179 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1311.25 h agent + 30.75 h owner across 897 open steps of 134 features and 173 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1315.25 h agent + 30.75 h owner across 902 open steps of 134 features and 174 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -256,7 +256,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 16.75 h | [B-581-T01](#b-581-t01), [B-582-T01](#b-582-t01) | [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-272-T07](#f-272-t07), [F-272-T11](#f-272-t11), [F-273-T05](#f-273-t05), [F-273-T07](#f-273-t07), [F-273-T09](#f-273-t09), [F-274-T07](#f-274-t07) | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 16.75 h | [B-581-T01](#b-581-t01), [B-582-T01](#b-582-t01) | [B-602-T02](#b-602-t02), [F-272-T02](#f-272-t02), [F-272-T06](#f-272-t06), [F-272-T07](#f-272-t07), [F-272-T11](#f-272-t11), [F-273-T05](#f-273-t05), [F-273-T07](#f-273-t07), [F-273-T09](#f-273-t09), [F-274-T07](#f-274-t07) | 🤖 | — | — |
 
 💻 **→** Next: F-268-T01 — The decision page and the pages it replaces (Implemented; verification pending).
 
@@ -273,7 +273,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-268-t01"></a>F-268-T01 — The decision page and the pages it replaces | — | 0 h | 0.75 h | Implemented; verification pending | — | [F-268-T03](#f-268-t03) | coding-agents | [PR #2508](https://github.com/voidbrain/nerv/pull/2508) recorded |
 | 🟢 Small | <a id="f-268-t02"></a>F-268-T02 — Measure what past coding jobs used, by runner and model | — | 0 h | 0.5 h | Implemented; verification pending | — | [F-268-T05](#f-268-t05) | coding-agents | [PR #2511](https://github.com/voidbrain/nerv/pull/2511) recorded |
 | 🟡 Medium | <a id="f-268-t03"></a>F-268-T03 — Failing tests first, then the owner's saved queue setting is the approval | — | 0 h | 3 h | Implemented; verification pending | [F-268-T01](#f-268-t01) | [F-268-T04](#f-268-t04), [F-268-T07](#f-268-t07), [F-273-T05](#f-273-t05) | coding-agents | [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded |
-| 🟡 Medium | <a id="f-268-t04"></a>F-268-T04 — Queues start under that approval: no queue card, no night card, no end after 12 hours or a number of steps | — | 0 h | 3 h | Implemented; verification pending | [F-268-T03](#f-268-t03), [B-581-T01](#b-581-t01) | [F-268-T05](#f-268-t05), [F-273-T05](#f-273-t05) | coding-agents | [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded |
+| 🟡 Medium | <a id="f-268-t04"></a>F-268-T04 — Queues start under that approval: no queue card, no night card, no end after 12 hours or a number of steps | — | 0 h | 3 h | Implemented; verification pending | [F-268-T03](#f-268-t03), [B-581-T01](#b-581-t01) | [B-602-T02](#b-602-t02), [F-268-T05](#f-268-t05), [F-273-T05](#f-273-t05) | coding-agents | [PR #2530](https://github.com/voidbrain/nerv/pull/2530) recorded |
 | 🟡 Medium | <a id="f-268-t05"></a>F-268-T05 — Every job has a use limit, and the daily and per-job limits hold with no card | — | 0 h | 2 h | Implemented; verification pending | [F-268-T02](#f-268-t02), [B-582-T01](#b-582-t01), [F-268-T04](#f-268-t04) | [F-268-T06](#f-268-t06), [F-268-T09](#f-268-t09), [F-268-T10](#f-268-t10), [F-272-T07](#f-272-t07), [F-273-T09](#f-273-t09) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
 | 🟡 Medium | <a id="f-268-t07"></a>F-268-T07 — At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on | — | 0 h | 2 h | Implemented; verification pending | [F-268-T03](#f-268-t03) | [F-268-T08](#f-268-t08), [F-268-T11](#f-268-t11), [F-272-T02](#f-272-t02), [F-273-T07](#f-273-t07) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
 | 🟡 Medium | <a id="f-268-t08"></a>F-268-T08 — The River says which queues wait at 90% and when they go on, with Go on anyway | — | 0 h | 2 h | Implemented; verification pending | [F-268-T07](#f-268-t07) | [F-272-T06](#f-272-t06), [F-272-T11](#f-272-t11), [F-274-T07](#f-274-t07) | coding-agents | [PR #2546](https://github.com/voidbrain/nerv/pull/2546) recorded |
@@ -3379,7 +3379,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h agent + 0.75 h owner | `bricks:F-006-T27`, `hobo:F-038-T01` | [F-011-T10](#f-011-t10) | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
+| 🔴 Open | 🔶 P2 | 🔴 Large | 7 h agent + 0.75 h owner | `bricks:F-006-T27`, `hobo:F-038-T01` | [F-011-T10](#f-011-t10) | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
 
 💻 **→** Next: F-265-T04 — Start, wait and Stop an app through launchd (Implemented; verification pending).
 
@@ -3394,14 +3394,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-265-t04"></a>F-265-T04 — Start, wait and Stop an app through launchd | 2 h | 0 h | 0 h | Implemented; verification pending | — | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | security | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded |
+| 🟡 Medium | <a id="f-265-t05"></a>F-265-T05 — The Apps page: a card per app with its state, Open and Stop | 2 h | 0 h | 2 h | Implemented; verification pending | [F-265-T04](#f-265-t04), `bricks:F-006-T27` | [F-011-T10](#f-011-t10), [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08), [F-265-T12](#f-265-t12) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2518](https://github.com/voidbrain/nerv/pull/2518) recorded |
 | 🟢 Small | <a id="f-265-t06"></a>F-265-T06 — An app stops after a while without use, or stays always on | 1 h | 0 h | 1 h | Implemented; verification pending | [F-265-T04](#f-265-t04) | [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded |
+| 🟡 Medium | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | 2 h | Implemented; verification pending | [F-265-T04](#f-265-t04), [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06) | [F-265-T08](#f-265-t08), [F-265-T14](#f-265-t14) | companion-and-phone | 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2518](https://github.com/voidbrain/nerv/pull/2518) recorded |
 | 🟢 Small | <a id="f-265-t11"></a>F-265-T11 — Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-265-T12](#f-265-t12) | security | [🤔](decisions/app-contract.md#who-can-read-or-change-an-apps-data-on-this-mac) | — |
-| 🟡 Medium | <a id="f-265-t05"></a>F-265-T05 — The Apps page: a card per app with its state, Open and Stop | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), `bricks:F-006-T27` | [F-011-T10](#f-011-t10), [F-265-T07](#f-265-t07), [F-265-T08](#f-265-t08), [F-265-T12](#f-265-t12) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
-| 🟡 Medium | <a id="f-265-t07"></a>F-265-T07 — Update an app from its card | 2 h | 0 h | 2 h | Planned | [F-265-T04](#f-265-t04), [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06) | [F-265-T08](#f-265-t08) | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t08"></a>F-265-T08 — Owner: open, stop and look from the phone | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T06](#f-265-t06), [F-265-T07](#f-265-t07) | [F-265-T09](#f-265-t09) | companion-and-phone | ⏳ 🧑‍🔧 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t09"></a>F-265-T09 — Later: Misato opens an app when asked | 1 h | 0 h | 1 h | Planned | [F-265-T08](#f-265-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded |
 | 🟢 Small | <a id="f-265-t12"></a>F-265-T12 — Owner: register Hobo as an app | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-265-T05](#f-265-t05), [F-265-T11](#f-265-t11), `hobo:F-038-T01` | — | companion-and-phone | ⏳ 🧑‍🔧 | — |
-| 🔴 Large | **Total** | 11.75 h | 0 h (0 of 13 steps recorded) | 6 h agent + 0.75 h owner | 5 of 13 completed | | | | | |
+| 🟢 Small | <a id="f-265-t14"></a>F-265-T14 — A build whose update job was killed ends too | 1 h | 0 h | 1 h | Planned | [F-265-T07](#f-265-t07) | — | companion-and-phone | ⏳ 🤖 | — |
+| 🔴 Large | **Total** | 12.75 h | 0 h (0 of 14 steps recorded) | 7 h agent + 0.75 h owner | 5 of 14 completed | | | | | |
 
 <details><summary>Done steps (5)</summary>
 
@@ -3422,7 +3423,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T13: [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24. — |
+| PR / evidence | Steps: F-265-T02: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T03: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T04: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded · F-265-T05: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2518](https://github.com/voidbrain/nerv/pull/2518) recorded · F-265-T06: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded · F-265-T07: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded; [PR #2518](https://github.com/voidbrain/nerv/pull/2518) recorded · F-265-T08: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T09: [PR #2410](https://github.com/voidbrain/nerv/pull/2410) recorded · F-265-T10: [PR #2435](https://github.com/voidbrain/nerv/pull/2435) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · F-265-T13: [PR #2465](https://github.com/voidbrain/nerv/pull/2465) recorded; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24. — |
 | Components | — |
 | Decisions | — |
 | Mock | docs/design/F-265/apps-1440.png, docs/design/F-265/apps-390.png · docs/design/F-265/apps-drawing.ts.txt · 2026-12-22 · owner |
@@ -3440,7 +3441,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 9.25 h agent + 0.25 h owner | [B-543-T02](#b-543-t02), [F-265-T05](#f-265-t05) | — | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 10.25 h agent + 0.25 h owner | [B-543-T02](#b-543-t02), [F-265-T05](#f-265-t05) | — | 🤖 | ⏳ 🧑‍🔧 | — |
 
 💻 **→** Next: F-011-T02 — Agent: live menu and service-button acceptance on the Mac (Planned).
 
@@ -3455,7 +3456,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-011-t02"></a>F-011-T02 — Agent: live menu and service-button acceptance on the Mac | — | 0 h | 0.5 h | Planned | — | [F-011-T05](#f-011-t05) | companion-and-phone | 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟡 Medium | <a id="f-011-t08"></a>F-011-T08 — The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato | — | 0 h | 3 h | Implemented; verification pending | — | [F-011-T09](#f-011-t09), [F-011-T11](#f-011-t11) | companion-and-phone | 🤖 | [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link |
+| 🟡 Medium | <a id="f-011-t08"></a>F-011-T08 — The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato | — | 0 h | 3 h | Implemented; verification pending | — | [F-011-T09](#f-011-t09), [F-011-T11](#f-011-t11), [F-011-T12](#f-011-t12) | companion-and-phone | 🤖 | [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link |
+| 🟢 Small | <a id="f-011-t12"></a>F-011-T12 — A panel's question gets its answer however long Misato takes | — | 0 h | 1 h | Implemented; verification pending | [F-011-T08](#f-011-t08) | — | companion-and-phone | 🤖 | [PR #2680](https://github.com/voidbrain/nerv/pull/2680) late and quick answers for a panel |
 | 🟢 Small | <a id="f-011-t07"></a>F-011-T07 — Record from the Mac app session: the companion starts at log-in | — | 0 h | 0.25 h | Planned | [B-543-T02](#b-543-t02) | [F-011-T05](#f-011-t05) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
 | 🟢 Small | <a id="f-011-t05"></a>F-011-T05 — Record the evidence of F-011-T02 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T02](#f-011-t02), [F-011-T07](#f-011-t07) | [F-011-T03](#f-011-t03) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
 | 🟢 Small | <a id="f-011-t03"></a>F-011-T03 — Live notification permission acceptance | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-011-T05](#f-011-t05) | [F-011-T06](#f-011-t06) | companion-and-phone | ⏳ 🧑‍🔧 | — |
@@ -3463,7 +3465,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-011-t09"></a>F-011-T09 — The panel link: pausing a queue, the printer's progress and a notice before the key ends | — | 0 h | 3 h | Planned | [F-011-T08](#f-011-t08) | — | companion-and-phone | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-011-t10"></a>F-011-T10 — The Apps page shows a paired panel with a link to its own page | — | 0 h | 1 h | Planned | [F-265-T05](#f-265-t05) | — | companion-and-phone | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-011-t11"></a>F-011-T11 — A paired panel shows the coding agents' allowances | — | 0 h | 1 h | Planned | [F-011-T08](#f-011-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel |
-| 🟣 Very large | **Total** | 0.75 h (3 of 11 steps) | 0 h (0 of 11 steps recorded) | 9.25 h agent + 0.25 h owner | 2 of 11 completed | | | | | |
+| 🟣 Very large | **Total** | 0.75 h (3 of 12 steps) | 0 h (0 of 12 steps recorded) | 10.25 h agent + 0.25 h owner | 2 of 12 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -3481,7 +3483,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-011-T08: [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link · F-011-T11: [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel. — |
+| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-011-T08: [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link · F-011-T11: [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel · F-011-T12: [PR #2680](https://github.com/voidbrain/nerv/pull/2680) late and quick answers for a panel. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-01 |
@@ -8725,6 +8727,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### <a id="b-602"></a>[🐞 B-602](#top)
+
+**A queue added again shows its old batch as done work**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | [F-268-T04](#f-268-t04) | — | 🤖 | — | — |
+
+💻 **→** Next: B-602-T01 — The River leaves a batch with no work left to the past and draws a limited queue's next batch at its limit (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Q-05 was added again with a limit of 1 job. After Resume the River drew its batch from three days before as the current work, five green ticks (three of its steps were skipped) and "no job runs", and ten steps in the next batch. |
+| **Reproduce** | Freeze a batch of five steps, skip three, leave two open in the store and implemented in the work graph, leave its closing sweep open, save a run with until {steps: 1} and open the River. |
+| **Check** | The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-602-t01"></a>B-602-T01 — The River leaves a batch with no work left to the past and draws a limited queue's next batch at its limit | 2 h | 0 h | 0 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #2577](https://github.com/voidbrain/nerv/pull/2577) recorded |
+| 🟢 Small | <a id="b-602-t02"></a>B-602-T02 — The supervisor closes a batch whose open steps are implemented or closed in the graph, and freezes the next | 1.5 h | 0 h | 0 h | Implemented; verification pending | [F-268-T04](#f-268-t04) | [B-602-T03](#b-602-t03) | workshop-and-planning | [PR #2598](https://github.com/voidbrain/nerv/pull/2598) fix |
+| 🟡 Medium | <a id="b-602-t03"></a>B-602-T03 — A queue on opencode-local stops after its N jobs | — | 0 h | 2 h | Planned | [B-602-T02](#b-602-t02) | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | 3.5 h (2 of 3 steps) | 0 h (0 of 3 steps recorded) | 2 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-602.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-602-T01: [PR #2577](https://github.com/voidbrain/nerv/pull/2577) recorded · B-602-T02: [PR #2598](https://github.com/voidbrain/nerv/pull/2598) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |

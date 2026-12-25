@@ -8,6 +8,7 @@ import { DisplayControls } from '../display-controls.ts';
 import { LiveFeed } from '../live-feed.ts';
 import { LiveIndexCard } from '../live-index-card.ts';
 import { AgendaCard } from '../agenda-card.ts';
+import { AppsPage } from '../apps-page.ts';
 import { CodingJobsCard } from '../coding-jobs-card.ts';
 import { ComparePanel } from '../compare-panel.ts';
 import { JobPage } from '../job-page.ts';
@@ -97,6 +98,7 @@ function wideScreen() {
     BxStat,
     LiveIndexCard,
     AgendaCard,
+    AppsPage,
     CodingJobsCard,
     ComparePanel,
     JobPage,
@@ -162,7 +164,7 @@ function wideScreen() {
         </p>
       } @else {
         <a class="dash-brand" routerLink="/"
-          >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+          >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : apps ? t().appsBrand : t().dashBrand }}</span></a
         >
         <p class="feed" role="status">{{ feedLabel() }}</p>
       }
@@ -207,7 +209,7 @@ function wideScreen() {
           <nerv-base-switcher />
         }
         <nav [attr.aria-label]="t().dashViews">
-          @if (workshop || coding || gauntlet) {
+          @if (workshop || coding || gauntlet || apps) {
             <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
           }
           @if (!workshop) {
@@ -216,6 +218,9 @@ function wideScreen() {
           }
           @if (!coding) {
             <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
+          }
+          @if (!apps) {
+            <a routerLink="/apps" data-testid="nav-apps">{{ t().appsBrand }}</a>
           }
           @if (!gauntlet) {
             <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
@@ -255,11 +260,13 @@ function wideScreen() {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : apps ? t().appsBrand : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else if (gauntlet) {
         <nerv-gauntlet-panel />
+      } @else if (apps) {
+        <nerv-apps-page />
       } @else if (workshop) {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -628,13 +635,15 @@ export class DashboardShell {
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
   /** F-202-T01: /gauntlet shows only the Gauntlet results, in this same shell. */
   protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
+  /** F-265-T05: /apps shows only the registered apps, in this same shell. */
+  protected readonly apps = this.route.snapshot.data['apps'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-216-T09: /coding/jobs lists every coding job. */
   protected readonly codingList = this.route.snapshot.data['codingList'] === true;
   /** B-405: under Eva the full dashboard looks as the old one did (eva-dashboard.css); the other pages keep their look. */
   protected readonly evaOld = computed(
-    () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding,
+    () => this.theme.choice().theme === 'eva' && !this.workshop && !this.gauntlet && !this.coding && !this.apps,
   );
   /** B-405-T02: on a wide screen each of Eva's columns scrolls by itself, so it is a named area the keyboard reaches. */
   private readonly wide = wideScreen();
@@ -698,7 +707,17 @@ export class DashboardShell {
     chat.item.set('');
     effect(() => {
       const t = this.t();
-      chat.page.set(this.workshop ? t.wsBrand : this.coding ? t.codingBrand : this.gauntlet ? t.gaTitle : t.dashBrand);
+      chat.page.set(
+        this.workshop
+          ? t.wsBrand
+          : this.coding
+            ? t.codingBrand
+            : this.gauntlet
+              ? t.gaTitle
+              : this.apps
+                ? t.appsBrand
+                : t.dashBrand,
+      );
       const sortie = this.picked();
       if (sortie) chat.item.set(shortId(sortie));
       else if (!this.workshop && !this.coding) chat.item.set('');

@@ -320,7 +320,7 @@ export class QueueGrants {
     const s = this.standing(queue);
     const started = s?.steps ? this.stepsUsed(s.id) : [];
     const usedUp = s?.state === 'ended' && s.steps !== null && started.length >= s.steps;
-    if (s && (s.state === 'proposed' || usedUp || this.standingLive(s, now)))
+    if (s && (usedUp || this.standingLive(s, now)))
       return s.steps === null ? null : { left: Math.max(0, s.steps - started.length), started };
     return steps === null ? null : { left: steps, started: [] };
   }
