@@ -1,4 +1,4 @@
-import type { AppRow, AppsAnswer, AppState, UpdateFailure } from './app-row.ts';
+import type { AppRow, AppsAnswer, AppState, PanelLink, UpdateFailure } from './app-row.ts';
 import { formatDate } from './dates.ts';
 
 /**
@@ -47,6 +47,7 @@ const en = {
   loading: 'Loading the apps…',
   failed: 'The apps could not be read.',
   site: 'Public website · opens on the phone',
+  panel: '{host}.local · its own page, on the same Wi-Fi',
   always: 'Always on',
   idle: 'Stops after {n} min unused',
   updateBy: 'reinstall it in a terminal',
@@ -134,6 +135,7 @@ const it: Words = {
   loading: 'Carico le app…',
   failed: 'Non riesco a leggere le app.',
   site: 'Sito pubblico · si apre sul telefono',
+  panel: '{host}.local · la sua pagina, sullo stesso Wi-Fi',
   always: 'Sempre accesa',
   idle: 'Si ferma dopo {n} min senza uso',
   updateBy: 'reinstallala dal terminale',
@@ -203,6 +205,9 @@ export const isLoopbackHost = (host: string): boolean => ['127.0.0.1', 'localhos
 /** The only addresses the page opens: an app's on this machine, or a website's. */
 export const isAppAddress = (address: string): boolean =>
   /^(?:http:\/\/127\.0\.0\.1:\d{2,5}$|https:\/\/)/.test(address);
+
+/** F-011-T10: a paired panel's own page, the only plain http address outside this machine that the page opens. */
+export const isPanelAddress = (address: string): boolean => /^http:\/\/[A-Za-z0-9-]{1,40}\.local\/nerv$/.test(address);
 
 export interface AppCard {
   id: string;
@@ -358,4 +363,20 @@ export function isOpeningMessage(value: unknown): value is OpeningMessage {
     (m.state === 'go' && typeof m.address === 'string' && isAppAddress(m.address)) ||
     (m.state === 'failed' && typeof m.why === 'string')
   );
+}
+
+/** F-011-T10: NERV does not know whether a paired panel is on, so its card shows no state. */
+export function panelCard({ id, name, host, address }: PanelLink, lang: Lang): AppCard {
+  return {
+    id: `panel-${id}`,
+    heading: `📟 ${name}`,
+    tone: 'neutral',
+    state: '',
+    what: '',
+    note: fill(appsWords(lang).panel, { host }),
+    open: isPanelAddress(address),
+    stop: false,
+    update: false,
+    back: false,
+  };
 }

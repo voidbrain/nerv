@@ -12,7 +12,9 @@ import {
   isAppAddress,
   isLoopbackHost,
   isOpeningMessage,
+  isPanelAddress,
   openProblem,
+  panelCard,
   stopQuestion,
   updateQuestion,
   updateResult,
@@ -54,7 +56,9 @@ const OPEN_LIMIT_MS = 70_000;
     <div class="grid" data-testid="apps">
       @for (c of cards(); track c.id) {
         <bx-card quiet compact stretch [heading]="c.heading" [headingLevel]="3" [attr.data-app]="c.id">
-          <bx-badge bx-card-meta [tone]="c.tone">{{ c.state }}</bx-badge>
+          @if (c.state) {
+            <bx-badge bx-card-meta [tone]="c.tone">{{ c.state }}</bx-badge>
+          }
           <div class="line">
             <div>
               @if (c.what) {
@@ -219,13 +223,14 @@ export class AppsPage {
   private reading: Promise<void> | null = null;
   private ended = false;
 
-  protected readonly cards = computed(() =>
-    (this.answer()?.apps ?? []).map((row) => {
+  protected readonly cards = computed(() => [
+    ...(this.answer()?.apps ?? []).map((row) => {
       const card = appCard(row, this.language.lang(), this.onMac);
       const opening = this.onMac && (row.state === 'starting' || this.pending().has(row.id));
       return { ...card, opening, open: card.open && !opening };
     }),
-  );
+    ...(this.answer()?.panels ?? []).map((p) => ({ ...panelCard(p, this.language.lang()), opening: false })),
+  ]);
 
   constructor() {
     const width = () => this.phone.set(this.narrow.matches);
@@ -312,6 +317,11 @@ export class AppsPage {
   }
 
   protected async open(id: string): Promise<void> {
+    const panel = this.answer()?.panels?.find((p) => `panel-${p.id}` === id);
+    if (panel) {
+      if (isPanelAddress(panel.address)) window.open(panel.address, '_blank', 'noopener,noreferrer');
+      return;
+    }
     const row = this.row(id);
     // A second tap can come before Open is drawn as disabled.
     if (!row || !isAppAddress(row.address) || this.pending().has(id)) return;
