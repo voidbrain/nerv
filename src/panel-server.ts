@@ -139,7 +139,7 @@ export function quickAnswer(
   const { running, waiting, stopped } = now.queues;
   const n = now.approvals;
   if (
-    /^(quante code (ci sono|sono (attive|in corso|ferme|in attesa)|lavorano|girano)( (ora|adesso))?|come (vanno|stanno) le code|come va la coda|a che punto (sono|stanno) le code)$/.test(
+    /^(quante code ((ci )?sono (attive|in corso|ferme|in attesa)|ci sono|lavorano|girano)( (ora|adesso))?|come (vanno|stanno) le code|come va la coda|a che punto (sono|stanno) le code)$/.test(
       words,
     )
   )

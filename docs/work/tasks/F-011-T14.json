@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-011-T14",
+  "parent": "F-011",
+  "title": "The Mosaico gets a fourth agent, and one more way to ask about the queues",
+  "goal": "Qwen is no longer cut off the Mosaico's rings, and a plain question about the queues is answered at once",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-25 in chat: Qwen was missing from the Mosaico's rings. GET /api/panel carries up to four agents, those without a reading last (it was three, and Qwen is the fourth)",
+    "Owner 2026-12-25 in chat: \"quante code ci sono attive\" went to Misato's model instead of NERV's own numbers. It, and the same with in corso, ferme or in attesa, is answered without a model; a question with more in it still goes to Misato"
+  ],
+  "dependsOn": [
+    "F-011-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2684,
+      "note": "a fourth agent and one more queue question"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
