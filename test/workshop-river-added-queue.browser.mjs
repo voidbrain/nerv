@@ -86,6 +86,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${band('q3-p1')}?.closest('[data-zone="past"]')`, 10000);
         assert.equal(await evaluate(`${next}.querySelectorAll('li[data-state]').length`), 1);
         assert.match(await text(next), new RegExp(w.save), 'nor is its card the next batch’s');
+        // Nor does one the owner refused silence the next batch.
+        kept?.db.exec("UPDATE queue_grants SET state = 'refused' WHERE queue = 3");
+        await fixture.open(b);
+        await until(`(${next}?.textContent ?? '').includes(${JSON.stringify(w.save)})`, 10000);
         kept?.db.exec('DELETE FROM queue_grants WHERE queue = 3');
 
         // Once the queue's end time has passed, the card promises neither a Save nor a start card.

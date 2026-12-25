@@ -1028,8 +1028,10 @@ export function makeServer(
             const needs = (card: typeof own) =>
               grants && !off ? ownerApproval(card, { runner: terms.runner, standingLive, ended }) : null;
             const approval = used ? null : needs(open ? own : null);
-            // The River may know that this batch is over (overQueues): its approved card is not the next batch's.
-            const after = open && own?.state === 'approved' && limit?.left !== 0 ? needs(null) : null;
+            // The River may know that this batch is over (overQueues): its decided card is not the next batch's. One that
+            // still waits is said, over or not.
+            const after =
+              open && ['approved', 'refused'].includes(own?.state ?? '') && limit?.left !== 0 ? needs(null) : null;
             return {
               ...b,
               prWait: store.queuePrWait?.(b) ?? null,
