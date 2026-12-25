@@ -98,7 +98,8 @@ export async function findDropped(
   const open = limit.open ?? opendir;
   let left = limit.entries ?? MAX_ENTRIES;
   let partial = false;
-  const paths = new Set<string>();
+  /** Each path with the place of its root, so the answer keeps their order whichever folder answers first. */
+  const paths = new Map<string, number>();
   const unread = new Set<string>();
   const silent = new Set<string>();
   const seen = new Set<string>();
@@ -140,7 +141,7 @@ export async function findDropped(
             // The browser cuts the date to a whole millisecond.
             if (is?.size !== file.size || Math.abs(is.mtimeMs - file.modified) >= 2) continue;
             if (paths.size === MAX_FOUND) partial = true;
-            else paths.add(at);
+            else paths.set(at, roots.indexOf(root));
           }
         }
       } catch (e) {
@@ -157,7 +158,8 @@ export async function findDropped(
       await within(end - Date.now(), looked).catch(() => (partial = true));
       if (partial) break;
     }
-  return { paths: [...paths], partial, unread: [...unread], silent: [...silent] };
+  const inOrder = [...paths].sort(([, a], [, b]) => a - b).map(([path]) => path);
+  return { paths: inOrder, partial, unread: [...unread], silent: [...silent] };
 }
 
 /**
