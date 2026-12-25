@@ -305,7 +305,6 @@
         "test/lilith-panel.browser.mjs",
         "test/one-press.browser.mjs",
         "test/pilots-panel.browser.mjs",
-        "test/eva-cages.browser.mjs",
         "test/bases-panel.browser.mjs",
         "test/needs-land-swipe.browser.mjs",
         "test/comms-panel.browser.mjs",
@@ -476,6 +475,7 @@
     {
       "id": "browser-workshop-l",
       "files": [
+        "test/eva-cages.browser.mjs",
         "test/workshop-river-landing-read.browser.mjs",
         "test/page-theme.browser.mjs",
         "test/eva-old-look.browser.mjs",
