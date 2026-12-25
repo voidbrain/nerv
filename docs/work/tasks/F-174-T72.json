@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-174-T72",
+  "parent": "F-174",
+  "title": "Terminals go on through an update or a restart of NERV",
+  "goal": "An agent that works in a terminal does not notice that NERV was updated",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-25 in chat, on moving from herdr: \"An update or restart of NERV ends every terminal: can we do something? keep / save / restore?\"; on the protected folders: \"we did to avoid unintentional actions but this must not block working and migration\"; on the limit of 8 and on the agent view and --bg: \"can raise\"",
+    "Design first, in docs/decisions/web-terminals.md, with a security review: the terminal host becomes a launchd job of its own instead of a child of the service, and the service joins it again after a restart. How the service and the host prove who they are to each other is decided there; the private pipe of today was chosen because any program of the same user can open a socket, so the reason is answered, not dropped",
+    "After nerv update and after a crash of the service every terminal goes on: same program, same folder, the output kept so far, its agent state and its ledger entry. A failing test first with a stand-in service that is killed and started again; output written while no service runs is held back, never lost",
+    "An update that changes the host itself says so before it starts and names the terminals it ends; one that does not leaves the host alone. nerv uninstall and a stop asked by the owner for good still end every terminal",
+    "The guard, the one-time tickets, the sign-in and the ledger stay as they are; a terminal whose device was removed while the service was away is closed to it at the join"
+  ],
+  "dependsOn": [
+    "F-174-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2696,
+      "train": 2697,
+      "commit": "04a51cea7f448da637f3bf4722e371df17490093"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2696,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -11,7 +11,13 @@ import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { TERMINAL_AGENTS } from '../src/terminal-agents.ts';
 import { GUARDED_GIT } from '../src/terminal-guard.ts';
-import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from '../src/terminal-layout.ts';
+import {
+  MAX_WINDOWS,
+  readTerminalLayout,
+  saveTerminalLayout,
+  usedCommands,
+  useCommand,
+} from '../src/terminal-layout.ts';
 import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
 import type { SavedWindow, TerminalList } from '../src/terminal-view.ts';
 import {
@@ -304,13 +310,20 @@ test('a guard that fails takes no place and writes no opening', async (t) => {
   assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 201);
 });
 
-test('at most eight terminals, counted while they open too', async (t) => {
+test('F-174-T74: at most 24 terminals, counted while they open too', async (t) => {
   const b = await base(t);
   const all = await Promise.all(
     Array.from({ length: MAX_TERMINALS + 3 }, () => b.call('POST', '/api/terminals', b.session, { folder: 'home' })),
   );
-  assert.equal(MAX_TERMINALS, 8);
-  assert.equal(all.filter((r) => r.status === 201).length, 8);
+  assert.equal(MAX_TERMINALS, 24);
+  assert.equal(all.filter((r) => r.status === 201).length, 24);
+  assert.ok(MAX_WINDOWS >= 2 * MAX_TERMINALS, 'a layout keeps every terminal, and as many ended or other windows');
+  // Two pages that reload at once each ask one ticket per terminal: the first must still be good.
+  const ids = all.filter((r) => r.status === 201).map((r) => String(r.body.id));
+  const tickets: string[] = [];
+  for (const id of [...ids, ...ids])
+    tickets.push(String((await b.call('POST', `/api/terminals/${id}/ticket`, b.session)).body.ticket));
+  assert.ok(b.terminals.take(tickets[0]!), 'the first ticket was not pushed out');
   assert.equal(all.filter((r) => r.status === 409).length, 3);
   await b.call('DELETE', `/api/terminals/${all.find((r) => r.status === 201)!.body.id}`, b.session);
   assert.equal(
@@ -659,7 +672,7 @@ test('F-174-T03: a malformed layout is refused, and so is anyone but the signed-
     [{ ...LEFT, y: null }],
     [{ ...LEFT, more: 1 }],
     [LEFT, LEFT],
-    Array.from({ length: 17 }, (_, i) => ({ ...LEFT, id: LEFT.id.slice(0, -2) + String(10 + i) })),
+    Array.from({ length: MAX_WINDOWS + 1 }, (_, i) => ({ ...LEFT, id: LEFT.id.slice(0, -2) + String(10 + i) })),
   ];
   for (const windows of bad)
     assert.equal((await b.call('PUT', LAYOUT, b.session, { windows })).status, 400, JSON.stringify(windows));

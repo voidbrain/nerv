@@ -4,7 +4,7 @@
   "parent": "F-011",
   "title": "The Apps page shows a paired panel with a link to its own page",
   "goal": "The owner opens the Mosaico's page from NERV's list of apps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A card per entry of panels in GET /api/apps (F-011-T08), with the Apps page's own card (F-265-T05): the owner's name for it, the host name as text, Open in a new tab without opener or referrer, only to http://<host>.local/nerv, in English and Italian",
     "The card goes away once the panel is withdrawn; a browser test covers both"
@@ -19,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2693,
+      "train": 2695,
+      "commit": "649b30d05b56309c27ca98081008c48433560980"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -33,7 +42,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2693,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]

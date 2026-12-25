@@ -503,3 +503,28 @@ test('F-265-T05: by another name than its own machine’s, NERV opens websites o
     assert.deepEqual(errors, []);
   });
 });
+
+test('F-011-T10: a paired panel has its card, and Open leads to its own page', { timeout: 180000 }, async (t) => {
+  let panels = [{ id: 'p1', name: 'Desk panel', host: 'desk-1', address: 'http://desk-1.local/nerv' }];
+  const service = await nerv(t, async () => ({ status: 200, body: { mac: true, apps: [], panels } }));
+  await browser(async ({ page, evaluate, until, errors }) => {
+    await service.open(page);
+    await until(`!!${button('panel-p1', 'open')}`, 30000);
+    assert.equal(await evaluate(text('[data-app="panel-p1"] h3')), '📟 Desk panel');
+    assert.equal(await evaluate(`!!document.querySelector('[data-app="panel-p1"] bx-badge')`), false, 'no state shown');
+    assert.doesNotMatch(await evaluate(text('nerv-apps-page')), /No app yet/);
+    await evaluate(`window.open = (...given) => { window.opened = given; return null; }; 0`);
+    await tap(page, button('panel-p1', 'open'));
+    assert.deepEqual(await evaluate('window.opened'), [panels[0].address, '_blank', 'noopener,noreferrer']);
+    await evaluate(AXE_SOURCE);
+    for (const width of [1440, 320]) {
+      await size(page, width);
+      await until(`innerWidth === ${width}`, 10000);
+      assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth`), true, `${width} px`);
+      assert.deepEqual(await evaluate(axeRun('nerv-apps-page')), NO_FINDINGS);
+    }
+    panels = [];
+    await until(`!${card('panel-p1')}`, 20000);
+    assert.deepEqual(errors, []);
+  });
+});

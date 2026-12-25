@@ -112,7 +112,7 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 - **The environment.**
   Only the coding jobs' allowlist (`PATH`, `HOME`, `LANG`, `TERM`,
   the agents' own config folders); NERV's own secrets and variables are never passed.
-- **Limits.** At most 8 terminals per base. A terminal ends when its shell exits or the owner closes it; there is no
+- **Limits.** At most 24 terminals per base (8 until 2026-12-25, F-174-T74). A terminal ends when its shell exits or the owner closes it; there is no
   idle kill (an agent may run for hours). Each keeps the last 256 KB of output in memory only, so a reload or a second
   device redraws it; nothing of a terminal's output is written to disk.
 
