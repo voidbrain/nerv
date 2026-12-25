@@ -61,9 +61,11 @@ import {
   landingPrs,
   servedLanes,
   APPROVAL_NEXT,
+  NEEDS_SAVE,
   STOPS_AFTER,
   JOBS_USED,
   pastLimit,
+  servedLimits,
   waitReason,
   tickState,
   type CarryBatch,
@@ -187,9 +189,11 @@ interface ServedBatch extends ServedLane {
   /** B-368-T02: the agent outside NERV's runner on it. */
   agent?: QueueAgent | null;
   /** B-602: what its queue still needs from the owner (ownerApproval). */
-  approval?: 'waits' | 'next';
+  approval?: 'waits' | 'next' | 'save';
   /** B-602: the jobs its queue's limit leaves and the steps it started (QueueGrants.jobLimit); null with no limit. */
   limit?: { left: number; started: string[] } | null;
+  /** B-602: the batch runs whole on its own card or an outside agent while it is on its lane. */
+  whole?: boolean;
 }
 
 /**
@@ -1630,6 +1634,10 @@ export class RiverView {
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
     // F-170-T15: a step on a night queue (its batch or a draft) is in no day queue's planned batch.
     const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
+    const open = new Set(this.split().open.map((b) => b.queue));
+    const started = new Set(
+      this.served().flatMap((b) => (b.limit && !(b.whole && open.has(b.queue)) ? b.limit.started : [])),
+    );
     return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       controls: this.store.controls(),
@@ -1641,7 +1649,7 @@ export class RiverView {
       landing: new Set(this.landingAbove().keys()),
       limits: this.runLimits(),
       named: this.namedRuns(),
-      started: new Set(this.served().flatMap((b) => b.limit?.started ?? [])),
+      started,
       heldSkips: heldSkipSteps(this.skipMarks(), this.byId(), new Set(this.metDone().keys())),
     });
   }
@@ -1895,7 +1903,7 @@ export class RiverView {
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.
     const waits = waitsNote(b.id, plan, (id) => labels.get(id)!, t, through);
-    // B-602: a queue with no batch on its lane says on its first one that it needs the owner's approval.
+    // B-602: a queue with no batch on its lane says on its first one what it still needs from the owner.
     const first = !plan.some((x) => x.queue === b.queue && x.round < b.round);
     const head = state ?? (first ? this.approvalWait(b.queue, count) : null);
     const say = (on: string | null) => [head, on].filter((x) => x).join(' · ');
@@ -2019,17 +2027,13 @@ export class RiverView {
   );
   /** B-602: the jobs a limited queue may still start: as NERV counts them, else its setting (+ Queue's "N jobs"). */
   private readonly runLimits = computed(() => {
-    const limits = new Map(
+    const fromRuns = new Map(
       runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
         a.run?.until && 'steps' in a.run.until ? [[a.queue, a.run.until.steps] as const] : [],
       ),
     );
-    for (const { queue, limit } of this.served()) {
-      if (queue > this.lanes()) continue;
-      if (limit) limits.set(queue, limit.left);
-      else if (limit === null) limits.delete(queue);
-    }
-    return limits;
+    const open = new Set(this.split().open.map((b) => b.queue));
+    return servedLimits(fromRuns, this.served(), open, this.lanes());
   });
   /**
    * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A queue above
@@ -2474,19 +2478,21 @@ export class RiverView {
     return (h.state === 'paused' || h.state === 'stopped') && !held && this.store.controlsRead() !== false;
   }
   /**
-   * B-602: that the queue waits for the owner's approval, or that NERV has yet to ask for it, while its health names no
-   * cause; one it names is said by the queue's head (B-545: no card repeats it) or by its running batch.
+   * B-602: that the queue waits for the owner's Save or start card, or that NERV has yet to make one (opencode-local),
+   * while its health names no other cause; a card is said by the queue's head (B-545: no card repeats it) and other
+   * causes by its running batch.
    */
   private approvalWait(queue: number, count: number): string | null {
     if (queue > count || this.store.controls().some((c) => c.queue === queue)) return null;
+    const approval = this.served().find((b) => b.queue === queue)?.approval;
+    if (!approval) return null;
     if (
       this.health()
         .get(queue)
-        ?.causes.some((c) => c !== 'other')
+        ?.causes.some((c) => c !== 'other' && !(c === 'needs-save' && approval === 'save'))
     )
       return null;
-    const approval = this.served().find((b) => b.queue === queue)?.approval;
-    if (!approval) return null;
+    if (approval === 'save') return NEEDS_SAVE[this.language()];
     return approval === 'waits' ? this.t().rvHealthApproval : APPROVAL_NEXT[this.language()];
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */

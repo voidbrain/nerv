@@ -27,7 +27,7 @@ import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { validPage } from './comms-view.ts';
 import { ownerApproval } from './batch-river.ts';
-import { runRows } from './queue-runs.ts';
+import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
@@ -49,7 +49,7 @@ import { parseRunnerEvents } from './job-events.ts';
 import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
-import { parseQueueSetting } from './queue-setting.ts';
+import { parseQueueSetting, queueTerms } from './queue-setting.ts';
 import { ActionStillRunning, RpcFault, SETTING_CHANGED } from './rpc.ts';
 import { confirmPushToTalkDraft, preparePushToTalkDraft, prepareSpokenReply, type VoiceLanguage } from './voice.ts';
 import type { ModelChange } from './model-setup.ts';
@@ -985,31 +985,56 @@ export function makeServer(
           return;
         }
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
-        const agents = store.queueHealth ? runRows(store.forecastSettings?.().get() ?? {}, Date.now())[0]!.agents : [];
+        const now = new Date(options.clock ? options.clock() : Date.now());
+        const settings = store.queueHealth ? (store.forecastSettings?.().get() ?? {}) : {};
+        const home = (store as { home?: string }).home;
+        const config = home ? readConfig(home) : undefined;
         reply(200, {
           // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval, and the jobs its
           // limit leaves.
           batches: store.queueBatches().map((b) => {
             const grants = store.queueHealth ? store.queues?.().grants : undefined;
             const own = grants?.get(b.queue, b.batch) ?? null;
-            const run = agents.find((a) => a.queue === b.queue)?.run;
-            const steps = run?.until && 'steps' in run.until ? run.until.steps : null;
+            const terms = queueTerms(
+              settings,
+              b.queue,
+              now,
+              config?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
+              config?.models?.local?.model,
+            );
             // An opencode-local queue has no approval of its own that counts jobs: each batch asks with a card.
-            const counted = run?.runner !== 'opencode-local';
-            const jobs = (counted ? grants?.jobLimit(b.queue, steps) : steps && { left: steps, started: [] }) || null;
+            const counted = terms.runner !== 'opencode-local';
+            const limit = !grants
+              ? null
+              : counted
+                ? grants.jobLimit(b.queue, terms.steps, now)
+                : terms.steps === null
+                  ? null
+                  : { left: terms.steps, started: [] };
             // The limit binds the jobs of the queue's own approval: a batch started on a card of its own, or run by an
-            // agent outside NERV, runs whole.
-            const whole = (own?.state === 'approved' && !own.cover) || (b.agent && !b.agent.ended);
-            const limit =
-              jobs && whole ? { left: b.steps.filter((s) => s.state === 'open').length, started: [] } : jobs;
+            // agent outside NERV, runs whole while it is on its lane.
+            const open = b.steps.some((s) => s.state === 'open');
+            const whole = open && ((own?.state === 'approved' && !own.cover) || (!!b.agent && !b.agent.ended));
             // Once the limit is used up only a save asks again.
-            const used = limit?.left === 0;
-            const approval = grants && !used ? ownerApproval(own, grants.standing(b.queue)) : null;
+            const used = limit?.left === 0 && !whole;
+            const standing = grants?.standing(b.queue) ?? null;
+            const standingLive =
+              !!grants &&
+              grants.standingLive(standing, now) &&
+              standing.runner === terms.runner &&
+              standing.model === terms.model;
+            const ended = terms.until !== null && terms.until <= now.toISOString();
+            const off = settings.queues !== undefined && b.queue > settings.queues;
+            const approval =
+              grants && !used && !off
+                ? ownerApproval(open ? own : null, { runner: terms.runner, standingLive, ended })
+                : null;
             return {
               ...b,
               prWait: store.queuePrWait?.(b) ?? null,
               ...(approval ? { approval } : {}),
               ...(grants ? { limit } : {}),
+              ...(grants && whole ? { whole: true } : {}),
             };
           }),
           past: store.queuePast?.() ?? [],

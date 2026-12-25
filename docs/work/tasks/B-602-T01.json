@@ -6,8 +6,8 @@
   "goal": "A batch the store still has open with nothing left to do stands in the River's past; a skipped step never looks done; a queue limited to N jobs plans N steps; a queue that needs the owner's approval says so.",
   "status": "implemented",
   "acceptance": [
-    "The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's approval.",
-    "A frozen batch larger than its queue's limit shows only the steps that will run and says that the queue stops after them; once the jobs are used up nothing more is planned and the card asks for a save, not an approval."
+    "The old batch is in the past with its skipped steps drawn skipped, the next batch holds one step, and its card says that the queue waits for the owner's Save (or for a start card only where the supervisor makes one, and promises nothing once its end time has passed).",
+    "A frozen batch larger than its queue's limit shows only the steps that will run and says that the queue stops after them; once the jobs are used up nothing more is planned and the card says its jobs are used up and a Save gives it new ones, not a start card."
   ],
   "dependsOn": [],
   "resources": [

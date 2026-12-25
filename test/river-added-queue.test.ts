@@ -2,10 +2,13 @@
 // five green ticks, three of them on skipped steps, then a next batch of ten. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
 import * as river from '../src/batch-river.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { QueueGrants } from '../src/queue-grants.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 
 const node = (n: number, over: Partial<WorkGraphNode> = {}) =>
   ({
@@ -123,16 +126,25 @@ test('B-602: a queue limited to N jobs plans N steps and no more; the others get
   ]);
 });
 
-test("B-602: what a queue still needs from the owner, from its batch's grant and its own", () => {
-  const g = (state: string) => ({ state });
-  assert.equal(river.ownerApproval(null, null), 'next', 'no card yet');
-  assert.equal(river.ownerApproval(null, g('ended')), 'next', 'a Pause ended it');
-  assert.equal(river.ownerApproval(null, g('proposed')), 'waits');
-  assert.equal(river.ownerApproval(g('proposed'), null), 'waits', "the batch's own card");
-  assert.equal(river.ownerApproval(null, g('approved')), null);
-  assert.equal(river.ownerApproval(g('approved'), null), null);
-  assert.equal(river.ownerApproval(null, g('refused')), null, 'asked again only by a save');
-  assert.equal(river.ownerApproval(g('refused'), g('ended')), null);
+test("B-602: what a queue still needs from the owner, from its batch's grant, runner and Save", () => {
+  const g = (state: string, cover: string | null = null) => ({ state, cover });
+  const claude = { runner: 'claude', standingLive: false };
+  const local = { runner: 'opencode-local', standingLive: false };
+  assert.equal(river.ownerApproval(null, claude), 'save', 'sandboxed runner waits for Save, not a card');
+  assert.equal(river.ownerApproval(null, { ...claude, standingLive: true }), null, 'covered by Save');
+  assert.equal(river.ownerApproval(null, { ...claude, ended: true }), null, 'end time passed: promises nothing');
+  assert.equal(river.ownerApproval(null, local), 'next', 'opencode-local asks with a start card');
+  assert.equal(river.ownerApproval(null, { ...local, ended: true }), null, 'opencode-local past end');
+  assert.equal(river.ownerApproval(g('proposed'), local), 'waits', 'waiting opencode-local card');
+  assert.equal(river.ownerApproval(g('proposed'), claude), 'waits', 'waiting start card on sandboxed runner');
+  assert.equal(river.ownerApproval(g('approved'), claude), null, 'own approved card');
+  assert.equal(river.ownerApproval(g('approved', 'g1'), { ...claude, standingLive: true }), null, 'covered batch');
+  assert.equal(river.ownerApproval(g('approved', 'g1'), claude), 'save', 'covered batch whose Save ended');
+  assert.equal(river.ownerApproval(g('approved', 'g1'), { ...claude, ended: true }), null);
+  assert.equal(river.ownerApproval(g('refused'), local), null, 'refused card: health says why');
+  assert.equal(river.ownerApproval(g('refused'), claude), null);
+  assert.equal(river.NEEDS_SAVE.en, 'waits for your Save: press Save in the River');
+  assert.equal(river.NEEDS_SAVE.it, 'aspetta il tuo Salva: premi Salva nel River');
 });
 
 // Review of #2577: a queue limited to 1 job, whose batch was frozen with five open steps, showed five to do; and once its
@@ -211,6 +223,119 @@ test('B-602: the jobs a queue has left, from its own approval, else from its set
   assert.deepEqual(grants.jobLimit(1, 3, now), { left: 3, started: [] }, 'ended before its jobs were used');
   row('approved', null, '2030-01-03');
   assert.equal(grants.jobLimit(1, 1, now), null, 'approved with no limit');
+  // Legacy pre-F-268 proposed row is never live and never overrides the saved step limit.
+  db.exec('DELETE FROM queue_standing');
+  row('proposed', null, '2030-01-04');
+  assert.deepEqual(grants.jobLimit(1, 1, now), { left: 1, started: [] }, 'legacy proposed row with no steps');
+  db.exec('DELETE FROM queue_standing');
+  row('proposed', 5, '2030-01-05');
+  assert.deepEqual(grants.jobLimit(1, 1, now), { left: 1, started: [] }, 'legacy proposed row with other steps');
+});
+
+test('B-602: servedLimits keeps a whole batch on its lane and never lets an over batch overwrite the next limit', () => {
+  const twoOpen = [{ state: 'open' }, { state: 'open' }];
+  const fromRuns = new Map([
+    [1, 1],
+    [2, 3],
+    [3, 1],
+    [4, 2],
+    [5, 1],
+  ]);
+  const served = [
+    { queue: 1, steps: twoOpen, limit: { left: 1 }, whole: true },
+    { queue: 2, steps: [{ state: 'done' }], limit: { left: 2 } },
+    { queue: 3, steps: twoOpen, limit: { left: 1 }, whole: true },
+    { queue: 4, steps: [{ state: 'done' }], limit: { left: 0 } },
+    { queue: 5, steps: twoOpen, limit: null },
+  ];
+  // Queue 1 is over (not in open), queue 3 is open on its lane.
+  const limits = river.servedLimits(fromRuns, served, new Set([3, 5]), 5);
+  assert.equal(limits.get(1), 1, 'over batch with own card does not overwrite the new run limit');
+  assert.equal(limits.get(2), 2, 'closed batch keeps remaining jobs of its standing grant');
+  assert.equal(limits.get(3), 2, 'open batch on its own card runs whole');
+  assert.equal(limits.get(4), 0, 'used-up closed batch stays at 0');
+  assert.equal(limits.has(5), false, 'standing grant with no limit removes the run limit');
+});
+
+test('B-602: GET /api/live-index/queue-batches reports Save, card and run limits as the supervisor does', async () => {
+  const nowMs = Date.parse('2030-01-08T09:00:00.000Z');
+  const store = new Store(':memory:');
+  const token = 't'.repeat(32);
+  const server = makeServer(store, token, { clock: () => nowMs });
+  try {
+    Object.assign(store, { queueHealth: () => [] });
+    const run = (runner: 'claude' | 'opencode-local', queue: number, until?: { steps: number } | { at: number }) => ({
+      runner,
+      model: 'default',
+      start: 'now' as const,
+      queue,
+      ...(until ? { until } : {}),
+    });
+    store.forecastSettings().save({
+      queues: 8,
+      runs: [
+        run('claude', 1, { steps: 1 }),
+        run('claude', 2, { steps: 1 }),
+        run('claude', 3, { at: nowMs - 60_000 }),
+        run('claude', 4),
+        run('claude', 5),
+        run('opencode-local', 6, { steps: 1 }),
+        run('opencode-local', 7, { at: nowMs - 60_000 }),
+        run('claude', 8, { steps: 1 }),
+      ],
+    });
+    for (let q = 1; q <= 7; q++) store.queues().freeze(q, [id(q)]);
+    store.queues().freeze(8, [id(8), id(9)]);
+    // Queue 2: legacy proposed standing row with steps = null.
+    store.db.exec(
+      "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('legacy', 2, 'claude', 'default', NULL, 'proposed', '2030-01-01')",
+    );
+    // Queue 4: live approved standing grant.
+    const g4 = { queue: 4, runner: 'claude' as const, model: 'default', base: null };
+    store.queues().grants.setStanding(g4, 'ap-4', new Date(nowMs));
+    // Queue 5: real waiting start card (e.g. switch offer) on a sandboxed queue.
+    const b5 = store.queues().current(5)!;
+    store.queues().grants.propose(5, 1, b5.frozen, [{ step: id(5), repo: 'alpha', runner: 'codex', model: 'default' }]);
+    // Queue 8: batch approved on its own card (cover = null) with 2 open steps and until { steps: 1 }.
+    const b8 = store.queues().current(8)!;
+    store
+      .queues()
+      .grants.propose(8, 1, b8.frozen, [{ step: id(8), repo: 'alpha', runner: 'claude', model: 'default' }]);
+    store.queues().grants.setApproval(8, 1, 1, 'ap-8');
+    store.queues().grants.approve(8, 1, 'ap-8');
+
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const { port } = server.address() as AddressInfo;
+    const res = await fetch(`http://127.0.0.1:${port}/api/live-index/queue-batches`, {
+      headers: { authorization: `Bearer ${token}`, connection: 'close' },
+    });
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as {
+      batches: {
+        queue: number;
+        approval?: string;
+        limit?: { left: number; started: string[] } | null;
+        whole?: boolean;
+      }[];
+    };
+    const byQueue = new Map(data.batches.map((b) => [b.queue, b]));
+    assert.equal(byQueue.get(1)?.approval, 'save', 'unsaved claude queue waits for Save');
+    assert.deepEqual(byQueue.get(1)?.limit, { left: 1, started: [] });
+    assert.equal(byQueue.get(2)?.approval, 'save', 'legacy proposed standing row still waits for Save');
+    assert.deepEqual(byQueue.get(2)?.limit, { left: 1, started: [] }, 'legacy proposed row does not clear step limit');
+    assert.equal(byQueue.get(3)?.approval, undefined, 'claude queue past its end time promises nothing');
+    assert.equal(byQueue.get(4)?.approval, undefined, 'saved claude queue needs nothing');
+    assert.equal(byQueue.get(5)?.approval, 'waits', 'real waiting start card on claude queue');
+    assert.equal(byQueue.get(6)?.approval, 'next', 'opencode-local queue asks with a card next');
+    assert.equal(byQueue.get(7)?.approval, undefined, 'opencode-local queue past its end time promises nothing');
+    assert.deepEqual(byQueue.get(8)?.limit, { left: 1, started: [] }, 'whole batch keeps the run limit separate');
+    assert.equal(byQueue.get(8)?.whole, true);
+    assert.equal(byQueue.get(8)?.approval, undefined);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    store.close();
+  }
 });
 
 // Second review of #2577: the steps left out were listed as free, with a day; and the one step drawn could be another

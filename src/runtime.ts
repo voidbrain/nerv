@@ -2161,9 +2161,7 @@ export class Runtime implements StoreApi {
   private queueStore?: QueueStore;
   /** B-283-T02: the queues that ran (from `nerv queue`, in the same database), for the forecast's speed per queue. */
   queuesRan(): number {
-    this.orderDrafts();
-    this.queueStore ??= new QueueStore(this.healthDb!);
-    return this.queueStore.queuesRan();
+    return this.queues().queuesRan();
   }
   /** B-439-T06: each runner's newest queue job start, on this process's own connection (the Runtime has no `db`). */
   runnerLastStarts(): Map<string, string> {
@@ -2206,8 +2204,7 @@ export class Runtime implements StoreApi {
   }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
-    this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+    return this.queues().served();
   }
   /** B-368-T04: the registered outside agents still alive, as read-only running jobs. */
   outsideAgentJobs(): import('./coding-job-output.ts').CodingJobSummary[] {
@@ -2216,8 +2213,7 @@ export class Runtime implements StoreApi {
   }
   /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
   queuePast(): PastQueueBatch[] {
-    this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!)).past();
+    return this.queues().past();
   }
   private openPrCounts?: OpenPrCounts;
   /**
@@ -2231,8 +2227,7 @@ export class Runtime implements StoreApi {
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {
-    this.orderDrafts();
-    const q = (this.queueStore ??= new QueueStore(this.healthDb!));
+    const q = this.queues();
     // F-185-T26: the steps the owner named on the queue's + Queue run go first.
     const run = runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run;
     // F-252-T01: a verify queue freezes only implemented steps whose work merged.
@@ -2254,7 +2249,8 @@ export class Runtime implements StoreApi {
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues(): QueueStore {
     this.orderDrafts();
-    return (this.queueStore ??= new QueueStore(this.healthDb!));
+    const base = () => (this.home ? readConfig(this.home).base.id : null);
+    return (this.queueStore ??= new QueueStore(this.healthDb!, base));
   }
   /** F-170-T15: Confirm batch, packed by the hours the live index gives the drafts. */
   queueConfirm(queue: number): Promise<QueueBatch> {

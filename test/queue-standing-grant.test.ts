@@ -2146,4 +2146,29 @@ describe('F-268-T04 a Save ends the batch that runs on its own card', { skip: pr
     assert.equal(h.queues.grants.jobLimit(1, 3)?.left, 1);
     assert.deepEqual(h.pending(), []);
   });
+
+  it('B-602: a legacy proposed standing row does not override jobLimit and still waits for a Save', async () => {
+    const h = setup();
+    const runs = [run('claude', { until: { steps: 1 } })];
+    h.store.forecastSettings().save({ queues: 1, runs });
+    h.queues.freeze(1, [A1, A2]);
+    h.store.db.exec(
+      "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('legacy', 1, 'claude', 'default', NULL, 'proposed', '2030-01-01')",
+    );
+    assert.deepEqual(h.queues.grants.jobLimit(1, 1), { left: 1, started: [] });
+    await h.supervisor.tick();
+    assert.deepEqual(h.supervisor.status()[0]?.causes, ['needs-save']);
+    assert.match(h.supervisor.status()[0]?.wait ?? '', /waits for your Save/);
+    assert.equal(h.agents.length, 0);
+    assert.deepEqual(h.pending(), []);
+
+    assert.deepEqual(saves(h, 1, runs, [1]), [1]);
+    await h.supervisor.settingsSaved(false);
+    await h.settled();
+    assert.deepEqual(
+      h.queues.grants.jobs(1, 1).map((j) => j.step),
+      [A1],
+    );
+    assert.deepEqual(h.queues.grants.jobLimit(1, 1), { left: 0, started: [A1] });
+  });
 });

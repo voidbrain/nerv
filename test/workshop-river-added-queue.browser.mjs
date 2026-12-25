@@ -11,8 +11,14 @@ import { riverMock } from './fixtures/river-mock.mjs';
 const CLOCK = pinClock();
 const id = (/** @type {number} */ n) => `alpha:F-001-T${n}`;
 const WORDS = {
-  en: { next: 'asks for your approval next', waits: 'waits for your approval', noJob: 'no job runs' },
+  en: {
+    save: 'waits for your Save: press Save in the River',
+    next: 'asks for your approval next',
+    waits: 'waits for your approval',
+    noJob: 'no job runs',
+  },
   it: {
+    save: 'aspetta il tuo Salva: premi Salva nel River',
     next: 'sta per chiedere la tua approvazione',
     waits: 'aspetta la tua approvazione',
     noJob: 'nessun job in corso',
@@ -56,15 +62,60 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await text(`${next}.querySelector('.bx-bb-label')`), 'Q-03·2');
         assert.equal(await evaluate(`${next}.querySelectorAll('li[data-state]').length`), 1);
         assert.equal(await evaluate(`!!${band('q3-b2')}`), false, 'the limit is one job');
-        assert.match(await text(next), new RegExp(w.next));
-        assert.doesNotMatch(await text(next), new RegExp(w.noJob));
+        assert.match(await text(next), new RegExp(w.save));
+        assert.doesNotMatch(await text(next), new RegExp(`${w.next}|${w.waits}|${w.noJob}`));
 
+        // A legacy proposed standing row still waits for Save and keeps the 1-job limit.
         kept?.db.exec(
-          "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('p', 3, 'claude', 'default', 1, 'proposed', '2030-01-01')",
+          "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('p', 3, 'claude', 'default', NULL, 'proposed', '2030-01-01')",
         );
         await fixture.open(b);
+        await until(`!!${band('q3-p1')}?.closest('[data-zone="past"]')`, 10000);
+        await until(`(${next}?.textContent ?? '').includes(${JSON.stringify(w.save)})`, 10000);
+        assert.equal(await evaluate(`${next}.querySelectorAll('li[data-state]').length`), 1);
+        assert.doesNotMatch(await text(next), new RegExp(`${w.waits}|${w.next}`));
+
+        // An over batch that ran on its own card does not overwrite the next batch's 1-job limit.
+        const frozen = kept?.queues().current(3)?.frozen ?? '2030-01-01T00:00:00Z';
+        kept?.db
+          .prepare(
+            "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, created) VALUES(3, 1, ?, 'ap-old', 'approved', '[]', 1, '2030-01-01')",
+          )
+          .run(frozen);
+        await fixture.open(b);
+        await until(`!!${band('q3-p1')}?.closest('[data-zone="past"]')`, 10000);
+        assert.equal(await evaluate(`${next}.querySelectorAll('li[data-state]').length`), 1);
+        kept?.db.exec('DELETE FROM queue_grants WHERE queue = 3');
+
+        // Once the queue's end time has passed, the card promises neither a Save nor a start card.
+        const run = /** @type {const} */ ({ runner: 'claude', model: 'default', start: 'now' });
+        kept?.forecastSettings().save({
+          queues: 3,
+          hoursPerDay: 4,
+          runs: [run, run, { ...run, until: { at: Date.now() - 60_000 } }],
+        });
+        await fixture.open(b);
+        await until(`!!${band('q3-p1')}?.closest('[data-zone="past"]')`, 10000);
+        assert.doesNotMatch(await text(next), new RegExp(`${w.save}|${w.next}|${w.waits}`));
+
+        // opencode-local asks with a start card next, and says waits once that card is waiting.
+        kept?.forecastSettings().save({
+          queues: 3,
+          hoursPerDay: 4,
+          runs: [run, run, { runner: 'opencode-local', model: 'default', start: 'now', until: { steps: 1 } }],
+        });
+        await fixture.open(b);
+        await until(`(${next}?.textContent ?? '').includes(${JSON.stringify(w.next)})`, 10000);
+        assert.doesNotMatch(await text(next), new RegExp(`${w.save}|${w.waits}`));
+
+        kept?.db
+          .prepare(
+            "INSERT INTO queue_grants(queue, batch, frozen, approval, state, steps, round, created) VALUES(3, 1, ?, 'ap-wait', 'proposed', '[]', 1, '2030-01-01')",
+          )
+          .run(frozen);
+        await fixture.open(b);
         await until(`(${next}?.textContent ?? '').includes(${JSON.stringify(w.waits)})`, 10000);
-        assert.doesNotMatch(await text(next), new RegExp(w.next));
+        assert.doesNotMatch(await text(next), new RegExp(`${w.next}|${w.save}`));
       });
     } finally {
       fixture.close();
@@ -140,7 +191,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`(${band('q3-b1')}?.textContent ?? '').includes(${JSON.stringify(w.used)})`, 10000);
           assert.deepEqual(await states(), ['done']);
           const text = await evaluate(`${band('q3-b1')}.textContent`);
-          assert.doesNotMatch(text, new RegExp(`${WORDS[language].next}|${WORDS[language].noJob}`));
+          const { save, next, noJob } = WORDS[language];
+          assert.doesNotMatch(text, new RegExp(`${save}|${next}|${noJob}`));
           assert.equal(await evaluate(`!!${band('q3-b2')}`), false);
           assert.deepEqual(await listed(), []);
 

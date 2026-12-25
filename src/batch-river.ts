@@ -185,25 +185,60 @@ export function overQueues<T extends ServedLane>(
 }
 
 /**
- * B-602: what a queue still needs from the owner before it starts a job: its card waits for him ('waits'), or NERV has
- * yet to make it ('next'); null once approved, and once declined (the queue's health says why). Read from the grant of
- * its batch and the queue's own (src/queue-grants.ts).
+ * B-602: what a queue still needs from the owner before it starts a job: a waiting start card ('waits'), a start card
+ * NERV has yet to make ('next', opencode-local only), or the owner's Save in the River ('save'); null once covered,
+ * once its card was refused (the queue's health says why), or once its run's end passed.
  */
 export function ownerApproval(
-  batch: { state: string } | null,
-  queue: { state: string } | null,
-): 'waits' | 'next' | null {
-  const states = [batch?.state, queue?.state];
-  if (states.includes('approved')) return null;
-  if (states.includes('proposed')) return 'waits';
-  return states.includes('refused') ? null : 'next';
+  batch: { state: string; cover?: string | null } | null,
+  { runner, standingLive, ended = false }: { runner: string; standingLive: boolean; ended?: boolean },
+): 'waits' | 'next' | 'save' | null {
+  if (batch?.state === 'proposed') return 'waits';
+  if (batch?.state === 'refused') return null;
+  if (batch?.state === 'approved' && (!batch.cover || standingLive)) return null;
+  if (ended) return null;
+  if (runner === 'opencode-local') return 'next';
+  return standingLive ? null : 'save';
 }
 
-/** B-602: the words for a card NERV has yet to make. */
+/** B-602: the words for a card NERV has yet to make (opencode-local). */
 export const APPROVAL_NEXT: Record<DateLanguage, string> = {
   en: 'asks for your approval next',
   it: 'sta per chiedere la tua approvazione',
 };
+
+/** B-602: the queue's own words when it waits for the owner's Save (src/queue-supervisor.ts `needsSave`). */
+export const NEEDS_SAVE: Record<DateLanguage, string> = {
+  en: 'waits for your Save: press Save in the River',
+  it: 'aspetta il tuo Salva: premi Salva nel River',
+};
+
+/**
+ * B-602: the jobs each limited queue up to `lanes` may still start: NERV's count (`limit`), else the run's setting
+ * (`fromRuns`). A batch that runs `whole` (its own card, or an outside agent) keeps all its open steps while it is on
+ * its lane (`open`), never once it moved to the past (`over` or closed).
+ */
+export function servedLimits(
+  fromRuns: ReadonlyMap<number, number>,
+  served: readonly {
+    queue: number;
+    steps: readonly { state: string }[];
+    limit?: { left: number } | null;
+    whole?: boolean;
+  }[],
+  open: ReadonlySet<number>,
+  lanes: number,
+): Map<number, number> {
+  const limits = new Map(fromRuns);
+  for (const b of served) {
+    if (b.queue > lanes) continue;
+    if (b.limit) {
+      const left = b.whole && open.has(b.queue) ? b.steps.filter((s) => s.state === 'open').length : b.limit.left;
+      limits.set(b.queue, left);
+    } else if (b.limit === null) limits.delete(b.queue);
+  }
+  return limits;
+}
 
 /** B-602: the same for a queue's head, where no card of it is drawn. */
 export const JOBS_USED: Record<DateLanguage, string> = { en: 'jobs used up', it: 'job finiti' };
