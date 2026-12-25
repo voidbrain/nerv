@@ -37,7 +37,7 @@ import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
-const MAX_WINDOWS = 16;
+const MAX_WINDOWS = 48;
 const SAVE_AFTER_MS = 1000;
 /** The two windows that are no terminals have fixed ids: there is one of each (more is F-174-T31). */
 const FILES_ID = '00000000-0000-4000-8000-000000000001';
