@@ -67,7 +67,8 @@ import { parseGoOn } from './window-hold.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
-import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
+import { workUsageStore } from './usage-allowance.ts';
+import { readUsage } from './usage-read.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -1025,35 +1026,7 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        const hit = store.codexLimitHit?.() ?? null;
-        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
-        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
-        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
-        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        const agy = store.agyUsage?.() ?? null;
-        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
-        try {
-          snapshots = [...readAllowances(usageStore()), ...snapshots];
-        } catch {
-          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
-          if (!codexLimit && !agy) {
-            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-            return;
-          }
-        }
-        const credit = store.apiCreditGrants?.();
-        reply(
-          200,
-          usageView(
-            snapshots,
-            Date.now(),
-            store.runnerLastStarts?.(),
-            credit?.grants,
-            credit?.spentSince,
-            codexLimit,
-            agy?.state,
-          ),
-        );
+        reply(200, await readUsage(store, usageStore()));
       } else if (path === '/api/queues/window') {
         // F-268-T07: Go on anyway past 90% of a subscription's window, or its end: the owner's page or phone session.
         if (req.method !== 'POST') {
