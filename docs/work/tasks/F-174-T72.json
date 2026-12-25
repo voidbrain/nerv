@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Terminals go on through an update or a restart of NERV",
   "goal": "An agent that works in a terminal does not notice that NERV was updated",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-25 in chat, on moving from herdr: \"An update or restart of NERV ends every terminal: can we do something? keep / save / restore?\"; on the protected folders: \"we did to avoid unintentional actions but this must not block working and migration\"; on the limit of 8 and on the agent view and --bg: \"can raise\"",
     "Design first, in docs/decisions/web-terminals.md, with a security review: the terminal host becomes a launchd job of its own instead of a child of the service, and the service joins it again after a restart. How the service and the host prove who they are to each other is decided there; the private pipe of today was chosen because any program of the same user can open a socket, so the reason is answered, not dropped",
@@ -16,6 +16,7 @@
     "F-174-T02"
   ],
   "resources": [
+    "docs/decisions/terminal-host-job.md",
     "AGENTS.md"
   ],
   "capabilities": [
@@ -49,6 +50,10 @@
     {
       "pr": 2696,
       "note": "recorded"
+    },
+    {
+      "pr": 2700,
+      "note": "implemented"
     }
   ],
   "areas": [

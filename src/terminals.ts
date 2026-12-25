@@ -2,6 +2,8 @@
  * F-174-T02: terminals on the Coding page, on the owner's base only (docs/decisions/web-terminals.md). The service
  * keeps the list, the one-time tickets and the last output in memory; a separate process owns every pty
  * (src/terminal-host.ts), over a private pipe no other program can open. Nothing typed or shown is written down.
+ * F-174-T72: on the owner's Mac that process is a launchd job of its own, so a terminal goes on without the service, which
+ * joins it again (docs/decisions/terminal-host-job.md).
  */
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
@@ -11,7 +13,7 @@ import { scrubAgentEnv } from './coding-agents.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
-import { readWindows } from './terminal-layout.ts';
+import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
 import { PasteMode } from './terminal-paste.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
@@ -68,24 +70,65 @@ export type HostRequest =
       env: Record<string, string>;
       cols: number;
       rows: number;
+      /** F-174-T72: opaque metadata kept by a persistent host for rebuild at join (<= 16 KB). */
+      note?: string;
     }
   | { type: 'input'; id: string; data: Buffer }
   | { type: 'resize'; id: string; cols: number; rows: number }
   /** So many bytes of output have been taken over: the host reads the pty on. */
   | { type: 'taken'; id: string; bytes: number }
-  | { type: 'close'; id: string };
+  | { type: 'close'; id: string }
+  /** F-174-T72: confirms an exited terminal's end is in the ledger. */
+  | { type: 'takeExit'; id: string }
+  /** F-174-T72: hangs up every running terminal on the host. */
+  | { type: 'endAll' };
+export interface JoinedTerminal {
+  id: string;
+  note: string;
+  cols: number;
+  rows: number;
+  front: string;
+  bytesIn: number;
+  bytesOut: number;
+  /** When it last wrote. */
+  wroteAt?: number;
+  open: boolean;
+  exitCode?: number;
+}
 export type HostEvent =
   | { type: 'opened'; id: string }
   | { type: 'failed'; id: string; error: string }
   | { type: 'data'; id: string; data: Buffer }
-  | { type: 'exit'; id: string; code: number }
+  /** F-174-T72: kept output already taken over before, replayed at join. */
+  | { type: 'kept'; id: string; data: Buffer }
+  | { type: 'exit'; id: string; code: number; bytesIn?: number; bytesOut?: number }
   /** F-174-T05: another program is in front now. */
   | { type: 'front'; id: string; name: string }
+  /** F-174-T72: joined a persistent host and received its terminals. */
+  | {
+      type: 'joined';
+      instance: string;
+      terminals: JoinedTerminal[];
+      protocol?: number;
+      protocolMismatch?: true;
+    }
+  /** F-174-T72: everything kept has been sent; what follows is live. */
+  | { type: 'ready'; instance: string }
+  /** F-174-T72: socket dropped while the host may still live. */
+  | { type: 'disconnected' }
+  /** F-174-T72: a newer service replaced this one on the host; write no ends. */
+  | { type: 'replaced' }
+  /** F-174-T72: an idle host said goodbye and will take no more requests. */
+  | { type: 'idle-goodbye' }
   /** The host process is gone, and every pty with it. */
   | { type: 'gone' };
 export interface HostLink {
   send(message: HostRequest): void;
   stop(): Promise<void>;
+  /** F-174-T72: disconnects without ending any terminal (persistent host only). */
+  leave?(): Promise<void>;
+  /** F-174-T72: tries to join an already-running host at startup without starting one. */
+  joinExisting?(timeoutMs?: number): Promise<boolean>;
 }
 export type StartHost = (hear: (event: HostEvent) => void) => HostLink;
 
@@ -103,6 +146,20 @@ interface Entry extends TerminalView {
   bytesOut: number;
   viewers: Set<WebSocket>;
   mains: ReadonlyMap<string, string>;
+  /** F-174-T72: bytes the host sends again at a join that this service has already shown. */
+  again?: number;
+  /** F-174-T72: its last output is here already, so the host's copy is not needed. */
+  keeps?: true;
+  wroteAt?: number;
+  /** F-174-T72: held only until opened/failed so an opening crossing with idle goodbye can retry. */
+  pendingOpen?: {
+    cwd: string;
+    command: string[];
+    env: Record<string, string>;
+    cols: number;
+    rows: number;
+    note: string;
+  };
   /** The agent's command, until it is typed; `enter` when the owner ran it before. */
   toType?: { line: string; enter: boolean; shell: PasteMode; quiet?: NodeJS.Timeout; end?: NodeJS.Timeout };
   /** F-174-T05: an agent's state and line, what of them the pages know, and when it counts as quiet. */
@@ -110,6 +167,9 @@ interface Entry extends TerminalView {
   /** The command typed that waits for the owner's Enter. */
   waits?: string;
 }
+
+const OTHER_HOST =
+  'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
 
 export class TerminalRefused extends Error {
   readonly status: number;
@@ -206,18 +266,41 @@ export class Terminals {
   private readonly entries = new Map<string, Entry>();
   private tickets: { hash: Buffer; id: string; session: string; expires: number }[] = [];
   private host: HostLink | undefined;
+  private hostInstance: string | undefined;
+  private rejoining = false;
+  private protocolMismatch = false;
   private stopped = false;
+  /** F-174-T72: counts the joins: bytes are confirmed only on the connection they came over. */
+  private joins = 0;
+  private joining: Promise<void> | undefined;
+  /** Ends on their way to the ledger, and those that are there but which the host may hand over once more. */
+  private readonly ending = new Set<string>();
+  private readonly written = new Set<string>();
   private readonly closing = new Set<Promise<void>>();
   private readonly mainMoved = new Set<string>();
+  private readonly knownOpen = new Map<string, OpenTerminalRecord>();
+  private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
     folders: () => TerminalFolder[];
-    record: { open(x: TerminalOpening): Promise<string>; close(x: TerminalEnd): Promise<void> };
+    record: {
+      open(x: TerminalOpening): Promise<string>;
+      close(x: TerminalEnd): Promise<void>;
+      unknown?(x: { id: string; seenAt: string }): Promise<void>;
+    };
+    /** F-174-T72: open terminal ids kept in SQLite before opening so crashes leave none unknown or unclosed. */
+    open?: {
+      list(): Promise<OpenTerminalRecord[]>;
+      save(entry: OpenTerminalRecord): Promise<void>;
+      forget(id: string): Promise<void>;
+    };
     /** F-174-T03: where each device last had its windows; none is kept without it. */
     layouts?: {
       read(device: string): Promise<SavedWindow[]>;
       save(device: string, windows: SavedWindow[]): Promise<void>;
     };
     startHost: StartHost;
+    /** F-174-T72: the host is a job of its own, which may hold terminals from before this service. */
+    lasting?: boolean;
     /** Wraps the shell's command so that nothing in it writes to a protected folder; without one every terminal is refused. */
     guard?: (command: string[]) => string[];
     /** F-174-T12: the tighter guard of Codex's window; without it Codex does not open. */
@@ -233,6 +316,8 @@ export class Terminals {
     clock?: () => number;
     /** How long an agent's command waits for the shell's prompt. */
     typeByMs?: number;
+    /** How long `end()` waits until every terminal of a lasting host has ended. */
+    endWaitMs?: number;
     env?: NodeJS.ProcessEnv;
   };
 
@@ -254,6 +339,30 @@ export class Terminals {
     return (this.deps.hasProgram ?? hasProgram)(agent.program);
   }
 
+  /**
+   * F-174-T72: at the service's start: joins a host that runs, for `timeoutMs` at most, and writes the ends of the
+   * terminals that were lost with a host or the Mac. Every answer to a page waits for it (`ready`).
+   */
+  join(timeoutMs = 3_000): Promise<void> {
+    return (this.joining ??= (async () => {
+      for (const entry of (await this.deps.open?.list()) ?? []) this.knownOpen.set(entry.id, entry);
+      if (this.stopped) return;
+      if (this.deps.lasting) {
+        this.host ??= this.deps.startHost((e) => this.heard(e));
+        const joined = await this.host.joinExisting?.(timeoutMs);
+        if (!joined && !this.rejoining) this.reconcileLost(new Set());
+      } else this.reconcileLost(new Set());
+      await Promise.all(this.closing);
+    })().catch((e: unknown) => {
+      // The next page that asks tries again: without the ids every terminal would look like one of somebody else.
+      this.joining = undefined;
+      throw e;
+    }));
+  }
+  async ready(): Promise<void> {
+    if (this.deps.lasting) await this.join();
+  }
+
   /** Waits for the terminals that just ended, so what they moved is in it. */
   async list(): Promise<TerminalList> {
     await Promise.all(this.closing);
@@ -261,13 +370,15 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, status }) => ({
+        .map(({ id, folder, label, started, agent, status, unknown, otherProtocol }) => ({
           id,
           folder,
           label,
           started,
           ...(agent && { agent }),
           ...(status && { says: status.now.read(this.now()) }),
+          ...(unknown && { unknown }),
+          ...(otherProtocol && { otherProtocol }),
         })),
       folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
@@ -283,6 +394,8 @@ export class Terminals {
       })),
       mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
+      ...(this.rejoining && { rejoining: true as const }),
+      ...(this.protocolMismatch && { protocolMismatch: true as const }),
     };
   }
 
@@ -302,6 +415,8 @@ export class Terminals {
     if (Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
     if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
+    if (this.rejoining) throw new TerminalRefused(503, 'NERV is joining its terminals again. Try again in a moment.');
+    if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
     const { guard } = this.deps;
     if (!guard || this.off()) throw new TerminalRefused(503, `Terminals are off on this base (${this.off()}).`);
     const place = this.deps.folders().find((f) => f.id === folder);
@@ -347,6 +462,7 @@ export class Terminals {
       viewers: new Set(),
       mains: new Map(),
     };
+    const label = agent ? `${agent.name} · ${place.label}` : place.label;
     this.entries.set(id, entry);
     try {
       if (this.deps.mains) entry.mains = await this.deps.mains.mains();
@@ -354,11 +470,30 @@ export class Terminals {
         const used = (await this.deps.commands?.used()) ?? [];
         entry.toType = { line: agent.line, enter: used.includes(agent.line), shell: new PasteMode() };
       }
-      const label = agent ? `${agent.name} · ${place.label}` : place.label;
       entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
     } catch (e) {
       this.entries.delete(id);
       throw new TerminalRefused(403, e instanceof Error ? e.message : 'The terminal was refused.');
+    }
+    // Save the id before sending open so a crash between the two leaves none unknown.
+    const mainsRecord = Object.fromEntries(entry.mains);
+    const openRecord: OpenTerminalRecord = {
+      id,
+      sortieId: entry.sortieId,
+      folder: place.path,
+      device,
+      started: entry.started,
+      mains: mainsRecord,
+      label,
+    };
+    if (this.deps.open) {
+      try {
+        await this.deps.open.save(openRecord);
+        this.knownOpen.set(id, openRecord);
+      } catch (e) {
+        this.ended(entry, null);
+        throw new TerminalRefused(503, e instanceof Error ? e.message : 'Could not save the terminal.');
+      }
     }
     if (this.stopped) {
       this.ended(entry, null);
@@ -366,23 +501,37 @@ export class Terminals {
     }
     // Told to the page: the command stands there until the owner presses Enter.
     const waits = entry.toType?.enter === false;
-    this.host ??= this.deps.startHost((e) => this.heard(e));
-    this.host.send({
-      type: 'open',
-      id,
-      cwd: place.path,
-      command,
-      env,
-      cols: cols as number,
-      rows: rows as number,
+    const note = encodeNote({
+      folder: place.id,
+      label: place.label,
+      path: place.path,
+      ...(agent && { agent: agent.id }),
+      device,
+      started: entry.started,
+      sortieId: entry.sortieId,
+      mains: mainsRecord,
     });
+    entry.pendingOpen = { cwd: place.path, command, env, cols: cols as number, rows: rows as number, note };
+    this.host ??= this.deps.startHost((e) => this.heard(e));
+    this.host.send({ type: 'open', id, ...entry.pendingOpen });
     await running;
     return { id, waits };
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
   ticket(id: string, session: string): { ticket: string; expiresInMs: number } {
-    if (!this.entries.get(id)?.open) throw new TerminalRefused(404, 'No such terminal.');
+    const entry = this.entries.get(id);
+    // At a start whose host has not answered yet, a terminal the database has as open is not gone.
+    if (!entry && this.rejoining && this.knownOpen.has(id) && !this.knownOpen.get(id)!.ended)
+      throw new TerminalRefused(503, 'NERV is joining its terminals again. Try again in a moment.');
+    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    if (entry.unknown || entry.otherProtocol)
+      throw new TerminalRefused(
+        403,
+        entry.unknown
+          ? 'NERV did not open this terminal, so it is not shown. You can close it.'
+          : 'This terminal is from before the update and cannot be shown. You can close it.',
+      );
     this.dropTickets();
     if (this.tickets.length >= MAX_TICKETS) this.tickets.shift();
     const ticket = randomBytes(32).toString('base64url');
@@ -407,7 +556,7 @@ export class Terminals {
   /** Joins a page to a terminal: what is kept first, then live. `valid` says whether its session still stands. */
   attach(id: string, client: WebSocket, valid: () => boolean): void {
     const entry = this.entries.get(id);
-    if (!entry?.open || entry.viewers.size >= MAX_VIEWERS) {
+    if (!entry?.open || entry.unknown || entry.otherProtocol || entry.viewers.size >= MAX_VIEWERS) {
       client.close(1013, 'Not available.');
       return;
     }
@@ -456,6 +605,7 @@ export class Terminals {
     if (!entry.joined) live();
     if (entry.keptBytes) client.send(Buffer.concat(entry.kept));
     if (entry.joined) live();
+    if (this.rejoining) client.send(JSON.stringify({ rejoining: true }));
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
     entry.joined = true;
     entry.viewers.add(client);
@@ -517,7 +667,7 @@ export class Terminals {
   /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
   async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
     const entry = this.entries.get(id);
-    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
     const file = readDropped(input);
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
@@ -551,24 +701,92 @@ export class Terminals {
     this.host?.send({ type: 'close', id });
   }
 
-  /** Ends every terminal and waits until its end is in the ledger. */
+  /** The service stops: on a lasting host every terminal goes on; on the pipe they end with it. */
+  async leave(): Promise<void> {
+    this.stopped = true;
+    const { host } = this;
+    if (!host?.leave) return this.stop();
+    for (const entry of this.entries.values()) this.letGo(entry, 'NERV is restarting.');
+    await Promise.all(this.closing);
+    this.host = undefined;
+    await host.leave();
+  }
+
+  /** What this service holds of a terminal that goes on without it. */
+  private letGo(entry: Entry, why: string): void {
+    this.untype(entry);
+    clearTimeout(entry.status?.quiet);
+    clearTimeout(entry.status?.hold);
+    entry.opened.fail(new TerminalRefused(503, why));
+    for (const client of entry.viewers) client.close(1001, why);
+  }
+
+  /**
+   * F-174-T72: the owner stops NERV for good: no terminal opens any more, every one is ended, and it resolves once each
+   * end is in the ledger. It throws when that is not seen, and then writes no end: whoever asked ends the host itself.
+   */
+  async end(): Promise<void> {
+    this.stopped = true;
+    await this.ready();
+    const { host } = this;
+    if (!host?.leave) return this.stop();
+    host.send({ type: 'endAll' });
+    const until = Date.now() + (this.deps.endWaitMs ?? 5_000);
+    while ((this.entries.size || this.rejoining) && Date.now() < until)
+      await new Promise((done) => setTimeout(done, 20));
+    await Promise.all(this.closing);
+    if (this.entries.size || this.rejoining) throw new Error('Not every terminal ended.');
+  }
+
+  /** Ends the host on the pipe and with it every terminal, and waits until each end is in the ledger. */
   async stop(): Promise<void> {
     this.stopped = true;
-    const host = this.host;
-    await host?.stop();
+    await this.host?.stop();
     for (const entry of [...this.entries.values()]) if (entry.sortieId) this.ended(entry, null);
     await Promise.all(this.closing);
   }
 
   private heard(event: HostEvent): void {
+    if (event.type === 'disconnected') {
+      this.rejoining = true;
+      for (const entry of this.entries.values())
+        for (const client of entry.viewers) client.send(JSON.stringify({ rejoining: true }));
+      return;
+    }
+    if (event.type === 'replaced') {
+      // It opens none either: a new connection would take the host back from the newer service.
+      this.stopped = true;
+      this.host = undefined;
+      this.rejoining = false;
+      for (const entry of this.entries.values()) this.letGo(entry, 'A newer NERV has the terminals.');
+      this.entries.clear();
+      return;
+    }
+    if (event.type === 'idle-goodbye') {
+      this.hostInstance = undefined;
+      this.protocolMismatch = false;
+      for (const entry of this.entries.values())
+        if (entry.pendingOpen) this.host?.send({ type: 'open', id: entry.id, ...entry.pendingOpen });
+      return;
+    }
+    if (event.type === 'joined') {
+      this.handleJoined(event);
+      return;
+    }
+    if (event.type === 'ready') return;
     if (event.type === 'gone') {
       this.host = undefined;
-      for (const entry of [...this.entries.values()]) if (entry.sortieId) this.ended(entry, null);
+      this.hostInstance = undefined;
+      this.rejoining = false;
+      this.protocolMismatch = false;
+      for (const entry of [...this.entries.values()]) this.lost(entry);
+      this.reconcileLost(new Set());
       return;
     }
     const entry = this.entries.get(event.id);
     if (!entry) return;
     if (event.type === 'opened') {
+      entry.pendingOpen = undefined;
       entry.open = true;
       if (entry.toType)
         entry.toType.end = setTimeout(() => {
@@ -577,14 +795,163 @@ export class Terminals {
           else this.notTyped(entry, this.untype(entry)?.line);
         }, this.deps.typeByMs ?? TYPE_BY_MS);
       entry.opened.done();
-    } else if (event.type === 'failed') this.ended(entry, null, event.error);
-    else if (event.type === 'exit') this.ended(entry, event.code);
-    else if (event.type === 'front') {
-      const shell = basename(loginShell(terminalEnv(this.deps.env ?? process.env)));
-      // A login shell may call itself "-zsh".
-      entry.status?.now.front(event.name.replace(/^-/, '') === shell);
+    } else if (event.type === 'failed') {
+      entry.pendingOpen = undefined;
+      this.ended(entry, null, event.error);
+    } else if (event.type === 'exit') {
+      // The base sends no output, so of another host's terminal only the host knows the counts.
+      if (entry.otherProtocol) Object.assign(entry, { bytesIn: event.bytesIn ?? 0, bytesOut: event.bytesOut ?? 0 });
+      this.ended(entry, event.code, undefined, true);
+    } else if (event.type === 'kept') {
+      // Only an entry made at this join lacks it.
+      if (entry.unknown || entry.keeps) return;
+      this.appendKept(entry, event.data);
+      entry.status?.now.see(event.data, entry.wroteAt ?? this.now());
+    } else if (event.type === 'front') {
+      if (entry.unknown) return;
+      entry.status?.now.front(this.isShell(event.name));
       this.says(entry);
-    } else this.show(entry, event.data);
+    } else if (entry.unknown) {
+      // Never shown, but taken over: else its program would wait for ever once enough is unread.
+      this.host?.send({ type: 'taken', id: entry.id, bytes: event.data.length });
+    } else {
+      const again = Math.min(entry.again ?? 0, event.data.length);
+      if (again) {
+        entry.again! -= again;
+        this.host?.send({ type: 'taken', id: entry.id, bytes: again });
+      }
+      if (again < event.data.length) this.show(entry, event.data.subarray(again));
+    }
+  }
+
+  /** A login shell may call itself "-zsh". */
+  private isShell(name: string): boolean {
+    return name.replace(/^-/, '') === basename(loginShell(terminalEnv(this.deps.env ?? process.env)));
+  }
+
+  private handleJoined(event: Extract<HostEvent, { type: 'joined' }>): void {
+    const otherHost = this.hostInstance !== undefined && this.hostInstance !== event.instance;
+    this.hostInstance = event.instance;
+    this.joins++;
+    this.rejoining = false;
+    this.protocolMismatch = Boolean(event.protocolMismatch);
+    const present = new Set(event.terminals.map((t) => t.id));
+    for (const entry of [...this.entries.values()]) {
+      if (present.has(entry.id)) continue;
+      if (entry.pendingOpen) {
+        // Asked before the host was there, or it crossed with the end of a connection.
+        if (this.protocolMismatch) this.ended(entry, null, OTHER_HOST);
+        else this.host?.send({ type: 'open', id: entry.id, ...entry.pendingOpen });
+      } else if (otherHost && entry.open) this.lost(entry);
+    }
+    for (const t of event.terminals) {
+      const known = this.knownOpen.get(t.id);
+      const entry = this.entries.get(t.id);
+      if (this.ending.has(t.id)) continue;
+      if (this.written.has(t.id) || known?.ended) this.taken(t.id);
+      else if (entry) this.joinedAgain(entry, t);
+      else this.entries.set(t.id, this.rebuilt(t, known, Boolean(event.protocolMismatch)));
+    }
+    this.reconcileLost(present);
+  }
+
+  /** A connection that broke, while the host and this service went on. */
+  private joinedAgain(entry: Entry, t: JoinedTerminal): void {
+    // The host sends from its first byte that was not confirmed; what came before the break has been shown.
+    entry.again = Math.max(0, entry.bytesOut - t.bytesOut);
+    entry.keeps = true;
+    if (entry.pendingOpen) this.heard({ type: 'opened', id: entry.id });
+    for (const client of entry.viewers) client.send(JSON.stringify({ rejoining: false }));
+  }
+
+  /** A terminal from before this service. Its note counts only for one that the database knows: it is the host's word. */
+  private rebuilt(t: JoinedTerminal, known: OpenTerminalRecord | undefined, otherProtocol: boolean): Entry {
+    const note = known && parseNote(t.note);
+    const agent = TERMINAL_AGENTS.find((a) => a.id === note?.agent)?.id;
+    const started = known?.started ?? new Date(this.now()).toISOString();
+    const status = agent ? { now: new AgentStatus(Date.parse(started)), told: '' } : undefined;
+    if (t.front) {
+      // Whether the agent ran before is not known: with the shell in front it counts as ended, until it starts.
+      if (this.isShell(t.front)) status?.now.front(false);
+      status?.now.front(this.isShell(t.front));
+    }
+    if (!known) this.reportUnknown(t.id);
+    return {
+      id: t.id,
+      folder: note?.folder ?? '',
+      label: note?.label ?? known?.label ?? '',
+      ...(agent && { agent }),
+      ...(status && { status }),
+      ...(!known && { unknown: true as const }),
+      ...(otherProtocol && { otherProtocol: true as const }),
+      path: known?.folder ?? '',
+      device: known?.device ?? '',
+      started,
+      sortieId: known?.sortieId ?? '',
+      open: true,
+      // As if shown: the page's emulator must not answer the old questions in the kept output.
+      joined: true,
+      opened: { done: () => {}, fail: () => {} },
+      kept: [],
+      keptBytes: 0,
+      wroteAt: t.wroteAt,
+      bytesIn: t.bytesIn,
+      bytesOut: t.bytesOut,
+      viewers: new Set(),
+      mains: new Map(Object.entries(known?.mains ?? {})),
+    };
+  }
+
+  private reportUnknown(id: string): void {
+    if (this.reportedUnknown.has(id)) return;
+    this.reportedUnknown.add(id);
+    const said = Promise.resolve(this.deps.record.unknown?.({ id, seenAt: new Date(this.now()).toISOString() }));
+    this.track(said, 'Unknown terminal not recorded');
+  }
+
+  /** Waited for by `list` and at the end; a failure is said in the log and stops nothing. */
+  private track(work: Promise<unknown>, failed: string): void {
+    const done = work.then(
+      () => {},
+      (e: unknown) => console.error(`${failed}: ${e instanceof Error ? e.message : String(e)}`),
+    );
+    this.closing.add(done);
+    void done.finally(() => this.closing.delete(done));
+  }
+
+  /** The end is in the ledger: the host may drop the exit, and the database the id. */
+  private taken(id: string): void {
+    if (this.host?.leave) this.host.send({ type: 'takeExit', id });
+    this.knownOpen.delete(id);
+    if (this.deps.open) this.track(this.deps.open.forget(id), 'Terminal id not removed');
+  }
+
+  private lost(entry: Entry): void {
+    if (entry.sortieId) this.ended(entry, null);
+    // One still on its way into the ledger goes on by itself, to the next host.
+    else if (entry.open) this.entries.delete(entry.id);
+  }
+
+  /** Writes the end of each terminal that the database has as open and nobody holds: lost with a host or the Mac. */
+  private reconcileLost(present: ReadonlySet<string>): void {
+    for (const [id, { sortieId, folder, device, started, mains, ended }] of [...this.knownOpen]) {
+      if (present.has(id) || this.entries.has(id) || this.ending.has(id)) continue;
+      if (ended) this.taken(id);
+      else
+        this.writeEnd({ id, sortieId, folder, device, started, exitCode: null, bytesIn: null, bytesOut: null }, mains);
+    }
+  }
+
+  private appendKept(entry: Entry, data: Buffer): void {
+    entry.kept.push(data);
+    entry.keptBytes += data.length;
+    while (entry.keptBytes > KEEP_BYTES) {
+      const first = entry.kept[0]!;
+      const over = entry.keptBytes - KEEP_BYTES;
+      if (first.length <= over) entry.kept.shift();
+      else entry.kept[0] = first.subarray(over);
+      entry.keptBytes -= Math.min(first.length, over);
+    }
   }
 
   /** Tells the pages when an agent's state or line changed; looks again once it may have become quiet. */
@@ -613,15 +980,7 @@ export class Terminals {
     }
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
-    entry.kept.push(data);
-    entry.keptBytes += data.length;
-    while (entry.keptBytes > KEEP_BYTES) {
-      const first = entry.kept[0]!;
-      const over = entry.keptBytes - KEEP_BYTES;
-      if (first.length <= over) entry.kept.shift();
-      else entry.kept[0] = first.subarray(over);
-      entry.keptBytes -= Math.min(first.length, over);
-    }
+    this.appendKept(entry, data);
     // The shell writes on only as fast as the slowest page reads.
     const waits: Promise<void>[] = [];
     for (const client of entry.viewers) {
@@ -629,21 +988,18 @@ export class Terminals {
       const sent = new Promise<void>((done) => client.send(data, () => done()));
       if (client.bufferedAmount > MAX_BEHIND) waits.push(sent);
     }
-    const taken = () => this.host?.send({ type: 'taken', id: entry.id, bytes: data.length });
+    const { joins } = this;
+    const taken = () => {
+      if (this.joins === joins) this.host?.send({ type: 'taken', id: entry.id, bytes: data.length });
+    };
     if (waits.length) void Promise.all(waits).then(taken);
     else taken();
   }
 
-  /** `packed-refs` stays writable for the worktrees, so `main` is compared once the shell is gone. */
-  private async moved(entry: Entry): Promise<string[]> {
-    const moved = (await this.deps.mains?.moved(entry.mains)) ?? [];
-    for (const repo of moved) this.mainMoved.add(repo);
-    return moved;
-  }
-
-  private ended(entry: Entry, exitCode: number | null, error?: string): void {
+  private ended(entry: Entry, exitCode: number | null, error?: string, takeExit = false): void {
     if (!this.entries.delete(entry.id)) return;
     entry.open = false;
+    entry.pendingOpen = undefined;
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
@@ -652,14 +1008,33 @@ export class Terminals {
       client.send(JSON.stringify({ exit: exitCode }));
       client.close(1000);
     }
-    const { sortieId, path, device, started, bytesIn, bytesOut } = entry;
-    const ended = new Date(this.now()).toISOString();
-    const end = { sortieId, folder: path, device, started, ended, exitCode, bytesIn, bytesOut };
-    const saved = this.moved(entry)
-      .then((mainMoved) => this.deps.record.close({ ...end, ...(mainMoved.length && { mainMoved }) }))
-      .catch((e: unknown) => console.error(`Terminal end not recorded: ${e instanceof Error ? e.message : String(e)}`));
-    this.closing.add(saved);
-    void saved.finally(() => this.closing.delete(saved));
+    const { id, sortieId, path: folder, device, started, bytesIn, bytesOut } = entry;
+    if (sortieId) this.writeEnd({ id, sortieId, folder, device, started, exitCode, bytesIn, bytesOut }, entry.mains);
+    // One that the database does not know has no opening in the ledger to end.
+    else if (takeExit) this.host?.send({ type: 'takeExit', id });
+  }
+
+  /**
+   * The end goes into the ledger, and only then may the host drop the exit: a service that stops in between leaves it to
+   * the next one. `packed-refs` stays writable for the worktrees, so `main` is compared once the shell is gone.
+   */
+  private writeEnd(end: Omit<TerminalEnd, 'ended'>, mains: Entry['mains'] | Record<string, string>): void {
+    const { id } = end;
+    this.ending.add(id);
+    const at = new Date(this.now()).toISOString();
+    const work = async () => {
+      try {
+        const before = mains instanceof Map ? mains : new Map(Object.entries(mains));
+        const mainMoved = (await this.deps.mains?.moved(before)) ?? [];
+        for (const repo of mainMoved) this.mainMoved.add(repo);
+        await this.deps.record.close({ ...end, ended: at, ...(mainMoved.length && { mainMoved }) });
+        this.written.add(id);
+      } finally {
+        this.ending.delete(id);
+      }
+      this.taken(id);
+    };
+    this.track(work(), 'Terminal end not recorded');
   }
 }
 

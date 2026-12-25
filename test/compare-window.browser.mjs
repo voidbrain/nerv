@@ -267,8 +267,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       guard: (command) => command,
       installed: () => true,
       startHost: (hear) => ({
-        send: ({ type, id }) =>
+        send: (m) =>
           queueMicrotask(() => {
+            if (m.type === 'endAll') return;
+            const { type, id } = m;
             if (type === 'open') {
               hear({ type: 'opened', id });
               hear({ type: 'data', id, data: Buffer.from('ready> ') });

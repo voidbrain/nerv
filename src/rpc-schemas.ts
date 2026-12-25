@@ -1268,18 +1268,50 @@ export const methodSchemas = {
   },
   'terminal.closed': {
     type: 'object',
-    required: ['sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
+    required: ['id', 'sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
     properties: {
+      id: { type: 'string', minLength: 36, maxLength: 36 },
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       folder: { type: 'string', minLength: 1, maxLength: 1000 },
       device: { type: 'string', minLength: 1, maxLength: 100 },
       started: { type: 'string', minLength: 20, maxLength: 30 },
       ended: { type: 'string', minLength: 20, maxLength: 30 },
       exitCode: { type: ['integer', 'null'] },
-      bytesIn: { type: 'integer', minimum: 0 },
-      bytesOut: { type: 'integer', minimum: 0 },
+      bytesIn: { type: ['integer', 'null'], minimum: 0 },
+      bytesOut: { type: ['integer', 'null'], minimum: 0 },
       mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
     },
+    additionalProperties: false,
+  },
+  // F-174-T72: a terminal on the host that this base did not open, and the ids of the open ones.
+  'terminal.unknown': {
+    type: 'object',
+    required: ['id', 'seenAt'],
+    properties: {
+      id: { type: 'string', minLength: 1, maxLength: 100 },
+      seenAt: { type: 'string', minLength: 20, maxLength: 30 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.openList': { type: 'object', properties: {}, additionalProperties: false },
+  'terminal.openSave': {
+    type: 'object',
+    required: ['id', 'sortieId', 'folder', 'device', 'started', 'mains', 'label'],
+    properties: {
+      id: { type: 'string', minLength: 36, maxLength: 36 },
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      started: { type: 'string', minLength: 20, maxLength: 30 },
+      mains: { type: 'object', maxProperties: 200, additionalProperties: { type: 'string', maxLength: 100 } },
+      label: { type: 'string', minLength: 1, maxLength: 300 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.openForget': {
+    type: 'object',
+    required: ['id'],
+    properties: { id: { type: 'string', minLength: 36, maxLength: 36 } },
     additionalProperties: false,
   },
   // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path; the page's list was checked before (src/terminal-layout.ts).

@@ -28,6 +28,7 @@ import {
   standbyBasesAckedEpoch,
 } from './coordinator-epoch.ts';
 import { service } from './service.ts';
+import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
 import type { Drained } from './update-drain.ts';
 import { addRegistryRecords, stageRegistryRecords } from './coordinator-relocation-bundle.ts';
 import { applyCoordinatorLease } from './coordinator-lease.ts';
@@ -81,6 +82,8 @@ export function installedPromotionService(
     readonly service: (action: 'stop' | 'start', home: string) => void;
     readonly answering: () => Promise<boolean>;
     readonly sleep: (ms: number) => Promise<void>;
+    /** F-174-T72: this base stops for good before the swap, so its terminals end. */
+    readonly ends?: TerminalEnds;
   } = {
     service,
     answering: async () => {
@@ -92,12 +95,14 @@ export function installedPromotionService(
       }
     },
     sleep: systemClock.sleep,
+    ends: terminalEnds(home),
   },
 ): PromotionServiceControl {
   const notInstalled = (err: unknown) => /not installed/.test((err as Error).message);
   return {
     async stop() {
       let failure: unknown;
+      await deps.ends?.before();
       try {
         deps.service('stop', home);
       } catch (err) {
@@ -108,6 +113,7 @@ export function installedPromotionService(
         if (failure) throw failure;
         throw new Error('NERV Agency still answers on its port: stop it (Ctrl+C or service stop) and run again.');
       }
+      await deps.ends?.after(false);
     },
     async start() {
       try {

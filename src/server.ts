@@ -531,7 +531,16 @@ export function makeServer(
     const seesHosts = (who: ReturnType<typeof ownSignIn>) =>
       who !== undefined && (who.deviceId === 'dashboard' || terminalsOn());
     try {
-      if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
+      if (options.terminals && !options.native && path === '/api/terminals/end') {
+        // F-174-T72: `nerv service stop` and uninstall, before they stop the service. The admin token only: a page, a
+        // phone or a program without it ends terminals one by one.
+        if (!root) reply(403, { error: 'Only the CLI (with the admin token) can end every terminal.' });
+        else if (req.method !== 'POST') reply(404, { error: 'Unknown operation.' });
+        else {
+          await options.terminals.end();
+          reply(200, { ok: true });
+        }
+      } else if (options.terminals && !options.native && /^\/api\/terminals(\/|$)/.test(path)) {
         await handleTerminalRoute(options.terminals, req, path, ownSignIn, body, reply);
       } else if (!options.native && /^\/api\/ssh-(config|hosts)$/.test(path) && !seesHosts(ownSignIn())) {
         reply(403, { error: 'SSH hosts open only from the dashboard, or from a paired phone while terminals are on.' });

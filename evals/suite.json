@@ -700,6 +700,7 @@
     {
       "id": "browser-workshop-u",
       "files": [
+        "test/terminals-rejoin.browser.mjs",
         "test/home-voice.browser.mjs",
         "test/jobs-list.browser.mjs",
         "test/terminal-status.browser.mjs"
@@ -709,7 +710,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 11
+      "minimumTests": 13
     },
     {
       "id": "script-plans",

@@ -26,18 +26,19 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
 
 ## 2. Transport: a pty per session, on the owner's base only
 
-- **Terminal host.** A child process of the service (`src/terminal-host.ts`) owns every pty. The service talks to it over
-  the private pipe it was started with. This replaces the first plan, a Unix socket in NERV's data folder: any program
-  of the same user could have opened that socket, and none can open the pipe. A crash in the host ends the terminals,
-  never the service ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). A service stop,
-  crash or `nerv update` ends every terminal and what runs on it, also programs that ignore the hang-up; so do Close and
-  the shell's own exit. A small shell script stays behind each shell as the
+- **Terminal host.** A process of its own owns every pty, so a crash in it ends the terminals, never the service
+  ([runtime boundaries](runtime-boundaries.md): process isolation for risky code). On the owner's Mac it is a launchd job
+  that the service joins over a socket both sides must prove a secret on, so terminals go on through an update, a restart
+  or a crash of NERV ([Terminals that go on through an update](terminal-host-job.md), F-174-T72). Elsewhere, and with
+  another data folder, it is a child of the service (`src/terminal-host.ts`) on a private pipe and ends with it.
+  `nerv service stop` and uninstall end every terminal and what runs on it, also programs that ignore the hang-up; so do
+  Close and the shell's own exit. A small shell script stays behind each shell as the
   terminal's first process, because macOS takes the terminal's name away from what is left once that one ends. Limit: a
   program that left the terminal by itself (`setsid`, a daemon) goes on.
 - **Memory.** The host reads a shell only as fast as the slowest page takes its output, so a flood is held back, not kept.
-- **After a restart** the terminals have ended; the saved layout shows them closed, with a Reopen button for the same
-  folder (section 4, F-174-T03). Continuing an agent's conversation there, and a warning before an update ends a
-  working agent, are F-174-T51.
+- **After a restart of NERV** each window joins its terminal again by itself. After a restart of the Mac the terminals
+  have ended; the saved layout shows them closed, with a Reopen button for the same folder (section 4, F-174-T03).
+  Continuing an agent's conversation there is F-174-T51.
 - **The pty itself.** Node has no pty. Options, for the owner (question 1):
 
   | Option | For | Against |

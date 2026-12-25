@@ -29,6 +29,7 @@ import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../..
 import { CompareButton } from './compare-button.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
+import { HeldTerminals, held } from './held-terminals.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
@@ -43,6 +44,9 @@ const SAVE_AFTER_MS = 1000;
 const FILES_ID = '00000000-0000-4000-8000-000000000001';
 const FILE_ID = '00000000-0000-4000-8000-000000000002';
 const CLOCK_EVERY_MS = 10_000;
+/** F-174-T72: how often the list is read while nothing opens because of the terminal host. */
+const REJOINING_EVERY_MS = 2000;
+const OLDER_EVERY_MS = 10_000;
 
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
@@ -63,6 +67,7 @@ const CLOCK_EVERY_MS = 10_000;
     CompareButton,
     FileWindow,
     FilesWindow,
+    HeldTerminals,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()' },
@@ -95,7 +100,7 @@ const CLOCK_EVERY_MS = 10_000;
               <bx-button
                 size="sm"
                 [attr.data-agent]="a.id"
-                [disabled]="busy() || full() || !folder() || !!whyOff(a)"
+                [disabled]="shut() || !folder() || !!whyOff(a)"
                 (click)="launch(a.id)"
                 >{{ a.name }}</bx-button
               >
@@ -103,7 +108,7 @@ const CLOCK_EVERY_MS = 10_000;
                 <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
               }
             }
-            <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
+            <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !folder()" (click)="launch()">{{
               t().tmOne
             }}</bx-button>
             <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
@@ -138,6 +143,10 @@ const CLOCK_EVERY_MS = 10_000;
             >
           </div>
           <p class="meta" id="tm-guard-more" [hidden]="!more()">{{ t().tmGuardMore }}</p>
+          @if (waits(); as why) {
+            <p class="meta" role="status" data-testid="tm-waits">{{ why }}</p>
+          }
+          <nerv-held-terminals [list]="list()!" (closed)="close($event)" />
           @if (list()?.mainMoved?.length) {
             <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ list()?.mainMoved?.join(', ') }}</p>
           }
@@ -193,7 +202,7 @@ const CLOCK_EVERY_MS = 10_000;
                         [label]="title(w)"
                         [running]="runs(w.id)"
                         [fresh]="fresh() === w.id"
-                        [busy]="busy() || full()"
+                        [busy]="shut()"
                         (size)="size = $event"
                         (dropped)="refresh()"
                         (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
@@ -226,7 +235,7 @@ const CLOCK_EVERY_MS = 10_000;
                 }
               </bx-window-layout>
             </div>
-          } @else {
+          } @else if (!list()?.terminals?.length) {
             <p class="meta" data-testid="tm-none">{{ t().tmNone }}</p>
           }
         }
@@ -382,6 +391,17 @@ export class TerminalsPanel {
     () => this.picked() || (this.list()?.folders.find((f) => !f.readOnly)?.id ?? ''),
   );
   protected readonly full = computed(() => (this.list()?.terminals.length ?? 0) >= (this.list()?.max ?? 0));
+  /** F-174-T72: why nothing opens for now, where the terminals named below do not say it already. */
+  protected readonly waits = computed(() => {
+    const list = this.list();
+    if (list?.rejoining) return this.t().tmRejoining;
+    return list?.protocolMismatch && !list.terminals.some((x) => x.otherProtocol && !x.unknown)
+      ? this.t().tmOldHost
+      : '';
+  });
+  protected readonly shut = computed(
+    () => this.busy() || this.full() || !!this.list()?.rejoining || !!this.list()?.protocolMismatch,
+  );
   protected readonly count = computed(() =>
     this.t()
       .tmCount.replace('{n}', String(this.list()?.terminals.length ?? 0))
@@ -406,7 +426,7 @@ export class TerminalsPanel {
       if (this.session.token()) untracked(() => void this.load());
     });
     effect(() => {
-      const off = this.on() === null || this.busy() || this.full();
+      const off = this.on() === null || this.shut();
       opener.folders.set(new Set(off ? [] : this.list()?.folders.map((f) => f.id)));
     });
     effect(() => {
@@ -414,6 +434,15 @@ export class TerminalsPanel {
       if (!folder) return;
       opener.asked.set('');
       untracked(() => void this.open(folder));
+    });
+    const every = computed(() =>
+      this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
+    );
+    effect((clean) => {
+      const ms = every();
+      if (!ms) return;
+      const timer = setInterval(() => void this.refresh(), ms);
+      clean(() => clearInterval(timer));
     });
     const agents = computed(() => this.windows().some((w) => w.agent && this.runs(w.id)));
     effect((clean) => {
@@ -498,13 +527,22 @@ export class TerminalsPanel {
   protected async refresh(swap?: { from: string; to: string }): Promise<void> {
     try {
       const list = (await this.session.request('terminals')) as TerminalList;
+      // The base may not have heard from its terminals yet: what was here is not ended.
+      if (list.rejoining)
+        for (const x of this.list()?.terminals ?? [])
+          if (!list.terminals.some((y) => y.id === x.id)) list.terminals.push(x);
       const open = new Set(list.terminals.map((x) => x.id));
       for (const id of this.closing) if (!open.has(id)) this.closing.delete(id);
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
       if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
-      for (const x of terminals) if (!this.windows().some((w) => w.id === x.id)) this.add(x);
+      // One that cannot be shown has no window, also not the one it had before an update.
+      const windowless = new Set(terminals.filter(held).map((x) => x.id));
+      if (this.windows().some((w) => windowless.has(w.id)))
+        this.change(this.windows().filter((w) => !windowless.has(w.id)));
+      for (const x of terminals) if (!windowless.has(x.id) && !this.windows().some((w) => w.id === x.id)) this.add(x);
+      if (this.note() === this.t().tmOffline) this.note.set('');
     } catch (e) {
       this.failed(e);
     }
