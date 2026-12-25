@@ -1,6 +1,6 @@
 # Terminals that go on through an update (F-174-T72)
 
-Status: **design, reviewed for security in a fresh context on 2026-12-25 ("sound with changes"); its nine points are worked in below. Not built.** Owner 2026-12-25 in chat: "An update or restart of NERV ends every terminal: can we do something? keep / save / restore?" It replaces one choice of [Web terminals](web-terminals.md), section 2: the terminal host as a child of the service, on a private pipe.
+Status: **design, reviewed for security in a fresh context on 2026-12-25 ("sound with changes"); its nine points are worked in below. Built on 2026-12-25; what was decided while building is in "As built".** Owner 2026-12-25 in chat: "An update or restart of NERV ends every terminal: can we do something? keep / save / restore?" It replaces one choice of [Web terminals](web-terminals.md), section 2: the terminal host as a child of the service, on a private pipe.
 
 ## What changes for the owner
 
@@ -60,6 +60,19 @@ Per terminal: its id, the pty, size, program in front, the last 256 KB the servi
 ## What stays
 
 The guard, chosen per terminal when it opens; one-time tickets; the page's sign-in; `terminal.open` through the gate; nothing typed or shown on disk or in a log. A guard rule added by an update holds from the next terminal on, as is said there today for a changed port.
+
+## As built
+
+`src/terminal-host-server.ts` is the host, `src/terminal-channel.ts` the socket and the proof, `src/terminal-host-link.ts` the service's side, `src/terminal-launchd.ts` the copy and the job, `src/terminal-end.ts` what a stop does, `src/terminal-update.ts` the question before an update. Where the design was silent, or the plain reading was less safe:
+
+- **The service joins once it has its port**, not before: a second `nerv start` by mistake would else take the terminals from the service that runs. Until the join, or its 3 seconds, the terminal routes wait, so no page gets an answer before it.
+- **launchd that gives no answer proves nothing.** Only "no process" and another instance id write an end; a failed `launchctl` counts as a host that may live. While NERV joins again it opens nothing, and a page that asks for a terminal the database has as open is told to wait, not that it ended.
+- **An end reaches the ledger once.** The ledger line and a mark on the kept id are one transaction, so an exit the host hands over again after a crash is not written twice.
+- **`nerv service stop` claims nothing it has not seen.** When not every terminal ends within 5 seconds, the route answers with an error, no end is invented, and the command ends the host itself after the stop. When it ended shells whose exits no service has taken over, the host stays up with them, without a shell, for a day at most; the next service takes them, or `nerv uninstall` ends it.
+- **An unknown terminal** has its output read and thrown away, so its program does not stop at 512 KB. The programs of a host of another number do wait there: taking output is not in the base.
+- **The default data folder is that of the account**, not of `HOME`, so a program with an invented `HOME` cannot reach the owner's job.
+- **`nerv service restart` is new**: `launchctl kickstart -k`, which sends the signal and starts it again. `nerv service move` leaves the terminals too.
+- **The page** joins again by itself after 1, 2, 4, 8 and then every 15 seconds; Connect again does it at once. A window of a terminal that can no longer be shown is taken from the kept layout.
 
 ## Tests, failing first
 

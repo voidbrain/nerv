@@ -26,7 +26,7 @@ nerv update
 On a base that is behind, NERV:
 
 1. fetches origin/main into the install folder and previews the update;
-2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched). Too little free disk space is one of them: it says how much is needed and how much is missing;
+2. refuses before stopping anything when the update cannot run (the reasons are printed, the service is untouched). Too little free disk space is one of them: it says how much is needed and how much is missing. On a Mac the terminals of the Coding page go on through an update. When the new version cannot show those that are open, `nerv update` names them and asks first; an update that nobody can answer is refused with their names;
 3. stops the service, backs up the data, rehearses the update, builds, starts and verifies the new revision;
 4. starts the previous revision again when the update is refused after the stop and nothing was changed. That includes a backup, a download, a trial or a checkout that fails and leaves code and data as they were; NERV reads them again to know it.
 
