@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-011-T13",
+  "parent": "F-011",
+  "title": "The Mosaico's rings show every agent, also one without a reading",
+  "goal": "The owner sees at once which agent has no reading, instead of missing it",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-25 in chat: only Claude's rings were left on the Mosaico. An agent without a reading is sent with no window, after those with one; at most three",
+    "One signed-out answer of Antigravity alone keeps its last reading and is asked again after five minutes; only a second one drops it and waits an hour (that day NERV said signed-out while the same question, asked from a shell and from launchd, was answered)"
+  ],
+  "dependsOn": [
+    "F-011-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

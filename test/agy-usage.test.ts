@@ -447,11 +447,12 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
     assert.doesNotMatch(readFileSync(join(dir, AGY_USAGE_FILE), 'utf8'), /example\.com|nvented/);
   });
 
-  it('never asks twice at once; a failure keeps the last reading with its time, a sign-out drops it', async () => {
+  it('never asks twice at once; a failure or one sign-out alone keeps the last reading with its time, a second sign-out drops it', async () => {
     const good = parseAgyUsage(reply(GEMINI), NOW);
     const answers: AgyUsage[] = [
       good,
       { state: 'failed', snapshots: [] },
+      { state: 'signed-out', snapshots: [] },
       { state: 'signed-out', snapshots: [] },
       { state: 'failed', snapshots: [] },
     ];
@@ -470,18 +471,19 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
         return answers[Math.min(n++, answers.length - 1)]!;
       },
     });
-    await until(() => seen.length >= 4);
+    await until(() => seen.length >= 5);
     stop();
     assert.equal(most, 1);
-    assert.deepEqual(seen.slice(0, 4), [
+    assert.deepEqual(seen.slice(0, 5), [
       good,
+      { state: 'failed', snapshots: good.snapshots },
       { state: 'failed', snapshots: good.snapshots },
       { state: 'signed-out', snapshots: [] },
       { state: 'failed', snapshots: [] },
     ]);
   });
 
-  it('signed out, it asks again only after a long pause, also when the service starts again', async () => {
+  it('signed out twice, it asks again only after a long pause, also when the service starts again', async () => {
     let asked = 0;
     const options = {
       everyMs: 5,
@@ -497,7 +499,7 @@ process.stdout.write(${JSON.stringify(reply(GEMINI))});`,
       await sleep(100);
       stop();
     }
-    assert.equal(asked, 1);
+    assert.equal(asked, 2);
   });
 
   it('a file that is no reading is none', () => {
