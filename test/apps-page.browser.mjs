@@ -394,6 +394,10 @@ test('F-265-T07: a Stop on its way holds back a second tap on the same app only'
     await until(`!!${button('plans', 'stop')}`, 30000);
     for (const id of ['atlas', 'atlas', 'plans']) await tap(page, button(id, 'stop'));
     for (const id of ['atlas', 'plans']) await until(`${button(id, 'stop')}?.textContent.trim() === 'Stopping…'`, 5000);
+    // The button changes before its request reaches the service: wait for both, then a little for one too many.
+    for (const end = Date.now() + 5000; asked.length < 2 && Date.now() < end;)
+      await new Promise((done) => setTimeout(done, 20));
+    await new Promise((done) => setTimeout(done, 300));
     assert.deepEqual(asked, ['/api/apps/atlas/stop', '/api/apps/plans/stop']);
     free();
     await until(`${button('plans', 'stop')}?.textContent.trim() === 'Stop'`);
