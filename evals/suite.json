@@ -591,14 +591,15 @@
       "files": [
         "test/double-press-home.browser.mjs",
         "test/workshop-river-queue-lanes.browser.mjs",
-        "test/workshop-river-landing-board.browser.mjs"
+        "test/workshop-river-landing-board.browser.mjs",
+        "test/workshop-header-menu.browser.mjs"
       ],
       "families": [
         "workshop-river",
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 7
+      "minimumTests": 9
     },
     {
       "id": "browser-workshop-y",

@@ -4,7 +4,7 @@
   "parent": "B-514",
   "title": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
   "goal": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "The header ⋯ panel stays inside the viewport whatever side its button sits on: it aligns to the button edge that keeps it on screen (Bricks positioning first; a Bricks fix if the component lacks it)",
     "A failing browser test first at a narrow width (en and it, axe) that checks the panel and the language select lie fully inside the viewport",
@@ -18,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2685,
+      "train": 2686,
+      "commit": "62a8d24a494b89b841784ea7ca03f4d9ffc24c7f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,5 +43,11 @@
   "category": "code",
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2685,
+      "note": "new Bricks build and the browser test"
+    }
   ]
 }
