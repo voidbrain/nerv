@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-174-T76",
+  "parent": "F-174",
+  "title": "One button hides all windows of the Coding page and shows them again",
+  "goal": "The owner sees the page behind the windows with one press",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-25 in chat: \"draggable windows in code should be able to be drag all around the page, not only the section. maybe a button to hide / show windows\"",
+    "One button in the page's own bar, and a key, hides every window and shows them again in the same places. It says how many are hidden, and that one of them waits for the owner. Every terminal goes on while hidden",
+    "Hidden or shown is remembered for this device. A window opened while the others are hidden shows all of them",
+    "The focus goes to the button when it hides the window that had it, and back to that window. English and Italian, browser test with axe, a failing test first"
+  ],
+  "dependsOn": [
+    "F-174-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

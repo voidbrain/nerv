@@ -17,11 +17,12 @@ import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
 
-export const MAX_TERMINALS = 8;
+export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
 /** What a reload sees again, in memory only. */
 export const KEEP_BYTES = 256 * 1024;
-const MAX_TICKETS = 32;
+/** Four pages that reload at once, one ticket per terminal each. */
+const MAX_TICKETS = 4 * MAX_TERMINALS;
 const MAX_VIEWERS = 8;
 /** A page that reads slower than the shell writes: the shell waits above this. */
 const MAX_BEHIND = 1024 * 1024;

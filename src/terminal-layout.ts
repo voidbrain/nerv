@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS terminal_commands (
 `;
 
 /** More than can be open at once: a window whose terminal ended keeps its place until the owner closes it. */
-export const MAX_WINDOWS = 16;
+export const MAX_WINDOWS = 48;
 const UUID = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const KEYS = ['folder', 'height', 'id', 'width', 'x', 'y'];
 
