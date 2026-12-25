@@ -399,6 +399,7 @@
     {
       "id": "browser-workshop-i",
       "files": [
+        "test/terminals-hide.browser.mjs",
         "test/workshop-river-live.browser.mjs",
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",
@@ -418,7 +419,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 14
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-j",
