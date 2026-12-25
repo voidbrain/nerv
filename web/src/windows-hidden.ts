@@ -27,7 +27,7 @@ interface HideKeyEvent {
   defaultPrevented: boolean;
 }
 
-const TYPING_SELECTOR = 'bx-terminal, .xterm, textarea, [role="textbox"], [role="searchbox"], [role="combobox"]';
+const TYPING_SELECTOR = 'bx-terminal, .xterm, textarea, [role=textbox], [role=searchbox], [role=combobox]';
 const NON_TEXT_INPUT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
 
 function defaultStorage(): FlagStorage | undefined {
