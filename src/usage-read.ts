@@ -32,7 +32,7 @@ export async function readUsage(store: StoreApi, usageStore: string): Promise<Us
 
 const agentName = (provider: string) => (provider.charAt(0).toUpperCase() + provider.slice(1)).slice(0, 15);
 
-/** What a small screen shows of it: at most three agents, the shortest two windows each; only readings that hold. */
+/** What a small screen shows of it: at most four agents, the shortest two windows each; only readings that hold. */
 export function panelUsage(view: UsageView, now: number) {
   if (view.state !== 'ready') return [];
   const left = (iso: string | null) => {
