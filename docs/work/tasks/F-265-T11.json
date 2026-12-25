@@ -33,9 +33,7 @@
     "basis": "Asked 2026-12-22. One answer. Not a measurement.",
     "reviewed": "2026-12-22",
     "agentHours": 0,
-    "baselineAgentHours": 0,
-    "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "docs",
