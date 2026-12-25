@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Bases topology map on /full",
   "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
     "A test across the bases handler and the component",

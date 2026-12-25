@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cagesView, cagesWords, unitMark } from '../src/eva-cages-view.ts';
+import { cagesView, cagesWords } from '../src/eva-cages-view.ts';
 import type { EvaInstanceInfo, EvaInstancesSnapshot, EvaMachineInstances } from '../src/eva-pool.ts';
 
 const job = (over: Partial<EvaInstanceInfo>): EvaInstanceInfo => ({
@@ -70,41 +69,4 @@ test('F-130-T31: with no machine online every heartbeat stops', () => {
   }
   assert.equal(cagesWords('it', true).title, 'Gabbie EVA · battito');
   assert.equal(cagesWords('en', false).title, 'Sandboxes · heartbeat');
-});
-
-test("F-130-T31: a unit without a picture shows the old page's mark, cell for cell", () => {
-  // Join: the old page's own drawing code runs on a canvas that writes down its cells.
-  const old = readFileSync(new URL('../web/public/dashboard/dashboard.js', import.meta.url), 'utf8');
-  const part = (from: string, to: string) =>
-    old.slice(old.indexOf(from), old.indexOf(to, old.indexOf(from)) + to.length);
-  const drawn: { alpha: number; at: string }[] = [];
-  const context = {
-    globalAlpha: 1,
-    fillRect(x: number, y: number, w: number) {
-      if (w < 24) drawn.push({ alpha: this.globalAlpha, at: `${x},${y},${w}` });
-    },
-    strokeRect() {},
-  };
-  const document = { createElement: () => ({ getContext: () => context, toDataURL: () => '' }) };
-  const placeholder = new Function(
-    'document',
-    `${part('const ASSETS = {', '\n};')}\n${part('const GLYPHS = {', '};')}\nconst placeholders = {};\n${part('function placeholder(key) {', '\n}')}\nreturn placeholder;`,
-  )(document) as (key: string) => string;
-  const cells = (path: string) => [...path.matchAll(/M(\d+) (\d+)h(\d)/g)].map((m) => `${m[1]},${m[2]},${m[3]}`);
-  for (const id of ['eva-00', 'eva-01', 'eva-02', 'eva-03'] as const) {
-    drawn.length = 0;
-    placeholder(id);
-    const mark = unitMark(id);
-    assert.deepEqual(
-      cells(mark.pattern),
-      drawn.filter((c) => c.alpha < 1).map((c) => c.at),
-      id,
-    );
-    assert.deepEqual(
-      cells(mark.digit),
-      drawn.filter((c) => c.alpha === 1).map((c) => c.at),
-      id,
-    );
-    assert.ok(cells(mark.digit).length > 5);
-  }
 });

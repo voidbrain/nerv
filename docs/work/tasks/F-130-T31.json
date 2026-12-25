@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "EVA cages with heartbeats, and a pilot's call names, on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "/api/eva/instances matches live.js; heartbeats keep animating",
     "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
