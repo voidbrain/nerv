@@ -18,6 +18,8 @@ import type { Approval, Card } from './ledger.ts';
 import { cardVersion } from './ledger-approvals.ts';
 import { panelHost, type NativeAuth, type PanelClient } from './native-auth.ts';
 import { privateIpv4 } from './printer-lan.ts';
+import type { PrinterReading } from './printer-status.ts';
+import { PrinterWatch } from './printer-watch.ts';
 import type { StoreApi } from './runtime-api.ts';
 import { body } from './server.ts';
 import { workUsageStore, type UsageView } from './usage-allowance.ts';
@@ -42,6 +44,8 @@ export interface PanelOptions {
   onAttack?: (detail: string) => void;
   /** The work-usage store with the agents' allowances. */
   usageStore?: string;
+  /** Reads the printer once, however long that takes; without it the panel gets no printer. */
+  printer?: () => Promise<PrinterReading>;
   /** The panel waits 20 seconds at most in one request. */
   waitMs?: number;
 }
@@ -190,6 +194,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
   let last: { at: number; approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> } | undefined;
 
   let usage: { at: number; view: UsageView | null } | undefined;
+  const watch = options.printer && new PrinterWatch(options.printer);
 
   /** Counts one more; true once `who` is over the limit of this minute. */
   const over = (who: string, kind: keyof typeof LIMITS): boolean => {
@@ -221,7 +226,6 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       // NERV is busy: the last reading, whose age says so.
       if (!last) throw e;
     }
-    // NERV keeps no reading of the printer: it reads it only when asked, through the gate.
     // F-011-T11: without a reading the panel says so; the rest of the status still counts.
     // The store holds over a thousand files and a panel asks every 10 seconds: read once a minute, as the header does.
     if (!usage || Date.now() - usage.at >= MINUTE)
@@ -235,7 +239,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       v: 1,
       approvals: last.approvals,
       queues: last.queues,
-      printer: null,
+      ...(watch?.view() ?? { printer: null, printerState: null }),
       usage: agents,
       credit,
       ageMs: Date.now() - last.at,

@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Pause, stop and resume of a queue from a panel, a panel may do all three (owner, 2026-12-24); Resume starts work and needs an owner session today (F-268-T03), so it gets its own scope, given at the invitation",
-    "Percent and minutes of the print, from a reading NERV keeps; today it reads the printer only when asked, through the gate",
+    "Percent and minutes of the print, from a reading NERV keeps; today it reads the printer only when asked, through the gate (done apart in F-011-T15)",
     "A panel's key ends after 30 days and a renewal needs a new invitation: kept as it is (owner, 2026-12-24); the panel says in time that the end is near"
   ],
   "dependsOn": [
