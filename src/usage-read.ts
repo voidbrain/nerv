@@ -54,7 +54,7 @@ export function panelUsage(view: UsageView, now: number) {
   }));
   // One without a reading is shown as such, never silently missing.
   const none = view.noLimit.map((n) => ({ name: agentName(n.provider), limit: false, windows: [] }));
-  return [...agents, ...none].slice(0, 3);
+  return [...agents, ...none].slice(0, 4);
 }
 
 /** The Claude API credit NERV counts (config.json apiCredit.grants), together, with the days to the first end. */

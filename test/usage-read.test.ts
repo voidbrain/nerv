@@ -71,12 +71,12 @@ test('an agent without a reading keeps its place, after those NERV has one of', 
   );
 });
 
-test('at most three agents; one at its limit counts without a window', () => {
+test('at most four agents; one at its limit counts without a window', () => {
   const many = usageView(
-    ['a', 'b', 'c', 'd'].map((provider) => ({ provider, observedAt: at(-0.1), buckets: [week(1)] })),
+    ['a', 'b', 'c', 'd', 'e'].map((provider) => ({ provider, observedAt: at(-0.1), buckets: [week(1)] })),
     NOW,
   );
-  assert.equal(panelUsage(many, NOW).length, 3);
+  assert.equal(panelUsage(many, NOW).length, 4);
   const hit = usageView([], NOW, undefined, undefined, undefined, { at: at(-1), resetAt: at(1) } as never);
   assert.deepEqual(read(hit), [{ name: 'Codex', limit: true, windows: [] }]);
 });

@@ -366,6 +366,8 @@ test('one question at a time, with a short plain answer, a later one or a 503', 
 test('questions about queues and approvals are answered from the numbers, without a model', async (t) => {
   const now = { approvals: 1, queues: { running: 2, waiting: 1, stopped: 0 } };
   assert.equal(quickAnswer('Quante code sono attive', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
+  for (const q of ['Quante code ci sono attive', 'Quante code ci sono in attesa adesso?'])
+    assert.equal(quickAnswer(q, now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.', q);
   assert.equal(quickAnswer('A che punto sono le code?', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
   // The Mosaico's own buttons ask these.
   for (const q of ['Cosa mi aspetta?', 'Cosa tocca a me?']) assert.equal(quickAnswer(q, now), '1 scheda aspetta te.');
