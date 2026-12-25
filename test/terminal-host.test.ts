@@ -96,6 +96,7 @@ test('a real shell runs in its folder, resizes, says its exit code, and floods n
   assert.ok(out('a').includes(cwd));
   assert.match(out('a'), /31 101/);
   assert.ok(!/NERV|NODE_/.test(out('a')), "nothing of NERV's own environment");
+  assert.ok(!/LOGNAME|OLDPWD/.test(out('a')), 'and nothing its keeper made up');
   assert.equal((events.find((e) => e.type === 'exit') as { code: number }).code, 3);
 
   // Nothing takes the output over: the host stops reading the pty instead of holding everything.

@@ -182,6 +182,8 @@ test('a paired phone may type, through the same ticket, until it is removed', as
   const { ticket } = (await b.call('POST', `/api/terminals/${opened.body.id}/ticket`, device)).body;
   const r = await b.connect('?ticket=' + ticket);
   assert.ok('client' in r);
+  // F-174-T72: it ends the terminals one by one, never all of them at once.
+  assert.equal((await b.call('POST', '/api/terminals/end', device)).status, 403);
   r.client.send(Buffer.from('ls'));
   await until(() => r.out() === 'ls');
   const [sortie] = b.store.ledger.sorties(1) as { id: string }[];

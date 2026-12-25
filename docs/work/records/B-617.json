@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-617",
+  "kind": "bug",
+  "title": "On the Coding page a window goes back to its old size, and the active one stays under the others",
+  "priority": "P2",
+  "opened": "2026-12-25",
+  "reviewed": "2026-12-25"
+}

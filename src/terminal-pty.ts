@@ -84,28 +84,53 @@ export function terminalPackageInstalled(): boolean {
 
 /**
  * Runs the shell and stays behind it as the terminal's first process. macOS takes the terminal away from whatever is
- * left the moment that first process ends, and then nothing could find it. When the shell has gone, for any reason,
- * this hangs up what still runs on the terminal, ends what ignored it, and passes the shell's exit code on.
+ * left the moment that first process ends, and then nothing could find it: so no signal ends this one before the shell.
+ * When the shell has gone, for any reason, it hangs up what still runs on the terminal, ends what ignored it, and passes
+ * the shell's exit code on.
+ *
+ * F-174-T72: a killed host closes the terminal, and macOS tells only this first process. With nobody left to do it
+ * (its parent is launchd, 1), it hangs up the others itself, at once: `trapsasync` is why this is zsh, which every Mac
+ * has; in sh a trap waits for the shell to end. The work is a process
+ * beside it, or the shell's exit code would be lost with the shell. It holds the terminal open, so its name can belong to no other one.
  */
-const KEEPER = `trap : HUP INT QUIT TERM
-unset SHLVL
-"$@"
-code=$?
+const KEEPER_SHELL = '/bin/zsh';
+const KEEPER = `zmodload zsh/system
+setopt shwordsplit trapsasync
 tty=$(/bin/ps -o tty= -p $$)
 look() {
   left=
   for p in $(/bin/ps -t $tty -o pid=); do
-    [ "$p" != $$ ] && kill -0 "$p" 2>/dev/null && left="$left $p"
+    [ "$p" != $$ ] && [ "$p" != $sysparams[pid] ] && kill -0 "$p" 2>/dev/null && left="$left $p"
   done
 }
-look
-[ -n "$left" ] && kill -HUP $left 2>/dev/null
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  [ -n "$left" ] || break
-  /bin/sleep 0.1
+finish() {
   look
-done
-[ -n "$left" ] && kill -KILL $left 2>/dev/null
+  [ -n "$left" ] && kill -HUP $left 2>/dev/null
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    [ -n "$left" ] || break
+    /bin/sleep 0.1
+    look
+  done
+  [ -n "$left" ] && kill -KILL $left 2>/dev/null
+}
+alone() {
+  for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    look
+    [ -n "$left" ] || return
+    if [ $(/bin/ps -o ppid= -p $$) -eq 1 ]; then
+      finish
+      return
+    fi
+    /bin/sleep 0.05
+  done
+}
+trap 'alone &' HUP
+trap : INT QUIT TERM
+unset SHLVL OLDPWD
+"$@"
+code=$?
+trap '' HUP
+finish
 exit $code`;
 
 /**
@@ -126,12 +151,21 @@ function signalTtys(ttys: string[], name: NodeJS.Signals): void {
   }
 }
 
+interface Running {
+  pty: Pty;
+  tty: string;
+  /** Bytes handed on and not taken over yet. */
+  held: number;
+  waiting: boolean;
+  /** Hung up: its output is read to the end, since a pty that waits never says its exit; nothing above the limit is kept. */
+  ending?: true;
+  cut?: boolean;
+  looks?: NodeJS.Timeout;
+}
+
 export class PtyPool {
   /** Every terminal until its keeper, and with it all that ran there, has ended. */
-  private readonly ptys = new Map<
-    string,
-    { pty: Pty; tty: string; held: number; waiting: boolean; looks?: NodeJS.Timeout }
-  >();
+  private readonly ptys = new Map<string, Running>();
   private loaded: Promise<NodePty> | undefined;
   private readonly onEvent: (event: PtyPoolEvent) => void;
   private readonly loadPty?: () => Promise<NodePty>;
@@ -178,6 +212,12 @@ export class PtyPool {
       then?.();
       return;
     }
+    for (const id of ids) {
+      const entry = this.ptys.get(id);
+      if (!entry) continue;
+      entry.ending = true;
+      if (entry.waiting) entry.pty.resume();
+    }
     signalTtys(names(), 'SIGHUP');
     setTimeout(() => {
       signalTtys(names(), 'SIGKILL');
@@ -204,7 +244,9 @@ export class PtyPool {
     try {
       this.loaded ??= this.load();
       const { spawn } = await this.loaded;
-      const pty = spawn('/bin/sh', ['-c', KEEPER, 'nerv-terminal', ...m.command], {
+      // zsh would make one up, from who logged in to the Mac.
+      const keeper = (m.env.LOGNAME === undefined ? 'unset LOGNAME\n' : '') + KEEPER;
+      const pty = spawn(KEEPER_SHELL, ['-f', '-c', keeper, 'nerv-terminal', ...m.command], {
         name: 'xterm-256color',
         cols: m.cols,
         rows: m.rows,
@@ -212,7 +254,7 @@ export class PtyPool {
         env: m.env,
         encoding: null,
       });
-      const entry: { pty: Pty; tty: string; held: number; waiting: boolean; looks?: NodeJS.Timeout } = {
+      const entry: Running = {
         pty,
         tty: pty.ptsName.replace('/dev/', ''),
         held: 0,
@@ -227,10 +269,12 @@ export class PtyPool {
         if (name && name !== front) this.onEvent({ type: 'front', id: m.id, name: (front = name) });
       };
       pty.onData((data) => {
+        // Once something is left out nothing follows, so what is shown has no hole.
+        if (entry.ending && (entry.cut ||= entry.held > HOLD)) return;
         entry.held += data.length;
         entry.looks ??= setTimeout(look, this.frontMs);
         this.onEvent({ type: 'data', id: m.id, data });
-        if (entry.held > HOLD && !entry.waiting) {
+        if (entry.held > HOLD && !entry.waiting && !entry.ending) {
           entry.waiting = true;
           pty.pause();
         }
@@ -264,7 +308,7 @@ export class PtyPool {
     const entry = this.ptys.get(id);
     if (!entry) return;
     entry.held = Math.max(0, entry.held - bytes);
-    if (entry.waiting && entry.held < GO_ON) {
+    if (entry.waiting && !entry.ending && entry.held < GO_ON) {
       entry.waiting = false;
       entry.pty.resume();
     }

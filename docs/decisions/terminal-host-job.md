@@ -10,7 +10,7 @@ Status: **design, reviewed for security in a fresh context on 2026-12-25 ("sound
 | An update that changes the terminal host itself | Every terminal ends | The running host stays with its terminals until they end; it is replaced when none is left |
 | Close, the shell's own exit | Ends that terminal | The same |
 | `nerv uninstall`, and `nerv service stop` | Ends every terminal | The same |
-| A restart of the Mac, a crash of the host | Ends every terminal | The same; F-174-T51 offers to continue the conversation. After a crash of the host alone, a program that ignores the hang-up goes on without a terminal |
+| A restart of the Mac, a crash of the host | Ends every terminal | The same; F-174-T51 offers to continue the conversation. After a crash of the host alone, only a program that left its terminal by itself (`setsid`, a daemon) goes on, as after Close |
 
 The update that brings this still ends every terminal, once. Going back to an older version leaves a host that this version cannot reach: `nerv service stop` before going back ends it.
 
@@ -72,6 +72,10 @@ The guard, chosen per terminal when it opens; one-time tickets; the page's sign-
 - **An unknown terminal** has its output read and thrown away, so its program does not stop at 512 KB. The programs of a host of another number do wait there: taking output is not in the base.
 - **The default data folder is that of the account**, not of `HOME`, so a program with an invented `HOME` cannot reach the owner's job.
 - **`nerv service restart` is new**: `launchctl kickstart -k`, which sends the signal and starts it again. `nerv service move` leaves the terminals too.
+- **A killed host still takes its terminals with it.** macOS tells only the first process of a terminal, the small script that stays behind the shell. It sees that its parent is gone, hangs up what runs on that terminal, and a second later ends what ignored it. It finds them by the terminal's name, which it holds itself, so no other terminal and no reused process number is reached. For this the script runs in `/bin/zsh`: in `sh` a signal waits for the shell to end.
+- **Close reads on.** A terminal whose output nobody takes over is held, and a held one never says its exit. Once hung up it is read to its end; above 512 KB nothing more is kept.
+- **While NERV joins again** what is typed waits, in its order, until the host has sent all it kept; more than 256 KB is dropped whole. An opening without an answer fails when no host is reached in time. The host refuses an opening that would make its list longer than one frame.
+- **`nerv service stop` of a service that is not loaded** counts as done, so the terminals end. When launchd does not say, or it is still loaded, it is refused as before.
 - **The page** joins again by itself after 1, 2, 4, 8 and then every 15 seconds; Connect again does it at once. A window of a terminal that can no longer be shown is taken from the kept layout.
 
 ## Tests, failing first
