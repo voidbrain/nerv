@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-011-T15",
+  "parent": "F-011",
+  "title": "The Mosaico shows the printer: its state, percent and minutes left",
+  "goal": "The owner sees on the Mosaico whether a print runs, and how long it still takes",
+  "status": "ready",
+  "acceptance": [
+    "Owner 2026-12-25 in chat: \"yes, hide it and build the real printer reading, add an icon to identify the page ... maybe the icon shows the printer status?\". GET /api/panel carries printerState (off, ready, preparing, printing, paused, done, failed or unknown, with the age of the reading) and printer (percent, minutes) while a print runs or is paused; null when no printer is set. This is the printer part of F-011-T09",
+    "NERV reads the printer only while a panel asks for the status: at most every five minutes, every minute while it is off, one reading at a time; a panel's request never waits for it. A base with no answer is unknown, never off",
+    "No print name, address, serial number or error text goes to the panel. A read only: nothing is sent to the printer besides the question for its report"
+  ],
+  "dependsOn": [
+    "F-011-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
