@@ -115,7 +115,14 @@ test('a panel pairs once, reads the status over TLS 1.2, and approves the card i
   assert.equal(status.status, 200);
   const { ageMs, ...rest } = status.value;
   assert.ok(ageMs >= 0 && ageMs < 5000);
-  assert.deepEqual(rest, { v: 1, approvals: 1, queues: { running: 1, waiting: 2, stopped: 2 }, printer: null });
+  assert.deepEqual(rest, {
+    v: 1,
+    approvals: 1,
+    queues: { running: 1, waiting: 2, stopped: 2 },
+    printer: null,
+    usage: [],
+    credit: null,
+  });
   const [shown] = await p.cards(token);
   assert.deepEqual(Object.keys(shown!), ['id', 'version', 'title', 'text', 'canDecide', 'expiresInS']);
   assert.equal(shown!.id, id);
