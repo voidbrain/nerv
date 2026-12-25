@@ -31,7 +31,7 @@ export class EvaColumns {
       move(needs, sorties.parentElement!, null);
       move(later, detail.parentElement!, detail.nextSibling);
       move(comms, detail.parentElement!, null);
-      move(bases, bases.parentElement!, part('.moving-here'));
+      move(bases, bases.parentElement!, part('nerv-eva-cages-panel'));
     }
   }
 }

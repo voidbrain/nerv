@@ -3,6 +3,7 @@ import { BxAvatar, BxBadge, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/
 import { sameValue } from '../../src/dashboard-view.ts';
 import { elapsed, PILOT_TABS, pilotsView, pilotsWords, thinkingRows, type PilotTab } from '../../src/pilots-view.ts';
 import { Language } from './language.ts';
+import { PilotNames } from './pilot-names.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
@@ -20,11 +21,11 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
  * F-130-T29: the Marduk Institute on /full, moved from the old dashboard: who is thinking now (GET /api/thinking: pilot,
  * role, model, sortie, and a time the browser counts, in a polite live region; never an EVA job), the generic pilot,
  * and the specialists of GET /api/pilots under the Proto, Test, Prod and Retired tabs, each marked THINKING while it
- * thinks. Pilot models change in the Models panel (F-161-T02). Rows and words in src/pilots-view.ts.
+ * thinks. Pilot models change in the Models panel (F-161-T02), its names on its card (F-130-T31). Rows and words in src/pilots-view.ts.
  */
 @Component({
   selector: 'nerv-pilots-panel',
-  imports: [Panel, BxTabs, BxTabPanel, BxBadge, BxAvatar],
+  imports: [Panel, BxTabs, BxTabPanel, BxBadge, BxAvatar, PilotNames],
   template: `
     <nerv-panel [heading]="w().pilotsTitle" headingId="dash-pilots" id="pilots">
       <div class="thinking" role="status" aria-live="polite" data-testid="pi-thinking">
@@ -67,7 +68,10 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
                     <span class="who"
                       ><bx-avatar [name]="p.name" [src]="silhouette" size="md" [pixelated]="true" [decorative]="true" /><strong>{{
                         p.name
-                      }}</strong></span
+                      }}</strong>
+                      @if (p.secondName) {
+                        <span class="meta">{{ p.secondName }}</span>
+                      }</span
                     >
                     <span class="marks">
                       @if (p.thinking) {
@@ -77,6 +81,7 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
                     </span>
                   </p>
                   <p class="meta">{{ p.line }}</p>
+                  <nerv-pilot-names [pilot]="p" (saved)="roster($event)" />
                 </div>
               } @empty {
                 <p class="meta">{{ w().noneHere }}</p>
@@ -193,6 +198,11 @@ export class PilotsPanel {
 
   protected since(startedAt: string): string {
     return elapsed(startedAt, this.now());
+  }
+
+  /** The roster a saved name answered with, beside the generic pilot read before. */
+  protected roster(pilots: unknown): void {
+    this.pilotsBody.update((body) => ({ ...(body as object | null), pilots }));
   }
 
   private async load(): Promise<void> {
