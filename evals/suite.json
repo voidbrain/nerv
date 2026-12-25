@@ -506,14 +506,15 @@
     {
       "id": "browser-workshop-n",
       "files": [
-        "test/workshop-river-queue-feedback.browser.mjs"
+        "test/workshop-river-queue-feedback.browser.mjs",
+        "test/workshop-river-added-queue.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 18
+      "minimumTests": 22
     },
     {
       "id": "browser-workshop-o",

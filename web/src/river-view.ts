@@ -56,14 +56,22 @@ import {
   noEndSteps,
   laneStatus,
   laneRuns,
+  overQueues,
   heldSteps,
   landingPrs,
   servedLanes,
+  APPROVAL_NEXT,
+  NEEDS_SAVE,
+  STOPS_AFTER,
+  JOBS_USED,
+  pastLimit,
+  servedLimits,
   waitReason,
   tickState,
   type CarryBatch,
   type ClosedLane,
   type KeptStep,
+  type ServedLane,
   type PastBatchInput,
   type RiverStepTime,
   type RiverFound,
@@ -170,6 +178,24 @@ function storedFlag(key: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** F-181-T07: a queue's latest batch as GET /api/live-index/queue-batches serves it. */
+interface ServedBatch extends ServedLane {
+  /** F-185-T07: the freeze's note. */
+  note?: string;
+  /** F-185-T12: the open PR wait before its next step. */
+  prWait?: PrWait | null;
+  /** B-368-T02: the agent outside NERV's runner on it. */
+  agent?: QueueAgent | null;
+  /** B-602: what its queue still needs from the owner (ownerApproval). */
+  approval?: 'waits' | 'next' | 'save';
+  /** B-602: the same for the batch after it, once this one, started on its own card, is over. */
+  approvalAfter?: 'waits' | 'next' | 'save';
+  /** B-602: the jobs its queue's limit leaves and the steps it started (QueueGrants.jobLimit); null with no limit. */
+  limit?: { left: number; started: string[] } | null;
+  /** B-602: the batch runs whole on its own card or an outside agent while it is on its lane. */
+  whole?: boolean;
 }
 
 /**
@@ -925,33 +951,68 @@ export class RiverView {
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   protected readonly now = Date.now();
-  /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
-  private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** F-181-T07: each queue's latest batch as NERV's queue state keeps it; empty until the service answers. */
+  private readonly served = signal<readonly ServedBatch[]>([]);
+  /** B-602: the queues whose batch has nothing left to do and nobody on it, though its sweep has not closed it. */
+  private readonly over = computed(() => {
+    const working = this.working();
+    const jobs = this.jobs();
+    const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
+    return overQueues(this.served(), new Map(this.nodes().map((n) => [n.id, n])), (b) => {
+      const steps = b.steps.map((s) => s.step);
+      return laneRuns(steps, { active: steps.find(active), agent: b.agent, jobs });
+    });
+  });
+  /** B-435-T02: each queue's batch number; a batch that is closed or over leaves its lane for the past. */
+  private readonly split = computed(() => servedLanes(this.served(), this.pastKept(), this.over()));
+  /** What each open batch has of `pick`, by queue. */
+  private byQueue<V>(pick: (b: ServedBatch) => V | null | undefined): Map<number, V> {
+    return new Map(
+      this.split().open.flatMap((b) => {
+        const v = pick(b);
+        return v ? [[b.queue, v] as const] : [];
+      }),
+    );
+  }
+  /** F-181-T07: the steps of each batch on its lane, by queue. */
+  private readonly kept = computed((): ReadonlyMap<number, readonly KeptStep[]> => this.byQueue((b) => b.steps));
   /** F-241-T08: whether the last read of the queue state answered. */
   private readonly keptRead = signal(false);
   /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
-  private readonly storeBatches = signal<readonly (CarryBatch & { runner: string | null })[]>([]);
+  private readonly storeBatches = computed((): (CarryBatch & { runner: string | null })[] => {
+    const open = new Set(this.split().open.map((b) => b.queue));
+    return this.served().map((b) => ({
+      id: open.has(b.queue) ? `q${b.queue}-b1` : `q${b.queue}-p${b.batch}`,
+      queue: b.queue,
+      batch: b.batch,
+      steps: b.steps,
+      runner: b.agent?.runner ?? null,
+    }));
+  });
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-435-T02: each queue's latest store batch once its sweep closed it: drawn in the past, never on its lane. */
-  private readonly closedKept = signal<readonly PastBatchInput[]>([]);
+  private readonly closedKept = computed((): readonly PastBatchInput[] => this.split().past);
   /** B-435-T02: each queue's closed latest store batch, as the river plans from it. */
-  private readonly closedLanes = signal<ReadonlyMap<number, ClosedLane>>(new Map());
+  private readonly closedLanes = computed((): ReadonlyMap<number, ClosedLane> => this.split().closed);
   /** B-445-T04: each step's latest skip with the mark it was made under; the forecast leaves out those that still hold. */
   private readonly skipMarks = signal<readonly { step: string; mark: string }[]>([]);
   /** B-435-T02: each queue's latest store batch number, open or closed. */
-  private readonly numbers = signal<ReadonlyMap<number, number>>(new Map());
+  private readonly numbers = computed((): ReadonlyMap<number, number> => this.split().numbers);
   /** B-330: each store batch's frozen time (ms), by queue. */
-  private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
+  private readonly frozenAt = computed((): ReadonlyMap<number, number> => this.byQueue((b) => Date.parse(b.frozen)));
   /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
-  private readonly batchNotes = signal<ReadonlyMap<number, string>>(new Map());
-  private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
+  private readonly batchNotes = computed((): ReadonlyMap<number, string> => this.byQueue((b) => b.note));
+  private readonly briefs = computed(
+    (): ReadonlyMap<string, string> =>
+      new Map(this.split().open.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
+  );
   /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
-  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
+  private readonly prWaits = computed((): ReadonlyMap<number, PrWait> => this.byQueue((b) => b.prWait));
   /** B-441-T06: each queue's health from GET /api/queues/health, by queue; empty until read or when it cannot be. */
   private readonly health = signal<ReadonlyMap<number, QueueHealth>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
-  private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
+  private readonly agents = computed((): ReadonlyMap<number, QueueAgent> => this.byQueue((b) => b.agent));
 
   /**
    * F-181-T11: the room left in the area that scrolls the river (the Workshop view, else the window) below the river's own
@@ -1114,48 +1175,9 @@ export class RiverView {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
-        const served =
-          (
-            r as {
-              batches?: {
-                queue: number;
-                batch: number;
-                frozen: string;
-                note?: string;
-                prWait?: PrWait | null;
-                steps: (KeptStep & { brief?: string; pr: number | null })[];
-                agent?: QueueAgent | null;
-                closing?: { sweep: string; updated: string | null } | null;
-                carried?: { step: string; from: number }[];
-              }[];
-            }
-          ).batches ?? [];
-        const past = (r as { past?: PastBatchInput[] }).past ?? [];
-        // B-435-T02: each queue's batch number; a batch its sweep closed leaves its lane for the past.
-        const lanes = servedLanes(served, past);
-        const batches = lanes.open;
-        this.numbers.set(lanes.numbers);
-        this.closedKept.set(lanes.past);
-        this.closedLanes.set(lanes.closed);
-        this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
-        this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
-        this.briefs.set(
-          new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
-        );
-        this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.served.set((r as { batches?: ServedBatch[] }).batches ?? []);
+        this.pastKept.set((r as { past?: PastBatchInput[] }).past ?? []);
         this.keptRead.set(true);
-        this.storeBatches.set(
-          served.map((b) => ({
-            id: batches.includes(b) ? `q${b.queue}-b1` : `q${b.queue}-p${b.batch}`,
-            queue: b.queue,
-            batch: b.batch,
-            steps: b.steps,
-            runner: b.agent?.runner ?? null,
-          })),
-        );
-        this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
-        this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
-        this.pastKept.set(past);
         this.skipMarks.set((r as { skipMarks?: { step: string; mark: string }[] }).skipMarks ?? []);
       })
       .catch(() => {
@@ -1614,6 +1636,10 @@ export class RiverView {
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
     // F-170-T15: a step on a night queue (its batch or a draft) is in no day queue's planned batch.
     const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
+    const open = new Set(this.split().open.map((b) => b.queue));
+    const started = new Set(
+      this.served().flatMap((b) => (b.limit && !(b.whole && open.has(b.queue)) ? b.limit.started : [])),
+    );
     return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       controls: this.store.controls(),
@@ -1623,6 +1649,9 @@ export class RiverView {
       numbers: this.numbers(),
       closed: this.closedLanes(),
       landing: new Set(this.landingAbove().keys()),
+      limits: this.runLimits(),
+      named: this.namedRuns(),
+      started,
       heldSkips: heldSkipSteps(this.skipMarks(), this.byId(), new Set(this.metDone().keys())),
     });
   }
@@ -1840,8 +1869,17 @@ export class RiverView {
       });
       // B-441-T06: the supervisor's own wait and what NERV does about it, in place of the River's guesses.
       const health = this.health().get(b.queue);
-      const wait = state ?? (health ? queueHealthWait(health) : null);
-      const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
+      // B-602: a queue just resumed is read as paused until NERV's next pass.
+      // A used-up limit is said once, by STOPS_AFTER.
+      const usedUp = b.queue <= count && !!health?.causes.includes('approval-limit');
+      const wait = state ?? (health && !usedUp && !this.resumedSince(health) ? queueHealthWait(health) : null);
+      const stops = usedUp ? 0 : (b.stopsAfter ?? null);
+      const why =
+        reason === 'paused'
+          ? t.rvQueuePaused
+          : reason === 'no-job' && stops !== 0
+            ? (this.approvalWait(b.queue, count) ?? t.rvNoJob)
+            : null;
       const next = open[0];
       const at =
         next && !this.noEndFor(count).has(b.queue)
@@ -1856,6 +1894,7 @@ export class RiverView {
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(!wait && why ? [why] : []),
+        ...(stops === null ? [] : [STOPS_AFTER[this.language()](stops)]),
         ...(now ? [t.rvRunStepNow.replace('{step}', short(now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', short(next.id)).replace('{time}', this.clock(at))]
@@ -1866,7 +1905,10 @@ export class RiverView {
     const labels = new Map(plan.map((x) => [x.id, this.label(x)]));
     // With the lines on, also through which batch a wait follows that has no line of its own.
     const waits = waitsNote(b.id, plan, (id) => labels.get(id)!, t, through);
-    const say = (on: string | null) => [state, on].filter((x) => x).join(' · ');
+    // B-602: a queue with no batch on its lane says on its first one what it still needs from the owner.
+    const first = !plan.some((x) => x.queue === b.queue && x.round < b.round);
+    const head = state ?? (first ? this.approvalWait(b.queue, count) : null);
+    const say = (on: string | null) => [head, on].filter((x) => x).join(' · ');
     const note = say(waits);
     // F-238-T14: what the card counts, by name on hover and in the popover.
     const noteFull = say(waitsNote(b.id, plan, (id) => labels.get(id)!, t, through, true));
@@ -1976,6 +2018,25 @@ export class RiverView {
         ),
       ),
   );
+  /** B-602: the steps the owner named for each queue's run, by queue: its freezes take them first. */
+  private readonly namedRuns = computed(
+    () =>
+      new Map(
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+          a.run?.steps ? [[a.queue, a.run.steps] as const] : [],
+        ),
+      ),
+  );
+  /** B-602: the jobs a limited queue may still start: as NERV counts them, else its setting (+ Queue's "N jobs"). */
+  private readonly runLimits = computed(() => {
+    const fromRuns = new Map(
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)[0]!.agents.flatMap((a) =>
+        a.run?.until && 'steps' in a.run.until ? [[a.queue, a.run.until.steps] as const] : [],
+      ),
+    );
+    const open = new Set(this.split().open.map((b) => b.queue));
+    return servedLimits(fromRuns, this.served(), open, this.lanes());
+  });
   /**
    * B-505-T02: the queues whose wait has no known end: their batches say no time, not even the forecast's. A queue above
    * `count` (B-612) is one, whatever its health says yet: the plan as it is goes by the saved number, a what-if's by its
@@ -2384,6 +2445,12 @@ export class RiverView {
         : this.workingWords(action);
     const over = this.overNumber(queue, count);
     if (over) return over;
+    // B-602: with its jobs used up and no batch drawn, no card gives the reason.
+    if (
+      (this.runLimits().get(queue) === 0 || this.health().get(queue)?.causes.includes('approval-limit')) &&
+      !this.plan().some((b) => b.queue === queue)
+    )
+      return JOBS_USED[this.language()];
     if (!this.health().get(queue)?.causes.includes('card')) return null;
     return many ? t.rvHealthApprovalMany : t.rvHealthApproval;
   }
@@ -2406,6 +2473,31 @@ export class RiverView {
           : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
     const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
     return t.rvOver.replace('{why}', words.join(', '));
+  }
+  /** B-602: the health still says paused or stopped, though the owner has resumed the queue. */
+  private resumedSince(h: QueueHealth): boolean {
+    const held = this.store.controls().some((c) => c.queue === h.queue);
+    return (h.state === 'paused' || h.state === 'stopped') && !held && this.store.controlsRead() !== false;
+  }
+  /**
+   * B-602: that the queue waits for the owner's Save or start card, or that NERV has yet to make one (opencode-local),
+   * while its health names no other cause; a card is said by the queue's head (B-545: no card repeats it) and other
+   * causes by its running batch.
+   */
+  private approvalWait(queue: number, count: number): string | null {
+    if (queue > count || this.store.controls().some((c) => c.queue === queue)) return null;
+    const b = this.served().find((x) => x.queue === queue);
+    const over = !this.split().open.some((x) => x.queue === queue);
+    const approval = b?.approval ?? (over ? b?.approvalAfter : undefined);
+    if (!approval) return null;
+    if (
+      this.health()
+        .get(queue)
+        ?.causes.some((c) => c !== 'other' && !(c === 'needs-save' && approval === 'save'))
+    )
+      return null;
+    if (approval === 'save') return NEEDS_SAVE[this.language()];
+    return approval === 'waits' ? this.t().rvHealthApproval : APPROVAL_NEXT[this.language()];
   }
   /** B-545: a phone has no queue heads, so the queue's running batch, else its first, says the queue's state. */
   private phoneState(b: RiverPlanBatch, plan: readonly RiverPlanBatch[], count: number): string | null {
@@ -2500,6 +2592,7 @@ export class RiverView {
       this.positions().parked ?? [],
       this.groupBy(),
       this.noEndIn(this.plan(), this.lanes()),
+      this.pastLimitIn(this.plan(), this.lanes()),
     ),
   );
   /** B-505-T04: the steps a queue without a lane holds (one above the count or stopped), each with its queue. */
@@ -2508,7 +2601,13 @@ export class RiverView {
   }
   /** B-505-T03: the steps with no day, for they wait on a queue whose wait has no known end, each with that queue. */
   private noEndIn(plan: readonly RiverPlanBatch[], queues: number) {
-    return noEndSteps(this.nodes(), plan, this.noEndFor(queues), this.heldFor(queues));
+    const held = new Map([...this.pastLimitIn(plan, queues), ...this.heldFor(queues)]);
+    return noEndSteps(this.nodes(), plan, this.noEndFor(queues), held);
+  }
+  /** B-602: the steps the drawn queues hold past their limits; one without a lane is said as before (heldFor). */
+  private pastLimitIn(plan: readonly RiverPlanBatch[], queues: number) {
+    const elsewhere = this.heldFor(queues);
+    return new Map([...pastLimit(this.kept(), this.runLimits(), plan)].filter(([id]) => !elsewhere.has(id)));
   }
   /** F-238-T09: how the work in no batch is grouped (src/batch-river.ts), picked on its own head. */
   protected readonly groupBy = signal<RiverGroupBy>('day');
@@ -2655,6 +2754,7 @@ export class RiverView {
       this.positions().parked ?? [],
       this.groupBy(),
       this.noEndIn(plan, this.drawnCount()),
+      this.pastLimitIn(plan, this.drawnCount()),
     );
     return { fc, plan, pool };
   });
