@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-265-T14",
+  "parent": "F-265",
+  "title": "A build whose update job was killed ends too",
+  "goal": "No build goes on after its update has ended",
+  "status": "planned",
+  "acceptance": [
+    "When the update job alone is ended with SIGKILL, its build and the build's own children end, or the next update ends them before it makes its folder; a real-process test fails before the fix",
+    "No process that NERV did not start is ended: the process number and its start time are both checked, as for the app's lock"
+  ],
+  "dependsOn": [
+    "F-265-T07"
+  ],
+  "resources": [
+    "src/apps-update.ts",
+    "src/apps-update-record.ts",
+    "test/apps-update.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed: one more field in the update's record, a check before the build folder is made, one real-process test. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "companion-and-phone"
+  ]
+}

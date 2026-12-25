@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-011-T12",
+  "parent": "F-011",
+  "title": "A panel's question gets its answer however long Misato takes",
+  "goal": "The owner asks the Mosaico by voice and always reads the answer",
+  "status": "implemented",
+  "acceptance": [
+    "A question that takes more than 18 seconds is answered 202 and goes on; the panel fetches the answer for ten minutes, only its own (owner's question of 2026-12-25 was still open after a minute)",
+    "The first eight characters of the sortie's id come with the answer; a panel never gets another's",
+    "Whole questions about queues and approvals are answered from NERV's own numbers, not older than a minute, without a model"
+  ],
+  "dependsOn": [
+    "F-011-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2680,
+      "train": 2681,
+      "commit": "1fe2321da1bbce92860f93f2ebad592d343ab409"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2680,
+      "note": "late and quick answers for a panel"
+    }
+  ],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

@@ -15,7 +15,8 @@ process.once('exit',()=>rmSync(usageStore,{recursive:true,force:true}));
 export async function browser(work){
  const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
  if(!chrome)throw Error('Chrome/Chromium required');
- const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ // F-265-T05: Chrome gives a hidden page's process a low priority; on a busy machine it then took 13 s for each step.
+ const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone','--disable-renderer-backgrounding',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
  const closed=new Promise(done=>child.once('close',()=>done(true)));
  let ws,serial=0;const pending=new Map(),errors=[],network=[],handlers=[];
  try{
@@ -31,8 +32,9 @@ export async function browser(work){
   // F-178-T05: the workspace's Mode Auto follows the device; a test starts on a dark device, the look it was written for.
   await page('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
   // F-163-T01: `on` hears one kind of page event, such as Fetch.requestPaused to answer for an invented https host.
+  // F-265-T05: `call` reaches the whole browser, such as a tab the page opened (Target.getTargets).
   const on=(method,hear)=>void handlers.push({method,hear});
-  await work({page,evaluate,until,errors,network,on});
+  await work({page,evaluate,until,errors,network,on,call});
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();
   if(child.exitCode===null)await new Promise(done=>{const timer=setTimeout(()=>child.kill('SIGKILL'),2000);child.once('exit',()=>{clearTimeout(timer);done(undefined);});child.kill();});

@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "Update an app from its card",
   "goal": "The owner brings an app up to date without a terminal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Update runs as a launchd job of its own by the contract's phases (\"Update\"), on the owner's tap only; the previous version stays beside the new one and only the launchd file changes; it refuses while the app is busy, asks again before the stop, and holds the app's lock; the card shows Updating, then the new version or the failure in one sentence",
     "A kill is tested in every phase and between the steps of going back: before switch nothing of the app changed; from switch on the card says Update unfinished and the owner's Put back gives the old version and its data, also when it was itself killed; a new version that is Running after a kill counts as updated. The record of the way back is complete on disk before switch; a missing record, or an app that does not stop, changes nothing. Every phase has its time limit. The new version is the commit fixed at the start; neither NERV nor the update pulls, switches or builds in a checkout; an app that was off is off again. Tested too: a new version Running after a kill in try shows Running and not Changed; Put back stays when the app did not stop; a kill between the two files of done and then Put back leaves both naming the old folder",
@@ -21,13 +21,31 @@
     "src/apps-api.ts",
     "src/apps-cli.ts",
     "web/src/apps-page.ts",
-    "web/src/i18n.ts",
-    "test/apps-update.test.ts"
+    "test/apps-update.test.ts",
+    "src/apps-update-record.ts",
+    "src/apps-launchctl.ts",
+    "src/apps-launchd.ts",
+    "src/apps-state.ts",
+    "src/apps-lock.ts",
+    "src/apps.ts",
+    "src/app-row.ts",
+    "src/apps-view.ts",
+    "test/apps-page.browser.mjs",
+    "test/fixtures/stand-in-app/build.mjs"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2518,
+      "train": 2681,
+      "commit": "830447c1fc90b5b64341f251e19fd0d6da1c236f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -50,6 +68,10 @@
   "prs": [
     {
       "pr": 2410,
+      "note": "recorded"
+    },
+    {
+      "pr": 2518,
       "note": "recorded"
     }
   ]
