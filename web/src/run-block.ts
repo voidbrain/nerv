@@ -138,6 +138,8 @@ import { QueueForm } from './queue-form.ts';
 export class RunBlock {
   /** The queues in parallel (the forecast settings, with their default). */
   readonly queues = input.required<number>();
+  /** B-612: the highest queue the River draws: the queues set for later are numbered after it. */
+  readonly last = input.required<number>();
   /** What each queue runs, by number: its batch and the step an agent runs now. */
   readonly work = input<ReadonlyMap<number, string>>(new Map());
   /** Whether a batch of NERV's queue store runs; else the block says why Running is empty. */
@@ -199,7 +201,7 @@ export class RunBlock {
 
   protected readonly rows = computed(() => {
     const t = this.t();
-    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now())
+    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now(), this.last())
       .map((row, i) => ({
         key: i,
         summary: runRowSummary(

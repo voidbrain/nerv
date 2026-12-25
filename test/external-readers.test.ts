@@ -90,7 +90,8 @@ const NOT_OUTSIDE: Record<string, string> = {
   'coding.install_package': 'the job id, the package name@version it was given and the restart run id NERV made',
   'coding.start_job': 'the new job id, repository, agent and state; the agent output goes to the inbox and job view',
   'coding.followup_job': 'the job id, the new run id and state; the agent output goes to the inbox and job view',
-  'coding.stop_job': 'the job id and the run ids NERV is stopping',
+  'coding.stop_job':
+    'the job id, the run ids NERV is stopping, and false for one that waited for its usage limit and does not go on',
   'coding.approve_pr': 'the job id and its branch name, coding/<job id>, which NERV made',
   'github.update_branch': 'the repository, PR number and head it was given',
   'github.rerun_failed': 'the repository, PR number and head it was given and the numeric ids of the reran runs',

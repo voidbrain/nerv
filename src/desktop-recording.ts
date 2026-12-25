@@ -170,7 +170,7 @@ export class DesktopRecordingSession {
 }
 
 export interface DesktopReplayDriver {
-  checkAccessibilityPermission(): boolean;
+  checkAccessibilityPermission(): boolean | Promise<boolean>;
   getDisplayBounds(): Promise<DisplayBounds>;
   getFrontmostApp(): Promise<FrontmostAppMetadata>;
   dispatchEvent(event: DesktopInputEvent): Promise<void>;
@@ -222,7 +222,7 @@ export async function replayDesktopRecording(
   driver: DesktopReplayDriver,
   request: ReplayRecordingRequest,
 ): Promise<ReplayRecordingResult> {
-  if (!driver.checkAccessibilityPermission()) {
+  if (!(await driver.checkAccessibilityPermission())) {
     throw new Error(
       'Accessibility permission is not granted. Enable it in System Settings > Privacy & Security > Accessibility.',
     );

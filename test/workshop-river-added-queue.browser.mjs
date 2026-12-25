@@ -59,9 +59,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await text(next), new RegExp(w.next));
         assert.doesNotMatch(await text(next), new RegExp(w.noJob));
 
-        kept
-          ?.queues()
-          .grants.proposeStanding(3, { runner: 'claude', model: 'default', until: null, steps: 1 }, new Date());
+        kept?.db.exec(
+          "INSERT INTO queue_standing(id, queue, runner, model, steps, state, created) VALUES('p', 3, 'claude', 'default', 1, 'proposed', '2030-01-01')",
+        );
         await fixture.open(b);
         await until(`(${next}?.textContent ?? '').includes(${JSON.stringify(w.waits)})`, 10000);
         assert.doesNotMatch(await text(next), new RegExp(w.next));

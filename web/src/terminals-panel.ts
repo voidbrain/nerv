@@ -26,6 +26,7 @@ import {
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../../src/terminal-windows.ts';
+import { CompareButton } from './compare-button.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { Language } from './language.ts';
@@ -46,7 +47,8 @@ const CLOCK_EVERY_MS = 10_000;
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
  * the windows stand is kept on the base for each device. A terminal goes on when the page closes; one that ended while
- * nobody looked keeps its window, closed, until the owner opens it again or closes it.
+ * nobody looked keeps its window, closed, until the owner opens it again or closes it. The Compare button (F-174-T33)
+ * stands at the end of the first row, also on a base without terminals.
  */
 @Component({
   selector: 'nerv-terminals-panel',
@@ -58,55 +60,61 @@ const CLOCK_EVERY_MS = 10_000;
     BxSelect,
     BxWindow,
     BxWindowLayout,
+    CompareButton,
     FileWindow,
     FilesWindow,
     TerminalWindow,
   ],
   host: { '[attr.data-on]': 'on()' },
   template: `
-    @if (list() || note()) {
-      <section aria-labelledby="coding-terminals">
+    <section [attr.aria-labelledby]="list() || note() ? 'coding-terminals' : null">
+      @if (list() || note()) {
         <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
+      }
+      <div class="row">
+        @if (on() !== null) {
+          <bx-select
+            data-testid="tm-folder"
+            [ariaLabel]="t().tmFolder"
+            [options]="folders()"
+            [value]="folder()"
+            (valueChange)="picked.set($event)"
+          />
+          <bx-button
+            class="plus"
+            size="sm"
+            data-testid="tm-plus"
+            controls="tm-launch"
+            [ariaLabel]="t().tmOpen"
+            [expanded]="plus()"
+            (click)="plus.set(!plus())"
+            >+</bx-button
+          >
+          <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
+            @for (a of list()?.agents; track a.id) {
+              <bx-button
+                size="sm"
+                [attr.data-agent]="a.id"
+                [disabled]="busy() || full() || !folder() || !!whyOff(a)"
+                (click)="launch(a.id)"
+                >{{ a.name }}</bx-button
+              >
+              @if (whyOff(a); as why) {
+                <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
+              }
+            }
+            <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
+              t().tmOne
+            }}</bx-button>
+            <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
+          </div>
+        }
+        <nerv-compare-button />
+      </div>
+      @if (list() || note()) {
         @if (list()?.off; as off) {
           <p class="meta" data-testid="tm-off">{{ off === 'no-guard' ? t().tmNoGuard : t().tmNoPackage }}</p>
         } @else if (list()) {
-          <div class="row">
-            <bx-select
-              data-testid="tm-folder"
-              [ariaLabel]="t().tmFolder"
-              [options]="folders()"
-              [value]="folder()"
-              (valueChange)="picked.set($event)"
-            />
-            <bx-button
-              class="plus"
-              size="sm"
-              data-testid="tm-plus"
-              controls="tm-launch"
-              [ariaLabel]="t().tmOpen"
-              [expanded]="plus()"
-              (click)="plus.set(!plus())"
-              >+</bx-button
-            >
-            <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
-              @for (a of list()?.agents; track a.id) {
-                <bx-button
-                  size="sm"
-                  [attr.data-agent]="a.id"
-                  [disabled]="busy() || full() || !folder() || !!whyOff(a)"
-                  (click)="launch(a.id)"
-                  >{{ a.name }}</bx-button
-                >
-                @if (whyOff(a); as why) {
-                  <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
-                }
-              }
-              <bx-button size="sm" data-testid="tm-open" [disabled]="busy() || full() || !folder()" (click)="launch()">{{
-                t().tmOne
-              }}</bx-button>
-              <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
-            </div>
-          </div>
           <div class="row">
             <span class="meta count" data-testid="tm-count">{{ count() }}</span>
             @if (windows().length) {
@@ -222,8 +230,8 @@ const CLOCK_EVERY_MS = 10_000;
             <p class="meta" data-testid="tm-none">{{ t().tmNone }}</p>
           }
         }
-      </section>
-    }
+      }
+    </section>
   `,
   styles: `
     :host {
@@ -265,6 +273,10 @@ const CLOCK_EVERY_MS = 10_000;
     }
     .plus {
       display: none;
+    }
+    /* It opens no terminal, so it stands apart from the buttons that do. */
+    .launch + nerv-compare-button {
+      margin-inline-start: auto;
     }
     .count {
       flex: 1;
@@ -317,6 +329,13 @@ const CLOCK_EVERY_MS = 10_000;
       }
       .plus {
         display: block;
+      }
+      /* Beside the "+", whose buttons open in a row below both. */
+      .launch + nerv-compare-button {
+        margin-inline-start: 0;
+      }
+      .launch {
+        order: 1;
       }
       .area {
         height: auto;

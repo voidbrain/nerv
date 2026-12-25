@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { toolDirs } from '../src/coding-job.ts';
+import { CodingAgentError, toolDirs } from '../src/coding-job.ts';
 import { claudeJobLimitUsd } from '../src/config.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
 import {
@@ -74,6 +74,10 @@ describe('F-090-T06 coding agent adapters', () => {
       JSON.stringify(settings),
       '--append-system-prompt',
       JOB_RULES,
+      // B-614: no MCP server but NERV's own, and no other worktree to work in or to come back to.
+      '--strict-mcp-config',
+      '--disallowedTools',
+      'EnterWorktree',
       '--max-budget-usd',
       '2',
       '--model',
@@ -423,17 +427,92 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  for (const [kind, limited] of [
+    ['codex', true],
+    ['opencode', true],
+    ['claude', false],
+  ] as const)
+    it(
+      `F-268-T05: at its time ${kind} ${limited ? 'reached its use limit, not measured' : 'timed out: its limit is in dollars'}`,
+      { skip: !unix && 'process groups are POSIX-only' },
+      async () => {
+        const slow = fakeAgent('', { sleepMs: 30000 });
+        const run = createAgentRunner(kind, { bin: slow.bin, model: 'm', timeoutMs: 300 })(
+          slow.work,
+          'p',
+          new AbortController().signal,
+        );
+        if (!limited) return assert.rejects(run, /timed out after 300 ms/);
+        const out = await run;
+        assert.equal(out.reachedLimit, true);
+        assert.equal(out.testPassed, false);
+        assert.match(out.testSummary, /^Stopped: it reached its limit of \d+ minutes; its use was not measured\.$/);
+        assert.equal(out.usage, undefined, 'unknown, never zero');
+      },
+    );
+
+  it('F-268-T05: an agy job stopped at its time says what its steps used', { skip: !unix }, async () => {
+    // Invented numbers in agy's shape: each step's own use; their sum is the end result's.
+    const step = (input_tokens: number, output_tokens: number, cache_read_tokens: number) =>
+      JSON.stringify({
+        event: 'step_update',
+        step_update: { usage: { input_tokens, output_tokens, cache_read_tokens } },
+      });
+    // B-493-T06: the sandbox self-check comes first, inside the time limit; the job then runs until it ends.
+    const untilStopped = (printed: string[], options: Parameters<typeof fakeAgy>[0] = {}) => {
+      const agy = fakeAgy({
+        ...options,
+        job: `process.stdout.write(${JSON.stringify(printed.join('\n'))}); setInterval(() => {}, 1000);`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-agy-late-'));
+      dirs.push(agy.dir, home, work);
+      return createAgentRunner('antigravity', {
+        bin: agy.bin,
+        agySandbox: agy.sandbox,
+        timeoutMs: 25_000,
+        env: { PATH: process.env.PATH ?? '', HOME: home },
+      })(work, 'p', new AbortController().signal);
+    };
+    const steps = [step(1000, 20, 0), '{"event":"step_update"}', step(300, 10, 700)];
+    const [out, silent, changed] = await Promise.allSettled([
+      untilStopped(steps),
+      untilStopped([]),
+      untilStopped(steps, { versionAfterJob: '1.7.0' }),
+    ]);
+    assert.ok(out.status === 'fulfilled', String((out as PromiseRejectedResult).reason));
+    assert.equal(out.value.reachedLimit, true);
+    // The steps' 2030 and the self-check's 110.
+    assert.equal(out.value.tokens, 2140);
+    assert.doesNotMatch(out.value.testSummary, /not measured/);
+
+    assert.ok(silent.status === 'fulfilled', String((silent as PromiseRejectedResult).reason));
+    assert.equal(silent.value.reachedLimit, true);
+    assert.equal(silent.value.testPassed, false);
+    assert.match(
+      silent.value.testSummary,
+      /^Stopped: it reached its limit of \d+ minutes; its use was not measured\.$/,
+    );
+    assert.equal(silent.value.usage, undefined, 'unknown, never zero');
+
+    // agy changed meanwhile: refused as any run of an agy that was not checked, never a limit whose work is kept.
+    assert.ok(changed.status === 'rejected');
+    assert.ok(changed.reason instanceof CodingAgentError);
+    assert.match(changed.reason.message, /^antigravity timed out after 25000 ms; antigravity: agy changed from/);
+    assert.deepEqual(changed.reason.spend, { tokens: 2140, costUsd: 0 });
+    assert.equal(changed.reason.answer, undefined);
+  });
+
   it('stops on timeout and on cancel', { skip: !unix && 'process groups are POSIX-only' }, async () => {
     const slow = fakeAgent('', { sleepMs: 30000 });
     const t0 = Date.now();
-    await assert.rejects(
-      createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 300 })(
-        slow.work,
-        'p',
-        new AbortController().signal,
-      ),
-      /timed out after 300 ms/,
+    // Requirement changed (F-268-T05): opencode reports no use while it works, so its time is its use limit.
+    const late = await createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 300 })(
+      slow.work,
+      'p',
+      new AbortController().signal,
     );
+    assert.equal(late.reachedLimit, true);
     const ac = new AbortController();
     const p = createAgentRunner('opencode', { bin: slow.bin, model: 'm', timeoutMs: 60000 })(slow.work, 'p', ac.signal);
     setTimeout(() => ac.abort(), 200);

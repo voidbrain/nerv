@@ -65,10 +65,12 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
+import { parseGoOn } from './window-hold.ts';
 import { handleFilesRoute, type FileRoots } from './files.ts';
 import { readSshConfigApart } from './ssh-config.ts';
 import { SshHostRefused } from './ssh-hosts.ts';
-import { limitHolds, readAllowances, usageView, workUsageStore, type AllowanceSnapshot } from './usage-allowance.ts';
+import { workUsageStore } from './usage-allowance.ts';
+import { readUsage } from './usage-read.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
@@ -91,7 +93,7 @@ function resolvePhotoOwner(s: PhotoStoreHost, kind: PhotoOwnerKind, id: string):
   if (kind === 'recipe') return s.documents?.get(id)?.id;
   return builtinPackRegistry.resolvePhotoOwner(s, kind, id);
 }
-async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
+export async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
@@ -120,7 +122,7 @@ export function makeServer(
     timeZone?: string;
     base?: { id: string; name: string };
     tls?: { key: Buffer; cert: Buffer };
-    native?: { auth: NativeAuth; fingerprint: string; port: number; webPort: number };
+    native?: { auth: NativeAuth; fingerprint: string; port: number; webPort: number; panelPort?: number };
     loginCodeTtlMs?: number;
     sessionTtlMs?: number;
     onStop?: () => void;
@@ -549,6 +551,19 @@ export function makeServer(
           webPort: options.native.webPort,
           fingerprint: options.native.fingerprint,
         });
+      } else if (options.native && admin && req.method === 'POST' && path === '/api/pairing/panel-tickets') {
+        const value = await body(req);
+        if (Object.keys(value).some((k) => k !== 'label' && k !== 'scopes'))
+          throw new Error('Invalid panel invitation.');
+        if (!options.native.panelPort) {
+          reply(409, { error: 'The panel link is off.' });
+          return;
+        }
+        reply(201, {
+          ...options.native.auth.issuePanel(value.label, value.scopes),
+          port: options.native.panelPort,
+          fingerprint: options.native.fingerprint,
+        });
       } else if (options.native && admin && req.method === 'GET' && path === '/api/clients')
         reply(200, options.native.auth.clients());
       else if (options.native && admin && req.method === 'DELETE' && path.startsWith('/api/clients/'))
@@ -970,9 +985,7 @@ export function makeServer(
           return;
         }
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
-        const agents = store.queueHealth
-          ? runRows(store.forecastSettings?.().get() ?? {}, Date.now()).flatMap((r) => r.agents)
-          : [];
+        const agents = store.queueHealth ? runRows(store.forecastSettings?.().get() ?? {}, Date.now())[0]!.agents : [];
         reply(200, {
           // B-602: and, where NERV runs the queues, whether its queue still needs the owner's approval, and the jobs its
           // limit leaves.
@@ -1040,35 +1053,31 @@ export function makeServer(
       } else if (req.method === 'GET' && path === '/api/usage') {
         // F-170-T06: each provider's allowance windows for the header's usage rings (project-harness:F-048 snapshots).
         if (url.search) throw new Error('Unknown usage query.');
-        const hit = store.codexLimitHit?.() ?? null;
-        // B-512-T01: a Codex job by hand is in no queue table: one that started after the limit and got through ends it.
-        const byHand = hit ? await Promise.resolve(store.codingJobList?.() ?? []).catch(() => []) : [];
-        const through = byHand.some((j) => j.agent === 'codex' && j.state === 'completed' && j.started > hit!.at);
-        const codexLimit = !through && limitHolds(hit, Date.now()) ? hit : null;
-        const agy = store.agyUsage?.() ?? null;
-        let snapshots: AllowanceSnapshot[] = agy?.snapshots ?? [];
-        try {
-          snapshots = [...readAllowances(usageStore()), ...snapshots];
-        } catch {
-          // B-512-T01, B-439-T09: with no store at all, a Codex limit failure or an answer of agy is still a reading.
-          if (!codexLimit && !agy) {
-            reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
-            return;
-          }
+        reply(200, await readUsage(store, usageStore()));
+      } else if (path === '/api/queues/window') {
+        // F-268-T07: Go on anyway past 90% of a subscription's window, or its end: the owner's page or phone session.
+        if (req.method !== 'POST') {
+          reply(405, { error: 'Method not allowed.' });
+          return;
         }
-        const credit = store.apiCreditGrants?.();
-        reply(
-          200,
-          usageView(
-            snapshots,
-            Date.now(),
-            store.runnerLastStarts?.(),
-            credit?.grants,
-            credit?.spentSince,
-            codexLimit,
-            agy?.state,
-          ),
-        );
+        if (root) {
+          reply(403, { error: 'Go on anyway is pressed on the page or the phone, not with the admin token.' });
+          return;
+        }
+        if (!store.saveQueueGoOn) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        const go = parseGoOn(await body(req, 200));
+        try {
+          await store.saveQueueGoOn(go, sessions.has(bearer) ? 'page' : 'phone');
+        } catch (e) {
+          if (!(e instanceof RpcFault) || e.code !== SETTING_CHANGED) throw e;
+          reply(409, { error: e.message });
+          return;
+        }
+        reply(200, { ok: true });
+        void store.queuesSaved?.(false).catch(() => console.error('Queue supervisor tick failed.'));
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: owner session; the admin token
         // only pauses and stops).

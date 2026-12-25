@@ -1,0 +1,284 @@
+// F-268-T07 (owner 2026-12-23, "OK but i can override"): at 90% of a subscription's five-hour window its queues start
+// nothing new; "Go on anyway" lifts it for one queue until the window renews, only from the owner's page or phone session. Invented
+// readings in a throwaway store; no provider is asked.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { RpcFault, SETTING_CHANGED } from '../src/rpc.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+import type { AllowanceBucket, AllowanceSnapshot } from '../src/usage-allowance.ts';
+import { subscriptionOf, windowUse } from '../src/window-hold.ts';
+import { ownerSession } from './fixtures/owner-session.ts';
+
+const HOUR = 3_600_000;
+const NOW = Date.parse('2030-01-08T09:00:00.000Z');
+const iso = (ms: number) => new Date(ms).toISOString();
+const session = (usedPercent: number, resetsAt: string | null): AllowanceBucket => ({
+  bucket: 'five_hour',
+  usedPercent,
+  windowMinutes: 300,
+  resetsAt,
+});
+const reading = (buckets: AllowanceBucket[], observedAt = iso(NOW), provider = 'claude'): AllowanceSnapshot => ({
+  provider,
+  observedAt,
+  buckets,
+});
+
+describe('F-268-T07 the rule', () => {
+  const until = iso(NOW + 3 * HOUR);
+
+  it('holds from 90% of the five-hour window until it renews', () => {
+    assert.deepEqual(windowUse('claude', [reading([session(90, until)])], NOW), {
+      state: 'held',
+      percent: 90,
+      until,
+      read: iso(NOW),
+    });
+    assert.deepEqual(windowUse('claude', [reading([session(89.9, until)])], NOW), { state: 'free' });
+    assert.deepEqual(windowUse('claude', [reading([session(97, until)])], NOW + 3 * HOUR), { state: 'free' });
+  });
+
+  it('a reading with no reset holds for the length of its window', () => {
+    const held = windowUse('claude', [reading([session(95, null)])], NOW);
+    assert.deepEqual(held, { state: 'held', percent: 95, until: iso(NOW + 5 * HOUR), read: iso(NOW) });
+  });
+
+  // Review of #2546: a reset in March held the queues, and Go on anyway, until March.
+  it('a reset further away than the window is long, or no time at all, ends with the window', () => {
+    const read = iso(NOW - 4 * HOUR);
+    for (const reset of [iso(NOW + 60 * 24 * HOUR), 'not a time'])
+      assert.deepEqual(
+        windowUse('claude', [reading([session(95, reset)], read)], NOW),
+        { state: 'held', percent: 95, until: iso(NOW + HOUR), read },
+        reset,
+      );
+  });
+
+  it('a reading dated in the future is unread; a few minutes between two clocks are not', () => {
+    const ahead = (ms: number) => windowUse('claude', [reading([session(95, until)], iso(NOW + ms))], NOW).state;
+    assert.deepEqual([ahead(60_000), ahead(HOUR), ahead(60 * 24 * HOUR)], ['held', 'unread', 'unread']);
+  });
+
+  it('counts the five-hour window only, and only this provider’s', () => {
+    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: iso(NOW + 48 * HOUR) };
+    // Review of #2546: it counted as free and nothing was said.
+    assert.deepEqual(windowUse('codex', [reading([week], iso(NOW), 'codex')], NOW), { state: 'unread' });
+    assert.deepEqual(windowUse('codex', [reading([session(95, until)])], NOW), { state: 'unread' });
+  });
+
+  it('no reading, or one over a day old, is unread', () => {
+    assert.deepEqual(windowUse('claude', [], NOW), { state: 'unread' });
+    const old = reading([session(95, iso(NOW - 24 * HOUR))], iso(NOW - 25 * HOUR));
+    assert.deepEqual(windowUse('claude', [old], NOW), { state: 'unread' });
+  });
+
+  it('an API-key job, a local model and an agent with no reading are on no such window', () => {
+    assert.deepEqual(['claude', 'codex', 'claude-sdk', 'opencode-local', 'antigravity'].map(subscriptionOf), [
+      'claude',
+      'codex',
+      null,
+      null,
+      null,
+    ]);
+  });
+});
+
+describe('F-268-T07 Go on anyway', () => {
+  const token = 'w'.repeat(32);
+  let dir: string;
+  let store: Store;
+  let kept: string | undefined;
+  const at = Date.now();
+  const until = iso(at + 3 * HOUR);
+  const HOLD = { percent: 93, until, read: iso(at) };
+  const read = (percent: number) =>
+    writeFileSync(
+      join(dir, 'allowances', 'a'.repeat(64) + '.json'),
+      JSON.stringify({ version: 1, ...reading([session(percent, until)], iso(at)) }),
+    );
+  beforeEach(() => {
+    kept = process.env.NERV_WORK_USAGE_STORE;
+    dir = mkdtempSync(join(tmpdir(), 'nerv-window-'));
+    mkdirSync(join(dir, 'allowances'));
+    process.env.NERV_WORK_USAGE_STORE = dir;
+    store = new Store(':memory:');
+    store.forecastSettings().save({ queues: 2 });
+  });
+  afterEach(() => {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+    if (kept === undefined) delete process.env.NERV_WORK_USAGE_STORE;
+    else process.env.NERV_WORK_USAGE_STORE = kept;
+  });
+  const rows = () =>
+    (
+      store.db
+        .prepare(
+          'SELECT x.args, a.decision, a.source FROM actions x JOIN approvals a ON a.action_id = x.id ORDER BY x.rowid',
+        )
+        .all() as { args: string; decision: string; source: string }[]
+    ).map((r) => ({ ...r, args: JSON.parse(r.args) as unknown }));
+
+  it('is written in the Ledger, holds until the window renews, is said once and can be taken back', () => {
+    read(93);
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'phone');
+    assert.equal(store.queues().grants.goesOn(2, 'claude', HOLD, new Date(at)), false, 'only the queue pressed');
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), true);
+    assert.equal(store.queues().grants.goesOn(1, 'codex', HOLD, new Date(at)), false);
+    assert.equal(
+      store.queues().grants.goesOn(1, 'claude', HOLD, new Date(until)),
+      false,
+      'the next window has its own 90%',
+    );
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: false }, 'page');
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), false);
+    assert.deepEqual(rows(), [
+      { args: { queue: 1, provider: 'claude', until }, decision: 'approve', source: 'owner-setting:phone' },
+      { args: { queue: 1, provider: 'claude', until: null }, decision: 'approve', source: 'owner-setting:page' },
+    ]);
+    const told = store.inboxPage(0, 20).items.map((i) => i.message);
+    assert.equal(told.length, 2);
+    // The inbox lists the oldest first.
+    assert.match(told[0]!, /Q-01 goes on.*Claude.*until/);
+    assert.match(told[1]!, /Q-01 stops again at 90% of Claude’s 5-hour limit/);
+  });
+
+  // Review of #2546: only the press's end was checked, so it opened the window that began early too.
+  it('counts only for the window it was pressed for, a few minutes apart at most', () => {
+    read(93);
+    store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page');
+    const { grants } = store.queues();
+    const goes = (end: number) => grants.goesOn(1, 'claude', { ...HOLD, until: iso(end) }, new Date(at));
+    const end = at + 3 * HOUR;
+    assert.deepEqual([end - HOUR, end, end + 60_000, end + 6 * 60_000, end + HOUR].map(goes), [
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it('a removed queue or one whose agent changes loses the press; the others keep theirs', () => {
+    read(93);
+    const run = (runner: 'claude' | 'codex') => ({ runner, model: 'default', start: 'now' as const });
+    const save = (runs: ReturnType<typeof run>[]) =>
+      store.saveQueueSetting({ queues: runs.length, runs, seen: store.forecastSettings().get(), save: [] }, 'page');
+    const goes = () => [1, 2, 3].map((q) => store.queues().grants.goesOn(q, 'claude', HOLD, new Date(at)));
+    save([run('claude'), run('claude'), run('claude')]);
+    for (const queue of [1, 2, 3]) store.saveQueueGoOn({ queue, provider: 'claude', on: true }, 'page');
+    assert.deepEqual(goes(), [true, true, true]);
+    save([run('claude'), run('codex')]);
+    save([run('claude'), run('claude'), run('claude')]);
+    assert.deepEqual(goes(), [true, false, false]);
+  });
+
+  it('a queue that is not on takes no press', () => {
+    read(93);
+    assert.throws(() => store.saveQueueGoOn({ queue: 8, provider: 'claude', on: true }, 'page'), /Q-08 is not on/);
+    assert.deepEqual(rows(), []);
+  });
+
+  it('crosses to the process that holds the Ledger, and so does its refusal', async () => {
+    const home = join(dir, 'home');
+    mkdirSync(home);
+    writeFileSync(join(home, 'config.json'), '{}');
+    read(93);
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    try {
+      await runtime.ready();
+      runtime.forecastSettings().save({ queues: 1 });
+      assert.deepEqual(await runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), {
+        queue: 1,
+        provider: 'claude',
+        until,
+      });
+      assert.equal(runtime.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), true);
+      read(50);
+      await assert.rejects(
+        runtime.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
+        (e) => e instanceof RpcFault && e.code === SETTING_CHANGED && /not at 90% of its 5-hour limit/.test(e.message),
+      );
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it('with no usage store on this base there is nothing to lift', () => {
+    rmSync(join(dir, 'allowances'), { recursive: true });
+    assert.throws(() => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'), /nothing holds Q-01/);
+  });
+
+  it('a window under 90% has nothing to lift', () => {
+    read(50);
+    assert.throws(
+      () => store.saveQueueGoOn({ queue: 1, provider: 'claude', on: true }, 'page'),
+      /not at 90% of its 5-hour limit/,
+    );
+    assert.deepEqual(rows(), []);
+  });
+
+  it('chat, a model, an MCP call, another base, the CLI and the API cannot make or approve it', () => {
+    read(93);
+    const args = { queue: 1, provider: 'claude', until };
+    for (const action of [
+      { tool: 'queue.go_on', args },
+      { tool: ' Queue.Go_On ', args },
+      { tool: 'kaji.run', args: { base: 'NERV-02', tool: 'queue.go_on', args } },
+    ]) {
+      const sortie = store.ledger.openSortie('misato', 'an invented request', 'trusted');
+      assert.throws(() => store.runAction(sortie, { ...action, stage: 'production' }), /page or the phone|no tool/);
+    }
+    const sortie = store.ledger.openSortie('owner', 'an invented request', 'trusted');
+    const { approvalId } = store.ledger.propose(sortie, { tool: 'queue.go_on', args, stage: 'production' });
+    for (const source of ['telegram', 'peer:NERV-01', 'api', 'cli', 'grant:invented'])
+      assert.throws(() => store.decide(approvalId!, 'approve', source), /page or the phone/);
+    assert.equal(store.queues().grants.goesOn(1, 'claude', HOLD, new Date(at)), false);
+  });
+
+  it('the route takes a page session, never the admin token, and the queues move at once', async () => {
+    read(93);
+    const saved: boolean[] = [];
+    Object.assign(store, { queuesSaved: async (changed: boolean) => void saved.push(changed) });
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const send = async (bearer: string, body: unknown) =>
+      (
+        await fetch(origin + '/api/queues/window', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + bearer, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      ).status;
+    try {
+      const page = await ownerSession(origin, token);
+      assert.equal(await send(token, { queue: 1, provider: 'claude', on: true }), 403);
+      for (const bad of [
+        { queue: 1, provider: 'claude' },
+        { provider: 'claude', on: true },
+        { queue: 9, provider: 'claude', on: true },
+        { queue: 1, provider: 'other', on: true },
+        { queue: 1, provider: 'claude', on: true, until },
+      ])
+        assert.equal(await send(page, bad), 400, JSON.stringify(bad));
+      assert.deepEqual(rows(), []);
+      assert.equal(await send(page, { queue: 1, provider: 'claude', on: true }), 200);
+      assert.equal(rows()[0]!.source, 'owner-setting:page');
+      assert.deepEqual(saved, [false]);
+      read(40);
+      assert.equal(await send(page, { queue: 1, provider: 'claude', on: true }), 409);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+    }
+  });
+});

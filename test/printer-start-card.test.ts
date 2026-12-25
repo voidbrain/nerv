@@ -195,11 +195,13 @@ describe("B-497-T03: a model's own words never reach the owner's card for a prin
 
   it("NERV's own labels still reach the card, and a file NERV sliced needs none", () =>
     withBase(({ plate, slice, start, cards }) => {
+      const bare = { gcode3mfPath: plate, material: 'TPU' };
+      assert.equal(start('printer.start', bare).outcome, 'approval', 'a file here with no slice in the log');
       const kaji = { base: 'NERV-02', tool: 'printer.start', args: slice('NERV-02') };
       assert.equal(start('kaji.run', kaji).outcome, 'approval');
       const here = slice();
       assert.equal(start('printer.start', here).outcome, 'approval');
-      const bare = { gcode3mfPath: plate, material: 'TPU' };
+      // B-613: with one, what is left out is filled in: this is `here` again.
       assert.equal(start('printer.start', bare).outcome, 'approval');
       assert.deepEqual(
         new Set(cards().map((c) => JSON.stringify(c.args))),

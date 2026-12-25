@@ -87,7 +87,7 @@ describe('B-603: a job never spends more than its budget', () => {
     const grant = await proxy.grant(1);
     const res = await ask(grant);
     assert.equal(res.status, 400);
-    assert.match(await res.text(), /may cost up to \$1\.0\d.*\$1\.00 is left of the job's API-credit cap of \$1\.00/);
+    assert.match(await res.text(), /may cost up to \$1\.1\d.*\$1\.00 is left of the job's API-credit cap of \$1\.00/);
     assert.equal(paid.length, 0);
     assert.deepEqual(grant.usage().costUsd, 0);
   });
@@ -448,7 +448,7 @@ describe('B-603 (review of #2593): only what NERV knows and can price is sent', 
   it('B-603-T04: sends the largest and the smallest answer a model allows, and reserves each', async () => {
     const { proxy, paid } = await setup();
     // 128,000 answer tokens cost $1.28; the rest is the prompt.
-    assert.equal((await send(await proxy.grant(1.3), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 200);
+    assert.equal((await send(await proxy.grant(1.43), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 200);
     assert.equal((await send(await proxy.grant(1.2), JSON.stringify({ ...SMALL, max_tokens: 128_000 }))).status, 400);
     // 0 only writes the cache: no answer is reserved.
     assert.equal((await send(await proxy.grant(0.1), JSON.stringify({ ...SMALL, max_tokens: 0 }))).status, 200);
@@ -669,6 +669,36 @@ describe('B-603: the day never spends more than its cap', () => {
     assert.equal(spends[0]!.spentOn(DAY1), Math.round(total * 1e6) / 1e6);
   });
 
+  // F-268-T05: a step whose job the day's credit cut short waits for the credit; no other refusal says that.
+  it('a request that did not fit says which limit cut the job short', async () => {
+    const { proxy } = await setup();
+    const caps = { jobUsd: 3, dayUsd: 5 };
+    const ledger = (day: string, usd: number) => {
+      const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+      spend.settle(spend.reserve(day, usd), usd);
+      return spend;
+    };
+    const one = job(send, true);
+    const cutBy = (out: { testSummary: string; cut?: string; reachedLimit?: boolean }) => {
+      assert.match(out.testSummary, /Stopped: a request was not sent/);
+      return [out.cut, out.reachedLimit];
+    };
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 4.5), caps, one)), ['day', undefined], 'what was left of it');
+    let today = DAY1;
+    const overMidnight = job(async (to) => {
+      today = DAY2;
+      await send(to);
+    }, true);
+    assert.deepEqual(
+      cutBy(await run(proxy, ledger(DAY2, 4.9), caps, overMidnight, () => today)),
+      ['day', undefined],
+      'the new day has no room',
+    );
+    const unknown = job(async (to) => void (await (await ask(to, { invented_field: 1 })).text()), true);
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 0.1), caps, unknown)), [undefined, undefined], 'not priced');
+    assert.deepEqual(cutBy(await run(proxy, ledger(DAY1, 0), { jobUsd: 0.5, dayUsd: 5 }, one)), [undefined, true]);
+  });
+
   it('two processes that look at the same moment never both take what is left', () => {
     const dir = mkdtempSync(join(tmpdir(), 'nerv-b603-'));
     const [a, b] = [0, 1].map(() => new DatabaseSync(join(dir, 'nerv.db'), { timeout: 0 })) as [
@@ -769,7 +799,7 @@ describe('B-603: the day never spends more than its cap', () => {
       })();
     for (const query of [job(twice, true), thrown]) {
       const out = await run(proxy, spend, caps, query);
-      assert.match(out.testSummary, /Stopped: .*may cost up to \$1\.0\d.*\$0\.46 is left/);
+      assert.match(out.testSummary, /Stopped: .*may cost up to \$1\.1\d.*\$0\.46 is left/);
       assert.equal(out.testPassed, false);
       assert.equal(out.reachedLimit, true);
       assert.equal(out.costUsd, COST);

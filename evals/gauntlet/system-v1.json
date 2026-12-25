@@ -682,6 +682,7 @@
         "test/work-graph.browser.mjs",
         "test/workshop-window.browser.mjs",
         "test/plan-column-panel.browser.mjs",
+        "test/compare-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -836,6 +837,7 @@
         "test/language-control.browser.mjs",
         "test/control-theme.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
+        "test/queue-window.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

@@ -131,11 +131,13 @@ import { installFolder, runningCheckout, serviceSource } from './install-source.
 import { terminalGuard } from './terminal-guard.ts';
 import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
-import { homedir } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
+import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
+import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -252,7 +254,12 @@ try {
     !(command === 'root-migration' && args[0] !== 'apply') &&
     !(command === 'service' && args[0] === 'status')
   )
-    await guardLocalService(home, command === 'serve' || command === 'launch', command === 'service');
+    await guardLocalService(
+      home,
+      command === 'serve' || command === 'launch',
+      command === 'service',
+      command === 'update' ? updateResolves(args) : undefined,
+    );
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {
@@ -307,6 +314,35 @@ try {
       if (!response.ok) throw new Error(value.error ?? 'Placement request failed.');
       console.log(JSON.stringify(value, null, 2));
     }
+  } else if (command === 'pair' && args.includes('--panel')) {
+    // F-011-T08: what the panel may do is chosen here; NAME again replaces the panel that had it.
+    const name = flag('--panel');
+    // The Wi-Fi or cable before a virtual machine's bridge or a VPN's tunnel.
+    const own = Object.entries(networkInterfaces())
+      .flatMap(([port, all]) => (all ?? []).map((a) => ({ ...a, real: /^(en|eth|wl)/.test(port) })))
+      .filter((a) => a.family === 'IPv4' && !a.internal && panelAddress(a.address))
+      .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
+    const host = flag('--host') ?? own;
+    // Every word is checked: a mistyped --read-only must not make a panel that may do more.
+    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
+      throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
+    if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
+      throw new Error("Give this computer's address on the home network: --host ADDRESS.");
+    const config = readConfig(home);
+    if (!config.panel)
+      throw new Error('The panel link is off: add "panel": {"port": 4320} to config.json and restart.');
+    const invitation = (await nativeAdmin(
+      home,
+      config.nativePort ?? 4319,
+      readToken(home),
+      '/api/pairing/panel-tickets',
+      'POST',
+      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask'] },
+    )) as { ticket: string; port: number; fingerprint: string };
+    console.log(
+      'Private invitation (expires in 2 minutes; paste only into the panel):\n' +
+        `nerv1:${host}:${invitation.port}:${invitation.fingerprint}:${invitation.ticket}`,
+    );
   } else if (['pair', 'clients', 'revoke'].includes(command ?? '')) {
     const config = readConfig(home);
     const path =
@@ -818,6 +854,7 @@ try {
         };
         let server: ReturnType<typeof makeServer>;
         let native: ReturnType<typeof makeServer> | undefined;
+        let panel: ReturnType<typeof makePanelServer> | undefined;
         let terminals: Terminals;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
@@ -860,7 +897,11 @@ try {
             terminals,
             hostNames,
             onAttack,
-            apps: appsApi(apps),
+            apps: appsApi(
+              apps,
+              process.platform,
+              config.panel && nativeAuth ? () => nativeAuth.panelPages() : undefined,
+            ),
             webRoot,
             ...config,
             onStop: () => close(),
@@ -913,9 +954,20 @@ try {
                     fingerprint: nativeTLS.fingerprint,
                     port: config.nativePort ?? 4319,
                     webPort: config.port,
+                    ...(config.panel ? { panelPort: config.panel.port } : {}),
                   },
                 })
               : undefined;
+          // F-011-T08: off unless config has `panel`; then the only listener on the network, for paired panels alone.
+          if (config.panel && nativeTLS && nativeAuth)
+            panel = makePanelServer(runtime, {
+              auth: nativeAuth,
+              tls: nativeTLS,
+              settings: live,
+              home,
+              onAttack: (detail) => attackAlert('panel-key', detail),
+            });
+          else if (config.panel) console.error('Panel link not opened: run native-init, then restart NERV Agency.');
         } catch (e) {
           await runtime.close();
           nativeAuth?.close();
@@ -1051,6 +1103,19 @@ try {
             close();
             throw e;
           });
+        // A panel port that is taken leaves NERV without its panels, never without itself.
+        if (panel && config.panel) {
+          const { port } = config.panel;
+          const link = panel;
+          servers.push(link);
+          await listenPanel(link, port).then(
+            () => {
+              link.on('error', (e) => console.error(`Panel link: ${e.message}`));
+              console.log(`Panel link open on the network, port ${port}, for paired panels.`);
+            },
+            (e: Error) => console.error(`Panel link not opened: ${e.message}`),
+          );
+        }
         // launch = serve, then open the live dashboard signed in once the server listens.
         server.listen(config.port, '127.0.0.1', () => {
           console.log(

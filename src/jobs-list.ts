@@ -6,7 +6,7 @@
 import { RUN_RESULTS, type CodingRun, type CodingRunsPage } from './coding-job-history.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import { resultOf } from './job-page.ts';
-import { paidBy, shortCount, span, tokenCount } from './job-panel.ts';
+import { paidBy, shortCount, span, tokenCount, usedWords } from './job-panel.ts';
 
 const WORDS = {
   en: {
@@ -73,10 +73,10 @@ export function jobCells(run: CodingRun, language: DateLanguage, options: { time
     result: { word: resultOf(run, language).word, icon: resultOf(run, language).icon, tone: TONES[run.result] },
     pr: pr || (run.older ? w.notKept : w.noPr),
     tests: failed ? w.failed(failed) : passed !== undefined ? w.passed(passed) : run.older ? w.notKept : w.none,
-    tokens: tokens ? shortCount(tokens) : missing,
+    tokens: tokens ? usedWords(run, shortCount(tokens), language) : missing,
     cost: cost || missing,
     /** For a phone card, in one line: only what is known. */
-    known: [pr, tokens && tokenCount(tokens, language), cost].filter(Boolean).join(' · '),
+    known: [pr, tokens && usedWords(run, tokenCount(tokens, language), language), cost].filter(Boolean).join(' · '),
     /** Why it did not finish; the job's page says the whole of it. */
     why:
       run.result === 'running' || run.result === 'finished'

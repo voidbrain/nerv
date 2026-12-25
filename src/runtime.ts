@@ -51,7 +51,7 @@ import {
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
-import { ApiCreditSpend } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
@@ -205,6 +205,7 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
+import type { GoOn } from './window-hold.ts';
 import type { ForecastSettings } from './forecast.ts';
 import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
 import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
@@ -533,8 +534,9 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
-    options?: { useSuggestedFix?: boolean },
+    source:
+      'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` | `panel:${string}` = 'api',
+    options?: { useSuggestedFix?: boolean; version?: string },
   ) {
     // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
     const pending = await allApprovals(this).catch(() => []);
@@ -550,6 +552,7 @@ export class Runtime implements StoreApi {
             decision,
             source,
             ...(options?.useSuggestedFix ? { useSuggestedFix: true } : {}),
+            ...(options?.version ? { version: options.version } : {}),
           },
           decision === 'approve' ? gateCallTimeoutMs(match?.card.tool) : undefined,
         ),
@@ -958,6 +961,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      said?: string[];
+      asked?: string;
       about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
@@ -2029,15 +2034,16 @@ export class Runtime implements StoreApi {
     const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
   }
-  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. */
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. One, as it knows what it recorded. */
+  private readonly comparisons = compareApi(
+    () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+    async (title) => {
+      const sortieId = await this.nervous.call('sorties.open', { title });
+      return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+    },
+  );
   compare() {
-    return compareApi(
-      () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
-      async (title) => {
-        const sortieId = await this.nervous.call('sorties.open', { title });
-        return (status) => this.nervous.call('sorties.finish', { sortieId, status });
-      },
-    );
+    return this.comparisons;
   }
   async codingJobChanges(jobId: string) {
     const job = this.codingJob(jobId);
@@ -2329,6 +2335,13 @@ export class Runtime implements StoreApi {
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => allowanceReadings(home),
+      creditBackAt: () =>
+        creditBackAt(
+          new ApiCreditSpend(this.healthDb!),
+          config()?.apiCredit ?? DEFAULT_API_CREDIT_CAPS,
+          new Date(),
+          this.scheduleSettings().timeZone,
+        ),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
@@ -2365,6 +2378,10 @@ export class Runtime implements StoreApi {
     return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
       ReturnType<Runtime['saveQueueSetting']>
     >;
+  }
+  /** F-268-T07: Go on anyway, written with its approval in the nervous process. */
+  async saveQueueGoOn(go: GoOn, by: 'page' | 'phone'): Promise<unknown> {
+    return this.nervous.call('queue.goOn', { go: { ...go }, by });
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {

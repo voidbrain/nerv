@@ -48,8 +48,9 @@ test('F-130-T33: every tool that can ask for a yes has a plain name, in English 
   for (const { name: tool, effect } of builtinTools) {
     if (effect === 'read') continue;
     const [en, it] = (['en', 'it'] as const).map((language) => askWords(row({ tool }), language).title);
-    for (const title of [en!, it!]) assert.doesNotMatch(title, /[._]/, tool);
-    assert.notEqual(en, it, tool);
+    const missing = `${tool}: add its plain name, in English and Italian, to ASKS in src/home-view.ts`;
+    for (const title of [en!, it!]) assert.doesNotMatch(title, /[._]/, missing);
+    assert.notEqual(en, it, missing);
   }
 });
 

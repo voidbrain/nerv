@@ -147,6 +147,38 @@ const WORDS = `(async () => {
   };
 })()`;
 
+/** F-130-T38: the fields of Settings that leave their column, any value that is cut (the brief's beside its Italian label too), rows that these move, and (F-130-T48) pairs on two rows. */
+const SETTINGS_FIT = `(() => {
+  const form = document.querySelector('nerv-settings-panel [data-testid=st-form]');
+  const field = (name) => form.querySelector('[data-field=' + name + ']');
+  const places = () => ['checkHour', 'quietFrom', 'quietUntil', 'briefAt'].map((n) => field(n).getBoundingClientRect()).map((r) => [r.left, r.top, r.width].map(Math.round).join()).join(' ');
+  const edge = form.getBoundingClientRect().right + 0.5;
+  const fresh = field('channelFreshSeconds'), was = fresh.value;
+  fresh.value = '3600';
+  const out = [...form.querySelectorAll('input, select')]
+    .filter((e) => e.getBoundingClientRect().right > edge || (e.type === 'number' && e.scrollWidth > e.clientWidth) || (e.dataset.field === 'timeZone' && e.scrollWidth > e.clientWidth))
+    .map((e) => e.dataset.field);
+  const brief = field('briefAt').parentElement.previousElementSibling, said = brief.textContent;
+  brief.textContent = 'Riepilogo quotidiano';
+  const time = field('briefAt'), alone = time.cloneNode();
+  alone.value = time.value;
+  alone.style.cssText = 'position:absolute;flex:none;width:max-content;max-width:none';
+  time.after(alone);
+  if (time.getBoundingClientRect().width < alone.getBoundingClientRect().width - 0.5) out.push('briefAt cut');
+  alone.remove();
+  out.push(...[...form.querySelectorAll('input, select')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => e.dataset.field + ' out beside the Italian label'));
+  brief.textContent = said;
+  fresh.value = was;
+  const own = [field('timeZone'), fresh.parentElement].flatMap((e) => [e.previousElementSibling, e]);
+  const before = places();
+  own.forEach((e) => (e.style.display = 'none'));
+  if (places() !== before) out.push('the rows above moved');
+  own.forEach((e) => (e.style.display = ''));
+  const mid = (name) => { const r = field(name).getBoundingClientRect(); return (r.top + r.bottom) / 2; };
+  for (const [a, b] of [['quietFrom', 'quietUntil'], ['briefEnabled', 'briefAt']]) if (Math.abs(mid(a) - mid(b)) > 1.5) out.push(a + ' above ' + b);
+  return out;
+})()`;
+
 test(
   'B-405: under EVA · orange the new dashboard looks as the old one, dark and light',
   { timeout: 300000 },
@@ -320,6 +352,7 @@ test(
             { asked: [true, true], mode: true, usage: true, update: true },
             `${mode}: the old page's lines`,
           );
+          assert.deepEqual(await evaluate(SETTINGS_FIT), [], `${mode}: Settings' fields in their column`);
           const tones = ['--ok', '--danger', '--warn'];
           assert.deepEqual(
             await evaluate(
@@ -410,6 +443,7 @@ test(
           true,
           'no field over Pair a device',
         );
+        assert.deepEqual(await evaluate(SETTINGS_FIT), [], "a phone: Settings' fields in their column");
 
         // Simple keeps its own look.
         await size(1440, 1000);
@@ -426,7 +460,7 @@ test(
         const simple = await evaluate(WORDS);
         assert.deepEqual(
           [simple.seats, simple.toolFirst, simple.quietRow, simple.plan, simple.find, simple.updates],
-          [['RULES', 'PROTECT'], [false, false], 'two rows', ['RULES', 'PROTECT'], false, 2],
+          [['RULES', 'PROTECT'], [false, false], 'Quiet hours', ['RULES', 'PROTECT'], false, 1],
           'Simple keeps its words',
         );
         assert.deepEqual(

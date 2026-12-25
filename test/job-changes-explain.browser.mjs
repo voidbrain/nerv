@@ -28,11 +28,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Each width asks anew.
         kept.answers.clear();
         kept.runs.clear();
-        const told = (sel) => text(`${sel} > [data-testid="jc-explained"]`);
+        // A file's answer stands in its view, all changes' right in the tab.
+        const box = (sel) => `:is(${sel}, ${sel} > nerv-file-view) > [data-testid="jc-explained"]`;
+        const told = (sel) => text(box(sel));
         const one = `${file(sort)} .bar bx-button button`;
         assert.equal(await evaluate(text(one)), W.explain[1]);
         await press(one);
-        const box = (sel) => `${sel} > [data-testid="jc-explained"]`;
         const works = (sel, words = W.writing, note = '') =>
           `new RegExp(${JSON.stringify(`^${words} \\d+ s ${note}${W.stop}$`)}).test(${told(sel)})`;
         await until(works(file(sort)), 10000);

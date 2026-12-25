@@ -1,8 +1,8 @@
 // B-591: a stop signals only what the agent started. The process table and the signals are invented here: `ps` is a
 // script that prints a file, `process.kill` only notes what it is asked, so nothing on this machine is signalled.
 import assert from 'node:assert/strict';
-import type { ChildProcess } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it, mock } from 'node:test';
@@ -38,8 +38,9 @@ function machine(rows: Row[], check = '') {
   let first: (() => void) | undefined;
   mock.method(process, 'kill', (pid: number, signal: string) => {
     sent.push([pid, signal]);
-    first?.();
+    const then = first;
     first = undefined;
+    then?.();
     return true;
   });
   return {
@@ -110,7 +111,7 @@ describe(
     it("another program had the agent's number, and left one in its group, before the stop", async () => {
       const m = machine([[FOREIGN, 1, AGENT, LATE]]);
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
       assert.deepEqual(m.sent, []);
     });
 
@@ -125,12 +126,104 @@ describe(
         '[ "$LC_ALL" = C ] || exit 1',
       );
       m.agent.exitCode = 0;
-      await endAgent(m.child, 300, m.ps, Date.parse(EARLY) + 60_000);
+      await endAgent(m.child, 300, m.ps, () => Date.parse(EARLY) + 60_000);
       for (const signal of ['SIGTERM', 'SIGKILL'])
         assert.deepEqual(
           m.sent.filter(([, s]) => s === signal).map(([pid]) => pid),
           [STARTED, OTHER],
         );
+    });
+
+    it("B-614: what the agent's group got after the last look is ended", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([
+          [STARTED, 1, AGENT, EARLY],
+          [FOREIGN, 1, FOREIGN, EARLY],
+        ]);
+      });
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      assert.deepEqual(m.sent[0], [-AGENT, 'SIGTERM']);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.deepEqual([...new Set(m.sent.slice(1).map(([pid]) => pid))], [STARTED]);
+    });
+
+    it("B-614: what came to the agent's group once the agent was gone is another program's", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[FOREIGN, 1, AGENT, LATE]]);
+      });
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it("B-614: with another program at the agent's number, its group is that program's, whenever a process in it began", async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([
+          [AGENT, 1, AGENT, LATE],
+          [FOREIGN, 1, AGENT, EARLY],
+        ]);
+      });
+      await endAgent(m.child, 300, m.ps, () => (m.agent.exitCode === null ? undefined : Date.parse(EARLY) + 60_000));
+      assert.deepEqual(m.sent, [[-AGENT, 'SIGTERM']]);
+    });
+
+    it('B-614: an agent that ignores SIGTERM starts a program in a group of its own just before SIGKILL', async () => {
+      const m = machine([[AGENT, 1, AGENT, EARLY]]);
+      m.onFirstSignal(() => {
+        m.table([
+          [AGENT, 1, AGENT, EARLY],
+          [STARTED, AGENT, STARTED, EARLY],
+        ]);
+        m.onFirstSignal(() => {
+          m.agent.exitCode = 0;
+          m.table([[STARTED, 1, STARTED, EARLY]]);
+        });
+      });
+      // Shorter than the time between two looks at the table.
+      await endAgent(m.child, 50, m.ps);
+      assert.deepEqual(m.sent.slice(0, 2), [
+        [-AGENT, 'SIGTERM'],
+        [-AGENT, 'SIGKILL'],
+      ]);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+    });
+
+    it('B-614: the agent ends while the table is read, and another program had its number before the reading came', async () => {
+      const m = machine([[FOREIGN, 1, AGENT, LATE]]);
+      let endedAt: number | undefined = undefined;
+      const stop = endAgent(m.child, 300, m.ps, () => endedAt);
+      m.agent.exitCode = 0;
+      endedAt = Date.parse(EARLY) + 60_000;
+      await stop;
+      assert.deepEqual(m.sent, []);
+    });
+
+    it('B-614: what was seen before is asked to end first, but not another program with its number', async () => {
+      const m = machine([
+        [AGENT, 1, AGENT, EARLY],
+        [STARTED, 1, STARTED, EARLY],
+        [OTHER, 1, OTHER, LATE],
+      ]);
+      m.onFirstSignal(() => {
+        m.agent.exitCode = 0;
+        m.table([[STARTED, 1, STARTED, EARLY]]);
+      });
+      const seen: [number, string][] = [
+        [STARTED, EARLY],
+        [OTHER, EARLY],
+      ];
+      await endAgent(m.child, 300, m.ps, undefined, seen);
+      assert.deepEqual(m.sent.slice(0, 2), [
+        [-AGENT, 'SIGTERM'],
+        [STARTED, 'SIGTERM'],
+      ]);
+      assert.ok(m.sent.some(([pid, signal]) => pid === STARTED && signal === 'SIGKILL'));
+      assert.ok(!m.sent.some(([pid]) => pid === OTHER));
     });
 
     it('an agent that never started is not signalled', async () => {
@@ -140,3 +233,46 @@ describe(
     });
   },
 );
+
+describe('B-614: a stop with real stand-in processes', { skip: process.platform === 'win32' }, () => {
+  it('ends a child that starts between the last look and SIGTERM and ignores it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-late-child-'));
+    dirs.push(dir);
+    const file = (name: string) => join(dir, name);
+    const script = (name: string, body: string) => {
+      writeFileSync(file(name), `#!/bin/sh\n${body}\n`);
+      chmodSync(file(name), 0o755);
+      return file(name);
+    };
+    const child = script(
+      'child',
+      `trap '' TERM\necho $$ > '${file('new')}'\nmv '${file('new')}' '${file('pid')}'\nexec sleep 30`,
+    );
+    const agent = script('agent', `while [ ! -e '${file('go')}' ]; do sleep 0.05; done\n'${child}' &\nwait`);
+    // The second look, the last one before the signal, is as it was before the child came.
+    const ps = script(
+      'ps',
+      `table=$(/bin/ps "$@") || exit 1\nif [ ! -e '${file('one')}' ]; then : > '${file('one')}'\n` +
+        `elif [ ! -e '${file('pid')}' ]; then : > '${file('go')}'; while [ ! -e '${file('pid')}' ]; do sleep 0.05; done; fi\necho "$table"`,
+    );
+    const proc = spawn(agent, { detached: true, stdio: 'ignore' });
+    let endedAt: number | undefined;
+    proc.once('exit', () => (endedAt = Date.now()));
+    const alive = (pid: number) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    const pid = () => (existsSync(file('pid')) ? Number(readFileSync(file('pid'), 'utf8')) : 0);
+    try {
+      await endAgent(proc, 1000, ps, () => endedAt);
+      assert.ok(pid() > 0, 'the child came');
+      assert.equal(alive(pid()), false, 'nothing stays behind');
+    } finally {
+      if (proc.exitCode === null && proc.signalCode === null) proc.kill('SIGKILL');
+      if (pid() > 0 && alive(pid())) process.kill(pid(), 'SIGKILL');
+    }
+  });
+});

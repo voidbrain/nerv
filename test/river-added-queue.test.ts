@@ -274,3 +274,24 @@ test('B-602: the steps the owner named for a queue come first, as the freeze tak
     [[id(7)]],
   );
 });
+
+test('B-602 + B-612: steps waiting on hidden or above-count steps stay unplanned', () => {
+  const afterHidden = node(1, { id: 'alpha:F-002-T01', dependsOn: [id(7)], state: 'locked', placement: 11 });
+  const afterAbove = node(2, { id: 'alpha:F-002-T02', dependsOn: [id(9)], state: 'locked', placement: 12 });
+  const free = node(3, { id: 'alpha:F-002-T03', placement: 13 });
+  const all = [...five, afterHidden, afterAbove, free];
+  const current = new Map([
+    [1, frozen5.slice(0, 3)],
+    [3, frozen5.slice(3)],
+  ]);
+  const limits = new Map([
+    [1, 1],
+    [3, 1],
+  ]);
+  const plan = river.riverPlan(all, { queues: 2, current, limits });
+  const of = (queue: number) => plan.filter((b) => b.queue === queue).flatMap((b) => b.steps.map((s) => s.id));
+  assert.deepEqual(of(1), [id(6)], 'queue 1 is limited to 1 step');
+  assert.deepEqual(of(2), [free.id], 'queue 2 plans neither step waiting on hidden or above-count steps');
+  assert.deepEqual(of(3), [id(9), 'alpha:F-001-T10'], 'queue 3 above the count keeps all its open steps');
+  assert.equal(plan.find((b) => b.queue === 3)?.stopsAfter, null);
+});

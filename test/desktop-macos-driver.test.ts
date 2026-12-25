@@ -63,11 +63,11 @@ describe('F-093-T05 macOS accessibility driver bound to the click adapter', () =
     );
   });
 
-  it('a helper that fails or prints nonsense counts as no permission', () => {
+  it('a helper that fails or prints nonsense counts as no permission', async () => {
     const broken = createMacDesktopDriver({ runner: () => ({ status: 0, stdout: 'not json', stderr: '' }) });
-    assert.equal(broken.checkAccessibilityPermission(), false);
+    assert.equal(await broken.checkAccessibilityPermission(), false);
     const failing = createMacDesktopDriver({ runner: () => ({ status: 1, stdout: '', stderr: 'boom' }) });
-    assert.equal(failing.checkAccessibilityPermission(), false);
+    assert.equal(await failing.checkAccessibilityPermission(), false);
   });
 
   it('presses a named control through the helper and reads the window back, tainted', async () => {

@@ -47,8 +47,21 @@ export interface AppRow {
   back?: { since: string; folder: string };
 }
 
+/**
+ * F-011-T08: a paired panel with a web page of its own. `name` is the owner's; `host` is the device's own word, so the
+ * page shows it as text and opens `address` in a new tab without an opener or a referrer.
+ */
+export interface PanelLink {
+  id: string;
+  name: string;
+  host: string;
+  address: string;
+}
+
 /** What `GET /api/apps` answers. `mac`: whether this base can have apps of its own; a website works on every base. */
 export interface AppsAnswer {
   mac: boolean;
   apps: AppRow[];
+  /** F-011-T08: absent when this base has no panel link. */
+  panels?: PanelLink[];
 }

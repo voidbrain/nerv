@@ -47,12 +47,16 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+  costUnknown?: true;
   /** F-166-T27: what the agent reported as usage (Claude, Codex), one delta per report; none: nothing was reported. */
   usage?: AgentUsage[];
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
   /** B-582: the job's own use limit stopped it, as the runner's result says; never read from the agent's words. */
   reachedLimit?: true;
+  /** F-268-T05: a budget below the job's own stopped or refused it: what was left of the day's credit, or a lane's or queue's cap. */
+  cut?: 'day' | 'cap';
   /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
   notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
@@ -70,6 +74,8 @@ export type CodingJobAgentRunner = ((
 ) => Promise<CodingJobAgentOutput>) & {
   /** B-387-T02: why the runner would refuse to start now (a cap, or B-556 a Windows base), asked before the worktree is made. */
   refusal?: () => string | undefined;
+  /** F-268-T05: that refusal is the day's API credit. */
+  outOfDayCredit?: () => boolean;
 };
 
 /** B-556: why no agent starts on a Windows base: they are stopped as a process group, which Windows does not have. */
@@ -107,6 +113,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
+    costUnknown?: true;
     /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
     unsettledUsd?: number;
     /** F-166-T27: the agent's usage deltas of this run; an error path carries none (unknown is never zero). */
@@ -115,6 +123,8 @@ export interface CodingJobResult {
   limit?: { sessionId: string; resetAt: number };
   /** B-582: the job's own use limit stopped it: failed, its work kept on its branch. */
   reachedLimit?: true;
+  /** F-268-T05: the day's API credit refused it, or cut it short. */
+  dayCredit?: true;
   /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
   error?: string;
   /** F-216-T10: what NERV did with the work a failed run left; the end of `testResult.summary`, as a text of its own. */
@@ -1794,7 +1804,7 @@ async function worktreeGit(worktreePath: string): Promise<(...args: string[]) =>
 async function keepWork(
   worktreePath: string,
   branch: string,
-  why: 'timed out' | 'failed' | 'reached its limit',
+  why: 'timed out' | 'failed' | 'reached its limit' | 'ran out of credit',
 ): Promise<string> {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${why}`;
@@ -1806,6 +1816,53 @@ async function keepWork(
   } catch (e) {
     const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
     return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/** B-614: a job's work as its run left it: the commit, and every file that Git does not ignore. */
+export interface JobWorkState {
+  head: string;
+  /** The Git tree of the files as they are, committed or not. */
+  files: string;
+}
+
+/**
+ * B-614: the state of a job's worktree between two runs. Throws when its HEAD is not detached at its branch, as NERV
+ * leaves it (`adoptJobCommits`). Read as `commitOnJobTip` reads it, and written nowhere: the index and the new objects go
+ * into a folder of NERV's own, deleted at the end.
+ */
+export async function jobWorkState(worktreePath: string): Promise<JobWorkState> {
+  const { repoPath, common, branch } = jobGitDirs(worktreePath);
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-state-'));
+  try {
+    const objects = join(scratch, 'objects');
+    mkdirSync(objects);
+    const env = {
+      ...(await jobWorktreeGitEnvAsync(worktreePath)),
+      GIT_INDEX_FILE: join(scratch, 'index'),
+      GIT_OBJECT_DIRECTORY: objects,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
+    };
+    const git = async (...args: string[]) =>
+      (await execFileAsync('git', args, { cwd: worktreePath, encoding: 'utf8', env })).stdout.trim();
+    const tip = (
+      await execFileAsync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+        cwd: repoPath,
+        encoding: 'utf8',
+        env: await repositoryGitEnvAsync(repoPath),
+      })
+    ).stdout.trim();
+    const attached = await git('symbolic-ref', '-q', 'HEAD').then(
+      () => true,
+      () => false,
+    );
+    if (attached || (await git('rev-parse', '--verify', 'HEAD^{commit}')) !== tip)
+      throw new Error(`HEAD is not at ${branch}`);
+    await git('read-tree', tip);
+    await git('add', '-A');
+    return { head: tip, files: await git('write-tree') };
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
@@ -1935,6 +1992,7 @@ export async function runCodingJobInWorktree(
       diffSummary: '',
       testResult: { passed: false, summary: refused },
       spend: { tokens: 0, costUsd: 0 },
+      ...(runner.outOfDayCredit?.() ? { dayCredit: true } : {}),
     };
   mkdirSync(worktreesDir, { recursive: true });
 
@@ -2080,6 +2138,7 @@ export async function runCodingJobInWorktree(
     spend = {
       tokens: out.tokens,
       costUsd: out.costUsd,
+      ...(out.costUnknown ? { costUnknown: true as const } : {}),
       ...(out.usage ? { usage: out.usage } : {}),
       ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
     };
@@ -2121,14 +2180,18 @@ export async function runCodingJobInWorktree(
         reachedLimit: true,
       };
     }
+    const diffSummary = await summarizeWorktreeDiff(worktreePath);
+    const kept = out.cut && !out.notStarted ? await keepWork(worktreePath, branch, 'ran out of credit') : null;
     return {
-      status: out.notStarted ? 'not_started' : 'completed',
+      status: out.notStarted ? 'not_started' : out.cut === 'day' ? 'failed' : 'completed',
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: await summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}` },
+      diffSummary,
+      testResult: { passed: out.testPassed, summary: `${out.testSummary}${note}${kept ? ` ${kept}` : ''}` },
+      ...(kept ? { leftover: kept } : {}),
       spend,
+      ...(out.cut === 'day' ? { dayCredit: true } : {}),
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {

@@ -2,7 +2,7 @@
  * F-216-T03: a coding job as its panel says it, pure parts: each stored action as a row of 🧱 Bricks' action timeline,
  * what a row opens to, and the header's lines, in both languages. No framework, no I/O.
  */
-import type { CodingJobSummary } from './coding-job-output.ts';
+import { wentOn, type CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, type DateLanguage } from './dates.ts';
 import type { JobAction, JobActionsRead } from './job-events.ts';
 
@@ -41,10 +41,12 @@ const WORDS = {
     soFar: (time: string) => `${time} so far`,
     files: (n: number) => `${n} ${n === 1 ? 'file' : 'files'}`,
     took: (time: string) => `took ${time}`,
+    goesOn: (day: string, time: string) => `goes on after ${day ? `${day} ` : ''}${time}`,
     subscription: (agent: string) => `${agent} subscription`,
     local: 'local model',
     credit: 'API credit',
     tokens: (n: number) => (n === 1 ? 'token' : 'tokens'),
+    upTo: 'up to',
   },
   it: {
     passed: (n: number) => (n === 1 ? '1 superato' : `${n} superati`),
@@ -54,10 +56,12 @@ const WORDS = {
     soFar: (time: string) => `${time} finora`,
     files: (n: number) => (n ? `${n} file` : 'nessun file'),
     took: (time: string) => `durato ${time}`,
+    goesOn: (day: string, time: string) => `riprende dopo ${day ? `il ${day} alle` : 'le'} ${time}`,
     subscription: (agent: string) => `abbonamento ${agent}`,
     local: 'modello locale',
     credit: 'credito API',
     tokens: () => 'token',
+    upTo: 'fino a',
   },
 } as const;
 
@@ -165,9 +169,16 @@ export const shortCount = (n: number): string => (n < 1000 ? String(n) : `${Math
 export const tokenCount = (n: number, language: DateLanguage): string =>
   `${shortCount(n)} ${WORDS[language].tokens(n)}`;
 
+/** B-614: what an ended run used, in words; "up to" when its count may include the run before (`wentOn`). */
+export const usedWords = (run: CodingJobSummary, count: string, language: DateLanguage): string =>
+  run.spend?.tokens && wentOn(run.jobId) ? `${WORDS[language].upTo} ${count}` : count;
+
 /** F-250-T01: how the chat with Misato names a job: its step, or the job itself. */
 export const jobAbout = (job: CodingJobSummary | null | undefined): string =>
   job ? (job.stepId ? `${job.repoId}:${job.stepId}` : job.jobId) : '';
+
+/** B-614: a job runs, or waits for its usage limit to go on by itself: the owner can stop either. */
+export const canStop = (job: CodingJobSummary): boolean => (job.state === 'running' || !!job.goesOn) && !job.external;
 
 /** The header's lines: who runs it and since when; then what it bills, with the count once it is known. */
 export function jobLines(
@@ -186,8 +197,10 @@ export function jobLines(
       : job.ended
         ? words.took(span(Date.parse(job.ended) - Date.parse(job.started)))
         : '';
+  const on = job.goesOn ? formatDate(job.goesOn, language, { now: new Date(now), ...options }) : undefined;
+  const goesOn = on ? words.goesOn(on.short === today ? '' : on.short, on.time) : '';
   const used = job.spend?.tokens || job.tokensSoFar;
-  const count = used ? tokenCount(used, language) : '';
+  const count = used ? usedWords(job, tokenCount(used, language), language) : '';
   const tokens = count && job.state === 'running' ? words.soFar(count) : count;
   const paid = job.external ? undefined : paidBy(job);
   const account =
@@ -197,7 +210,7 @@ export function jobLines(
         ? words.local
         : '';
   return {
-    who: [job.agent, job.model, began, lasted].filter(Boolean).join(' · '),
+    who: [job.agent, job.model, began, lasted, goesOn].filter(Boolean).join(' · '),
     cost: (paid === 'credit'
       ? [job.spend ? `$${job.spend.costUsd.toFixed(2)}` : '', tokens, words.credit]
       : [account, tokens]

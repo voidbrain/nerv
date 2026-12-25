@@ -31,6 +31,7 @@ import type { PausedPrinter } from './store-sorties.ts';
 import type { PrinterControl } from './printer-control.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
+import { RpcFault } from './rpc.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
 import { askedWhy, explainRecord } from './why.ts';
 import type { StepTokens } from './run-trace.ts';
@@ -47,6 +48,13 @@ export type ChatNoteKind =
   | 'kaji.forwarded'
   | 'kaji.answered'
   | 'misato.print-route';
+
+/** B-436-T10: the request ended before anything ran; the message is for the owner. */
+class NotStarted extends Error {}
+const notStartedText = (language: 'en' | 'it') =>
+  language === 'it'
+    ? 'NERV era troppo occupato e non ha iniziato questa richiesta. Non è stato fatto niente: inviala di nuovo.'
+    : 'NERV was too busy and did not start this request. Nothing was done: send it again.';
 
 export interface RuntimeChatHost {
   readonly nervous: ProcessClient;
@@ -87,6 +95,8 @@ export interface RuntimeChatHost {
       advice?: string;
       conversation?: string;
       skillRequest?: string;
+      said?: string[];
+      asked?: string;
       about?: string;
       alone?: string;
     },
@@ -220,8 +230,43 @@ export class RuntimeChat {
     return { sortieId, reply, steps, waiting: [] };
   }
 
-  /** `about` goes to Misato's planner with the words; every fixed phrase, the ledger's text and an answer are the words alone. */
+  /** B-436-T10: a request NERV was too busy to start is answered as that, and nothing of it stays open. */
   async chatOnce(message: string, conversation?: string, about?: string): Promise<ChatReply> {
+    try {
+      return await this.answerOnce(message, conversation, about);
+    } catch (e) {
+      if (e instanceof NotStarted) return { sortieId: '', error: e.message, steps: [], waiting: [] };
+      throw e;
+    }
+  }
+
+  /**
+   * A step before anything runs: when the nervous process does not answer it, the request has not started. `opened` is
+   * the request's sortie, or a call that opens it: it is closed as failed, also when it opens after its time was over.
+   */
+  private async first<T>(message: string, step: Promise<T>, opened?: string): Promise<T> {
+    try {
+      return await step;
+    } catch (e) {
+      if (!(e instanceof RpcFault) || (e.code !== -32001 && e.code !== -32004)) throw e;
+      const reply = notStartedText(requestLanguage(message, [], ownerLanguage(this.host.home)));
+      // Not waited for: the nervous process may still be busy, and it does this in its turn.
+      void Promise.resolve(opened === 'opens' ? e.late : opened)
+        .then((sortieId) =>
+          sortieId ? this.host.nervous.call('sorties.finish', { sortieId, status: 'failed', reply }) : undefined,
+        )
+        .catch(() => undefined);
+      throw new NotStarted(reply);
+    }
+  }
+
+  private open(message: string): Promise<string> {
+    const call = this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' });
+    return this.first(message, call as Promise<string>, 'opens');
+  }
+
+  /** `about` goes to Misato's planner with the words; every fixed phrase, the ledger's text and an answer are the words alone. */
+  private async answerOnce(message: string, conversation?: string, about?: string): Promise<ChatReply> {
     // The owner's "aspetta"/"wait" for an announced update is answered here; with nothing scheduled it is ordinary chat.
     const postponed = this.host.updatePostpone?.(message);
     if (postponed?.postponed && postponed.reply)
@@ -437,7 +482,7 @@ export class RuntimeChat {
         }
       }
     }
-    const question = (await this.host.nervous.call('misato.question', { conversation: key })) as {
+    const question = (await this.first(message, this.host.nervous.call('misato.question', { conversation: key }))) as {
       sortieId: string;
       sequence: number;
       text: string;
@@ -464,6 +509,8 @@ export class RuntimeChat {
         advice: history.advice,
         conversation: key,
         skillRequest: history.original,
+        said: history.said,
+        asked: question.text,
         ...(await this.alone()),
       });
     }
@@ -508,7 +555,7 @@ export class RuntimeChat {
     const dispatch = this.host.getDispatch();
     // The page goes to the main base as its own field, with the page's own conversation. A base that does not take them
     // yet reads one text: the page goes in it, but never into a phrase that base answers word for word.
-    const mainBase = dispatch ? await this.host.kaji.main?.() : undefined;
+    const mainBase = dispatch ? await this.first(message, Promise.resolve(this.host.kaji.main?.())) : undefined;
     const asField = !!mainBase && !!this.host.peerHasFeature?.(mainBase, CHAT_PAGE_FEATURE);
     const fixed = printerCommand(message) !== undefined || isPrinterStatusAsk(message);
     const far = dispatch
@@ -517,12 +564,7 @@ export class RuntimeChat {
           asField || !conversation?.startsWith('dashboard:') ? conversation : undefined,
           async (base) => {
             forwardedAt = performance.now();
-            forwarded =
-              question?.sortieId ??
-              ((await this.host.nervous.call('sorties.open', {
-                title: message.slice(0, 500),
-                source: 'misato',
-              })) as string);
+            forwarded = question?.sortieId ?? (await this.open(message));
             if (!question)
               await this.note(forwarded, 'misato.request', {
                 text: message,
@@ -533,7 +575,11 @@ export class RuntimeChat {
             await this.note(forwarded, 'kaji.forwarded', { base });
           },
           asField && !question ? about : undefined,
-        ).catch(() => undefined)
+        ).catch((e: unknown) => {
+          // Its sortie could not be opened: closed as not started, so nothing may run here either (B-436-T10).
+          if (e instanceof NotStarted) throw e;
+          return undefined;
+        })
       : undefined;
     if (far) {
       if (!forwarded) return far;
@@ -576,16 +622,18 @@ export class RuntimeChat {
         waiting: [],
       };
     // Not forwarded, or the main base dropped out: answered here, in the sortie already opened if there is one.
-    const alone = await this.alone();
-    const sortieId =
-      forwarded ??
-      ((await this.host.nervous.call('sorties.open', { title: message.slice(0, 500), source: 'misato' })) as string);
+    const alone = await (forwarded ? this.alone() : this.first(message, this.alone()));
+    const sortieId = forwarded ?? (await this.open(message));
     if (!forwarded)
-      await this.note(sortieId, 'misato.request', {
-        text: message,
-        ...(conversation ? { conversation } : {}),
-        ...(about ? { about } : {}),
-      });
+      await this.first(
+        message,
+        this.note(sortieId, 'misato.request', {
+          text: message,
+          ...(conversation ? { conversation } : {}),
+          ...(about ? { about } : {}),
+        }),
+        sortieId,
+      );
     await noteContextError(sortieId);
     // B-004: "why S-1A2B …?" is answered from the ledger, never by the model (which has no tool to read it and guessed).
     const ref = askedWhy(message);
@@ -655,6 +703,8 @@ export class RuntimeChat {
       advice: advice?.kind === 'misato.consult' ? advice.payload.advice : undefined,
       conversation: request?.kind === 'misato.request' ? request.payload.conversation : undefined,
       original,
+      /** All the owner wrote here before the current answer, whole and without the page: `context` holds less. */
+      said: [original, ...events.flatMap((e) => (e.kind === 'misato.answered' ? [e.payload.text] : [])).slice(0, -1)],
     };
   }
 

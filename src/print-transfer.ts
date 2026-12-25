@@ -18,6 +18,8 @@ import {
   type SlicedPlate,
 } from './print-job.ts';
 import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
+import { flat } from './outside-text.ts';
+import { parsePlate, parseWarnings } from './print-plate.ts';
 import { validateLanPrinterConfig, type LanPrinterConfig } from './printer-lan.ts';
 
 /**
@@ -286,6 +288,8 @@ export async function receivePartTransfer(
             outputPath: result.outputPath,
             profileName: result.profile.name,
             estimate: result.estimate,
+            plate: result.plate,
+            ...(result.warnings.length ? { warnings: result.warnings } : {}),
             ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
           },
         },
@@ -350,16 +354,21 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
     !estimate ||
     typeof s.outputPath !== 'string' ||
     s.outputPath.length > 1000 ||
+    flat(s.outputPath, 1000) !== s.outputPath ||
     !s.outputPath.endsWith('.gcode.3mf') ||
     typeof s.profileName !== 'string' ||
     s.profileName.length > 200
   )
     return undefined;
+  const plate = parsePlate(s.plate);
+  const warnings = parseWarnings(s.warnings);
   return {
     sliced: {
       outputPath: s.outputPath,
       profileName: s.profileName,
       estimate,
+      ...(plate ? { plate } : {}),
+      ...(warnings.length ? { warnings } : {}),
       ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
     },
   };
