@@ -16,6 +16,7 @@
     "F-174-T02"
   ],
   "resources": [
+    "docs/decisions/terminal-host-job.md",
     "AGENTS.md"
   ],
   "capabilities": [
