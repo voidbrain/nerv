@@ -190,6 +190,8 @@ interface ServedBatch extends ServedLane {
   agent?: QueueAgent | null;
   /** B-602: what its queue still needs from the owner (ownerApproval). */
   approval?: 'waits' | 'next' | 'save';
+  /** B-602: the same for the batch after it, once this one, started on its own card, is over. */
+  approvalAfter?: 'waits' | 'next' | 'save';
   /** B-602: the jobs its queue's limit leaves and the steps it started (QueueGrants.jobLimit); null with no limit. */
   limit?: { left: number; started: string[] } | null;
   /** B-602: the batch runs whole on its own card or an outside agent while it is on its lane. */
@@ -2484,7 +2486,9 @@ export class RiverView {
    */
   private approvalWait(queue: number, count: number): string | null {
     if (queue > count || this.store.controls().some((c) => c.queue === queue)) return null;
-    const approval = this.served().find((b) => b.queue === queue)?.approval;
+    const b = this.served().find((x) => x.queue === queue);
+    const over = !this.split().open.some((x) => x.queue === queue);
+    const approval = b?.approval ?? (over ? b?.approvalAfter : undefined);
     if (!approval) return null;
     if (
       this.health()

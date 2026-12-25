@@ -1025,14 +1025,16 @@ export function makeServer(
               standing.model === terms.model;
             const ended = terms.until !== null && terms.until <= now.toISOString();
             const off = settings.queues !== undefined && b.queue > settings.queues;
-            const approval =
-              grants && !used && !off
-                ? ownerApproval(open ? own : null, { runner: terms.runner, standingLive, ended })
-                : null;
+            const needs = (card: typeof own) =>
+              grants && !off ? ownerApproval(card, { runner: terms.runner, standingLive, ended }) : null;
+            const approval = used ? null : needs(open ? own : null);
+            // The River may know that this batch is over (overQueues): its approved card is not the next batch's.
+            const after = open && own?.state === 'approved' && limit?.left !== 0 ? needs(null) : null;
             return {
               ...b,
               prWait: store.queuePrWait?.(b) ?? null,
               ...(approval ? { approval } : {}),
+              ...(after ? { approvalAfter: after } : {}),
               ...(grants ? { limit } : {}),
               ...(grants && whole ? { whole: true } : {}),
             };
