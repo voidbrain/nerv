@@ -147,7 +147,7 @@ An app has no sign-in: whoever reaches its port can read and change what its pag
 | Codex and Antigravity coding jobs | Their commands: no, unless the owner's own Codex settings open its network | Commands they run in their sandbox: no. **Tools from the owner's own saved settings: not tested** |
 | OpenCode coding jobs, which have no sandbox | Yes | **Yes: a limit**, as for any program without a sandbox |
 
-F-265-T10 closes the ports of every registered app, the fixed ports of the table in "Ports" and FPVBuddy's 8787 to NERV's jobs, where the job's sandbox can. The fixed ones count without a registration, because a removed app can still run. It comes before the first app with the owner's data is registered. **Hobo is not registered before the owner has answered F-265-T11**, because of the limit for Claude and OpenCode jobs.
+F-265-T10 closes the ports of every registered app, the fixed ports of the table in "Ports" and FPVBuddy's 8787 to NERV's jobs, where the job's sandbox can. The fixed ones count without a registration, because a removed app can still run. It comes before the first app with the owner's data is registered. Because of the limit for Claude and OpenCode jobs, the owner was asked about Hobo (F-265-T11) and answered on 2026-12-25: **it may be registered as it is**.
 
 **What each sandbox can block**, measured 2026-12-22 on macOS 27.2 with two servers of the test's own on 127.0.0.1, one on a registered port (4390) and one on a free port, and a third the job itself starts:
 
@@ -163,7 +163,7 @@ F-265-T10 closes the ports of every registered app, the fixed ports of the table
 - **Codex and Antigravity**: measured for the commands a job runs in its sandbox. Tool servers (MCP) that the owner saved in his own settings of these programs may run outside that sandbox; NERV does not switch them off, and nobody tested them.
 - **Codex**: NERV now passes `sandbox_workspace_write.network_access=false` itself. Without it, an owner's Codex settings that open the network for his own sessions would open every local port to a job too (measured).
 
-**An alternative: a key for the app's data**, as NERV's own services have (not built; the owner chooses in F-265-T11). It leaves the jobs' own servers and tests alone:
+**An alternative: a key for the app's data**, as NERV's own services have (not built; the owner chose Hobo without it in F-265-T11). It leaves the jobs' own servers and tests alone:
 
 - The app makes a random key at its first start, in a file of its own under `~/.<id>`, mode 0600. A Claude job cannot read the owner's home folder, so it cannot read the key.
 - Every request for data needs the key in a header. The page's own files and `/app/health` stay without one: they hold no data.
