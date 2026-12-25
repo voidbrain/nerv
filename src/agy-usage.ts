@@ -27,7 +27,7 @@ export const AGY_USAGE_FILE = 'antigravity-usage.json';
 /** The agy now running, so that the next start can end one that a killed NERV left behind. */
 const AGY_RUN_FILE = 'antigravity-usage.pid';
 export const AGY_USAGE_EVERY_MS = 5 * 60_000;
-/** Signed out, it is asked again only after this. */
+/** Signed out, it is asked again only after this. One such answer alone may be false (2026-12-25): the next one decides. */
 const SIGNED_OUT_MS = 60 * 60_000;
 
 /** How the last asking went, and the newest reading of each group: `antigravity` (Gemini) and `AGY_OTHERS`. */
@@ -199,11 +199,15 @@ export function startAgyUsage(
   const file = join(home, AGY_USAGE_FILE);
   const stopped = new AbortController();
   let timer: NodeJS.Timeout | undefined;
+  let signedOut = readAgyUsage(home)?.state === 'signed-out';
   const pass = async () => {
     let wait = everyMs;
     try {
-      const usage = await ask(stopped.signal);
+      let usage = await ask(stopped.signal);
       if (stopped.signal.aborted) return;
+      const before = signedOut;
+      signedOut = usage.state === 'signed-out';
+      if (signedOut && !before) usage = nothing('failed');
       if (usage.state === 'signed-out') wait = signedOutMs;
       // An asking that failed says nothing about the limits: the last reading stays, with its own time.
       const kept = usage.state === 'failed' ? (readAgyUsage(home)?.snapshots ?? []) : usage.snapshots;
@@ -221,7 +225,7 @@ export function startAgyUsage(
     console.error(`Antigravity left over not looked for: ${(e as NodeJS.ErrnoException).code ?? 'error'}`);
   }
   // A restart does not shorten the pause after a sign-out.
-  const pause = readAgyUsage(home)?.state === 'signed-out' ? statSync(file).mtimeMs + signedOutMs - Date.now() : 0;
+  const pause = signedOut ? statSync(file).mtimeMs + signedOutMs - Date.now() : 0;
   if (pause > 0) timer = setTimeout(() => void pass(), pause).unref();
   else void pass();
   return () => {
