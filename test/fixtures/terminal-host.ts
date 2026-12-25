@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { makeServer } from '../../src/server.ts';
 import { Store } from '../../src/store.ts';
-import { connectChannel, readSecret } from '../../src/terminal-channel.ts';
+import { TERMINAL_PROTOCOL, connectChannel, readSecret } from '../../src/terminal-channel.ts';
 import { createSocketHostLink } from '../../src/terminal-host-link.ts';
 import { HOST_KIND_MODES, HOST_KINDS } from '../../src/terminal-host-server.ts';
 import { hostSecretPath, hostSocketPath } from '../../src/terminal-launchd.ts';
@@ -145,7 +145,21 @@ export const endsOf = (store: Store) =>
 /** Opens a terminal at the host without a service: one that NERV has no word of, or one of an older version. */
 export async function openAtHost(
   place: { socketPath: string; secretPath: string },
-  { id, cwd, note = '', protocol }: { id: string; cwd: string; note?: string; protocol: number },
+  {
+    id,
+    cwd,
+    note = '',
+    protocol = TERMINAL_PROTOCOL,
+    command = ['/bin/sh'],
+    env = {},
+  }: {
+    id: string;
+    cwd: string;
+    note?: string;
+    protocol?: number;
+    command?: string[];
+    env?: Record<string, string>;
+  },
 ): Promise<void> {
   const { channel } = await connectChannel({
     socketPath: place.socketPath,
@@ -160,7 +174,7 @@ export async function openAtHost(
     );
     // Only a client that joined hears of an opening.
     channel.sendJson(HOST_KINDS.join, {});
-    channel.sendJson(HOST_KINDS.open, { id, cwd, command: ['/bin/sh'], env: {}, cols: 80, rows: 24, note });
+    channel.sendJson(HOST_KINDS.open, { id, cwd, command, env, cols: 80, rows: 24, note });
   });
   channel.destroy();
 }
