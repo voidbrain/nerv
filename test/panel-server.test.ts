@@ -17,6 +17,7 @@ import { makePanelServer, panelAddress, quickAnswer } from '../src/panel-server.
 import { methodSchemas } from '../src/rpc-schemas.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
 import { makeServer } from '../src/server.ts';
+import type { PrinterReading } from '../src/printer-status.ts';
 import { Store } from '../src/store.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- answers are read field by field
@@ -24,7 +25,12 @@ type Json = Record<string, any>;
 type Answer = { status: number; value: Json; protocol: string | null };
 const ROOT = 'r'.repeat(32);
 
-async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs = 200) {
+async function panelLink(
+  t: TestContext,
+  extra: Partial<StoreApi> = {},
+  waitMs = 200,
+  printer?: () => Promise<PrinterReading>,
+) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-panel-'));
   const tls = initializeNativeTLS(home);
   const auth = new NativeAuth(home);
@@ -37,6 +43,7 @@ async function panelLink(t: TestContext, extra: Partial<StoreApi> = {}, waitMs =
     settings: () => ({ language: 'en', timeZone: 'Europe/Rome' }),
     onAttack: (detail) => attacks.push(detail),
     waitMs,
+    ...(printer ? { printer } : {}),
   });
   const native = makeServer(store, ROOT, {
     tls,
@@ -120,6 +127,7 @@ test('a panel pairs once, reads the status over TLS 1.2, and approves the card i
     approvals: 1,
     queues: { running: 1, waiting: 2, stopped: 2 },
     printer: null,
+    printerState: null,
     usage: [],
     credit: null,
   });
@@ -536,4 +544,20 @@ test('a panel with a page of its own is listed for the owner until it is withdra
   assert.equal((await claim('Other', { extra: 1 })).status, 400);
   p.auth.revoke(value.clientId);
   assert.deepEqual(await panels(), []);
+});
+
+test('F-011-T09: a panel gets the printer as NERV last read it, without waiting for it', async (t) => {
+  let answer: (r: PrinterReading) => void = () => {};
+  const p = await panelLink(t, {}, 200, () => new Promise((done) => (answer = done)));
+  const { token } = await p.pair(['read']);
+  const seen = async () => {
+    const { printer, printerState } = (await p.call('/api/panel', { token })).value;
+    return { printer, printerState };
+  };
+  assert.deepEqual(await seen(), { printer: null, printerState: null });
+  answer({ state: 'RUNNING', percent: 62, minutesLeft: 41 });
+  await new Promise((done) => setImmediate(done));
+  const { printer, printerState } = await seen();
+  assert.deepEqual(printer, { percent: 62, minutes: 41 });
+  assert.equal(printerState.state, 'printing');
 });

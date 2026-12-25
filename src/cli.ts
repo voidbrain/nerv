@@ -966,6 +966,14 @@ try {
               settings: live,
               home,
               onAttack: (detail) => attackAlert('panel-key', detail),
+              // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
+              printer: async () => {
+                const slicer = live().prints?.slicer;
+                if (live().prints?.printer || !slicer || slicer === config.base.id) return readBasePrinter(home);
+                return askRemotePrinter(slicer, () =>
+                  kaji ? kaji.askPrinter(slicer) : Promise.reject(new Error('No Kaji line.')),
+                );
+              },
             });
           else if (config.panel) console.error('Panel link not opened: run native-init, then restart NERV Agency.');
         } catch (e) {
