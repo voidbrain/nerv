@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2693,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
