@@ -4,7 +4,7 @@
   "parent": "F-265",
   "title": "Owner decision: register Hobo as an app although a Claude or OpenCode job can reach it",
   "goal": "The owner decides with the facts whether Hobo joins the Apps page as it is, or only with a key that jobs do not get",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The question: may Hobo be registered as an app although a Claude or OpenCode coding job can read and change Hobo's data through its port while Hobo runs, and can commit what it read on a branch that may be pushed? That is so today too, registered or not; Hobo is always on, so it holds all the time. What was measured: docs/decisions/app-contract.md, \"What each sandbox can block\"",
     "The answers: (a) yes, as it is; (b) only with a key: Claude jobs are held out, OpenCode jobs only once they have a sandbox (B-491-T02); the design and its cost are in the same page, \"An alternative: a key for the app's data\", 1.5 h agent in NERV, and Hobo's part in its own backlog; (c) no: Hobo stays a bookmark",
