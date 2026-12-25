@@ -2,6 +2,7 @@ import type { PauseAsk } from './store-sorties.ts';
 // Storage boundary (A): the isolated child that owns SQLite, the ticker and the inbox; the coordinator reaches it only
 // through schema-validated JSON-RPC IPC.
 import { readModelLists } from './model-discovery.ts';
+import { onStopSignal } from './stop-signals.ts';
 import { provideModelLists } from './runner-models.ts';
 import { recordHealth } from './milestones.ts';
 import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
@@ -12,8 +13,11 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
+import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from './terminal-layout.ts';
+import type { SavedWindow } from './terminal-view.ts';
+import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
-import { liveDesktopControl } from './desktop-macos-driver.ts';
+import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { startupWatch } from './startup-watch.ts';
@@ -21,6 +25,7 @@ import { CoordinatorAuthorityError } from './coordinator-authority.ts';
 import type { AgencySnapshot } from './executors.ts';
 import type { Verdict } from './policy.ts';
 import { dispatchRpc, MAX_FRAME_BYTES, READY, REFUSED_BEFORE_GATE, RpcFault, startupStep } from './rpc.ts';
+import { ownServers } from './own-servers.ts';
 import { readConfig, readScrolls } from './config.ts';
 import { databaseInUse } from './database-in-use.ts';
 import { Registry, type SignedRecord } from './kaji.ts';
@@ -74,6 +79,8 @@ if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
+// B-436-T09: the first permission check runs now, beside the rest, so the first doctor has its answer.
+store.desktop.status();
 // F-185-T04: before any job begins, a coding job whose runner (a nervous process before this one) is gone becomes
 // uncertain, and the queue jobs and grants it ran under are interrupted (docs/design/F-185-T04.md, item 10).
 await step('recovering interrupted jobs');
@@ -128,19 +135,36 @@ const timer = setInterval(() => {
 }, 250);
 // F-090-T04: coding sessions recorded at their usage limit are resumed once after the reset. The run is an asynchronous
 // child process, so the scheduler keeps ticking meanwhile; one pass at a time.
-let resuming = false;
+let resuming: Promise<void> | undefined;
+const stopResumes = new AbortController();
+const killResumes = new AbortController();
 const resumeLimited = () => {
   if (resuming) return;
-  resuming = true;
-  void runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
+  let started = false;
+  // B-608: said to the coordinator, which gives this process time to end the session before it kills it.
+  const say = (on: boolean) => process.connected && process.send?.({ nerv: 'resuming', on });
+  resuming = runSessionLimitTick(store.sessionLimits, store.resumeIntents, {
     owner: `serve:${process.pid}`,
+    signal: stopResumes.signal,
+    force: killResumes.signal,
+    // With the 1.5 seconds the session has to end: within the 5 seconds macOS gives the service.
+    lastLookMs: 1500,
+    holdUnseen: true,
+    // Read only when a job is due: reading it makes tables, and none may come after the Store has opened (B-444-T11).
+    jobs: { resumeDue: (jobId, now) => store.codingJobs?.resumeDue(jobId, now) },
+    onStart: () => {
+      started = true;
+      say(true);
+    },
     notify: (message, level) =>
       store.addBrief(message.length > 4000 ? `${message.slice(0, 3999)}…` : message, new Date(), undefined, { level })
         .id,
   })
+    .then(() => undefined)
     .catch(() => console.error('Session-limit resume pass failed.'))
     .finally(() => {
-      resuming = false;
+      resuming = undefined;
+      if (started && !stopResumes.signal.aborted) say(false);
     });
 };
 const resumeTimer = setInterval(resumeLimited, 60_000);
@@ -164,6 +188,7 @@ const external = () => {
     const t = process.argv[3] ? readConfig(process.argv[3]).tools : undefined;
     // F-159: an off module's grants are kept in config.json but grant nothing until it is on again.
     const off = (t?.mcp ?? []).filter((s) => s.off).map((s) => s.id);
+    const mine = t ? ownServers(process.argv[3]!, t.mcp) : new Set<string>();
     return (t?.grants ?? [])
       .filter((g) => !off.includes(g.server))
       .map((g) => ({
@@ -171,6 +196,7 @@ const external = () => {
         effect: g.effect,
         eva: `eva-${g.eva}` as const,
         ...(g.allowTainted ? { allowTainted: true as const } : {}),
+        ...(mine.has(g.server) ? { mine: true as const } : {}),
       }));
   } catch {
     return [];
@@ -184,6 +210,13 @@ const planRunner = pieceRunner({
   model: pieceModel.ask,
 });
 process.on('message', (value: unknown) => {
+  // B-608-T04: NERV is stopping; the resumed session ends beside the rest, and at once when the owner asks again.
+  const resumes = value as { nerv?: unknown; now?: unknown } | null;
+  if (resumes?.nerv === 'stop-resumes') {
+    stopResumes.abort();
+    if (resumes.now === true) killResumes.abort();
+    return;
+  }
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_FRAME_BYTES) {
     process.exitCode = 1;
     stop();
@@ -235,6 +268,9 @@ process.on('message', (value: unknown) => {
       case 'coding.list':
         // F-090-T10: the newest coding jobs and their live output, read-only.
         return store.codingJobs?.list() ?? [];
+      case 'coding.runs':
+        // F-216-T08: a page of every run, newest first, read-only.
+        return store.codingRuns(params as import('./coding-job-history.ts').CodingRunsQuery);
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'coding.actions':
@@ -244,6 +280,13 @@ process.on('message', (value: unknown) => {
       case 'queue.coverBatch':
         // F-185-T34: a batch of a queue whose grant holds starts with no card.
         return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
+      case 'queue.saveSetting':
+        return store.saveQueueSetting(
+          params.setting as import('./queue-setting.ts').QueueSetting,
+          params.by as 'page' | 'phone',
+        );
+      case 'queue.goOn':
+        return store.saveQueueGoOn(params.go as import('./window-hold.ts').GoOn, params.by as 'page' | 'phone');
       case 'queue.landGreen':
         // B-540: only an RpcFault's words reach the caller, so the reason is one, in fixed words.
         return store.queueLandGreen(params.repo as string).catch((e: unknown) => {
@@ -386,12 +429,10 @@ process.on('message', (value: unknown) => {
         return store.registerBattery(params as unknown as import('./batteries.ts').RegisterBatteryInput);
       case 'approvals.decide':
         return settledOutcome(
-          store.decide(
-            params.id as string,
-            params.decision as 'approve' | 'reject' | 'edit',
-            params.source as string,
-            params.useSuggestedFix === true ? { useSuggestedFix: true } : undefined,
-          ),
+          store.decide(params.id as string, params.decision as 'approve' | 'reject' | 'edit', params.source as string, {
+            ...(params.useSuggestedFix === true ? { useSuggestedFix: true } : {}),
+            ...(typeof params.version === 'string' ? { version: params.version } : {}),
+          }),
         );
       case 'events.page':
         return store.events(
@@ -679,11 +720,31 @@ process.on('message', (value: unknown) => {
       case 'actions.preview':
         store.watchContext(params.sortieId as string);
         store.ledger.setExternal(external());
-        return store.ledger.preview(params.sortieId as string, params.tool as string);
+        return {
+          ...store.ledger.preview(params.sortieId as string, params.tool as string),
+          ...(params.args ? store.slicedStart(params.tool as string, params.args as Record<string, unknown>) : {}),
+        };
+      case 'coding.press':
+        return store.pressJob(params as unknown as import('./job-press.ts').JobPress);
       case 'printer.pause':
         return store.pausePrinter(params as unknown as PauseAsk);
       case 'printer.resume':
         return store.resumePrinter(params as unknown as Parameters<typeof store.resumePrinter>[0]);
+      case 'terminal.opened':
+        return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
+      case 'terminal.closed':
+        recordTerminalClosed(store.ledger, params as unknown as TerminalEnd);
+        return {};
+      case 'terminal.layout':
+        return readTerminalLayout(store.db, params.device as string);
+      case 'terminal.saveLayout':
+        saveTerminalLayout(store.db, params.device as string, params.windows as SavedWindow[]);
+        return {};
+      case 'terminal.usedCommands':
+        return usedCommands(store.db);
+      case 'terminal.useCommand':
+        useCommand(store.db, params.line as string);
+        return {};
       case 'actions.act':
         store.ledger.setExternal(external());
         return store
@@ -742,13 +803,24 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  stopResumes.abort();
   prPoller.stop();
-  store.close();
-  if (process.connected) process.disconnect();
+  endMacHelpers();
+  const end = () => {
+    store.close();
+    if (process.connected) process.disconnect();
+  };
+  // B-608: a session being resumed is ended first, and how it ended is kept and told.
+  if (resuming) void resuming.finally(end);
+  else end();
 }
 process.on('disconnect', stop);
-process.once('SIGTERM', stop);
-process.once('SIGINT', stop);
+process.on('SIGTERM', stop);
+// Ctrl-C in a terminal reaches this process too.
+process.on(
+  'SIGINT',
+  onStopSignal(stop, () => killResumes.abort()),
+);
 watch.done();
 process.send?.(READY);
 // F-193-T13: under the test runner only, a test's Runtime has a prepared plan run.

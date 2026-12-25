@@ -12,6 +12,7 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { agentAlive } from '../src/agent-process.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import type { JobEndCause } from '../src/queue-grants.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { QueueStore, VERIFY_BRIEF } from '../src/queue-store.ts';
 import {
   OUTSIDE_AGENT_TIMEOUT_MS,
@@ -123,8 +124,10 @@ function harness(
       if (running) queues.grants.markStopped(running.jobId, clock);
       return running ? { jobId: running.jobId } : null;
     },
+    cancelCard: async (id) => void decisions.set(id, { ...decisions.get(id)!, decision: 'reject' }),
     notify: (message) => notes.push(message),
-    allowances: () => options.allowances ?? [],
+    timeZone: () => 'UTC',
+    ...(options.allowances ? { allowances: () => options.allowances! } : {}),
     branchPrs: async (_repo, branch) => {
       if (options.branchPrsFailures) {
         options.branchPrsFailures -= 1;
@@ -245,8 +248,8 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.queues.grants.get(1, 1)!.state, 'refused');
     assert.equal(h.queues.grants.get(2, 1)!.state, 'refused');
-    assert.match(h.status(1).wait!, /declined: save the queue count to ask again/);
-    assert.match(h.status(2).wait!, /expired: save the queue count to ask again/);
+    assert.match(h.status(1).wait!, /declined: to ask again, press Pause, then Resume/);
+    assert.match(h.status(2).wait!, /expired: to ask again, press Pause, then Resume/);
     await h.supervisor.tick();
     assert.equal(h.cards.length, 2);
     await h.supervisor.saved();
@@ -508,21 +511,30 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /repository alpha busy/);
   });
 
-  it('a step not in codingRepos and an antigravity step wait with their reasons', async () => {
+  it('a step not in codingRepos waits with its reason', async () => {
+    const h = harness({ queues: 1, repos: ['alpha'], nodes: [node(B1)] });
+    h.queues.freeze(1, [B1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.match(h.status(1).wait!, /beta:F-002-T01: beta is not in codingRepos/);
+  });
+
+  // F-268-T04: the queue's runner is the owner's; a step's own names none any more.
+  it('an antigravity queue waits with its reason', async () => {
     const h = harness({
       queues: 1,
-      repos: ['alpha'],
-      nodes: [node(A1, { runner: 'antigravity' }), node(B1)],
+      nodes: [node(A1)],
+      runs: [{ runner: 'antigravity', model: 'default', start: 'now' }],
     });
-    h.queues.freeze(1, [A1, B1]);
+    h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
     assert.equal(h.cards[0]!.args.steps[0]!.runner, 'antigravity');
     h.approve(0);
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
-    const wait = h.status(1).wait!;
-    assert.match(wait, /alpha:F-001-T01: antigravity has no headless job adapter/);
-    assert.match(wait, /beta:F-002-T01: beta is not in codingRepos/);
+    assert.match(h.status(1).wait!, /alpha:F-001-T01: antigravity has no headless job adapter/);
   });
 
   it('a step waiting on another queue’s step is listed with that queue', async () => {
@@ -565,7 +577,11 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
   });
 
   it('opencode-local takes the owner’s local model on the card', async () => {
-    const h = harness({ queues: 1, nodes: [node(A3, { runner: 'opencode-local' })] });
+    const h = harness({
+      queues: 1,
+      nodes: [node(A3)],
+      runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }],
+    });
     h.queues.freeze(1, [A3]);
     await h.supervisor.tick();
     assert.deepEqual(h.cards[0]!.args.steps[0], {
@@ -643,12 +659,14 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
         },
       ],
     });
+    // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     await approved(h);
     h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached');
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     assert.equal(h.notes.length, 0);
     h.advance(3 * 3_600_000);
     await h.supervisor.tick();
@@ -666,7 +684,9 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
   };
   const reset = '2030-01-08T12:00:00.000Z';
 
-  it('a limited session that resumes itself is never retried by the queue, and nobody is asked to act', async () => {
+  // B-614 changed the requirement: after the reset the queue itself starts the step again, and the nervous process goes
+  // on in the limited session. Before, the queue left the step to a resume that never worked.
+  it('a limited session is waited for until its reset, then its step starts again, and nobody is asked to act', async () => {
     const h = harness({ queues: 1 });
     await approved(h);
     h.endJob('job-1', 'failed', 'Coding job job-1 stopped at its usage limit; session sess-1 resumes once', {
@@ -678,13 +698,25 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     assert.match(h.status(1).wait!, /resumes on its own/);
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
     await h.supervisor.tick();
-    assert.equal(
-      h.starts.filter((x) => x.step === A1).length,
-      1,
-      'one run of the step: the session’s own resume (in its own worktree); the next step may start',
-    );
+    assert.equal(h.starts.length, 2, 'once');
     assert.equal(h.notes.length, 0);
+  });
+
+  it('B-614: after a restart of NERV a limited session is waited for too, then starts under the next card', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'invented limit', { cause: 'session-resume', resetAt: reset });
+    h.queues.grants.recover();
+    await h.supervisor.tick();
+    h.approve(1);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'no new session on a used-up limit');
+    assert.match(h.status(1).wait!, /resumes on its own/);
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-2', retry: true });
   });
 
   it('a job the owner stopped is never retried and sends no message', async () => {
@@ -714,8 +746,7 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
     await h.supervisor.tick();
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /save the queue count/, 'what the owner does today, not a Resume button');
-    assert.doesNotMatch(h.notes[0]!, /Resume/);
+    assert.match(h.notes[0]!, /press Pause, then Resume, on the queue in the River/, 'what the owner does today');
     const notes: string[] = [];
     const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
     await again.tick();
@@ -773,6 +804,8 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
   });
   const limited = async (h: ReturnType<typeof harness>) => {
+    // F-268-T07: past 90% the first job starts on the owner's Go on anyway.
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
     h.queues.freeze(1, [A1, A2]);
     await h.supervisor.tick();
     h.approve(0);
@@ -832,7 +865,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 100)] });
     await limited(h);
     assert.equal(h.cards.length, 1);
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
   });
 
   it('a declined offer goes back to waiting; after the reset the queue asks again for its own runner', async () => {
@@ -843,11 +876,40 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     await h.supervisor.tick();
     assert.equal(h.cards.length, 2, 'no second offer for the same limit');
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
     assert.equal(h.cards.length, 3);
     assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // F-268: an offer nobody answered kept the queue still after the limit had reset, until the card expired: all night.
+  it('an unanswered offer does not hold the queue past the reset: it is declined and the queue goes on', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: null, expires: '2030-01-09T09:00:00.000Z' });
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.decisions.get('ap-2')!.decision, 'reject');
+    assert.equal(h.cards.length, 3);
+    assert.equal(h.cards[2]!.args.steps[0]!.runner, 'claude');
+  });
+
+  // Review of #2511: a busy NERV let the offer go as if it were the queue's own card, so the next round asked for the
+  // limited runner again before its reset.
+  it('an offer that meets a busy NERV asks nothing for the limited runner before the reset', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    const act = h.fakes.act;
+    h.fakes.act = async (action) => {
+      if (h.cards.length) throw new RpcFault(-32004, 'Process queue is full.');
+      return act(action);
+    };
+    await limited(h);
+    h.fakes.act = act;
+    for (let i = 0; i < 4; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.cards.length, 1, 'no card for the limited runner');
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
   });
 
   // F-221-T06: the switch card left unanswered until it expires switches nothing and the queue says it is held.
@@ -866,7 +928,7 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     );
     assert.notEqual(h.queues.grants.get(1, 1)!.state, 'approved');
     assert.equal(h.status(1).state, 'waiting');
-    assert.match(h.status(1).wait!, new RegExp(reset), 'it says it waits for the provider’s reset');
+    assert.match(h.status(1).wait!, /reset at 12:00$/, 'it says it waits for the provider’s reset');
   });
 
   // Review of #1993: past the reset, a declined or expired card for the queue's own runner is asked again only by a save.
@@ -1071,6 +1133,19 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     await h.supervisor.control(1, 'resume');
     assert.equal(h.cards.length, 2);
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
+  });
+
+  it('F-268: a declined card is asked again by Resume, as its words say, and by nothing else', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.decisions.set('ap-1', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 1);
+    await h.supervisor.control(1, 'pause');
+    await h.supervisor.control(1, 'resume');
+    assert.equal(h.cards.length, 2);
   });
 
   it('review #1792: a Stop that lands during a pass, before its start, starts nothing', async () => {
@@ -1341,18 +1416,20 @@ describe('B-445-T01 the skip mark is taken at skip time', () => {
 describe('F-252-T01 QueueSupervisor starts verify-and-close steps', () => {
   const implemented = (id: string) => node(id, { status: 'implemented', remainingHours: 0, agentReady: false });
 
-  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief is held', async () => {
+  it('a tick starts a verify queue step awaiting verification; the same step with no verify brief never starts', async () => {
     const h = harness({ nodes: [implemented(A1), implemented(B1)] });
     h.queues.freeze(1, [A1], undefined, { briefs: { [A1]: `${VERIFY_BRIEF} PR #11 merged; confirm it` } });
     h.queues.freeze(2, [B1]);
     await h.supervisor.tick();
     h.approve(0);
-    h.approve(1);
     await h.supervisor.tick();
     assert.deepEqual(
       h.starts.map((s) => s.step),
       [A1],
     );
+    // B-602-T02: with nothing to start, that batch is finished: it asks for no card.
+    assert.equal(h.queues.current(2)!.steps[0]!.state, 'done');
+    assert.equal(h.queues.grants.get(2, 1), null);
   });
 
   it('a B-445-T02 "verify and close:" step of a normal queue that became implemented after its freeze now starts', async () => {
@@ -1443,5 +1520,354 @@ describe('B-516-T01 QueueSupervisor: no second job for a step with an open PR, a
     assert.equal(h.starts.length, 0);
     assert.match(h.status(1).wait ?? '', /PR #582/);
     assert.ok(h.status(1).causes.includes('in-pr'));
+  });
+});
+
+describe('F-268-T07: at 90% of a subscription’s window its queues start nothing new', () => {
+  const reset = '2030-01-08T13:00:00.000Z';
+  const at = (usedPercent: number, observedAt = '2030-01-08T09:00:00.000Z'): AllowanceSnapshot => ({
+    provider: 'claude',
+    observedAt,
+    buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt: reset }],
+  });
+  const on = (runner: QueueRun['runner']): QueueRun => ({ runner, model: 'default', start: 'now' });
+  const started = async (allowances: AllowanceSnapshot[], runner: QueueRun['runner'] = 'claude', language?: 'it') => {
+    const h = harness({ queues: 1, runs: [on(runner)], allowances, ...(language ? { language } : {}) });
+    h.deps.timeZone = () => 'UTC';
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    return h;
+  };
+
+  it('a running job finishes, nothing new starts, and the queue goes on by itself when the window renews', async () => {
+    const allowances = [at(80)];
+    const h = await started(allowances);
+    assert.equal(h.starts.length, 1);
+    allowances[0] = at(90);
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'running');
+    assert.deepEqual(h.stops, []);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.equal(h.status(1).wait, '90% of Claude’s 5-hour limit is used (read at 09:00): it goes on at 13:00');
+    assert.deepEqual(h.status(1).causes, ['window']);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    const health = h.supervisor.health()[0]!;
+    assert.equal(health.state, 'waiting', 'a wait with a known end is not idle');
+    assert.deepEqual(health.window, {
+      provider: 'claude',
+      percent: 90,
+      until: reset,
+      read: '2030-01-08T09:00:00.000Z',
+    });
+    assert.deepEqual([h.starts.length, h.cards.length, h.notes], [1, 1, []], 'no card and no question');
+    h.advance(3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+    assert.deepEqual(h.notes, []);
+  });
+
+  it('says it in Italian', async () => {
+    const h = await started([at(96)], 'claude', 'it');
+    assert.equal(
+      h.status(1).wait,
+      'è usato il 96% del limite di 5 ore di Claude (letto alle 09:00): riparte alle 13:00',
+    );
+  });
+
+  it('a queue on another subscription, or on the API key, starts', async () => {
+    const codex = { ...at(10), provider: 'codex' };
+    for (const runner of ['codex', 'claude-sdk'] as const)
+      assert.equal((await started([at(99), codex], runner)).starts.length, 1, runner);
+  });
+
+  // The join of this rule with B-614: the session goes on when its queue starts the step again, which 90% holds too.
+  it('a job stopped at its usage limit goes on after its reset only once the window has room, or on Go on anyway', async () => {
+    const limited = async () => {
+      const allowances = [at(80)];
+      const h = await started(allowances);
+      allowances[0] = at(95);
+      h.endJob('job-1', 'failed', 'invented limit', {
+        cause: 'session-resume',
+        resetAt: '2030-01-08T10:00:00.000Z',
+      });
+      await h.supervisor.tick();
+      assert.match(h.status(1).wait!, /resumes on its own at 10:00/);
+      h.advance(2 * 3_600_000);
+      await h.supervisor.tick();
+      assert.equal(h.starts.length, 1);
+      assert.deepEqual(h.status(1).causes, ['window']);
+      return h;
+    };
+    const goesOn = { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true };
+    const waited = await limited();
+    waited.advance(2 * 3_600_000);
+    await waited.supervisor.tick();
+    assert.deepEqual(waited.starts[1], goesOn);
+    const pressed = await limited();
+    pressed.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+    await pressed.supervisor.tick();
+    assert.deepEqual(pressed.starts[1], goesOn);
+    assert.deepEqual([...waited.notes, ...pressed.notes], []);
+  });
+
+  it('Go on anyway starts it until the window renews; taken back, 90% holds again', async () => {
+    const h = await started([at(95)]);
+    assert.equal(h.starts.length, 0);
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.endJob('job-1');
+    h.queues.grants.setGoOn(1, 'claude', null, 'ap-invented');
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+  });
+
+  it('Go on anyway is for one queue: another on the same subscription still waits, and the health names both', async () => {
+    const h = harness({ queues: 2, runs: [on('claude'), on('claude')], allowances: [at(95)] });
+    h.queues.freeze(1, [A1]);
+    h.queues.freeze(2, [A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.approve(1);
+    h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.queue),
+      [1],
+    );
+    assert.deepEqual(h.status(2).causes, ['window']);
+    const goesOn = () => h.supervisor.health().map((q) => q.goesOn);
+    assert.deepEqual(goesOn(), [[{ provider: 'claude', until: reset }], undefined]);
+    h.advance(4 * 3_600_000);
+    assert.deepEqual(goesOn(), [undefined, undefined], 'it ends with the window');
+  });
+
+  // Review of #2546: the limit renewed early, and the press for the window before opened the next one.
+  for (const [name, next] of [
+    ['a later reset', '2030-01-08T14:30:00.000Z'],
+    ['no reset', null],
+  ] as const)
+    it(`a press does not open the window after an early renewal (${name}), and the health says it no more`, async () => {
+      const allowances = [at(95)];
+      const h = await started(allowances);
+      h.queues.grants.setGoOn(1, 'claude', reset, 'ap-invented');
+      assert.deepEqual(h.supervisor.health()[0]!.goesOn, [{ provider: 'claude', until: reset }]);
+      h.advance(30 * 60_000);
+      const read = '2030-01-08T09:30:00.000Z';
+      allowances[0] = {
+        provider: 'claude',
+        observedAt: read,
+        buckets: [{ bucket: 'five_hour', usedPercent: 92, windowMinutes: 300, resetsAt: next }],
+      };
+      await h.supervisor.tick();
+      assert.equal(h.starts.length, 0);
+      assert.deepEqual(h.status(1).causes, ['window']);
+      assert.equal(h.supervisor.health()[0]!.goesOn, undefined);
+    });
+
+  it('a reading with no five-hour window stops nothing, and NERV says so once', async () => {
+    const week = { bucket: 'seven_day', usedPercent: 95, windowMinutes: 10080, resetsAt: '2030-01-12T09:00:00.000Z' };
+    const h = await started([{ ...at(95), buckets: [week] }]);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used/);
+  });
+
+  it('a usage that cannot be read stops nothing, and NERV says so once, also after a restart', async () => {
+    const h = await started([]);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /cannot read how much of Claude’s 5-hour limit is used.*queues keep running/s);
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.endJob('job-1');
+    const again = new QueueSupervisor(h.deps);
+    await again.tick();
+    assert.equal(h.starts.length, 2);
+    assert.equal(h.notes.length, 1);
+  });
+});
+
+describe('F-268-T08: a wait names the time where the owner is, and the day when it is not today', () => {
+  const words = {
+    en: {
+      quota: (at: string) => `waits for the provider's reset at ${at}`,
+      'session-resume': (at: string) => `the job's own session resumes on its own at ${at}`,
+      'day-credit': (at: string) =>
+        `the day's API credit is used up: it goes on when there is credit for a whole job, at ${at} at the latest`,
+    },
+    it: {
+      quota: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+      'session-resume': (at: string) => `la sessione del job riparte da sola alle ${at}`,
+      'day-credit': (at: string) =>
+        `il credito API di oggi è finito: riparte quando c’è credito per un job intero, al più tardi alle ${at}`,
+    },
+  };
+  const times = {
+    en: [
+      ['2030-01-08T12:00:00.000Z', '13:00'],
+      ['2030-01-08T23:30:00.000Z', '00:30 on 9 Jan'],
+    ],
+    it: [
+      ['2030-01-08T12:00:00.000Z', '13:00'],
+      ['2030-01-08T23:30:00.000Z', '00:30 del 9 gen'],
+    ],
+  } as const;
+  const started = async (language: 'en' | 'it', allowances: AllowanceSnapshot[]) => {
+    const h = harness({ queues: 1, local: false, language, allowances });
+    h.deps.timeZone = () => 'Europe/Rome';
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    return h;
+  };
+  const use = (provider: string, usedPercent: number, resetsAt: string | null): AllowanceSnapshot => ({
+    provider,
+    observedAt: '2030-01-08T09:00:00.000Z',
+    buckets: [{ bucket: 'five_hour', usedPercent, windowMinutes: 300, resetsAt }],
+  });
+  for (const language of ['en', 'it'] as const)
+    for (const [at, said] of times[language]) {
+      for (const cause of ['quota', 'session-resume', 'day-credit'] as const)
+        it(`${cause}, ${said} (${language})`, async () => {
+          const h = await started(language, [use('claude', 10, at), use('codex', 100, at)]);
+          h.deps.creditBackAt = () => at;
+          h.endJob('job-1', 'failed', 'an invented end', { cause, ...(cause === 'day-credit' ? {} : { resetAt: at }) });
+          await h.supervisor.tick();
+          assert.equal(h.status(1).wait, words[language][cause](said));
+        });
+      it(`the card that offers another agent, ${said} (${language})`, async () => {
+        const h = await started(language, [use('claude', 10, at), use('codex', 20, at)]);
+        h.endJob('job-1', 'failed', 'an invented end', { cause: 'quota', resetAt: at });
+        await h.supervisor.tick();
+        assert.ok(h.cards.at(-1)!.request.includes(language === 'en' ? `until ${said}. ` : `fino alle ${said}. `));
+      });
+    }
+
+  it('the 5-hour limit, over midnight', async () => {
+    const read = '2030-01-08T22:30:00.000Z';
+    for (const [language, wait] of [
+      ['en', '95% of Claude’s 5-hour limit is used (read at 23:30): it goes on at 02:00 on 9 Jan'],
+      ['it', 'è usato il 95% del limite di 5 ore di Claude (letto alle 23:30): riparte alle 02:00 del 9 gen'],
+    ] as const) {
+      const allowances = [use('claude', 10, null)];
+      const h = await started(language, allowances);
+      h.queues.progress(1, A1, { state: 'done', pr: 7 });
+      h.endJob('job-1');
+      h.advance(Date.parse(read) - Date.parse('2030-01-08T09:00:00.000Z'));
+      allowances[0] = { ...use('claude', 95, '2030-01-09T01:00:00.000Z'), observedAt: read };
+      await h.supervisor.tick();
+      assert.equal(h.status(1).wait, wait);
+    }
+  });
+});
+
+describe('B-492-T01: an Antigravity step stopped by its quota waits for the reset agy usage names', () => {
+  const reset = '2030-01-08T12:00:00.000Z';
+  const reading = (usedPercent: number, observedAt: string, provider = 'antigravity'): AllowanceSnapshot => ({
+    provider,
+    observedAt,
+    buckets: [{ bucket: 'gemini-5h', usedPercent, windowMinutes: 300, resetsAt: reset }],
+  });
+  const failed = async (allowances: AllowanceSnapshot[], cause: 'crash' | 'timeout' = 'crash') => {
+    const h = harness({
+      queues: 1,
+      local: false,
+      nodes: [node(A1)],
+      allowances,
+    });
+    // F-268-T07: the first job starts on claude, whose window has room; after it, no other agent is known to have any.
+    allowances.push(reading(10, '2030-01-08T09:00:00.000Z', 'claude'));
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    allowances.pop();
+    // No agy job starts yet (B-493), so the job that ran is made one.
+    h.db.exec("UPDATE queue_jobs SET runner = 'antigravity'");
+    h.advance(60_000);
+    // What agy prints at its quota is not known, so the job's end says only that it crashed.
+    h.endJob('job-1', 'failed', 'agy ended ERROR', { cause });
+    await h.supervisor.tick();
+    return h;
+  };
+
+  it('waits when the window of its model is used up, then goes on by itself, with no message', async () => {
+    const h = await failed([reading(100, '2030-01-08T09:01:30.000Z')]);
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
+    assert.equal(h.notes.length, 0);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a reading from before the job ended says nothing yet: the queue waits for the next one', async () => {
+    const readings = [reading(97, '2030-01-08T09:00:30.000Z')];
+    const h = await failed(readings);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    readings[0] = reading(100, '2030-01-08T09:05:30.000Z');
+    h.advance(5 * 60_000);
+    await h.supervisor.tick();
+    assert.match(h.status(1).wait!, /reset at 12:00$/);
+    assert.equal(h.starts.length, 1);
+  });
+
+  it('a job that ran out of time waits for no reading', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')], 'timeout');
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a window with no share may be used up: the queue waits for a reading that has one, and says so', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: reset }];
+    const readings = [{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }];
+    const h = await failed(readings);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /next reading.*no share/);
+    readings[0] = { ...reading(40, '2030-01-08T09:13:00.000Z'), unknown: [] };
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a share that never comes holds the queue for an hour, not until the reset: then it is a crash like any other', async () => {
+    const unknown = [{ bucket: 'gemini-weekly', windowMinutes: 10080, resetsAt: '2030-01-14T12:00:00.000Z' }];
+    const h = await failed([{ ...reading(40, '2030-01-08T09:01:30.000Z'), unknown }]);
+    h.advance(59 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    h.advance(2 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('when no newer reading comes, the step is tried again as after any crash', async () => {
+    const h = await failed([reading(97, '2030-01-08T09:00:30.000Z')]);
+    h.advance(11 * 60_000);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('a crash with room left, or with only the other group used up, is a crash', async () => {
+    const h = await failed([
+      reading(40, '2030-01-08T09:01:30.000Z'),
+      reading(100, '2030-01-08T09:01:30.000Z', 'antigravity-others'),
+    ]);
+    assert.equal(h.starts.length, 2);
   });
 });

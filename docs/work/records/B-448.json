@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-448",
-  "kind": "bug",
-  "title": "A queue is named A/B/C in the Workshop and River but Queue 1/2/3 in notices, inbox, CLI and health: one name, Q-01",
-  "priority": "P2",
-  "opened": "2026-12-18",
-  "reviewed": "2026-12-18"
-}

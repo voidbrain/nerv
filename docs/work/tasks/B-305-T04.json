@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "id": "B-305-T04",
+  "parent": "B-305",
+  "title": "Close the seven CodeQL alerts that are no danger in code: tests 165 to 169, chronicle 150 and 151",
+  "goal": "Every open CodeQL alert on main is fixed or named with its reason for the owner's dismissal",
+  "status": "implemented",
+  "acceptance": [
+    "Full audit 2026-12-24, finding 1: alerts 165, 167, 168 and 169 (test/terminal-guard.test.ts:243, 263, 328, 424) and 166 (test/agy-usage.test.ts:288), all js/shell-command-injection-from-environment, are open on main and named by no record",
+    "2026-12-24, changed in code instead of dismissed: the shell gets no path from the test any more. In test/terminal-guard.test.ts the folder is the working folder of the run without the guard; the guarded runs are unchanged. In test/agy-usage.test.ts the script goes in as input and Node's path in the environment",
+    "Alerts 150 and 151 (js/incomplete-sanitization, src/chronicle.ts, English and Italian, the only two languages): replaceAll, the text shown is unchanged",
+    "The CodeQL check of the PR shows none of the seven and nothing new. Alerts 146 and 148 stay open for the owner"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/chronicle.ts",
+    "test/terminal-guard.test.ts",
+    "test/agy-usage.test.ts",
+    "docs/verification.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2657,
+      "train": 2670,
+      "commit": "e1ce6f2363f47298e61658999f041688420bb64e"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 hours",
+    "basis": "Done 2026-12-24; not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2649,
+      "note": "recorded"
+    },
+    {
+      "pr": 2657
+    }
+  ],
+  "areas": [
+    "security"
+  ],
+  "relates": [
+    {
+      "step": "B-305-T03",
+      "kind": "distinct",
+      "why": "T03 judged the four alerts in src/ (146, 148, 150, 151); T04 closes the five opened in tests on 2026-12-23, and 150 and 151, in code"
+    }
+  ]
+}

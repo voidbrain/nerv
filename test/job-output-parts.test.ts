@@ -38,27 +38,25 @@ it(
       printed += `\u001b[32m✔\u001b[0m prova ${i} è già "finita" 🧱\n`;
     const log = join(home, 'agents.log');
     writeFileSync(`${log}.out`, printed);
-    const runtime = new Runtime(databasePath(home), undefined, home, { codingAgentLog: log, freeGB: () => 100 });
     const token = 'j'.repeat(32);
-    const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
-    try {
+    const served = async (): Promise<[Runtime, ReturnType<typeof makeServer>]> => {
+      const runtime = new Runtime(databasePath(home), undefined, home, { codingAgentLog: log, freeGB: () => 100 });
+      const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
       await runtime.ready();
       await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
-      await runtime.act({
-        request: 'x',
-        tool: 'coding.start_job',
-        args: { repoId: 'alpha', agent: 'claude', prompt: 'p' },
+      return [runtime, api];
+    };
+    let [runtime, api] = await served();
+    const close = async () => {
+      await new Promise<void>((done) => {
+        api.close(() => done());
+        api.closeAllConnections();
       });
-      const card = (await runtime.approvals(5)).find((a) => a.card.tool === 'coding.start_job')!;
-      await runtime.decide(card.id, 'approve', 'api');
-      let job: { jobId: string; state: string } | undefined;
-      for (const end = Date.now() + 60_000; job?.state !== 'completed' && Date.now() < end;) {
-        await new Promise((r) => setTimeout(r, 100));
-        job = (await runtime.codingJobList())[0];
-      }
-      assert.equal(job?.state, 'completed');
+      await runtime.close();
+    };
+    const opens = async (jobId: string) => {
       const res = await fetch(
-        `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/coding/jobs/${job.jobId}/output`,
+        `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/coding/jobs/${jobId}/output`,
         { headers: { authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(60_000) },
       );
       assert.equal(res.status, 200, res.ok ? '' : await res.text());
@@ -73,12 +71,28 @@ it(
         'only the first part says that older output is gone',
       );
       assert.equal(events.at(-1)?.event, 'end');
-    } finally {
-      await new Promise<void>((done) => {
-        api.close(() => done());
-        api.closeAllConnections();
+    };
+    try {
+      await runtime.act({
+        request: 'x',
+        tool: 'coding.start_job',
+        args: { repoId: 'alpha', agent: 'claude', prompt: 'p' },
       });
-      await runtime.close();
+      const card = (await runtime.approvals(5)).find((a) => a.card.tool === 'coding.start_job')!;
+      await runtime.decide(card.id, 'approve', 'api');
+      let job: { jobId: string; state: string } | undefined;
+      for (const end = Date.now() + 60_000; job?.state !== 'completed' && Date.now() < end;) {
+        await new Promise((r) => setTimeout(r, 100));
+        job = (await runtime.codingJobList())[0];
+      }
+      assert.equal(job?.state, 'completed');
+      await opens(job.jobId);
+      // F-216-T06: and so after a restart, from what NERV kept.
+      await close();
+      [runtime, api] = await served();
+      await opens(job.jobId);
+    } finally {
+      await close();
       rmSync(home, { recursive: true, force: true });
     }
   },

@@ -14,8 +14,9 @@ import { ThemeService } from './theme.ts';
 
 /**
  * F-130-T12: the Eva theme's CRT overlay, moved from the old dashboard: scanlines and a dark rim, two bands that pass
- * now and then, sparse noise pixels and a rare flicker. Decorative only (hidden from screen readers, never takes a
- * pointer); with reduced motion, a hidden page or another theme nothing moves, and the scanlines stay still.
+ * now and then and sparse noise pixels; the brightness dips darken the page under it (B-405, eva-dashboard.css).
+ * Decorative only (hidden from screen readers, never takes a pointer); with reduced motion, a hidden page or another
+ * theme nothing moves, and the scanlines stay still.
  */
 @Component({
   selector: 'nerv-crt-overlay',
@@ -40,13 +41,11 @@ import { ThemeService } from './theme.ts';
       background: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
       background-size: 100% 4px;
       box-shadow: inset 0 0 70px 22px rgba(0, 0, 0, 0.85);
-      animation: crt-flicker 31s steps(1, end) infinite;
     }
     :host(.on.light) {
       background: linear-gradient(rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.08) 50%);
       background-size: 100% 4px;
       box-shadow: inset 0 0 70px 22px rgba(0, 0, 0, 0.3);
-      animation: none;
     }
     .noise {
       position: fixed;
@@ -69,34 +68,7 @@ import { ThemeService } from './theme.ts';
       height: 3px;
       background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 35%, transparent), transparent);
     }
-    @keyframes crt-flicker {
-      0%,
-      100% {
-        opacity: 1;
-      }
-      9% {
-        opacity: 0.93;
-      }
-      9.45% {
-        opacity: 1;
-      }
-      47% {
-        opacity: 0.96;
-      }
-      47.35% {
-        opacity: 1;
-      }
-      87% {
-        opacity: 0.94;
-      }
-      87.4% {
-        opacity: 1;
-      }
-    }
     @media (prefers-reduced-motion: reduce) {
-      :host(.on) {
-        animation: none;
-      }
       .band,
       .noise {
         display: none;

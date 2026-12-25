@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "F-130-T38",
+  "parent": "F-130",
+  "title": "Settings on /full: Telegram freshness and the time zone can be changed",
+  "goal": "Two settings of the old page are back",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
+    "Telegram fresh for (channelFreshSeconds, 30 to 3600 s) and the time zone are fields of Settings, saved by the same Apply through PUT /api/settings/schedule; a refused value is said beside them and nothing is saved",
+    "Every base (F-110-T05) keeps meaning what it says for them; the line of sources stays",
+    "The Sync Ratio a card must reach (80%) is shown there, read only, as on the old page",
+    "Review of #2636: nothing can be changed or applied before the settings are read, and a failed read is said with a way to read again; Apply reads again first, sends only what the owner changed, and saves nothing when somebody else changed the same value meanwhile until the owner presses again; a refused second save says what is saved; an answer that does not come in 20 s ends the wait",
+    "Failing first: a test across the service and the panel; Italian and English, axe clean, 390 and 320 px"
+  ],
+  "dependsOn": [
+    "F-130-T03"
+  ],
+  "resources": [
+    "web/src/settings-panel.ts",
+    "src/settings-view.ts",
+    "test/settings-panel.browser.mjs",
+    "test/settings-view.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2636,
+      "train": 2656,
+      "commit": "aa082d218dadb6825aba59fd1ffdcc0196eee8b1"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2540,
+      "note": "recorded"
+    },
+    {
+      "pr": 2636,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

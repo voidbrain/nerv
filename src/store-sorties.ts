@@ -1,3 +1,4 @@
+import { firstOf, oneLine } from './outside-text.ts';
 import { ownPlateMaterial, readBasePrinter } from './printer-lan.ts';
 import { checkedReading, type PausedPrint, type PrinterReading } from './printer-status.ts';
 import { MAY_HAVE_RUN, REFUSED_BEFORE_GATE, RpcFault } from './rpc.ts';
@@ -15,7 +16,10 @@ import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError, stoppingForUpdate } from './eva-jobs.ts';
+import { pressFailure } from './action-failure.ts';
+import type { JobPress, JobPressed } from './job-press.ts';
 import {
+  OutcomeUnknown,
   builtinTools,
   CONTENT_TRUST,
   ERROR_FROM_GITHUB,
@@ -28,11 +32,18 @@ import {
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
-import type { Decision, Ledger, Proposal } from './ledger.ts';
+import type { Card, Decision, Ledger, Proposal } from './ledger.ts';
 import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
-import { finishPrintPart, isPendingRemotePrint, type PrintPartReply } from './print-job.ts';
+import {
+  finishPrintPart,
+  isPendingRemotePrint,
+  MAX_PLATE_PARTS,
+  type NamedPart,
+  type PrintPartReply,
+} from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
+import { redactOutput } from './coding-job-output.ts';
 import { transaction } from './sqlite-transaction.ts';
 import {
   MISATO_SOURCE,
@@ -106,12 +117,22 @@ const actsAs = ({ tool, args }: Proposal): string => {
   const plain = (name: unknown) => String(name).trim().toLowerCase();
   return plain(tool) === 'kaji.run' ? plain(args.tool) : plain(tool);
 };
+/** F-216-T11: what the owner's own press may do without a card, and the source of its sortie. */
+const OWNER_PRESS = new Set(['coding.start_job', 'coding.followup_job']);
+export const PRESS_SOURCE = 'owner-press';
 const OWNER_WORDS_ONLY = new Set(['printer.pause', 'printer.resume']);
 /**
  * F-087-T16: whether an action pauses or resumes a print, here or on another base. Nothing may propose one: its card
  * would carry the proposer's words. Only `pausePrinter` and `resumePrinter` make them, from the owner's own message.
  */
 const ownerWordsOnly = (proposal: Proposal): boolean => OWNER_WORDS_ONLY.has(actsAs(proposal));
+
+/**
+ * F-268-T03: the queue's setting is approved only by the owner's own Save, from a page or phone session, which
+ * `Store.saveQueueSetting` writes; the queue cards from before it approve nothing any more.
+ */
+const OWNER_SETTING_ONLY = new Set(['queue.set', 'queue.go_on', 'queue.allow', 'queue.allow_night']);
+const ownerSave = (source: string): boolean => source === 'owner-setting:page' || source === 'owner-setting:phone';
 
 /** B-552: what the owner reads when an action ran and its result was lost. It counts as failed and nothing repeats it. */
 const effectUnknown = (tool: string, language: 'it' | 'en'): string =>
@@ -178,6 +199,8 @@ export class StoreSorties {
   private settledOnce = false;
   /** B-552: the worker jobs whose approved action runs in this process now. */
   private readonly runningLeases = new Set<string>();
+  /** B-436-T03: the approved actions that run, or wait to, in this process now. */
+  private readonly runningActions = new Set<string>();
 
   constructor(host: StoreSortiesHost) {
     this.host = host;
@@ -524,17 +547,14 @@ export class StoreSorties {
         'A lane turns on only by a tap in Telegram; here it can only be rejected.',
         'Una lane si attiva solo con un tocco in Telegram; qui si può solo rifiutare.',
       );
-    // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
-    // turns on only by a tap in Telegram.
-    const queueCard = this.host.db
-      .prepare(
-        "SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool IN ('queue.allow','queue.allow_night')",
-      )
-      .get(id);
-    if (queueCard && decision !== 'reject' && !ownerTap(source))
+    const settingCard = this.host.db
+      .prepare('SELECT x.tool, x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=?')
+      .get(id) as { tool: string; args: string };
+    const names = actsAs({ tool: settingCard.tool, args: JSON.parse(settingCard.args) } as Proposal);
+    if (OWNER_SETTING_ONLY.has(names) && decision !== 'reject' && !ownerSave(source))
       throw this.refused(
-        'A queue card is approved only by a tap in Telegram; here it can only be rejected.',
-        'Una card di una coda si approva solo con un tocco in Telegram; qui si può solo rifiutare.',
+        'A queue is approved only by its Save on the page or the phone; here it can only be rejected.',
+        'Una coda si approva solo con il suo Salva sulla pagina o sul telefono; qui si può solo rifiutare.',
       );
     // One transaction: an approval that is refused (F-249-T05) leaves the card's words as they were.
     let applied = transaction(this.host.db, () => {
@@ -606,7 +626,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const log = (what: string, e: unknown) =>
       console.error(`${tool} in ${sortieId}: ${what}: ${e instanceof Error ? e.message : String(e)}`);
+    this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
+      this.runningActions.delete(actionId);
+      if (this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -648,6 +671,8 @@ export class StoreSorties {
       (proposal.tool === 'kaji.run' && !(typeof proposal.args.tool === 'string' && OFFER_NAME.test(proposal.args.tool)))
     )
       throw new RpcFault(REFUSED_BEFORE_GATE, 'NERV has no tool by that name: nothing was proposed.');
+    if (OWNER_SETTING_ONLY.has(actsAs(proposal)))
+      throw new RpcFault(REFUSED_BEFORE_GATE, 'Only the owner sets a queue, on the page or the phone.');
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     // A resume from the main base runs only on the approval of the card made there: never on a card of its own here.
     const onlyCovered = ownerWordsOnly(proposal);
@@ -698,19 +723,21 @@ export class StoreSorties {
   private checkedStart(proposal: Proposal, fromPeer = false): Proposal {
     const { tool, args } = proposal;
     if (actsAs(proposal) !== 'printer.start') return proposal;
+    const slice = this.sliceNamed(tool, args);
+    if (slice) return { ...proposal, args: slice.args, votesOnly: true };
     const remote = tool !== 'printer.start';
     const given = (remote ? args.args : args) as Record<string, unknown> | undefined;
     const { gcode3mfPath: path, material, ...labels } = given ?? {};
-    const sliced =
-      !remote ||
-      (tool === 'kaji.run' &&
-        args.tool === 'printer.start' &&
-        Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k)))
-        ? this.slicedPrint(path, remote ? args.base : undefined)
-        : undefined;
-    if (sliced && material !== undefined && Object.entries(given!).every(([k, v]) => sliced[k] === v))
-      return { ...proposal, votesOnly: true };
-    const { colour: _colour, parts: _parts, drone: _drone, sha256: _sha256, ...unknown } = labels;
+    const {
+      colour: _colour,
+      plate: _plate,
+      warning: _warning,
+      estimate: _estimate,
+      parts: _parts,
+      drone: _drone,
+      sha256: _sha256,
+      ...unknown
+    } = labels;
     const shown = Object.keys(fromPeer ? unknown : labels).length === 0;
     const home = this.host.home;
     if (!remote && shown && home && typeof path === 'string' && typeof material === 'string')
@@ -722,8 +749,50 @@ export class StoreSorties {
     );
   }
 
-  /** The printer.start arguments the latest fleet.print here wrote for this file, sliced on `base` (none: this base). */
-  private slicedPrint(path: unknown, base: unknown): Record<string, unknown> | undefined {
+  /**
+   * B-497-T08: what fleet.print knows of a proposed print start: its parts, one by one, for the judges, and the whole
+   * arguments it wrote, for the judges and the owner's card (B-613).
+   */
+  slicedStart(tool: string, args: Record<string, unknown>): { plate: NamedPart[]; start?: Record<string, unknown> } {
+    const slice = this.sliceNamed(tool, args);
+    if (!slice) return { plate: [] };
+    const plate = Array.isArray(slice.reply.plate) ? slice.reply.plate.slice(0, MAX_PLATE_PARTS) : [];
+    // All or nothing: a list with a part missing would tell the judge less than the text it replaces.
+    const whole = plate.every((p) => p && [p.name, p.file, p.said].every((t) => typeof t === 'string') && p.count > 0);
+    return {
+      start: slice.args,
+      plate: whole
+        ? plate.map(({ name, file, count, said }) => ({
+            name: name.slice(0, 200),
+            file: file.slice(0, 200),
+            count,
+            said: said.slice(0, 200),
+          }))
+        : [],
+    };
+  }
+
+  /**
+   * The latest slice of the file a print start names, here or through kaji.run, when it names the material and nothing
+   * differs from what fleet.print wrote. What a model left out is no difference: `args` holds the whole arguments.
+   */
+  private sliceNamed(
+    tool: string,
+    args: Record<string, unknown>,
+  ): { reply: PrintPartReply; args: Record<string, unknown> } | undefined {
+    const remote = tool === 'kaji.run' && args.tool === 'printer.start';
+    if (!remote && tool !== 'printer.start') return undefined;
+    if (remote && !Object.keys(args).every((k) => ['base', 'tool', 'args'].includes(k))) return undefined;
+    const given = (remote ? args.args : args) as Record<string, unknown> | null | undefined;
+    if (!given || given.material === undefined) return undefined;
+    const reply = this.slicedReply(given.gcode3mfPath, remote ? args.base : undefined);
+    const wrote = reply?.lanPrint as Record<string, unknown> | undefined;
+    if (!reply || !wrote || !Object.entries(given).every(([k, v]) => wrote[k] === v)) return undefined;
+    return { reply, args: remote ? { ...args, args: { ...wrote } } : { ...wrote } };
+  }
+
+  /** What the latest fleet.print here answered for this file, sliced on `base` (none: this base). */
+  private slicedReply(path: unknown, base: unknown): PrintPartReply | undefined {
     const rows = this.host.db
       .prepare(
         "SELECT payload FROM events WHERE kind='action.done' AND json_extract(payload,'$.tool')='fleet.print' ORDER BY sequence DESC",
@@ -737,7 +806,7 @@ export class StoreSorties {
       } catch {
         continue;
       }
-      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result.lanPrint;
+      if (result?.lanPrint && result.lanPrint.gcode3mfPath === path && result.slicedOn === base) return result;
     }
     return undefined;
   }
@@ -850,8 +919,19 @@ export class StoreSorties {
               : proposal;
           })()
         : proposal;
+    const waits = this.waitingStop(sortieId, proposal);
+    if (waits) {
+      this.settle(sortieId, 'done');
+      return { result: waits };
+    }
+    const about = this.namedByID(proposal);
     const p = transaction(this.host.db, () => {
-      const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
+      const proposed = this.host.ledger.propose(
+        sortieId,
+        about && !proposal.askReason ? { ...normalizedProposal, askReason: about } : normalizedProposal,
+        new Date(),
+        approvalUntil,
+      );
       if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
@@ -874,6 +954,57 @@ export class StoreSorties {
     }
     if (p.ballot.outcome === 'reject') this.settle(sortieId, 'failed');
     return { result: base };
+  }
+
+  /** B-607: the owner's Stop pressed again, from any page or the phone: the card that already waits for that run. */
+  private waitingStop(sortieId: string, { tool, args }: Proposal): ActResult | undefined {
+    if (tool !== 'coding.stop_job') return undefined;
+    const card = this.host.db
+      .prepare(
+        `SELECT p.id AS approvalId, p.card FROM approvals p JOIN actions a ON a.id=p.action_id JOIN sorties s ON s.id=a.sortie_id
+         WHERE p.decision IS NULL AND p.expires>? AND a.tool=? AND s.source=? AND s.source=(SELECT source FROM sorties WHERE id=?)
+         AND json_extract(a.args,'$.jobId') IS ? AND json_extract(a.args,'$.runId') IS ?`,
+      )
+      .get(
+        new Date().toISOString(),
+        tool,
+        OWNER_SOURCE,
+        sortieId,
+        String(args.jobId),
+        typeof args.runId === 'string' ? args.runId : null,
+      ) as { approvalId: string; card: string } | undefined;
+    if (!card) return undefined;
+    const {
+      sortieId: first,
+      actionId,
+      pattern,
+      reason,
+      sync,
+    } = JSON.parse(card.card) as Card & Pick<ActResult, 'pattern'>;
+    return { sortieId: first, actionId, outcome: 'approval', pattern, reason, sync, approvalId: card.approvalId };
+  }
+
+  /** B-585: what a change that names only IDs is about, for its card; undefined for any other action. */
+  private namedByID({ tool, args }: Proposal): string | undefined {
+    const ids = (Array.isArray(args.ids) ? args.ids : [args.id]).filter((id) => typeof id === 'string').slice(0, 20);
+    const named = ids.flatMap((id) => {
+      if (/^reminders\.(update|cancel|restore)$/.test(tool)) {
+        const r = this.host.db.prepare('SELECT title,due FROM reminders WHERE id=?').get(id) as
+          { title: string; due: string } | undefined;
+        return r ? [`"${oneLine(r.title, 60)}" (${r.due})`] : [];
+      }
+      if (tool === 'memory.forget') {
+        const f = this.host.db.prepare('SELECT text FROM facts WHERE id=?').get(id) as { text: string } | undefined;
+        return f ? [`"${oneLine(f.text, 200)}"`] : [];
+      }
+      if (tool === 'docs.forget') {
+        const d = this.host.db.prepare('SELECT title FROM saved_documents WHERE id=?').get(id) as
+          { title: string } | undefined;
+        return d ? [`"${oneLine(d.title)}"`] : [];
+      }
+      return [];
+    });
+    return named.length ? `About ${firstOf(named, 10, ', ')}.` : undefined;
   }
 
   /** Runs an action its ballot granted, its grant already used, and closes its sortie. `once`: another base's (B-552). */
@@ -1001,6 +1132,76 @@ export class StoreSorties {
     return { reading, card };
   }
 
+  /**
+   * F-216-T11: a coding job without an approval card (owner, 2026-12-23), on the owner's own press on the page or a
+   * paired phone: only the server's /api/coding/press reaches it. It opens its own sortie, which nothing
+   * NERV read has touched; the words of a job tried again may be Misato's or a queue's, so its page shows all of them
+   * beside the press. The gate still votes and may refuse, and the job keeps every limit; its card is approved by the press (source
+   * owner-press) and is never sent. The same press again answers with the run it started.
+   */
+  async pressJob(proposal: Proposal, press: string, from: JobPress['from']): Promise<JobPressed> {
+    const { ledger, db } = this.host;
+    if (!OWNER_PRESS.has(proposal.tool)) throw new Error('A press only starts a coding job.');
+    const { tool, args } = proposal;
+    const drain = activeDrain(db);
+    const refused = drain ? new EvaDrainingError(drain).message : this.host.store.codingJobs?.refusal(args);
+    // The press and its approval are written at once: a stop never leaves one without the other, and one approved but not
+    // yet run is taken back at the next start (closeUnrunApprovals).
+    const opened = transaction(db, () => {
+      const before = db
+        .prepare(
+          "SELECT s.id FROM sorties s JOIN events e ON e.sortie_id=s.id WHERE s.source=? AND e.kind='owner.press' AND json_extract(e.payload,'$.press')=?",
+        )
+        .get(PRESS_SOURCE, press) as { id: string } | undefined;
+      if (before) return { answer: this.pressed(before.id) };
+      const what = String(args.stepId ?? args.jobId ?? 'a task in words');
+      const sortieId = ledger.openSortie(PRESS_SOURCE, `${tool} ${what}`.slice(0, 500), 'trusted');
+      ledger.note(sortieId, 'owner.press', { press, from });
+      if (refused) return { answer: this.unstarted(sortieId, refused) };
+      try {
+        return transaction(db, () => {
+          const { actionId, ballot, approvalId } = ledger.propose(sortieId, proposal);
+          const { grantId } = approvalId ? ledger.decide(approvalId, 'approve', PRESS_SOURCE) : { grantId: undefined };
+          if (ballot.outcome === 'reject' || !grantId) return { answer: this.unstarted(sortieId, ballot.reason) };
+          return { sortieId, actionId, approvalId, grantId };
+        });
+      } catch (e) {
+        // The ledger refused it (too long, or NERV is about to stop): the sortie does not stay open.
+        return { answer: this.unstarted(sortieId, e instanceof Error ? e.message : String(e)) };
+      }
+    });
+    if (opened.answer) return opened.answer;
+    const { sortieId, actionId, approvalId, grantId } = opened;
+    let ran: RunOutcome;
+    try {
+      ledger.authorize(grantId, tool, args);
+      ran = await this.run(sortieId, actionId, tool, args, { ownerApproved: true, approvalId });
+    } catch (e) {
+      ran = { error: e instanceof Error ? e.message : String(e) };
+    }
+    if ('error' in ran) return this.unstarted(sortieId, ran.error);
+    ledger.close(sortieId, 'done');
+    return this.pressed(sortieId);
+  }
+
+  /** Ends a press that started nothing, and keeps why. */
+  private unstarted(sortieId: string, reason: string): JobPressed {
+    this.host.ledger.note(sortieId, 'owner.press_refused', { reason: redactOutput(reason) });
+    this.host.ledger.close(sortieId, 'failed');
+    return this.pressed(sortieId);
+  }
+
+  /** What a press came to, from the ledger. */
+  private pressed(sortieId: string): JobPressed {
+    const events = this.host.ledger.events(sortieId);
+    const done = events.find((e) => e.kind === 'action.done')?.payload as
+      { result?: { runId?: string; jobId?: string } } | undefined;
+    const started = done?.result?.runId ?? done?.result?.jobId;
+    if (started) return { sortieId, started };
+    const refused = events.find((e) => e.kind === 'owner.press_refused')?.payload as { reason?: string } | undefined;
+    return { sortieId, failure: pressFailure(refused?.reason ?? '') };
+  }
+
   /** Only the main base, enrolled and named in this base's `prints.accept`, passes on the owner's pause. */
   private mayPassOnPause(from: string): boolean {
     const config = this.host.home ? readConfig(this.host.home) : undefined;
@@ -1019,7 +1220,10 @@ export class StoreSorties {
   ): RunOutcome | Promise<RunOutcome> {
     const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     const execT0 = performance.now();
-    const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
+    const failed = (e: unknown): RunOutcome => ({
+      error: e instanceof Error ? e.message : 'Executor failed.',
+      ...(e instanceof OutcomeUnknown ? { unknown: true } : {}),
+    });
     let raw: unknown;
     try {
       raw = execute(this.host.store, tool, args, {
@@ -1029,6 +1233,20 @@ export class StoreSorties {
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
+        line: {
+          wait: (ms) => this.host.ledger.waitInLine(actionId, ms),
+          leave: () =>
+            !this.host.store.stopping() &&
+            this.host.store.queueGrantHolds(approvalId) &&
+            this.host.ledger.leaveLine(actionId),
+          late: (outcome) => {
+            try {
+              this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
+            } catch (e) {
+              console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
+            }
+          },
+        },
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -1038,12 +1256,10 @@ export class StoreSorties {
     if (raw instanceof Promise) {
       const bound = this.host.store.executorTimeoutMs ?? lateExecutorMs(tool);
       let timer: NodeJS.Timeout | undefined;
-      let timedOut = false;
       const late = new Promise<never>((_, fail) => {
         timer = setTimeout(() => {
-          timedOut = true;
           fail(
-            new Error(
+            new OutcomeUnknown(
               `${tool} did not answer within ${Math.round(bound / 1000)} s: outcome unknown — it may still finish; check before retrying.`,
             ),
           );
@@ -1052,7 +1268,7 @@ export class StoreSorties {
       return Promise.race([raw, late])
         .then(
           (result: unknown) => this.ran(sortieId, actionId, tool, { result }, execT0, deferRemote),
-          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote, timedOut),
+          (e: unknown) => this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote),
         )
         .finally(() => clearTimeout(timer));
     }
@@ -1067,8 +1283,9 @@ export class StoreSorties {
     ranOutcome: RunOutcome,
     execT0: number,
     deferRemote: boolean,
-    timedOut = false,
   ): RunOutcome {
+    if (this.host.store.leftToNextStart(actionId)) return ranOutcome;
+    if (this.host.ledger.waits(actionId)) this.host.ledger.dropFromLine(actionId);
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
     // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
@@ -1083,21 +1300,34 @@ export class StoreSorties {
     // B-413-T02: and so does its error (a server message, the page's control names, a window title).
     if (outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
-    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-436-T03: its sortie may have closed meanwhile (stopped, or its time was over).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.taintLate(sortieId, 'tool:' + tool);
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
     const judge = CONTENT_TRUST[tool];
-    if ('result' in outcome && judge)
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        judge(outcome.result, (id) => this.host.ledger.trust(id)),
-      );
+    if ('result' in outcome && judge) {
+      const { ledger } = this.host;
+      const trust = judge(outcome.result, {
+        sortie: (id) => ledger.trust(id),
+        document: (id) => (ledger.documentText(id) === 'trusted' ? 'trusted' : 'tainted'),
+      });
+      // B-585: a result tainted only by the owner's own data is his own data here too.
+      const outside = judge(outcome.result, {
+        sortie: (id) => (ledger.outsideText(id).length ? 'tainted' : 'trusted'),
+        document: (id) => (ledger.documentText(id) === 'outside' ? 'tainted' : 'trusted'),
+      });
+      this.host.ledger.intake(sortieId, (trust === outside ? 'tool:' : 'own:') + tool, trust);
+    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingBlueprintPrint(outcome.result)) {
       if (deferRemote) return outcome;
       // F-121-T05: approved on a card, no coordinator is waiting to read FPVBuddy and Blueprints: nothing is sliced.
       outcome = {
-        result: { handled: true, sliced: false, reply: 'Approved after the request; ask again to print it.' },
+        result: {
+          handled: true,
+          sliced: false,
+          reply:
+            'Approved after the request: nothing was printed. Start a new conversation and ask for the print there.',
+        },
       };
     }
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
@@ -1105,7 +1335,12 @@ export class StoreSorties {
       // Approved on a card: no coordinator is waiting to send the part, so nothing is sent or half done.
       const { base, prepared } = outcome.result.remote;
       outcome = {
-        result: finishPrintPart(prepared, new Error(`approved after the request; ask again to send it to ${base}.`)),
+        result: finishPrintPart(
+          prepared,
+          new Error(
+            `approved after the request; start a new conversation and ask for the print there to send it to ${base}.`,
+          ),
+        ),
       };
     }
     if ('result' in outcome && isPendingPrinterStatus(outcome.result)) {
@@ -1113,8 +1348,7 @@ export class StoreSorties {
       // F-087-T16: a pause approved on a card has no coordinator waiting to ask the other base.
       outcome = { error: 'The printer is on another base: ask for the pause in chat. Nothing was sent.' };
     }
-    const recorded = 'error' in outcome && timedOut ? { ...outcome, unknown: true as const } : outcome;
-    this.host.ledger.finished(sortieId, actionId, tool, recorded, new Date(), durationMs);
+    this.host.ledger.finished(sortieId, actionId, tool, outcome, new Date(), durationMs);
     return outcome;
   }
 
@@ -1235,8 +1469,23 @@ export class StoreSorties {
           });
         }
       });
+    if (!this.settledOnce)
+      // B-436-T03: an action an earlier run of NERV started and never finished: nobody waits for it any more.
+      for (const { sortieId, actionId, tool } of this.host.ledger.running())
+        if (!this.runningActions.has(actionId))
+          transaction(this.host.db, () => {
+            this.host.ledger.finished(
+              sortieId,
+              actionId,
+              tool,
+              { error: effectUnknown(tool, this.language()), unknown: true },
+              now,
+            );
+            this.host.store.tellCutOffGrantPush(actionId);
+          });
     if (n || !this.settledOnce) {
       this.settledOnce = true;
+      const busy = this.host.ledger.busySorties();
       const stuck = this.host.db
         .prepare(
           `SELECT s.id,s.source FROM sorties s WHERE s.status='open' AND s.source IN (?,'instrumentality','marduk')
@@ -1248,6 +1497,7 @@ export class StoreSorties {
         // B-536-T02: a request whose approved action has not run stays open until the owner is told, by the main base.
         .all(OWNER_SOURCE, this.host.store.unrunSettled() ? 1 : 0) as { id: string; source: string }[];
       for (const s of stuck) {
+        if (busy.has(s.id)) continue;
         // An owner action whose card expired or was refused did not happen; a proposal is settled whatever was decided.
         const ran = this.host.db.prepare("SELECT 1 FROM events WHERE sortie_id=? AND kind='action.done'").get(s.id);
         this.host.ledger.close(s.id, s.source === OWNER_SOURCE && !ran ? 'failed' : 'done', now);

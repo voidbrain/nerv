@@ -17,7 +17,7 @@ import { browser } from './fixtures/browser.mjs';
 
 /** Each main route and the expression that is true once its page has drawn. */
 const ROUTES = {
-  '/': `!!document.querySelector('nerv-nodo header') && !document.querySelector('nerv-nodo .connect')`,
+  '/': `!!document.querySelector('nerv-home nerv-home-chat bx-composer')`,
   '/full': `document.querySelector('nerv-dashboard [role=status]')?.textContent.trim() === 'Connected · live'`,
   '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2`,
   '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-011-T09",
+  "parent": "F-011",
+  "title": "The panel link: pausing a queue, the printer's progress and a notice before the key ends",
+  "goal": "The panel shows and does what the first version leaves out, each behind a check NERV already has or the owner accepts",
+  "status": "planned",
+  "acceptance": [
+    "Pause, stop and resume of a queue from a panel, a panel may do all three (owner, 2026-12-24); Resume starts work and needs an owner session today (F-268-T03), so it gets its own scope, given at the invitation",
+    "Percent and minutes of the print, from a reading NERV keeps; today it reads the printer only when asked, through the gate",
+    "A panel's key ends after 30 days and a renewal needs a new invitation: kept as it is (owner, 2026-12-24); the panel says in time that the end is near"
+  ],
+  "dependsOn": [
+    "F-011-T08"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}

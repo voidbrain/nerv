@@ -94,8 +94,14 @@ export class RuntimeInstrumentality {
         title: `Instrumentality: ${fresh.length} fact(s) to confirm`,
         source: 'instrumentality',
       })) as string;
-      if (tainted)
-        await this.host.nervous.call('context.intake', { sortieId, source: 'instrumentality', trust: 'tainted' });
+      // B-585: the untrusted requests themselves, so that the card can name the mail or page; one without an ID stays unknown.
+      const sources = exchanges.filter((e) => e.tainted !== false).map((e) => e.source);
+      for (const source of new Set(sources))
+        await this.host.nervous.call('context.intake', {
+          sortieId,
+          source: source ? `conversation:${source}`.slice(0, 100) : 'instrumentality',
+          trust: 'tainted',
+        });
       for (const text of fresh)
         await this.host.gate(
           sortieId,

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-614-T04",
+  "parent": "B-614",
+  "title": "Start times of processes are compared in one time zone, and an agent that ends during the first look is known",
+  "goal": "A stop neither misses a process of the agent nor counts another program's when the clock changes",
+  "status": "planned",
+  "acceptance": [
+    "Found in the second review of B-614-T03 on 2026-12-24, read from the code, not seen happening: `listProcesses` prints start times in the local time zone and they are compared with the agent's end. In the hour that comes twice when summer time ends, a time can be off by one hour: a process of the agent is missed, or another program's counts. Print and read them in UTC, as `START_ENV` does, also where they are written down for the next start (B-608-T04).",
+    "An agent that ends while the first look at the table is under way: what it had started in a group of its own is in that table with the agent as its parent, but is not taken. Take it when the table shows the agent itself as NERV's own child, started before its end.",
+    "Failing tests first, with an invented table; nothing on the machine is signalled. The tests of B-591-T01, B-608-T04 and B-614-T03 stay unchanged."
+  ],
+  "dependsOn": [
+    "B-614-T03"
+  ],
+  "resources": [
+    "src/process-tree.ts",
+    "src/session-limit-resume.ts",
+    "test/b591-process-tree.test.ts",
+    "test/b608-resume-stop.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1–2 h",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ]
+}

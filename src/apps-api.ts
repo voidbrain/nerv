@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import type { PanelLink } from './app-row.ts';
 import type { AppRunner } from './apps-launchd.ts';
 
 export type AppsApi = (req: IncomingMessage, url: URL) => Promise<{ status: number; body: unknown }>;
@@ -28,7 +29,7 @@ async function readYes(req: IncomingMessage, action: string): Promise<{ anyway: 
  * and updates registered apps; registering is `nerv apps add` in a terminal and has no route here.
  */
 export const appsApi =
-  (runner: AppRunner, platform: NodeJS.Platform = process.platform): AppsApi =>
+  (runner: AppRunner, platform: NodeJS.Platform = process.platform, panels?: () => PanelLink[]): AppsApi =>
   async (req, url) => {
     const refuse = (status: number, error: string) => ({ status, body: { error } });
     const [, id, action] = /^\/api\/apps\/([a-z][a-z0-9]{1,19})\/(start|stop|update|back)$/.exec(url.pathname) ?? [];
@@ -39,7 +40,11 @@ export const appsApi =
       if (!id || !action) {
         return {
           status: 200,
-          body: { ...(await runner.rows(platform)), local: `http://127.0.0.1:${req.socket.localPort}` },
+          body: {
+            ...(await runner.rows(platform)),
+            local: `http://127.0.0.1:${req.socket.localPort}`,
+            ...(panels ? { panels: panels() } : {}),
+          },
         };
       }
       if (platform !== 'darwin') return refuse(409, 'Apps on this machine need a Mac.');

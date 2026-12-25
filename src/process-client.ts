@@ -76,14 +76,23 @@ import {
   validateParams,
   authorize,
   type Method,
+  type ModelCall,
   PROCESS_GONE,
   RpcFault,
+  SLOW,
 } from './rpc.ts';
+import { killChild } from './kill-child.ts';
+/** How long a child has to end after SIGTERM; and more, while it ends a resumed coding session (B-608). */
+const END_MS = 2000;
+const RESUME_END_MS = 2500;
 export class ProcessClient {
   readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
   private timeoutMs: number;
-  private pending = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  private pending = new Map<
+    string,
+    { resolve: (v: unknown) => void; reject: (e: Error) => void; began?: () => void }
+  >();
   /** B-436-T07: the unanswered reads in the child, by method and parameters. */
   private readonly unanswered = new Map<string, Promise<unknown>>();
   private closed = false;
@@ -95,6 +104,8 @@ export class ProcessClient {
      after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
   private readonly ready: Promise<boolean>;
   private isReady = false;
+  /** B-608: a resumed coding session runs in the child, which must end it before it ends itself. */
+  private resuming = false;
   private readonly startupMs: number;
   /** B-126-T02: when the child was started, and the last of its error output, to say why it never became ready. */
   private readonly startedAt = Date.now();
@@ -132,6 +143,8 @@ export class ProcessClient {
         ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
         // B-441-T12 review: XDG_CACHE_HOME, so the queue finds merge-when-green's lock where the tool writes it.
         ...(process.env.XDG_CACHE_HOME ? { XDG_CACHE_HOME: process.env.XDG_CACHE_HOME } : {}),
+        // F-268-T07: the usage store this process reads, so Go on anyway sees the window that holds the queues.
+        ...(process.env.NERV_WORK_USAGE_STORE ? { NERV_WORK_USAGE_STORE: process.env.NERV_WORK_USAGE_STORE } : {}),
         // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
         ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
       },
@@ -155,6 +168,11 @@ export class ProcessClient {
         this.lastStep = { step: step.slice(0, 80), atMs: Date.now() - this.startedAt };
         return;
       }
+      const resume = value as { nerv?: unknown; on?: unknown };
+      if (resume.nerv === 'resuming') {
+        this.resuming = resume.on === true;
+        return;
+      }
       const auth = value as { nerv?: unknown; credential?: unknown; ok?: unknown };
       if (auth.nerv === 'auth') {
         if (this.role === 'brain' && auth.credential === 'cloud' && typeof auth.ok === 'boolean')
@@ -168,6 +186,10 @@ export class ProcessClient {
       }
       if ((value as { nerv?: unknown }).nerv === 'thinking') {
         this.onThinking?.((value as { entries?: unknown }).entries);
+        return;
+      }
+      if ((value as { nerv?: unknown }).nerv === 'began') {
+        this.pending.get(String((value as { id?: unknown }).id))?.began?.();
         return;
       }
       if ((value as { nerv?: unknown }).nerv === READY.nerv) {
@@ -199,13 +221,19 @@ export class ProcessClient {
       this.pending.clear();
     };
     this.child.once('exit', fail);
-    this.child.once('error', fail);
+    // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
+    this.child.on('error', fail);
     this.child.once('disconnect', fail);
   }
-  async call(method: Method, params: Record<string, unknown> = {}, timeoutMs = this.timeoutMs): Promise<unknown> {
+  async call(
+    method: Method,
+    params: Record<string, unknown> = {},
+    timeoutMs = this.timeoutMs,
+    model?: ModelCall,
+  ): Promise<unknown> {
     authorize('coordinator', this.role, method);
     validateParams(method, params);
-    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs);
+    if (!SHARED_READS.has(method)) return this.send(method, params, timeoutMs, model);
     // B-436-T01: pollers asking the same while a read is in flight join it (with its timeout) and get their own copy.
     const key = `${method} ${JSON.stringify(params)}`;
     let read = this.reads.get(key);
@@ -237,7 +265,12 @@ export class ProcessClient {
     console.warn(`${this.role} ${method} late, retrying once: ${reason}${more}`);
     this.warned.set(method, { atMs: now, quiet: 0 });
   }
-  private async send(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+  private async send(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    model?: ModelCall,
+  ): Promise<unknown> {
     if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
     const key = this.role === 'nervous' && JOINED_READS.has(method) ? `${method} ${JSON.stringify(params)}` : '';
     const join = () => {
@@ -269,8 +302,12 @@ export class ProcessClient {
       const id = randomUUID(),
         request = { jsonrpc: '2.0', id, method, params };
       if (Buffer.byteLength(JSON.stringify(request)) > MAX_FRAME_BYTES) throw new RpcFault(-32600, 'Frame too large.');
+      // The child answers a stopped call as failed; one that has ended knows the id no more.
+      const stop = () =>
+        this.child.connected &&
+        this.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
       const answer = new Promise<unknown>((resolve, reject) => {
-        this.pending.set(id, { resolve, reject });
+        this.pending.set(id, { resolve, reject, ...(model ? { began: () => model.began() } : {}) });
         sent = true;
         this.waiting--;
         this.child.send(request, (error) => {
@@ -283,32 +320,43 @@ export class ProcessClient {
             }
           }
         });
+        if (model?.signal.aborted) stop();
+        else model?.signal.addEventListener('abort', stop, { once: true });
       });
       if (key) {
         this.unanswered.set(key, answer);
         const answered = () => void this.unanswered.delete(key);
         answer.then(answered, answered);
       }
-      const value = await this.inTime(answer, method, timeoutMs);
+      // Nobody waits any more after a model call's limit: it must not reach the model later.
+      const value = await this.inTime(answer, method, timeoutMs, model && stop);
       return key ? structuredClone(value) : value;
     } finally {
       if (!sent) this.waiting--;
     }
   }
   /** Each caller's own limit on an answer. The request keeps its place in the child until it is answered. */
-  private async inTime(answer: Promise<unknown>, method: Method, timeoutMs: number): Promise<unknown> {
+  private async inTime(
+    answer: Promise<unknown>,
+    method: Method,
+    timeoutMs: number,
+    late?: () => void,
+  ): Promise<unknown> {
     let timer: NodeJS.Timeout | undefined;
     try {
       return await Promise.race([
         answer,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () =>
-              reject(
-                new RpcFault(-32001, `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`),
+          timer = setTimeout(() => {
+            late?.();
+            reject(
+              new RpcFault(
+                -32001,
+                `${this.role} ${method} timed out after ${timeoutMs} ms; outcome may be unknown.`,
+                answer,
               ),
-            timeoutMs,
-          );
+            );
+          }, timeoutMs);
         }),
       ]);
     } finally {
@@ -345,21 +393,33 @@ export class ProcessClient {
       : 'no start-up step reported';
     return `${state}; ${step}; last error output: ${output}${output.endsWith('.') ? '' : '.'}`;
   }
-  /** SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever). */
+  /** B-608-T04: ends a coding session that is being resumed, beside the rest of the closing; `now`: kills it at once. */
+  stopResumes(now = false): void {
+    if (this.child.connected) this.child.send({ nerv: 'stop-resumes', now }, () => undefined);
+  }
+  /**
+   * SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever).
+   * B-608: SIGKILL after 4.5 s while a resumed session runs, which ends in 3 s. macOS kills the service 5 s after its
+   * signal (launchd's default; NERV's definition names no other time): what is left then is ended at the next start.
+   */
   async close(): Promise<void> {
     if (this.child.exitCode !== null || this.child.signalCode !== null) return;
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
-      const timer = setTimeout(() => {
-        this.child.kill('SIGKILL');
+      const kill = () => {
+        killChild(this.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
-      }, 2000);
+      };
+      let timer = setTimeout(() => {
+        if (this.resuming) timer = setTimeout(kill, RESUME_END_MS);
+        else kill();
+      }, END_MS);
       this.child.once('exit', () => {
         clearTimeout(timer);
         clearTimeout(last);
         resolve();
       });
-      this.child.kill('SIGTERM');
+      killChild(this.child, 'SIGTERM');
     });
   }
 }

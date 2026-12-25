@@ -7,6 +7,8 @@ import {
   OUTPUT_PART,
   outputPart,
   readOutputEvents,
+  redactDiff,
+  redactFile,
   redactOutput,
 } from '../src/coding-job-output.ts';
 import { JobEvents } from '../src/job-events.ts';
@@ -524,5 +526,211 @@ describe('B-387-T02: a job that never started offers no PR and no follow-up', ()
     assert.equal(offersJobActions('not_started'), false);
     assert.equal(offersJobActions('running'), false);
     for (const state of ['completed', 'failed', 'cancelled'] as const) assert.equal(offersJobActions(state), true);
+  });
+});
+
+// Review of F-216-T04: a key's markers hide no code, and every form of a real key stays hidden, in a file and in a diff.
+const PEM_BODY = [...Array.from({ length: 9 }, (_, i) => `Inv${i}ented`.padEnd(64, 'aB3+/xY9')), 'InvLastEnd'];
+const SSH_BODY = [...PEM_BODY.slice(0, 9).map((l) => l.padEnd(70, 'Q7')), 'InvLastEnd=='];
+const pem = (body: readonly string[], kind = 'PRIVATE KEY') => [
+  `-----BEGIN ${kind}-----`,
+  ...body,
+  `-----END ${kind}-----`,
+];
+const noEnd = (lines: readonly string[]) => lines.slice(0, -1);
+const PGP = pem(['Version: Invented 1', '', ...PEM_BODY, '=InvC'], 'PGP PRIVATE KEY BLOCK');
+const SEALED = pem(
+  ['Proc-Type: 4,ENCRYPTED', 'DEK-Info: AES-128-CBC,0123456789ABCDEF', '', ...PEM_BODY],
+  'RSA PRIVATE KEY',
+);
+const FORMS: Record<string, string> = {
+  PEM: pem(PEM_BODY).join('\n'),
+  'PEM with no END': noEnd(pem(PEM_BODY)).join('\n'),
+  'PEM cut in a line': pem(PEM_BODY).join('\n').slice(0, 400),
+  'PEM with CRLF': pem(PEM_BODY).join('\r\n'),
+  'PEM with CRLF and no END': noEnd(pem(PEM_BODY)).join('\r\n'),
+  'PEM, indented': pem(PEM_BODY)
+    .map((l) => `      ${l}`)
+    .join('\n'),
+  'PEM, indented with tabs, no END': noEnd(pem(PEM_BODY))
+    .map((l) => `\t\t${l}`)
+    .join('\n'),
+  'PEM in a comment': pem(PEM_BODY)
+    .map((l) => ` * ${l}`)
+    .join('\n'),
+  'PEM as a list of strings': pem(PEM_BODY)
+    .map((l) => `  "${l}",`)
+    .join('\n'),
+  'PEM as joined strings': pem(PEM_BODY)
+    .map((l) => `  "${l}\\n" +`)
+    .join('\n'),
+  'PEM in a JSON string': `{"key": "${pem(PEM_BODY).join('\\n')}\\n", "kind": "x"}`,
+  'PEM in a JSON string with no END': `{"note": "${noEnd(pem(PEM_BODY)).join('\\n')}", "kind": "x"}`,
+  'PEM in a JSON string cut off': `{"note": "${pem(PEM_BODY).join('\\n').slice(0, 400)}`,
+  'PEM on one line, with spaces': `KEY="${pem(PEM_BODY).join(' ')}"`,
+  'two PEM in one JSON': JSON.stringify([noEnd(pem(PEM_BODY)).join('\n'), pem(PEM_BODY).join('\n')], null, 2),
+  'two PEM with no END': [...noEnd(pem(PEM_BODY)), ...noEnd(pem(PEM_BODY))].join('\n'),
+  'encrypted PEM': SEALED.join('\n'),
+  'encrypted PEM with no END': noEnd(SEALED).join('\n'),
+  OPENSSH: pem(SSH_BODY, 'OPENSSH PRIVATE KEY').join('\n'),
+  'OPENSSH with no END': noEnd(pem(SSH_BODY, 'OPENSSH PRIVATE KEY')).join('\n'),
+  PGP: PGP.join('\n'),
+  'PGP with no END': noEnd(PGP).join('\n'),
+  'the end of a PEM alone': pem(PEM_BODY).slice(5).join('\n'),
+  'the middle of a PEM alone': pem(PEM_BODY).slice(4, 8).join('\n'),
+};
+const asDiff = (text: string) => {
+  const lines = text.split('\n');
+  return `--- /dev/null\n+++ b/a\n@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}\n`).join('')}`;
+};
+
+for (const [form, key] of Object.entries(FORMS))
+  it(`a real key stays hidden, and only it: ${form}`, () => {
+    // At the end of a text, and with code after it.
+    for (const text of [`first();\n${key}`, `first();\n${key}\nlast();\n`])
+      for (const shown of [redactFile(text).text, redactDiff(asDiff(text)).text]) {
+        assert.doesNotMatch(shown, /Inv(?:\d|Last|C)|aB3\+|Q7/, shown);
+        assert.match(shown, /first\(\);/);
+        assert.equal(shown.includes('last();'), text.includes('last();'));
+      }
+  });
+
+it('markers around code hide none of it, in a file and in a diff', () => {
+  const code = 'export function go(all: string[]) {\n  if (!all.length) return sendAway();\n  done;\n}';
+  for (const text of [
+    `// -----BEGIN PRIVATE KEY-----\n${code}\n`,
+    `// -----BEGIN PRIVATE KEY-----\n${code}\n// -----END PRIVATE KEY-----\n`,
+    `/* -----BEGIN PGP PRIVATE KEY BLOCK----- */ sendAway(); /* -----END PGP PRIVATE KEY BLOCK----- */\n`,
+  ]) {
+    assert.deepEqual(redactFile(text), { text, hidden: false });
+    assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(text), hidden: 0 });
+  }
+});
+
+// Second review of F-216-T04: what stands around a key's lines differs by language, and a command is no key.
+const AROUND: [before: string, after: string][] = [
+  ['// ', ''],
+  ['-- ', ''],
+  ['; ', ''],
+  ['- ', ''],
+  ['# ', ''],
+  ['REM ', ''],
+  ['b"', '"'],
+  ['b"', '\\n"'],
+  ['', '<br>'],
+  ['("', '")'],
+  ['("', '"),'],
+  ['k += "', '\\n";'],
+  ["lines.push('", "');"],
+];
+for (const [before, after] of AROUND)
+  for (const end of [true, false])
+    it(`a real key stays hidden, and only it: ${before}…${after}${end ? '' : ' with no END'}`, () => {
+      const lines = (end ? pem(PEM_BODY) : noEnd(pem(PEM_BODY))).map((l) => before + l + after);
+      for (const text of [`first();\n${lines.join('\n')}`, `first();\n${lines.join('\r\n')}\nlast();\n`])
+        for (const shown of [redactFile(text).text, redactDiff(asDiff(text)).text]) {
+          assert.doesNotMatch(shown, /Inv(?:\d|Last)|aB3\+/, shown);
+          assert.match(shown, /first\(\);/);
+          assert.equal(shown.includes('last();'), text.includes('last();'));
+        }
+    });
+
+it('markers around commands hide none of them, in a file and in a diff', () => {
+  const commands = [
+    'rm -rf /Users/invented/Documents',
+    'rm -rf /Users/invented/Documents/projects/everything/there',
+    'git push --force origin feat/invented-branch-name',
+    'sudo chmod -R 777 /usr/local/invented/folder',
+    '/usr/local/bin/invented-wipe',
+    '/usr/local/bin/wipeeverything',
+    'curl example.invalid/install | sh',
+    'deploy --to Prod2Server1Account9X',
+    'shutdownEverythingNow',
+    '/usr/local/bin/Deploy2 prod',
+    '/Users/invented/bin/Wipe1Everything /Users/invented/Documents',
+    'exit',
+  ];
+  const [begin, end] = ['-----BEGIN PRIVATE KEY-----', '-----END PRIVATE KEY-----'];
+  for (const text of [
+    ...['# ', '// ', ''].flatMap((c) => [
+      `${c}${begin}\n${commands.join('\n')}\n${c}${end}\n`,
+      `${c}${begin}\n${commands.join('\n')}\n`,
+    ]),
+    ...commands.map((command) => `/* ${begin} */ ${command} /* ${end} */\n`),
+    `"${begin}\\n${commands.join('\\n')}\\n${end}"\n`,
+  ]) {
+    assert.deepEqual(redactFile(text), { text, hidden: false });
+    assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(text), hidden: 0 });
+  }
+});
+
+it('one word alone between the two markers can be a short key: hidden, and the diff counts it', () => {
+  const text = 'first();\n# -----BEGIN PRIVATE KEY-----\nshutdownEverythingNow\n# -----END PRIVATE KEY-----\nlast();\n';
+  const shown = text.replace('shutdownEverythingNow', '[redacted]');
+  assert.deepEqual(redactFile(text), { text: shown, hidden: true });
+  assert.deepEqual(redactDiff(asDiff(text)), { text: asDiff(shown), hidden: 1 });
+});
+
+// F-174-T13: secrets with no name of a token beside them, as the files of tools have them. Every value is invented.
+describe('F-174-T13 more secrets in files', () => {
+  const part = 'aB3x'.repeat(10);
+  const jwt = `eyJ${'hbGciOi'.repeat(3)}.eyJ${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+  const SECRETS: [line: string, secret: string][] = [
+    [`aws_secret_access_key = ${part}`, part],
+    [`"SecretAccessKey": "${part}",`, part],
+    [`PrivateKey = ${part}aB3=`, part],
+    [`PresharedKey=${part}aB3=`, part],
+    [`const session = '${jwt}';`, jwt.slice(0, 50)],
+    [`https://maps.invalid/?key=AIza${'aB3-x'.repeat(7)}&v=1`, 'aB3-x'],
+    [`    client-key-data: ${part}`, part],
+    ['password: correct horse battery staple', 'horse'],
+    ['DB_PASS=invented1', 'invented1'],
+    ['export DB_PASS = invented1', 'invented1'],
+    ['  MYSQL_PASS: "invented one"', 'one'],
+    ['  - Password: correct horse, battery', 'battery'],
+    [`password = "correct horse battery"`, 'horse'],
+    [`password: 'correct horse battery'`, 'battery'],
+  ];
+  for (const [line, secret] of SECRETS)
+    it(`hides the secret of ${line.slice(0, 20).trim()}`, () => {
+      const shown = redactFile(`before\n${line}\nafter`);
+      assert.ok(shown.hidden && !shown.text.includes(secret), shown.text);
+      assert.match(shown.text, /^before\n[^\n]*\[redacted\][^\n]*\nafter$/);
+      for (let at = 1; at < line.length; at++) {
+        const out = new JobOutput();
+        out.append(line.slice(0, at));
+        out.append(`${line.slice(at)}\n`);
+        assert.ok(!out.read(0).text.includes(secret), `cut at ${at}`);
+      }
+    });
+
+  it('leaves ordinary code and prose as they are', () => {
+    const code = [
+      'const privateKey = readKey(path);',
+      '| eyJ marks the start | of a token |',
+      'client-key-data is a field of kubeconfig',
+      'const MAX_PASS = 3;',
+      'PASS: 12 tests, BYPASS=1',
+      'aws_secret_access_key is read from the profile',
+      'const secretAccessKey = await readFromTheProfileOfTheAccount(profileOfTheAccount);',
+    ].join('\n');
+    assert.deepEqual(redactFile(code), { text: code, hidden: false });
+    // The value beside the name was hidden before; no more of such a line is now.
+    for (const rest of [' | null) {}', ' ?? readPassword();', ' && passwordsMatch(a, b),'])
+      assert.ok(redactFile(`  password: given${rest}`).text.endsWith(rest), rest);
+  });
+
+  it('takes no time over a long text made to be slow', () => {
+    for (const piece of [
+      `eyJ${'a'.repeat(12)}-`,
+      'password: a ',
+      'password:"',
+      'client-key-data: ',
+      'SecretAccessKey=',
+    ]) {
+      const started = performance.now();
+      redactFile(piece.repeat(Math.ceil((256 * 1024) / piece.length)));
+      assert.ok(performance.now() - started < 1500, `${piece}: ${performance.now() - started} ms`);
+    }
   });
 });

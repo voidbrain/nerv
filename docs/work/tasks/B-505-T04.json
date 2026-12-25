@@ -4,24 +4,38 @@
   "parent": "B-505",
   "title": "A drained queue's open steps are not drawn in another queue's next batch while its job may still run",
   "goal": "The River does not plan a step in one queue while another queue's last job runs it",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A failing test first. Seen 2026-12-22 with invented data: with the queue count lowered from 2 to 1, Q-02's two open steps were drawn in Q-01's next batch (0/8 instead of 0/6), also with noEnd null, so it is older than B-505-T02.",
     "Check first the case not tried: Q-02's last job still runs one of the two steps. That step is not drawn in Q-01's next batch, and the River says that it runs.",
-    "The steps that no job runs may stay in Q-01's next batch, if the queue would really take them."
+    "The steps that no job runs may stay in Q-01's next batch, if the queue would really take them.",
+    "2026-12-23, Implemented: the case not tried was checked in the queue store: a drained or stopped queue keeps every open step of its batch, whether a job runs it or not, so no other queue takes one. Such a step is no longer drawn in another queue's next batch; the pool says \"runs in Q-02\" or \"no day: in Q-02\". test/batch-river.test.ts, committed failing first.",
+    "2026-12-24, closed (derived closing, F-034-T02): #2550 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
-    "src/batch-river.ts",
-    "web/src/river-view.ts",
-    "test/batch-river.test.ts",
-    "docs/work/records/B-505.md",
     "docs/work/tasks/B-505-T04.json"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2550,
+      "train": 2574,
+      "commit": "2f4df978ace9858626dea3de84abe06adaa2ec33"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2585,
+      "train": 2612,
+      "commit": "703b657345f05d7002d61359d914049332244b2c"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -30,13 +44,22 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2550,
+      "note": "recorded"
+    },
+    {
+      "pr": 2585,
+      "note": "derived closing 2026-12-24"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

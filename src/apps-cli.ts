@@ -62,7 +62,7 @@ export function appsTerminal(home: string): AppsTerminal {
     place: appsPlace(home),
     nervPorts: () => {
       const config = readConfig(home);
-      return [config.port, config.nativePort ?? 4319];
+      return [config.port, config.nativePort ?? 4319, ...(config.panel ? [config.panel.port] : [])];
     },
     probes: macProbes,
   };

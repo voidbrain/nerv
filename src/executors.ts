@@ -1,4 +1,5 @@
 import type { Tool, Trust } from './policy.ts';
+import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
@@ -10,16 +11,9 @@ import { printerStatusResult, type PendingPrinterStatus } from './printer-status
 import type { Memory } from './memory.ts';
 import { toChecklistSurface, type ListStore } from './lists.ts';
 import type { BoundDesktopReplay, DesktopControl } from './desktop-service.ts';
-import { pushBranchAndOpenPr, pushedFiles, type CodingJobPrOpener, type PrNaming } from './coding-job.ts';
+import type { CodingJobPrOpener, PrNaming } from './coding-job.ts';
+import { openPr } from './pr-worker.ts';
 import { prReviewClass, type ReviewClass } from './review-class.ts';
-import {
-  openAreaEditPrs,
-  openNewRecordPr,
-  openNotesPrs,
-  openRunnerPrs,
-  openPositionsPr,
-  openReorderPr,
-} from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
 import { parseRunnerPrRequest, suggestRunnersFromEvidence } from './step-runner.ts';
@@ -126,16 +120,17 @@ export interface ReminderBackend {
   prNotNamed?: (naming: PrNaming, error: string) => void;
   /** B-511-T01: a PR NERV opened on a job's branch, written back to that queue job's step. */
   jobPrOpened?: (branch: string, prUrl: string) => void;
+  /** B-436-T03: NERV is stopping: what a late push came to can no longer be written. */
+  stopping?: () => boolean;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
   lanes?: import('./lanes.ts').Lanes;
   /** F-185-T04: approves a queue's batch grant from its start card (the store's queue tables). */
   queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
-  /** F-185-T34: the queue.allow executor (the queue's one approval). */
-  queueAllow?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
-  /** F-185-T35: the queue.allow_night executor (one approval for every running queue until quiet hours end). */
-  queueAllowNight?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
+  /** F-268-T03: the queue.set executor: the owner's Save of a queue. */
+  queueSet?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
+  queueGoOn?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
@@ -164,27 +159,43 @@ export interface ReminderBackend {
   ): { id: string };
 }
 /** A sortie's trust, for a rule that judges a result by the sorties it names. */
-type TrustOf = (sortieId: string) => Trust;
+type TrustOf = (id: string) => Trust;
+/** What a result's trust depends on: the requests it names and the saved documents it holds (B-585). */
+interface Trusts {
+  sortie: TrustOf;
+  document: TrustOf;
+}
 const anyTainted = (ids: (string | undefined)[], trustOf: TrustOf): Trust =>
   ids.some((id) => !!id && trustOf(id) === 'tainted') ? 'tainted' : 'trusted';
 /**
  * The built-in tools whose result src/store-sorties.ts judges by what it holds, and how. B-413-T01: another base's
  * answer for one cannot be judged here (its facts and sorties are there), so it taints the sortie (TAINTED_BY_CONTENT).
  */
-export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trustOf: TrustOf) => Trust>> = {
+export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trusts: Trusts) => Trust>> = {
   'memory.recall': (result) => ((result as { tainted: boolean }[]).some((f) => f.tainted) ? 'tainted' : 'trusted'),
   // Reminder text predates per-item provenance; treat recalled stored text conservatively.
   'reminders.list': () => 'tainted',
-  'sorties.explain': (result, trustOf) => {
+  'sorties.explain': (result, { sortie }) => {
     const res = result as { id?: string } | { id: string }[];
-    return anyTainted(Array.isArray(res) ? res.map((s) => s.id) : [res.id], trustOf);
+    return anyTainted(Array.isArray(res) ? res.map((s) => s.id) : [res.id], sortie);
   },
-  'approvals.list': (result, trustOf) => {
+  'approvals.list': (result, { sortie }) => {
     const res = result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
-    return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], trustOf);
+    return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], sortie);
   },
+  // B-585: saved FPV notes cite a page or a manual, and one is read without a card: an answer that cites one is outside text.
+  'fpv.wiring_answer': (result) => ((result as { citations: string[] }).citations.length ? 'tainted' : 'trusted'),
+  // B-585: a document saved from a mail or a page brings its text back in any later conversation.
+  ...Object.fromEntries(
+    Object.entries(DOCUMENTS_IN).map(([tool, ids]) => [
+      tool,
+      (result: unknown, { document }: Trusts) => anyTainted(ids(result), document),
+    ]),
+  ),
 };
-export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set(Object.keys(CONTENT_TRUST));
+/** B-585: tools that return text the owner stored: his own here, but another base's answer does not say who wrote it. */
+const STORED_TEXT = ['lists.show', 'batteries.list', 'batteries.due', 'batteries.chat', 'fleet.chat'];
+export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set([...Object.keys(CONTENT_TRUST), ...STORED_TEXT]);
 /** Review of #1749: the tools whose error can carry GitHub's text (gh's or git's stderr, a branch name); it taints. */
 export const ERROR_FROM_GITHUB: ReadonlySet<string> = new Set([
   'coding.push_pr',
@@ -300,11 +311,11 @@ export const builtinTools: Tool[] = [
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
   // only the service's queue supervisor proposes it.
   { name: 'queue.start_batch', effect: 'write-local', owner: true },
-  // F-185-T34: the owner's one approval of a queue (Blue): each next batch starts and each of its jobs' PRs opens with no
-  // card, each still its own ledger action approved by the grant; only the service's queue supervisor proposes it.
-  { name: 'queue.allow', effect: 'write-local', owner: true },
-  // F-185-T35: the same for every running queue at the start of quiet hours, until they end.
-  { name: 'queue.allow_night', effect: 'write-local', owner: true },
+  // F-268-T03: the owner's Save of a queue is its approval: each next batch starts and each of its jobs' PRs opens with no
+  // card, each still its own ledger action approved by the grant. Only Store.saveQueueSetting proposes and approves it.
+  { name: 'queue.set', effect: 'write-local', owner: true },
+  // F-268-T07: the owner's Go on anyway for a queue past 90% of a subscription's window: only Store.saveQueueGoOn makes it.
+  { name: 'queue.go_on', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -435,8 +446,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.start_job': 'agency',
   'lane.approve': 'agency',
   'queue.start_batch': 'agency',
-  'queue.allow': 'agency',
-  'queue.allow_night': 'agency',
+  'queue.set': 'agency',
+  'queue.go_on': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -983,7 +994,7 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 });
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
- * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise),
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.set (F-268-T03: only the owner's Save makes it),
  * and the printer.status, printer.pause and printer.resume tools (F-087-T11, F-087-T16), and the episode tools (B-443-T02: the owner uses the memory command until B-420-T02 leaves room in Misato's docs).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
@@ -1014,15 +1025,15 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
       "Starts a queue's batch of coding jobs, one step at a time, with the runners and the prompt the card lists, after the owner's card; proposed only by the service.",
     args: '{"queue": 1-8, "batch": number, "frozen": string, "template": string, "brief"?: string, "steps": [{"step", "repo", "runner", "model", "note"?}]}',
   },
-  'queue.allow': {
+  'queue.set': {
     about:
-      "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "grant"?: grant id}',
+      "The owner's Save of a queue on the page or the phone: each next batch starts and each of its jobs' PRs opens with no card, on this runner and model, within the job and day limits; nothing else can propose it.",
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time, "steps"?: number, "base": base id or null, "jobUsd": number or null, "dayUsd": number or null, "capUsd"?: number or null}',
   },
-  'queue.allow_night': {
+  'queue.go_on': {
     about:
-      "Lets every running queue work until quiet hours end: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
-    args: '{"queues": [{"queue": 1-8, "runner": string, "model": string, "until": ISO time, "grant"?: grant id}]}',
+      "The owner's Go on anyway on the page or the phone: one queue starts jobs past 90% of a subscription's window until it renews; null takes it back; nothing else can propose it.",
+    args: '{"queue": 1-8, "provider": "claude" or "codex", "until": ISO time or null}',
   },
   'memory.forget_episode': {
     about: 'Stops recalling an episode; it stays in history. Owner card.',
@@ -1117,6 +1128,15 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
 }
 
 /**
+ * B-436-T03: how long an approved PR waits for those before it, and how long it may take once it started: the push
+ * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
+ */
+export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
+/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
+export class OutcomeUnknown extends Error {}
+/** Both and a margin, so that src/pr-worker.ts always answers first. */
+export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
+/**
  * Executors that answer later (a promise) and how long the store waits for each before it records action.failed
  * (B-132). The browser driver makes a few DevTools calls of at most 5 s each; a desktop replay lasts up to 120 s.
  */
@@ -1137,6 +1157,14 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   // F-087-T16: the same read (at most 50 s before anything is sent), then up to 20 s for the printer to report it.
   'printer.pause': 80_000,
   'printer.resume': 80_000,
+  // B-436-T03: the wait for the PRs approved before it, then its own time (src/pr-worker.ts).
+  'coding.push_pr': PR_WORKER_MS,
+  'solution.reorder_pr': PR_WORKER_MS,
+  'solution.positions_pr': PR_WORKER_MS,
+  'solution.area_edit_pr': PR_WORKER_MS,
+  'solution.notes_pr': PR_WORKER_MS,
+  'solution.runner_pr': PR_WORKER_MS,
+  'solution.new_record_pr': PR_WORKER_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1151,6 +1179,14 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
 }
+export interface ActionLine {
+  /** It waits, at most this long: stopping it now means that it never happened. */
+  wait(ms: number): void;
+  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
+  leave(): boolean;
+  /** What it came to after its time was over and its outcome was called unknown. */
+  late(outcome: { result: unknown } | { error: string }): void;
+}
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
   sortieId?: string;
@@ -1161,6 +1197,8 @@ export interface ExecuteContext {
   ownerApproved?: boolean;
   /** F-185-T04: the card the owner approved, when the grant came from one. */
   approvalId?: string;
+  /** B-436-T03: an action that waits for others before it starts (src/pr-worker.ts). */
+  line?: ActionLine;
   /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
   now?: Date;
 }
@@ -1636,6 +1674,7 @@ function executeRaw(
           ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         },
         'misato',
+        context.tainted ? context.sortieId : undefined,
       );
       if (!edited) throw new Error(`No active saved document with id ${id}.`);
       return { id: edited.id, title: edited.title, category: edited.category, body: edited.body };
@@ -1820,27 +1859,29 @@ function executeRaw(
         ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
         ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
       };
-      const pushed = pushBranchAndOpenPr(request, backend.codingPrOpener);
-      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
-      // review class is set now, from the files the pushed head changes, and stored with the thread.
-      try {
-        backend.watchPr?.(pushed.prUrl, prReviewClass(pushedFiles(request, pushed)));
-      } catch (e) {
-        console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
-      try {
-        backend.jobPrOpened?.(request.branch, pushed.prUrl);
-      } catch (e) {
-        console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
-      try {
-        if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
-      } catch (e) {
-        console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
-      }
-      return pushed;
+      return openPr('coding.push_pr', request, backend.codingPrOpener, context.line, ({ pushed, files }) => {
+        if (backend.stopping?.()) return pushed;
+        // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing. F-241-T01: its
+        // review class is set now, from the files the pushed head changes, and stored with the thread.
+        try {
+          backend.watchPr?.(pushed.prUrl, prReviewClass(files));
+        } catch (e) {
+          console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-511-T01: a queue job marked its step done before this PR existed: the step names it now, for the River's past.
+        try {
+          backend.jobPrOpened?.(request.branch, pushed.prUrl);
+        } catch (e) {
+          console.error(`PR not written to its queue step: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // B-438-T02: a PR its step's record does not name yet is kept; the PR poller tries the naming again.
+        try {
+          if (pushed.unnamed) backend.prNotNamed?.(pushed.unnamed.naming, pushed.unnamed.error);
+        } catch (e) {
+          console.error(`Unnamed PR not kept for a retry: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        return pushed;
+      });
     }
     case 'coding.install_package': {
       only(args, ['runId', 'jobId', 'repoId', 'branch', 'name', 'version', 'dev', 'why']);
@@ -1854,56 +1895,63 @@ function executeRaw(
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
-      return openReorderPr({
-        checkout: solutionCheckout(backend),
-        ...parseReorderRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      const request = { checkout: solutionCheckout(backend), ...parseReorderRequest(args) };
+      return openPr('solution.reorder_pr', request, backend.codingPrOpener, context.line, (out) => out);
     }
     case 'solution.positions_pr':
-      return openPositionsPr({
-        checkout: solutionCheckout(backend),
-        ...parsePositionsRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.positions_pr',
+        { checkout: solutionCheckout(backend), ...parsePositionsRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.area_edit_pr':
-      return openAreaEditPrs({
-        checkout: solutionCheckout(backend),
-        ...parseAreaEditRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.area_edit_pr',
+        { checkout: solutionCheckout(backend), ...parseAreaEditRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.notes_pr': {
       const request = parseNotesPrRequest(args);
-      const out = openNotesPrs({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
-      const notes = backend.stepNotes?.();
-      if (notes) {
-        const now = new Map(notes.list().map((n) => [n.ref, n.text]));
-        for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
-      }
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.notes_pr', options, backend.codingPrOpener, context.line, (out) => {
+        // F-169-T04: a committed note leaves the draft, unless the owner changed it after the card was made.
+        const notes = backend.stepNotes?.();
+        if (notes) {
+          const now = new Map(notes.list().map((n) => [n.ref, n.text]));
+          for (const n of out.committed) if (now.get(n.ref) === n.text) notes.drop(n.ref);
+        }
+        return out;
+      });
     }
     case 'solution.runner_suggest':
       return suggestRunnersFromEvidence(args, backend.home);
     case 'solution.runner_pr':
-      return openRunnerPrs({
-        checkout: solutionCheckout(backend),
-        ...parseRunnerPrRequest(args),
-        opener: backend.codingPrOpener,
-      });
+      return openPr(
+        'solution.runner_pr',
+        { checkout: solutionCheckout(backend), ...parseRunnerPrRequest(args) },
+        backend.codingPrOpener,
+        context.line,
+        (out) => out,
+      );
     case 'solution.new_record_pr': {
       const request = parseNewRecordRequest(args);
-      const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
-      // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
-      if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
-      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
-      return out;
+      const options = { checkout: solutionCheckout(backend), ...request };
+      return openPr('solution.new_record_pr', options, backend.codingPrOpener, context.line, (out) => {
+        // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
+        if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
+        // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+        if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
+        return out;
+      });
     }
     case 'coding.stop_job': {
-      only(args, ['jobId']);
+      only(args, ['jobId', 'runId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.stop(text(args, 'jobId'));
+      return backend.codingJobs.stop(text(args, 'jobId'), args.runId === undefined ? undefined : text(args, 'runId'));
     }
     case 'coding.followup_job': {
       only(args, ['jobId', 'prompt']);
@@ -1950,15 +1998,15 @@ function executeRaw(
       if (!context.ownerApproved) throw new Error('queue.start_batch runs only from the owner’s approved card.');
       return backend.queueStartBatch(args, context.approvalId);
     }
-    case 'queue.allow': {
-      if (!backend.queueAllow) throw new Error('Queues are not available on this base.');
-      if (!context.ownerApproved) throw new Error('queue.allow runs only from the owner’s approved card.');
-      return backend.queueAllow(args, context.approvalId);
+    case 'queue.set': {
+      if (!backend.queueSet) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.set runs only from the owner’s Save.');
+      return backend.queueSet(args, context.approvalId);
     }
-    case 'queue.allow_night': {
-      if (!backend.queueAllowNight) throw new Error('Queues are not available on this base.');
-      if (!context.ownerApproved) throw new Error('queue.allow_night runs only from the owner’s approved card.');
-      return backend.queueAllowNight(args, context.approvalId);
+    case 'queue.go_on': {
+      if (!backend.queueGoOn) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.go_on runs only from the owner’s press.');
+      return backend.queueGoOn(args, context.approvalId);
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);
@@ -2051,9 +2099,9 @@ function executeRaw(
       );
     }
     case 'printer.start': {
-      // B-497-T01: colour, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
-      only(args, ['gcode3mfPath', 'material', 'colour', 'parts', 'drone', 'sha256']);
-      for (const key of ['colour', 'parts', 'drone', 'sha256'])
+      // B-497-T01: colour, plate, warning, estimate, parts, drone and sha256 name what the file holds for Casper and the owner's card; never used to print.
+      only(args, ['gcode3mfPath', 'material', 'colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256']);
+      for (const key of ['colour', 'plate', 'warning', 'estimate', 'parts', 'drone', 'sha256'])
         if (args[key] !== undefined && (typeof args[key] !== 'string' || (args[key] as string).length > 1000))
           throw new Error(`Argument ${key} must be a string of up to 1000 characters.`);
       const home = backend.home;

@@ -2,11 +2,16 @@ import { readModelLists, refreshClaudeModels } from './model-discovery.ts';
 import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
+import { readCodingJobChanges, readCodingJobFile } from './coding-job-changes.ts';
+import { compareApi } from './version-compare-routes.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import { watchQuiet, watchQuietEnd, watchQuietStart, type WatchWork } from './watch.ts';
+import { jobsLeft, queueTerms, type QueueSetting } from './queue-setting.ts';
+import { watchQuiet, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -17,7 +22,7 @@ import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
@@ -41,15 +46,17 @@ import {
   validateChannelFresh,
   validateLanguage,
   validateTimeZone,
+  DEFAULT_API_CREDIT_CAPS,
   DEFAULT_CHANNEL_FRESH_SECONDS,
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
-import { ApiCreditSpend } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, creditBackAt } from './claude-sdk-runner.ts';
 import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
 import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
+import type { Speared } from './speared.ts';
 import type { WorkerLink } from './worker-link.ts';
 import {
   MODEL_TIMEOUT_MS,
@@ -179,6 +186,7 @@ import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order
 import { parseNotesPrRequest, StepNoteStore } from './step-notes.ts';
 import { GapDecisionStore } from './gap-decisions.ts';
 import { FindingDecisionStore } from './finding-decisions.ts';
+import { SshHostStore } from './ssh-hosts.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
@@ -197,7 +205,10 @@ import { OutsideAgents } from './outside-agents.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { codexLimitHit, runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore, type ApiCreditGrant, type CodexLimitHit } from './usage-allowance.ts';
+import type { GoOn } from './window-hold.ts';
+import type { ForecastSettings } from './forecast.ts';
+import type { ApiCreditGrant, CodexLimitHit } from './usage-allowance.ts';
+import { allowanceReadings, readAgyUsage } from './agy-usage.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import { WaitingChecks } from './github-busy.ts';
@@ -212,6 +223,8 @@ import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
+import { ChangeExplanations, explainChange } from './change-explain.ts';
+import { stepGoal } from './step-file.ts';
 import { ExplainCache, explainGap, explainStep, type ExplainAnswer } from './step-explain.ts';
 import type { OperatorResolution, PublicOperatorInfo, SignedOperatorEntry } from './operator-directory.ts';
 import type { PeerVerdict, RunItem, VerdictAsk, BaseHealth, HeardHealth, RegistryPort } from './kaji-link.ts';
@@ -334,6 +347,7 @@ export class Runtime implements StoreApi {
     params: Record<string, unknown>,
     timeoutMs: number,
     onUsage?: (observation: UsageObservation | null) => void,
+    model?: ModelCall,
   ): Promise<unknown> {
     return callModelWithUsage({
       home: this.home,
@@ -344,6 +358,7 @@ export class Runtime implements StoreApi {
       timeoutMs,
       onPromptMetrics: (m) => this.recordPromptSample(m),
       ...(onUsage ? { onUsage } : {}),
+      ...(model ? { model } : {}),
     });
   }
   async modelUsage(before?: number, limit?: number) {
@@ -519,8 +534,9 @@ export class Runtime implements StoreApi {
   async decide(
     id: string,
     decision: Decision,
-    source: 'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` = 'api',
-    options?: { useSuggestedFix?: boolean },
+    source:
+      'api' | 'dashboard' | 'cli' | 'telegram' | 'queue-supervisor' | `peer:${string}` | `panel:${string}` = 'api',
+    options?: { useSuggestedFix?: boolean; version?: string },
   ) {
     // F-249-T04: in small pages; 20 large cards in one answer were an error, and the item locks were skipped.
     const pending = await allApprovals(this).catch(() => []);
@@ -536,6 +552,7 @@ export class Runtime implements StoreApi {
             decision,
             source,
             ...(options?.useSuggestedFix ? { useSuggestedFix: true } : {}),
+            ...(options?.version ? { version: options.version } : {}),
           },
           decision === 'approve' ? gateCallTimeoutMs(match?.card.tool) : undefined,
         ),
@@ -561,13 +578,9 @@ export class Runtime implements StoreApi {
   /** Spear of Longinus for one sortie: revoke its unused grants, stand down its cards, close it; executed effects are reported. */
   async spear(id: string, reason: string) {
     if (!(await this.sortie(id))) return null;
-    const result = (await this.nervous.call('sorties.spear', { id, reason })) as {
-      remotePending: number;
-      revoked: number;
-      stoodDown: number;
-      happened: { actionId: string; tool: string; inverse: string | null }[];
-    };
+    const result = (await this.nervous.call('sorties.spear', { id, reason })) as Speared;
     if (result.remotePending) this.peersController.triggerCancelRemote();
+    if (result.ended) return result;
     const evs = await this.events(id).catch(() => []);
     for (const e of evs) {
       if (e.kind === 'misato.consult') {
@@ -833,6 +846,27 @@ export class Runtime implements StoreApi {
         this.approvalsController.pausePrinter(words, conversation ? { conversation } : {}, id),
     }));
   }
+  /** F-174-T02: the ledger's two records of a terminal (src/terminal-ledger.ts). */
+  recordTerminalOpen(opening: TerminalOpening): Promise<string> {
+    return this.nervous.call('terminal.opened', { ...opening }) as Promise<string>;
+  }
+  async recordTerminalClosed(end: TerminalEnd): Promise<void> {
+    await this.nervous.call('terminal.closed', { ...end });
+  }
+  /** F-174-T03: where a device last had its terminal windows. */
+  terminalLayout(device: string): Promise<SavedWindow[]> {
+    return this.nervous.call('terminal.layout', { device }) as Promise<SavedWindow[]>;
+  }
+  async saveTerminalLayout(device: string, windows: SavedWindow[]): Promise<void> {
+    await this.nervous.call('terminal.saveLayout', { device, windows });
+  }
+  /** F-174-T12: the launch buttons' commands the owner has run once. */
+  terminalCommandsUsed(): Promise<string[]> {
+    return this.nervous.call('terminal.usedCommands', {}) as Promise<string[]>;
+  }
+  async terminalCommandUsed(line: string): Promise<void> {
+    await this.nervous.call('terminal.useCommand', { line });
+  }
   language(): 'it' | 'en' {
     return ownerLanguage(this.home);
   }
@@ -849,6 +883,9 @@ export class Runtime implements StoreApi {
     },
   ): Promise<ChatReply> {
     return this.chatController.chat(message, conversation, options);
+  }
+  handsFree(message: string, conversation?: string): boolean {
+    return this.chatController.handsFree(message, conversation);
   }
   /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
   async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
@@ -924,6 +961,8 @@ export class Runtime implements StoreApi {
       askBoth?: boolean;
       /** F-146-T03: the sortie's original request, which picks the skill when `message` is an answer or a resume. */
       skillRequest?: string;
+      said?: string[];
+      asked?: string;
       about?: string;
       /** B-537: the main base's name, when this base answers without it: reads only. */
       alone?: string;
@@ -1823,7 +1862,7 @@ export class Runtime implements StoreApi {
       home: this.home,
       nervous: this.nervous,
       brain: this.brain,
-      modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+      modelCall: (...call) => this.modelCall(...call),
       scheduledHealth: () => this.scheduledHealth(),
       remoteEndpointDegraded: () => this.remoteEndpointDegraded(),
       channelState: () => this.channelState(),
@@ -1947,8 +1986,8 @@ export class Runtime implements StoreApi {
   async reloadModels() {
     return this.routesController.reloadModels();
   }
-  async ask(ask: Ask) {
-    return this.routesController.ask(ask);
+  async ask(ask: Ask, call?: ModelCall) {
+    return this.routesController.ask(ask, call);
   }
   /** The brain's view of the model routes (F-030); a brain that does not answer is itself the degraded reason. */
   private async routes(): Promise<{ routes?: Record<RouteName, RouteHealth>; degraded: string[] }> {
@@ -1967,6 +2006,18 @@ export class Runtime implements StoreApi {
   async codingJobList() {
     return (await this.nervous.call('coding.list', {})) as import('./coding-job-runner.ts').CodingJobSummary[];
   }
+  /** F-216-T08: a page of every coding job's runs. */
+  /** F-216-T11: the owner's own press on a coding job (StoreSorties.pressJob). */
+  async pressJob(ask: import('./job-press.ts').JobPress) {
+    return (await this.nervous.call(
+      'coding.press',
+      { ...ask },
+      gateCallTimeoutMs('coding.start_job'),
+    )) as import('./job-press.ts').JobPressed;
+  }
+  async codingRuns(query: import('./coding-job-history.ts').CodingRunsQuery) {
+    return (await this.nervous.call('coding.runs', { ...query })) as import('./coding-job-history.ts').CodingRunsPage;
+  }
   async codingJobOutput(jobId: string, after: number) {
     return ((await this.nervous.call('coding.output', { jobId, after })) ?? undefined) as
       import('./coding-job-output.ts').OutputRead | undefined;
@@ -1976,9 +2027,41 @@ export class Runtime implements StoreApi {
     return ((await this.nervous.call('coding.actions', { jobId, after })) ?? undefined) as
       import('./job-events.ts').JobActionsRead | undefined;
   }
+  private codingJob(jobId: string) {
+    return findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+  }
   codingJobView(jobId: string): CodingJobView | undefined {
-    const job = findCodingJob(this.home ? (readConfig(this.home).codingRepos ?? []) : [], jobId);
+    const job = this.codingJob(jobId);
     return job && readCodingJobView(job);
+  }
+  /** F-174-T32: a read, so no gate; each comparison is a sortie of the ledger. One, as it knows what it recorded. */
+  private readonly comparisons = compareApi(
+    () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []),
+    async (title) => {
+      const sortieId = await this.nervous.call('sorties.open', { title });
+      return (status) => this.nervous.call('sorties.finish', { sortieId, status });
+    },
+  );
+  compare() {
+    return this.comparisons;
+  }
+  async codingJobChanges(jobId: string) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobChanges(job);
+  }
+  private readonly changeExplanations = new ChangeExplanations();
+  async explainCodingJob(jobId: string, input: unknown) {
+    const job = this.codingJob(jobId);
+    if (!job) return undefined;
+    const goal = async () => {
+      const run = (await this.codingJobList()).find((j) => j.worktreeJob === jobId);
+      return stepGoal(job.repoPath, run?.stepId);
+    };
+    return explainChange({ job, goal, ask: this.ask.bind(this) }, input, this.changeExplanations);
+  }
+  async codingJobFile(jobId: string, head: string, n: number) {
+    const job = this.codingJob(jobId);
+    return job && readCodingJobFile(job, head, n);
   }
   private workshopViewStore?: WorkshopViewStore;
   /** F-164: the Workshop's view settings, on the same connection as the order draft. */
@@ -2054,6 +2137,13 @@ export class Runtime implements StoreApi {
     this.findingDecisionStore ??= new FindingDecisionStore(this.healthDb!);
     return this.findingDecisionStore;
   }
+  private sshHostStore?: SshHostStore;
+  /** F-174-T24: the saved SSH hosts, on the same connection as the order draft. */
+  sshHosts(): SshHostStore {
+    this.orderDrafts();
+    this.sshHostStore ??= new SshHostStore(this.healthDb!);
+    return this.sshHostStore;
+  }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, on the same connection as the order draft. */
   indexCache(): LiveIndexCache {
@@ -2085,6 +2175,10 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     return codexLimitHit(this.healthDb!);
   }
+  /** B-439-T09: the last reading of `agy usage`, for /api/usage. */
+  agyUsage() {
+    return readAgyUsage(this.home);
+  }
   /** B-439-T05: the Claude API credit grants (config.json apiCredit.grants) and the recorded spend, for /api/usage. */
   apiCreditGrants(): { grants: ApiCreditGrant[]; spentSince(asOf?: string): number } {
     this.orderDrafts();
@@ -2093,6 +2187,10 @@ export class Runtime implements StoreApi {
       grants: this.home ? (readConfig(this.home).apiCredit?.grants ?? []) : [],
       spentSince: (asOf) => spend.spentSince(asOf),
     };
+  }
+  creditLimits(): { jobUsd: number; dayUsd: number } {
+    const { jobUsd, dayUsd } = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
+    return { jobUsd, dayUsd };
   }
   /** F-213-T06: what each capped queue's current claude-sdk run has spent against its cap (as the runner counts it). */
   queueSpend(): { queue: number; usd: number }[] {
@@ -2144,6 +2242,13 @@ export class Runtime implements StoreApi {
       queue,
       run?.steps ?? [],
       run?.verify === true,
+      () => {
+        const now = new Date();
+        const config = this.home ? readConfig(this.home) : undefined;
+        const runner = config?.queueRunner ?? DEFAULT_QUEUE_RUNNER;
+        const terms = queueTerms(this.forecastSettings().get(), queue, now, runner, config?.models?.local?.model);
+        return jobsLeft(terms, q.grants, queue, now);
+      },
     );
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
@@ -2169,8 +2274,10 @@ export class Runtime implements StoreApi {
     const home = this.home;
     const config = () => (home ? readConfig(home) : undefined);
     const waiting = new WaitingChecks();
+    const base = config()?.base.id;
     this.queueSupervisorValue = new QueueSupervisor({
       db,
+      ...(base ? { base } : {}),
       settings: () => this.forecastSettings().get(),
       nodes: async () => {
         const view = await this.liveIndexGraph();
@@ -2190,11 +2297,10 @@ export class Runtime implements StoreApi {
         (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
-      // B-444-T07: a pending queue card whose grant is gone is declined, as the owner's Reject would; B-444-T10: under
-      // its own source, so the ledger does not say someone declined it.
+      // B-444-T10: under its own source, so the ledger does not say the owner declined it.
       cancelCard: (id) => this.decide(id, 'reject', 'queue-supervisor'),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
-      // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
+      // F-185-T34: each batch under the owner's Save starts in the nervous process with no card.
       coverBatch: (params) =>
         this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
           approvalId: string;
@@ -2228,17 +2334,14 @@ export class Runtime implements StoreApi {
         void this.notice(message, { level }).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // F-185-T35: the end of quiet hours, for the one night card.
-      quietEnd: (at) => watchQuietEnd(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      // B-463-T01: when tonight's quiet hours began, for one night card per night.
-      quietStart: (at) => watchQuietStart(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
-      allowances: () => {
-        try {
-          return readAllowances(workUsageStore());
-        } catch {
-          return [];
-        }
-      },
+      allowances: () => allowanceReadings(home),
+      creditBackAt: () =>
+        creditBackAt(
+          new ApiCreditSpend(this.healthDb!),
+          config()?.apiCredit ?? DEFAULT_API_CREDIT_CAPS,
+          new Date(),
+          this.scheduleSettings().timeZone,
+        ),
       agentAlive,
       // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
       ...(home
@@ -2266,6 +2369,19 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-268-T03: the owner's Save of the queues, written with its approval in the nervous process. */
+  async saveQueueSetting(
+    setting: QueueSetting,
+    by: 'page' | 'phone',
+  ): Promise<{ settings: Partial<ForecastSettings>; approved: number[] }> {
+    return (await this.nervous.call('queue.saveSetting', { setting: { ...setting }, by })) as Awaited<
+      ReturnType<Runtime['saveQueueSetting']>
+    >;
+  }
+  /** F-268-T07: Go on anyway, written with its approval in the nervous process. */
+  async saveQueueGoOn(go: GoOn, by: 'page' | 'phone'): Promise<unknown> {
+    return this.nervous.call('queue.goOn', { go: { ...go }, by });
   }
   /** F-164-T93: the queues the owner paused or stopped. */
   queueControls(): QueueControlRow[] {

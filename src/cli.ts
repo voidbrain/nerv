@@ -19,9 +19,12 @@ import { createPeerHandlers } from './peer-handlers.ts';
 import { validChatConversation } from './request-queue.ts';
 import { buildProjectReport, fetchIntoQuarantine } from './quarantine.ts';
 import { runResumeEngineTick } from './resume-intent.ts';
-import { createHeadlessResumeDeps, type HeadlessResumeTarget } from './headless-resume.ts';
+import { createHeadlessResumeDeps, stopWithCommand, type HeadlessResumeTarget } from './headless-resume.ts';
 import { runCardCopyRule, type CopyRule } from './storage-copy.ts';
-import { sliceModelWithProfile, type SlicerProfile } from './slicer.ts';
+import { onStopSignal } from './stop-signals.ts';
+import { lookAgain } from './agy-leftovers.ts';
+import { startAgyUsage } from './agy-usage.ts';
+import { sliceModelWithProfile, underTestRunner, type SlicerProfile } from './slicer.ts';
 import {
   buildHarnessPushProposal,
   runCodingJobInWorktree,
@@ -75,6 +78,7 @@ import type { ActionDetail, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import { makeServer } from './server.ts';
 import {
+  claudeJobLimitUsd,
   dataHome,
   databasePath,
   initialize,
@@ -123,12 +127,17 @@ import {
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
 import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
-import { serviceSource } from './install-source.ts';
-import { homedir } from 'node:os';
+import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
+import { terminalGuard } from './terminal-guard.ts';
+import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
+import { terminalFolders, Terminals } from './terminals.ts';
+import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
+import { listenPanel, makePanelServer, panelAddress } from './panel-server.ts';
 import { serviceMove } from './install-move-cli.ts';
 import { updateCommand } from './update-cli.ts';
+import { updateResolves } from './lifecycle-unresolved-stop.ts';
 import { initializeNativeTLS, loadNativeTLS, nativeAdmin, NativeAuth, type Invitation } from './native-auth.ts';
 import { Runtime, type ChatReply } from './runtime.ts';
 
@@ -245,7 +254,12 @@ try {
     !(command === 'root-migration' && args[0] !== 'apply') &&
     !(command === 'service' && args[0] === 'status')
   )
-    await guardLocalService(home, command === 'serve' || command === 'launch', command === 'service');
+    await guardLocalService(
+      home,
+      command === 'serve' || command === 'launch',
+      command === 'service',
+      command === 'update' ? updateResolves(args) : undefined,
+    );
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {
@@ -300,6 +314,35 @@ try {
       if (!response.ok) throw new Error(value.error ?? 'Placement request failed.');
       console.log(JSON.stringify(value, null, 2));
     }
+  } else if (command === 'pair' && args.includes('--panel')) {
+    // F-011-T08: what the panel may do is chosen here; NAME again replaces the panel that had it.
+    const name = flag('--panel');
+    // The Wi-Fi or cable before a virtual machine's bridge or a VPN's tunnel.
+    const own = Object.entries(networkInterfaces())
+      .flatMap(([port, all]) => (all ?? []).map((a) => ({ ...a, real: /^(en|eth|wl)/.test(port) })))
+      .filter((a) => a.family === 'IPv4' && !a.internal && panelAddress(a.address))
+      .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
+    const host = flag('--host') ?? own;
+    // Every word is checked: a mistyped --read-only must not make a panel that may do more.
+    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
+      throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
+    if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
+      throw new Error("Give this computer's address on the home network: --host ADDRESS.");
+    const config = readConfig(home);
+    if (!config.panel)
+      throw new Error('The panel link is off: add "panel": {"port": 4320} to config.json and restart.');
+    const invitation = (await nativeAdmin(
+      home,
+      config.nativePort ?? 4319,
+      readToken(home),
+      '/api/pairing/panel-tickets',
+      'POST',
+      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask'] },
+    )) as { ticket: string; port: number; fingerprint: string };
+    console.log(
+      'Private invitation (expires in 2 minutes; paste only into the panel):\n' +
+        `nerv1:${host}:${invitation.port}:${invitation.fingerprint}:${invitation.ticket}`,
+    );
   } else if (['pair', 'clients', 'revoke'].includes(command ?? '')) {
     const config = readConfig(home);
     const path =
@@ -811,6 +854,8 @@ try {
         };
         let server: ReturnType<typeof makeServer>;
         let native: ReturnType<typeof makeServer> | undefined;
+        let panel: ReturnType<typeof makePanelServer> | undefined;
+        let terminals: Terminals;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
         // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
@@ -825,10 +870,38 @@ try {
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         const apps = new AppRunner(appsPlace(home));
         try {
+          // F-174-T02: only on the dashboard's own listener, never the native one. F-174-T29: where the guard is missing
+          // (no macOS sandbox) every terminal is refused with that reason.
+          const repos = () => readConfig(home).codingRepos ?? [];
+          const installs = [installFolder(homedir()), runningCheckout()];
+          const guard = terminalGuard(() => ({ installs, data: home, primaries: repos().map((r) => r.localPath) }));
+          terminals = new Terminals({
+            folders: () => terminalFolders({ home: homedir(), repos: repos(), installs }),
+            record: {
+              open: (opening) => runtime.recordTerminalOpen(opening),
+              close: (end) => runtime.recordTerminalClosed(end),
+            },
+            layouts: {
+              read: (device) => runtime.terminalLayout(device),
+              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
+            },
+            commands: {
+              used: () => runtime.terminalCommandsUsed(),
+              use: (line) => runtime.terminalCommandUsed(line),
+            },
+            startHost: startTerminalHost,
+            installed: terminalPackageInstalled,
+            ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
+          });
           server = makeServer(runtime, () => readToken(home), {
+            terminals,
             hostNames,
             onAttack,
-            apps: appsApi(apps),
+            apps: appsApi(
+              apps,
+              process.platform,
+              config.panel && nativeAuth ? () => nativeAuth.panelPages() : undefined,
+            ),
             webRoot,
             ...config,
             onStop: () => close(),
@@ -837,6 +910,16 @@ try {
             sessionFile: join(home, 'sessions.json'),
             // F-118: paired devices (hashed, 90 days unused, bound to the admin token).
             deviceFile: join(home, 'devices.json'),
+            // F-174-T24: the SSH hosts Settings offers; only read, when the owner adds one.
+            sshConfig: join(homedir(), '.ssh', 'config'),
+            // F-174-T13: the projects the terminals know; the install folders are not shown yet (an open question).
+            files: () => ({
+              home: homedir(),
+              projects: terminalFolders({ home: homedir(), repos: repos(), installs }).filter(
+                (f) => f.id !== 'home' && !f.id.startsWith('install/'),
+              ),
+              denied: [home, installFolder(homedir())],
+            }),
             // B-128: the phone's address for a Settings QR minted from 127.0.0.1, as nerv open --phone --qr finds it.
             phoneBase: phoneBaseFor(home, config.port),
             // B-123: the updater's status for the dashboard's Health row (kept in this data home).
@@ -871,9 +954,20 @@ try {
                     fingerprint: nativeTLS.fingerprint,
                     port: config.nativePort ?? 4319,
                     webPort: config.port,
+                    ...(config.panel ? { panelPort: config.panel.port } : {}),
                   },
                 })
               : undefined;
+          // F-011-T08: off unless config has `panel`; then the only listener on the network, for paired panels alone.
+          if (config.panel && nativeTLS && nativeAuth)
+            panel = makePanelServer(runtime, {
+              auth: nativeAuth,
+              tls: nativeTLS,
+              settings: live,
+              home,
+              onAttack: (detail) => attackAlert('panel-key', detail),
+            });
+          else if (config.panel) console.error('Panel link not opened: run native-init, then restart NERV Agency.');
         } catch (e) {
           await runtime.close();
           nativeAuth?.close();
@@ -951,27 +1045,40 @@ try {
           );
         }, 30_000);
         updaterReport.unref();
+        // B-493-T10: what an agy job left running when NERV was killed. No test looks at this machine's programs.
+        if (process.platform === 'darwin' && !underTestRunner())
+          void lookAgain(
+            (readConfig(home).codingRepos ?? []).map((r) => r.localPath),
+            (line) => void runtime.notice(line, { level: 'important' }).catch(() => {}),
+          ).catch((e) => console.error(`Antigravity jobs not looked for: ${e instanceof Error ? e.message : 'error'}`));
+        // B-439-T09: Antigravity's limits for the rings and the queues; only macOS can keep agy from opening a browser,
+        // and a test never runs the agy of this machine.
+        const stopAgyUsage = process.platform === 'darwin' && !underTestRunner() ? startAgyUsage(home) : undefined;
         // F-265-T06: apps nobody uses stop by themselves; only a Mac has apps of its own.
         const stopIdleWatch = process.platform === 'darwin' ? new IdleWatch(apps).start() : undefined;
         close = () => {
           if (stopped) return;
           stopped = true;
+          // First: macOS kills the service 5 seconds after its signal, and the session would work on (B-608-T04).
+          runtime.nervous.stopResumes();
           updates?.stop();
           clearInterval(updaterReport);
           stopIdleWatch?.();
+          stopAgyUsage?.();
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
           stopCommon?.();
-          void Promise.all(
-            servers.map(
+          void Promise.all([
+            terminals.stop(),
+            ...servers.map(
               (s) =>
                 new Promise<void>((done) => {
                   s.close(() => done());
                   s.closeIdleConnections();
                 }),
             ),
-          )
+          ])
             .then(() => runtime.close())
             .finally(() => nativeAuth?.close());
         };
@@ -996,6 +1103,19 @@ try {
             close();
             throw e;
           });
+        // A panel port that is taken leaves NERV without its panels, never without itself.
+        if (panel && config.panel) {
+          const { port } = config.panel;
+          const link = panel;
+          servers.push(link);
+          await listenPanel(link, port).then(
+            () => {
+              link.on('error', (e) => console.error(`Panel link: ${e.message}`));
+              console.log(`Panel link open on the network, port ${port}, for paired panels.`);
+            },
+            (e: Error) => console.error(`Panel link not opened: ${e.message}`),
+          );
+        }
         // launch = serve, then open the live dashboard signed in once the server listens.
         server.listen(config.port, '127.0.0.1', () => {
           console.log(
@@ -1242,8 +1362,18 @@ try {
           // F-016-T20: while this base is the active main, each committed batch goes to the named standby.
           lease.shipper(leaseLink, { log: (line) => console.log(line) }).start();
         }
-        process.once('SIGINT', close);
-        process.once('SIGTERM', close);
+        const onSignal = onStopSignal(
+          () => {
+            console.log('NERV is stopping. Press Ctrl-C again to end it at once.');
+            close();
+          },
+          () => {
+            runtime.nervous.stopResumes(true);
+            setTimeout(() => process.exit(130), 500);
+          },
+        );
+        process.on('SIGINT', onSignal);
+        process.on('SIGTERM', onSignal);
         break;
       }
       case 'quarantine': {
@@ -1279,7 +1409,11 @@ try {
         try {
           const res = await runResumeEngineTick(
             store.resumeIntents,
-            createHeadlessResumeDeps(new Map(entries), { owner: 'cli' }),
+            createHeadlessResumeDeps(new Map(entries), {
+              owner: 'cli',
+              runs: store.resumeIntents,
+              ...stopWithCommand(),
+            }),
           );
           console.log(JSON.stringify(res, null, 2));
         } finally {
@@ -1328,7 +1462,7 @@ try {
           agent
             ? createAgentRunner(agent, {
                 timeoutMs: 30 * 60_000,
-                maxBudgetUsd: 2,
+                maxBudgetUsd: claudeJobLimitUsd(readConfig(home).apiCredit),
                 ...(model !== undefined ? { model } : {}),
               })
             : async () => ({

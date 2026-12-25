@@ -22,9 +22,12 @@ export type RpcResponse =
   | { jsonrpc: '2.0'; id: string | number | null; error: RpcError };
 export class RpcFault extends Error {
   readonly code: number;
-  constructor(code: number, message: string) {
+  /** B-436-T10: on a timeout, the answer that may still come. */
+  readonly late?: Promise<unknown>;
+  constructor(code: number, message: string, late?: Promise<unknown>) {
     super(message);
     this.code = code;
+    if (late) this.late = late;
   }
 }
 /** B-424: an owner action whose gate call outlived the bus timeout; it may still finish in its sortie, so follow that. */
@@ -41,6 +44,8 @@ export const REFUSED_BEFORE_GATE = -32011;
 export const MAY_HAVE_RUN = -32012;
 /** B-542-T03: the child process is gone: a call it had not answered may have run, a call not yet sent did not. */
 export const PROCESS_GONE = -32013;
+/** F-268-T03: the queues changed since the page read them: nothing was saved. */
+export const SETTING_CHANGED = -32014;
 const ajv = new Ajv({ allErrors: false, strict: true });
 const validators = new Map(Object.entries(methodSchemas).map(([name, schema]) => [name, ajv.compile(schema)]));
 export function validateParams(method: string, params: unknown): asserts method is Method {
@@ -105,12 +110,15 @@ export const communicationGraph = [
       'orchestration.modelReply',
       'coding.modelLeases',
       'coding.list',
+      'coding.runs',
       'coding.output',
       'coding.actions',
       'lanes.next',
       'lanes.propose',
       'queue.startStep',
       'queue.coverBatch',
+      'queue.saveSetting',
+      'queue.goOn',
       'queue.landGreen',
       'queue.stopJob',
       'runtime.ping',
@@ -172,7 +180,14 @@ export const communicationGraph = [
       'actions.preview',
       'actions.act',
       'printer.pause',
+      'coding.press',
       'printer.resume',
+      'terminal.opened',
+      'terminal.closed',
+      'terminal.layout',
+      'terminal.saveLayout',
+      'terminal.usedCommands',
+      'terminal.useCommand',
       'misato.note',
       'misato.resumable',
       'misato.interrupted',
@@ -250,6 +265,14 @@ const error = (id: string | number | null, code: number, message: string): RpcRe
   id,
   error: { code, message },
 });
+/** Why a model call was stopped: the model took too long. */
+export const SLOW = 'slow';
+/** F-216-T13: a model call its caller follows: told when the model begins, after its turn came, and stopped by `signal`. */
+export interface ModelCall {
+  /** Aborted with `SLOW` when the model took too long, which counts against its route; else its caller wants no more. */
+  signal: AbortSignal;
+  began(): void;
+}
 /** Sent by a child process once it handles requests; the coordinator sends nothing before it (B-007). */
 export const READY = { nerv: 'ready' } as const;
 /** B-126-T02: sent by a child before each start-up step, so a coordinator that waited in vain can say where it stopped. */

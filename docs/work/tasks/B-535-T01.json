@@ -4,18 +4,24 @@
   "parent": "B-535",
   "title": "The now line stays where it is while each read arrives and on every refresh",
   "goal": "The now line stays where it is while each read arrives and on every refresh",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing browser test first (test/workshop-river-steady.browser.mjs): each of the River's reads is held in turn, then a refresh brings a new landed train and one more waiting PR; the now line moves by at most 1 px, at 1440 and 390 px. Seen failing 2026-12-22: 106 px (queue-batches), 364 and 294 px (landing-zone), 75 px (refresh)",
-    "The first paint has the past folded to its head and the last landed train, as docs/design/river-v2/matrix-1440.png. Older past is drawn only when the reader scrolls up to it (wheel, touch or keys); what reads it without drawing it still works: the served lanes, the ticks of finished batches, the carry links",
+    "The past always stands above the now line, with no button to open it, and is loaded as it is needed without moving the now line; what reads it still works: the served lanes, the ticks of finished batches, the carry links",
     "Trains and landers have their place from the first paint, with a quiet \"reading\" state",
     "🧱 Bricks:B-096-T01 (bricks#607) keeps the now line still in bx-river, folds the past to one line and gives it a real button. NERV adopts it, moves to its words (pastCount, pastOpen, pastClose in place of pastBy), and removes its own fold of the past from web/src/river-view.ts (pastAll, reachPast, pastPressed, pastMore), its CSS and its tests",
     "Branch fix/b535-river-steady holds the failing test, on the branch of F-238-T04. A first NERV-only try, a kept height above the now line, left blank space on a first visit and was dropped",
-    "2026-12-22: 🧱 Bricks:B-096-T01 adopted in the F-238-T04 PR and NERV's own fold of the past removed; test/workshop-river-steady.browser.mjs, failing before, passes at 1440 and 390 px; on the 🧱 Bricks next build next-054ae9a (bricks#614)"
+    "2026-12-22: 🧱 Bricks:B-096-T01 adopted in the F-238-T04 PR and NERV's own fold of the past removed; test/workshop-river-steady.browser.mjs, failing before, passes at 1440 and 390 px; on the 🧱 Bricks next build next-054ae9a (bricks#614)",
+    "2026-12-23, Correction: the owner asked on 2026-12-22 only that loading the past does not push the now line. The agent's work instead folded the past behind an \"open\" button, which pushes the now line down when pressed, and this step and B-535 were written as if the fold was asked for. It was not, and the owner rejected it on 2026-12-23. The lines above on the fold tell what was built, not what was asked",
+    "2026-12-23, Implemented, on the 🧱 Bricks next build next-754447d (0.41.0, bricks#658): the whole past stands above the now line with no button, its head \"▲ Past · N landed\" at the very top; rvPastOpen and rvPastClose are gone, and the count is of all the past drawn, not of today. test/workshop-river-past.browser.mjs and test/workshop-river-steady.browser.mjs, changed first and failing on the build before: 40 trains that arrive on a drawn page move the now line by at most 1 px at any painted frame, English at 1440 px and Italian at 390 px, axe; each read in turn and a refresh do not move it either, at both widths. The owner has not seen it yet",
+    "2026-12-24, from the review of #2573 at 3347cb97a: in WebKit (Safari, an iPhone) a scroll while the past arrived threw the reader up. Measured in NERV's River with 120 trains, one wheel step of 25 px: about 6,400 px on the build next-754447d. 🧱 Bricks:B-096-T03 (bricks#664) mends it: with its build, in the Safari 18.5 and 27.2 engines at 1440 and 390 px, the River goes as far as the wheel or a mouse drag on the first load and on a refresh. test/workshop-river-steady.browser.mjs now scrolls while the past arrives, in Chrome; WebKit is tested in Bricks. Within about 130 px of the River's end a refresh in WebKit can still move it (bricks:B-096-T04). Not seen on a real iPhone",
+    "2026-12-24, pinned next-1a68636, the 🧱 Bricks build that holds bricks#664. All workshop-river browser tests and workshop-landing-jobs pass on it in Chrome. Measured in NERV's built River with 120 trains at 1440 and 390 px, wheel up and down while the past arrives and on a refresh: in the Safari 27.2 engine no jump; in the 18.5 engine none in any animation frame, but a wheel step within about 5 ms of the drawing leaves a wrong place between two frames, put right by the next one, and whether a screen shows it is not known. A real touch gesture in Chrome goes as far as the finger, within 2 px. In WebKit the past is drawn only once the wheel or finger has rested 0.2 s, so until then a scroll up on the first load does not move, and a single step close to the drawing can be lost. Touch in WebKit was only made-up touch events"
   ],
   "dependsOn": [
     "F-238-T04",
-    "bricks:B-096-T01"
+    "bricks:B-096-T01",
+    "bricks:B-096-T02",
+    "bricks:B-096-T03"
   ],
   "resources": [
     "AGENTS.md"
@@ -24,6 +30,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2573,
+      "train": 2666,
+      "commit": "977af53f06028a00773a20a4edf67eb6aed7a7a8"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -32,15 +47,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 4
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-23. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2392,
+      "note": "recorded"
+    },
+    {
+      "pr": 2573,
       "note": "recorded"
     }
   ],

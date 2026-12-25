@@ -8,9 +8,9 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 
 | Risk | Title | AISVS v1.01 | NERV Control (Source) | Test or Gap |
 |---|---|---|---|---|
-| ASI01 | Agent Goal Hijack | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
+| ASI01 | Agent Goal Hijack | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts`, `src/ledger.ts` | `test/provenance.test.ts`, `test/outside-text-writes.test.ts` |
 | ASI02 | Tool Misuse & Exploitation | `v1.01-C9.1.1`, `v1.01-C9.2.1` | `src/executors.ts`, `src/policy.ts` | `test/gate.test.ts` |
-| ASI03 | Identity & Privilege Abuse | `v1.01-C8.1.1`, `v1.01-C8.2.1` | `src/kaji-auth.ts`, `src/native-auth.ts` | `test/native-auth.test.ts`, `test/credential-rotation.test.ts` |
+| ASI03 | Identity & Privilege Abuse | `v1.01-C8.1.1`, `v1.01-C8.2.1` | `src/kaji-auth.ts`, `src/native-auth.ts`, `src/panel-server.ts` (the panel link on the home network, off by default) | `test/native-auth.test.ts`, `test/panel-server.test.ts`, `test/credential-rotation.test.ts` |
 | ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts`, `src/package-install.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs`, `test/package-install.test.ts` |
 | ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts`, `src/job-commands.ts` (a coding job's Bash: command list and Claude Code's sandbox, B-375) | `test/isolation.test.ts`, `test/job-commands.test.ts`, `test/api-credit-proxy.test.ts` (OS sandbox: gap, `F-049`; a job's push runs its own hook code: closed by `B-376`, tested in `test/coding-job.test.ts`; loopback services and unlisted secrets: closed by `B-378`, tested in `test/job-commands.test.ts`) |
 | ASI06 | Memory & Context Poisoning | `v1.01-C5.2.1`, `v1.01-C10.2.2` | `src/memory.ts`, `src/misato.ts` | `test/memory.test.ts`, `test/provenance.test.ts` |
@@ -23,7 +23,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 
 | Risk | Title | AISVS v1.01 | NERV Control (Source) | Test or Gap |
 |---|---|---|---|---|
-| LLM01 | Prompt Injection | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
+| LLM01 | Prompt Injection | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts`, `src/ledger.ts` | `test/provenance.test.ts`, `test/outside-text-writes.test.ts` |
 | LLM02 | Sensitive Information Disclosure | `v1.01-C5.3.1`, `v1.01-C8.2.2` | `src/misato.ts`, `src/model.ts` | `test/consultant.test.ts`, `test/provenance.test.ts` |
 | LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts`, `src/package-request.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts`, `test/package-request.test.ts` |
 | LLM04 | Data & Model Poisoning | `v1.01-C5.2.1` | `src/memory.ts` (tainted provenance) | `test/memory.test.ts`, `test/provenance.test.ts` |

@@ -41,12 +41,14 @@ const ALLOWLIST: SlicerProfile[] = [
     machineProfile: 'C:/profiles/Bambu_Lab_A1_0.4.json',
     materialProfile: 'C:/profiles/Generic_PLA_Basic.json',
     processProfile: 'C:/profiles/0.20mm_Standard_A1.json',
+    plateType: 'Textured PEI Plate',
   },
   {
     name: 'PETG-HF',
     machineProfile: 'C:/profiles/Bambu_Lab_A1_0.4.json',
     materialProfile: 'C:/profiles/Generic_PETG_HF.json',
     processProfile: 'C:/profiles/0.20mm_Standard_A1.json',
+    plateType: 'Textured PEI Plate',
   },
 ];
 
@@ -149,6 +151,7 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
           name: 'TPU',
           machineProfile: join(dir, 'machine.json'),
           processProfile: join(dir, 'process.json'),
+          plateType: 'Textured PEI Plate',
           materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
         },
       ],
@@ -166,8 +169,12 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
       filament_density: ['1.24'],
       name: 'Generic TPU @BBL A1',
     });
-    // A profile without inherits is passed as it is; the flattened copy is gone after the slice.
-    assert.equal(settings, `${join(dir, 'machine.json')};${join(dir, 'process.json')}`);
+    // A profile without inherits is passed as it is, but the process one, which gets the plate (B-613); the copies are
+    // gone after the slice.
+    const [machine, process] = settings.split(';') as [string, string];
+    assert.equal(machine, join(dir, 'machine.json'));
+    assert.notEqual(process, join(dir, 'process.json'));
+    assert.equal(existsSync(process), false);
     assert.notEqual(flattened, join(dir, 'Generic TPU @BBL A1.json'));
     assert.equal(existsSync(flattened), false);
   });
@@ -184,6 +191,7 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
               name: 'TPU',
               machineProfile: join(dir, 'machine.json'),
               processProfile: join(dir, 'process.json'),
+              plateType: 'Textured PEI Plate',
               materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
             },
           ],
@@ -229,6 +237,7 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
               name: 'TPU',
               machineProfile: join(dir, 'machine.json'),
               processProfile: join(dir, 'process.json'),
+              plateType: 'Textured PEI Plate',
               materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
             },
           ],
@@ -257,6 +266,7 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
           name: 'TPU',
           machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
           processProfile: join(dir, 'process.json'),
+          plateType: 'Textured PEI Plate',
           materialProfile: join(dir, 'material.json'),
         },
       ],
@@ -432,6 +442,7 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
             name: 'TPU',
             machineProfile: join(dir, 'Bambu Lab A1 0.4 nozzle.json'),
             processProfile: join(dir, 'process.json'),
+            plateType: 'Textured PEI Plate',
             materialProfile: join(dir, 'material.json'),
           },
         ],

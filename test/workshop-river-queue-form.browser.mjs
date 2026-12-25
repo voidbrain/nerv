@@ -156,13 +156,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(pick('qf-length', 'steps'));
         await until(`!!${q('.rv-tools [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
-        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
+        // B-607: two quick clicks on Add add one queue.
+        await evaluate(`{ const b = ${q('.rv-tools [data-testid="qf-save"] button')}; b.click(); b.click(); }`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         await until(`/${w.plan.source}/.test(${q('.rv-tools [data-testid="qf-note"]')}.textContent)`, 5000);
         // The settings are saved after the form closes: wait for them.
         let s = await saved();
         for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
-        assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
+        // B-479 (changed on purpose): a run that starts now names its queue.
+        assert.deepEqual(s.runs, [
+          { runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 }, queue: 2 },
+        ]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
         await until(`${q('[data-testid="rv-queues"]')}.dataset.queues === '2'`, 5000);
         // F-181-T17: the Run block on top of the right column holds Queues in parallel, one row per run, "Planned" in

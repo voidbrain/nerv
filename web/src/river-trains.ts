@@ -69,7 +69,10 @@ export function riverTrain(
         ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
         : {}),
     })),
-    ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
+    // F-181-T47: when it landed: a past batch in no train stands before the first train landed after it ended.
+    ...(x.landed && x.mergedAt
+      ? { landed: true, at: Date.parse(x.mergedAt), day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) }
+      : {}),
     // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
     ...(x.jobs?.length
       ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
@@ -91,6 +94,17 @@ export function trainPanelLabels(t: Messages): Partial<TrainPanelLabels> {
     batches: t.rvTpBatches,
     newTab: t.rvNewTab,
     checksOf: t.rvChecksOf,
+    jobs: t.rvTpJobs,
+    jobStates: {
+      queued: t.rvJobQueued,
+      running: t.rvJobRunning,
+      passed: t.rvJobPassed,
+      failed: t.rvJobFailed,
+      rerun: t.rvJobRerun,
+      cancelled: t.rvJobCancelled,
+    },
+    reruns: t.rvReruns,
+    rerun: t.rvRerun,
     states: {
       passed: t.rvCheckPassed,
       running: t.rvCheckRunning,

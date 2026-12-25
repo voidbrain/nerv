@@ -143,6 +143,23 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'coding.runs': {
+    type: 'object',
+    properties: {
+      q: { type: 'string', maxLength: 200 },
+      run: { type: 'string', maxLength: 200 },
+      project: { type: 'string', maxLength: 200 },
+      agent: { type: 'string', maxLength: 200 },
+      result: { enum: ['running', 'finished', 'no-changes', 'failed', 'stopped'] },
+      by: { enum: ['queue', 'hand'] },
+      queue: { type: 'integer', minimum: 0, maximum: 99 },
+      since: { type: 'string', maxLength: 40 },
+      until: { type: 'string', maxLength: 40 },
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+      before: { type: 'string', maxLength: 200 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
     type: 'object',
     required: ['jobId', 'after'],
@@ -181,6 +198,31 @@ export const methodSchemas = {
       grant: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
       request: { type: 'string', maxLength: 4000 },
       card: { type: 'object' },
+    },
+    additionalProperties: false,
+  },
+  // F-268-T03: the owner's Save of the queues; Store.saveQueueSetting checks the setting. The server sets `by`.
+  'queue.saveSetting': {
+    type: 'object',
+    required: ['setting', 'by'],
+    properties: { setting: { type: 'object' }, by: { enum: ['page', 'phone'] } },
+    additionalProperties: false,
+  },
+  'queue.goOn': {
+    type: 'object',
+    required: ['go', 'by'],
+    properties: {
+      go: {
+        type: 'object',
+        required: ['queue', 'provider', 'on'],
+        properties: {
+          queue: { type: 'integer', minimum: 1, maximum: 8 },
+          provider: { enum: ['claude', 'codex'] },
+          on: { type: 'boolean' },
+        },
+        additionalProperties: false,
+      },
+      by: { enum: ['page', 'phone'] },
     },
     additionalProperties: false,
   },
@@ -547,9 +589,14 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
+      // F-011-T08: a paired panel's decision names that panel.
       // B-462: a decision relayed by a paired base names that base as `peer:<base id>`. B-444-T10: the queue supervisor's.
-      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64})$' },
+      source: {
+        type: 'string',
+        pattern: '^(api|dashboard|cli|telegram|queue-supervisor|peer:[A-Za-z0-9._-]{1,64}|panel:[a-f0-9-]{36})$',
+      },
       useSuggestedFix: { type: 'boolean' },
+      version: { type: 'string', pattern: '^[a-f0-9]{64}$' },
     },
     additionalProperties: false,
   },
@@ -573,6 +620,7 @@ export const methodSchemas = {
       system: { type: 'string', maxLength: 8000 },
       privacy: { enum: ['local-only', 'any'] },
       route: { enum: ['local', 'cloud'] },
+      think: { enum: [false] },
     },
     additionalProperties: false,
   },
@@ -1170,7 +1218,109 @@ export const methodSchemas = {
     properties: {
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
+      // B-497-T08: only for a print start, to find the slice it names.
+      args: { type: 'object', maxProperties: 50 },
     },
+    additionalProperties: false,
+  },
+  // F-216-T11: the owner's press on a coding job (readJobPress made it): no tool or approval can be passed.
+  'coding.press': {
+    type: 'object',
+    required: ['press', 'from'],
+    properties: {
+      press: { type: 'string', pattern: '^[0-9a-f-]{36}$' },
+      from: { enum: ['dashboard', 'phone'] },
+      again: { type: 'string', minLength: 1, maxLength: 200 },
+      start: {
+        type: 'object',
+        required: ['repoId', 'agent'],
+        properties: {
+          repoId: { type: 'string', minLength: 1, maxLength: 200 },
+          agent: { type: 'string', minLength: 1, maxLength: 200 },
+          model: { type: 'string', minLength: 1, maxLength: 200 },
+          stepId: { type: 'string', minLength: 1, maxLength: 200 },
+          task: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+      changes: {
+        type: 'object',
+        required: ['jobId', 'prompt'],
+        properties: {
+          jobId: { type: 'string', minLength: 1, maxLength: 200 },
+          prompt: { type: 'string', minLength: 1, maxLength: 7168 },
+        },
+        additionalProperties: false,
+      },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T02: the signed-in owner's click in this service's own page: no tool or approval can be passed.
+  'terminal.opened': {
+    type: 'object',
+    required: ['folder', 'label', 'device'],
+    properties: {
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      label: { type: 'string', minLength: 1, maxLength: 200 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+    additionalProperties: false,
+  },
+  'terminal.closed': {
+    type: 'object',
+    required: ['sortieId', 'folder', 'device', 'started', 'ended', 'exitCode', 'bytesIn', 'bytesOut'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      folder: { type: 'string', minLength: 1, maxLength: 1000 },
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      started: { type: 'string', minLength: 20, maxLength: 30 },
+      ended: { type: 'string', minLength: 20, maxLength: 30 },
+      exitCode: { type: ['integer', 'null'] },
+      bytesIn: { type: 'integer', minimum: 0 },
+      bytesOut: { type: 'integer', minimum: 0 },
+      mainMoved: { type: 'array', maxItems: 100, items: { type: 'string', minLength: 1, maxLength: 200 } },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T03: places, folder names and, for the file window (F-174-T13), its file's path; the page's list was checked before (src/terminal-layout.ts).
+  'terminal.layout': {
+    type: 'object',
+    required: ['device'],
+    properties: { device: { type: 'string', minLength: 1, maxLength: 100 } },
+    additionalProperties: false,
+  },
+  'terminal.saveLayout': {
+    type: 'object',
+    required: ['device', 'windows'],
+    properties: {
+      device: { type: 'string', minLength: 1, maxLength: 100 },
+      windows: {
+        type: 'array',
+        maxItems: 16,
+        items: {
+          type: 'object',
+          required: ['id', 'folder', 'x', 'y', 'width', 'height'],
+          properties: {
+            id: { type: 'string', minLength: 36, maxLength: 36 },
+            folder: { type: 'string', minLength: 1, maxLength: 200 },
+            agent: { type: 'string', minLength: 1, maxLength: 20 },
+            x: { type: 'number', minimum: 0, maximum: 1 },
+            y: { type: 'number', minimum: 0, maximum: 1 },
+            width: { type: 'number', minimum: 0, maximum: 1 },
+            height: { type: 'number', minimum: 0, maximum: 1 },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+    additionalProperties: false,
+  },
+  // F-174-T12: one of the launch buttons' fixed commands (src/terminal-agents.ts).
+  'terminal.usedCommands': { type: 'object', properties: {}, additionalProperties: false },
+  'terminal.useCommand': {
+    type: 'object',
+    required: ['line'],
+    properties: { line: { type: 'string', minLength: 1, maxLength: 200 } },
     additionalProperties: false,
   },
   // F-087-T16: the owner's words only: no tool, arguments or approval can be passed.

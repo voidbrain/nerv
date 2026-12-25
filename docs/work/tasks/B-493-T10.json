@@ -8,16 +8,40 @@
   "acceptance": [
     "A process the job left running (its own session, so the group kill misses it) can still write job-<id>.git while giveBack reads it: such a process is ended, or found and the run refused, before giveBack reads anything (failing test first).",
     "A hard link in the lent folder is a regular file to openNoLinks: a file with more than one link is refused, or a test shows the job's sandbox cannot make a hard link to a file outside its folders (failing test first if refused).",
-    "The size limit is per object (1 GiB): the copy of all objects together gets a limit too, so many objects cannot fill the disk (failing test first)."
+    "The size limit is per object (1 GiB): the copy of all objects together gets a limit too, so many objects cannot fill the disk (failing test first).",
+    "2026-12-24, points 2 and 3 are built, tests first: a hard link is refused for each file NERV reads or copies from the lent folder; the job's objects together are limited to 2 GiB, each counted as 4 KiB at least, before the copy and during it. Point 1 (a process the job left running) comes with the self-check of B-493-T06, so this step stays open.",
+    "2026-12-24, from the review of #2586, still open, each with a failing test first where it can be shown: a process the agent starts on SIGTERM just before it ends, in a group of its own, is found or ended; the job's result says when something was left running or that it is unknown; with a `ps` that hangs or cannot be started, a stopped job settles within seconds (68 s measured).",
+    "2026-12-23, one real agy 1.6.2 run (gemini-4-hydrogen-low, 24 s, about 30,000 tokens with cache reads) in a throw-away repository: a process left in a session of its own, with no variables and in another folder, outlived agy; NERV found and ended it in 1.2 s. agy's sandbox refused a hard link to a file outside the job's folders (EPERM).",
+    "2026-12-24, point 1 is built (src/agy-leftovers.ts, test/b493-agy-leftovers.test.ts, test/f232-agy-job-join.test.ts). Once agy has exited NERV ends its group and what it followed from agy's own start, each checked by number and start time. Then it looks for anything else of the job by a mark in the job's sandbox, a folder of NERV's that only this job's rules close. It never ends a process because of the mark: when one is found, or NERV cannot check, it takes nothing, names the programs and their numbers to the owner, and starts no coding job of any agent in that worktree until a new look finds none. The note for that is written before agy starts, so a NERV killed in the middle of a job leaves it, and NERV's next start looks again and tells the owner. A program that ends during a look counts as over (review of #2607 at 15a7d54e: on a busy Mac the look never came to an end). Two earlier versions ended what they found and could be turned against other programs (reviews of #2607 at 3bb17b48 and 41e1ff86). The real run of 2026-12-23 was with the first one: the mark has not met the real agy yet (B-493-T08). The three points from the review of #2586 are still open.",
+    "2026-12-24, review of #2607 at 86704910: agy itself carries no mark, so after a kill an agy that waited for its model was not seen. Each run of agy now notes its number and start time before it becomes agy; one look per note at a time; every agent is held back; a dead NERV whose number another program has is told apart by its start time. To join later: processStarted (src/process-tree.ts) does what private functions in src/apps-lock.ts and src/eva-jobs.ts do, and what resumed Claude sessions need (branch fix/resume-cut-off-1224); processIdentity (src/node-lifecycle-execution.ts) also hashes the arguments, which change when the shell becomes agy; and NOTE_THEN_RUN in src/agy-usage.ts notes the time by NERV's own clock."
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "src/process-tree.ts",
+    "test/coding-job-lend.test.ts",
+    "docs/decisions/coding-jobs.md"
   ],
   "capabilities": [
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2590,
+      "train": 2595,
+      "commit": "030fffba2c5d48f0705d6b1b9f7eedda1ef4f21e"
+    },
+    {
+      "date": "2026-12-24",
+      "text": "Landed in a merge train",
+      "pr": 2607,
+      "train": 2626,
+      "commit": "17c8beeb5ee7426034cf0d60bae7c4e959904a53"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -26,16 +50,24 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 3
+    "reviewed": "2026-12-23",
+    "agentHours": 1.5
   },
   "category": "code",
   "prs": [
     {
       "pr": 2383,
       "note": "step recorded"
+    },
+    {
+      "pr": 2590,
+      "note": "points 2 and 3"
+    },
+    {
+      "pr": 2607,
+      "note": "point 1"
     }
   ],
   "areas": [

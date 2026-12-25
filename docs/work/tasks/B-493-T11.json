@@ -4,9 +4,10 @@
   "parent": "B-493",
   "title": "Packed refs in the lent Git folder lose a job's commits without a word",
   "goal": "A job whose branch is only in packed-refs of its lent Git folder keeps its commits, or its result says they were not taken",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "When the lent folder's HEAD names a branch that has no loose ref file (git pack-refs moved it to packed-refs), or its objects are in a pack, NERV takes the commits or the job's result says they were not taken; never silent (failing test first; security review of #2383)."
+    "When the lent folder's HEAD names a branch that has no loose ref file (git pack-refs moved it to packed-refs), or its objects are in a pack, NERV takes the commits or the job's result says they were not taken; never silent (failing test first; security review of #2383).",
+    "2026-12-25, closed (derived closing, F-034-T02): #2383 merged 2026-12-22 and #2580 merged 2026-12-23, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -16,6 +17,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2580,
+      "train": 2583,
+      "commit": "ebb4822b003b392791a8714df36d46180417e12d"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -24,16 +34,24 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2383,
       "note": "step recorded"
+    },
+    {
+      "pr": 2580,
+      "note": "recorded"
+    },
+    {
+      "pr": 2676,
+      "note": "derived closing 2026-12-25"
     }
   ],
   "areas": [

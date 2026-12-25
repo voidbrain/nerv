@@ -37,6 +37,7 @@ const PROFILES = [
     machineProfile: 'test-machine.json',
     materialProfile: 'test-tpu.json',
     processProfile: 'test-process.json',
+    plateType: 'Textured PEI Plate',
   },
 ];
 const FOOT = cubeStl('foot');
@@ -263,6 +264,8 @@ test('F-087-T08: a slicing base with a LAN printer says so, and the reply propos
         assert.deepEqual(reply.lanPrint, {
           gcode3mfPath: reply.handoff!.gcode3mfPath,
           material: 'TPU',
+          plate: 'Textured PEI Plate, bed temperature unknown',
+          estimate: '42m and 7.5 g',
           parts: 'motor foot x1',
           drone: 'Wisp (Kite 5.1)',
           sha256: reply.request!.part.sha256,
@@ -369,7 +372,13 @@ test('F-121-T04: a tampered, oversized or unaccepted file is refused before anyt
 test("F-121-T04: Tabgha's own allowlist decides; a profile it does not have slices nothing", async () => {
   const b = await bases({
     profiles: [
-      { name: 'Other PLA', machineProfile: 'm.json', materialProfile: 'p.json', processProfile: 'test-process.json' },
+      {
+        name: 'Other PLA',
+        machineProfile: 'm.json',
+        materialProfile: 'p.json',
+        processProfile: 'test-process.json',
+        plateType: 'Textured PEI Plate',
+      },
     ],
   });
   try {
@@ -831,7 +840,9 @@ test('B-497-T01: the printer.start labels go only to a slicing base that says pr
       assert.equal(reply.sliced, true, reply.reply);
       assert.deepEqual(
         Object.keys(reply.lanPrint!).sort(),
-        peerLabels ? ['drone', 'gcode3mfPath', 'material', 'parts', 'sha256'] : ['gcode3mfPath', 'material'],
+        peerLabels
+          ? ['drone', 'estimate', 'gcode3mfPath', 'material', 'parts', 'plate', 'sha256']
+          : ['gcode3mfPath', 'material'],
       );
     } finally {
       await b.done();

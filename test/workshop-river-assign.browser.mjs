@@ -106,10 +106,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          // The page is English until NERV's language arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`!!${plan}?.querySelector('bx-calendar')`, 10000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
 
           // The Unplanned zone: the two owner steps, by name, each on one line with its whole text as the title.
           assert.equal(await evaluate(`${plan}.querySelector('#rp-unplanned').textContent.trim()`), w.unplanned);

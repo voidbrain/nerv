@@ -2,8 +2,10 @@
 import {spawn} from 'node:child_process';
 import {existsSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join,relative} from 'node:path';
 import WebSocket from 'ws';
+import './temp-folder.ts';
+import {pipeHolders} from './held-pipes.ts';
 // B-419: the server's header usage rings read the harness work-usage store; a browser test never reads this machine's
 // own (an owner's snapshots made the rings appear and the dashboard axe passes fail on the Mac only). A test that wants
 // rings passes its own `usageStore`.
@@ -15,6 +17,7 @@ export async function browser(work){
  if(!chrome)throw Error('Chrome/Chromium required');
  // F-265-T05: Chrome gives a hidden page's process a low priority; on a busy machine it then took 13 s for each step.
  const profile=mkdtempSync(join(tmpdir(),'nerv-eval-browser-')),child=spawn(chrome,['--headless','--use-mock-keychain','--password-store=basic','--no-first-run','--no-default-browser-check','--disable-features=MacAppCodeSignClone','--disable-renderer-backgrounding',...(process.platform==='linux'?['--no-sandbox']:[]),'--remote-debugging-port=0',`--user-data-dir=${profile}`,'about:blank'],{stdio:['ignore','ignore','pipe']});
+ const closed=new Promise(done=>child.once('close',()=>done(true)));
  let ws,serial=0;const pending=new Map(),errors=[],network=[],handlers=[];
  try{
   const endpoint=await new Promise((done,fail)=>{let log='';const timer=setTimeout(()=>fail(Error('Chrome startup timeout: '+log)),45000);child.once('error',e=>{clearTimeout(timer);fail(e);});child.once('exit',code=>{clearTimeout(timer);fail(Error('Chrome exited: '+code));});child.stderr.on('data',part=>{log=(log+part).slice(-2000);const match=/DevTools listening on (ws:\/\/\S+)/.exec(log);if(match){clearTimeout(timer);done(match[1]);}});});
@@ -35,6 +38,14 @@ export async function browser(work){
  }finally{
   for(const p of pending.values()){clearTimeout(p.timer);p.fail(Error('Browser closed'));}pending.clear();ws?.terminate();
   if(child.exitCode===null)await new Promise(done=>{const timer=setTimeout(()=>child.kill('SIGKILL'),2000);child.once('exit',()=>{clearTimeout(timer);done(undefined);});child.kill();});
+  // B-606: Chrome's own processes hold this pipe a little longer than Chrome, mostly under 0.6 s. One that still does after 3 s is
+  // named, and the test does not wait for it.
+  let late;const gone=await Promise.race([closed,new Promise(done=>{late=setTimeout(done,3000);})]);clearTimeout(late);
+  if(!gone){
+   const fd=/** @type {{_handle?:{fd?:number}}} */(/** @type {unknown} */(child.stderr))._handle?.fd??-1,file=relative(process.cwd(),process.argv[1]??'unknown file');
+   process.stderr.write(`B-606: ${file}: a process outlived Chrome and holds its stderr${[pipeHolders([fd]).join(', ')].filter(Boolean).map(x=>': '+x).join('')}\n`);
+  }
+  child.stderr.destroy();
   rmSync(profile,{recursive:true,force:true,maxRetries:10,retryDelay:100});
  }
 }

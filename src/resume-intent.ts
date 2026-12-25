@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import type { KnownProcess } from './process-tree.ts';
+import { transaction } from './sqlite-transaction.ts';
 import type { DatabaseSync } from 'node:sqlite';
 
-export type ResumeTargetKind = 'web-chat' | 'vscode-claude' | 'cli-job' | 'worker-job';
+/** `coding-job`: only the coding jobs themselves go on with one (`CodingJobs.resumeLimited`); the engine never runs it. */
+export type ResumeTargetKind = 'web-chat' | 'vscode-claude' | 'cli-job' | 'worker-job' | 'coding-job';
 export type ResumeIntentStatus = 'pending' | 'leased' | 'resumed' | 'cancelled' | 'expired' | 'failed';
 
 export interface ResumePermissionScope {
@@ -52,9 +55,26 @@ export interface CreateResumeIntentInput {
 }
 
 export type ResumeAttemptOutcome =
+  /** NERV was stopping before the program ran: the attempt is not spent. */
+  | { readonly kind: 'not-started' }
   | { readonly kind: 'resumed'; readonly detail?: Record<string, unknown> }
   | { readonly kind: 'deferred'; readonly reason: string; readonly nextResetAt?: number }
-  | { readonly kind: 'failed'; readonly reason: string; readonly retryable?: boolean };
+  | {
+      readonly kind: 'failed';
+      readonly reason: string;
+      readonly retryable?: boolean;
+      readonly detail?: Record<string, unknown>;
+    };
+
+/** B-608-T04: a program that resumes an intent, written down so that a NERV started after a crash finds what it left. */
+export interface ResumeRun {
+  readonly intentId: string;
+  readonly pid: number;
+  /** The program and what it started, each with its start time; empty until the process table was read once. */
+  readonly processes: readonly KnownProcess[];
+  /** The process that ran it; its start is null as long as `processes` is empty. */
+  readonly owner: readonly [pid: number, started: number | null];
+}
 
 export const RESUME_INTENT_SCHEMA = `
 CREATE TABLE IF NOT EXISTS resume_intents (
@@ -82,6 +102,13 @@ CREATE TABLE IF NOT EXISTS resume_intents (
 );
 CREATE INDEX IF NOT EXISTS idx_resume_intents_status_next
   ON resume_intents(status, next_attempt_at);
+CREATE TABLE IF NOT EXISTS resume_runs (
+  intent_id TEXT PRIMARY KEY,
+  pid INTEGER NOT NULL,
+  processes TEXT NOT NULL,
+  owner_pid INTEGER NOT NULL,
+  owner_started INTEGER
+);
 `;
 
 const MAX_BOUNDED_ATTEMPTS = 20;
@@ -161,6 +188,39 @@ export class ResumeIntentStore {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
+  }
+
+  /** `work` in one transaction. */
+  atOnce(work: () => void): void {
+    transaction(this.db, work);
+  }
+
+  noteRun({ intentId, pid, processes, owner }: ResumeRun): void {
+    this.db
+      .prepare(
+        'INSERT OR REPLACE INTO resume_runs(intent_id, pid, processes, owner_pid, owner_started) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(intentId, pid, JSON.stringify(processes), owner[0], owner[1]);
+  }
+
+  clearRun(intentId: string): void {
+    this.db.prepare('DELETE FROM resume_runs WHERE intent_id = ?').run(intentId);
+  }
+
+  runs(): ResumeRun[] {
+    const rows = this.db.prepare('SELECT * FROM resume_runs').all() as unknown as {
+      intent_id: string;
+      pid: number;
+      processes: string;
+      owner_pid: number;
+      owner_started: number | null;
+    }[];
+    return rows.map((r) => ({
+      intentId: r.intent_id,
+      pid: r.pid,
+      processes: JSON.parse(r.processes) as KnownProcess[],
+      owner: [r.owner_pid, r.owner_started],
+    }));
   }
 
   create(input: CreateResumeIntentInput): ResumeIntent {
@@ -275,6 +335,18 @@ export class ResumeIntentStore {
       return current;
     }
 
+    if (outcome.kind === 'not-started') {
+      this.db
+        .prepare(
+          `UPDATE resume_intents
+           SET status = 'pending', attempts = MAX(0, attempts - 1), lease_owner = NULL, lease_expires_at = NULL,
+               updated_at = ?
+           WHERE id = ? AND status = 'leased'`,
+        )
+        .run(now, id);
+      return this.get(id)!;
+    }
+
     if (outcome.kind === 'resumed') {
       this.db
         .prepare(
@@ -320,10 +392,18 @@ export class ResumeIntentStore {
              lease_owner = NULL,
              lease_expires_at = NULL,
              last_error = ?,
+             outcome_json = ?,
              updated_at = ?
          WHERE id = ?`,
       )
-      .run(canRetry ? 'pending' : 'failed', nextAttemptAt, outcome.reason, now, id);
+      .run(
+        canRetry ? 'pending' : 'failed',
+        nextAttemptAt,
+        outcome.reason,
+        outcome.detail ? JSON.stringify(outcome.detail) : null,
+        now,
+        id,
+      );
     return this.get(id)!;
   }
 
@@ -387,6 +467,8 @@ export interface ResumeEngineDeps {
   readonly verifyIdentity: (intent: ResumeIntent) => Promise<ResumeJobIdentity | null> | ResumeJobIdentity | null;
   readonly executeResume: (intent: ResumeIntent) => Promise<ResumeAttemptOutcome> | ResumeAttemptOutcome;
   readonly notifyOutcome?: (intent: ResumeIntent, message: string) => Promise<void> | void;
+  /** B-608-T04: NERV is stopping: an intent whose program has not started waits again, with its attempt. */
+  readonly stopping?: () => boolean;
 }
 
 export interface ResumeEngineTickResult {
@@ -410,11 +492,18 @@ export async function runResumeEngineTick(
   const processed: ResumeIntent[] = [];
 
   for (const intent of due) {
+    // B-614: a coding job goes on only as a run of its own, with its sandbox and limits, whoever runs this engine.
+    if (intent.targetKind === 'coding-job') continue;
     if (deps.accepts && !deps.accepts(intent)) continue;
     const leased = store.claimLease(intent.id, deps.owner, leaseMs, now);
     if (!leased) continue;
 
+    const waitAgain = () => processed.push(store.recordAttemptOutcome(leased.id, { kind: 'not-started' }, now));
     const availability = await deps.checkAvailability(leased);
+    if (deps.stopping?.()) {
+      waitAgain();
+      continue;
+    }
     if (!availability.available) {
       const updated = store.recordAttemptOutcome(
         leased.id,
@@ -434,6 +523,10 @@ export async function runResumeEngineTick(
     }
 
     const identity = await deps.verifyIdentity(leased);
+    if (deps.stopping?.()) {
+      waitAgain();
+      continue;
+    }
     if (
       !identity ||
       identity.targetId !== leased.targetId ||
@@ -455,6 +548,10 @@ export async function runResumeEngineTick(
     }
 
     const outcome = await deps.executeResume(leased);
+    if (outcome.kind === 'not-started') {
+      waitAgain();
+      continue;
+    }
     const updated = store.recordAttemptOutcome(leased.id, outcome, now);
     const summary =
       updated.status === 'resumed'

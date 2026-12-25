@@ -55,12 +55,11 @@ for (const [language, words] of /** @type {const} */ ([
     });
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
-      liveIndex: () => ({
-        state: 'ready',
-        screen: 'http://127.0.0.1/',
-        snapshot: new Date().toISOString(),
-        unknown: [],
-      }),
+      // B-610: the header's answer comes a second after the steps', as it can on a busy machine.
+      liveIndex: async () => {
+        await new Promise((done) => setTimeout(done, 1000));
+        return { state: 'ready', screen: 'http://127.0.0.1/', snapshot: new Date().toISOString(), unknown: [] };
+      },
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
     });
@@ -82,6 +81,11 @@ for (const [language, words] of /** @type {const} */ ([
         ).json();
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!document.querySelector('.wg-node-box') && !!${q('[data-testid="wg-filter-goal"]')}`, 30000);
+        // B-610: the header's data and the language are answers of their own; the steps can be drawn before them.
+        await until(
+          `!!${q('[data-testid="ws-age"]')} && !!${q('[data-testid="ws-screen"]')} && document.documentElement.lang === '${language}'`,
+          30000,
+        );
 
         // The header: one line with the snapshot age, the index screen, Refresh (named) and Back to the dashboard.
         const head = await evaluate(`(() => {

@@ -63,6 +63,9 @@ import { QueueForm } from './queue-form.ts';
           >{{ t().rvWhatIfOne }}</bx-button
         >
       </div>
+      @if (creditWords(); as words) {
+        <p class="rb-plan" data-testid="rv-credit">{{ words }}</p>
+      }
       <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
     </bx-card>
   `,
@@ -135,6 +138,8 @@ import { QueueForm } from './queue-form.ts';
 export class RunBlock {
   /** The queues in parallel (the forecast settings, with their default). */
   readonly queues = input.required<number>();
+  /** B-612: the highest queue the River draws: the queues set for later are numbered after it. */
+  readonly last = input.required<number>();
   /** What each queue runs, by number: its batch and the step an agent runs now. */
   readonly work = input<ReadonlyMap<number, string>>(new Map());
   /** Whether a batch of NERV's queue store runs; else the block says why Running is empty. */
@@ -196,7 +201,7 @@ export class RunBlock {
 
   protected readonly rows = computed(() => {
     const t = this.t();
-    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now())
+    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now(), this.last())
       .map((row, i) => ({
         key: i,
         summary: runRowSummary(
@@ -207,6 +212,13 @@ export class RunBlock {
         agents: row.agents.map((a) => this.agent(a)),
       }))
       .map((r) => ({ ...r, about: runAbout(r.summary, r.agents) }));
+  });
+
+  /** F-268-T03: the API credit's limits in force, when a queue runs on it: a setting that is missing shows here. */
+  protected readonly creditWords = computed(() => {
+    const credit = this.store.credit();
+    if (!credit || !this.store.saved().runs?.some((r) => r.runner === 'claude-sdk')) return null;
+    return this.t().rvCredit.replace('{day}', credit.dayUsd.toFixed(2)).replace('{job}', credit.jobUsd.toFixed(2));
   });
 
   /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */

@@ -4,12 +4,13 @@
   "parent": "B-536",
   "title": "Tell the owner when an approved action did not run because NERV stopped",
   "goal": "Tell the owner when an approved action did not run because NERV stopped",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Today, after a stop between an approval and its run, nothing runs by itself, but nobody is told (and a proposal's request closes as done, B-026). At start, such an action is recorded as failed with its reason and the owner reads once that it did not run and can be asked again. Failing test first. Pushes and starts a queue grant approved keep their own restart path (Store.resumeGrantPushes)",
     "Review of #2397 (2026-12-22): a resumed chat request never tells the model that an approved action ran when it did not (resumeCore), so the owner is not told it was done. Failing test first",
     "2026-12-22, implemented: test/unrun-approval.test.ts, committed failing first (10 tests), then two more: a late Approve after a resume, and the real service started after the stop. Store.closeUnrunApprovals runs at start, before the first tick; the notice is important (F-249-T02's levels). Waits for its review.",
-    "2026-12-22, review of 2867e9ba (CHANGES), fixed: only the base with the main role takes an approval back, on its first tick with the role; claimResume skips worker cards; a Reject of a taken back package card ends its request; a lane may ask for its card again. Six failing tests first."
+    "2026-12-22, review of 2867e9ba (CHANGES), fixed: only the base with the main role takes an approval back, on its first tick with the role; claimResume skips worker cards; a Reject of a taken back package card ends its request; a lane may ask for its card again. Six failing tests first.",
+    "2026-12-23, closed (closing sweep): #2397, #2446 merged on green CI; nothing in its acceptance needs an owner, live or picture check"
   ],
   "dependsOn": [
     "B-536-T01"
@@ -43,6 +44,13 @@
       "pr": 2446,
       "train": 2507,
       "commit": "b823af6db7570da453cc038332858b89c8dde00b"
+    },
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2515,
+      "train": 2529,
+      "commit": "33aad5377c955477b78b7576f0f9c03fd9f745e0"
     }
   ],
   "validation": [
@@ -53,10 +61,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -67,6 +75,10 @@
     {
       "pr": 2446,
       "note": "recorded"
+    },
+    {
+      "pr": 2515,
+      "note": "closing sweep 2026-12-23"
     }
   ],
   "areas": [

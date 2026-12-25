@@ -168,10 +168,12 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
       {
         '/api/sorties': 1,
         '/api/approvals': 1,
+        // F-130-T33 (deliberate): the card is also a new message, and the history page now names the newest one.
+        '/api/dashboard/history': 1,
         [`/api/sorties/${opened}/events`]: 1,
         [`/api/sorties/${two}/events`]: 1,
       },
-      'a new approval card reads approvals, and sorties whose summary changed with their open traces, only',
+      'a new approval card reads approvals, the newest message, and sorties whose summary changed with their open traces, only',
     );
   } finally {
     feed.stop();
@@ -442,6 +444,34 @@ test('B-436-T06: a read that meets a full service queue waits and tries again by
   assert.equal(session.waiting(), false, 'the line goes away once it is answered');
 });
 
+test('B-609: a read with a time limit that waits for a full queue has one on each try, so it ends', async (t) => {
+  const limits: number[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    limits.push(ms);
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(new DOMException('late', 'TimeoutError')), 5);
+    return limit.signal;
+  });
+  const tries: (AbortSignal | null | undefined)[] = [];
+  const session = new Session(
+    deps({
+      pause: async () => {},
+      fetch: async (_input, init) => {
+        if (tries.push(init?.signal) % 2) return Response.json({ error: 'full', waiting: true }, { status: 503 });
+        if (!init?.signal) return Response.json({ answered: true });
+        return new Promise((_done, fail) =>
+          init.signal!.addEventListener('abort', () => fail(init.signal!.reason as Error)),
+        );
+      },
+    }),
+  );
+  await assert.rejects(session.request('live-index/merged', { signal: new AbortController().signal }), RequestError);
+  assert.deepEqual(limits, [2 * 60_000]);
+  // A read without one waits as long as it takes.
+  assert.deepEqual(await session.request('approvals'), { answered: true });
+  assert.equal(limits.length, 1);
+});
+
 test('B-436-T06: the same read asked again while it waits joins it', async () => {
   const { session, asked } = await busySession(2);
   const first = session.request('modules');
@@ -639,7 +669,7 @@ test('B-436-T06: the page says what waits, in English and Italian', () => {
   );
 });
 
-test("F-130-T01 review: a 401 on the simple page is the caller's to decide; Session keeps the token", async () => {
+test("F-130-T01 review: a 401 on a page is the caller's to decide; Session keeps the token", async () => {
   const session = new Session(deps({ fetch: reply(401, { error: 'Unauthorized' }) }));
   await session.signIn('a'.repeat(32));
   await assert.rejects(session.request('doctor'), (e) => e instanceof RequestError && e.status === 401);

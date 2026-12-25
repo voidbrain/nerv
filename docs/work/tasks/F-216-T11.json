@@ -4,13 +4,21 @@
   "parent": "F-216",
   "title": "From the job list and page: start a job, ask for changes, try again, stop",
   "goal": "Act on a coding job where it is read",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: what one can do with a job; what a job did is never edited",
     "New job asks for the project, the agent and model, a step or a task in words, and goes through the existing coding.start_job approval card; Try again starts the same job again through the same card; Ask for changes and Stop exist (coding.followup_job, coding.stop_job)",
     "A failing test first across the page and the approval card: nothing starts before the owner's yes; Italian and English; axe; 390 px",
     "2026-12-22 about 23:28, owner on the pictures: \"coding jobs list / maybe an icon for state/result, a token col too? / code job page example, try again on a complete job is just for example?\" Buttons by state: running: Stop. Failed or stopped: Try again and Ask for changes. Finished with an open PR: Ask for changes. Finished and merged: neither, only the link to the PR",
-    "What NERV allows today, read in the code 2026-12-22: Stop only while running; Ask for changes on every ended job, also a merged one, and only while the job is among the newest 20 since the service started (CodingJobs.followUp); no Try again exists; a stepped job can go on where it stopped (resume), which is not a new try. So this step hides Ask for changes on a merged job, refuses it in the service too, and finds an older job's folder from F-216-T08's row"
+    "What NERV allows today, read in the code 2026-12-22: Stop only while running; Ask for changes on every ended job, also a merged one, and only while the job is among the newest 20 since the service started (CodingJobs.followUp); no Try again exists; a stepped job can go on where it stopped (resume), which is not a new try. So this step hides Ask for changes on a merged job, refuses it in the service too, and finds an older job's folder from F-216-T08's row",
+    "2026-12-22 about 23:32, owner: \"buttons what?\" Each button has a short line beside or under it. Try again: \"Starts the same job once more, from the newest main, in a new folder. This one stays in the list.\" Ask for changes: \"You write what to change. The same agent goes on in this job's folder and branch, with the work done so far.\" Drawn in docs/design/F-216/job-page-failed-1440.png",
+    "2026-12-22 about 23:55, owner: \"yes, build the jobs list and job page\". Approved with the buttons by state; nothing is deleted",
+    "2026-12-23: Try again sends what the job was started with, kept by NERV with its secrets hidden; a job from before this, or with a task too long to keep, does not offer it. Ask for changes on the page opens the words below the buttons; Stop stays on the running job's panel",
+    "2026-12-23, coordinator: the New job form is drawn first, with the real components (1440 and 390 px, English and Italian), and shown to the owner; the button stays out until their yes",
+    "2026-12-23, owner: the New job form approved as drawn (~/Downloads/coding, new-job-step and new-job-task), with one change: the button says Start, and a job the owner starts on the page needs no approval card; the same for Try again and Ask for changes. This replaces \"goes through the existing coding.start_job approval card\" above. Limits, passed on by the coordinator: only the owner's own press on the page or a paired phone; what Misato, a queue, another agent, another base or outside text proposes keeps its rules; every limit of a job holds; the ledger keeps it as the owner's; a double press starts one job; a later push still needs its card. How it is kept to that: docs/decisions/coding-jobs.md, \"Gate and ledger\"",
+    "2026-12-23, coordinator: the 90% stop of a subscription's five-hour window is for queues; the owner's press is their own choice and is never held back by it. From 90% on the form says it in one line above Start (\"Claude's 5-hour window is at 93%.\"); with no current reading it says nothing",
+    "2026-12-23, owner on the built New job form (new-job-step-built-1440-en.png, with the line \"Claude's 5-hour window is at 93%.\"): \"new job form ok\"",
+    "2026-12-23, security review at 54d15a3a: approved, with four points built after it: the press and its approval are one transaction, and one a stop left without its run is taken back at the next start; the page shows the whole text Try again starts; a refusal keeps no secret in the ledger (the older events: B-598); the decision says when a later push needs a card"
   ],
   "dependsOn": [
     "F-216-T09",
@@ -23,6 +31,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-23",
+      "text": "Landed in a merge train",
+      "pr": 2549,
+      "train": 2583,
+      "commit": "e2b43a109351dbde6cb134c9a39cc31dd150709b"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -31,13 +48,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed: one form and one new action on existing tools. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2.5
+    "reviewed": "2026-12-23",
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "prs": [
+    {
+      "pr": 2549,
+      "note": "implemented"
+    }
   ]
 }

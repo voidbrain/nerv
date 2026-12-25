@@ -29,23 +29,25 @@ function setup() {
   const runs: { worktree: string; prompt: string }[] = [];
   const gates: (() => void)[] = [];
   const gh: string[][] = [];
-  store.codingJobs = new CodingJobs({
-    db: store.db,
-    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-    runnerFor: () => async (worktree, prompt, signal) => {
-      runs.push({ worktree, prompt });
-      await new Promise<void>((done) => {
-        gates.push(done);
-        signal.addEventListener('abort', () => done(), { once: true });
-      });
-      return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
-    },
-    notify: () => {},
-    gh: (args) => {
-      gh.push(args);
-      return '';
-    },
-  });
+  const service = () =>
+    new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async (worktree, prompt, signal) => {
+        runs.push({ worktree, prompt });
+        await new Promise<void>((done) => {
+          gates.push(done);
+          signal.addEventListener('abort', () => done(), { once: true });
+        });
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      notify: () => {},
+      gh: (args) => {
+        gh.push(args);
+        return '';
+      },
+    });
+  store.codingJobs = service();
   const sortie = store.ledger.openSortie('owner', 'job actions', 'trusted');
   const card = (tool: string, args: Record<string, unknown>) => {
     const proposed = store.runAction(sortie, { tool, stage: 'production', args });
@@ -57,7 +59,7 @@ function setup() {
     for (const end = Date.now() + 10_000; runs.length < n && Date.now() < end;)
       await new Promise((r) => setTimeout(r, 20));
   };
-  return { root, repo, store, sortie, runs, gates, gh, card, started };
+  return { root, repo, store, sortie, runs, gates, gh, card, started, service };
 }
 
 describe('F-090-T12 job actions are approval cards', () => {
@@ -70,6 +72,33 @@ describe('F-090-T12 job actions are approval cards', () => {
     const done = await store.codingJobs!.settled(jobId);
     assert.equal(done?.status, 'cancelled');
     assert.equal(store.codingJobs!.list()[0]!.state, 'cancelled');
+  });
+
+  it('B-607: a second Stop of the same run answers with the card that waits', async () => {
+    const { store } = setup();
+    const stop = (args: Record<string, unknown>) =>
+      store.runAction(store.ledger.openSortie('owner', 'stop', 'trusted'), {
+        tool: 'coding.stop_job',
+        stage: 'production',
+        args,
+      });
+    const waiting = async () => (await store.approvals(20)).length;
+    const first = stop({ jobId: 'job-1', runId: 'run-1' });
+    const second = stop({ runId: 'run-1', jobId: 'job-1' });
+    assert.equal(second.outcome, 'approval');
+    assert.equal(second.approvalId, first.approvalId);
+    assert.equal(second.sortieId, first.sortieId, 'the errand to follow is the one that waits');
+    assert.equal(await waiting(), 1);
+    const open = store.db.prepare("SELECT count(*) AS n FROM sorties WHERE status='open' AND title='stop'").get() as {
+      n: number;
+    };
+    assert.equal(open.n, 1, 'the second errand is closed');
+
+    stop({ jobId: 'job-2', runId: 'run-2' });
+    stop({ jobId: 'job-1', runId: 'run-3' });
+    assert.equal(await waiting(), 3, 'another job and a later run have their own cards');
+    store.decide(first.approvalId!, 'reject', 'owner');
+    assert.notEqual(stop({ jobId: 'job-1', runId: 'run-1' }).approvalId, first.approvalId, 'a new card after a no');
   });
 
   it(
@@ -125,6 +154,32 @@ describe('F-090-T12 job actions are approval cards', () => {
     gates.shift()!();
     await store.codingJobs!.settled(follow.runId);
     assert.throws(() => store.codingJobs!.followUp({ jobId: 'job-unknown1', prompt: 'x' }, sortie), /not known/);
+  });
+
+  it('F-216-T11: changes can be asked of a job from before a restart, in its folder; not without it, nor once merged', async () => {
+    const { repo, store, sortie, runs, gates, started, service } = setup();
+    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
+    await started(1);
+    gates.shift()!();
+    await store.codingJobs!.settled(jobId);
+    store.codingJobs = service();
+    const { runId } = store.codingJobs.followUp({ jobId, prompt: 'rename the helper' }, sortie);
+    await started(2);
+    assert.deepEqual(runs[1], { worktree: runs[0]!.worktree, prompt: 'rename the helper' });
+    gates.shift()!();
+    await store.codingJobs.settled(runId);
+
+    const url = 'https://github.com/example/sample/pull/7';
+    store.db.prepare('UPDATE coding_runs SET pr = 7, pr_url = ? WHERE job_id = ?').run(url, jobId);
+    store.watchPr(url);
+    const pr = { mergeable: 'UNKNOWN', reviewDecision: '', statusCheckRollup: [] };
+    store.prThreads.record('example/sample#7', { ...pr, state: 'MERGED' });
+    const ask = () => store.codingJobs!.followUp({ jobId, prompt: 'more' }, sortie);
+    assert.throws(ask, /is merged; start a new job/);
+    store.db.prepare('UPDATE coding_runs SET pr = NULL, pr_url = NULL').run();
+    execFileSync('git', ['-C', repo, 'worktree', 'remove', '--force', runs[0]!.worktree]);
+    assert.throws(ask, /has no folder any more; start a new job/);
+    assert.equal(store.codingJobs.list()[0]!.noFolder, true, 'so nothing offers it');
   });
 
   it('approve approves the job PR with gh and never merges', async () => {

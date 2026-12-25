@@ -50,6 +50,17 @@ export function restoreBackupCopy(opts: {
     rmSync(dbPath, { force: true });
     throw new Error('The restored copy failed its integrity check; nothing was kept.');
   }
+  // F-268-T03: a queue in an older copy may have been saved for another agent since: it waits for the owner's
+  // Save. Refused, not ended: an ended grant still covers its jobs' PRs.
+  const restored = new DatabaseSync(dbPath);
+  try {
+    if (restored.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'queue_standing'").get())
+      restored.exec(
+        "UPDATE queue_standing SET state = 'refused', reason = 'the database was restored from a copy' WHERE state IN ('proposed', 'approved')",
+      );
+  } finally {
+    restored.close();
+  }
   return {
     targetHome: opts.targetHome,
     dbPath,
