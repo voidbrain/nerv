@@ -4,7 +4,7 @@
   "parent": "B-514",
   "title": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
   "goal": "Workshop header ⋯ menu opens off the left edge on a narrow screen: the language select is cut off",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "The header ⋯ panel stays inside the viewport whatever side its button sits on: it aligns to the button edge that keeps it on screen (Bricks positioning first; a Bricks fix if the component lacks it)",
     "A failing browser test first at a narrow width (en and it, axe) that checks the panel and the language select lie fully inside the viewport",
@@ -34,5 +34,11 @@
   "category": "code",
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 2685,
+      "note": "new Bricks build and the browser test"
+    }
   ]
 }
