@@ -33,7 +33,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2682,
+      "note": "every agent in the rings"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
