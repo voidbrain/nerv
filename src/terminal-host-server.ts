@@ -20,6 +20,10 @@ import { PtyPool, type NodePty } from './terminal-pty.ts';
 
 export const HOST_SERVER_FLAG = '--nerv-terminal-host-server';
 export const MAX_NOTE_BYTES = 16 * 1024;
+/** Every terminal goes in one frame, of 1 MB at most: what their notes take in it, and the rest of each. */
+const MAX_LIST_BYTES = 960 * 1024;
+const SUMMARY_BYTES = 2048;
+const MAX_NAME = 100;
 const KEEP_BYTES = 256 * 1024;
 const CHUNK_BYTES = 64 * 1024;
 const IDLE_END_MS = 60_000;
@@ -157,6 +161,8 @@ function sendChunked(channel: FrameChannel, kind: number, id: string, buffers: r
   }
 }
 
+const listBytesOf = ({ note }: { note: string }) => Buffer.byteLength(JSON.stringify(note)) + SUMMARY_BYTES;
+
 const isStringRecord = (v: unknown): v is Record<string, string> =>
   Boolean(v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string'));
 
@@ -196,11 +202,9 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
   let lastOpenEndedAt: number | undefined;
   let emptySince: number | undefined = clock();
 
-  const openCount = () => {
-    let n = 0;
-    for (const t of terminals.values()) if (t.open) n++;
-    return n;
-  };
+  const openCount = () => [...terminals.values()].filter((t) => t.open).length;
+
+  const listBytes = () => [...terminals.values()].reduce((n, t) => n + listBytesOf(t), 0);
 
   const setClient = (channel: FrameChannel | undefined) => {
     currentClient = channel;
@@ -273,8 +277,8 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
         t.wroteAt = clock();
         if (currentClient && clientJoined) sendChunked(currentClient, HOST_KINDS.data, event.id, [copy]);
       } else if (event.type === 'front' && t) {
-        t.front = event.name;
-        if (currentClient && clientJoined) currentClient.sendJson(HOST_KINDS.front, { id: event.id, name: event.name });
+        t.front = event.name.slice(0, MAX_NAME);
+        if (currentClient && clientJoined) currentClient.sendJson(HOST_KINDS.front, { id: event.id, name: t.front });
       } else if (event.type === 'exit' && t) {
         t.open = false;
         t.exitCode = event.code;
@@ -337,6 +341,7 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
       if (
         !json ||
         typeof json.id !== 'string' ||
+        !json.id ||
         typeof json.cwd !== 'string' ||
         !Array.isArray(json.command) ||
         !json.command.every((c) => typeof c === 'string') ||
@@ -347,8 +352,9 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
       )
         return channel.destroy();
       const note = json.note ?? '';
-      if (Buffer.byteLength(note, 'utf8') > MAX_NOTE_BYTES) {
-        channel.sendJson(HOST_KINDS.failed, { id: json.id, error: 'Terminal note exceeds 16 KB.' });
+      if (Buffer.byteLength(note, 'utf8') > MAX_NOTE_BYTES || json.id.length > MAX_NAME) {
+        const error = 'The id or the note of the terminal is too long.';
+        channel.sendJson(HOST_KINDS.failed, { id: json.id.slice(0, MAX_NAME), error });
         return;
       }
       const { id, cwd, env } = json as { id: string; cwd: string; env: Record<string, string> };
@@ -360,6 +366,11 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
         if (terminals.has(id)) {
           if (currentClient && clientJoined)
             currentClient.sendJson(HOST_KINDS.failed, { id, error: 'A terminal with that id is already open.' });
+          return;
+        }
+        if (listBytes() + listBytesOf({ note }) > MAX_LIST_BYTES) {
+          if (currentClient && clientJoined)
+            currentClient.sendJson(HOST_KINDS.failed, { id, error: 'The terminal host holds too many terminals.' });
           return;
         }
         terminals.set(id, {
@@ -442,7 +453,14 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
         setTimeout(() => previous.destroy(), LAST_WORDS_MS).unref();
       }
       channel.listen(
-        (frame) => handleFrame(channel, frame),
+        (frame) => {
+          try {
+            handleFrame(channel, frame);
+          } catch {
+            // Whatever one request does, it ends its own connection, never the host with every terminal.
+            channel.destroy();
+          }
+        },
         () => {
           if (currentClient === channel) setClient(undefined);
         },

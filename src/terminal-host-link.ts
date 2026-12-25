@@ -31,6 +31,9 @@ import type { HostEvent, HostLink, HostRequest, JoinedTerminal, StartHost } from
 const DEFAULT_RETRY_DELAYS = [100, 250, 500, 1_000, 2_000] as const;
 const DEFAULT_START_TIMEOUT_MS = 5_000;
 const DEFAULT_JOIN_TIMEOUT_MS = 3_000;
+/** What is typed while NERV joins again, each message counted with a little more than its bytes. */
+const MAX_HELD_BYTES = 256 * 1024;
+const PER_MESSAGE_BYTES = 64;
 
 export interface SocketHostLinkOptions {
   socketPath: string;
@@ -85,8 +88,15 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
     let over = false;
     let joining: Promise<boolean> | undefined;
     let starting: Promise<void> | undefined;
-    /** What waits for a join that is under way; an opening is asked again by the service itself once it hears `joined`. */
-    const queued: HostRequest[] = [];
+    /** A host answered once, and `gone` was not said since. */
+    let heardJoined = false;
+    /** The host has sent all that it kept: from here on what the owner does is sent at once. */
+    let whole = false;
+    /** What waits for that, in its order. */
+    let queued: HostRequest[] = [];
+    let queuedBytes = 0;
+    let tooMuch = false;
+    /** Openings without an answer. The service itself asks them again once it hears `joined`. */
     const opening = new Set<string>();
 
     const active = () => !over;
@@ -124,6 +134,29 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
       }
     };
 
+    const forget = () => {
+      queued = [];
+      queuedBytes = 0;
+      tooMuch = false;
+    };
+    const hold = (message: HostRequest) => {
+      if (message.type !== 'input') {
+        // The newest size is enough, and one Close.
+        const id = 'id' in message ? message.id : undefined;
+        queued = queued.filter((m) => m.type !== message.type || ('id' in m ? m.id : undefined) !== id);
+      } else {
+        if (tooMuch) return;
+        queuedBytes += message.data.length + PER_MESSAGE_BYTES;
+        // Half of what was typed could be another command: then none of it.
+        if (queuedBytes > MAX_HELD_BYTES) {
+          tooMuch = true;
+          queued = queued.filter((m) => m.type !== 'input');
+          return;
+        }
+      }
+      queued.push(message);
+    };
+
     /** One connection, proof and join; the terminals and their output are heard before it resolves. */
     const connectOnce = async (): Promise<void> => {
       const {
@@ -149,15 +182,20 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
         const ready = (instance: string) => {
           clearTimeout(late);
           joined = true;
+          whole = true;
+          for (const message of queued) sendNow(ch, message);
+          forget();
           hear({ type: 'ready', instance });
           done();
         };
         const isJoined = (json: Record<string, unknown>) => {
           protocolMismatch = !matched;
           channel = ch;
-          opening.clear();
+          whole = false;
+          heardJoined = true;
           const instance = String(json.instance ?? '');
           const terminals = parseJoinedTerminals(json.terminals);
+          for (const { id } of terminals) opening.delete(id);
           hear({ type: 'joined', instance, terminals, protocol, ...(!matched && { protocolMismatch: true as const }) });
           return instance;
         };
@@ -175,6 +213,7 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
               const idle = json.reason === 'idle' && joined;
               if (json.reason === 'replaced') over = true;
               if (over || idle) channel = undefined;
+              if (idle) heardJoined = false;
               ch.destroy();
               if (over) hear({ type: 'replaced' });
               else if (idle) hear({ type: 'idle-goodbye' });
@@ -183,10 +222,11 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
             else if (kind === HOST_KINDS.ready) ready(String(json.instance ?? ''));
             else if (kind === HOST_KINDS.log && typeof json.line === 'string') log(json.line);
             else if (typeof json.id !== 'string') return;
-            else if (kind === HOST_KINDS.opened) hear({ type: 'opened', id: json.id });
-            else if (kind === HOST_KINDS.failed)
-              hear({ type: 'failed', id: json.id, error: String(json.error ?? 'Terminal failed.') });
-            else if (kind === HOST_KINDS.front) hear({ type: 'front', id: json.id, name: String(json.name ?? '') });
+            else if (kind === HOST_KINDS.opened || kind === HOST_KINDS.failed) {
+              opening.delete(json.id);
+              if (kind === HOST_KINDS.opened) hear({ type: 'opened', id: json.id });
+              else hear({ type: 'failed', id: json.id, error: String(json.error ?? 'Terminal failed.') });
+            } else if (kind === HOST_KINDS.front) hear({ type: 'front', id: json.id, name: String(json.name ?? '') });
             else if (kind === BASE_KINDS.exit)
               hear({
                 type: 'exit',
@@ -201,16 +241,13 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
             const lost = channel === ch;
             if (lost) channel = undefined;
             // Before the join was whole, whoever tried it tries again.
+            if (lost && active()) hear({ type: 'disconnected' });
             if (!joined) fail(new Error('The terminal host ended the connection.'));
-            else if (lost && active()) {
-              hear({ type: 'disconnected' });
-              void joinAgain();
-            }
+            else if (lost && active()) void joinAgain();
           },
         );
         ch.sendJson(matched ? HOST_KINDS.join : BASE_KINDS.list, {});
       });
-      while (queued.length && channel) sendNow(channel, queued.shift()!);
     };
 
     /**
@@ -222,7 +259,9 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
         for (let attempt = 0; active() && !channel; attempt++) {
           if (!(await options.isAlive().catch(() => true))) {
             if (!active()) break;
-            queued.length = 0;
+            forget();
+            opening.clear();
+            heardJoined = false;
             hear({ type: 'gone' });
             return false;
           }
@@ -251,11 +290,14 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
         if (channel || !active()) return;
         for (const id of opening) hear({ type: 'failed', id, error: 'Could not reach the terminal host.' });
         opening.clear();
+        // Terminals heard of just before the host was lost are not given up.
+        if (heardJoined) void joinAgain();
+        else forget();
       })().finally(() => (starting = undefined)));
 
     const leave = async () => {
       over = true;
-      queued.length = 0;
+      forget();
       const ch = channel;
       channel = undefined;
       if (!ch) return;
@@ -268,14 +310,14 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
     return {
       send(message) {
         if (!active()) return;
-        if (channel) sendNow(channel, message);
-        // Bytes are confirmed for one connection only: at a join the host sends again what it has no word of.
-        else if (joining) {
-          if (message.type !== 'taken' && message.type !== 'open') queued.push(message);
-        } else if (message.type === 'open') {
-          opening.add(message.id);
-          void start();
+        const { type } = message;
+        if (type === 'open') opening.add(message.id);
+        if (channel && (whole || type === 'open' || type === 'taken' || type === 'takeExit')) sendNow(channel, message);
+        else if (type === 'open') {
+          if (!joining) void start();
         }
+        // Bytes are confirmed for one connection only: at a join the host sends again what it has no word of.
+        else if ((channel || joining || starting) && type !== 'taken') hold(message);
       },
       async joinExisting(timeoutMs = DEFAULT_JOIN_TIMEOUT_MS): Promise<boolean> {
         const joined = joinAgain();
