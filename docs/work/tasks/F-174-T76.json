@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "One button hides all windows of the Coding page and shows them again",
   "goal": "The owner sees the page behind the windows with one press",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-25 in chat: \"draggable windows in code should be able to be drag all around the page, not only the section. maybe a button to hide / show windows\"",
     "One button in the page's own bar, and a key, hides every window and shows them again in the same places. It says how many are hidden, and that one of them waits for the owner. Every terminal goes on while hidden",
