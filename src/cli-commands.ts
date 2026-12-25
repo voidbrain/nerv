@@ -1058,13 +1058,38 @@ export async function tryRunCliCommand(
   } else if (command === 'tools') {
     // F-021: MCP servers and their tools; deny by default: a tool is offered to Misato only once granted here.
     const [sub, target, ...rest] = args;
+    const usage = `Usage: tools [--names] | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
+    if (sub === '--names') {
+      if (target !== undefined) throw new Error(usage);
+      let config: ReturnType<typeof readConfig>;
+      try {
+        config = readConfig(home);
+      } catch {
+        // F-159-T09: a parse or validation error can echo part of config.json (a URL, command, arg or path).
+        throw new Error('Could not read config.json: it is invalid.');
+      }
+      const tools = config.tools ?? { mcp: [], grants: [] };
+      const byText = (a: string, b: string) => a.localeCompare(b);
+      const servers = tools.mcp
+        .filter((s) => !s.off)
+        .map((s) => ({
+          id: s.id,
+          tools: tools.grants
+            .filter((g) => g.server === s.id)
+            .map((g) => g.tool)
+            .sort(byText),
+        }))
+        .sort((a, b) => byText(a.id, b.id));
+      const codingRepos = (config.codingRepos ?? []).map((r) => r.id).sort(byText);
+      console.log(JSON.stringify({ servers, codingRepos }, null, 2));
+      return true;
+    }
     const config = readConfig(home);
     const tools = config.tools ?? { mcp: [], grants: [] };
     const opt = (name: string, d: string) => {
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant | tools mine ID [off]`;
     const mine = ownServers(home, tools.mcp);
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);

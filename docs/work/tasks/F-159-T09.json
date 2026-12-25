@@ -4,7 +4,7 @@
   "parent": "F-159",
   "title": "`nerv tools --names`: server ids, allowed tools and coding repositories as JSON, nothing else",
   "goal": "Another project can check its links to NERV without seeing an address",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Serves coordinator:F-061-T06, which waits for it: its check compares the links between projects with what NERV has registered, and must never read an address or a token.",
     "Failing test first: `nerv tools --names` prints one JSON object, `{\"servers\":[{\"id\":\"…\",\"tools\":[\"…\"]}],\"codingRepos\":[\"…\"]}`, sorted by name. `tools` are the granted ones; a server that is off is left out, because NERV cannot use it; nothing configured gives empty lists.",
@@ -41,6 +41,10 @@
     {
       "pr": 2402,
       "note": "recorded"
+    },
+    {
+      "pr": 2688,
+      "note": "implemented"
     }
   ],
   "areas": [
