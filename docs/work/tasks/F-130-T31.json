@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "EVA cages with heartbeats, and a pilot's call names, on /full",
   "goal": "EVA cages with heartbeats, the Marduk pilots, tools and Kaji's watermelons work in the workspace without reloading images on an unchanged poll",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "/api/eva/instances matches live.js; heartbeats keep animating",
     "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
@@ -32,6 +32,15 @@
     "regression-design"
   ],
   "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2691,
+      "train": 2692,
+      "commit": "93588033c53fc4cb0f02245e3e6e369e1704bad1"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -71,6 +80,10 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 2691,
+      "note": "implemented"
     }
   ]
 }

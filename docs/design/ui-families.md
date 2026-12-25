@@ -52,7 +52,7 @@ Bricks part: **`bx-card`** (a heading, a meta slot, a region named by its headin
 
 | Page | Sections on `nerv-panel` | Sections with no frame |
 |---|---|---|
-| /full | Agenda, Live index, Coding jobs, Comms, Health, Settings, Notifications, Models, Model usage, Modules, Pilots, Tools, Skills, Lilith, Bases, Needs, Sorties, Sortie detail, Coming up, "Moving here" (20) | Glance tiles (`bx-stat`), battery cards (`battery-cards.ts`) |
+| /full | Agenda, Live index, Coding jobs, Comms, Health, Settings, Notifications, Models, Model usage, Modules, EVA cages, Pilots, Tools, Skills, Lilith, Bases, Needs, Sorties, Sortie detail, Coming up, "Moving here" (21) | Glance tiles (`bx-stat`), battery cards (`battery-cards.ts`) |
 | /workshop | the Live index frame | areas panel, runway panel, arrange mode, Summary sections, Backlog, Timeline, River (each a plain block inside the Workshop) |
 | / (Home) | none: Needs you, Misato, Coming up and Messages are each a `bx-card` (`home-needs.ts`, `home-chat.ts`, `reminders-panel.ts`, `inbox-panel.ts`) | the state line |
 

@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Bases topology map on /full",
   "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
     "A test across the bases handler and the component",
@@ -32,6 +32,15 @@
     "svg"
   ],
   "privacy": "Neutral invented sorties, devices and names only; tokens and pairing codes never in tests or logs.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2691,
+      "train": 2692,
+      "commit": "93588033c53fc4cb0f02245e3e6e369e1704bad1"
+    }
+  ],
   "validation": [
     "npm run check:fast",
     "npm test",
@@ -71,6 +80,10 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 2691,
+      "note": "implemented"
     }
   ]
 }
