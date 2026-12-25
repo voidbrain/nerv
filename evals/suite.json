@@ -430,6 +430,7 @@
         "test/apps-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
+        "test/terminals-rejoin.browser.mjs",
         "test/workshop-river-folds.browser.mjs"
       ],
       "families": [

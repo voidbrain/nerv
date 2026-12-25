@@ -118,6 +118,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         return {
           send: (m) => {
             asked.push(m);
+            if (m.type === 'endAll') return;
             const { id } = m;
             queueMicrotask(() => {
               if (m.type === 'open') {

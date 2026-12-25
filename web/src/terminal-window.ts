@@ -3,10 +3,12 @@ import {
   DestroyRef,
   ElementRef,
   afterNextRender,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
@@ -19,11 +21,15 @@ import { RequestError, Session } from './session.ts';
 const FRAME = 32 * 1024;
 /** Files looked for in one drop. */
 const MAX_DROPPED = 20;
+/** F-174-T72: the pauses before each further try to join again; the last one repeats. */
+const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
+/** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
+const REFUSED = [4401, 1013, 1003];
 
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
- * terminal ended. A terminal goes on without it; shown again it brings back its last output. Each connection takes a
- * new one-time ticket. Nothing typed or shown is kept here. Escape belongs to the program in the terminal, so
+ * terminal ended. A terminal goes on without it; shown again it brings back its last output. A connection that broke, as
+ * in an update of NERV, is made again by itself (F-174-T72). Each one takes a new one-time ticket. Nothing typed or shown is kept here. Escape belongs to the program in the terminal, so
  * Shift+Escape leaves it for the window's frame.
  */
 @Component({
@@ -32,10 +38,10 @@ const MAX_DROPPED = 20;
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
     <ng-content />
-    @if (!running() || lost()) {
+    @if (!running() || lost() || joining()) {
       <div class="bar" role="status" data-testid="tm-state">
-        <span>{{ running() ? t().tmLost : ended() || t().tmEnded }}</span>
-        @if (running()) {
+        <span>{{ !running() ? ended() || t().tmEnded : joining() ? t().tmJoining : t().tmLost }}</span>
+        @if (running() && joining() !== 'host') {
           <bx-button size="sm" data-testid="tm-again" (click)="connect()">{{ t().tmAgain }}</bx-button>
         } @else {
           <bx-button size="sm" data-testid="tm-reopen" [disabled]="busy()" (click)="reopen.emit()">{{
@@ -117,7 +123,7 @@ export class TerminalWindow {
   readonly busy = input(false);
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
-  /** The connection ended, whatever the reason: the list may have changed. */
+  /** The connection ended, whatever the reason, or was made again: the list may have changed. */
   readonly dropped = output<void>();
   /** F-174-T05: the agent's state or line changed. */
   readonly says = output<AgentSays>();
@@ -134,6 +140,10 @@ export class TerminalWindow {
    */
   protected readonly rounds = signal<number[]>([]);
   protected readonly lost = signal(false);
+  /** F-174-T72: joining again: this page to the base (`base`), or the base to the terminals (`host`). */
+  protected readonly joining = signal<'' | 'base' | 'host'>('');
+  private tries = 0;
+  private again: ReturnType<typeof setTimeout> | undefined;
   protected readonly ended = signal('');
   /** F-174-T04: what came of a dropped file, and the files the owner picks from. */
   protected readonly said = signal('');
@@ -155,6 +165,13 @@ export class TerminalWindow {
     let first: ReturnType<typeof setTimeout> | undefined;
     // After Bricks has measured the area: it may put the windows under tabs, which makes this one anew.
     afterNextRender(() => (first = setTimeout(() => this.running() && this.connect())));
+    // A base that has just started may hear of this terminal only after the page did.
+    let ran = true;
+    effect(() => {
+      const running = this.running();
+      if (running && !ran) untracked(() => void this.connect());
+      ran = running;
+    });
     // Before the emulator, which would send it to the program.
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
     inject(DestroyRef).onDestroy(() => {
@@ -170,7 +187,15 @@ export class TerminalWindow {
     this.socket = undefined;
     this.live = false;
     this.pasting = new PasteMode();
+    clearTimeout(this.again);
     socket?.close();
+  }
+
+  private joinAgain(): void {
+    this.joining.set('base');
+    const pause = JOIN_AFTER_MS[Math.min(this.tries++, JOIN_AFTER_MS.length - 1)];
+    clearTimeout(this.again);
+    this.again = setTimeout(() => this.running() && void this.connect(), pause);
   }
 
   protected async connect(): Promise<void> {
@@ -184,7 +209,13 @@ export class TerminalWindow {
       });
     } catch (e) {
       if (this.gone || turn !== this.turn) return;
-      if (!(e instanceof RequestError && e.status === 404)) this.lost.set(true);
+      const status = e instanceof RequestError ? e.status : 0;
+      if (status === 0 || status >= 500) {
+        this.joinAgain();
+        return;
+      }
+      this.joining.set('');
+      if (status !== 404) this.lost.set(true);
       this.dropped.emit();
       return;
     }
@@ -197,6 +228,10 @@ export class TerminalWindow {
     let before = Promise.resolve();
     const write = (output: string | Uint8Array) => (before = before.then(() => this.screen()?.write(output)));
     socket.onopen = () => {
+      if (this.socket !== socket) return;
+      if (this.joining()) this.dropped.emit();
+      this.joining.set('');
+      this.tries = 0;
       if (this.cells) this.fit(this.cells);
     };
     socket.onmessage = ({ data }) => {
@@ -207,9 +242,19 @@ export class TerminalWindow {
         return;
       }
       const said = JSON.parse(data) as
-        { live: true } | { says: AgentSays } | { typed: false; line?: string } | { exit: number | null };
+        | { live: true }
+        | { rejoining: boolean }
+        | { says: AgentSays }
+        | { typed: false; line?: string }
+        | { exit: number | null };
       if ('says' in said) {
         this.says.emit(said.says);
+        return;
+      }
+      if ('rejoining' in said) {
+        if (this.socket !== socket) return;
+        this.joining.set(said.rejoining ? 'host' : '');
+        this.dropped.emit();
         return;
       }
       if ('typed' in said) {
@@ -227,11 +272,15 @@ export class TerminalWindow {
       }
       this.ended.set(said.exit === null ? this.t().tmEnded : `${this.t().tmExit} ${said.exit}`);
     };
-    socket.onclose = () => {
+    socket.onclose = ({ code }) => {
       if (this.socket !== socket) return;
       this.socket = undefined;
       this.live = false;
-      this.lost.set(!this.ended());
+      this.joining.set('');
+      if (!this.ended()) {
+        if (REFUSED.includes(code)) this.lost.set(true);
+        else this.joinAgain();
+      }
       this.dropped.emit();
     };
   }
