@@ -13,7 +13,7 @@ import { AppRunner } from '../src/apps-launchd.ts';
 import { appsPlace } from '../src/apps.ts';
 import { readConfig } from '../src/config.ts';
 import { initializeNativeTLS, NativeAuth } from '../src/native-auth.ts';
-import { makePanelServer, panelAddress } from '../src/panel-server.ts';
+import { makePanelServer, panelAddress, quickAnswer } from '../src/panel-server.ts';
 import { methodSchemas } from '../src/rpc-schemas.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
 import { makeServer } from '../src/server.ts';
@@ -315,7 +315,7 @@ test('oversized, slow-to-guess and too frequent requests are refused', async (t)
   assert.equal(last, 429);
 });
 
-test('one question at a time, with a short plain answer or a 503', async (t) => {
+test('one question at a time, with a short plain answer, a later one or a 503', async (t) => {
   const asked: unknown[][] = [];
   let reply: Promise<ChatReply> = Promise.resolve({
     sortieId: 's',
@@ -340,9 +340,50 @@ test('one question at a time, with a short plain answer or a 503', async (t) => 
   assert.equal((options as { quoted: boolean }).quoted, true);
   for (const bad of ['', '/log full', 'x'.repeat(201)]) assert.equal((await ask(bad)).status, 400);
   assert.equal(asked.length, 1);
-  reply = new Promise(() => undefined);
+  assert.equal(said.value.sortie, 's');
+  reply = Promise.reject(new Error('no model'));
+  reply.catch(() => undefined);
+  assert.equal((await ask('And now?')).status, 503);
+  // Slower than the wait: a 202, one question at a time meanwhile, and the answer is there when it is ready.
+  let ready!: (r: ChatReply) => void;
+  reply = new Promise((done) => (ready = done));
   const [a, b] = await Promise.all([ask('First?'), ask('Second?')]);
-  assert.deepEqual([a.status, b.status].sort(), [429, 503]);
+  assert.deepEqual([a.status, b.status].sort(), [202, 429]);
+  const fetchAnswer = (key = token) => p.call('/api/panel/answer', { token: key });
+  assert.deepEqual((await fetchAnswer()).value, { thinking: true });
+  assert.equal((await ask('Third?')).status, 429);
+  const other = await p.pair(['read', 'ask'], 'Other');
+  assert.equal((await fetchAnswer(other.token)).status, 404, 'an answer is only for the panel that asked');
+  const reader = await p.pair(['read'], 'Reader');
+  assert.equal((await fetchAnswer(reader.token)).status, 403);
+  ready({ sortieId: 'd117a71f-ab63', reply: 'Three.', steps: [], waiting: [] });
+  await reply;
+  const late = await fetchAnswer();
+  assert.deepEqual([late.status, late.value], [200, { answer: 'Three.', sortie: 'd117a71f' }]);
+});
+
+test('questions about queues and approvals are answered from the numbers, without a model', async (t) => {
+  const now = { approvals: 1, queues: { running: 2, waiting: 1, stopped: 0 } };
+  assert.equal(quickAnswer('Quante code sono attive', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
+  assert.equal(quickAnswer('A che punto sono le code?', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
+  // The Mosaico's own buttons ask these.
+  for (const q of ['Cosa mi aspetta?', 'Cosa tocca a me?']) assert.equal(quickAnswer(q, now), '1 scheda aspetta te.');
+  assert.equal(quickAnswer('Come va la coda?', now), 'Code: 2 al lavoro, 1 in attesa, 0 ferme.');
+  assert.equal(quickAnswer('What needs me?', now), '1 card waits for you.');
+  assert.equal(quickAnswer("What's waiting for me?", now), '1 card waits for you.');
+  for (const other of ['Quante code sono attive e perché?', 'Ferma le code', 'Che codice ha la batteria?'])
+    assert.equal(quickAnswer(other, now), undefined, other);
+  let asked = 0;
+  const p = await panelLink(t, {
+    chat: async () => {
+      asked++;
+      return { sortieId: 's', reply: 'Hello.', steps: [], waiting: [] };
+    },
+  });
+  const { token } = await p.pair();
+  const said = await p.call('/api/panel/ask', { token, json: { question: 'Come vanno le code?' } });
+  assert.deepEqual([said.status, said.value], [200, { answer: 'Code: 0 al lavoro, 0 in attesa, 0 ferme.' }]);
+  assert.equal(asked, 0);
 });
 
 test('a busy NERV answers with its last reading and its age', async (t) => {

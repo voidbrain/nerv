@@ -38,7 +38,8 @@ Owner decision, 24 December 2026, F-011-T08: a small screen on the home Wi-Fi (a
 | `GET /api/panel` | `{"v":1,"approvals","queues":{"running","waiting","stopped"},"printer":null,"ageMs"}` |
 | `GET /api/panel/approvals` | `{"cards":[{"id","version","title","text","canDecide","expiresInS"}]}`, at most 5 |
 | `POST /api/panel/approvals/<id>` `{"version","decision":"approve" or "reject"}` | `{"ok":true}`; 409 changed, expired or decided; 403 dashboard only |
-| `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer"}`, up to 300; 503 when Misato has none within 18 seconds |
+| `POST /api/panel/ask` `{"question"}`, up to 200 characters | `{"answer","sortie"}`, up to 300; 202 `{"thinking":true,"sortie"}` when Misato needs more than 18 seconds; 503 when she cannot. Queues and approvals are answered from NERV's numbers, without a sortie |
+| `GET /api/panel/answer` | the same for this panel's last question, for ten minutes; 404 without one |
 
 Everything else is 403. 401: pair again; 429: wait a minute; 503: NERV is busy, and after a decision, read the cards again. `printer` is null until NERV keeps a reading (F-011-T09). `{"ok":true}` says that the decision is recorded, not that its action succeeded: NERV's own notices say that.
 

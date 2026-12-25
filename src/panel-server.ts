@@ -2,10 +2,10 @@
  * F-011-T08: the panel link, for a small screen on the home Wi-Fi (docs/decisions/native-approvals.md, "Panels"). The
  * only listener of NERV that opens on the network, and only while config has `panel`. It is its own server and not more
  * routes of `makeServer`: it knows a panel's key and nothing else (no admin token, session, companion, page or socket),
- * and answers the five operations below. Its answers are short plain text without secrets or folders of this machine.
+ * and answers the six operations below. Its answers are short plain text without secrets or folders of this machine.
  */
 import { createServer, type Server } from 'node:https';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { homedir } from 'node:os';
 import type { AddressInfo, Socket } from 'node:net';
 import { allApprovals } from './approval-pages.ts';
@@ -28,6 +28,8 @@ const TEXT = 240;
 const QUESTION = 200;
 const ANSWER = 300;
 const MINUTE = 60_000;
+/** F-011-T12: Misato's local model may take minutes; a question counts as running, and its answer is kept, this long. */
+const KEEP = 10 * MINUTE;
 /** Per panel and minute; wrong keys count per address. */
 const LIMITS = { read: 60, decide: 10, ask: 6, 'wrong key': 10 };
 
@@ -40,7 +42,7 @@ export interface PanelOptions {
   onAttack?: (detail: string) => void;
   /** The work-usage store with the agents' allowances. */
   usageStore?: string;
-  /** The panel waits 20 seconds at most for an answer. */
+  /** The panel waits 20 seconds at most in one request. */
   waitMs?: number;
 }
 
@@ -114,6 +116,56 @@ function panelCard(a: Approval, panel: PanelClient, options: PanelOptions, now: 
   };
 }
 
+interface Asked {
+  question: string;
+  at: number;
+  /** Undefined while Misato is at it; null when she could not answer. */
+  answer?: string | null;
+  sortie?: string;
+}
+
+/** F-011-T12: a whole question about the queues or the approvals, which NERV's own numbers answer without a model. */
+export function quickAnswer(
+  question: string,
+  now: { approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> },
+): string | undefined {
+  const words = question
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+  const { running, waiting, stopped } = now.queues;
+  const n = now.approvals;
+  if (
+    /^(quante code (ci sono|sono (attive|in corso|ferme|in attesa)|lavorano|girano)( (ora|adesso))?|come (vanno|stanno) le code|come va la coda|a che punto (sono|stanno) le code)$/.test(
+      words,
+    )
+  )
+    return `Code: ${running} al lavoro, ${waiting} in attesa, ${stopped} ${stopped === 1 ? 'ferma' : 'ferme'}.`;
+  if (/^(how many queues (are there|are (running|active|waiting|stopped)|run)( now)?|how are the queues)$/.test(words))
+    return `Queues: ${running} running, ${waiting} waiting, ${stopped} stopped.`;
+  if (
+    /^(che )?cosa (mi aspetta|aspetta me|tocca a me|devo approvare)$|^quante approvazioni (ci sono|mi aspettano)$/.test(
+      words,
+    )
+  )
+    return n === 0
+      ? 'Niente aspetta la tua approvazione.'
+      : n === 1
+        ? '1 scheda aspetta te.'
+        : `${n} schede aspettano te.`;
+  if (
+    /^(what is|what s|whats) waiting (for|on) me$|^what needs me$|^how many approvals are (there|waiting)$/.test(words)
+  )
+    return n === 0
+      ? 'Nothing waits for your approval.'
+      : n === 1
+        ? '1 card waits for you.'
+        : `${n} cards wait for you.`;
+  return undefined;
+}
+
 /** Resolves to undefined when `work` takes longer than `ms`; `work` goes on. */
 async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: NodeJS.Timeout | undefined;
@@ -132,7 +184,8 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
 export function makePanelServer(store: StoreApi, options: PanelOptions): Server {
   const waitMs = options.waitMs ?? 18_000;
   const counts = new Map<string, { since: number; n: number }>();
-  const asking = new Set<string>();
+  /** The last question of each panel. */
+  const asked = new Map<string, Asked>();
   let last: { at: number; approvals: number; queues: Record<'running' | 'waiting' | 'stopped', number> } | undefined;
 
   let usage: { at: number; view: UsageView | null } | undefined;
@@ -224,7 +277,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     throw done || !(await shown()) ? changed : new Refusal(503, 'NERV is busy. Look at the card again.');
   };
 
-  const ask = async (panel: PanelClient, b: Record<string, unknown>, res: ServerResponse) => {
+  const ask = async (panel: PanelClient, b: Record<string, unknown>): Promise<[number, object]> => {
     const { question } = b;
     if (
       Object.keys(b).join() !== 'question' ||
@@ -234,37 +287,59 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       question.trim().startsWith('/')
     )
       throw new Refusal(400, `Give a question of up to ${QUESTION} characters, not a command.`);
+    for (const [id, a] of asked) if (Date.now() - a.at >= KEEP) asked.delete(id);
+    const running = asked.get(panel.id);
+    if (running && running.answer === undefined) throw new Refusal(429, 'One question at a time.');
+    // Never from an old reading: then Misato is asked, who looks herself.
+    const now = await status().catch(() => null);
+    const quick = now && now.ageMs < MINUTE ? quickAnswer(question, now) : undefined;
+    if (quick) {
+      asked.delete(panel.id);
+      return [200, { answer: quick }];
+    }
     if (!store.chat) throw new Refusal(503, 'Misato cannot answer now.');
-    if (asking.has(panel.id)) throw new Refusal(429, 'One question at a time.');
-    asking.add(panel.id);
-    const stop = new AbortController();
-    const gone = () => stop.abort();
-    res.once('close', gone);
-    try {
-      const chat = store.chat(question.trim(), `panel:${panel.id.replaceAll('-', '').slice(0, 30)}`, {
+    // Asked again: the status took a moment, and a second question may have come in it.
+    if (asked.get(panel.id) !== running) throw new Refusal(429, 'One question at a time.');
+    const mine: Asked = { question: question.trim(), at: Date.now() };
+    asked.set(panel.id, mine);
+    // It goes on when the panel hangs up: a small screen may sleep, and fetches the answer later.
+    const chat = (async () =>
+      store.chat!(mine.question, `panel:${panel.id.replaceAll('-', '').slice(0, 30)}`, {
         // Heard by a microphone, perhaps not the owner's: such words never pause a print by themselves (F-087-T16).
         quoted: true,
-        signal: stop.signal,
-      });
-      chat.catch(() => undefined);
-      const said = await within(chat, waitMs);
-      const it = options.settings().language === 'it';
-      const answer =
-        said?.question?.text ??
-        said?.reply ??
-        (said?.waiting.length ? (it ? 'Serve la tua approvazione.' : 'This needs your approval.') : undefined);
-      if (!answer) throw new Error('No answer.');
-      return { answer: line(answer, ANSWER, options.home).text };
-    } catch {
-      throw new Refusal(503, 'Misato cannot answer now.');
-    } finally {
-      res.off('close', gone);
-      stop.abort();
-      asking.delete(panel.id);
-    }
+      }))().then(
+      (said) => {
+        const it = options.settings().language === 'it';
+        const text =
+          said.question?.text ??
+          said.reply ??
+          (said.waiting.length ? (it ? 'Serve la tua approvazione.' : 'This needs your approval.') : undefined);
+        if (said.sortieId) mine.sortie = said.sortieId;
+        mine.answer = text ? line(text, ANSWER, options.home).text : null;
+      },
+      () => {
+        mine.answer = null;
+      },
+    );
+    await within(chat, waitMs);
+    return answered(panel);
   };
 
-  const answer = async (req: IncomingMessage, res: ServerResponse): Promise<[number, object]> => {
+  /** 200 with the answer, 202 while Misato is at it, 503 when she could not, 404 without a question. */
+  const answered = async (panel: PanelClient): Promise<[number, object]> => {
+    const mine = asked.get(panel.id);
+    if (!mine || Date.now() - mine.at >= KEEP) throw new Refusal(404, 'No question.');
+    if (mine.answer === null) throw new Refusal(503, 'Misato cannot answer now.');
+    // The chat tells its sortie only at the end; until then it is the newest one with these words, opened since.
+    if (!mine.sortie)
+      mine.sortie = (await Promise.resolve(store.sorties(5)).catch(() => [])).find(
+        (s) => s.source === 'misato' && s.title === mine.question && Date.parse(s.created) >= mine.at,
+      )?.id;
+    const sortie = mine.sortie ? { sortie: mine.sortie.slice(0, 8) } : {};
+    return mine.answer === undefined ? [202, { thinking: true, ...sortie }] : [200, { answer: mine.answer, ...sortie }];
+  };
+
+  const answer = async (req: IncomingMessage): Promise<[number, object]> => {
     const address = req.socket.remoteAddress ?? '';
     if (req.headers.origin) throw new Refusal(403, 'Panels only.');
     const route = `${req.method} ${req.url}`;
@@ -309,7 +384,12 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     }
     if (route === 'POST /api/panel/ask') {
       allow('ask');
-      return [200, await ask(panel, await read(), res)];
+      return ask(panel, await read());
+    }
+    if (route === 'GET /api/panel/answer') {
+      if (!panel.scopes.includes('ask')) throw new Refusal(403, 'This panel may not do that.');
+      allow('read');
+      return answered(panel);
     }
     throw new Refusal(403, 'Not for a panel.');
   };
@@ -338,7 +418,7 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
         });
         res.end(JSON.stringify(value));
       };
-      answer(req, res).then(
+      answer(req).then(
         ([code, value]) => send(code, value),
         (e: unknown) =>
           e instanceof Refusal ? send(e.status, { error: e.message }) : send(503, { error: 'NERV cannot answer now.' }),
