@@ -4,7 +4,7 @@
   "parent": "F-011",
   "title": "A panel's question gets its answer however long Misato takes",
   "goal": "The owner asks the Mosaico by voice and always reads the answer",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A question that takes more than 18 seconds is answered 202 and goes on; the panel fetches the answer for ten minutes, only its own (owner's question of 2026-12-25 was still open after a minute)",
     "The first eight characters of the sortie's id come with the answer; a panel never gets another's",
@@ -34,7 +34,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2680,
+      "note": "late and quick answers for a panel"
+    }
+  ],
   "areas": [
     "companion-and-phone"
   ]
