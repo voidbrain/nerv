@@ -6,16 +6,39 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** Opening tag with attributes; quoted values may contain `>`. */
+const OPENING_TAG = /<[a-z][\w-]*\s(?:[^<>"'=]|=(?:\s*(?:"[^"]*"|'[^']*'))?)*>/gi;
+const MENU_POPUP =
+  /(?:^|\s)(?:aria-haspopup\s*=\s*(?:"menu"|'menu')|\[attr\.aria-haspopup\]\s*=\s*(?:"'menu'"|'"menu"'))(?=\s|\/?>)/iu;
+const EXPANDED = /(?:^|\s)(?:aria-expanded|\[attr\.aria-expanded\])(?=\s|=|\/?>)/iu;
+
+/** A menu button carries aria-haspopup="menu" and aria-expanded on one element, so it is not a disclosure. */
+function isMenuButton(tag: string): boolean {
+  return !/^<details\b/i.test(tag) && MENU_POPUP.test(tag) && EXPANDED.test(tag);
+}
+
+function hasDisclosure(text: string): boolean {
+  return /aria-expanded|<details\b/.test(text.replace(OPENING_TAG, (tag) => (isMenuButton(tag) ? '' : tag)));
+}
+
+interface Role {
+  readonly role: string;
+  readonly part: string;
+  readonly matches: (text: string) => boolean;
+}
+
+const byPattern = (pattern: RegExp) => (text: string) => pattern.test(text);
+
 /** Each role Bricks provides, the Bricks part that provides it, and how a hand-built one shows in a template. */
-const ROLES = [
-  { role: 'tablist', part: 'bx-tabs', pattern: /role="tablist"/ },
-  { role: 'switch', part: 'bx-toggle', pattern: /role="switch"/ },
-  { role: 'dialog', part: 'bx-dialog', pattern: /role="dialog"|<dialog\b/ },
-  { role: 'disclosure', part: 'bx-disclosure', pattern: /aria-expanded|<details\b/ },
-  { role: 'combobox', part: 'bx-combobox', pattern: /role="combobox"/ },
-  { role: 'sortable list', part: 'bx-sortable-list', pattern: /\(dragstart\)|cdkDrag|draggable="true"/ },
-  { role: 'drawing', part: 'bx-work-graph or a Bricks chart', pattern: /<canvas\b|<svg\b/ },
-] as const;
+const ROLES: readonly Role[] = [
+  { role: 'tablist', part: 'bx-tabs', matches: byPattern(/role="tablist"/) },
+  { role: 'switch', part: 'bx-toggle', matches: byPattern(/role="switch"/) },
+  { role: 'dialog', part: 'bx-dialog', matches: byPattern(/role="dialog"|<dialog\b/) },
+  { role: 'disclosure', part: 'bx-disclosure', matches: hasDisclosure },
+  { role: 'combobox', part: 'bx-combobox', matches: byPattern(/role="combobox"/) },
+  { role: 'sortable list', part: 'bx-sortable-list', matches: byPattern(/\(dragstart\)|cdkDrag|draggable="true"/) },
+  { role: 'drawing', part: 'bx-work-graph or a Bricks chart', matches: byPattern(/<canvas\b|<svg\b/) },
+];
 
 /** The interim lines of a record: "- interim: `web/src/x.ts` tablist -> bx-tabs, F-178-T03". */
 function interims(record: string): Set<string> {
@@ -30,7 +53,7 @@ function unlisted(files: ReadonlyMap<string, string>, record: string): string[] 
   const found: string[] = [];
   for (const [file, text] of files)
     for (const r of ROLES)
-      if (r.pattern.test(text) && !listed.has(`${file} ${r.role}`))
+      if (r.matches(text) && !listed.has(`${file} ${r.role}`))
         found.push(`${file} hand-builds a ${r.role}: use ${r.part} from @voidbrain/bricks`);
   return found;
 }
@@ -53,6 +76,33 @@ test('F-178-T02: a hand-built role fails and names the Bricks part; a listed int
   assert.deepEqual(unlisted(new Map([['web/src/ok.ts', '<bx-tabs label="A" />']]), ''), []);
 });
 
+test('F-178-T20: a menu button is not a disclosure, while another disclosure in the same file is still found', () => {
+  const menu = `<button
+    type="button"
+    aria-haspopup="menu"
+    [attr.aria-expanded]="open()"
+  >Menu</button>`;
+  const found = (file: string) => [`${file} hand-builds a disclosure: use bx-disclosure from @voidbrain/bricks`];
+  for (const ok of [
+    menu,
+    '<button aria-haspopup="menu" aria-expanded="false">Menu</button>',
+    '<button [attr.aria-expanded]="open()" aria-haspopup="menu">Menu</button>',
+    `<button\n  [attr.aria-expanded]="open()"\n  aria-haspopup="menu"\n>Menu</button>`,
+    `<button [attr.aria-haspopup]="'menu'" [attr.aria-expanded]="open()">Menu</button>`,
+    '<button [disabled]="count() > 0" aria-haspopup="menu" [attr.aria-expanded]="open()">Menu</button>',
+  ])
+    assert.deepEqual(unlisted(new Map([['web/src/menu.ts', ok]]), ''), []);
+  for (const bad of [
+    '<button type="button" [attr.aria-expanded]="open()">Fold</button>',
+    '<button type="button" aria-haspopup="dialog" [attr.aria-expanded]="open()">Open</button>',
+    '<details><summary>More</summary><p>Text</p></details>',
+    '<button aria-haspopup="menu">Menu</button><button [attr.aria-expanded]="open()">Fold</button>',
+    `${menu}\n<button type="button" [attr.aria-expanded]="fold()">Fold</button>`,
+    `${menu}\n<details><summary>More</summary></details>`,
+  ])
+    assert.deepEqual(unlisted(new Map([['web/src/fold.ts', bad]]), ''), found('web/src/fold.ts'));
+});
+
 test('F-178-T02: every hand-built role in web/src is a listed interim, and every interim is still there', () => {
   const record = readFileSync('docs/work/records/F-178.md', 'utf8');
   const files = webSources();
@@ -64,7 +114,7 @@ test('F-178-T02: every hand-built role in web/src is a listed interim, and every
   const stale = [...interims(record)].filter((key) => {
     const [file, ...role] = key.split(' ');
     const r = ROLES.find((x) => x.role === role.join(' '));
-    return !r || !r.pattern.test(files.get(file!) ?? '');
+    return !r || !r.matches(files.get(file!) ?? '');
   });
   assert.deepEqual(stale, [], 'an interim the code no longer has leaves the list');
 });

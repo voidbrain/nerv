@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "The Bricks-first check does not count a menu button as a disclosure",
   "goal": "A button that opens bx-menu can say it is open without an interim line",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-22 on #2247: the disclosure pattern of test/bricks-first.test.ts is any `aria-expanded`, so the base switcher's menu button failed it. Taking the attribute away passed the check and lost the only sign that the menu is open (review: CHANGES), so it is back with an interim line in F-178.md.",
     "Failing test first: a button with `aria-haspopup=\"menu\"` and `aria-expanded` passes; the same button without `aria-haspopup`, and a `<details>`, are still found, also when a menu button is in the same file.",
