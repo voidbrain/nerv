@@ -355,7 +355,8 @@ test('one question at a time, with a short plain answer, a later one or a 503', 
   const other = await p.pair(['read', 'ask'], 'Other');
   assert.equal((await fetchAnswer(other.token)).status, 404, 'an answer is only for the panel that asked');
   const reader = await p.pair(['read'], 'Reader');
-  assert.equal((await fetchAnswer(reader.token)).status, 403);
+  const refused = await fetchAnswer(reader.token);
+  assert.deepEqual([refused.status, refused.value.error], [403, 'This panel may not do that.']);
   ready({ sortieId: 'd117a71f-ab63', reply: 'Three.', steps: [], waiting: [] });
   await reply;
   const late = await fetchAnswer();
@@ -381,9 +382,42 @@ test('questions about queues and approvals are answered from the numbers, withou
     },
   });
   const { token } = await p.pair();
-  const said = await p.call('/api/panel/ask', { token, json: { question: 'Come vanno le code?' } });
-  assert.deepEqual([said.status, said.value], [200, { answer: 'Code: 0 al lavoro, 0 in attesa, 0 ferme.' }]);
+  const ask = (question: string) => p.call('/api/panel/ask', { token, json: { question } });
+  p.card('reminders.add', reminder());
+  const said = await ask('Cosa mi aspetta?');
+  assert.deepEqual([said.status, said.value], [200, { answer: '1 scheda aspetta te.' }]);
   assert.equal(asked, 0);
+  // Old numbers are not told as current: Misato is asked.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
+  p.store.approvals = () => {
+    throw new Error('busy');
+  };
+  assert.deepEqual((await ask('Cosa mi aspetta?')).value, { answer: 'Hello.', sortie: 's' });
+  assert.equal(asked, 1);
+});
+
+test('a quick question never drops the slow one that came in beside it', async (t) => {
+  let calls = 0;
+  const p = await panelLink(t, {
+    chat: () => {
+      calls++;
+      return new Promise(() => undefined);
+    },
+  });
+  const { token } = await p.pair();
+  const ask = (question: string) => p.call('/api/panel/ask', { token, json: { question } });
+  const got = await Promise.all([ask('What about the drone?'), ask('Come vanno le code?')]);
+  assert.equal(got[0].status, 202);
+  assert.equal((await p.call('/api/panel/answer', { token })).status, 202);
+  assert.equal((await ask('Another?')).status, 429);
+  assert.equal(calls, 1);
+});
+
+test('an answer that cannot be read is a 503, not a panel that waits', async (t) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a broken reply on purpose
+  const p = await panelLink(t, { chat: async () => ({ sortieId: 's' }) as any });
+  const { token } = await p.pair();
+  assert.equal((await p.call('/api/panel/ask', { token, json: { question: 'Hello?' } })).status, 503);
 });
 
 test('a busy NERV answers with its last reading and its age', async (t) => {

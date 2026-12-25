@@ -28,7 +28,7 @@ const TEXT = 240;
 const QUESTION = 200;
 const ANSWER = 300;
 const MINUTE = 60_000;
-/** F-011-T12: Misato's local model may take minutes; a question counts as running, and its answer is kept, this long. */
+/** F-011-T12: Misato's local model may take minutes; a question counts as running this long, and its answer is kept as long again. */
 const KEEP = 10 * MINUTE;
 /** Per panel and minute; wrong keys count per address. */
 const LIMITS = { read: 60, decide: 10, ask: 6, 'wrong key': 10 };
@@ -121,6 +121,7 @@ interface Asked {
   at: number;
   /** Undefined while Misato is at it; null when she could not answer. */
   answer?: string | null;
+  /** The start of its sortie's id: the chat tells it only with the answer. */
   sortie?: string;
 }
 
@@ -288,18 +289,19 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
     )
       throw new Refusal(400, `Give a question of up to ${QUESTION} characters, not a command.`);
     for (const [id, a] of asked) if (Date.now() - a.at >= KEEP) asked.delete(id);
-    const running = asked.get(panel.id);
-    if (running && running.answer === undefined) throw new Refusal(429, 'One question at a time.');
-    // Never from an old reading: then Misato is asked, who looks herself.
-    const now = await status().catch(() => null);
-    const quick = now && now.ageMs < MINUTE ? quickAnswer(question, now) : undefined;
-    if (quick) {
-      asked.delete(panel.id);
-      return [200, { answer: quick }];
+    const busy = () => {
+      const last = asked.get(panel.id);
+      if (last && last.answer === undefined) throw new Refusal(429, 'One question at a time.');
+    };
+    busy();
+    if (quickAnswer(question, { approvals: 0, queues: { running: 0, waiting: 0, stopped: 0 } })) {
+      // Never from an old reading: then Misato is asked, who looks herself.
+      const now = await status().catch(() => null);
+      if (now && now.ageMs < MINUTE) return [200, { answer: quickAnswer(question, now) }];
+      // The status took a moment: another question may have come in it.
+      busy();
     }
     if (!store.chat) throw new Refusal(503, 'Misato cannot answer now.');
-    // Asked again: the status took a moment, and a second question may have come in it.
-    if (asked.get(panel.id) !== running) throw new Refusal(429, 'One question at a time.');
     const mine: Asked = { question: question.trim(), at: Date.now() };
     asked.set(panel.id, mine);
     // It goes on when the panel hangs up: a small screen may sleep, and fetches the answer later.
@@ -307,36 +309,34 @@ export function makePanelServer(store: StoreApi, options: PanelOptions): Server 
       store.chat!(mine.question, `panel:${panel.id.replaceAll('-', '').slice(0, 30)}`, {
         // Heard by a microphone, perhaps not the owner's: such words never pause a print by themselves (F-087-T16).
         quoted: true,
-      }))().then(
-      (said) => {
+      }))()
+      .then((said) => {
         const it = options.settings().language === 'it';
         const text =
           said.question?.text ??
           said.reply ??
           (said.waiting.length ? (it ? 'Serve la tua approvazione.' : 'This needs your approval.') : undefined);
-        if (said.sortieId) mine.sortie = said.sortieId;
+        if (said.sortieId) mine.sortie = said.sortieId.slice(0, 8);
         mine.answer = text ? line(text, ANSWER, options.home).text : null;
-      },
-      () => {
+      })
+      .catch(() => {
         mine.answer = null;
-      },
-    );
+      })
+      // The answer is kept from when it came, however long it took.
+      .finally(() => {
+        mine.at = Date.now();
+      });
     await within(chat, waitMs);
     return answered(panel);
   };
 
   /** 200 with the answer, 202 while Misato is at it, 503 when she could not, 404 without a question. */
-  const answered = async (panel: PanelClient): Promise<[number, object]> => {
+  const answered = (panel: PanelClient): [number, object] => {
     const mine = asked.get(panel.id);
     if (!mine || Date.now() - mine.at >= KEEP) throw new Refusal(404, 'No question.');
     if (mine.answer === null) throw new Refusal(503, 'Misato cannot answer now.');
-    // The chat tells its sortie only at the end; until then it is the newest one with these words, opened since.
-    if (!mine.sortie)
-      mine.sortie = (await Promise.resolve(store.sorties(5)).catch(() => [])).find(
-        (s) => s.source === 'misato' && s.title === mine.question && Date.parse(s.created) >= mine.at,
-      )?.id;
-    const sortie = mine.sortie ? { sortie: mine.sortie.slice(0, 8) } : {};
-    return mine.answer === undefined ? [202, { thinking: true, ...sortie }] : [200, { answer: mine.answer, ...sortie }];
+    if (mine.answer === undefined) return [202, { thinking: true }];
+    return [200, { answer: mine.answer, ...(mine.sortie ? { sortie: mine.sortie } : {}) }];
   };
 
   const answer = async (req: IncomingMessage): Promise<[number, object]> => {
