@@ -62,6 +62,8 @@ export interface ManualUpdateDeps {
    * refused by them; the drain is kept until the update ends. `stopped` says whether the service is seen stopped.
    */
   drain?: (stopped: () => Promise<boolean>) => Promise<Drained>;
+  /** F-174-T72: why the open terminals keep this revision from being installed now, or nothing. */
+  terminals?: (revision: string) => Promise<string[]>;
   /** The language of a drain's refusal; English by default. */
   language?: 'en' | 'it';
   /** B-555-T02: why the disk is too full for the update, asked before the stop. */
@@ -226,6 +228,18 @@ async function updateOnce(
         };
       }
     }
+    const terminals = (await deps.terminals?.(targetRevision)) ?? [];
+    if (terminals.length)
+      return {
+        outcome: 'refused',
+        channel,
+        revision: targetRevision,
+        reasons: terminals.slice(0, 1),
+        recovery: [
+          ...terminals.slice(1),
+          NOTHING_STOPPED[deps.language ?? 'en'][(await observedStopped(host)) ? 'already' : 'runs'],
+        ],
+      };
     // Refuse before stopping anything when the update would be refused for any other reason than the running service.
     let preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
     // F-226: running coding jobs are waited for, not refused. The drain is taken even when none runs, so none starts

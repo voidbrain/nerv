@@ -20,6 +20,8 @@ export async function handleTerminalRoute(
   readBody: (req: IncomingMessage) => Promise<Record<string, unknown>>,
   reply: (status: number, value: unknown) => void,
 ): Promise<void> {
+  // After a restart the terminals are those of the host: no answer before it was joined, for 3 seconds at most.
+  if (signIn()) await terminals.ready();
   const who = signIn();
   if (!who) {
     reply(403, { error: SIGN_IN });

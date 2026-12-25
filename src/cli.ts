@@ -126,10 +126,12 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
+import { lastingNode, launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
 import { installFolder, runningCheckout, serviceSource } from './install-source.ts';
 import { terminalGuard } from './terminal-guard.ts';
-import { startTerminalHost, terminalPackageInstalled } from './terminal-host.ts';
+import { startLaunchdHost } from './terminal-host-link.ts';
+import { terminalPackageInstalled } from './terminal-host.ts';
+import { usesHostJob } from './terminal-launchd.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -880,6 +882,12 @@ try {
             record: {
               open: (opening) => runtime.recordTerminalOpen(opening),
               close: (end) => runtime.recordTerminalClosed(end),
+              unknown: (info) => runtime.recordTerminalUnknown(info),
+            },
+            open: {
+              list: () => runtime.openTerminals(),
+              save: (entry) => runtime.saveOpenTerminal(entry),
+              forget: (id) => runtime.forgetOpenTerminal(id),
             },
             layouts: {
               read: (device) => runtime.terminalLayout(device),
@@ -889,7 +897,9 @@ try {
               used: () => runtime.terminalCommandsUsed(),
               use: (line) => runtime.terminalCommandUsed(line),
             },
-            startHost: startTerminalHost,
+            // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
+            startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
+            lasting: usesHostJob(home),
             installed: terminalPackageInstalled,
             ...(guard && { guard: guard.shell, codex: guard.codex, mains: guard }),
           });
@@ -1078,7 +1088,7 @@ try {
           stopLease?.();
           stopCommon?.();
           void Promise.all([
-            terminals.stop(),
+            terminals.leave(),
             ...servers.map(
               (s) =>
                 new Promise<void>((done) => {
@@ -1126,6 +1136,13 @@ try {
         }
         // launch = serve, then open the live dashboard signed in once the server listens.
         server.listen(config.port, '127.0.0.1', () => {
+          // Only the service that has the port: a second one would take the terminals from the first. No page gets an
+          // answer about them before (Terminals.ready).
+          void terminals
+            .join()
+            .catch((e: unknown) =>
+              console.error(`Terminals not joined: ${e instanceof Error ? e.message : String(e)}`),
+            );
           console.log(
             `NERV Agency ${config.base.id} · ${config.base.name}: http://127.0.0.1:${config.port} · ${config.language} · ${config.timeZone}`,
           );

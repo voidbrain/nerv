@@ -21,6 +21,8 @@ import { readConfig, readToken } from './config.ts';
 import { serviceSource } from './install-source.ts';
 import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
 import { PROMOTION_MARKER_FILE } from './coordinator-promote.ts';
+import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
+const ACTIONS = 'Use service install|start|stop|restart|status|uninstall|launcher.';
 const label = 'io.nerv.agent',
   unit = 'nerv.service';
 const unixServicePath = posix.join;
@@ -317,17 +319,25 @@ export function windowsTaskXml(home: string, root: string, user: string): string
 export const SERVICE_STOPPED = 'service-stopped';
 /**
  * `nerv service <action>`. F-226-T02: stop and uninstall wait for the running coding jobs, with no new one starting,
- * instead of ending them with the service (owner 2026-12-14: running agent work is never killed).
+ * instead of ending them with the service (owner 2026-12-14: running agent work is never killed). F-174-T72: both end
+ * every terminal of the Coding page; a restart waits for the jobs too, and leaves the terminals.
  */
 export async function serviceCommand(
   action: string,
   home: string,
   run: (action: string, home: string) => void = service,
   options: DrainOptions = {},
+  ends: TerminalEnds = terminalEnds(home),
 ): Promise<void> {
+  const work = async () => {
+    const forGood = action === 'uninstall';
+    if (action === 'stop' || forGood) await ends.before();
+    run(action, home);
+    if (action === 'stop' || forGood) await ends.after(forGood);
+  };
   // F-016-T17: mid-promotion no command opens the store (the swap may leave no nerv.sqlite), so the stop runs as is.
-  if (existsSync(join(home, PROMOTION_MARKER_FILE))) return run(action, home);
-  await lifecycleDrained(home, action, async () => run(action, home), options);
+  if (existsSync(join(home, PROMOTION_MARKER_FILE))) return work();
+  await lifecycleDrained(home, action === 'restart' ? 'stop' : action, work, options);
 }
 export function service(action: string, home: string): void {
   const platform = process.platform;
@@ -386,8 +396,7 @@ export function service(action: string, home: string): void {
     reportLauncher(platform, home, root);
     return;
   }
-  if (!['start', 'stop', 'status', 'uninstall'].includes(action))
-    throw new Error('Use service install|start|stop|status|uninstall|launcher.');
+  if (!['start', 'stop', 'restart', 'status', 'uninstall'].includes(action)) throw new Error(ACTIONS);
   if (!existsSync(path)) throw new Error('NERV Agency service is not installed.');
   // F-117-T03 review: a stop by the owner is remembered, so nerv update never starts the service again on its own.
   if (action === 'stop' || action === 'uninstall')
@@ -398,6 +407,7 @@ export function service(action: string, home: string): void {
     if (action === 'stop' || action === 'uninstall')
       run('launchctl', ['bootout', domain + '/' + names.label], action === 'uninstall');
     if (action === 'start') run('launchctl', ['bootstrap', domain, path]);
+    if (action === 'restart') run('launchctl', ['kickstart', '-k', domain + '/' + names.label]);
   } else {
     if (action === 'uninstall') run('systemctl', ['--user', 'disable', '--now', names.unit]);
     else run('systemctl', ['--user', action, names.unit]);
@@ -444,15 +454,14 @@ function windowsService(action: string, home: string, root: string): void {
     reportLauncher('win32', home, root);
     return;
   }
-  if (!['start', 'stop', 'status', 'uninstall'].includes(action))
-    throw new Error('Use service install|start|stop|status|uninstall|launcher.');
+  if (!['start', 'stop', 'restart', 'status', 'uninstall'].includes(action)) throw new Error(ACTIONS);
   if (!exists()) throw new Error('NERV Agency service is not installed.');
   if (action === 'status') run(['/Query', '/TN', WINDOWS_TASK, '/V', '/FO', 'LIST']);
-  if (action === 'start') run(['/Run', '/TN', WINDOWS_TASK]);
-  if (action === 'stop' || action === 'uninstall') {
+  if (action === 'stop' || action === 'restart' || action === 'uninstall') {
     stopRunning(home);
     run(['/End', '/TN', WINDOWS_TASK], true);
   }
+  if (action === 'start' || action === 'restart') run(['/Run', '/TN', WINDOWS_TASK]);
   if (action === 'uninstall') {
     run(['/Delete', '/TN', WINDOWS_TASK, '/F']);
     for (const f of [launcher, task]) if (existsSync(f)) unlinkSync(f);
