@@ -404,8 +404,14 @@ export function service(action: string, home: string): void {
   if (action === 'start') rmSync(join(home, SERVICE_STOPPED), { force: true });
   if (platform === 'darwin') {
     if (action === 'status') run('launchctl', ['print', domain + '/' + names.label]);
-    if (action === 'stop' || action === 'uninstall')
-      run('launchctl', ['bootout', domain + '/' + names.label], action === 'uninstall');
+    if (action === 'uninstall') run('launchctl', ['bootout', domain + '/' + names.label], true);
+    if (action === 'stop') {
+      const target = domain + '/' + names.label;
+      const { status } = spawnSync('launchctl', ['bootout', target], { stdio: 'inherit' });
+      // F-174-T72: one that is not loaded (113) is stopped already, so what comes after a stop still happens.
+      if (status !== 0 && spawnSync('launchctl', ['print', target], { stdio: 'ignore' }).status !== 113)
+        throw new Error('launchctl failed; inspect service status and logs.');
+    }
     if (action === 'start') run('launchctl', ['bootstrap', domain, path]);
     if (action === 'restart') run('launchctl', ['kickstart', '-k', domain + '/' + names.label]);
   } else {
