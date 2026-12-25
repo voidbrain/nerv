@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 111 | 102 |
+| **This week** | 21 | 10 | 112 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 179 |
+| **Open** | 136 | 180 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1330.5 h agent + 30.5 h owner across 910 open steps of 134 features and 174 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1331 h agent + 30.5 h owner across 911 open steps of 134 features and 175 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6707,6 +6707,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-24 |
 | Verification | Pending |
 | Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-617"></a>[🐞 B-617](#top)
+
+**On the Coding page a window goes back to its old size, and the active one stays under the others**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-617-T01 — On the Coding page a window goes back to its old size, and the active one stays under the others (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-25 in chat, with a picture: 'resized windows go back to original size, i think this is a bug. z index too'. The cause was in Bricks' window layout: a new size that ended on another window was thrown away, and the active window had only its frame on top |
+| **Reproduce** | Let two windows of the Coding page overlap, resize one, then press the title of the one below |
+| **Check** | The new size stays and is kept by the base; the window the owner picks lies above the others |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-617-t01"></a>B-617-T01 — On the Coding page a window goes back to its old size, and the active one stays under the others | — | 0 h | 0.5 h | Implemented; verification pending | coding-agents | [PR #2698](https://github.com/voidbrain/nerv/pull/2698) implemented |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-617.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-617-T01: [PR #2698](https://github.com/voidbrain/nerv/pull/2698) implemented. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-25 |
+| Verification | Pending |
+| Reviewed | 2026-12-25 |
 
 </details>
 
