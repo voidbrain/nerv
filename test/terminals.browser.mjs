@@ -358,6 +358,50 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.deepEqual(await places(), stacked);
         assert.equal(answers(), answered, 'the questions in the replay are not answered again');
+
+        // Two windows that overlap: the one the owner picks lies above, and a new size stays (🧱 bricks:B-134).
+        const apart = kept();
+        saveTerminalLayout(
+          store.db,
+          'dashboard',
+          apart.map((w, n) => ({ ...w, y: n ? 0.4 : 0, height: 0.6 })),
+        );
+        await signIn();
+        await until(`${windows}.length === 2 && ${windows}[0].style.height === '60%'`, 30000);
+        const overlap = `(() => {
+          const a = ${windows}[0].getBoundingClientRect();
+          const b = ${windows}[1].getBoundingClientRect();
+          return { x: a.left + 100, y: (b.top + a.bottom) / 2, bottom: a.bottom, top: a.top };
+        })()`;
+        await evaluate(`${windows}[0].scrollIntoView({ block: 'center' })`);
+        const mouse = async (type, x, y) =>
+          page('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
+        const at = await evaluate(overlap);
+        await mouse('mousePressed', at.x, at.top + 14);
+        await mouse('mouseReleased', at.x, at.top + 14);
+        await until(
+          `${windows}[0].contains(document.elementFromPoint(${at.x}, ${at.y})) || document.elementFromPoint(${at.x}, ${at.y})?.closest('.bx-wl-window') === ${windows}[0]`,
+          5000,
+        );
+        const edge = await evaluate(`(() => {
+          const r = ${windows}[0].querySelector('.bx-wl-handle[data-edge="bottom"]').getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        await mouse('mousePressed', edge.x, edge.y);
+        for (const by of [15, 30, 40]) await mouse('mouseMoved', edge.x, edge.y - by);
+        await mouse('mouseReleased', edge.x, edge.y - 40);
+        await new Promise((done) => setTimeout(done, 300));
+        const now = await evaluate(overlap);
+        assert.ok(Math.abs(at.bottom - now.bottom - 40) <= 13, `the new size stays: ${at.bottom} to ${now.bottom}`);
+        for (let i = 0; i < 60 && kept()[0]?.height === 0.6; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.notEqual(kept()[0].height, 0.6, 'the base keeps the new size');
+        // A page that is left saves once more: only then is the old layout put back.
+        await page('Page.navigate', { url: 'about:blank' });
+        await new Promise((done) => setTimeout(done, 300));
+        saveTerminalLayout(store.db, 'dashboard', apart);
+        await signIn();
+        await until(`${windows}.length === 2 && Math.round(parseFloat(${windows}[0].style.height)) === 50`, 30000);
+        await evaluate(AXE_SOURCE);
         assert.equal(asked.filter((m) => m.type === 'close').length, 0, 'leaving the list closes no terminal');
 
         // A shell that ends keeps its window, closed; it opens again in the same place and folder.

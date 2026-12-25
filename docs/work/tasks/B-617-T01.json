@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "B-617-T01",
+  "parent": "B-617",
+  "title": "On the Coding page a window goes back to its old size, and the active one stays under the others",
+  "goal": "On the Coding page a window goes back to its old size, and the active one stays under the others",
+  "status": "implemented",
+  "acceptance": [
+    "The new size stays and is kept by the base; the window the owner picks lies above the others"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2698,
+      "train": 2699,
+      "commit": "d80c09908170443a67cc14d0674d82dfb2e75d9b"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2698,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
