@@ -20,6 +20,10 @@ export interface TerminalView {
   /** The agent it was opened for (src/terminal-agents.ts); none is a plain shell. */
   agent?: string;
   says?: AgentSays;
+  /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
+  unknown?: true;
+  /** F-174-T72: held by a host of another protocol number; listed and closable only, never shown. */
+  otherProtocol?: true;
 }
 
 /** F-174-T03: a window's place on one device, as fractions of the windows' area; its terminal may have ended since. */
@@ -61,4 +65,8 @@ export interface TerminalList {
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
   max: number;
+  /** F-174-T72: the host link dropped while the host may still live; entries stay while rejoining. */
+  rejoining?: true;
+  /** F-174-T72: a host of another protocol number still holds terminals; new openings are refused until it ends. */
+  protocolMismatch?: true;
 }

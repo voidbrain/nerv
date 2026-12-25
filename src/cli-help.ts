@@ -311,8 +311,9 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'launch', about: 'Run NERV and open the dashboard' },
       {
         name: 'service',
-        args: 'install|start|stop|status|uninstall|launcher|move [--to PATH] [--yes]',
-        about: 'The background service; launcher rewrites the nerv command; move runs it from its own install folder',
+        args: 'install|start|stop|restart|status|uninstall|launcher|move [--to PATH] [--yes]',
+        about:
+          'The background service; stop also ends the terminals of the Coding page, restart leaves them; launcher rewrites the nerv command; move runs it from its own install folder',
       },
       { name: 'reload', about: 'Make the running service re-read its configuration' },
       {

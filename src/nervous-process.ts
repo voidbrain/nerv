@@ -13,9 +13,24 @@ import { stepTokens } from './run-trace.ts';
 import { PieceModelLink } from './orchestration-link.ts';
 import { pieceRunner, type PieceModelReply } from './orchestration-turns.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
-import { readTerminalLayout, saveTerminalLayout, usedCommands, useCommand } from './terminal-layout.ts';
+import {
+  forgetOpenTerminal,
+  listOpenTerminals,
+  readTerminalLayout,
+  saveOpenTerminal,
+  saveTerminalLayout,
+  usedCommands,
+  useCommand,
+  type OpenTerminalRecord,
+} from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
-import { recordTerminalClosed, recordTerminalOpen, type TerminalEnd, type TerminalOpening } from './terminal-ledger.ts';
+import {
+  recordTerminalClosed,
+  recordTerminalOpen,
+  recordTerminalUnknown,
+  type TerminalEnd,
+  type TerminalOpening,
+} from './terminal-ledger.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { endMacHelpers, liveDesktopControl } from './desktop-macos-driver.ts';
 import { underTestRunner } from './slicer.ts';
@@ -733,7 +748,18 @@ process.on('message', (value: unknown) => {
       case 'terminal.opened':
         return recordTerminalOpen(store.ledger, params as unknown as TerminalOpening);
       case 'terminal.closed':
-        recordTerminalClosed(store.ledger, params as unknown as TerminalEnd);
+        recordTerminalClosed(store, params as unknown as TerminalEnd);
+        return {};
+      case 'terminal.unknown':
+        recordTerminalUnknown(store.ledger, params as unknown as { id: string; seenAt: string });
+        return {};
+      case 'terminal.openList':
+        return listOpenTerminals(store.db);
+      case 'terminal.openSave':
+        saveOpenTerminal(store.db, params as unknown as OpenTerminalRecord);
+        return {};
+      case 'terminal.openForget':
+        forgetOpenTerminal(store.db, params.id as string);
         return {};
       case 'terminal.layout':
         return readTerminalLayout(store.db, params.device as string);

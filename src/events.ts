@@ -144,9 +144,12 @@ export interface EventPayloads {
     started: string;
     ended: string;
     exitCode: number | null;
-    bytesIn: number;
-    bytesOut: number;
+    /** null: lost with the terminal host or the Mac, so nobody read them (F-174-T72). */
+    bytesIn: number | null;
+    bytesOut: number | null;
   };
+  /** F-174-T72: the terminal host runs a terminal that this base did not open. */
+  'terminal.unknown': { id: string; seenAt: string };
   'sortie.done': Record<string, never>;
   /** F-257-T01: this sortie sends the failed sortie `of` again; `repeat`: an earlier attempt may have taken effect. */
   'sortie.retried': { of: string; attempt: number; repeat: boolean };
@@ -202,6 +205,7 @@ export const EVENT_KINDS = [
   'action.done',
   'action.failed',
   'terminal.closed',
+  'terminal.unknown',
   'sortie.done',
   'sortie.retried',
   'owner.press',

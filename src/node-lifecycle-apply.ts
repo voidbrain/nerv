@@ -333,6 +333,8 @@ export async function applyService(
   onStep?: (step: string) => void,
   /** F-249-T05: asked right before the service is unregistered: why it must not be stopped now, or nothing. */
   beforeStop?: () => string[],
+  /** F-174-T72: the last thing before the service is unregistered; an owner's stop ends the terminals here. */
+  ending?: () => Promise<void>,
 ): Promise<ServiceReceipt> {
   const p = planOf(raw, host);
   if (confirm !== p.digest) throw Error('Confirm the exact service plan digest.');
@@ -498,6 +500,7 @@ export async function applyService(
         save();
         refused = beforeStop?.() ?? [];
         if (refused.length) return;
+        await ending?.();
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();

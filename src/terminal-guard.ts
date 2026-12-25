@@ -107,6 +107,9 @@ const refusals = ({ installs, data, primaries }: GuardPlaces, open: readonly str
   return [
     `(deny file-write* ${kept.map((p) => `(subpath ${quoted(p)})`).join(' ')})`,
     `(deny file-read-data (subpath ${quoted(data)}))`,
+    // F-174-T72: connecting to a Unix socket is not a file read; deny outbound sockets and hard links in the data folder.
+    `(deny network-outbound (literal ${quoted(join(data, 'terminals/host.sock'))}) (subpath ${quoted(data)}))`,
+    `(deny file-link (subpath ${quoted(data)}))`,
     `(deny file-write-unlink ${parents.map((p) => `(literal ${quoted(p)})`).join(' ')})`,
     // An install that is also a primary checkout stays closed as a whole.
     ...open.filter((p) => !installs.includes(p)).map(gitWrites),

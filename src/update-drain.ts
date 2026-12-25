@@ -14,6 +14,7 @@ import {
 } from './eva-jobs.ts';
 import { unfinishedActions } from './ledger-queries.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { terminalEnds, type TerminalEnds } from './terminal-end.ts';
 import {
   agentJobsRunning,
   applyService,
@@ -353,13 +354,24 @@ export async function lifecycleDrained<T>(
   }
 }
 
-/** `nodes lifecycle-apply`: drained for a stop or uninstall; a plan already applied returns its receipt at once. */
+/**
+ * `nodes lifecycle-apply`: drained for a stop or uninstall; a plan already applied returns its receipt at once. Only the
+ * owner comes this way, so both end the terminals too (F-174-T72); the updater applies its own stop and leaves them.
+ */
 export async function applyDrained(
   host: ServiceHost,
   plan: ServicePlan,
   confirm: string,
   options: DrainOptions = {},
+  ends: TerminalEnds = terminalEnds(host.context.home),
 ): Promise<ServiceReceipt> {
   if (serviceReceipt(host, plan.digest).state !== 'absent') return applyService(host, plan, confirm);
-  return lifecycleDrained(host.context.home, plan.action, () => applyService(host, plan, confirm), options);
+  const { action } = plan;
+  if (action !== 'stop' && action !== 'uninstall') return applyService(host, plan, confirm);
+  const work = async () => {
+    const receipt = await applyService(host, plan, confirm, undefined, undefined, () => ends.before());
+    if (receipt.state === 'completed') await ends.after(action === 'uninstall');
+    return receipt;
+  };
+  return lifecycleDrained(host.context.home, action, work, options);
 }

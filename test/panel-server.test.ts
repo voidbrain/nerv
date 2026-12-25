@@ -266,6 +266,10 @@ test('each kind of key opens only its own listener, and a panel only its own rou
   assert.equal((await p.call('/api/pairing/claim', { json: { ticket: mac } })).status, 400);
   for (const path of ['/', '/api/status', '/api/approvals', '/api/clients', '/api/panel?x=1', '/api/panel/'])
     assert.equal((await p.call(path, { token })).status, 403, path);
+  // F-174-T72: nor does it end the terminals, here or on another listener.
+  assert.equal((await p.call('/api/terminals/end', { method: 'POST', token })).status, 403);
+  assert.equal((await p.call('/api/terminals/end', { method: 'POST', token, to: p.native })).status, 401);
+  assert.equal((await p.call('/api/terminals/end', { method: 'POST', token: companion, to: p.native })).status, 403);
   assert.equal((await p.call('/api/panel', { token, headers: { Origin: 'https://example.com' } })).status, 403);
   const reader = await p.pair(['read'], 'Reader');
   const id = p.card('reminders.add', reminder());

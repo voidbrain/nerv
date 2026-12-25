@@ -2,6 +2,8 @@
  * F-174-T03: where each device last had its terminal windows. Only places, folder names and, for the file
  * window (F-174-T13), its file's path: nothing typed or shown.
  * F-174-T12: which of the launch buttons' fixed commands the owner has run once with their own Enter.
+ * F-174-T72: ids of open terminals kept until their end reaches the ledger, and opaque
+ * notes sent to the standalone terminal host at opening.
  * `device` is a paired device's id, or `dashboard` for a dashboard session.
  */
 import type { DatabaseSync } from 'node:sqlite';
@@ -17,6 +19,16 @@ CREATE TABLE IF NOT EXISTS terminal_layouts (
 CREATE TABLE IF NOT EXISTS terminal_commands (
   line TEXT PRIMARY KEY,
   first_run TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS terminal_open (
+  id TEXT PRIMARY KEY,
+  sortie_id TEXT NOT NULL,
+  folder TEXT NOT NULL,
+  device TEXT NOT NULL,
+  started TEXT NOT NULL,
+  mains TEXT NOT NULL,
+  label TEXT NOT NULL,
+  ended INTEGER NOT NULL DEFAULT 0
 );
 `;
 
@@ -82,4 +94,116 @@ export function useCommand(db: DatabaseSync, line: string): void {
     line,
     new Date().toISOString(),
   );
+}
+
+/** F-174-T72: an open terminal recorded in SQLite before opening so crashes leave none unknown or unclosed. */
+export interface OpenTerminalRecord {
+  id: string;
+  sortieId: string;
+  folder: string;
+  device: string;
+  started: string;
+  mains: Record<string, string>;
+  /** What the owner calls it: the agent and the folder. */
+  label: string;
+  /** Its end is in the ledger; the host still has to hear that, or a second end would be written for it. */
+  ended?: true;
+}
+
+/** F-174-T72: metadata passed as an opaque note to the standalone terminal host at opening (<= 16 KB). */
+export interface TerminalNote {
+  folder: string;
+  label: string;
+  path: string;
+  agent?: string;
+  device: string;
+  started: string;
+  sortieId: string;
+  mains: Record<string, string>;
+}
+
+export function encodeNote(note: TerminalNote): string {
+  return JSON.stringify(note);
+}
+
+export function parseNote(text: string): TerminalNote | undefined {
+  if (!text) return undefined;
+  try {
+    const v = JSON.parse(text) as Record<string, unknown>;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+    if (
+      typeof v.folder !== 'string' ||
+      typeof v.label !== 'string' ||
+      typeof v.path !== 'string' ||
+      typeof v.device !== 'string' ||
+      typeof v.started !== 'string' ||
+      typeof v.sortieId !== 'string'
+    )
+      return undefined;
+    if (v.agent !== undefined && typeof v.agent !== 'string') return undefined;
+    const rawMains = v.mains;
+    const mains: Record<string, string> = {};
+    if (rawMains && typeof rawMains === 'object' && !Array.isArray(rawMains)) {
+      for (const [k, sha] of Object.entries(rawMains)) {
+        if (typeof sha === 'string') mains[k] = sha;
+      }
+    }
+    return {
+      folder: v.folder,
+      label: v.label,
+      path: v.path,
+      ...(v.agent !== undefined ? { agent: v.agent } : {}),
+      device: v.device,
+      started: v.started,
+      sortieId: v.sortieId,
+      mains,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+export function listOpenTerminals(db: DatabaseSync): OpenTerminalRecord[] {
+  return (
+    db
+      .prepare(
+        'SELECT id, sortie_id, folder, device, started, mains, label, ended FROM terminal_open ORDER BY started, id',
+      )
+      .all() as {
+      id: string;
+      sortie_id: string;
+      folder: string;
+      device: string;
+      started: string;
+      mains: string;
+      label: string;
+      ended: number;
+    }[]
+  ).map((row) => ({
+    id: row.id,
+    sortieId: row.sortie_id,
+    folder: row.folder,
+    device: row.device,
+    started: row.started,
+    mains: JSON.parse(row.mains) as Record<string, string>,
+    label: row.label,
+    ...(row.ended && { ended: true as const }),
+  }));
+}
+
+export function saveOpenTerminal(db: DatabaseSync, entry: OpenTerminalRecord): void {
+  if (!UUID.test(entry.id)) throw new Error('Invalid terminal id.');
+  db.prepare(
+    `INSERT OR REPLACE INTO terminal_open (id, sortie_id, folder, device, started, mains, label)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(entry.id, entry.sortieId, entry.folder, entry.device, entry.started, JSON.stringify(entry.mains), entry.label);
+}
+
+/** Called in the same transaction as the ledger's end, so an exit handed over twice is written once. */
+export function endOpenTerminal(db: DatabaseSync, id: string): void {
+  db.prepare('UPDATE terminal_open SET ended = 1 WHERE id = ?').run(id);
+}
+
+export function forgetOpenTerminal(db: DatabaseSync, id: string): void {
+  db.prepare('DELETE FROM terminal_open WHERE id = ?').run(id);
 }

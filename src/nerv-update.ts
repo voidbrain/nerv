@@ -16,6 +16,7 @@ import {
   type ServiceHost,
 } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
+import { terminalsAllow } from './terminal-update.ts';
 import { drainingLine, drainingStep, drainLive, type DrainWait } from './update-drain.ts';
 import type { UpdateProgress } from './update-progress.ts';
 import { markUpdaterStep, settleUpdaterStatus, UPDATE_STEPS, withUpdaterSteps } from './updater-status.ts';
@@ -54,6 +55,8 @@ export interface NervUpdateDeps {
   onDrainWait?: (wait: DrainWait) => void;
   /** F-267: hears each step as it begins and ends. */
   progress?: UpdateProgress;
+  /** F-174-T72: asks the owner a question in this terminal; missing where nobody can answer. */
+  ask?: (question: string) => Promise<string>;
   /** B-555-T02: the free space where the update works; the real one by default. */
   freeGB?: () => number;
 }
@@ -100,6 +103,11 @@ export function outsideUpdaterDeps(
     lifecycleHost: () => deps.host,
     stopFirst: true,
     shortOfSpace: () => shortOfSpace(deps.host.context.home, source, deps.freeGB),
+    terminals: (revision) =>
+      terminalsAllow(
+        { home: deps.host.context.home, source, git: deps.git, language: deps.language ?? 'en', ask: deps.ask },
+        revision,
+      ),
     // The lifecycle admits only a commit the install folder can read.
     fetchRevision: async (revision) => {
       const r = await deps.git(['fetch', '--no-tags', 'origin', revision], source);

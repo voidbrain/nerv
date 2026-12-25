@@ -26,8 +26,9 @@ npm start -- launch # starts service and opens the signed-in dashboard
 ```bash
 nerv service install   # install and start user service
 nerv service status    # check running state
-nerv service stop      # stop cleanly
+nerv service stop      # stop cleanly; ends the terminals of the Coding page
 nerv service start     # start again
+nerv service restart   # stop and start; on macOS the terminals go on
 nerv service uninstall # remove service definition (keeps data)
 ```
 
