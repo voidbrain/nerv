@@ -560,6 +560,8 @@ export function writeWhole(path: string, text: string, mode = 0o600): void {
     closeSync(file);
   }
   renameSync(temporary, path);
+  // Windows cannot flush a folder (EPERM).
+  if (process.platform === 'win32') return;
   const folder = openSync(dirname(path), 'r');
   try {
     fsyncSync(folder);

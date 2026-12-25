@@ -105,7 +105,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       for (const box of await boxes()) rows.set(box.y, [...(rows.get(box.y) ?? []), box]);
       assert.equal(rows.size, 2);
       for (const row of rows.values()) assert.equal(new Set(row.map((b) => b.h)).size, 1, JSON.stringify(row));
-      for (const { h } of await boxes()) assert.ok(h >= 100 && h <= 130, `${h} px high`);
+      // With the wider letters of other systems one Italian line wraps: one line more.
+      const most = process.platform === 'darwin' ? 130 : 140;
+      for (const { h } of await boxes()) assert.ok(h >= 100 && h <= most, `${h} px high`);
 
       apps = [...drawnApps(), ...troubledApps()];
       await service.open(page);

@@ -497,7 +497,11 @@ test(
     // The stand-in's own build file, as a real process.
     await job(m, { build: runBuild }).run('standin', 'update');
     assert.equal(entry(m).current, `versions/${NEWER}`);
-    assert.equal(readFileSync(updateFile(m.place.home, 'standin', 'log'), 'utf8').trim(), 'HOME,LANG,PATH');
+    // Under test coverage Node hands its own variable to every child, whatever the environment given.
+    const names = readFileSync(updateFile(m.place.home, 'standin', 'log'), 'utf8')
+      .trim()
+      .split(',');
+    assert.equal(names.filter((n) => n !== 'NODE_V8_COVERAGE').join(), 'HOME,LANG,PATH');
     // One that hangs, with a child of its own: both end.
     const file = join(m.place.userHome, 'slow.mjs');
     const pid = join(m.place.userHome, 'pid');
