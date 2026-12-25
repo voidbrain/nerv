@@ -39,6 +39,15 @@
     "ui"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2518,
+      "train": 2681,
+      "commit": "830447c1fc90b5b64341f251e19fd0d6da1c236f"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
