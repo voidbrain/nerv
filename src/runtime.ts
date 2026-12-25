@@ -3,6 +3,7 @@ import { allApprovals } from './approval-pages.ts';
 import { provideModelLists, type ListedModel, type ModelLists } from './runner-models.ts';
 import type { NoticeLevel } from './notice-levels.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
+import type { OpenTerminalRecord } from './terminal-layout.ts';
 import type { SavedWindow } from './terminal-view.ts';
 import { agentAlive } from './agent-process.ts';
 import { freeGB, sweepRepo } from './disk-guard.ts';
@@ -852,6 +853,19 @@ export class Runtime implements StoreApi {
   }
   async recordTerminalClosed(end: TerminalEnd): Promise<void> {
     await this.nervous.call('terminal.closed', { ...end });
+  }
+  async recordTerminalUnknown(info: { id: string; seenAt: string }): Promise<void> {
+    await this.nervous.call('terminal.unknown', { ...info });
+  }
+  /** F-174-T72: the ids of the open terminals, so one lost with the Mac or its host gets its end. */
+  openTerminals(): Promise<OpenTerminalRecord[]> {
+    return this.nervous.call('terminal.openList', {}) as Promise<OpenTerminalRecord[]>;
+  }
+  async saveOpenTerminal(entry: OpenTerminalRecord): Promise<void> {
+    await this.nervous.call('terminal.openSave', { ...entry });
+  }
+  async forgetOpenTerminal(id: string): Promise<void> {
+    await this.nervous.call('terminal.openForget', { id });
   }
   /** F-174-T03: where a device last had its terminal windows. */
   terminalLayout(device: string): Promise<SavedWindow[]> {

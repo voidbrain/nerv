@@ -87,7 +87,7 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
     folders: () => [{ id: 'home', label: 'Home', path: home }],
     record: {
       open: async (x) => recordTerminalOpen(store.ledger, x),
-      close: async (x) => recordTerminalClosed(store.ledger, x),
+      close: async (x) => recordTerminalClosed(store, x),
     },
     layouts: {
       read: async (device) => readTerminalLayout(store.db, device),

@@ -3,9 +3,13 @@
  * action `terminal.open`: the signed-in owner's click is the approval, so its card is approved here and never sent. The
  * tool is in no list a model, pilot or job can read or propose from (`Ledger.knows` refuses it); this is the only way
  * to make one. Neither record holds what was typed or shown.
+ * F-174-T72: `recordTerminalUnknown` notes an unknown terminal found on the host at join.
  */
+import type { DatabaseSync } from 'node:sqlite';
 import type { Ledger } from './ledger.ts';
+import { transaction } from './sqlite-transaction.ts';
 import { OWNER_SOURCE } from './store.ts';
+import { endOpenTerminal } from './terminal-layout.ts';
 
 export interface TerminalOpening {
   folder: string;
@@ -13,6 +17,7 @@ export interface TerminalOpening {
   device: string;
 }
 export interface TerminalEnd {
+  id: string;
   sortieId: string;
   folder: string;
   device: string;
@@ -20,8 +25,9 @@ export interface TerminalEnd {
   ended: string;
   /** null when the terminal host went away, so nobody read the shell's exit code. */
   exitCode: number | null;
-  bytesIn: number;
-  bytesOut: number;
+  /** null when the terminal was lost with the host or the Mac, so nobody read its byte counts. */
+  bytesIn: number | null;
+  bytesOut: number | null;
   /** F-174-T29: primary checkouts whose `main` moved while it was open, to a commit `origin/main` does not have. */
   mainMoved?: string[];
 }
@@ -45,7 +51,20 @@ export function recordTerminalOpen(ledger: Ledger, { folder, label, device }: Te
   }
 }
 
-/** Adds the end to the sortie that opened the terminal. */
-export function recordTerminalClosed(ledger: Ledger, { sortieId, ...end }: TerminalEnd): void {
-  ledger.note(sortieId, 'terminal.closed', end);
+/** Adds the end to the sortie that opened the terminal, and marks it as ended in the same step (F-174-T72). */
+export function recordTerminalClosed(
+  store: { db: DatabaseSync; ledger: Ledger },
+  { id, sortieId, ...end }: TerminalEnd,
+): void {
+  transaction(store.db, () => {
+    store.ledger.note(sortieId, 'terminal.closed', end);
+    endOpenTerminal(store.db, id);
+  });
+}
+
+/** F-174-T72: records that the host held a terminal not opened by this base. */
+export function recordTerminalUnknown(ledger: Ledger, info: { id: string; seenAt: string }): void {
+  const sortieId = ledger.openSortie(OWNER_SOURCE, `Terminal: unknown (${info.id.slice(0, 8)})`, 'trusted');
+  ledger.note(sortieId, 'terminal.unknown', info);
+  ledger.close(sortieId, 'done');
 }

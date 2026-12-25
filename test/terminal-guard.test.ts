@@ -595,3 +595,50 @@ test('main moved by hand in packed-refs is noticed; a pull done elsewhere is not
   p.git(repo, 'push', '-q', 'origin', 'main');
   assert.deepEqual(await mainMoved(before), [], 'origin has it now');
 });
+
+test(
+  'F-174-T72: neither a terminal nor Codex can connect to the terminal host socket or read its secret',
+  mac,
+  async (t) => {
+    const p = place(t);
+    const folder = p.at('data/terminals');
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(join(folder, 'secret'), 'invented-host-secret', { mode: 0o600 });
+    const server = spawn(
+      process.execPath,
+      ['-e', "require('net').createServer((c) => c.end('outside')).listen('host.sock', () => console.log('ready'))"],
+      { cwd: folder, stdio: ['ignore', 'pipe', 'inherit'] },
+    );
+    t.after(() => server.kill());
+    await once(server.stdout, 'data');
+
+    const freeSock = spawnSync('/bin/sh', ['-c', '/usr/bin/nc -w 5 -U host.sock </dev/null'], {
+      cwd: folder,
+      encoding: 'utf8',
+    });
+    assert.equal(freeSock.stdout, 'outside');
+
+    const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-guard-sock-')));
+    t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+    const sock = join(folder, 'host.sock');
+    const secret = join(folder, 'secret');
+    for (const [who, run] of [
+      ['shell', p.sh],
+      ['codex', p.codex],
+    ] as const) {
+      const to = (name: string) => join(elsewhere, `${who}-${name}`);
+      for (const line of [
+        `cd '${folder}' && /usr/bin/nc -w 5 -U host.sock </dev/null`,
+        `ln -s '${sock}' '${to('link')}' && cd '${elsewhere}' && /usr/bin/nc -w 5 -U '${who}-link' </dev/null`,
+        `ln '${sock}' '${to('hard')}' && cd '${elsewhere}' && /usr/bin/nc -w 5 -U '${who}-hard' </dev/null`,
+        `mv '${p.at('data')}' '${p.at('data-2')}' && cd '${p.at('data-2/terminals')}' && /usr/bin/nc -w 5 -U host.sock </dev/null`,
+      ]) {
+        const r = run(line);
+        assert.doesNotMatch(r.stdout, /outside/, `${who}: ${line}`);
+      }
+      const readSecret = run(`cat '${secret}'`);
+      assert.notEqual(readSecret.status, 0, `${who}: secret unreadable`);
+      assert.doesNotMatch(readSecret.stdout, /invented-host-secret/, `${who}: secret not leaked`);
+    }
+  },
+);
