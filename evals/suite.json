@@ -326,6 +326,8 @@
     {
       "id": "browser-workshop-f",
       "files": [
+        "test/workshop-river-folds.browser.mjs",
+        "test/workshop-move.browser.mjs",
         "test/workshop-summary-gaps.browser.mjs",
         "test/workshop-kanban-fit.browser.mjs",
         "test/workshop-dim.browser.mjs",
@@ -351,7 +353,7 @@
         "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 35
+      "minimumTests": 39
     },
     {
       "id": "browser-workshop-g",
@@ -422,15 +424,12 @@
       "id": "browser-workshop-j",
       "files": [
         "test/workshop-done-head.browser.mjs",
-        "test/workshop-notes.browser.mjs",
-        "test/workshop-move.browser.mjs",
         "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
         "test/coding-page.browser.mjs",
         "test/apps-page.browser.mjs",
         "test/terminal-drop.browser.mjs",
-        "test/terminals.browser.mjs",
-        "test/workshop-river-folds.browser.mjs"
+        "test/terminals.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -443,11 +442,12 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 20
+      "minimumTests": 14
     },
     {
       "id": "browser-workshop-k",
       "files": [
+        "test/workshop-notes.browser.mjs",
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
         "test/workshop-keep-time.browser.mjs",
@@ -470,7 +470,7 @@
         "dashboard-operator",
         "waiting-state"
       ],
-      "minimumTests": 22
+      "minimumTests": 24
     },
     {
       "id": "browser-workshop-l",
