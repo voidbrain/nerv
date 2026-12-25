@@ -9,9 +9,11 @@ import {
   updateQuestion,
   updateResult,
   isAppAddress,
+  isPanelAddress,
   isLoopbackHost,
   isOpeningMessage,
   openProblem,
+  panelCard,
   stopQuestion,
 } from '../src/apps-view.ts';
 
@@ -153,4 +155,23 @@ test('F-265-T07: how it ended is one sentence', () => {
   const update = { installed: 'a'.repeat(40), newest: 'b'.repeat(40) };
   const failed = row({ update, buttons: ['open', 'update'], failed: { why: 'try' } });
   assert.equal(updateResult(failed, 'en'), 'Stand-in: Off · Not updated: the new version did not answer');
+});
+
+test('F-011-T10: a paired panel is a card without a state, opened only at its own page', () => {
+  const panel = { id: 'p1', name: 'Desk panel', host: 'desk-1', address: 'http://desk-1.local/nerv' };
+  const [en, it] = (['en', 'it'] as const).map((lang) => panelCard(panel, lang));
+  assert.equal(en!.heading, '📟 Desk panel');
+  assert.deepEqual([en!.state, en!.open, en!.stop, en!.update, en!.back], ['', true, false, false, false]);
+  assert.match(en!.note, /desk-1\.local.*same Wi-Fi/);
+  assert.match(it!.note, /desk-1\.local.*stesso Wi-Fi/);
+  for (const address of [
+    'http://desk-1.local/nerv?x=1',
+    'http://desk-1.local.example.org/nerv',
+    'http://a@desk-1.local/nerv',
+    'https://example.org/nerv',
+    'javascript:alert(1)',
+  ]) {
+    assert.equal(isPanelAddress(address), false, address);
+    assert.equal(panelCard({ ...panel, address }, 'en').open, false, address);
+  }
 });
