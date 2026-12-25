@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-174-T73",
+  "parent": "F-174",
+  "title": "A terminal for work on NERV itself, without the guard, opened on purpose",
+  "goal": "The owner can do everything in NERV's terminals that they do in herdr, and mistakes stay as hard as today everywhere else",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-25 in chat, on moving from herdr: \"An update or restart of NERV ends every terminal: can we do something? keep / save / restore?\"; on the protected folders: \"we did to avoid unintentional actions but this must not block working and migration\"; on the limit of 8 and on the agent view and --bg: \"can raise\"",
+    "The guard stays the default for every terminal and every launch button. A second, separate choice when a terminal is opened, never remembered and never the first one, opens it without the guard: nerv commands, git pull in the primary checkouts, sudo, and Claude's agent view and --bg work there",
+    "Only from a page open on the base's own Mac with the owner signed in: a paired phone, another base, a model and a coding job cannot open one or type in one, checked by the service and not by the page, with a failing test for each",
+    "Its window says all the time, in words and not by colour alone, that nothing is protected there. The ledger marks it",
+    "Security review. English and Italian, browser test with axe"
+  ],
+  "dependsOn": [
+    "F-174-T29"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-25",
+      "text": "Landed in a merge train",
+      "pr": 2696,
+      "train": 2697,
+      "commit": "04a51cea7f448da637f3bf4722e371df17490093"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2696,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
