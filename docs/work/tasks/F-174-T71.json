@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-174-T71",
+  "parent": "F-174",
+  "title": "Files found after a drop come in the order of the folders",
+  "goal": "The choice between two files of one name is always in the same order",
+  "status": "implemented",
+  "acceptance": [
+    "Found 2026-12-25 on #2687's CI: test/terminal-drop.browser.mjs got Downloads before Desktop, because the folders are searched side by side and the paths came back in the order they answered",
+    "Failing test first: with one folder answering late, the paths come in the order of the roots, whichever is late"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2690,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

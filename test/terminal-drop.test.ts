@@ -213,6 +213,19 @@ test('a dropped file is found by name, size and date where NERV may look, and no
   );
 });
 
+test('files found side by side come in the order of the folders, whichever answers first', async (t) => {
+  const m = mac(t);
+  const roots = dropRoots(m.folders, m.folders[1]!);
+  const at = [m.put('code/relay.worktrees/fix/a.txt'), m.put('Desktop/a.txt'), m.put('Downloads/old/a.txt')];
+  for (const slow of ['Desktop', 'code/relay.worktrees/fix']) {
+    const open = async (path: string) => {
+      if (path === join(m.home, slow)) await new Promise((done) => setTimeout(done, 100));
+      return opendir(path);
+    };
+    assert.deepEqual((await findDropped(m.dropped('a.txt'), roots, { open })).paths, at, `${slow} answers last`);
+  }
+});
+
 test('Documents, which can be large, is searched last, after the repositories', async (t) => {
   const m = mac(t);
   const at = [m.put('Desktop/a.txt'), m.put('code/relay/a.txt')];
