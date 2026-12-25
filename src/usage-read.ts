@@ -30,6 +30,8 @@ export async function readUsage(store: StoreApi, usageStore: string): Promise<Us
   );
 }
 
+const agentName = (provider: string) => (provider.charAt(0).toUpperCase() + provider.slice(1)).slice(0, 15);
+
 /** What a small screen shows of it: at most three agents, the shortest two windows each; only readings that hold. */
 export function panelUsage(view: UsageView, now: number) {
   if (view.state !== 'ready') return [];
@@ -37,22 +39,22 @@ export function panelUsage(view: UsageView, now: number) {
     const ms = Date.parse(iso ?? '') - now;
     return Number.isFinite(ms) ? Math.max(0, Math.floor(ms / 1000)) : null;
   };
-  return view.providers
-    .map((p) => ({
-      name: (p.provider.charAt(0).toUpperCase() + p.provider.slice(1)).slice(0, 15),
-      limit: !!p.limitHit,
-      windows: [
-        ...p.windows
-          .filter((w) => !w.stale)
-          .map((w) => ({ ...w, used: Math.round(w.usedPercent), pace: w.expectedPercent, over: w.tone === 'danger' })),
-        ...(p.unknown ?? []).map((w) => ({ ...w, used: null, pace: null, over: false })),
-      ]
-        .sort((a, b) => (a.windowMinutes ?? Infinity) - (b.windowMinutes ?? Infinity))
-        .slice(0, 2)
-        .map(({ letter, used, pace, over, resetsAt }) => ({ letter, used, pace, over, resetS: left(resetsAt) })),
-    }))
-    .filter((p) => p.limit || p.windows.length)
-    .slice(0, 3);
+  const agents = view.providers.map((p) => ({
+    name: agentName(p.provider),
+    limit: !!p.limitHit,
+    windows: [
+      ...p.windows
+        .filter((w) => !w.stale)
+        .map((w) => ({ ...w, used: Math.round(w.usedPercent), pace: w.expectedPercent, over: w.tone === 'danger' })),
+      ...(p.unknown ?? []).map((w) => ({ ...w, used: null, pace: null, over: false })),
+    ]
+      .sort((a, b) => (a.windowMinutes ?? Infinity) - (b.windowMinutes ?? Infinity))
+      .slice(0, 2)
+      .map(({ letter, used, pace, over, resetsAt }) => ({ letter, used, pace, over, resetS: left(resetsAt) })),
+  }));
+  // One without a reading is shown as such, never silently missing.
+  const none = view.noLimit.map((n) => ({ name: agentName(n.provider), limit: false, windows: [] }));
+  return [...agents, ...none].slice(0, 3);
 }
 
 /** The Claude API credit NERV counts (config.json apiCredit.grants), together, with the days to the first end. */
