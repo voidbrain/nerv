@@ -18,7 +18,7 @@ function isMenuButton(tag: string): boolean {
 }
 
 function hasDisclosure(text: string): boolean {
-  return /aria-expanded|<details\b/.test(text.replace(OPENING_TAG, (tag) => (isMenuButton(tag) ? '' : tag)));
+  return /aria-expanded|<details\b/.test(text.replace(OPENING_TAG, (tag) => (isMenuButton(tag) ? ' ' : tag)));
 }
 
 interface Role {
