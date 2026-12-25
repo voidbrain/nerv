@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1315.75 h agent + 30.75 h owner across 903 open steps of 134 features and 174 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1316.25 h agent + 30.75 h owner across 904 open steps of 134 features and 174 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3441,7 +3441,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 10.75 h agent + 0.25 h owner | [B-543-T02](#b-543-t02), [F-265-T05](#f-265-t05) | — | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 11.25 h agent + 0.25 h owner | [B-543-T02](#b-543-t02), [F-265-T05](#f-265-t05) | — | 🤖 | ⏳ 🧑‍🔧 | — |
 
 💻 **→** Next: F-011-T02 — Agent: live menu and service-button acceptance on the Mac (Planned).
 
@@ -3456,9 +3456,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="f-011-t02"></a>F-011-T02 — Agent: live menu and service-button acceptance on the Mac | — | 0 h | 0.5 h | Planned | — | [F-011-T05](#f-011-t05) | companion-and-phone | 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
-| 🟡 Medium | <a id="f-011-t08"></a>F-011-T08 — The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato | — | 0 h | 3 h | Implemented; verification pending | — | [F-011-T09](#f-011-t09), [F-011-T11](#f-011-t11), [F-011-T12](#f-011-t12), [F-011-T13](#f-011-t13) | companion-and-phone | 🤖 | [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link |
+| 🟡 Medium | <a id="f-011-t08"></a>F-011-T08 — The panel link: a paired Mosaico on the home Wi-Fi reads the status, decides cards and asks Misato | — | 0 h | 3 h | Implemented; verification pending | — | [F-011-T09](#f-011-t09), [F-011-T11](#f-011-t11), [F-011-T12](#f-011-t12), [F-011-T13](#f-011-t13), [F-011-T14](#f-011-t14) | companion-and-phone | 🤖 | [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link |
 | 🟢 Small | <a id="f-011-t12"></a>F-011-T12 — A panel's question gets its answer however long Misato takes | — | 0 h | 1 h | Implemented; verification pending | [F-011-T08](#f-011-t08) | — | companion-and-phone | 🤖 | [PR #2680](https://github.com/voidbrain/nerv/pull/2680) late and quick answers for a panel |
 | 🟢 Small | <a id="f-011-t13"></a>F-011-T13 — The Mosaico's rings show every agent, also one without a reading | — | 0 h | 0.5 h | Implemented; verification pending | [F-011-T08](#f-011-t08) | — | companion-and-phone | 🤖 | [PR #2682](https://github.com/voidbrain/nerv/pull/2682) every agent in the rings |
+| 🟢 Small | <a id="f-011-t14"></a>F-011-T14 — The Mosaico gets a fourth agent, and one more way to ask about the queues | — | 0 h | 0.5 h | Implemented; verification pending | [F-011-T08](#f-011-t08) | — | companion-and-phone | 🤖 | [PR #2684](https://github.com/voidbrain/nerv/pull/2684) a fourth agent and one more queue question |
 | 🟢 Small | <a id="f-011-t07"></a>F-011-T07 — Record from the Mac app session: the companion starts at log-in | — | 0 h | 0.25 h | Planned | [B-543-T02](#b-543-t02) | [F-011-T05](#f-011-t05) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
 | 🟢 Small | <a id="f-011-t05"></a>F-011-T05 — Record the evidence of F-011-T02 and close it | 0.25 h | 0 h | 0.25 h | Planned | [F-011-T02](#f-011-t02), [F-011-T07](#f-011-t07) | [F-011-T03](#f-011-t03) | companion-and-phone | ⏳ 🤖 | [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage |
 | 🟢 Small | <a id="f-011-t03"></a>F-011-T03 — Live notification permission acceptance | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-011-T05](#f-011-t05) | [F-011-T06](#f-011-t06) | companion-and-phone | ⏳ 🧑‍🔧 | — |
@@ -3466,7 +3467,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-011-t09"></a>F-011-T09 — The panel link: pausing a queue, the printer's progress and a notice before the key ends | — | 0 h | 3 h | Planned | [F-011-T08](#f-011-t08) | — | companion-and-phone | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-011-t10"></a>F-011-T10 — The Apps page shows a paired panel with a link to its own page | — | 0 h | 1 h | Planned | [F-265-T05](#f-265-t05) | — | companion-and-phone | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-011-t11"></a>F-011-T11 — A paired panel shows the coding agents' allowances | — | 0 h | 1 h | Planned | [F-011-T08](#f-011-t08) | — | companion-and-phone | ⏳ 🤖 | [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel |
-| 🟣 Very large | **Total** | 0.75 h (3 of 13 steps) | 0 h (0 of 13 steps recorded) | 10.75 h agent + 0.25 h owner | 2 of 13 completed | | | | | |
+| 🟣 Very large | **Total** | 0.75 h (3 of 14 steps) | 0 h (0 of 14 steps recorded) | 11.25 h agent + 0.25 h owner | 2 of 14 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -3484,7 +3485,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-011-T08: [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link · F-011-T11: [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel · F-011-T12: [PR #2680](https://github.com/voidbrain/nerv/pull/2680) late and quick answers for a panel · F-011-T13: [PR #2682](https://github.com/voidbrain/nerv/pull/2682) every agent in the rings. — |
+| PR / evidence | Steps: F-011-T02: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T05: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage · F-011-T07: [PR #2284](https://github.com/voidbrain/nerv/pull/2284) owner-step triage; [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-011-T08: [PR #2675](https://github.com/voidbrain/nerv/pull/2675) panel link · F-011-T11: [PR #2679](https://github.com/voidbrain/nerv/pull/2679) allowances and credit for a panel · F-011-T12: [PR #2680](https://github.com/voidbrain/nerv/pull/2680) late and quick answers for a panel · F-011-T13: [PR #2682](https://github.com/voidbrain/nerv/pull/2682) every agent in the rings · F-011-T14: [PR #2684](https://github.com/voidbrain/nerv/pull/2684) a fourth agent and one more queue question. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-01 |
