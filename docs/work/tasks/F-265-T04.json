@@ -32,6 +32,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
