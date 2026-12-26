@@ -1122,3 +1122,15 @@ for (const [phrase, language, parts] of [
       assert.equal(askedStart(text, none.plate), false, 'a yes to a plate with a warning is no yes to another');
     }
   });
+
+test('F-087: a way up asked for a blueprint part is refused in words, never dropped', async () => {
+  const none = read(() => {
+    throw new Error('not read');
+  });
+  const out = await prepareBlueprintPrint("print Smoke's left foot face down", none);
+  assert.ok('reply' in out && out.reply.needsAnswer);
+  assert.match(out.reply.reply, /^Smoke's parts come from Blueprints .* I cannot choose the way up/);
+  const it = await prepareBlueprintPrint('stampa il piedino di Smoke capovolto', none);
+  assert.ok('reply' in it);
+  assert.match(it.reply.reply, /il verso non lo posso scegliere/);
+});
