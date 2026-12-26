@@ -4,7 +4,7 @@
   "parent": "B-620",
   "title": "Failing case first: the three tests pass with their slow part delayed",
   "goal": "Failing case first: the three tests pass with their slow part delayed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass."
   ],
@@ -32,11 +32,11 @@
     "Material scope growth or effort increase goes to the owner before adoption"
   ],
   "effort": {
-    "size": "medium",
+    "size": "small",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Only CI, Windows included, is left.",
     "reviewed": "2026-12-26",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -47,6 +47,10 @@
     {
       "pr": 2748,
       "note": "terminal exit code"
+    },
+    {
+      "pr": 2749,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
