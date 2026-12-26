@@ -1,6 +1,6 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
- * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --no-join), and the failing ones are
+ * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (in one run, --no-join), and the failing ones are
  * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
@@ -264,10 +264,11 @@ function sentBack(rows: ReturnType<LanderLike['rows']>, repo: string, pr: { pr: 
 }
 
 /**
- * Starts the repository's lander for its green PRs, each requested alone. Review of #2023 (security): a train of one
- * joins every other green, non-draft PR of its base, with no verdict or fork check (tools/merge-when-green.mjs,
- * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which lands only the PR named
- * and joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
+ * Starts the repository's lander for its green PRs, each requested as 'one' by the queue. Review of #2023 (security): a
+ * train of one joins every other green, non-draft PR of its base, with no verdict or fork check
+ * (tools/merge-when-green.mjs, F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --no-join, which
+ * lands only the PRs named and joins nothing. B-562: the lander runs the queue's waiting PRs of a repository as one run
+ * (src/lander.ts), with one --expect head for each. A repository whose lander still has waiting or running
  * rows gets nothing: the PRs it holds are its own, and a second request would be a second lander.
  */
 export async function landGreenPrs(
