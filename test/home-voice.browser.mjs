@@ -132,6 +132,43 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
       await say('Remind me later');
       await until(`${SAID}.some((l) => l.includes('Neutral failure'))`);
       await evaluate(`window.restoreFetch()`);
+
+      // A yes whose request fails is said in the chat.
+      const failing = (/** @type {string} */ path) =>
+        evaluate(
+          `{ const original = window.fetch; window.fetch = (input, init) => String(input).includes('/api/voice/${path}') ? Promise.resolve(new Response('{"error":"Neutral ${path} failure"}', { status: 500 })) : original(input, init); window.restoreFetch = () => { window.fetch = original; }; }`,
+        );
+      await failing('confirm');
+      await say('Remind me at noon');
+      await until(`!!${card('nerv-home-chat .heard .yes')}`);
+      await evaluate(press('nerv-home-chat .heard .yes'));
+      await until(`${SAID}.some((l) => l.includes('Neutral confirm failure'))`);
+      await evaluate(`window.restoreFetch()`);
+
+      // The answer is there, but its voice fails, in the service or in the browser: that is said too, and goes with the next one.
+      const unread = `(${card('nerv-home-chat')}.textContent.includes('could not be read aloud'))`;
+      if (
+        !(await evaluate(
+          `${card('nerv-home-chat .aloud input, nerv-home-chat .aloud [role="switch"]')}?.checked ?? false`,
+        ))
+      )
+        await evaluate(press('nerv-home-chat .aloud'));
+      const answered = async (/** @type {string} */ words) => {
+        await say(words);
+        await until(`!!${card('nerv-home-chat .heard .yes')}`);
+        await evaluate(press('nerv-home-chat .heard .yes'));
+        await until(`${SAID}.some((l) => l.includes(${JSON.stringify('Done: ')} + ${JSON.stringify(words)}))`);
+      };
+      await failing('speak');
+      await answered('Remind me at one');
+      await until(unread);
+      await evaluate(`window.restoreFetch(); window.__utterance = null`);
+      await answered('Remind me at two');
+      await until(`!!window.__utterance && !${unread}`);
+      await evaluate(`window.__utterance.onerror({ error: 'interrupted' })`);
+      assert.equal(await evaluate(unread), false, 'a voice that was stopped is no failure');
+      await evaluate(`window.__utterance.onerror({ error: 'synthesis-failed' })`);
+      await until(`${unread} && !${card('nerv-home-chat .stop')}`);
       assert.deepEqual(errors, [], 'no page errors');
     });
   }),
