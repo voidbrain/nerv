@@ -6,7 +6,8 @@
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
   "status": "implemented",
   "acceptance": [
-    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day"
+    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day",
+    "2026-12-26, read on main: the step stays open. Left: The code is there, but no test checks that the Your turn tab itself, its number and its list, leaves the step out."
   ],
   "dependsOn": [],
   "resources": [

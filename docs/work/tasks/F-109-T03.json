@@ -10,7 +10,8 @@
     "Owner confirms on the live dashboard",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
-    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms the card and its one Apply on the live dashboard (the cards are now the Pilots panel on /full, F-130-T29)."
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms the card and its one Apply on the live dashboard (the cards are now the Pilots panel on /full, F-130-T29).",
+    "2026-12-26, read on main: the step stays open. Left: Edit a pilot in the live dashboard and say whether it is right that on /full its card saves the names and the Models panel saves the model."
   ],
   "dependsOn": [
     "F-109-T02"

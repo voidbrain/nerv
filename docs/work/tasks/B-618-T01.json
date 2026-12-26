@@ -6,7 +6,8 @@
   "goal": "Text typed into a terminal while NERV joins again can be dropped without a word",
   "status": "implemented",
   "acceptance": [
-    "The terminal's own window says once that what was typed meanwhile was not sent"
+    "The terminal's own window says once that what was typed meanwhile was not sent",
+    "2026-12-26, read on main: the step stays open. Left: No test shows that the terminal's window displays the notice when NERV sends inputLost."
   ],
   "dependsOn": [],
   "resources": [

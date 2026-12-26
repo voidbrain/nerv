@@ -20,7 +20,8 @@
     "Owner confirms one change on the live dashboard",
     "2026-12-06, kept implemented (verify sweep): needs the owner's check",
     "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): needs the owner's check",
-    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms one settings change on the live dashboard."
+    "2026-12-22, kept implemented (closing sweep #2390): left: the owner confirms one settings change on the live dashboard.",
+    "2026-12-26, read on main: the step stays open. Left: Change one setting on the live dashboard, press Apply and see that it stays."
   ],
   "dependsOn": [
     "F-110-T02"
