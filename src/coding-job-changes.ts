@@ -62,7 +62,7 @@ export async function readCodingJobDiff(
   for (const file of n === null ? files : [files[n]!]) {
     let diff = '';
     // Once the room is used up the other files are not read.
-    if (!file.missing && text.length < max) {
+    if ((!file.missing || file.missing === 'submodule') && text.length < max) {
       const paths = file.from === undefined ? [file.path] : [file.from, file.path];
       const options = [...SUBMODULES_TOO, '-M', '--no-color', '--no-ext-diff', '--no-textconv'];
       diff = redactDiff((await git(['diff', ...options, base, head, '--', ...paths])).toString()).text;

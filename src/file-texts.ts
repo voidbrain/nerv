@@ -7,7 +7,8 @@ export { MAX_TEXT };
 
 /** One side of a file: its text with secrets hidden, or why there is none. */
 export type FileText =
-  { text: string; hidden: boolean } | { missing: 'absent' | 'binary' | 'large' | 'link' | 'name'; size?: number };
+  | { text: string; hidden: boolean }
+  | { missing: 'absent' | 'binary' | 'large' | 'link' | 'name' | 'submodule'; size?: number; commit?: string };
 
 /** A file at a commit or a tree. `commit` is a full hash: the caller resolves a branch first. */
 export interface FileAt {
@@ -24,13 +25,15 @@ export interface ChangedFile {
   added?: number;
   removed?: number;
   /** `name`: the name is not UTF-8, so the file cannot be asked for by it. */
-  missing?: 'binary' | 'large' | 'name';
+  missing?: 'binary' | 'large' | 'name' | 'submodule';
   /** What it became, when that is not only its text: a program one can run or no longer, a link or a file again. */
   turned?: 'program' | 'plain' | 'link' | 'file';
   /** How many of its changed lines hide a secret value; absent for none, and when the job's text is too much to read. */
   hides?: number;
   before?: number;
   after?: number;
+  /** The commit a submodule pointed to before and after, when this entry is one. */
+  commits?: { before?: string; after?: string };
 }
 
 /** Runs git with these arguments and this input, and gives what it wrote. */
@@ -53,6 +56,7 @@ export async function repositoryGit(repoPath: string): Promise<RunGit> {
 const unreadable = (path: string) => path.includes('\uFFFD');
 const LINK = '120000';
 const PROGRAM = '100755';
+const SUBMODULE = '160000';
 
 /** What a file's kind became, from Git's modes of a file that was there before and is there now. */
 export function turnedTo(before: string, after: string): ChangedFile['turned'] {
@@ -80,6 +84,7 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
   const files: ChangedFile[] = [];
   const ids: string[] = [];
   const kinds: boolean[] = [];
+  const submodules: (ChangedFile['commits'] | undefined)[] = [];
   let at = 0;
   // First a line per file with its state, then a line per file with its counts, in the same order.
   while (parts[at]?.startsWith(':')) {
@@ -87,9 +92,15 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
     const state = STATES[letter![0]!] ?? 'modified';
     ids.push(before!, after!);
     const from = state === 'renamed' ? { from: parts[at++]! } : {};
-    const turned = state === 'added' || state === 'deleted' ? undefined : turnedTo(was!, is!);
+    const submodule = was === SUBMODULE || is === SUBMODULE;
+    const turned = submodule || state === 'added' || state === 'deleted' ? undefined : turnedTo(was!, is!);
     files.push({ path: parts[at++]!, ...from, state, ...(turned ? { turned } : {}) });
     kinds.push(letter === 'T');
+    submodules.push(
+      submodule
+        ? { ...(was === SUBMODULE ? { before: before! } : {}), ...(is === SUBMODULE ? { after: after! } : {}) }
+        : undefined,
+    );
   }
   // Each file's two contents, by their object: "<object> blob <bytes>", or no bytes for a side that is absent or a link
   // to another project.
@@ -99,17 +110,24 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
     if (file.from !== undefined) at += 2;
     const bytes = [sizes[2 * i], sizes[2 * i + 1]].map((line) => / blob (\d+)$/.exec(line ?? '')?.[1]);
     const name = unreadable(file.path) || unreadable(file.from ?? '');
+    const commits = submodules[i];
     const missing = name
       ? 'name'
-      : added === '-'
-        ? 'binary'
-        : bytes.some((n) => Number(n ?? 0) > MAX_TEXT)
-          ? 'large'
-          : undefined;
+      : commits
+        ? 'submodule'
+        : added === '-'
+          ? 'binary'
+          : bytes.some((n) => Number(n ?? 0) > MAX_TEXT)
+            ? 'large'
+            : undefined;
     if (!missing) Object.assign(file, { added: Number(added), removed: Number(removed) });
     else {
       file.missing = missing;
       if (name) continue;
+      if (commits) {
+        file.commits = commits;
+        continue;
+      }
       if (bytes[0]) file.before = Number(bytes[0]);
       if (bytes[1]) file.after = Number(bytes[1]);
     }
@@ -128,7 +146,9 @@ export async function readChangedFiles(repoPath: string, before: string, after: 
   if (diffs.length !== kinds.reduce((n, two) => n + (two ? 2 : 1), 0))
     throw new Error("Git's list of files and its diff do not match.");
   for (const [i, file] of files.entries()) {
-    const lines = diffs.splice(0, kinds[i] ? 2 : 1).reduce((n, own) => n + hiddenLines(own), 0);
+    const own = diffs.splice(0, kinds[i] ? 2 : 1);
+    if (file.missing === 'submodule') continue;
+    const lines = own.reduce((n, part) => n + hiddenLines(part), 0);
     if (lines) file.hides = lines;
   }
   return files;
@@ -153,8 +173,9 @@ export async function readFileTexts(
     const [entry] = (await git(['ls-tree', '-z', '-l', '--full-tree', commit, '--', path])).toString().split('\0');
     const found = /^(\d+) (\w+) ([0-9a-f]+) +(\d+|-)\t/.exec(entry ?? '');
     if (!found || found[2] === 'tree') return { missing: 'absent' };
-    // A symlink's text is another path, and a submodule is a commit of another repository.
-    if (found[1] === '120000' || found[2] !== 'blob') return { missing: 'link' };
+    if (found[1] === SUBMODULE && found[2] === 'commit') return { missing: 'submodule', commit: found[3]! };
+    // A symlink's text is another path.
+    if (found[1] === LINK || found[2] !== 'blob') return { missing: 'link' };
     const size = Number(found[4]);
     if (size > MAX_TEXT) return { missing: 'large', size };
     const data = await git(['cat-file', 'blob', found[3]!]);

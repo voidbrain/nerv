@@ -4,13 +4,14 @@
   "parent": "B-573",
   "title": "List a submodule's change in the job view and the Changes tab, without entering it",
   "goal": "List a submodule's change in the job view and the Changes tab, without entering it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The new test lists the submodule with its commit before and after and failed before the fix; the B-390 tests still pass, so git enters no submodule the job's index names."
   ],
   "dependsOn": [],
   "resources": [
-    "src/coding-job.ts", "src/file-texts.ts"
+    "src/coding-job.ts",
+    "src/file-texts.ts"
   ],
   "capabilities": [
     "bounded-edit"

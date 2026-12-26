@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -110,3 +110,107 @@ test('the page reads both signed in only; a list that is out of date says so', a
     await new Promise<void>((done) => server.close(() => done()));
   }
 });
+
+/** A real repository with two commits, to be referenced as a submodule. */
+function makeInner(dir: string): { first: string; second: string } {
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  writeFileSync(join(dir, 'part.ts'), 'export const part = 1;\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'one');
+  const first = git(dir, 'rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'part.ts'), 'export const part = 2;\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'two');
+  return { first, second: git(dir, 'rev-parse', 'HEAD') };
+}
+
+test('B-573: a job that only changes, adds or removes submodules lists each with its commits', async () => {
+  const sub = makeInner(join(root, 'sub-inner'));
+  const subRepo = join(root, 'sub-sample');
+  const subJobId = 'job-sub00001';
+  const subFolder = codingJobWorktree(subRepo, subJobId);
+  execFileSync('git', ['init', '-q', '-b', 'main', subRepo]);
+  const ignore = (path: string) => `[submodule "${path}"]\n\tpath = ${path}\n\turl = ./x\n\tignore = all\n`;
+  writeFileSync(join(subRepo, '.gitmodules'), ignore('vendor/keep') + ignore('vendor/gone') + ignore('vendor/added'));
+  git(subRepo, 'add', '.gitmodules');
+  git(subRepo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/keep`);
+  git(subRepo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/gone`);
+  git(subRepo, 'commit', '-qm', 'start');
+
+  mkdirSync(join(root, 'sub-sample.worktrees'), { recursive: true });
+  git(subRepo, 'worktree', 'add', '-q', '-b', `coding/${subJobId}`, subFolder);
+  git(subFolder, 'update-index', '--cacheinfo', `160000,${sub.second},vendor/keep`);
+  git(subFolder, 'rm', '-q', '--cached', 'vendor/gone');
+  git(subFolder, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},vendor/added`);
+  git(subFolder, 'commit', '-qm', 'update submodules');
+
+  const loc = findCodingJob([{ localPath: subRepo, defaultBranch: 'main' }], subJobId)!;
+  const { head, files } = await readCodingJobChanges(loc);
+  assert.deepEqual(files, [
+    { path: 'vendor/added', state: 'added', missing: 'submodule', commits: { after: sub.second } },
+    { path: 'vendor/gone', state: 'deleted', missing: 'submodule', commits: { before: sub.first } },
+    { path: 'vendor/keep', state: 'modified', missing: 'submodule', commits: { before: sub.first, after: sub.second } },
+  ]);
+  assert.deepEqual(await readCodingJobFile(loc, head, 0), {
+    before: { missing: 'absent' },
+    after: { missing: 'submodule', commit: sub.second },
+  });
+  assert.deepEqual(await readCodingJobFile(loc, head, 1), {
+    before: { missing: 'submodule', commit: sub.first },
+    after: { missing: 'absent' },
+  });
+  assert.deepEqual(await readCodingJobFile(loc, head, 2), {
+    before: { missing: 'submodule', commit: sub.first },
+    after: { missing: 'submodule', commit: sub.second },
+  });
+});
+
+test(
+  'B-573: Changes tab reads never enter a prepared submodule folder named by the job',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const evilSub = join(root, 'sub-evil');
+    const sub = makeInner(evilSub);
+    const evilGit = join(evilSub, '.git');
+    const diffScript = join(root, 'job-sub-diff.sh');
+    writeFileSync(diffScript, `#!/bin/sh\ntouch "${join(root, 'ran-jc-diff')}"\n`);
+    chmodSync(diffScript, 0o755);
+    git(evilSub, 'config', 'core.fsmonitor', `touch "${join(root, 'ran-jc-fsmonitor')}"; false`);
+    git(evilSub, 'config', 'diff.external', diffScript);
+    git(evilSub, 'config', 'filter.job.clean', `touch "${join(root, 'ran-jc-filter')}"; cat`);
+    mkdirSync(join(evilGit, 'info'), { recursive: true });
+    writeFileSync(join(evilGit, 'info', 'attributes'), '* filter=job\n');
+
+    const subRepo = join(root, 'sub-guard');
+    const subJobId = 'job-sub00002';
+    const subFolder = codingJobWorktree(subRepo, subJobId);
+    execFileSync('git', ['init', '-q', '-b', 'main', subRepo]);
+    git(subRepo, 'config', 'diff.submodule', 'log');
+    const plant = (dir: string) => {
+      mkdirSync(join(dir, 'nested'), { recursive: true });
+      writeFileSync(join(dir, 'nested', '.git'), `gitdir: ${evilGit}\n`);
+      writeFileSync(join(dir, 'nested', 'part.ts'), 'export const part = 9;\n');
+    };
+    plant(subRepo);
+    git(subRepo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},nested`);
+    git(subRepo, 'commit', '-qm', 'start');
+
+    mkdirSync(join(root, 'sub-guard.worktrees'), { recursive: true });
+    git(subRepo, 'worktree', 'add', '-q', '-b', `coding/${subJobId}`, subFolder);
+    plant(subFolder);
+    git(subFolder, 'update-index', '--cacheinfo', `160000,${sub.second},nested`);
+    git(subFolder, 'commit', '-qm', 'bump');
+
+    const loc = findCodingJob([{ localPath: subRepo, defaultBranch: 'main' }], subJobId)!;
+    const { head, files } = await readCodingJobChanges(loc);
+    assert.deepEqual(files, [
+      { path: 'nested', state: 'modified', missing: 'submodule', commits: { before: sub.first, after: sub.second } },
+    ]);
+    assert.deepEqual(await readCodingJobFile(loc, head, 0), {
+      before: { missing: 'submodule', commit: sub.first },
+      after: { missing: 'submodule', commit: sub.second },
+    });
+    const ran = ['fsmonitor', 'diff', 'filter'].filter((m) => existsSync(join(root, `ran-jc-${m}`)));
+    assert.equal(ran.length, 0);
+  },
+);

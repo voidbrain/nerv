@@ -146,7 +146,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   const range = `${baseBranch}...${head}`;
   // Every hidden value counts, also one past the cut: the page shows each file's own texts (F-216-T04).
   const { text, hidden } = redactDiff(
-    gitOut(worktreePath, ['diff', ...SUBMODULES_TOO, '--no-color', '--no-ext-diff', range]),
+    gitOut(worktreePath, ['diff', ...SUBMODULES_TOO, '--no-color', '--no-ext-diff', '--no-textconv', range]),
   );
   const changedFiles = lines(gitOut(worktreePath, ['diff', ...SUBMODULES_TOO, '--name-only', range]));
   const docs = changedFiles
