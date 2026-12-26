@@ -4,7 +4,7 @@
   "parent": "B-329",
   "title": "The other one-channel cases hold their ports until their listeners bind them",
   "goal": "No other test can take a port a one-channel case picked",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/one-channel.test.ts at 30dddf10 (B-329-T02's branch): freePort() at lines 430, 594, 700, 774 and 775 releases the port, and the listener binds it later. They use heldPort instead, released right before their own listener starts.",
     "The first case releases B's port only after A has started.",
@@ -22,6 +22,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2737,
+      "train": 2751,
+      "commit": "498ae2af36407ba65e31a42ff25407884ff2e2c3"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -40,6 +49,10 @@
     {
       "pr": 2415,
       "note": "recorded"
+    },
+    {
+      "pr": 2737,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
