@@ -115,17 +115,17 @@ describe('F-087-T11: the printer reading', () => {
 });
 
 describe('F-087-T11: why the printer could not be reached is a fixed reason (review of #2385)', () => {
-  const SECRET = /192\.168|00M00A|11X11B|invented|printer\.cer|ab12cd34/;
+  const SECRET = /192\.168|192\.0\.2|00M00A|11X11B|invented|printer\.cer|ab12cd34/;
   // What Node and the printer may put in an error: the address, the serial, the certificate's name, a path.
   const raw = [
-    Object.assign(new Error('connect ECONNRESET 192.168.0.50:8883'), { code: 'ECONNRESET' }),
-    Object.assign(new Error('Hostname/IP does not match: CN=00M00A000000000, 192.168.0.50'), {
+    Object.assign(new Error('connect ECONNRESET 192.0.2.50:8883'), { code: 'ECONNRESET' }),
+    Object.assign(new Error('Hostname/IP does not match: CN=00M00A000000000, 192.0.2.50'), {
       code: 'ERR_TLS_CERT_ALTNAME_INVALID',
     }),
     Object.assign(new Error("ENOENT: no such file or directory, open 'C:\\\\invented\\\\printer.cer'"), {
       code: 'ENOENT',
     }),
-    new Error('The device at 192.168.0.50 names 11X11B111111111'),
+    new Error('The device at 192.0.2.50 names 11X11B000000000'),
   ];
 
   it('a failed connection or certificate never shows the address, the serial, a certificate name or a path', () =>

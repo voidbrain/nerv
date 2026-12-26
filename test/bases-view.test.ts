@@ -10,7 +10,7 @@ const BASES = [
   {
     baseId: 'NERV-01',
     name: 'Alpha',
-    address: '10.0.0.1',
+    address: '192.0.2.1',
     fingerprint: 'abcdef0123456789',
     status: 'enrolled',
     self: true,
@@ -29,7 +29,7 @@ const BASES = [
   {
     baseId: 'NERV-02',
     name: 'Beta',
-    address: '10.0.0.2',
+    address: '192.0.2.2',
     fingerprint: '9876543210fedcba',
     status: 'enrolled',
     self: false,
@@ -43,7 +43,7 @@ const BASES = [
   {
     baseId: 'NERV-03',
     name: 'Gamma',
-    address: '10.0.0.3',
+    address: '192.0.2.3',
     fingerprint: '1111222233334444',
     status: 'enrolled',
     self: false,
@@ -53,7 +53,7 @@ const BASES = [
     health: null,
     channel: null,
   },
-  { baseId: 'NERV-04', name: 'Old', address: '10.0.0.4', fingerprint: 'ffff', status: 'revoked', online: false },
+  { baseId: 'NERV-04', name: 'Old', address: '192.0.2.4', fingerprint: 'ffff', status: 'revoked', online: false },
 ];
 
 test('each enrolled base: state, MAIN, where and when, health notes; revoked ones apart', () => {
@@ -64,12 +64,12 @@ test('each enrolled base: state, MAIN, where and when, health notes; revoked one
     v.rows.map((r) => [r.title, r.tone, r.main, r.where, r.notes]),
     [
       ['NERV-01 · Alpha', 'ok', true, 'this machine · key abcdef012 · local', []],
-      ['NERV-02 · Beta', 'warn', false, '10.0.0.2 · key 987654321 · seen 12 s ago', ['▲ disk nearly full']],
+      ['NERV-02 · Beta', 'warn', false, '192.0.2.2 · key 987654321 · seen 12 s ago', ['▲ disk nearly full']],
       [
         'NERV-03 · Gamma',
         'ok',
         false,
-        '10.0.0.3 · key 111122223 · last seen 10 min ago',
+        '192.0.2.3 · key 111122223 · last seen 10 min ago',
         ['health not reported (that base runs an older version)'],
       ],
     ],

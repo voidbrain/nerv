@@ -256,6 +256,8 @@ jobs:
         run: npm run check:pr-record
       - name: No merge conflict markers (B-089)
         run: npm run check:conflicts
+      - name: No printer serial number or private LAN address in docs and tests (B-533)
+        run: npm run check:device-details
       - name: Archive blocks and closure index (F-135, B-160)
         run: npm run check:archive-recap
       - name: Generated runtime section of the architecture (F-245-T02)
