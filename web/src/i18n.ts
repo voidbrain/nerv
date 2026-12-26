@@ -294,6 +294,11 @@ export const messages = {
     puOff: 'Le notifiche push sono spente su questo dispositivo.',
     puTurnOn: 'Attiva',
     puTurnOff: 'Disattiva',
+    puNoBrowser: 'Questo browser non può ricevere notifiche.',
+    puBlocked: 'Bloccate su questo dispositivo: consenti le notifiche per NERV nelle sue impostazioni, poi ricarica.',
+    puChecking: 'Controllo di questo dispositivo…',
+    puBroken: 'Non si possono configurare le notifiche su questo dispositivo ora.',
+    puDeclined: 'Non consentite: le notifiche restano spente.',
     puUnavailable:
       'Questa scheda non può ricevere notifiche push: apri NERV dall’app nella schermata Home (Safari → Condividi → Aggiungi a Home).',
     moveApartment: 'In breve e appartamento di Misato',
@@ -2284,6 +2289,11 @@ export const messages = {
     puOff: 'Push notifications are off on this device.',
     puTurnOn: 'Turn on',
     puTurnOff: 'Turn off',
+    puNoBrowser: 'This browser cannot receive notifications.',
+    puBlocked: 'Blocked on this device: allow notifications for NERV in its settings, then reload.',
+    puChecking: 'Checking this device…',
+    puBroken: 'Notifications cannot be set up on this device now.',
+    puDeclined: 'Not allowed: notifications stay off.',
     puUnavailable:
       'This tab cannot receive push notifications: open NERV from its Home Screen app (Safari → Share → Add to Home Screen).',
     moveApartment: "At a glance and Misato's apartment",

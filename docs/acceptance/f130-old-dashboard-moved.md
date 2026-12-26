@@ -66,7 +66,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Quiet hours on one row | There, under Eva |
 | Telegram fresh for, change the time zone, Sync Ratio 80% | There |
 | Notifications on and off | There |
-| Why they cannot be turned on: blocked, not allowed, not set up | Step: F-130-T43 |
+| Why they cannot be turned on: blocked, not allowed, not set up | There |
 
 ## Models, battery, bases, cages
 

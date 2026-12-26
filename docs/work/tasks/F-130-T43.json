@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Notifications on /full say why they cannot be turned on",
   "goal": "A blocked or broken push says what to do",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "Blocked in the device's settings, not allowed, a browser that cannot, a broken worker and the check in progress each have their own line, as on the old page; Turn on shows only when it can work",
@@ -43,6 +43,10 @@
     {
       "pr": 2540,
       "note": "recorded"
+    },
+    {
+      "pr": 2732,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
