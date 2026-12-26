@@ -42,5 +42,10 @@
     "coding-agents",
     "security"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2788,
+      "note": "recorded"
+    }
+  ]
 }
