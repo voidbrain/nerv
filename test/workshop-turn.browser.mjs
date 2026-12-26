@@ -50,6 +50,13 @@ test('Your turn: Now, Waiting and Blocked, Now by slack', { timeout: 180000 }, a
         slack: 0,
         title: 'Check the hall lights',
       }),
+      // B-587-T01: available, but not before a far day: in neither the tab's number nor the list below.
+      step('alpha:F-001-T03', {
+        ownerKind: 'procedure',
+        ownerHours: 1,
+        notBefore: '2999-01-01',
+        title: 'Renew the key',
+      }),
       step('beta:F-010-T01', { title: 'Agent work first' }),
       step('beta:F-010-T02', {
         ownerKind: 'procedure',

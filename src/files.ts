@@ -96,6 +96,10 @@ function holdsKeys(path: string): boolean {
   );
 }
 
+/** Whether the name of a file of a project (`path` from its folder) keeps it closed here: a comparison refuses it too. */
+export const closedByName = (path: string): boolean =>
+  keepsSignIns(path.toLowerCase().split('/').filter(Boolean)) || holdsKeys(path);
+
 interface Known {
   home: string;
   projects: string[];

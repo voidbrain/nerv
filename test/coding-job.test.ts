@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs, {
   chmodSync,
   existsSync,
@@ -1498,6 +1498,28 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
       assert.deepEqual(packs, [], "no pack in the job's object folder");
     },
   );
+});
+
+describe("B-452-T05: a job's commit that landed ends with success", () => {
+  it('git cannot take its merge lock files, in a repository that keeps an rr-cache folder', () => {
+    const repoPath = makeRepo();
+    const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452h');
+    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452h', worktreePath], {
+      stdio: 'pipe',
+    });
+    mkdirSync(join(repoPath, '.git', 'rr-cache')); // git turns rerere on by itself when this folder is there
+    const env = { ...process.env, ...jobGitEnv(worktreePath) };
+    mkdirSync(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, { recursive: true });
+    // The job's sandbox refuses these two names (jobGitWrites does not list them); a lock already there refuses them too.
+    for (const lock of ['AUTO_MERGE.lock', 'MERGE_RR.lock'])
+      writeFileSync(join(repoPath, '.git', 'worktrees', 'job-b452h', lock), '');
+    writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+    const commit = spawnSync('git', ['commit', '-q', '-am', 'Change'], { cwd: worktreePath, env, encoding: 'utf8' });
+    const log = execFileSync('git', ['log', '-1', '--format=%s'], { cwd: worktreePath, env, encoding: 'utf8' });
+    assert.equal(log.trim(), 'Change', 'the commit landed');
+    assert.equal(commit.status, 0, `git says so too: ${commit.stderr}`);
+    assert.doesNotMatch(commit.stderr, /MERGE_RR/);
+  });
 });
 
 describe("B-452-T03: a running job's commit never breaks git in the primary repository", () => {

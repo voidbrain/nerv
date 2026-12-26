@@ -4,7 +4,7 @@
   "parent": "B-512",
   "title": "Failing test first, then a Codex limit hit by a job started by hand reaches the header",
   "goal": "Failing test first, then a Codex limit hit by a job started by hand reaches the header",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A Codex job started by hand (chat, lane or the Coding page, no queue) that fails on its usage limit shows in the header as one of a queue does: when it was hit and its reset, or 'reset unknown' (en, it); the newer of it and the last reading wins, and a later Codex job that gets through ends it, also after a service restart. Failing test first across the join: job end, stored cause, GET /api/usage. Found in the review of #2395 (2026-12-22): only queue jobs keep their failure's cause (queue_jobs)."
   ],
@@ -18,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2752,
+      "train": 2786,
+      "commit": "6bfbe531eb3be72dade0d87a3d51554ff1f60531"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -36,6 +45,10 @@
     {
       "pr": 2406,
       "note": "recorded"
+    },
+    {
+      "pr": 2752,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

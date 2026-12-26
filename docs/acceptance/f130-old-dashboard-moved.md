@@ -32,7 +32,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 |---|---|
 | Filters, search in all history, Load older sorties, status, number of actions, why | There |
 | The / key to the search | There |
-| Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | Step: F-130-T42 |
+| Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | There (F-130-T42). Comms and Lilith say when the search filters them |
 | Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
 | Spear this sortie, its question and what it did | There |
@@ -66,7 +66,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Quiet hours on one row | There, under Eva |
 | Telegram fresh for, change the time zone, Sync Ratio 80% | There |
 | Notifications on and off | There |
-| Why they cannot be turned on: blocked, not allowed, not set up | Step: F-130-T43 |
+| Why they cannot be turned on: blocked, not allowed, not set up | There |
 
 ## Models, battery, bases, cages
 

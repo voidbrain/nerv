@@ -14,10 +14,19 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, SEPHIROT_TEXT } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { problems: 'Problems', all: 'All', older: 'Load older sorties', plan: 'Misato plan · current action' },
+  en: {
+    problems: 'Problems',
+    all: 'All',
+    done: 'Done',
+    showAll: 'Show all',
+    older: 'Load older sorties',
+    plan: 'Misato plan · current action',
+  },
   it: {
     problems: 'Problemi',
     all: 'Tutte',
+    done: 'Fatte',
+    showAll: 'Mostra tutte',
     older: 'Carica sortite più vecchie',
     plan: 'Piano di Misato · azione corrente',
   },
@@ -57,6 +66,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         args: { title: 'Neutral reminder', due: '2099-01-01T08:00:00Z' },
         stage: 'prototype',
       });
+      // F-130-T42: one came from Telegram, was answered, and Misato thinks for it.
+      store.ledger.note(ids[20], 'misato.request', { text: 'Neutral sortie 20', conversation: 'telegram:4242' });
+      store.ledger.note(ids[20], /** @type {any} */ ('misato.reply'), { text: 'First line\nNeutral last line' });
+      const thinking = {
+        id: 't1',
+        pilot: 'Misato',
+        role: 'planner',
+        model: 'neutral-model',
+        sortieId: ids[20],
+        startedAt: new Date().toISOString(),
+      };
+      Object.assign(store, { thinking: async () => [thinking] });
       const token = 'q'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -85,11 +106,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${button(w.all)}.click()`);
           await until(`${rows} === 20`, 5000);
 
+          // F-130-T42: the row's origin, start time, who thinks and the reply; the pattern of a voted action.
+          const told = `${panel}.querySelector('[data-key="${ids[20]}"]').textContent`;
+          await until(`/Telegram · \\d\\d:\\d\\d[^]*neutral-model[^]*Neutral last line/.test(${told})`, 10000);
+          assert.ok(await evaluate(`!!${panel}.querySelector('[data-key="${ids[22]}"] [data-pattern]')`));
+          await evaluate(`${button(w.done)}.click()`);
+          await until(`${rows} === 0`, 5000);
+          await evaluate(`${button(w.showAll)}.click()`);
+          await until(`${rows} === 20`, 5000);
+
           // Search: the oldest sortie is not loaded; the service finds it in all history. Esc clears the box.
           await evaluate(
             `(() => { const q = ${panel}.querySelector('input[type=search]'); q.value = 'kite'; q.dispatchEvent(new Event('input')); })()`,
           );
           await until(`${rows} === 1 && ${panel}.querySelector('[data-key]').dataset.key === '${ids[0]}'`, 10000);
+          assert.equal(await evaluate(`${panel}.querySelector('mark').textContent`), 'kite');
+          for (const id of ['cm-find', 'li-find'])
+            assert.match(await evaluate(`document.querySelector('[data-testid=${id}]').textContent`), /“kite”/);
           await evaluate(
             `${panel}.querySelector('input[type=search]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`,
           );
