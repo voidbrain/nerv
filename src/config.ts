@@ -106,6 +106,8 @@ export interface Config {
   queueOpenPrLimit?: number;
   /** F-260-T01: no queue takes a new step while more check jobs than this wait on GitHub (default 40; 0: off). */
   queueWaitingChecksLimit?: number;
+  /** F-191-T11: green, reviewed PRs whose push the owner approved land on their own (default true; false: only by Land). */
+  autoLand?: boolean;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
   queueRunner?: RunnerChoice;
 }
@@ -162,6 +164,7 @@ const SETTINGS: Record<keyof Config, true> = {
   quickCommands: true,
   queueOpenPrLimit: true,
   queueWaitingChecksLimit: true,
+  autoLand: true,
   queueRunner: true,
 };
 export const isSetting = (name: string): boolean => Object.hasOwn(SETTINGS, name);
@@ -274,6 +277,10 @@ export function readConfig(home: string): Config {
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 0 || limit > 1000)
       throw new Error('The waiting checks limit is a whole number from 0 (off) to 1000.');
     config.queueWaitingChecksLimit = limit;
+  }
+  if ('autoLand' in raw) {
+    if (typeof raw.autoLand !== 'boolean') throw new Error('Invalid autoLand: true or false.');
+    config.autoLand = raw.autoLand;
   }
   if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {

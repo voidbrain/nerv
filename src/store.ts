@@ -97,8 +97,10 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } f
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { FlakeRerunner, readKnownFlakes } from './flaky-rerun.ts';
+import { approvedPushes } from './auto-land.ts';
 import {
   ghViewer,
+  landFailure,
   landGreenPrs,
   outsideLander,
   readOpenPrList,
@@ -2404,6 +2406,39 @@ export class Store {
       aggregates: Object.keys(this.knownFlakes.aggregates),
       rerun: (target) => this.flakeRerunner.rerun(target),
     });
+  }
+  /**
+   * F-191-T11: one pass of automatic landing: each repository's green, reviewed PRs whose push the owner approved, at
+   * that push's head, are asked for together. A push under a queue grant counts while the grant holds.
+   */
+  async autoLand(): Promise<void> {
+    const lander = this.lander;
+    if (!lander || !this.home) return;
+    const config = readConfig(this.home);
+    if (config.autoLand === false) return;
+    try {
+      this.assertActiveCoordinator();
+    } catch (e) {
+      if (e instanceof CoordinatorAuthorityError) return; // only the active main lands
+      throw e;
+    }
+    const pushes = approvedPushes(this.db).filter((p) => this.queueGrantHolds(p.approvalId));
+    for (const { id: repo } of config.codingRepos ?? []) {
+      const mine = pushes.filter((p) => p.repo === repo);
+      if (!mine.length) continue;
+      try {
+        await landGreenPrs(repo, {
+          lander,
+          list: readOpenPrList,
+          outside: outsideLander,
+          viewer: ghViewer,
+          only: (g) => mine.some((p) => p.pr === g.pr && p.heads.includes(g.head)),
+        });
+      } catch (e) {
+        if (this.stopping()) return;
+        console.error(`Automatic landing did not read ${repo}'s PRs: ${landFailure(e)}.`);
+      }
+    }
   }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),

@@ -50,6 +50,7 @@ import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { nameOpenedPrAsync, transientPushError } from './coding-job.ts';
 import type { NoticeLevel } from './notice-levels.ts';
+import { AUTO_LAND_MS } from './auto-land.ts';
 import { landFailure } from './queue-land.ts';
 import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
@@ -126,6 +127,20 @@ const prPoller = new PrPoller(store.prThreads, undefined, {
   notify: (message) => store.addCodingJobNotice(message, undefined, undefined, 'info'),
 });
 prPoller.start();
+// F-191-T11: automatic landing, now and every few minutes, one pass at a time.
+let landing = false;
+const autoLand = () => {
+  if (landing) return;
+  landing = true;
+  void store
+    .autoLand()
+    .catch((e: unknown) => console.error(`Automatic landing failed: ${e instanceof Error ? e.message : String(e)}`))
+    .finally(() => {
+      landing = false;
+    });
+};
+const landTimer = setInterval(autoLand, AUTO_LAND_MS);
+autoLand();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
 // F-135-T03: when the scheduler last finished a tick; the ping reports it, and the Kaji heartbeat stops when it is old.
@@ -829,6 +844,7 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  clearInterval(landTimer);
   stopResumes.abort();
   prPoller.stop();
   endMacHelpers();

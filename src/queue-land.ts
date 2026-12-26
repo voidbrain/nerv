@@ -285,6 +285,8 @@ export async function landGreenPrs(
     flakes?: readonly { record: string; check: string }[];
     aggregates?: readonly string[];
     rerun?(target: { repo: string; pr: number; head: string }): Promise<string | boolean | null>;
+    /** F-191-T11: automatic landing asks only for the PRs whose push, at this head, the owner approved. */
+    only?(target: { pr: number; head: string }): boolean;
   },
 ): Promise<LandGreenResult> {
   const held = deps.lander.rows().some((r) => r.repo === repo && (r.state === 'waiting' || r.state === 'running'));
@@ -311,6 +313,7 @@ export async function landGreenPrs(
   if (outside) return { started: [], running: true, outside, failing, ...(reran.length ? { reran } : {}) };
   const started: number[] = [];
   for (const g of green) {
+    if (deps.only && !deps.only(g)) continue;
     const why = sentBack(deps.lander.rows(), repo, g);
     if (why) {
       failing.push({ pr: g.pr, why });

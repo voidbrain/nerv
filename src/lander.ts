@@ -424,7 +424,7 @@ export class Lander {
         reason = 'the review verdict could not be read';
         unread = true;
       }
-      if (this.stopped) continue;
+      if (this.stopped) return passed; // the database may be closed; the rows wait for the next start
       if (reason === null) {
         passed.add(r.id);
         continue;
