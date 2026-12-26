@@ -36,6 +36,14 @@ test('overhangs past 45° choose another orientation; with no way out they ask f
   assert.match(report.text, /cm² sporgono oltre 45° e vogliono i supporti del profilo/);
 });
 
+test('F-087: a way the owner chose that barely touches the plate stops', () => {
+  const pin = stl([...boxTriangles([0, 0, 0], [20, 20, 5]), ...boxTriangles([9, 9, 5], [11, 11, 15])]);
+  assert.equal(checkPrintability(pin, '.stl', 'en').ok, true);
+  const report = checkPrintability(pin, '.stl', 'en', 'top-down');
+  assert.equal(report.ok, false);
+  assert.match(report.text, /^Not sliced: upside down \(its top on the plate\) it touches the plate over only 4 mm²/);
+});
+
 test('a flat bridge longer than 10 mm is named in every orientation of a closed hollow box', () => {
   const inner = boxTriangles([2, 2, 2], [28, 28, 28]).map(([a, b, c]) => [a, c, b] as [V, V, V]);
   const report = checkPrintability(stl([...boxTriangles([0, 0, 0], [30, 30, 30]), ...inner]), '.stl', 'en');

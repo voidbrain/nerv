@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { execute } from '../src/executors.ts';
 import { parsePrintPartPhrase, sliceLibraryPart, type PrintPartReply } from '../src/print-job.ts';
+import { parseFleetImport } from '../src/fleet.ts';
 import type { BambuHandoffResult, SlicerExecFn } from '../src/slicer.ts';
 import { MISATO_SOURCE, Store } from '../src/store.ts';
 import { asciiStl, boxTriangles, cubeStl, threeMf } from './fixtures/print-meshes.ts';
@@ -116,6 +117,11 @@ describe('F-121-T02: print phrases', () => {
     ["print Wisp's feet", { part: 'feet', target: 'Wisp' }],
     ['print the feet for Wisp x3', { part: 'feet', target: 'Wisp', count: 3 }],
     ['print the Kite feet', { words: 'Kite feet' }],
+    ['print the feet for Wisp, face down', { part: 'feet', target: 'Wisp', face: 'top-down' }],
+    ['print the Kite feet x2 upside down.', { words: 'Kite feet', count: 2, face: 'top-down' }],
+    ['stampa i piedini di Wisp capovolti', { part: 'piedini', target: 'Wisp', face: 'top-down' }],
+    ["stampa le fasce di Wisp com'è modellato", { part: 'fasce', target: 'Wisp', face: 'as-modelled' }],
+    ['print the feet for Wisp as modelled', { part: 'feet', target: 'Wisp', face: 'as-modelled' }],
   ] as const) {
     it(`parses "${phrase}"`, () => assert.deepEqual(parsePrintPartPhrase(phrase), expected));
   }
@@ -298,6 +304,61 @@ describe('F-087-T05: the part is checked for the A1 before slicing', () => {
       const call = slicer.calls[0]!;
       assert.deepEqual(call.slice(call.indexOf('--rotate-x'), call.indexOf('--rotate-x') + 2), ['--rotate-x', '90']);
       assert.match(result.reply, /Lo stampo con la faccia davanti sul piatto; nessuna sporgenza oltre 45°/);
+    });
+  });
+
+  it('F-087: the owner says which way up; the reply measures that way', () => {
+    withPrintFleet((store, home, slicer) => {
+      writeFileSync(join(home, 'prints', 'kite-5', 'foot.stl'), tee);
+      const down = print(store, 'print the feet for Wisp face down');
+      assert.equal(down.sliced, true, down.reply);
+      assert.deepEqual(down.request!.orientation, { rotateX: 180 });
+      assert.match(down.reply, /Printing it upside down \(its top on the plate\); 1 cm² overhang past 45°/);
+      const call = slicer.calls[0]!;
+      assert.deepEqual(call.slice(call.indexOf('--rotate-x'), call.indexOf('--rotate-x') + 2), ['--rotate-x', '180']);
+      const asIs = print(store, "stampa i piedini di Wisp com'è modellato");
+      assert.equal(asIs.request!.orientation, undefined);
+      assert.match(asIs.reply, /Lo stampo com’è modellato; 4 cm² sporgono oltre 45°/);
+    });
+  });
+
+  it('F-087: with Blueprints granted, a part of a thing that is no drone still comes from the library', () => {
+    withPrintFleet((store, home, slicer) => {
+      const fingerprint = 'a'.repeat(16);
+      const grant = (server: string, tool: string) => ({ server, tool, effect: 'read', eva: '02', fingerprint });
+      const grants = [
+        grant('fpvbuddy', 'get_drone'),
+        grant('blueprints', 'blueprint_lookup'),
+        grant('blueprints', 'part_file'),
+      ];
+      const mcp = ['fpvbuddy', 'blueprints'].map((id) => ({ id, command: process.execPath, args: [] }));
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ tools: { mcp, grants } }));
+      store.fleet.importFleet(
+        parseFleetImport(
+          {
+            version: 1,
+            models: [
+              {
+                name: 'Desk Clock',
+                parts: [
+                  { name: 'cover case', file: 'kite-5/foot.stl', count: 1, material: 'TPU', profile: 'Test TPU 0.4' },
+                ],
+              },
+            ],
+            drones: [],
+          },
+          { slicerProfiles: PROFILES.map((p) => p.name) },
+        ),
+        undefined,
+        { slicerProfiles: PROFILES.map((p) => p.name) },
+      );
+      const clock = print(store, 'print the cover case for Desk Clock face down');
+      assert.equal(clock.sliced, true, clock.reply);
+      assert.equal(slicer.calls.length, 1);
+      for (const phrase of ['stampa i piedini di Wisp', 'print the feet for Kite 5.1', 'print the feet for Nobody']) {
+        const asked = print(store, phrase) as PrintPartReply & { blueprint?: { phrase: string } };
+        assert.equal(asked.blueprint?.phrase, phrase, 'a drone or its model is read from Blueprints, as before');
+      }
     });
   });
 
