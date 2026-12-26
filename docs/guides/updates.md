@@ -85,7 +85,7 @@ The number is the stop's fence, printed in that line. It checks again that the s
 
 ## From the dashboard
 
-**Update now** (Health, beside the availability line) runs the same update from an updater outside the service. Its status stays beside the button, after a restart or a page reload too, until you press Dismiss. The updater's log is `~/.nerv/updater.log`.
+**Update this base** (Health, beside the availability line, only when an update is available) asks first, naming the base and the revision; once you confirm, it runs the same update from an updater outside the service. It updates only the base that serves the page: another base in the lists has no update button. On the old dashboard the button is still **Update now** and does not ask. Its status stays beside the button, after a restart or a page reload too, until you press Dismiss. The updater's log is `~/.nerv/updater.log`.
 
 ## Automatic updates
 

@@ -298,6 +298,39 @@ export function updateState(update: unknown, language: DateLanguage): { tone: To
   return { tone: 'warn', text: w.unknown };
 }
 
+/** F-163-T03: what the owner confirms before this base is updated, and the request that confirmation sends. */
+export interface BaseUpdateQuestion {
+  heading: string;
+  text: string;
+  yes: string;
+  request: { channel: string; revision: string };
+}
+
+/** The question for the base that serves the page (its id when known), or null when no newer revision is available. */
+export function baseUpdateQuestion(
+  update: unknown,
+  base: string | undefined,
+  language: DateLanguage,
+): BaseUpdateQuestion | null {
+  const u = obj(update),
+    revision = str(u['availableRevision']);
+  if (u['status'] !== 'update-available' || !revision) return null;
+  const request = { channel: str(u['channel']) || 'main', revision };
+  return language === 'it'
+    ? {
+        heading: `Aggiornare ${base ?? 'questa base'}?`,
+        text: `NERV fa un backup dei dati, prova la revisione ${short(revision)} su una copia, la installa, si riavvia e controlla che funzioni. Mentre si riavvia questa pagina non risponde.`,
+        yes: 'Aggiorna questa base',
+        request,
+      }
+    : {
+        heading: `Update ${base ?? 'this base'}?`,
+        text: `NERV backs up its data, rehearses revision ${short(revision)} on a copy, installs it, restarts and checks that it works. While it restarts this page does not answer.`,
+        yes: 'Update this base',
+        request,
+      };
+}
+
 /** F-204-T01: the Coordinator's checkout against its origin/main: code and project-list commits not live yet. */
 export function coordinatorState(coordinator: unknown, language: DateLanguage): { tone: Tone; text: string } {
   const w = WORDS[language],

@@ -367,6 +367,7 @@
         "test/home-page.browser.mjs",
         "test/base-offer.browser.mjs",
         "test/base-switcher.browser.mjs",
+        "test/base-update.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs"
@@ -377,7 +378,7 @@
         "accessibility",
         "workshop-graph"
       ],
-      "minimumTests": 15
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-h",
