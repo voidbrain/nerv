@@ -14,19 +14,21 @@ export interface ApprovedPush {
   pr: number;
   /** The commit the card approved and, when NERV named the PR in its record, NERV's own commit on top of it. */
   heads: string[];
+  /** The branch the approved card's PR goes to. */
+  base: string | null;
 }
 
 /** The pushes that ran after an approval, each with its PR and the heads it left there. */
 export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
   const rows = db
     .prepare(
-      `SELECT a.id, e.payload FROM actions x
+      `SELECT a.id, e.payload, x.args FROM actions x
        JOIN approvals a ON a.action_id = x.id AND a.decision = 'approve'
        JOIN events e ON e.sortie_id = x.sortie_id AND e.action_id = x.id AND e.kind = 'action.done'
        WHERE x.tool = 'coding.push_pr'`,
     )
-    .all() as { id: string; payload: string }[];
-  return rows.flatMap(({ id, payload }) => {
+    .all() as { id: string; payload: string; args: string }[];
+  return rows.flatMap(({ id, payload, args }) => {
     const { result } = JSON.parse(payload) as {
       result?: { prUrl?: string; head?: string; namedHead?: string } | null;
     };
@@ -34,6 +36,8 @@ export function approvedPushes(db: DatabaseSync): ApprovedPush[] {
     // a push made before F-191-T19 recorded no head: it needs Land
     if (!url || !result?.head) return [];
     const heads = [result.head, ...(result.namedHead ? [result.namedHead] : [])];
-    return [{ approvalId: id, repo: url[1]!, pr: Number(url[2]), heads }];
+    const { baseBranch } = JSON.parse(args) as { baseBranch?: unknown };
+    const base = typeof baseBranch === 'string' ? baseBranch.trim() : null;
+    return [{ approvalId: id, repo: url[1]!, pr: Number(url[2]), heads, base }];
   });
 }

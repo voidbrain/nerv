@@ -35,7 +35,8 @@ export interface LandingRow {
   requested: string;
   updated: string;
   /** B-538-T02: who asked; the owner is answered at once when the landing needs him. */
-  asked_by: 'owner' | 'queue';
+  /** 'auto': automatic landing (F-191-T11), which is allowed again just before it lands. */
+  asked_by: 'owner' | 'queue' | 'auto';
 }
 
 const SCHEMA = `CREATE TABLE IF NOT EXISTS landings(
@@ -139,6 +140,11 @@ export interface LanderDeps {
    * naming the row's head lets it land; anything else, a reader that throws included, keeps it out (fail closed).
    */
   readVerdict?(repo: string, pr: number): Promise<{ verdict: 'APPROVE' | 'CHANGES'; head: string | null } | null>;
+  /**
+   * F-191-T11: why a PR automatic landing asked for may not land any more, read again just before it lands (the switch,
+   * its queue, its base), or null when it may; a reader that throws keeps it out.
+   */
+  autoRefusal?(repo: string, pr: number, head: string): Promise<string | null>;
   tool?: string;
   every?: number;
   /** After exit 10 (another lander holds the repository), the next try. */
@@ -186,7 +192,7 @@ export const LANDER_TIMEOUT_MS = 6 * 60 * 60_000;
 const INSTALLED_TOOL = fileURLToPath(new URL('../tools/merge-when-green.mjs', import.meta.url));
 
 /** Off the service's event loop: gh runs as an async child. */
-async function ghPr(repo: string, pr: number): Promise<unknown> {
+export async function ghPr(repo: string, pr: number): Promise<unknown> {
   const env = gitCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
@@ -223,7 +229,7 @@ export class Lander {
    * Land (one) or Add to train: a waiting row, and the repository's lander starts when none runs. B-538-T02: what comes
    * of the owner's own request is always said; the queue asks for the same PR again and again, so a wait is said once.
    */
-  request(target: PrTarget, mode: LandingMode, by: 'owner' | 'queue' = 'owner'): LandingRow {
+  request(target: PrTarget, mode: LandingMode, by: LandingRow['asked_by'] = 'owner'): LandingRow {
     if (!this.deps.checkout(target.repo))
       throw new Error(`Repository "${target.repo}" is not in the owner's coding allowlist (config codingRepos).`);
     const open = this.deps.db
@@ -424,6 +430,15 @@ export class Lander {
         reason = 'the review verdict could not be read';
         unread = true;
       }
+      if (reason === null && r.asked_by === 'auto')
+        try {
+          reason = this.deps.autoRefusal
+            ? await this.deps.autoRefusal(repo, r.pr, r.head)
+            : 'automatic landing cannot be checked';
+        } catch {
+          reason = 'whether it may still land by itself could not be read';
+          unread = true;
+        }
       if (this.stopped) return passed; // the database may be closed; the rows wait for the next start
       if (reason === null) {
         passed.add(r.id);
@@ -452,7 +467,7 @@ export class Lander {
       .filter((r, _, all) => {
         const first = all[0]!;
         if (first.mode === 'train') return r.mode === 'train';
-        return first.asked_by === 'queue' ? r.mode === 'one' && r.asked_by === 'queue' : r === first;
+        return first.asked_by === 'owner' ? r === first : r.mode === 'one' && r.asked_by !== 'owner';
       });
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
