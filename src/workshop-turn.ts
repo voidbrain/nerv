@@ -11,7 +11,8 @@ export interface YourTurn {
   blocked: WorkGraphNode[];
 }
 
-export function yourTurn(nodes: readonly WorkGraphNode[], order: readonly string[]): YourTurn {
+/** B-587: with a today (YYYY-MM-DD), an available step whose notBefore is still ahead is not the owner's turn yet. */
+export function yourTurn(nodes: readonly WorkGraphNode[], order: readonly string[], today?: string): YourTurn {
   const pos = new Map(order.map((id, i) => [id, i]));
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const urgency = (n: WorkGraphNode) => (n.onCriticalPath ? -1 : (n.slack ?? Infinity));
@@ -19,7 +20,9 @@ export function yourTurn(nodes: readonly WorkGraphNode[], order: readonly string
     (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id.localeCompare(b.id);
   const open = nodes.filter((n) => isOwnersStep(n) && n.state !== 'done').sort(queue);
   return {
-    now: open.filter((n) => n.state === 'available').sort((a, b) => urgency(a) - urgency(b) || queue(a, b)),
+    now: open
+      .filter((n) => n.state === 'available' && !(today && n.notBefore && n.notBefore > today))
+      .sort((a, b) => urgency(a) - urgency(b) || queue(a, b)),
     waiting: open
       .filter((n) => n.state === 'locked')
       .map((node) => ({ node, waitsOn: node.dependsOn.filter((id) => byId.get(id)?.state !== 'done') })),

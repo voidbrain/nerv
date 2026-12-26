@@ -3957,7 +3957,9 @@ export class WorkGraphView {
     // F-170-T10: Not scheduled is a filter too: the owner's steps whose session is only proposed.
     const keep = (n: WorkGraphNode) =>
       !this.hidden(n) && (!kind || (kind === 'not-scheduled' ? !sessions.get(n.id)?.kept : n.ownerKind === kind));
-    const t = yourTurn(this.graph().nodes, this.order());
+    const d = this.clock();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const t = yourTurn(this.graph().nodes, this.order(), today);
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
   /** F-185-T19: the steps a queue skipped twice in a row (GET /api/live-index/queue-batches), read for Your turn. */
