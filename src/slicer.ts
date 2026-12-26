@@ -520,9 +520,18 @@ export function buildBambuOwnerChecklist(input: BambuChecklistInput): string[] {
   ];
 }
 
-/** Set by the test runner (NODE_TEST_CONTEXT) and passed to NERV's child processes under it (NERV_TEST_RUNNER). */
+/**
+ * Set by the test runner (NODE_TEST_CONTEXT) and passed to NERV's child processes under it (NERV_TEST_RUNNER).
+ * B-583-T03: a test file run with plain `node` or with --test-isolation=none has no such variable, so the command line
+ * says it too: a `--test…` flag, or a `*.test.*` script.
+ */
 export function underTestRunner(): boolean {
-  return Boolean(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER);
+  return Boolean(
+    process.env.NODE_TEST_CONTEXT ||
+    process.env.NERV_TEST_RUNNER ||
+    process.execArgv.some((arg) => arg.startsWith('--test')) ||
+    /\.test\.[cm]?[jt]s$/.test(process.argv[1] ?? ''),
+  );
 }
 
 function defaultBambuLauncher(importLink: string): { opened: boolean; reason?: string } {
