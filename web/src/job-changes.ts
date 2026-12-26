@@ -137,6 +137,7 @@ import { Session } from './session.ts';
       padding: 8px 12px 12px 32px;
       font-size: 13px;
       color: var(--muted);
+      overflow-wrap: anywhere;
     }
     .head {
       display: flex;

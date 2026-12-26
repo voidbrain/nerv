@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -183,3 +183,105 @@ test('F-216-T04: a git that ends before it read its input does not stop NERV', a
   assert.match((await git(['--version'], 'x'.repeat(1024 * 1024))).toString(), /^git version/);
   await assert.rejects(git(['no-such-command'], 'x'.repeat(1024 * 1024)));
 });
+
+/** Runs git in `cwd` with an invented author, returning trimmed stdout. */
+const gitIn = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
+
+/** A real repository with two commits, to be named as a submodule without touching the network. */
+function makeSubmoduleRepo(dir: string): { first: string; second: string } {
+  execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+  writeFileSync(join(dir, 'lib.ts'), 'export const v = 1;\n');
+  gitIn(dir, 'add', '-A');
+  gitIn(dir, 'commit', '-qm', 'one');
+  const first = gitIn(dir, 'rev-parse', 'HEAD');
+  writeFileSync(join(dir, 'lib.ts'), 'export const v = 2;\n');
+  gitIn(dir, 'add', '-A');
+  gitIn(dir, 'commit', '-qm', 'two');
+  return { first, second: gitIn(dir, 'rev-parse', 'HEAD') };
+}
+
+test('B-573: changed, added and removed submodules list their commits without line counts or text diffs', async () => {
+  const sub = makeSubmoduleRepo(join(root, 'sub-inner'));
+  const repo = join(root, 'sub-super');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  gitIn(repo, 'config', 'diff.submodule', 'log');
+  const ignore = (path: string) => `[submodule "${path}"]\n\tpath = ${path}\n\turl = ./x\n\tignore = all\n`;
+  writeFileSync(join(repo, '.gitmodules'), ignore('vendor/keep') + ignore('vendor/gone') + ignore('vendor/added'));
+  gitIn(repo, 'add', '.gitmodules');
+  gitIn(repo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/keep`);
+  gitIn(repo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/gone`);
+  gitIn(repo, 'commit', '-qm', 'base');
+  const base = gitIn(repo, 'rev-parse', 'HEAD');
+
+  gitIn(repo, 'update-index', '--cacheinfo', `160000,${sub.second},vendor/keep`);
+  gitIn(repo, 'rm', '-q', '--cached', 'vendor/gone');
+  gitIn(repo, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},vendor/added`);
+  gitIn(repo, 'commit', '-qm', 'move submodules');
+  const next = gitIn(repo, 'rev-parse', 'HEAD');
+
+  const files = await readChangedFiles(repo, base, next);
+  assert.deepEqual(files, [
+    { path: 'vendor/added', state: 'added', missing: 'submodule', commits: { after: sub.second } },
+    { path: 'vendor/gone', state: 'deleted', missing: 'submodule', commits: { before: sub.first } },
+    { path: 'vendor/keep', state: 'modified', missing: 'submodule', commits: { before: sub.first, after: sub.second } },
+  ]);
+  const texts = (path: string) => readFileTexts(repo, { commit: base, path }, { commit: next, path });
+  assert.deepEqual(await texts('vendor/keep'), {
+    before: { missing: 'submodule', commit: sub.first },
+    after: { missing: 'submodule', commit: sub.second },
+  });
+  assert.deepEqual(await texts('vendor/added'), {
+    before: { missing: 'absent' },
+    after: { missing: 'submodule', commit: sub.second },
+  });
+  assert.deepEqual(await texts('vendor/gone'), {
+    before: { missing: 'submodule', commit: sub.first },
+    after: { missing: 'absent' },
+  });
+});
+
+test(
+  'B-573: reading a submodule change never enters a prepared folder the index names',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const evilSub = join(root, 'sub-evil');
+    const sub = makeSubmoduleRepo(evilSub);
+    const evilGit = join(evilSub, '.git');
+    const diffScript = join(root, 'sub-evil-diff.sh');
+    writeFileSync(diffScript, `#!/bin/sh\ntouch "${join(root, 'ran-sub-diff')}"\n`);
+    chmodSync(diffScript, 0o755);
+    gitIn(evilSub, 'config', 'core.fsmonitor', `touch "${join(root, 'ran-sub-fsmonitor')}"; false`);
+    gitIn(evilSub, 'config', 'diff.external', diffScript);
+    gitIn(evilSub, 'config', 'filter.job.clean', `touch "${join(root, 'ran-sub-filter')}"; cat`);
+    mkdirSync(join(evilGit, 'info'), { recursive: true });
+    writeFileSync(join(evilGit, 'info', 'attributes'), '* filter=job\n');
+
+    const repo = join(root, 'sub-guard');
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    gitIn(repo, 'config', 'diff.submodule', 'log');
+    mkdirSync(join(repo, 'nested'));
+    writeFileSync(join(repo, 'nested', '.git'), `gitdir: ${evilGit}\n`);
+    writeFileSync(join(repo, 'nested', 'lib.ts'), 'export const v = 9;\n');
+    gitIn(repo, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},nested`);
+    gitIn(repo, 'commit', '-qm', 'base');
+    const base = gitIn(repo, 'rev-parse', 'HEAD');
+    gitIn(repo, 'update-index', '--cacheinfo', `160000,${sub.second},nested`);
+    gitIn(repo, 'commit', '-qm', 'bump');
+    const next = gitIn(repo, 'rev-parse', 'HEAD');
+
+    const files = await readChangedFiles(repo, base, next);
+    assert.deepEqual(files, [
+      { path: 'nested', state: 'modified', missing: 'submodule', commits: { before: sub.first, after: sub.second } },
+    ]);
+    assert.deepEqual(await readFileTexts(repo, { commit: base, path: 'nested' }, { commit: next, path: 'nested' }), {
+      before: { missing: 'submodule', commit: sub.first },
+      after: { missing: 'submodule', commit: sub.second },
+    });
+    const ran = ['fsmonitor', 'diff', 'filter'].filter((m) => existsSync(join(root, `ran-sub-${m}`)));
+    assert.equal(ran.length, 0);
+  },
+);
