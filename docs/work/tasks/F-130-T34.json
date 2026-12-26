@@ -14,7 +14,7 @@
     "2026-12-23, review of 5223a82b answered: the microphone and the reading aloud stop when the owner leaves Home, Speak becomes Stop while it listens, a microphone that does not start says so, and the page says that the browser may send the voice to its maker",
     "2026-12-23, the review's small point: words still on their way to be read when the owner leaves the page, stops the microphone or speaks anew are dropped: they never wait there and a cooking command does not run",
     "2026-12-24, with B-605: the chat names its conversation when the words are drafted too, so only a whole command of the cooking session open there runs with no yes; Speak silences the voice before it listens, nothing is read while it listens, and one press takes one result. A voice of the computer reads the replies; where the browser has none for the language, the page says that the text may go to its maker. After Yes, send the focus is on Speak",
-    "2026-12-26, verified on main, kept implemented. Left: A failed spoken reply is not said in the chat when the browser's voice fails (voice.ts:183), and failed confirm and speak calls have no test."
+    "2026-12-26, 2026-12-26: when the voice of an answer fails, in the service or in the browser, the chat says that the answer is there but could not be read aloud (a stopped voice is no failure); tests in test/home-voice.browser.mjs, also for a yes whose request fails"
   ],
   "dependsOn": [
     "F-130-T33"
@@ -50,6 +50,13 @@
       "pr": 2625,
       "train": 2626,
       "commit": "da5212b07a7e680508c031b13be6240553757d61"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2764,
+      "train": 2772,
+      "commit": "5401a18892b263e19e3521c0a5b071df59892e80"
     }
   ],
   "validation": [
@@ -74,6 +81,10 @@
     {
       "pr": 2625,
       "note": "recorded"
+    },
+    {
+      "pr": 2764,
+      "note": "implemented"
     }
   ],
   "areas": [

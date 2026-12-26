@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { afterNextRender, Component, computed, inject, Injector, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BxToggle, BxToolbarOverflow } from '@voidbrain/bricks/components';
 import { clockLine, localTimeZone } from '../../src/header-chrome.ts';
@@ -69,8 +69,8 @@ import { UpdatePrompt } from './update-prompt';
           </p>
           @if (push.available) {
             <span>
-              <bx-toggle class="push-toggle" [checked]="push.on()" [disabled]="push.busy()" (checkedChange)="push.toggle()">{{ t().hmPush }}</bx-toggle>
-              <span role="status" class="bad">{{ push.failed() ? t().pushError : '' }}</span>
+              <bx-toggle class="push-toggle" [(checked)]="pushShown" [disabled]="push.busy()" (checkedChange)="flipPush()">{{ t().hmPush }}</bx-toggle>
+              <span role="status" class="bad">{{ push.failed() ? t().pushError : !push.declined() ? '' : push.permission() === 'denied' ? t().puBlocked : t().puDeclined }}</span>
             </span>
           }
         </section>
@@ -281,7 +281,10 @@ export class HomePage {
   private readonly feed = inject(LiveFeed);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
+  private readonly injector = inject(Injector);
   protected readonly push = inject(PushSwitch);
+  /** The switch as drawn: it moves on the tap, and goes back when notifications did not change (F-130-T43). */
+  protected readonly pushShown = linkedSignal(() => this.push.on());
   protected readonly page = pageFeed();
   private readonly timeZone = localTimeZone();
   protected readonly state = computed(() => stateLine(this.feed.health(), this.feed.degraded(), this.lang.lang()));
@@ -292,4 +295,10 @@ export class HomePage {
     const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     return { time: time.slice(0, 5), day: dayLabel(today, this.lang.lang()), full };
   });
+
+  protected async flipPush(): Promise<void> {
+    await this.push.toggle();
+    // After a render: a refusal can come so fast that the switch would not see its value go and come back.
+    afterNextRender(() => this.pushShown.set(this.push.on()), { injector: this.injector });
+  }
 }

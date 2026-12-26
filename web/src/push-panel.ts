@@ -14,7 +14,17 @@ import { Panel } from './ui.ts';
   template: `
     <nerv-panel [heading]="t().puTitle" headingId="dash-push" id="push">
       @if (!push.available) {
-        <p class="meta" data-testid="pu-unavailable">{{ t().puUnavailable }}</p>
+        @if (safariTab) {
+          <p class="meta" data-testid="pu-unavailable">{{ t().puUnavailable }}</p>
+        } @else {
+          <p class="meta" data-testid="pu-note">{{ t().puNoBrowser }}</p>
+        }
+      } @else if (push.permission() === 'denied') {
+        <p class="meta" data-testid="pu-note">{{ t().puBlocked }}</p>
+      } @else if (push.checking()) {
+        <p class="meta" data-testid="pu-note">{{ t().puChecking }}</p>
+      } @else if (push.broken()) {
+        <p class="meta" data-testid="pu-note">{{ t().puBroken }}</p>
       } @else {
         <p class="row">
           <span data-testid="pu-state">{{ push.on() ? t().puOn : t().puOff }}</span>
@@ -22,7 +32,9 @@ import { Panel } from './ui.ts';
             {{ push.on() ? t().puTurnOff : t().puTurnOn }}
           </button>
         </p>
-        <p role="status" class="meta" [class.danger]="push.failed()">{{ push.failed() ? t().pushError : '' }}</p>
+        <p role="status" class="meta" [class.danger]="push.failed()" [attr.data-testid]="push.declined() ? 'pu-note' : null">
+          {{ push.failed() ? t().pushError : push.declined() ? t().puDeclined : '' }}
+        </p>
       }
     </nerv-panel>
   `,
@@ -61,4 +73,6 @@ import { Panel } from './ui.ts';
 export class PushPanel {
   protected readonly t = inject(Language).t;
   protected readonly push = inject(PushSwitch);
+  /** Only Safari (iOS) has `navigator.standalone`: its tab can receive pushes once the app is on the Home Screen. */
+  protected readonly safariTab = 'standalone' in navigator;
 }
