@@ -912,12 +912,17 @@ export class Runtime implements StoreApi {
     return this.chatController.handsFree(message, conversation);
   }
   /** F-250-T01: what Misato still sees of a conversation (misato.context), its words only: no tool results. */
-  async chatHistory(conversation: string): Promise<{ request: string; reply?: string }[]> {
+  async chatHistory(conversation: string): Promise<{ request: string; reply?: string; sortieId?: string }[]> {
     const turns = (await this.nervous.call('misato.context', { conversation })) as {
       request: string;
       reply?: string;
+      source?: string;
     }[];
-    return turns.map(({ request, reply }) => ({ request, ...(reply ? { reply } : {}) }));
+    return turns.map(({ request, reply, source }) => ({
+      request,
+      ...(reply ? { reply } : {}),
+      ...(source ? { sortieId: source } : {}),
+    }));
   }
   /** Restore through bounded event pages, keeping the original request and the latest clarification context. */
   private async clarificationHistory(sortieId: string) {
