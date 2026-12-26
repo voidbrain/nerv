@@ -26,6 +26,91 @@ const WORDS = {
   },
 };
 
+// F-130-T43: each reason Turn on cannot work has its own line, as on the old page. `setup` runs before the page's scripts.
+const STATES = {
+  blocked: {
+    setup: `Object.defineProperty(Notification, 'permission', { get: () => 'denied' });`,
+    words: {
+      en: 'Blocked on this device: allow notifications for NERV in its settings, then reload.',
+      it: 'Bloccate su questo dispositivo: consenti le notifiche per NERV nelle sue impostazioni, poi ricarica.',
+    },
+    toggle: false,
+  },
+  checking: {
+    setup: `Object.defineProperty(navigator.serviceWorker, 'ready', { get: () => new Promise(() => {}) });`,
+    words: { en: 'Checking this device…', it: 'Controllo di questo dispositivo…' },
+    toggle: false,
+  },
+  broken: {
+    setup: `Object.defineProperty(navigator.serviceWorker, 'ready', { get: () => Promise.reject(new Error('no worker')) });`,
+    words: {
+      en: 'Notifications cannot be set up on this device now.',
+      it: 'Non si possono configurare le notifiche su questo dispositivo ora.',
+    },
+    toggle: false,
+  },
+  browser: {
+    setup: `delete window.PushManager;`,
+    words: { en: 'This browser cannot receive notifications.', it: 'Questo browser non può ricevere notifiche.' },
+    toggle: false,
+  },
+  declined: {
+    setup: `Notification.requestPermission = () => Promise.resolve('default');`,
+    click: true,
+    words: { en: 'Not allowed: notifications stay off.', it: 'Non consentite: le notifiche restano spente.' },
+    toggle: true,
+  },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  for (const [name, state] of Object.entries(STATES)) {
+    test(
+      `F-130-T43: Notifications on /full say why in the ${name} state (${language})`,
+      { timeout: 180000 },
+      async () => {
+        const root = mkdtempSync(join(tmpdir(), 'nerv-push-web-'));
+        const home = mkdtempSync(join(tmpdir(), 'nerv-push-home-'));
+        cpSync(resolve('dist/web/browser'), root, { recursive: true });
+        const store = new Store(':memory:', undefined, { home });
+        const token = 'p'.repeat(32);
+        const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+        await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+        const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+        const panel = `document.querySelector('nerv-push-panel')`;
+        const note = `${panel}.querySelector('[data-testid="pu-note"]')?.textContent.trim()`;
+        try {
+          const { code } = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await browser(async ({ page, evaluate, until, errors }) => {
+            await page('Page.addScriptToEvaluateOnNewDocument', { source: state.setup });
+            await page('Page.navigate', { url: origin + '/full#code=' + code });
+            if (state.click) {
+              await until(`!!${panel}.querySelector('[data-testid="pu-toggle"]')`, 30000);
+              await evaluate(`${panel}.querySelector('[data-testid="pu-toggle"]').click()`);
+            }
+            await until(`${note} === ${JSON.stringify(state.words[language])}`, 30000);
+            assert.equal(await evaluate(`!!${panel}.querySelector('[data-testid="pu-toggle"]')`), state.toggle);
+            await evaluate(AXE_SOURCE);
+            assert.deepEqual(await evaluate(axeRun('nerv-push-panel')), { violations: [], undecided: [] }, 'axe');
+            assert.deepEqual(errors, [], 'no page errors');
+          });
+        } finally {
+          await new Promise((done) => {
+            server.close(() => done(undefined));
+            server.closeAllConnections();
+          });
+          store.close();
+          for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+        }
+      },
+    );
+  }
+}
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
     `F-130-T04: Notifications on /full offer push, or say a tab cannot (${language})`,
@@ -59,7 +144,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-push-panel')), { violations: [], undecided: [] }, 'axe');
           // A Safari tab: no PushManager. The query string makes it a new document (a hash change would not reload).
-          await page('Page.addScriptToEvaluateOnNewDocument', { source: 'delete window.PushManager;' });
+          await page('Page.addScriptToEvaluateOnNewDocument', {
+            source: 'delete window.PushManager; Object.defineProperty(navigator, "standalone", { value: false });',
+          });
           await page('Page.navigate', { url: origin + '/full?tab=safari#code=' + (await code()) });
           // The page's language arrives from the service after the first paint, so wait for the words, not the element.
           await until(`${w.tab}.test(${text('pu-unavailable')} ?? '')`, 30000);
