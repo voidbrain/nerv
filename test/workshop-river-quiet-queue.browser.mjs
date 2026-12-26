@@ -34,8 +34,8 @@ const WORDS = {
   },
 };
 const LOOKS = /** @type {const} */ ([
-  ['plain', 'light'],
   ['plain', 'dark'],
+  ['plain', 'light'],
   ['eva', 'light'],
   ['eva', 'dark'],
 ]);
@@ -118,12 +118,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
-          await fixture.open(b);
-          await evaluate(
-            `localStorage.setItem('nerv.workspace.theme', JSON.stringify({ theme: '${theme}', mode: '${mode}', accent: 'orange' }))`,
-          );
+          // The first look is a new device's own; the page is then open to keep the next one.
+          if (look !== 'plain dark')
+            await evaluate(
+              `localStorage.setItem('nerv.workspace.theme', JSON.stringify({ theme: '${theme}', mode: '${mode}', accent: 'orange' }))`,
+            );
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 5`, 10000);
+          assert.equal(await evaluate(`document.documentElement.style.colorScheme`), mode, look);
           await until(`${river}.querySelectorAll('.bx-rv-head-quiet').length > 0`, 10000);
           const heads = /** @type {[string | null, string, boolean][]} */ (
             await evaluate(`[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [
