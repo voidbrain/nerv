@@ -8312,9 +8312,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once (Planned).
+💻 **→** Next: B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8324,10 +8324,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-544-t01"></a>B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once | — | 0 h | 1.5 h | Planned | updates-and-reliability |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-544-t01"></a>B-544-T01 — Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once | — | 0 h | 1.5 h | Implemented; verification pending | updates-and-reliability | [PR #2726](https://github.com/voidbrain/nerv/pull/2726) implemented |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8336,7 +8336,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-544-T01: [PR #2726](https://github.com/voidbrain/nerv/pull/2726) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |

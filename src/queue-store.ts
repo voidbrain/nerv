@@ -546,6 +546,12 @@ export class QueueStore {
     transaction(this.db, () => steps.forEach((s) => mark.run(now.toISOString(), s)));
   }
 
+  /** B-544: the digest was not written: these steps count as unsaid again (`now` is what `markLateSaid` marked). */
+  unsayLate(steps: readonly string[], now: Date): void {
+    const unmark = this.db.prepare('UPDATE queue_late_sweeps SET said = NULL WHERE step = ? AND said = ?');
+    transaction(this.db, () => steps.forEach((s) => unmark.run(s, now.toISOString())));
+  }
+
   /** F-240-T02: the lander rows (by id) whose train already started its verify job. */
   verifiedLandings(): Set<number> {
     return new Set(
@@ -1305,6 +1311,11 @@ export class QueueStore {
   /** B-435-T04: the queue's stuck card went out. */
   markStuckSaid(queue: number, now: Date): void {
     this.db.prepare('UPDATE queue_stuck SET said = ? WHERE queue = ? AND said IS NULL').run(now.toISOString(), queue);
+  }
+
+  /** B-544: the card was not written: it counts as unsaid again (`now` is what `markStuckSaid` marked). */
+  unsayStuck(queue: number, now: Date): void {
+    this.db.prepare('UPDATE queue_stuck SET said = NULL WHERE queue = ? AND said = ?').run(queue, now.toISOString());
   }
 
   /** B-368-T02: an agent outside NERV's runner starts (or moves on to) a step of the queue's batch. */

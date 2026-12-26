@@ -1032,14 +1032,8 @@ try {
               newestGreen: (installed) => newestGreenRevision(installed),
               saved: updateScheduleFile(join(home, UPDATE_SCHEDULE_FILE)),
               notify: (message, options) => runtime.notice(message, options),
-              failures: failureTracker(
-                join(home, FAILURES_FILE),
-                (message, level) =>
-                  void runtime
-                    .notice(message, { level })
-                    .catch((error) =>
-                      console.error(`Update check notice: ${error instanceof Error ? error.message : String(error)}`),
-                    ),
+              failures: failureTracker(join(home, FAILURES_FILE), (message, level) =>
+                runtime.notice(message, { level }),
               ),
               settings: () => {
                 const live = readConfig(home);
