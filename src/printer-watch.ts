@@ -13,7 +13,8 @@ export interface PanelPrinter {
   printer: { percent: number; minutes: number } | null;
   printerState: { state: PanelPrinterState; ageS: number } | null;
 }
-type PanelPrinterState = 'off' | 'ready' | 'preparing' | 'printing' | 'paused' | 'done' | 'failed' | 'unknown';
+type PanelPrinterState =
+  'off' | 'ready' | 'preparing' | 'printing' | 'paused' | 'done' | 'stopped' | 'failed' | 'unknown';
 
 const STATES: Record<string, PanelPrinterState> = {
   OFFLINE: 'off',
@@ -23,14 +24,21 @@ const STATES: Record<string, PanelPrinterState> = {
   RUNNING: 'printing',
   PAUSE: 'paused',
   FINISH: 'done',
-  FAILED: 'failed',
+  FAILED: 'stopped',
 };
+/** The error a Bambu printer reports for a print cancelled at its screen or in the app. */
+const CANCELLED = '0300-400C';
+
+/** The printer says FAILED also for a print the owner stopped: it failed only when the printer reports an error of its own. */
+const failed = ({ state, faults }: PrinterReading): boolean =>
+  state === 'FAILED' && Boolean(faults?.length) && !faults!.includes(CANCELLED);
 
 /** Only the state, the share and the minutes: no name of a print, address or error text goes to the panel. */
 export function panelPrinter(reading: PrinterReading | undefined, ageMs: number): PanelPrinter {
   if (!reading || reading.state === 'NONE') return { printer: null, printerState: null };
   // A base that does not answer says nothing about its printer: that is not "off".
-  const state = ageMs > OLD ? 'unknown' : (Object.hasOwn(STATES, reading.state) && STATES[reading.state]) || 'unknown';
+  const known = failed(reading) ? 'failed' : Object.hasOwn(STATES, reading.state) && STATES[reading.state];
+  const state = ageMs > OLD ? 'unknown' : known || 'unknown';
   const { percent, minutesLeft } = reading;
   const part = state === 'printing' || state === 'paused';
   return {
