@@ -4,7 +4,7 @@
   "parent": "B-253",
   "title": "The combobox test waits for a settled layout before it measures",
   "goal": "A late panel above the Models panel no longer fails the combobox browser test",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "test/combobox-popover.browser.mjs reads the rows below the Misato picker until two reads 300 ms apart agree, then opens the popup and compares",
     "A popup that pushes the rows down still fails the check (shown by a temporary in-flow popup during the change)",
@@ -42,6 +42,10 @@
   "prs": [
     {
       "pr": 1230
+    },
+    {
+      "pr": 2761,
+      "note": "implemented"
     }
   ],
   "areas": [
