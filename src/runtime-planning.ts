@@ -10,6 +10,7 @@ import {
   MAX_REPLY_CHARS,
   MAX_STEPS,
   doneReply,
+  adviserTools,
   filterConsultantInput,
   formatFleetChatReply,
   matchExistingReminders,
@@ -474,7 +475,7 @@ export class RuntimePlanning {
       scrolls,
       false,
     );
-    const offered = localFiltered.tools;
+    const offered = adviserTools(fromPage, localFiltered.tools);
     let unmatched: string | undefined;
     const sortieTainted = context.some((t) => t.tainted) || memory.some((m) => m.tainted);
     const askAdviser = async (pilot: Chosen | undefined): Promise<string | undefined> => {
@@ -515,10 +516,18 @@ export class RuntimePlanning {
           (o) => (tokens = stepTokens(o)),
         )
         .then(
-          (r) => r as { advice: string | null; model?: string; domain?: string },
-          (): { advice: string | null; model?: string; domain?: string } => ({ advice: null }),
+          (r) => r as { advice: string | null; model?: string; domain?: string; error?: string },
+          (e: unknown): { advice: string | null; model?: string; domain?: string; error?: string } => ({
+            advice: null,
+            error: e instanceof Error ? e.message : 'the call failed',
+          }),
         )
         .then(async (r) => {
+          // B-621: Misato answers without the advice, but a failure that repeats must be seen somewhere.
+          if (r.error)
+            console.error(
+              `NERV: the adviser ${pilot?.name ?? 'Generic pilot'} gave no advice: ${r.error.slice(0, 200)}`,
+            );
           const durationMs = Math.max(0, Math.round(performance.now() - t0));
           if (!pilot && r.domain) {
             unmatched = r.domain;
@@ -559,7 +568,7 @@ export class RuntimePlanning {
             request: remoteIn.request,
             ...(remoteIn.context.length ? { context: remoteIn.context } : {}),
             ...(named.length ? { bases: named } : {}),
-            ...(remoteIn.tools.length ? { tools: remoteIn.tools } : {}),
+            ...(remoteIn.tools.length ? { tools: adviserTools(fromPage, remoteIn.tools) } : {}),
           })
           .catch((): { advice: string | null; model?: string } => ({ advice: null }));
         const durationMs = Math.max(0, Math.round(performance.now() - t0));
