@@ -103,6 +103,9 @@ interface Tick {
         @if (voice.unheard(); as why) {
           <p class="warn" role="status">{{ why === 'blocked' ? t().voBlocked : t().voNothing }}</p>
         }
+        @if (voice.unread()) {
+          <p class="warn" role="status">{{ t().voUnread }}</p>
+        }
         <p class="acts">
           <bx-toggle class="aloud" [checked]="voice.aloud()" (checkedChange)="voice.setAloud($event)">{{ t().voAloud }}</bx-toggle>
           @if (voice.speaking()) {

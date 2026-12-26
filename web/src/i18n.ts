@@ -1987,6 +1987,7 @@ export const messages = {
     voBlocked: 'Il browser non permette di usare il microfono. Consentilo nelle impostazioni del sito.',
     voNothing: 'Non ho sentito niente. Premi Parla e riprova.',
     voAloud: 'Leggi le risposte ad alta voce',
+    voUnread: 'La risposta è qui sopra, ma non si è potuta leggere ad alta voce.',
     voStop: 'Smetti di leggere',
     voOnline:
       'Questo browser non ha una voce sua per l’italiano: il testo che legge ad alta voce può andare a chi lo produce.',
@@ -3960,6 +3961,7 @@ export const messages = {
     voBlocked: 'The browser does not allow the microphone. Allow it in the site settings.',
     voNothing: 'I heard nothing. Press Speak and try again.',
     voAloud: 'Read replies aloud',
+    voUnread: 'The answer is above, but it could not be read aloud.',
     voStop: 'Stop reading',
     voOnline: 'This browser has no voice of its own for English: the text it reads aloud may go to its maker.',
     langHint: 'Default service language (saved in config.json for chat, dashboard and brief).',
