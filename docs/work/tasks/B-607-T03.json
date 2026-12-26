@@ -4,7 +4,7 @@
   "parent": "B-607",
   "title": "A terminal whose ticket never comes offers Connect again",
   "goal": "No terminal stays without a way to connect",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing first: the request for a terminal's one-time ticket gets no answer; after a time limit the window says that the connection is lost and shows Connect again, which asks for a new ticket"
   ],
@@ -19,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2707,
+      "train": 2720,
+      "commit": "fe1ce8057614e5cdf3169dd67b08966f13f4729e"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,5 +44,11 @@
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2707,
+      "note": "implemented"
+    }
   ]
 }
