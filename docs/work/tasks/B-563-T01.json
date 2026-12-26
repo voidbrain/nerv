@@ -4,7 +4,7 @@
   "parent": "B-563",
   "title": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
   "goal": "Failing browser test first: an exchange sent while the earlier messages are read is shown once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test holds the read of the earlier messages, sends a message, then releases the read: the exchange is shown once, in its order."
   ],
