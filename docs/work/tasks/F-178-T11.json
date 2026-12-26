@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "The Bricks interim list only goes down, and the check sees native controls too",
   "goal": "The Bricks interim list only goes down, and the check sees native controls too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-11: \"we run a check on nerv to find all non bricks elements and plan adoption. force adoption. rule 'every new item check the catalogue' correct? and every pr or idk, the number of non bricks item must go down. CORRECT? so again, this not found and planned enforcement? why? how?\" Found: test/bricks-first.test.ts (F-178-T02) passes any hand-built role that is listed as an interim, so the list can grow (16 entries on 2026-12-11) and nothing makes it shrink; it detects 7 roles only (native select, input, button, textarea and table pass unseen, e.g. web/src/river-view.ts rv-queues); the Graph (web/src/work-graph.ts drawing -> bx-work-graph, F-164-T48) was listed but its step sat at about rank 168",
     "Ratchet, a test committed failing first: a committed baseline count of interims (docs/bricks-interims.json or the F-178 record's count line); the test fails when the list is longer than the baseline (a new non-Bricks item cannot be added) and when it is shorter but the baseline was not lowered in the same change (each removal locks in); a new interim only with an owner decision quoted on its line",

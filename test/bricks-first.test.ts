@@ -84,10 +84,16 @@ function webSources(dir = 'web/src'): Map<string, string> {
   return files;
 }
 
+/** The two fixture tests below name no native control: their buttons are only the markup around the role under test. */
+const unlistedRoles = (files: ReadonlyMap<string, string>, record: string) =>
+  unlisted(files, record).filter((line) => !line.includes(' a native '));
+
 test('F-178-T02: a hand-built role fails and names the Bricks part; a listed interim passes', () => {
   const files = new Map([['web/src/tabs.ts', '<div role="tablist"><button role="tab">A</button></div>']]);
-  assert.deepEqual(unlisted(files, ''), ['web/src/tabs.ts hand-builds a tablist: use bx-tabs from @voidbrain/bricks']);
-  assert.deepEqual(unlisted(files, '- interim: `web/src/tabs.ts` tablist -> bx-tabs, F-000-T01'), []);
+  assert.deepEqual(unlistedRoles(files, ''), [
+    'web/src/tabs.ts hand-builds a tablist: use bx-tabs from @voidbrain/bricks',
+  ]);
+  assert.deepEqual(unlistedRoles(files, '- interim: `web/src/tabs.ts` tablist -> bx-tabs, F-000-T01'), []);
   assert.deepEqual(unlisted(new Map([['web/src/ok.ts', '<bx-tabs label="A" />']]), ''), []);
 });
 
@@ -106,7 +112,7 @@ test('F-178-T20: a menu button is not a disclosure, while another disclosure in 
     `<button [attr.aria-haspopup]="'menu'" [attr.aria-expanded]="open()">Menu</button>`,
     '<button [disabled]="count() > 0" aria-haspopup="menu" [attr.aria-expanded]="open()">Menu</button>',
   ])
-    assert.deepEqual(unlisted(new Map([['web/src/menu.ts', ok]]), ''), []);
+    assert.deepEqual(unlistedRoles(new Map([['web/src/menu.ts', ok]]), ''), []);
   for (const bad of [
     '<button type="button" [attr.aria-expanded]="open()">Fold</button>',
     '<button type="button" aria-haspopup="dialog" [attr.aria-expanded]="open()">Open</button>',
@@ -115,7 +121,7 @@ test('F-178-T20: a menu button is not a disclosure, while another disclosure in 
     `${menu}\n<button type="button" [attr.aria-expanded]="fold()">Fold</button>`,
     `${menu}\n<details><summary>More</summary></details>`,
   ])
-    assert.deepEqual(unlisted(new Map([['web/src/fold.ts', bad]]), ''), found('web/src/fold.ts'));
+    assert.deepEqual(unlistedRoles(new Map([['web/src/fold.ts', bad]]), ''), found('web/src/fold.ts'));
 });
 
 test('F-178-T11: the ratchet fails a longer list, and a shorter one whose baseline was not lowered', () => {
