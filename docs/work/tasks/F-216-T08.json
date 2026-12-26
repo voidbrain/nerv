@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "The history of coding jobs: each run's step, result, PR, tests and cost stay in NERV",
   "goal": "Know what every coding job did, also long after it ended",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-22, owner: \"maybe coding jobs deserve a crud with list and full page. but is this still code page or another one? show code jobs results?\" Proposed by the coordinator, waits for the owner's yes: every job is kept with its result, for the list and the page",
     "What NERV keeps today, read in the code 2026-12-22: eva_jobs has every run with its repository, agent and model, state, start, end and a result line; queue_jobs has the queue, batch, step, model and cause of the jobs a queue started; actions has the arguments of a job started by hand, its step included; the work-usage store has the tokens of claude and codex jobs. Nothing removes eva_jobs or queue_jobs rows",
@@ -18,7 +18,8 @@
     "2026-12-23, for the job page as drawn: a row also has the lines added and removed, its queue's batch and when NERV saw the PR merged or closed; `run` reads one run by its id",
     "2026-12-23, after the review: the last word of a receipt cut at 600 characters is left out, it can be half a token; a second PR of a job no longer replaces the first on the runs before it; Git has 30 seconds to say what a branch came to; the history does not go with a takeover (docs/decisions/coding-jobs.md)",
     "2026-12-23: why a run failed and what NERV did with the work it left (branch and folder, B-383) are kept as two texts, also those of older receipts, and whether the branch was at the origin, so that the job's page can say why without the technical tail (F-216-T10)",
-    "2026-12-23, points of its last review, done with F-216-T10: only a failed run's words are parted, and only NERV's own sentence leaves them (the note on an unsettled API reservation stays with the reason); a branch that gets a PR later counts as pushed; the search finds the leftover's branch"
+    "2026-12-23, points of its last review, done with F-216-T10: only a failed run's words are parted, and only NERV's own sentence leaves them (the note on an unsettled API reservation stays with the reason); a branch that gets a PR later counts as pushed; the search finds the leftover's branch",
+    "2026-12-26, verified on main by a reader who did not build it, closed: coding-job-history.test.ts:308 (fields, restart), :560 PR end, :632 follow-up, :665 older rows, :815-894 pages, search, filters, sign-in. Passes."
   ],
   "dependsOn": [
     "F-216-T06"
@@ -55,8 +56,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed: a table, the reading of old rows and one filtered read. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "basis": "Estimated 2026-12-22 at agent speed: a table, the reading of old rows and one filtered read. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
     "agentHours": 0
   },
   "category": "code",

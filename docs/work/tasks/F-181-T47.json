@@ -10,7 +10,8 @@
     "Once the Bricks release that carries #430 (the next after 0.34.1, 0.35.0 expected) is adopted: NERV passes each landed train's mergedAt as at; a unit test on the served trains and a browser test, failing first, en and it; axe clean; the River picture beside docs/design/river-v2/mock2-1440.png",
     "2026-12-21: ready: its Bricks part shipped in 0.38.0, which NERV already uses (owner: close the River first)",
     "2026-12-21: external prerequisite bricks:F-033-T28 met: shipped in Bricks 0.38.0 (bricks#430), which NERV uses",
-    "2026-12-23, Implemented: a landed train passes its mergedAt as at (web/src/river-trains.ts), and a past batch its own end, which Bricks compares it with. test/workshop-river-past.browser.mjs, committed failing first, en and it, axe. No new picture: only the order of past rows changed."
+    "2026-12-23, Implemented: a landed train passes its mergedAt as at (web/src/river-trains.ts), and a past batch its own end, which Bricks compares it with. test/workshop-river-past.browser.mjs, committed failing first, en and it, axe. No new picture: only the order of past rows changed.",
+    "2026-12-26, read on main: the step stays open. Left: The River picture beside docs/design/river-v2/mock2-1440.png that the acceptance names was not made, and no owner decision drops it."
   ],
   "dependsOn": [
     "F-181-T31",
