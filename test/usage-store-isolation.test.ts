@@ -66,6 +66,33 @@ describe('B-583 a test never touches the machine’s own work-usage store', () =
     assert.equal(existsSync(workUsageStore()), false, 'nor a store of its own left behind');
   });
 
+  describe('a test file run on its own is still a test run', () => {
+    // The runner's own marker is gone here: the file is run by `node`, not by `node --test`.
+    const probe = (file: string, flags: string[]): string => {
+      const dir = join(root, 'probe');
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, file);
+      const slicer = new URL('../src/slicer.ts', import.meta.url).href;
+      writeFileSync(path, `import { underTestRunner } from '${slicer}';\nconsole.log(underTestRunner());\n`);
+      const env = { ...process.env };
+      delete env.NODE_TEST_CONTEXT;
+      delete env.NERV_TEST_RUNNER;
+      return execFileSync(process.execPath, [...flags, path], { env, encoding: 'utf8' }).trim();
+    };
+
+    it('node test/x.test.ts, without --test', () => {
+      assert.equal(probe('x.test.ts', []), 'true');
+    });
+
+    it('a run with --test-isolation=none', () => {
+      assert.equal(probe('probe.ts', ['--test-isolation=none']), 'true');
+    });
+
+    it('an ordinary script is not a test run', () => {
+      assert.equal(probe('probe.ts', []), 'false');
+    });
+  });
+
   it('a test that names a store still gets its job written there', { skip: process.platform === 'win32' }, async () => {
     const own = join(root, 'usage');
     process.env.NERV_WORK_USAGE_STORE = own;
