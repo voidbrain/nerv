@@ -36,7 +36,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2729,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "fpv"
   ]
