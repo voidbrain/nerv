@@ -2,14 +2,14 @@ import { Component, computed, inject, Injectable, signal } from '@angular/core';
 import type { ModuleRow } from '../../src/module-row.ts';
 import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
-import { Session } from './session.ts';
+import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 
 /**
- * F-159: the owner's modules (MCP servers and built-in packs), shared by the Settings panel and the cards each one
- * owns. Until the list is read nothing a module owns is shown, so an off module's card never starts polling; a
- * service that cannot list them (an older one) leaves every module on, as before.
+ * F-159, B-546-T01: the owner's modules (MCP servers and built-in packs), shared by the Settings panel and the cards
+ * each one owns. Every module counts as on until the list says it is off, so no page waits on this list to draw; a
+ * failed read is asked again through Session.retryRead, while a 404 (an older service) leaves every module on.
  */
 @Injectable({ providedIn: 'root' })
 export class Modules {
@@ -18,19 +18,29 @@ export class Modules {
   readonly loaded = signal(false);
   readonly problem = signal('');
   readonly busy = signal('');
+  private generation = 0;
 
-  /** Whether a module is shown: after the list is read, and while it is on (an unknown module is on). */
+  /** Whether a module is shown: on until the list says it is off (an unknown module is on). */
   shown(id: string): boolean {
-    return this.loaded() && this.rows().find((r) => r.id === id)?.on !== false;
+    return this.rows().find((r) => r.id === id)?.on !== false;
   }
 
   async load(): Promise<void> {
+    if (!this.session.token()) return;
+    const gen = ++this.generation;
     try {
-      this.rows.set(((await this.session.request('modules')) as { modules: ModuleRow[] }).modules);
-    } catch {
-      this.rows.set([]);
+      const { modules } = (await this.session.retryRead('modules')) as { modules: ModuleRow[] };
+      if (this.generation !== gen) return;
+      this.rows.set(modules);
+      this.loaded.set(true);
+    } catch (e) {
+      if (this.generation !== gen) return;
+      // An older service with no /api/modules leaves every module on, as before.
+      if (e instanceof RequestError && e.status === 404) {
+        this.rows.set([]);
+        this.loaded.set(true);
+      }
     }
-    this.loaded.set(true);
   }
 
   async set(id: string, on: boolean): Promise<void> {
@@ -41,7 +51,9 @@ export class Modules {
         method: 'PUT',
         body: JSON.stringify({ on }),
       })) as { modules: ModuleRow[] };
+      this.generation++;
       this.rows.set(r.modules);
+      this.loaded.set(true);
     } catch (e) {
       this.problem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
