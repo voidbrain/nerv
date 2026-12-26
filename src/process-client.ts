@@ -1,4 +1,4 @@
-import { fork, type ChildProcess } from 'node:child_process';
+import { ChildProcess, fork } from 'node:child_process';
 import { once } from 'node:events';
 /**
  * Node flags for every NERV process: trust the operating system's certificates as well as Node's own, so HTTPS works
@@ -85,92 +85,138 @@ import { killChild } from './kill-child.ts';
 /** How long a child has to end after SIGTERM; and more, while it ends a resumed coding session (B-608). */
 const END_MS = 2000;
 const RESUME_END_MS = 2500;
+/** B-586-T04: optional start-retry settings for a child that may fail to start (such as tools under EMFILE). */
+export interface ProcessClientOptions {
+  /** Pauses in ms before each retry after a failed start; empty or omitted means no retry. */
+  retryPausesMs?: readonly number[];
+  /** Where retry and give-up lines are written; defaults to `console.error`. */
+  log?: (message: string) => void;
+}
+interface ChildAttempt {
+  child: ChildProcess;
+  ready: Promise<boolean>;
+  isReady: boolean;
+  closed: boolean;
+  resuming: boolean;
+  startedAt: number;
+  stderrTail: string;
+  stderrDone: Promise<void>;
+  lastStep?: { step: string; atMs: number };
+  startError?: string;
+  pending: Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; began?: () => void }>;
+}
 export class ProcessClient {
-  readonly child: ChildProcess;
   readonly role: 'nervous' | 'brain' | 'tools';
+  private readonly entry: URL;
+  private readonly args: string[];
   private timeoutMs: number;
-  private pending = new Map<
-    string,
-    { resolve: (v: unknown) => void; reject: (e: Error) => void; began?: () => void }
-  >();
+  private readonly startupMs: number;
+  private readonly retryPausesMs: readonly number[];
+  private readonly log: (message: string) => void;
+  private current: ChildAttempt;
+  private closing = false;
+  private startFailures = 0;
+  private retryTimer?: NodeJS.Timeout;
   /** B-436-T07: the unanswered reads in the child, by method and parameters. */
   private readonly unanswered = new Map<string, Promise<unknown>>();
-  private closed = false;
   private waiting = 0;
   /** B-436-T01: the shared read in flight per method and parameters, and when each method last warned. */
   private readonly reads = new Map<string, Promise<unknown>>();
   private readonly warned = new Map<string, { atMs: number; quiet: number }>();
-  /** Settles once the child says it is ready (READY), or when it exits or fails to start. A call's own timer starts only
-     after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
-  private readonly ready: Promise<boolean>;
-  private isReady = false;
-  /** B-608: a resumed coding session runs in the child, which must end it before it ends itself. */
-  private resuming = false;
-  private readonly startupMs: number;
-  /** B-126-T02: when the child was started, and the last of its error output, to say why it never became ready. */
-  private readonly startedAt = Date.now();
-  private stderrTail = '';
-  private stderrDone: Promise<void> = Promise.resolve();
-  private lastStep?: { step: string; atMs: number };
   /** F-148-T02: the brain's list of model calls in flight, sent on every change without being asked. */
   onThinking?: (entries: unknown) => void;
   /** F-138-T02: the brain's cloud key accepted (ok) or refused by the provider. */
   onCloudKey?: (ok: boolean) => void;
   /** F-193-T13: a plan piece's model call, or its abort, from the nervous process. */
   onPiece?: (message: PieceMessage) => void;
+  get child(): ChildProcess {
+    return this.current.child;
+  }
+  /** Settles once the child says it is ready (READY), or when it exits or fails to start. A call's own timer starts only
+     after this, so a slow start-up (a busy machine, the first run after boot) never counts against the call (B-007). */
+  private get ready(): Promise<boolean> {
+    return this.current.ready;
+  }
   constructor(
     entry: URL,
     args: string[],
     role: 'nervous' | 'brain' | 'tools',
     timeoutMs = 5000,
     startupMs = STARTUP_MS,
+    options: ProcessClientOptions = {},
   ) {
+    this.entry = entry;
+    this.args = args;
     this.role = role;
     this.timeoutMs = timeoutMs;
     this.startupMs = startupMs;
+    this.retryPausesMs = options.retryPausesMs ?? [];
+    this.log = options.log ?? ((message) => console.error(message));
+    this.current = this.startAttempt();
+  }
+  private startAttempt(): ChildAttempt {
     let settle: (ok: boolean) => void = () => {};
-    this.ready = new Promise<boolean>((done) => {
+    const ready = new Promise<boolean>((done) => {
       settle = done;
     });
-    // Explicit small environment: no provider/API/root token passed to children. Same-user process isolation is NOT a sandbox.
-    this.child = fork(entry, args, {
-      // B-126-T02: error output is piped (and passed on to ours unchanged) so a failed start can quote its last lines.
-      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-      env: {
-        PATH: process.env.PATH ?? '',
-        LANG: process.env.LANG ?? 'C.UTF-8',
-        // B-431: HOME, so a coding job finds the agents in the user's tool folders (~/.local/bin) and their logins.
-        ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
-        // B-441-T12 review: XDG_CACHE_HOME, so the queue finds merge-when-green's lock where the tool writes it.
-        ...(process.env.XDG_CACHE_HOME ? { XDG_CACHE_HOME: process.env.XDG_CACHE_HOME } : {}),
-        // F-268-T07: the usage store this process reads, so Go on anyway sees the window that holds the queues.
-        ...(process.env.NERV_WORK_USAGE_STORE ? { NERV_WORK_USAGE_STORE: process.env.NERV_WORK_USAGE_STORE } : {}),
-        // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
-        ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
-      },
-      execArgv: [...NODE_FLAGS],
-    });
-    const stderr = this.child.stderr;
+    let child: ChildProcess;
+    let syncError: Error | undefined;
+    try {
+      // Explicit small environment: no provider/API/root token passed to children. Same-user process isolation is NOT a sandbox.
+      child = fork(this.entry, this.args, {
+        // B-126-T02: error output is piped (and passed on to ours unchanged) so a failed start can quote its last lines.
+        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
+        env: {
+          PATH: process.env.PATH ?? '',
+          LANG: process.env.LANG ?? 'C.UTF-8',
+          // B-431: HOME, so a coding job finds the agents in the user's tool folders (~/.local/bin) and their logins.
+          ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+          // B-441-T12 review: XDG_CACHE_HOME, so the queue finds merge-when-green's lock where the tool writes it.
+          ...(process.env.XDG_CACHE_HOME ? { XDG_CACHE_HOME: process.env.XDG_CACHE_HOME } : {}),
+          // F-268-T07: the usage store this process reads, so Go on anyway sees the window that holds the queues.
+          ...(process.env.NERV_WORK_USAGE_STORE ? { NERV_WORK_USAGE_STORE: process.env.NERV_WORK_USAGE_STORE } : {}),
+          // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
+          ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
+        },
+        execArgv: [...NODE_FLAGS],
+      });
+    } catch (error) {
+      if (!this.retryPausesMs.length) throw error;
+      child = new (ChildProcess as unknown as new () => ChildProcess)();
+      syncError = error instanceof Error ? error : new Error(String(error));
+    }
+    const attempt: ChildAttempt = {
+      child,
+      ready,
+      isReady: false,
+      closed: false,
+      resuming: false,
+      startedAt: Date.now(),
+      stderrTail: '',
+      stderrDone: Promise.resolve(),
+      pending: new Map(),
+    };
+    const stderr = child.stderr;
     if (stderr) {
-      this.stderrDone = new Promise<void>((done) => {
+      attempt.stderrDone = new Promise<void>((done) => {
         stderr.once('close', done);
         stderr.once('error', () => done());
       });
       stderr.on('data', (chunk: Buffer) => {
         process.stderr.write(chunk);
-        this.stderrTail = (this.stderrTail + chunk.toString('utf8')).slice(-STDERR_TAIL_CHARS);
+        attempt.stderrTail = (attempt.stderrTail + chunk.toString('utf8')).slice(-STDERR_TAIL_CHARS);
       });
     }
-    this.child.on('message', (value: unknown) => {
+    child.on('message', (value: unknown) => {
       if (!value || typeof value !== 'object' || Array.isArray(value)) return;
       const step = (value as { nerv?: unknown; step?: unknown }).step;
       if ((value as { nerv?: unknown }).nerv === 'starting' && typeof step === 'string') {
-        this.lastStep = { step: step.slice(0, 80), atMs: Date.now() - this.startedAt };
+        attempt.lastStep = { step: step.slice(0, 80), atMs: Date.now() - attempt.startedAt };
         return;
       }
       const resume = value as { nerv?: unknown; on?: unknown };
       if (resume.nerv === 'resuming') {
-        this.resuming = resume.on === true;
+        attempt.resuming = resume.on === true;
         return;
       }
       const auth = value as { nerv?: unknown; credential?: unknown; ok?: unknown };
@@ -189,19 +235,20 @@ export class ProcessClient {
         return;
       }
       if ((value as { nerv?: unknown }).nerv === 'began') {
-        this.pending.get(String((value as { id?: unknown }).id))?.began?.();
+        attempt.pending.get(String((value as { id?: unknown }).id))?.began?.();
         return;
       }
       if ((value as { nerv?: unknown }).nerv === READY.nerv) {
-        this.isReady = true;
+        attempt.isReady = true;
+        this.startFailures = 0;
         settle(true);
         return;
       }
       const reply = value as Record<string, unknown>;
       if (reply.jsonrpc !== '2.0' || typeof reply.id !== 'string') return;
-      const pending = this.pending.get(reply.id);
+      const pending = attempt.pending.get(reply.id);
       if (!pending) return;
-      this.pending.delete(reply.id);
+      attempt.pending.delete(reply.id);
       // B-189: a tools reply may carry a whole structured MCP answer (~1.6 MB work_graph); other roles keep the frame.
       const replyBound = this.role === 'tools' ? MAX_TOOL_REPLY_BYTES : MAX_FRAME_BYTES;
       if (Buffer.byteLength(JSON.stringify(reply)) > replyBound) {
@@ -214,16 +261,53 @@ export class ProcessClient {
       } else if ('result' in reply) pending.resolve(reply.result);
       else pending.reject(new Error('Invalid child response.'));
     });
-    const fail = () => {
-      this.closed = true;
+    let startHandled = false;
+    const fail = (error?: Error) => {
+      if (error && !attempt.isReady && !attempt.startError) attempt.startError = error.message;
+      attempt.closed = true;
       settle(false);
-      for (const p of this.pending.values()) p.reject(new RpcFault(PROCESS_GONE, `${role} process unavailable.`));
-      this.pending.clear();
+      for (const p of attempt.pending.values())
+        p.reject(new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`));
+      attempt.pending.clear();
+      if (!startHandled && !attempt.isReady) {
+        startHandled = true;
+        this.retryAfterFailedStart(attempt);
+      }
     };
-    this.child.once('exit', fail);
+    child.once('exit', () => fail());
     // B-586-T03: each one: a later error (a signal that could not be sent) must not go unheard either.
-    this.child.on('error', fail);
-    this.child.once('disconnect', fail);
+    child.on('error', (error) => fail(error));
+    child.once('disconnect', () => fail());
+    if (syncError) fail(syncError);
+    return attempt;
+  }
+  /** B-586-T04: retries only a failed start (never a process that became ready), with growing pauses up to the limit. */
+  private retryAfterFailedStart(attempt: ChildAttempt): void {
+    if (!this.retryPausesMs.length || this.closing) return;
+    const pauseMs = this.retryPausesMs[this.startFailures];
+    this.startFailures++;
+    const why =
+      attempt.startError ??
+      (attempt.child.signalCode
+        ? `signal ${attempt.child.signalCode}`
+        : attempt.child.exitCode !== null
+          ? `exit ${attempt.child.exitCode}`
+          : 'did not become ready');
+    if (pauseMs === undefined) {
+      this.log(`${this.role} process could not start after ${this.startFailures} attempts (${why}); giving up.`);
+      return;
+    }
+    const maxAttempts = this.retryPausesMs.length + 1;
+    this.log(
+      `${this.role} process could not start (${why}); trying again in ${pauseMs} ms (attempt ${this.startFailures + 1} of ${maxAttempts}).`,
+    );
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = undefined;
+      if (this.closing) return;
+      if (attempt.child.pid !== undefined && attempt.child.exitCode === null && attempt.child.signalCode === null)
+        killChild(attempt.child, 'SIGTERM');
+      this.current = this.startAttempt();
+    }, pauseMs);
   }
   async call(
     method: Method,
@@ -248,7 +332,8 @@ export class ProcessClient {
     try {
       return await this.send(method, params, timeoutMs);
     } catch (e) {
-      if (!(e instanceof RpcFault) || (e.code !== -32001 && e.code !== -32004) || this.closed) throw e;
+      if (!(e instanceof RpcFault) || (e.code !== -32001 && e.code !== -32004) || this.closing || this.current.closed)
+        throw e;
       this.warnLate(method, e.message);
       await new Promise((done) => setTimeout(done, READ_RETRY_MS));
       return this.send(method, params, timeoutMs);
@@ -271,7 +356,9 @@ export class ProcessClient {
     timeoutMs: number,
     model?: ModelCall,
   ): Promise<unknown> {
-    if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
+    const attempt = this.current;
+    if (this.closing || attempt.closed || !attempt.child.connected)
+      throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
     const key = this.role === 'nervous' && JOINED_READS.has(method) ? `${method} ${JSON.stringify(params)}` : '';
     const join = () => {
       const same = this.unanswered.get(key);
@@ -279,22 +366,26 @@ export class ProcessClient {
     };
     const joined = join();
     if (joined) return joined;
-    if (this.waiting + this.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
+    if (this.waiting + attempt.pending.size >= MAX_CHILD_REQUESTS) throw new RpcFault(-32004, 'Process queue is full.');
     this.waiting++;
     let sent = false;
     try {
-      if (!this.isReady) {
+      if (!attempt.isReady) {
         let timer: NodeJS.Timeout | undefined;
         const ok = await Promise.race([
-          this.ready,
+          attempt.ready,
           new Promise<false>((done) => {
             timer = setTimeout(() => done(false), this.startupMs);
           }),
         ]);
         clearTimeout(timer);
         if (!ok)
-          throw new RpcFault(-32006, `${this.role} process not ready; nothing was sent. ${await this.whyNotReady()}`);
-        if (this.closed || !this.child.connected) throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
+          throw new RpcFault(
+            -32006,
+            `${this.role} process not ready; nothing was sent. ${await this.whyNotReady(attempt)}`,
+          );
+        if (this.closing || attempt.closed || !attempt.child.connected)
+          throw new RpcFault(PROCESS_GONE, `${this.role} process unavailable.`);
         // Asked while the child was starting: another caller may have sent the same read since.
         const started = join();
         if (started) return await started;
@@ -304,17 +395,17 @@ export class ProcessClient {
       if (Buffer.byteLength(JSON.stringify(request)) > MAX_FRAME_BYTES) throw new RpcFault(-32600, 'Frame too large.');
       // The child answers a stopped call as failed; one that has ended knows the id no more.
       const stop = () =>
-        this.child.connected &&
-        this.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
+        attempt.child.connected &&
+        attempt.child.send({ nerv: 'cancel', id, ...(model?.signal.reason === SLOW ? { reason: SLOW } : {}) });
       const answer = new Promise<unknown>((resolve, reject) => {
-        this.pending.set(id, { resolve, reject, ...(model ? { began: () => model.began() } : {}) });
+        attempt.pending.set(id, { resolve, reject, ...(model ? { began: () => model.began() } : {}) });
         sent = true;
         this.waiting--;
-        this.child.send(request, (error) => {
+        attempt.child.send(request, (error) => {
           if (error) {
-            const p = this.pending.get(id);
+            const p = attempt.pending.get(id);
             if (p) {
-              this.pending.delete(id);
+              attempt.pending.delete(id);
               // B-542-T03: the child never got it, so nothing ran.
               p.reject(new RpcFault(-32006, `${this.role} process unavailable; nothing was sent. ${error.message}`));
             }
@@ -365,37 +456,39 @@ export class ProcessClient {
   }
   /** B-126-T02: how the child stands when it did not become ready: its exit code and signal, or that it is still
      running at the deadline, with the last lines of its error output. */
-  private async whyNotReady(): Promise<string> {
-    const waited = Date.now() - this.startedAt;
+  private async whyNotReady(attempt: ChildAttempt): Promise<string> {
+    const waited = Date.now() - attempt.startedAt;
     const brief = (ms: number) => new Promise<void>((done) => setTimeout(done, ms).unref());
     // A child that ended says so on 'disconnect' before 'exit' sets its code; its last output may still be in the pipe.
-    if (this.closed) {
-      if (this.child.exitCode === null && this.child.signalCode === null)
-        await Promise.race([once(this.child, 'exit'), brief(1000)]);
-      await Promise.race([this.stderrDone, brief(500)]);
+    if (attempt.closed) {
+      if (attempt.child.exitCode === null && attempt.child.signalCode === null && attempt.child.pid !== undefined)
+        await Promise.race([once(attempt.child, 'exit'), brief(1000)]);
+      await Promise.race([attempt.stderrDone, brief(500)]);
     }
-    const exited = this.child.exitCode !== null || this.child.signalCode !== null;
-    const state = exited
-      ? `It ${this.child.signalCode ? `was ended by signal ${this.child.signalCode}` : `exited with code ${this.child.exitCode}`} after ${waited} ms`
-      : this.child.pid === undefined
-        ? `It did not start after ${waited} ms`
-        : this.closed
-          ? `It closed its channel after ${waited} ms; still running (pid ${this.child.pid})`
-          : `It sent no READY after ${this.startupMs} ms; still running (pid ${this.child.pid})`;
-    const lines = this.stderrTail
+    const exited = attempt.child.exitCode !== null || attempt.child.signalCode !== null;
+    const state = attempt.startError
+      ? `It did not start after ${waited} ms (${attempt.startError})`
+      : exited
+        ? `It ${attempt.child.signalCode ? `was ended by signal ${attempt.child.signalCode}` : `exited with code ${attempt.child.exitCode}`} after ${waited} ms`
+        : attempt.child.pid === undefined
+          ? `It did not start after ${waited} ms`
+          : attempt.closed
+            ? `It closed its channel after ${waited} ms; still running (pid ${attempt.child.pid})`
+            : `It sent no READY after ${this.startupMs} ms; still running (pid ${attempt.child.pid})`;
+    const lines = attempt.stderrTail
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !/^(at |\^+$|Node\.js v|node:internal|\{$|\}$)/.test(l))
       .slice(-STDERR_TAIL_LINES);
     const output = lines.length ? lines.join(' | ') : 'none';
-    const step = this.lastStep
-      ? `last start-up step: ${this.lastStep.step}, reported ${this.lastStep.atMs} ms after start`
+    const step = attempt.lastStep
+      ? `last start-up step: ${attempt.lastStep.step}, reported ${attempt.lastStep.atMs} ms after start`
       : 'no start-up step reported';
     return `${state}; ${step}; last error output: ${output}${output.endsWith('.') ? '' : '.'}`;
   }
   /** B-608-T04: ends a coding session that is being resumed, beside the rest of the closing; `now`: kills it at once. */
   stopResumes(now = false): void {
-    if (this.child.connected) this.child.send({ nerv: 'stop-resumes', now }, () => undefined);
+    if (this.current.child.connected) this.current.child.send({ nerv: 'stop-resumes', now }, () => undefined);
   }
   /**
    * SIGTERM, SIGKILL after 2 s; resolves on exit, or 2 s after SIGKILL at the latest (B-118: never waits forever).
@@ -403,23 +496,29 @@ export class ProcessClient {
    * signal (launchd's default; NERV's definition names no other time): what is left then is ended at the next start.
    */
   async close(): Promise<void> {
-    if (this.child.exitCode !== null || this.child.signalCode !== null) return;
+    this.closing = true;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
+    const attempt = this.current;
+    if (attempt.child.exitCode !== null || attempt.child.signalCode !== null || attempt.child.pid === undefined) return;
     await new Promise<void>((resolve) => {
       let last: NodeJS.Timeout | undefined;
       const kill = () => {
-        killChild(this.child, 'SIGKILL');
+        killChild(attempt.child, 'SIGKILL');
         last = setTimeout(resolve, 2000);
       };
       let timer = setTimeout(() => {
-        if (this.resuming) timer = setTimeout(kill, RESUME_END_MS);
+        if (attempt.resuming) timer = setTimeout(kill, RESUME_END_MS);
         else kill();
       }, END_MS);
-      this.child.once('exit', () => {
+      attempt.child.once('exit', () => {
         clearTimeout(timer);
         clearTimeout(last);
         resolve();
       });
-      killChild(this.child, 'SIGTERM');
+      killChild(attempt.child, 'SIGTERM');
     });
   }
 }

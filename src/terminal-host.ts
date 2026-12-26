@@ -4,6 +4,7 @@
  */
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { killChild } from './kill-child.ts';
 import { HANG_UP_MS, PtyPool, allowHelper, NODE_PTY_VERSION, terminalPackageInstalled } from './terminal-pty.ts';
 import type { HostEvent, HostLink, HostRequest } from './terminals.ts';
 
@@ -21,10 +22,18 @@ export function startTerminalHost(hear: (event: HostEvent) => void): HostLink {
     env: { PATH: process.env.PATH, HOME: process.env.HOME },
   });
   let gone = false;
+  let onGone: () => void = () => {};
+  const ended = new Promise<void>((done) => {
+    onGone = done;
+  });
   const end = () => {
     if (gone) return;
     gone = true;
-    hear({ type: 'gone' });
+    try {
+      hear({ type: 'gone' });
+    } finally {
+      onGone();
+    }
   };
   child.on('message', (message) => {
     const event = message as HostEvent | { type: 'log'; line: string };
@@ -34,21 +43,21 @@ export function startTerminalHost(hear: (event: HostEvent) => void): HostLink {
   });
   child.on('error', end);
   child.once('exit', end);
+  let stopping: Promise<void> | undefined;
   return {
     send(message) {
       if (child.connected) child.send(message, () => {});
     },
-    stop: () =>
-      new Promise<void>((done) => {
-        if (gone) {
-          done();
-          return;
-        }
-        child.once('exit', () => done());
-        const hard = setTimeout(() => child.kill('SIGKILL'), HANG_UP_MS * 2);
-        child.once('exit', () => clearTimeout(hard));
+    stop: () => {
+      if (gone) return Promise.resolve();
+      if (!stopping) {
+        const hard = setTimeout(() => killChild(child, 'SIGKILL'), HANG_UP_MS * 2);
         if (child.connected) child.disconnect();
-      }),
+        // B-586-T04: wait for `ended` (error or exit), so stopping in the same tick as a failed start settles.
+        stopping = ended.finally(() => clearTimeout(hard));
+      }
+      return stopping;
+    },
   };
 }
 
