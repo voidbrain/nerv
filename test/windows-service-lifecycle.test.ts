@@ -28,6 +28,7 @@ import {
 
 const execFile = promisify(execFileCb);
 import { databasePath, defaultBase, defaults } from '../src/config.ts';
+import { HAND_STARTED_RUNNING, serviceCommand } from '../src/service.ts';
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer } from 'node:http';
 import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
@@ -646,4 +647,77 @@ test('B-589-T02: an uncertain update is confirmed through the Windows adapter, f
   } finally {
     await close();
   }
+});
+
+test('B-619: Windows stop reports a hand-started NERV, waits briefly for stop, else stays quiet', async (t) => {
+  const token = 'w'.repeat(32);
+  let onStatus: (() => void) | undefined;
+  let closed = false;
+  const server = createServer((req, res) => {
+    if (req.url === '/api/status' && req.headers.authorization === `Bearer ${token}`) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ name: 'NERV Agency' }));
+      onStatus?.();
+      return;
+    }
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Authentication required.' }));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const port = (server.address() as { port: number }).port;
+  const { root, context } = makeFixture(port);
+  writeFileSync(join(context.home, 'token'), token + '\n', { mode: 0o600 });
+  const closeServer = async () => {
+    if (closed) return;
+    closed = true;
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+  };
+  t.after(async () => {
+    await closeServer();
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  });
+
+  const noopEnds = { before: async () => {}, after: async () => {} };
+  const actions: string[] = [];
+  const fakeStop = (action: string) => void actions.push(action);
+  const said: string[] = [];
+
+  // 1. A NERV started by hand still answers after stop.
+  const stillUp = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 120,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stillUp, false);
+  assert.deepEqual(actions, ['stop']);
+  assert.deepEqual(said, [HAND_STARTED_RUNNING]);
+  const headers = { authorization: `Bearer ${token}` };
+  const check = await fetch(`http://127.0.0.1:${port}/api/status`, { headers });
+  assert.equal(check.status, 200);
+  await check.body?.cancel();
+
+  // 2. Service ends a moment later: no line printed.
+  onStatus = () => {
+    onStatus = undefined;
+    void closeServer();
+  };
+  said.length = 0;
+  const stoppedSoon = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stoppedSoon, true);
+  assert.equal(said.length, 0);
+
+  // 3. Nothing runs: no line printed.
+  said.length = 0;
+  const nothing = await serviceCommand('stop', context.home, fakeStop, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(nothing, true);
+  assert.equal(said.length, 0);
 });

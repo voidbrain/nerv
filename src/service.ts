@@ -317,10 +317,72 @@ export function windowsTaskXml(home: string, root: string, user: string): string
 }
 /** F-117-T03 review: the marker `nerv service stop` leaves in the data home; `nerv service start` and install remove it. */
 export const SERVICE_STOPPED = 'service-stopped';
+/** B-619: printed after `nerv service stop` when a NERV of this data home still answers. */
+export const HAND_STARTED_RUNNING =
+  'The service is stopped, but a NERV started by hand still runs: end it with Ctrl+C in its terminal.';
+const STOP_SETTLE_MS = 5_000;
+const STOP_POLL_MS = 250;
+const STOP_PROBE_TIMEOUT_MS = 500;
+
+export interface StopCheckOptions {
+  /** Maximum time to wait for a just-stopped service to stop answering (default 5 s). */
+  deadlineMs?: number;
+  /** Delay between polls while it still answers (default 250 ms). */
+  intervalMs?: number;
+  /** Per-probe timeout (default 500 ms). */
+  timeoutMs?: number;
+  /** Output writer when a hand-started NERV still runs (default stderr). */
+  say?: (line: string) => void;
+}
+
+/** Whether a NERV of `home` still answers `/api/status` with `home`'s admin token. */
+async function nervAnswers(home: string, timeoutMs = STOP_PROBE_TIMEOUT_MS): Promise<boolean> {
+  if (!existsSync(join(home, 'config.json')) && !existsSync(join(home, 'token'))) return false;
+  let port: number;
+  let token: string;
+  try {
+    port = readConfig(home).port;
+    token = readToken(home);
+  } catch {
+    return false;
+  }
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/status`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.ok) {
+      await r.body?.cancel();
+      return true;
+    }
+    const busy =
+      r.status === 503 && ((await r.json().catch(() => null)) as { waiting?: unknown } | null)?.waiting === true;
+    if (!r.bodyUsed) await r.body?.cancel();
+    return busy;
+  } catch {
+    return false;
+  }
+}
+
+/** Waits briefly for a just-stopped service to exit; returns true if a NERV of `home` still answers after the bound. */
+async function stillRunningAfterStop(home: string, options: StopCheckOptions = {}): Promise<boolean> {
+  const deadlineMs = options.deadlineMs ?? STOP_SETTLE_MS;
+  const intervalMs = options.intervalMs ?? STOP_POLL_MS;
+  const timeoutMs = options.timeoutMs ?? STOP_PROBE_TIMEOUT_MS;
+  const deadline = Date.now() + deadlineMs;
+  for (;;) {
+    if (!(await nervAnswers(home, timeoutMs))) return false;
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return true;
+    await new Promise((done) => setTimeout(done, Math.min(intervalMs, remaining)));
+  }
+}
+
 /**
  * `nerv service <action>`. F-226-T02: stop and uninstall wait for the running coding jobs, with no new one starting,
  * instead of ending them with the service (owner 2026-12-14: running agent work is never killed). F-174-T72: both end
- * every terminal of the Coding page; a restart waits for the jobs too, and leaves the terminals.
+ * every terminal of the Coding page; a restart waits for the jobs too, and leaves the terminals. B-619: after `stop`,
+ * reports if a NERV of this data home still answers (started by hand) and returns false so the CLI exits non-zero.
  */
 export async function serviceCommand(
   action: string,
@@ -328,16 +390,23 @@ export async function serviceCommand(
   run: (action: string, home: string) => void = service,
   options: DrainOptions = {},
   ends: TerminalEnds = terminalEnds(home),
-): Promise<void> {
+  stopCheck: StopCheckOptions = {},
+): Promise<boolean> {
+  const say = stopCheck.say ?? ((line: string) => console.error(line));
   const work = async () => {
     const forGood = action === 'uninstall';
     if (action === 'stop' || forGood) await ends.before();
     run(action, home);
     if (action === 'stop' || forGood) await ends.after(forGood);
+    if (action === 'stop' && (await stillRunningAfterStop(home, stopCheck))) {
+      say(HAND_STARTED_RUNNING);
+      return false;
+    }
+    return true;
   };
   // F-016-T17: mid-promotion no command opens the store (the swap may leave no nerv.sqlite), so the stop runs as is.
   if (existsSync(join(home, PROMOTION_MARKER_FILE))) return work();
-  await lifecycleDrained(home, action === 'restart' ? 'stop' : action, work, options);
+  return lifecycleDrained(home, action === 'restart' ? 'stop' : action, work, options);
 }
 export function service(action: string, home: string): void {
   const platform = process.platform;
