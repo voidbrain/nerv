@@ -369,6 +369,16 @@ for (const [language, words] of /** @type {const} */ ([
           ),
           [['🅰️', 'Alpha', null]],
         );
+        // F-181-T49: NERV's own rule gives the icon the text colour, whatever colour the chart's other words have.
+        assert.equal(
+          await evaluate(
+            `(() => { const c = ${steps}; c.style.setProperty('--bx-chart-fg', 'rgb(1, 2, 3)'); c.style.color = 'var(--text)';
+              const seen = getComputedStyle(c.querySelector('svg text.bx-chart-icon')).fill === getComputedStyle(c).color;
+              c.style.removeProperty('--bx-chart-fg'); c.style.color = ''; return seen; })()`,
+          ),
+          true,
+          'the icon is drawn in --text',
+        );
         assert.ok(
           (
             await evaluate(
