@@ -8189,7 +8189,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-520-t02"></a>B-520-T02 — Say what a what-if's new queue does to its steps, and name the runner on the Plan half's heads | — | 0 h | 2 h | Planned | workshop-and-planning | — |
+| 🟡 Medium | <a id="b-520-t02"></a>B-520-T02 — Say what a what-if's new queue does to its steps, and name the runner on the Plan half's heads | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #2753](https://github.com/voidbrain/nerv/pull/2753) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -8207,7 +8207,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-520-T01: [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21; [PR #2444](https://github.com/voidbrain/nerv/pull/2444) recorded; [PR #2421](https://github.com/voidbrain/nerv/pull/2421) carried the closed PR; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| PR / evidence | Steps: B-520-T01: [PR #2343](https://github.com/voidbrain/nerv/pull/2343) recorded in the F-181 closing sweep 2026-12-21; [PR #2444](https://github.com/voidbrain/nerv/pull/2444) recorded; [PR #2421](https://github.com/voidbrain/nerv/pull/2421) carried the closed PR; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-520-T02: [PR #2753](https://github.com/voidbrain/nerv/pull/2753) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-21 |
