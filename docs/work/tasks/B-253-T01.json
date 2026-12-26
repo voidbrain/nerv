@@ -11,7 +11,8 @@
     "2026-12-07, implemented: the test reads the rows below until two reads 300 ms apart agree (up to 20 tries), then opens the popup; it passes locally, and with the popup made in-flow for the check it fails with \"opening the popup moves nothing below it\". A flake has no failing run to commit first; that in-flow check stands in for it",
     "2026-12-10, verified (𖣂 NERV:F-195-T04): #1230 merged with every check green; its tests pass on main (local npm test of origin/main c65e3c91b on 2026-12-10, 2360 pass and 0 fail; and the main CI runs of 2026-12-09 and 2026-12-10 green except native-macos runner cancellations, B-272, and the audit-due check); no flake record open against it",
     "2026-12-26, 2026-12-26: it failed again in train #2756 (a panel above rendered between the reads). The test now reads right before and right after inside the page. With a panel made to arrive at that moment the old test fails and this one passes; a popup made to push the page still fails it",
-    "2026-12-26, 2026-12-26, seen with it: group browser-workshop-e took 160 s of its 150 in train #2759, with the ten notification tests of #2732 and a slow bases-panel. push-panel.browser.mjs moved to the lightest group, browser-workshop-s (86 s)"
+    "2026-12-26, 2026-12-26, seen with it: group browser-workshop-e took 160 s of its 150 in train #2759, with the ten notification tests of #2732 and a slow bases-panel. push-panel.browser.mjs moved to the lightest group, browser-workshop-s (86 s)",
+    "2026-12-26, owner-kind-marks.browser.mjs waits for the step graph's words in the row before it reads it (CI run of #2761, 2026-12-26)."
   ],
   "dependsOn": [],
   "resources": [
