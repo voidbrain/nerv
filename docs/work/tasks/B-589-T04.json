@@ -4,7 +4,7 @@
   "parent": "B-589",
   "title": "Failing test first: \"This service has no health check\" does not end with \"Try again\"",
   "goal": "The owner gets a next step that can help",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found while fixing #2531 (2026-12-23): nerv update --confirm-running refuses with \"This service has no health check.\" (src/lifecycle-confirm-running.ts) and, as a plain error, ends with \"Try again\", which can never help here",
     "A failing test first: this refusal ends with a next step that can help and never offers to try again. What NERV does stays the same: nothing is changed, the update stays uncertain",

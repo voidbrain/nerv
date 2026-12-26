@@ -416,3 +416,48 @@ test('B-589-T02: an answer says when the dashboard still shows the update as run
     f.close();
   }
 });
+
+test('B-589-T04: no health check gives a helpful next step, never Try again', supported, async () => {
+  const f = await running();
+  try {
+    const receipt = await holdUncertainUpdate(f.host);
+    delete f.host.health;
+    f.calls.length = 0;
+    const before = journalBytes(f);
+    const { ok, text } = await confirm(f, receipt.fence);
+    assert.equal(ok, false);
+    assert.match(text, /This service has no health check\./);
+    assert.match(text, /Nothing was changed\./);
+    assert.match(text, /nerv nodes lifecycle-release/);
+    assert.match(text, /nerv nodes lifecycle-recover/);
+    assert.doesNotMatch(text, /try again/i);
+    assert.equal((serviceReceipt(f.host, receipt.digest) as ServiceReceipt).state, 'uncertain');
+    assert.ok(lifecycleHeld(f.host));
+    assert.equal(journalBytes(f), before);
+    assert.equal(f.calls.length, 0);
+  } finally {
+    f.close();
+  }
+});
+
+test('B-589-T04: other plain errors keep Try again', supported, async () => {
+  const f = await running();
+  try {
+    const receipt = await holdUncertainUpdate(f.host);
+    f.host.health = async () => {
+      throw Error('Neutral health fault');
+    };
+    f.calls.length = 0;
+    const before = journalBytes(f);
+    const { ok, text } = await confirm(f, receipt.fence);
+    assert.equal(ok, false);
+    assert.match(text, /Neutral health fault/);
+    assert.match(text, /Nothing was changed\. Try again/);
+    assert.equal((serviceReceipt(f.host, receipt.digest) as ServiceReceipt).state, 'uncertain');
+    assert.ok(lifecycleHeld(f.host));
+    assert.equal(journalBytes(f), before);
+    assert.equal(f.calls.length, 0);
+  } finally {
+    f.close();
+  }
+});
