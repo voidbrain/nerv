@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "With +1 agent now, the new queue's first batch says how its steps' start moves against the plan (it can be drawn hours later, while its label says only new); the words read whole at 1440 and 390 px",
-    "In the side-by-side view each queue head of the Plan half names its runner, as the What if half does; test/workshop-river-what-if.browser.mjs asserts both, failing first, en and it, axe clean"
+    "In the side-by-side view each queue head of the Plan half names its runner, as the What if half does; test/workshop-river-what-if.browser.mjs asserts both, failing first, en and it, axe clean",
+    "2026-12-26 (Q-03, batch 43, branch coding/b-520-t02-751b311a): skipped, not started: Bricks need. The Plan half of the side-by-side view is bx-river's whatIf.baseline, a RiverPlan whose queues are typed readonly string[] (Bricks 0.41.0, build next-bad0cdc), so a head there has no place for the runner; the river's own queues input takes (string | RiverQueue)[], whose meta names it. Need: RiverPlan.queues takes RiverQueue too (the template already hands it to a nested bx-river's queues, so it looks like a type change and a test). No cast past that type and no runner inside the queue's name here. Then in web/src/river-view.ts whatIfView the baseline's queues come from riverQueuesFor for the saved queues, with the state of the plan as it is, not of the what-if. The other half, the new queue's first batch saying how its steps' start moves, needs nothing from Bricks: whatIfMoves' added move carries by, from the plan batches that held its steps, and its label adds the words rvWhatIfEarlier or rvWhatIfLater to new"
   ],
   "dependsOn": [
     "B-520-T01"
