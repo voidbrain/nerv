@@ -21,8 +21,10 @@ import {
   sliceModelWithProfileAsync,
   type BambuHandoffResult,
   type SlicerProfile,
+  type SliceRotation,
 } from '../src/slicer.ts';
 import { Store } from '../src/store.ts';
+import { storedZip } from './fixtures/print-meshes.ts';
 
 const dirs: string[] = [];
 const makeDir = () => {
@@ -605,6 +607,59 @@ describe('F-121-T07: Bambu Studio slices with a process preset and is found with
     assert.equal(resolveSlicerBin(undefined, 'darwin', '/usr/bin:/opt/bambu', onPath), 'bambu-studio');
     assert.equal(resolveSlicerBin(undefined, 'linux', '/usr/bin:/opt/bambu', onPath), 'bambu-studio');
     assert.equal(resolveSlicerBin(undefined, 'win32', 'C:\\Windows;D:\\Bambu', onPath), 'bambu-studio');
+  });
+});
+
+describe('a turned part is printed whole', () => {
+  // The owner's TPU case, 2026-12-26: 13.6 mm tall, sliced as 34 layers of 0.2 mm. Bambu Studio turns a part about its
+  // centre and leaves it half under the bed; that half, with the rim that joins both ends, was not printed.
+  const stl =
+    'solid p\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 40 0 0\nvertex 0 20 13.6\nendloop\nendfacet\nendsolid p\n';
+  const slice = (rotation: SliceRotation | undefined, printed: string) => {
+    const dir = makeDir();
+    const inputPath = join(dir, 'case.stl');
+    const outputPath = join(dir, 'case.gcode.3mf');
+    writeFileSync(inputPath, stl);
+    let args: string[] = [];
+    const run = () =>
+      sliceModelWithProfile(
+        { inputPath, outputPath, profileName: 'PLA-Basic', ...(rotation ? { rotation } : {}) },
+        ALLOWLIST,
+        (_bin, given) => {
+          args = given;
+          writeFileSync(outputPath, storedZip({ 'Metadata/plate_1.gcode': printed }));
+          return '';
+        },
+      );
+    return { run, args: () => args, outputPath };
+  };
+  const gcode = (z: string) =>
+    `; HEADER_BLOCK_START\n; total layer number: 34\n; max_z_height: ${z}\n; HEADER_BLOCK_END\nG28\n`;
+
+  it('the slicer is told to lift it onto the bed', () => {
+    const turned = slice({ rotateX: 180 }, gcode('13.60'));
+    turned.run();
+    const at = turned.args().indexOf('--rotate-x');
+    assert.deepEqual(turned.args().slice(at, at + 3), ['--rotate-x', '180', '--ensure-on-bed']);
+  });
+
+  it('a slice shorter than the part is refused and its file removed, for every way it lies', () => {
+    for (const [rotation, whole, half] of [
+      [{ rotateX: 180 }, '13.60', '6.80'],
+      [undefined, '13.60', '6.80'],
+      [{ rotateX: 90 }, '20.00', '10.00'],
+      [{ rotateY: -90 }, '40.00', '20.00'],
+    ] as const) {
+      slice(rotation, gcode(whole)).run();
+      const cut = slice(rotation, gcode(half));
+      assert.throws(cut.run, new RegExp(`only ${Number(half)} mm of the part's ${Number(whole)} mm`));
+      assert.equal(existsSync(cut.outputPath), false);
+    }
+  });
+
+  it('the last layer may end a little under the top, and a file without a height is not judged', () => {
+    slice({ rotateX: 180 }, gcode('13.40')).run();
+    slice({ rotateX: 180 }, 'G28\n').run();
   });
 });
 
