@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-174-T77",
+  "parent": "F-174",
+  "title": "The macOS run on main builds the page before the terminal tests",
+  "goal": "The two tests of terminals that survive a restart start the real nerv serve; the macOS run never built its page, so it was red on main",
+  "status": "implemented",
+  "acceptance": [
+    "native.yml runs npm run build before tools/macos-node-tests.mjs, a test keeps it so, and the macOS run on main is green"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2740,
+      "train": 2745,
+      "commit": "553075569aa99ae91e458d7d4a4021c0e8602d23"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2740,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
