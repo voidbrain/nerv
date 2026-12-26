@@ -444,6 +444,93 @@ test('B-436-T06: a read that meets a full service queue waits and tries again by
   assert.equal(session.waiting(), false, 'the line goes away once it is answered');
 });
 
+test('B-546-T01: retryRead asks again after a failed read with the growing pause up to 15 s', async () => {
+  const waits: number[] = [];
+  const failures: (() => Promise<Response>)[] = [
+    async () => new Response('{"error":"boom"}', { status: 500 }),
+    async () => new Response('{"error":"bad"}', { status: 400 }),
+    async () => new Response('{"error":"gateway"}', { status: 502 }),
+    async () => {
+      throw new TypeError('fetch failed');
+    },
+    async () => new Response('{"error":"busy"}', { status: 503 }),
+    async () => new Response('{"error":"timeout"}', { status: 504 }),
+    async () => new Response('{"error":"boom"}', { status: 500 }),
+  ];
+  let asked = 0;
+  const session: Session = new Session(
+    deps({
+      fetch: async () => {
+        const fail = failures[asked++];
+        return fail ? fail() : new Response(JSON.stringify({ modules: [] }));
+      },
+      pause: async (ms) => {
+        waits.push(ms);
+        assert.equal(session.waiting(), false, 'a non-queue failure does not show the full-queue banner');
+      },
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  assert.deepEqual(await session.retryRead('modules'), { modules: [] });
+  assert.equal(asked, 8);
+  assert.deepEqual(waits, [1000, 2000, 4000, 8000, 15000, 15000, 15000]);
+});
+
+test('B-546-T01: retryRead joins reads, waits while hidden, and stops on sign-out or 401/403/404', async () => {
+  let show = () => {};
+  let shown = new Promise<void>((done) => (show = done));
+  let asked = 0;
+  let fail = true;
+  const session = new Session(
+    deps({
+      fetch: async () => {
+        asked++;
+        if (fail) return new Response('{"error":"boom"}', { status: 500 });
+        return new Response(JSON.stringify({ modules: [] }));
+      },
+      pause: async () => {},
+      shown: () => shown,
+    }),
+  );
+  await session.signIn('a'.repeat(32));
+  const first = session.retryRead('modules');
+  const second = session.retryRead('modules');
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(asked, 1, 'concurrent reads share one request and wait while hidden');
+  fail = false;
+  show();
+  assert.deepEqual(await Promise.all([first, second]), [{ modules: [] }, { modules: [] }]);
+  assert.equal(asked, 2);
+
+  // Sign-out stops a retrying read; a new sign-in does not join it.
+  fail = true;
+  shown = new Promise<void>((done) => (show = done));
+  const old = session.retryRead('modules').catch((e: RequestError) => e.status);
+  await new Promise((done) => setTimeout(done, 20));
+  session.end();
+  await session.signIn('b'.repeat(32));
+  fail = false;
+  show();
+  assert.deepEqual(await session.retryRead('modules'), { modules: [] });
+  assert.equal(await old, 500);
+
+  // 401, 403 and 404 stop without retrying.
+  for (const status of [401, 403, 404]) {
+    let tries = 0;
+    const waits: number[] = [];
+    const stopped = new Session(
+      deps({
+        fetch: async () => (tries++, new Response('{"error":"no"}', { status })),
+        pause: async (ms) => void waits.push(ms),
+      }),
+    );
+    await stopped.signIn('c'.repeat(32));
+    await assert.rejects(stopped.retryRead('modules'), (e) => e instanceof RequestError && e.status === status);
+    assert.equal(tries, 1);
+    assert.equal(waits.length, 0);
+  }
+});
+
 test('B-609: a read with a time limit that waits for a full queue has one on each try, so it ends', async (t) => {
   const limits: number[] = [];
   t.mock.method(AbortSignal, 'timeout', (ms: number) => {

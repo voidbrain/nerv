@@ -663,7 +663,8 @@
       "id": "browser-workshop-r",
       "files": [
         "test/job-changes.browser.mjs",
-        "test/double-press-full.browser.mjs"
+        "test/double-press-full.browser.mjs",
+        "test/workshop-draws-first.browser.mjs"
       ],
       "families": [
         "coding-jobs",
