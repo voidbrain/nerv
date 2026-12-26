@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 import { queueButtons, shot } from './fixtures/queue-buttons.mjs';
 
 const WORDS = {
@@ -103,9 +103,17 @@ for (const language of /** @type {const} */ (['en', 'it']))
           await shot(page, `t03-stop-${language}`);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
-            await evaluate(axeRun('nerv-timeline [data-testid="queue-stop"]')),
+            await evaluate(
+              axeRun('nerv-timeline [data-testid="queue-stop"]', {
+                '.bx-dialog-body': 'measured by textContrast below',
+              }),
+            ),
             CLEAN,
             'axe on the question',
+          );
+          assert.deepEqual(
+            await evaluate(textContrast('nerv-timeline [data-testid="queue-stop"] .bx-dialog-body')),
+            [],
           );
           await evaluate(`${dialog}.querySelector('[data-testid="queue-stop-no"] button').click()`);
           await until(`!${dialog}?.open`);
@@ -184,7 +192,8 @@ for (const language of /** @type {const} */ (['en', 'it']))
                 await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
                 `no sideways scroll, ${at}`,
               );
-              await shot(page, `t03-${language}-${look.theme}-${look.mode}-${width}`);
+              await evaluate(`${row(1)}.scrollIntoView({ block: 'center' })`);
+            await shot(page, `t03-${language}-${look.theme}-${look.mode}-${width}`);
               await evaluate(`${night}.scrollIntoView({ block: 'center' })`);
               await shot(page, `t03-night-${language}-${look.theme}-${look.mode}-${width}`);
             }

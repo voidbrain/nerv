@@ -19,7 +19,7 @@ import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
-import type { QueueControlState } from '../../src/queue-runs.ts';
+import { MAX_QUEUES, type QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { RequestError, Session } from './session.ts';
@@ -100,6 +100,9 @@ export class ForecastStore {
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
   readonly pending = signal<ReadonlyMap<number, QueueControlAction>>(new Map());
   readonly failed = signal<ReadonlyMap<number, { action: QueueControlAction; answered: boolean }>>(new Map());
+  /** F-221-T03: Pause all or Resume all on its way, and the last one that did not happen. */
+  readonly pendingAll = signal<'pause' | 'resume' | null>(null);
+  readonly failedAll = signal<{ action: 'pause' | 'resume'; answered: boolean } | null>(null);
   /** F-213-T06: what each queue's claude-sdk runs have spent, against the cap its run set. */
   readonly spend = signal<readonly { queue: number; usd: number }[]>([]);
   /** F-268-T03: the API credit's limits the service holds jobs to; null until read. */
@@ -350,20 +353,39 @@ export class ForecastStore {
     return mine;
   }
 
+  /** F-221-T03: Pause or Resume every queue in one change, after the changes on their way and before the next ones. */
+  controlAll(action: 'pause' | 'resume'): Promise<void> {
+    this.failedAll.set(null);
+    this.pendingAll.set(action);
+    const queues = Array.from({ length: MAX_QUEUES }, (_, i) => i + 1);
+    const mine: Promise<void> = Promise.all(queues.map((q) => this.asked.get(q)))
+      .then(() => this.sendControl('all', action))
+      .then((outcome) => {
+        for (const q of queues) if (this.asked.get(q) === mine) this.asked.delete(q);
+        this.failedAll.set(outcome === 'done' ? null : { action, answered: outcome === 'refused' });
+        this.pendingAll.set(null);
+        void this.readControls();
+      });
+    for (const q of queues) this.asked.set(q, mine);
+    return mine;
+  }
+
   /** B-545: whether the service took the change, refused it or said nothing in time. */
-  private async sendControl(queue: number, action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
+  private async sendControl(queue: number | 'all', action: QueueControlAction): Promise<'done' | 'refused' | 'silent'> {
     const want = CONTROL_AFTER[action];
     this.controlChanges++;
     try {
-      await this.session.request('queues/controls', {
+      const answer = await this.session.request('queues/controls', {
         method: 'POST',
         body: JSON.stringify({ queue, action }),
         signal: AbortSignal.timeout(CONTROL_LIMIT_MS),
       });
-      this.controls.update((all) => [
-        ...all.filter((c) => c.queue !== queue),
-        ...(want ? [{ queue, control: want }] : []),
-      ]);
+      if (queue === 'all') this.controls.set((answer as { controls: QueueControlState[] }).controls);
+      else
+        this.controls.update((all) => [
+          ...all.filter((c) => c.queue !== queue),
+          ...(want ? [{ queue, control: want }] : []),
+        ]);
       return 'done';
     } catch (e) {
       return e instanceof RequestError && e.status ? 'refused' : 'silent';
