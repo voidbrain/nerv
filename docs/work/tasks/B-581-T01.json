@@ -6,7 +6,8 @@
   "goal": "Failing tests first, then a busy or late answer is tried again by itself",
   "status": "implemented",
   "acceptance": [
-    "After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused."
+    "After a full or late answer the next pass tries again with no save, makes no second card when the first one was made after all, and the River says that NERV is busy and tries again. A real refusal still stays refused.",
+    "2026-12-26: test/queue-standing-grant.test.ts now asserts the words the queue shows while NERV is busy and tries again by itself, in English and Italian, and that they go once it did."
   ],
   "dependsOn": [],
   "resources": [
@@ -23,6 +24,13 @@
       "pr": 2511,
       "train": 2535,
       "commit": "5e90c8729ffebc104468066f2accdd4f643a7e45"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
     }
   ],
   "validation": [
@@ -43,6 +51,10 @@
     {
       "pr": 2511,
       "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
     }
   ],
   "areas": [
