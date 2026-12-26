@@ -103,6 +103,10 @@ export function missingWords(file: Missing, language: DateLanguage): string {
       : 'Another repository inside this one: it is not opened.';
   if (file.missing === 'submodule')
     return submoduleWords('commit' in file && file.commit ? { after: file.commit } : undefined, language);
+  if (file.missing === 'keys')
+    return it
+      ? 'Dal nome può contenere chiavi o password: NERV non lo apre, come nella finestra File.'
+      : 'By its name it can hold keys or passwords: NERV does not open it, as in the Files window.';
   if (file.missing === 'unreadable')
     return it ? 'NERV non è riuscito a leggere questo file.' : 'NERV could not read this file.';
   return it
