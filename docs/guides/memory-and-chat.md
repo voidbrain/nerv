@@ -28,7 +28,7 @@ nerv memory history ID
 ```
 
 - **Local-only by default:** facts never go to a cloud model unless marked shareable in **Terminal Dogma · Lilith** on the dashboard.
-- **Instrumentality:** configure `"instrumentality": {"at": "03:00"}` or `{"when": "idle"}` in `config.json` (or run `nerv instrumentality`) to summarize conversations (`nerv memory episodes`) and propose 3–10 lasting facts as approval cards. Failed scheduled runs retry once after an hour in the same local-day slot.
+- **Instrumentality:** configure `"instrumentality": {"at": "03:00"}` or `{"when": "idle"}` in `config.json` (or run `nerv instrumentality`) to summarize conversations (`nerv memory episodes`) and propose 3–10 lasting facts as approval cards. A day that has both gets two summaries: one of your own conversations, and one of those with a mail, a web page or an unmarked server. When Misato recalls the second, every change she wants to make in that conversation waits for your card, which says when the summary was written and what it holds. A fact from such a conversation says so on its card too. Summaries written before this rule count by the conversations of their day. Failed scheduled runs retry once after an hour in the same local-day slot.
 - **LCL context:** each request includes matching facts, up to two matching Instrumentality summaries (local-only), and recent conversation turns within a route-sized token budget.
 
 ## Tools

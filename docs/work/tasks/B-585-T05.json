@@ -4,7 +4,7 @@
   "parent": "B-585",
   "title": "The day's summary keeps its mark: a change after recalling a mail's or page's words asks for a card",
   "goal": "What a mail, a web page or an unmarked server said does not come back on another day without its mark",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "As the owner chose in B-585-T04: such conversations stay in the summary, marked; a recall of the marked part makes every change in that conversation wait for a card. Servers he marked as his (nerv tools mine) do not count as outside",
     "Two summaries for a day that has both: one written only from his own conversations, one only from those with outside text, each marked by the code and never by the model; a recall of only his own part asks nothing. One model call more on such a day",
@@ -15,7 +15,9 @@
     "Which model reads what: the nightly run reads conversations with the model Misato uses, in the cloud only when the owner allows conversations there, also those with outside text, as for every other conversation of his; a recalled summary with outside text is read only by the model on this Mac, as every recalled summary today, whatever the cloud settings say. A test for both",
     "A fact the nightly run proposes from such a conversation is saved only after the owner's card; a test checks the card's words: that it comes from a conversation with text from outside, and from which mail, page or server where known",
     "Saved facts stay his own data (B-585 record); the two messages for a print whose approval ends or was used get one small test: they say to start a new conversation",
-    "docs/guides/memory-and-chat.md says which recalled summaries ask, and why"
+    "docs/guides/memory-and-chat.md says which recalled summaries ask, and why",
+    "2026-12-23, built: a summary keeps the requests it was written from (episodes.requests), and the gate follows them when it is recalled, so a mark that comes later counts too. No tool returns a summary, here or from another base, so an older base's answer cannot hold one: a test checks it. A change outside NERV after such a recall waits for a card as well. test/summary-origin.test.ts, failing before; 133 tests in the 17 files around summaries and the gate pass",
+    "A security review in a fresh context before it lands"
   ],
   "dependsOn": [
     "B-585-T04",
@@ -26,9 +28,9 @@
     "src/memory.ts",
     "src/ledger.ts",
     "src/outside-text.ts",
-    "src/nervous-process.ts",
-    "src/coordinator-snapshot.ts",
-    "src/coordinator-replication.ts",
+    "src/policy.ts",
+    "src/rpc-schemas.ts",
+    "src/store.ts",
     "test/**",
     "docs/**"
   ],
@@ -50,7 +52,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2542,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]

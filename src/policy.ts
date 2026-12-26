@@ -203,7 +203,7 @@ export interface Action {
   stage: Stage;
   cost: number;
   proactive?: boolean;
-  /** B-585: this request or its conversation holds text from outside, and the action would change something. */
+  /** B-585: this request, its conversation or a summary it recalled holds text from outside, and the action would change something. */
   outside?: true;
 }
 export interface Verdict {
@@ -396,8 +396,9 @@ export function ballot(
       : undefined;
   const base = { effect, pattern, executor, verdicts, sync: { value, inputs }, ...(blocked ? { blocked } : {}) };
   if (veto) return { ...base, outcome: 'reject', reason: `${veto.seat}: ${veto.reason}` };
-  // B-585: text from outside may have written this change, so the owner reads it first, also where it is Green.
-  if (effect === 'write-local' && pattern !== 'blue' && action.outside)
+  // B-585: text from outside may have written this change, so the owner reads it first, also where it is Green, or Orange
+  // after a recalled summary (T05).
+  if (effect !== 'read' && pattern !== 'blue' && action.outside)
     return { ...base, outcome: 'approval', reason: 'The owner decides each change after it.' };
   if (needsCasper && (!casper || casper.vote !== 'approve'))
     return { ...base, outcome: 'approval', reason: 'Casper (intent) verdict unavailable; the owner decides.' };

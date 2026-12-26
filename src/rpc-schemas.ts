@@ -11,6 +11,16 @@ const history = {
   additionalProperties: false,
 };
 const empty = { type: 'object', properties: {}, additionalProperties: false };
+/** One summary of the nightly run. */
+const episode = {
+  since: { type: 'string', minLength: 10, maxLength: 40 },
+  until: { type: 'string', minLength: 10, maxLength: 40 },
+  summary: { type: 'string', maxLength: 2000 },
+  tainted: { type: 'boolean' },
+  exchanges: { type: 'integer', minimum: 0 },
+  proposed: { type: 'integer', minimum: 0 },
+  requests: { type: 'array', maxItems: 200, items: { type: 'string', maxLength: 40 } },
+};
 /**
  * F-004-T11: an answer to one of bricks' five input surfaces, bounded by bricks' own limits (ids 120, choice options
  * 20, order items 50, form fields 12, texts 500/1000/2000). Its values are checked against the surface by bricks'
@@ -1070,12 +1080,14 @@ export const methodSchemas = {
     required: ['since', 'until', 'summary', 'exchanges', 'proposed'],
     properties: {
       runId: { type: 'string', pattern: '^[a-f0-9-]{36}$' },
-      since: { type: 'string', minLength: 10, maxLength: 40 },
-      until: { type: 'string', minLength: 10, maxLength: 40 },
-      summary: { type: 'string', maxLength: 2000 },
-      tainted: { type: 'boolean' },
-      exchanges: { type: 'integer', minimum: 0 },
-      proposed: { type: 'integer', minimum: 0 },
+      ...episode,
+      // B-585-T05: the same night's summary of the conversations with text from outside, stored with the first.
+      also: {
+        type: 'object',
+        required: ['since', 'until', 'summary', 'exchanges', 'proposed'],
+        properties: episode,
+        additionalProperties: false,
+      },
     },
     additionalProperties: false,
   },

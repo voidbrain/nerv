@@ -1938,8 +1938,10 @@ export class Store {
     return this.sortiesController.explain(ref);
   }
   /** The scheduled outcome and episode checkpoint commit together, or neither does. */
-  saveEpisode(value: Omit<Episode, 'id' | 'created'> & { runId?: string }): Episode {
-    const { runId, ...episode } = value;
+  saveEpisode(
+    value: Omit<Episode, 'id' | 'created'> & { runId?: string; also?: Omit<Episode, 'id' | 'created'> },
+  ): Episode {
+    const { runId, also, ...episode } = value;
     const now = new Date();
     return this.memory.saveEpisode(
       episode,
@@ -1957,6 +1959,7 @@ export class Store {
               throw new Error('Stale consolidation claim.');
           }
         : undefined,
+      also,
     );
   }
   health() {
