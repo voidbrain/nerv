@@ -330,6 +330,42 @@ export function heldSteps(steps: readonly KeptStep[], byId: ReadonlyMap<string, 
   return steps.filter((s) => s.state === 'open' && (byId.get(s.step)?.state ?? 'done') !== 'done').length;
 }
 
+/** B-612: the words the River and the Timeline use for why a queue above the saved number is still shown. */
+export function overNumberText(
+  {
+    control,
+    runs,
+    steps,
+    prs = 0,
+  }: {
+    control?: 'paused' | 'stopped';
+    runs: boolean;
+    steps: number;
+    prs?: number;
+  },
+  t: Record<
+    | 'rvOver'
+    | 'rvOverJob'
+    | 'rvOverStep'
+    | 'rvOverSteps'
+    | 'rvOverPr'
+    | 'rvOverPrs'
+    | 'rvHealthPaused'
+    | 'rvHealthStopped',
+    string
+  >,
+): string {
+  // A Stop ends the job, so a stopped queue finishes none.
+  const why =
+    control !== 'stopped' && runs
+      ? t.rvOverJob
+      : steps
+        ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
+        : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
+  const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
+  return t.rvOver.replace('{why}', words.join(', '));
+}
+
 /**
  * B-612: how many PRs of each queue's done steps are neither merged nor closed, for the queues with any. `prs` are the
  * PRs read from GitHub (null: not read); for one not among them the graph's own open PR counts.

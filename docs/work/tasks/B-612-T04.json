@@ -4,7 +4,7 @@
   "parent": "B-612",
   "title": "Failing test, then fix: the Timeline plans the steps a queue above the number holds on another queue",
   "goal": "A held step has one place on every page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read in the review of #2645: the forecast does not know the batch of a queue above the number, so the Timeline can plan its steps on another queue. Older than B-612-T01",
     "A failing test first: such steps are planned on no other queue, and the Timeline says who holds them, as the River does"

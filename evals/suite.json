@@ -663,13 +663,15 @@
       "id": "browser-workshop-r",
       "files": [
         "test/job-changes.browser.mjs",
-        "test/double-press-full.browser.mjs"
+        "test/double-press-full.browser.mjs",
+        "test/timeline-queue-above.browser.mjs"
       ],
       "families": [
         "coding-jobs",
+        "workshop-graph",
         "accessibility"
       ],
-      "minimumTests": 3
+      "minimumTests": 5
     },
     {
       "id": "browser-workshop-s",

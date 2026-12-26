@@ -149,3 +149,111 @@ test('B-434-T02: with queue 1 stopped of 3 the forecast runs on queues 2 and 3',
   const free = forecast(nodes, { ...local, allowance: undefined }, speed, now);
   assert.equal(forecast(nodes, local, speed, now).last, free.last);
 });
+
+test('B-612-T04: forecastPlan carries open batches of queues above the saved number without changing other plans', () => {
+  const base = forecastPlan(nodes, { ...sources, usage: [] }, now);
+  const same = forecastPlan(
+    nodes,
+    {
+      ...sources,
+      usage: [],
+      batches: [
+        { queue: 1, steps: [{ step: 'alpha:A', state: 'open' }] },
+        { queue: 2, steps: [{ step: 'alpha:B', state: 'open' }], closing: { sweep: 'done' } },
+        { queue: 3, steps: [{ step: 'alpha:C', state: 'done' }] },
+      ],
+    },
+    now,
+  );
+  assert.equal(same.settings.held, undefined);
+  assert.deepEqual(same, base, 'no open queue above the number leaves the plan identical');
+  assert.deepEqual(
+    forecast(nodes, same.settings, same.speed, now),
+    forecast(nodes, base.settings, base.speed, now),
+    'dates stay identical',
+  );
+
+  // Queue 2 above saved 1 holds A and B; neither is planned on queue 1.
+  const above = forecastPlan(
+    nodes,
+    {
+      ...sources,
+      usage: [],
+      batches: [
+        {
+          queue: 2,
+          steps: [
+            { step: 'alpha:A', state: 'open' },
+            { step: 'alpha:B', state: 'open' },
+          ],
+        },
+      ],
+    },
+    now,
+  );
+  assert.deepEqual(above.settings.held, { 2: ['alpha:A', 'alpha:B'] });
+  const planned = forecast(nodes, above.settings, above.speed, now);
+  const by = Object.fromEntries(planned.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, 2);
+  assert.equal(by['alpha:B']!.queue, 2);
+  assert.equal(by['alpha:C']!.queue, 1);
+
+  // Stopped queue 2 still holds its open step A, while its skipped step B is free for queue 1.
+  const stopped = forecastPlan(
+    nodes,
+    {
+      ...sources,
+      usage: [],
+      controls: [{ queue: 2, control: 'stopped' }],
+      batches: [
+        {
+          queue: 2,
+          steps: [
+            { step: 'alpha:A', state: 'open' },
+            { step: 'alpha:B', state: 'skipped' },
+          ],
+        },
+      ],
+    },
+    now,
+  );
+  assert.deepEqual(stopped.settings.held, { 2: ['alpha:A'] });
+  const stoppedPlan = Object.fromEntries(
+    forecast(nodes, stopped.settings, stopped.speed, now).items.map((i) => [i.id, i.queue]),
+  );
+  assert.equal(stoppedPlan['alpha:A'], 2);
+  assert.equal(stoppedPlan['alpha:B'], 1);
+
+  // A night queue above the number stays on its night, and with queue 1 stopped of 2, queue 2 is not above 2.
+  const night = {
+    queue: 8,
+    runner: 'claude' as const,
+    model: 'default',
+    from: '23:00',
+    to: '03:00',
+    batch: { frozen: '2030-01-07T08:00:00.000Z', steps: ['alpha:F'] },
+    drafts: [],
+  };
+  const mixed = forecastPlan(
+    nodes,
+    {
+      ...sources,
+      usage: [],
+      saved: { queues: 2, hoursPerDay: 8, nights: [night] },
+      controls: [{ queue: 1, control: 'stopped' }],
+      batches: [
+        { queue: 2, steps: [{ step: 'alpha:A', state: 'open' }] },
+        { queue: 3, steps: [{ step: 'alpha:B', state: 'open' }] },
+        { queue: 8, steps: [{ step: 'alpha:F', state: 'open' }] },
+      ],
+    },
+    now,
+  );
+  assert.deepEqual(mixed.settings.held, { 3: ['alpha:B'] });
+  const mixedQueues = Object.fromEntries(
+    forecast(nodes, mixed.settings, mixed.speed, now).items.map((i) => [i.id, i.queue]),
+  );
+  assert.equal(mixedQueues['alpha:A'], 2);
+  assert.equal(mixedQueues['alpha:B'], 3);
+  assert.equal(mixedQueues['alpha:F'], -1);
+});
