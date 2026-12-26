@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-619",
+  "kind": "bug",
+  "title": "nerv service stop says it stopped while a NERV started by hand keeps running",
+  "priority": "P3",
+  "opened": "2026-12-26",
+  "reviewed": "2026-12-26"
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-619-T01",
+  "parent": "B-619",
+  "title": "nerv service stop says it stopped while a NERV started by hand keeps running",
+  "goal": "nerv service stop says it stopped while a NERV started by hand keeps running",
+  "status": "implemented",
+  "acceptance": [
+    "After such a stop the command says that a NERV started by hand still runs, and how to end it; it ends nothing itself."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
