@@ -35,6 +35,7 @@ const WORDS = {
     thisMachine: 'this machine',
     local: 'local',
     key: (k: string) => `key ${k}`,
+    version: (v: string) => `version ${v}`,
     never: 'never heard',
     seenSeconds: (s: number) => `seen ${s} s ago`,
     seenMinutes: (m: number) => `last seen ${m} min ago`,
@@ -84,6 +85,7 @@ const WORDS = {
     thisMachine: 'questa macchina',
     local: 'locale',
     key: (k: string) => `chiave ${k}`,
+    version: (v: string) => `versione ${v}`,
     never: 'mai sentita',
     seenSeconds: (s: number) => `sentita ${s} s fa`,
     seenMinutes: (m: number) => `sentita ${m} min fa`,
@@ -204,6 +206,7 @@ export function basesView(body: unknown, language: BasesLanguage, when: When) {
       state: w.states[tone],
       where: [
         b.self ? w.thisMachine : str(b.address),
+        ...(str(b.version) ? [w.version(str(b.version))] : []),
         w.key(str(b.fingerprint).slice(0, 9)),
         b.self ? w.local : seen(b.lastSeen, language, when),
       ].join(' · '),

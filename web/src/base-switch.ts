@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { baseVersion } from '../../src/base-version.ts';
 import { pairingBase } from '../../src/pairing-address.ts';
 
 /**
@@ -25,6 +26,8 @@ export interface KnownBase {
 /** One base in the switcher: the one that served this page, one a tap opens, one that is off, or one with no https address. */
 export interface ListedBase extends KnownBase {
   state: 'here' | 'on' | 'off' | 'no-address';
+  /** F-163-T02: the version it runs, as the list said it; not kept on the device. */
+  version?: string;
 }
 
 export interface BaseOffer {
@@ -78,10 +81,12 @@ export class BaseSwitch {
         ...(b.self === true ? { self: true } : {}),
         ...(dashboard ? { dashboard } : {}),
       };
+      const version = baseVersion(b.version);
       kept.push(base);
       listed.push({
         ...base,
         state: base.self ? 'here' : !this.opens(base) ? 'no-address' : b.online === false ? 'off' : 'on',
+        ...(version ? { version } : {}),
       });
     }
     this.list.set(listed);
