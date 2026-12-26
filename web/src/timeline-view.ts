@@ -39,7 +39,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
-import { heldSteps, laneRuns, overNumberText } from '../../src/batch-river.ts';
+import { queueOverNumber } from '../../src/batch-river.ts';
 import { batchBudgetText, prWaitText } from '../../src/queues.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
@@ -1159,18 +1159,19 @@ export class TimelineView {
   /** B-612-T04: why a queue above the saved (or what-if) number still holds steps here, in the River's words. */
   private overReason(queue: number): string | null {
     const count = this.edits().queues ?? this.store.saved().queues ?? 1;
-    if (queue <= count) return null;
-    const batch = this.store.batches().find((b) => b.queue === queue && !(b.closing && b.closing.sweep !== 'open'));
-    if (!batch) return null;
-    const byId = new Map(this.allNodes().map((n) => [n.id, n]));
-    const steps = heldSteps(batch.steps, byId);
-    if (!steps) return null;
-    const control = this.store.controls().find((c) => c.queue === queue)?.control;
     const working = this.working();
-    const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
-    const ids = batch.steps.map((s) => s.step);
-    const runs = laneRuns(ids, { active: ids.find(active), agent: batch.agent, jobs: this.jobs() });
-    return overNumberText({ control, runs, steps }, this.t());
+    return queueOverNumber(
+      queue,
+      count,
+      {
+        batches: this.store.batches(),
+        byId: new Map(this.allNodes().map((n) => [n.id, n])),
+        controls: this.store.controls(),
+        active: (id) => (working.get(id)?.source ?? 'pr') !== 'pr',
+        jobs: this.jobs(),
+      },
+      this.t(),
+    );
   }
   /** B-612-T04: queues above the number that still hold shown steps, said over the chart as well as on their rows. */
   protected readonly overLines = computed(() => {
