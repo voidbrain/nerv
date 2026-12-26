@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-622-T01",
+  "parent": "B-622",
+  "title": "A paused or stopped queue completes its finished steps and closes a batch with none left",
+  "goal": "A paused or stopped queue completes its finished steps and closes a batch with none left",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests first (test/queue-old-batch.test.ts): a paused and a stopped queue mark the steps finished outside them done and close the batch, freeze and start nothing; with work left only the finished ones are marked, and Resume starts the rest; an open PR on a finished step still holds it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
