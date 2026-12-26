@@ -509,8 +509,7 @@
     {
       "id": "browser-workshop-n",
       "files": [
-        "test/workshop-river-queue-feedback.browser.mjs",
-        "test/workshop-river-added-queue.browser.mjs"
+        "test/workshop-river-queue-feedback.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -607,6 +606,7 @@
       "id": "browser-workshop-y",
       "files": [
         "test/update-banner.browser.mjs",
+        "test/workshop-river-added-queue.browser.mjs",
         "test/workshop-river-what-if.browser.mjs",
         "test/workshop-river-fit.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs"
