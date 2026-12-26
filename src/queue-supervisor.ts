@@ -121,8 +121,11 @@ export interface QueueSupervisorDeps {
   waitingChecks?(repos: readonly string[]): Promise<Waiting>;
   /** F-260-T01: no new step above this many (default WAITING_CHECKS_LIMIT; 0: the rule is off). */
   waitingChecksLimit?: number;
-  /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
-  notify?(message: string, level: NoticeLevel): void;
+  /**
+   * F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). B-544: a promise that rejects means
+   * the inbox did not take it: the next pass says it again.
+   */
+  notify?(message: string, level: NoticeLevel): unknown;
   /**
    * B-435-T04: NERV's quiet hours (the watch's `quietHours`, as stall notices use them): a stuck queue's card is held,
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
@@ -552,6 +555,8 @@ export class QueueSupervisor {
   private busyUnread = '';
   /** B-441-T12: when each repository's lander was last asked for (ms). */
   private readonly landAsked = new Map<string, number>();
+  /** B-544: what the next pass takes back first: the marks of the notices the inbox did not take. */
+  private readonly unsaid: (() => void)[] = [];
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
   private diskStill: number | null = null;
   private diskStillSaid = false;
@@ -675,6 +680,7 @@ export class QueueSupervisor {
     this.askAgain.clear();
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
+    this.takeBackUnsaid();
     await this.sayStuck(now, settings, graph);
     this.heldOn.clear();
     this.busyRead = undefined;
@@ -1114,13 +1120,16 @@ export class QueueSupervisor {
     if (this.lateDigest !== undefined && now.getTime() - this.lateDigest < LATE_DIGEST_EVERY_MS) return;
     const unsaid = this.store.lateSweeps().filter((l) => l.verdict !== 'wait' && l.said === null);
     if (!unsaid.length) return;
+    const earlier = this.lateDigest;
     this.lateDigest = now.getTime();
     const w = this.words;
     const pr = (l: { pr: number | null }) => (l.pr ? ` · #${l.pr}` : '');
     const close = unsaid.filter((l) => l.verdict === 'close');
     const repos = [...new Set(close.map((l) => l.step.slice(0, l.step.indexOf(':'))))].sort();
     const owner = unsaid.filter((l) => l.verdict === 'owner');
-    this.deps.notify(
+    const steps = unsaid.map((l) => l.step);
+    this.store.markLateSaid(steps, now);
+    this.say(
       [
         w.lateHead,
         ...(close.length
@@ -1138,10 +1147,10 @@ export class QueueSupervisor {
         ...(owner.length ? [w.lateOwner, ...owner.map((l) => `- ${l.step}${pr(l)} · ${l.reason}`)] : []),
       ].join('\n'),
       'info',
-    );
-    this.store.markLateSaid(
-      unsaid.map((l) => l.step),
-      now,
+      () => {
+        this.lateDigest = earlier;
+        this.store.unsayLate(steps, now);
+      },
     );
   }
 
@@ -1163,7 +1172,7 @@ export class QueueSupervisor {
       st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
       if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
         hold.said = true;
-        this.deps.notify(this.words.held(queueName(st.queue), on.on.join(', ')), 'info');
+        this.say(this.words.held(queueName(st.queue), on.on.join(', ')), 'info', () => (hold.said = false));
       }
     }
   }
@@ -1224,8 +1233,8 @@ export class QueueSupervisor {
         // F-249-T02: one message, one level: once the sweep is known not to be enough, only that is said, with the space free now.
         if (still) {
           this.diskStillSaid = true;
-          this.deps.notify(this.words.diskStill(free.toFixed(1)), 'important');
-        } else this.deps.notify(this.words.diskCard(free.toFixed(1)), 'info');
+          this.say(this.words.diskStill(free.toFixed(1)), 'important', () => (this.diskStillSaid = false));
+        } else this.say(this.words.diskCard(free.toFixed(1)), 'info', () => (this.diskSaid = false));
       }
     }
     return free;
@@ -1294,8 +1303,47 @@ export class QueueSupervisor {
     if (hold.said === 'important' || hold.said === level) return;
     if (this.deps.quiet?.(now) && !(level === 'important' && this.store.nightCovers(now))) return;
     const when = (at: number) => nearWhen(at, t, this.deps.language(), { timeZone: this.deps.timeZone?.() });
-    this.deps.notify(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level);
     this.store.setBusyHold({ ...hold, said: level });
+    this.say(this.words.githubBusyLong(when(hold.since), waiting.count, when(waiting.oldest ?? t)), level, () => {
+      const kept = this.store.busyHold();
+      if (kept?.since === hold.since && kept.said === level) this.store.setBusyHold({ ...kept, said: hold.said });
+    });
+  }
+
+  /**
+   * B-544: sends a notice. The caller marks it said first, so a notice still being written is not sent by the next
+   * pass; when the write fails, the next pass runs `undo` before anything else and so sends it again.
+   */
+  private say(message: string, level: NoticeLevel, undo: () => void): void {
+    const failed = (e: unknown) => {
+      console.error(`Queue notice failed: ${e instanceof Error ? e.message : String(e)}; the next pass tries again.`);
+      this.unsaid.push(undo);
+    };
+    try {
+      void Promise.resolve(this.deps.notify?.(message, level)).catch(failed);
+    } catch (e) {
+      failed(e);
+    }
+  }
+
+  /**
+   * B-544: a job's one message. Its mark on the job row stays when the write fails, because that mark is also what
+   * keeps the queue Stuck: the next pass sends the message again if it is still true.
+   */
+  private sayOfJob(message: string, level: NoticeLevel, still: () => boolean): void {
+    this.say(message, level, () => {
+      if (still()) this.sayOfJob(message, level, still);
+    });
+  }
+
+  private takeBackUnsaid(): void {
+    for (const undo of this.unsaid.splice(0)) {
+      try {
+        undo();
+      } catch (e) {
+        console.error(`A queue notice could not be taken back: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
   }
 
   /** A time in the owner's language and time zone, for the words after "at". */
@@ -1315,7 +1363,7 @@ export class QueueSupervisor {
     const use = windowUse(provider, this.deps.allowances(), now.getTime());
     if (use.state === 'unread') {
       if (grants.markUnread(provider, now))
-        this.deps.notify?.(this.words.windowUnread(SUBSCRIPTION_NAME[provider]), 'info');
+        this.say(this.words.windowUnread(SUBSCRIPTION_NAME[provider]), 'info', () => grants.markRead(provider));
       return false;
     }
     grants.markRead(provider);
@@ -1349,7 +1397,7 @@ export class QueueSupervisor {
       .then((result) => {
         const line = landGreenText(queue, wait.repo, open, wait.limit, result);
         this.deps.log?.(line);
-        if (!this.deps.quiet?.(now)) this.deps.notify?.(line, 'debug');
+        if (!this.deps.quiet?.(now)) this.say(line, 'debug', () => {});
       })
       .catch((error: unknown) =>
         console.error(
@@ -1500,8 +1548,9 @@ export class QueueSupervisor {
       const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
       const reasons = this.store.stuckNow(queue, nodes, now, named);
       if (!reasons) continue;
-      this.deps.notify(this.stuckCard(queue, reasons), 'important');
+      const card = this.stuckCard(queue, reasons);
       this.store.markStuckSaid(queue, now);
+      this.say(card, 'important', () => this.store.unsayStuck(queue, now));
     }
   }
 
@@ -1912,8 +1961,13 @@ export class QueueSupervisor {
           // The line is the step's note, which the batch text shows, and the message.
           const line = this.words.fromPr(queueName(queue), s.step, pr.number);
           this.store.progress(queue, s.step, { state: 'done', pr: pr.number, note: line }, ctx.now, nodes ?? undefined);
-          this.deps.notify?.(line, 'debug');
-        } else this.deps.notify?.(this.words.unreported(queueName(queue), s.step), 'info');
+          this.say(line, 'debug', () => {});
+        } else
+          this.sayOfJob(
+            this.words.unreported(queueName(queue), s.step),
+            'info',
+            () => this.store.current(queue)?.steps.some((e) => e.step === s.step && e.state === 'open') ?? false,
+          );
       }
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
@@ -1973,9 +2027,10 @@ export class QueueSupervisor {
       // queue count asks for a new start card.
       if (this.store.grants.markNotified(last.jobId, ctx.now)) {
         const w = this.words;
-        this.deps.notify?.(
+        this.sayOfJob(
           w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
           'important',
+          () => this.store.grants.get(queue, b.batch)?.state === 'refused',
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);

@@ -755,6 +755,58 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     assert.equal(again.status().find((s) => s.queue === 1)!.state, 'stuck');
   });
 
+  it('B-544-T01: a Stuck queue’s message the inbox could not take is sent once at the next pass, and it stays Stuck', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    let failing = true;
+    const notes: string[] = [];
+    const supervisor = new QueueSupervisor({
+      ...h.deps,
+      notify: async (m) => {
+        if (failing) throw new Error('inbox is down');
+        notes.push(m);
+      },
+    });
+    const pass = async () => {
+      await supervisor.tick();
+      await new Promise((done) => setImmediate(done));
+      assert.equal(supervisor.status().find((s) => s.queue === 1)!.state, 'stuck');
+    };
+    await pass();
+    await pass();
+    assert.equal(notes.length, 0);
+    failing = false;
+    for (let i = 0; i < 3; i++) await pass();
+    assert.equal(notes.length, 1);
+    assert.match(notes[0]!, /^Q-01 is stuck on alpha:F-001-T01: claude is not installed/);
+    await supervisor.control(1, 'resume');
+    assert.equal(h.cards.length, 2, 'Resume asks for a new start card');
+  });
+
+  it('B-544-T01: a job that ended without a report is flagged at the next pass when the inbox could not take it', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1');
+    let failing = true;
+    const notes: string[] = [];
+    const supervisor = new QueueSupervisor({
+      ...h.deps,
+      notify: async (m) => {
+        if (failing) throw new Error('inbox is down');
+        notes.push(m);
+      },
+    });
+    const pass = async () => {
+      await supervisor.tick();
+      await new Promise((done) => setImmediate(done));
+    };
+    await pass();
+    failing = false;
+    for (let i = 0; i < 3; i++) await pass();
+    assert.equal(notes.filter((n) => n.includes(A1) && /ended without reporting/.test(n)).length, 1);
+  });
+
   it('a limit’s reset kept on the job row holds across a restart and after the snapshot no longer shows it', async () => {
     const h = harness({ queues: 1, local: false });
     await approved(h);

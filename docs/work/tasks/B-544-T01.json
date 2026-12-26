@@ -4,7 +4,7 @@
   "parent": "B-544",
   "title": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
   "goal": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test where the inbox write fails once: the next pass writes the notice, once"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2726,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

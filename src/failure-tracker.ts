@@ -21,14 +21,28 @@ const read = (file: string): Failures => {
 
 export type FailureTracker = ReturnType<typeof failureTracker>;
 
-export function failureTracker(file: string, notify: (message: string, level: NoticeLevel) => void) {
+export function failureTracker(file: string, notify: (message: string, level: NoticeLevel) => unknown) {
   const write = (all: Failures) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
-  /** A notice that could not be written puts the entry back, so the next attempt tells it. */
-  const tell = (before: Failures, message: string, level: NoticeLevel) => {
+  /**
+   * A notice that could not be written puts the class's entry back, so the next attempt tells it; the other classes
+   * stay as they are now. A write still going counts as told: the entry stays, so the next attempt does not send it
+   * twice.
+   */
+  const tell = (kind: string, before: Failures, message: string, level: NoticeLevel) => {
+    const putBack = () => {
+      const { [kind]: _, ...rest } = read(file);
+      write(before[kind] ? { ...rest, [kind]: before[kind] } : rest);
+    };
     try {
-      notify(message, level);
+      void Promise.resolve(notify(message, level))
+        .catch((e: unknown) => {
+          const why = e instanceof Error ? e.message : String(e);
+          console.error(`A failure notice was not written (${why}); NERV tries again.`);
+          putBack();
+        })
+        .catch(() => console.error('A failure notice was not written and its entry could not be put back.'));
     } catch (e) {
-      write(before);
+      putBack();
       throw e;
     }
   };
@@ -57,7 +71,7 @@ export function failureTracker(file: string, notify: (message: string, level: No
       write({ ...all, [kind]: { date: key, nights, first, label } });
       // F-249: with no fresh backup the owner must hear it; push and the update check are tried again by NERV.
       const level = kind === 'push' || kind === 'update-check' ? 'info' : 'important';
-      if (nights === 2) tell(all, `${label} failed ${words.inARow} (${why}); ${words.next}`, level);
+      if (nights === 2) tell(kind, all, `${label} failed ${words.inARow} (${why}); ${words.next}`, level);
     },
     succeeded(kind: string, label: string) {
       const all = read(file);
@@ -65,7 +79,7 @@ export function failureTracker(file: string, notify: (message: string, level: No
       if (!was) return;
       const { [kind]: _, ...rest } = all;
       write(rest);
-      if (was.nights >= 2) tell(all, `${label} works again.`, 'info');
+      if (was.nights >= 2) tell(kind, all, `${label} works again.`, 'info');
     },
   };
 }
