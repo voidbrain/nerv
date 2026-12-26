@@ -1,5 +1,5 @@
 // @ts-check
-// B-486-T01: the Linux test shards each write LCOV; the tests job merges them into the one file a single run writes.
+// B-486-T01: the Linux test shards each write LCOV; validate merges them into the one file a single run writes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeLcov } from '../tools/lcov-merge.mjs';

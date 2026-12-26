@@ -4,7 +4,7 @@
   "parent": "B-486",
   "title": "One gate job fewer in a row: validate merges the coverage itself",
   "goal": "A green pull request does not wait for a runner twice after its tests have passed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Measured in F-270-T01 (docs/evaluations): tests and validate work for seconds, and each waits for a runner of its own. On 28 green full PR runs of 2026-12-23 the tests job waited 9.1 min and both together 19.6 min (medians); in 19 of the 28 validate was the last required check",
     "A failing test first, in test/ci-pins.test.mjs: validate needs the plan, checks and the test shards directly and does the work of the tests job (every shard passed, one LCOV, the coverage table against main), and no tests job is left. validate stays the required check under its name, and a failed, cancelled or missing shard still fails it",
@@ -38,6 +38,10 @@
     {
       "pr": 2565,
       "note": "record"
+    },
+    {
+      "pr": 2738,
+      "note": "opened by NERV"
     }
   ],
   "areas": [

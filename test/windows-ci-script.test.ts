@@ -37,7 +37,7 @@ test('B-444-T02: test-shard deals every test:windows-ci file to exactly one shar
   assert.throws(() => shardArgs(script, 0, 3), /Cannot shard/);
 });
 
-// B-486-T01: the Linux tests job shards test:coverage the same way: its node --test command (not the folder setup nor
+// B-486-T01: the Linux test shards run test:coverage the same way: its node --test command (not the folder setup nor
 // the summary after it), quotes removed because no shell runs it, every file once.
 test('B-486-T01: test-shard deals every test:coverage file to exactly one shard with the coverage options', () => {
   const script = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts[
