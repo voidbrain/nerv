@@ -34,6 +34,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # F-174-T77: the terminal tests start the real nerv serve, which needs the page.
+      - run: npm run build
       # B-157: the Node tests that skip on Linux and Windows (EVA sandbox-exec confinement, egress proxy, job user,
       # desktop driver, moved-service joins); a skip here fails the step. About a minute.
       - name: macOS-only Node tests
