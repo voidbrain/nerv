@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "B-621-T01",
+  "parent": "B-621",
+  "title": "An adviser is asked however many tools there are, and its failure is logged",
+  "goal": "An adviser is asked however many tools there are, and its failure is logged",
+  "status": "implemented",
+  "acceptance": [
+    "With more than 80 tools the adviser is asked and gets the 80 closest to the request; a failed adviser call leaves one line in the service's log, without the request.",
+    "2026-12-26, implemented: 80 tools at most, those closest to the request first; a failure is one log line. Still to see: Print Master's advice in a real chat after the service update."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/misato.ts",
+    "src/runtime-planning.ts",
+    "src/rpc-schemas.ts",
+    "src/comms-view.ts",
+    "test/consultant.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2775,
+      "train": 2792,
+      "commit": "16458bc4f5836b2b203038a91650a2ded2631c8d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2775,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

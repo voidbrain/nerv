@@ -1,4 +1,4 @@
-import { MAX_WITH_PAGE } from './comms-view.ts';
+import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { dateTimeFormat } from './dates.ts';
 import { sanitizeProposedDomain } from './pilots.ts';
 import type { AppliedSkill } from './skills.ts';
@@ -366,7 +366,7 @@ export function consultantAsk(
       request: request.slice(0, MAX_WITH_PAGE),
       ...(previousAdvice ? { previousAdvice } : {}),
       ...(tools.length
-        ? { tools: tools.slice(0, 80).map((t) => ({ name: t.name, about: t.about.slice(0, 200) })) }
+        ? { tools: tools.slice(0, MAX_ADVISER_TOOLS).map((t) => ({ name: t.name, about: t.about.slice(0, 200) })) }
         : {}),
       ...(bases.length ? { bases: bases.slice(0, 20) } : {}),
       ...(context.length
@@ -424,6 +424,18 @@ export function filterConsultantInput<T extends { name: string }>(
     context,
     tools,
   };
+}
+/** B-621: the tools an adviser hears of: those that share most words with the request first, then in their own order. */
+export function adviserTools<T extends { name: string; about: string }>(request: string, tools: T[]): T[] {
+  if (tools.length <= MAX_ADVISER_TOOLS) return tools;
+  const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+  const asked = words(request.slice(0, 2000));
+  const shared = (t: T) => [...words(`${t.name} ${t.about}`)].filter((w) => asked.has(w)).length;
+  return tools
+    .map((tool, at) => ({ tool, at, score: shared(tool) }))
+    .sort((a, b) => b.score - a.score || a.at - b.at)
+    .slice(0, MAX_ADVISER_TOOLS)
+    .map((x) => x.tool);
 }
 /** The generic pilot's reply (F-045 detection): its first line names the request's domain, the rest is the advice. */
 export function parseConsult(text: string): { domain?: string; advice?: string } {
