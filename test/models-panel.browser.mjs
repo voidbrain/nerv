@@ -420,6 +420,47 @@ test(
         );
         assert.equal(readConfig(home).models.roles?.casper?.model, 'aurora:12b', 'failed choice never writes config');
 
+        // F-130-T40: the old page's model settings. Keep loaded (15 min to 24 h, or Always), the first reply cold and
+        // warm, the cloud route (state, key, Turn on or off), how many local models and Ollama's address.
+        const setting = (name, rest = '') => `nerv-models-panel [data-setting="${name}"] ${rest}`.trim();
+        const textOf = (name) =>
+          evaluate(`document.querySelector('${setting(name)}')?.textContent.replace(/\\s+/g, ' ').trim()`);
+        assert.match(await textOf('local'), /Local models: 3/);
+        assert.ok((await textOf('local')).includes(ollamaUrl), 'Ollama address');
+        assert.equal(await evaluate(`document.querySelector('${setting('keep-loaded', 'select')}').value`), '30m');
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('${setting('keep-loaded', 'option')}')].map((o) => o.value)`),
+          ['15m', '30m', '1h', '2h', '4h', '8h', '12h', '24h', 'always'],
+        );
+        assert.match(await textOf('keep-loaded'), /holds its memory/);
+        assert.match(await textOf('first-reply'), /No reply measured yet/);
+        assert.match(await textOf('cloud'), /Cloud route: on · key missing/);
+        for (const [value, check] of [
+          ['2h', (m) => m.local?.keepAlive === '2h' && !m.local?.alwaysLoaded],
+          ['always', (m) => m.local?.alwaysLoaded === true],
+        ]) {
+          await evaluate(
+            `(() => { const s = document.querySelector('${setting('keep-loaded', 'select')}'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+          );
+          await until(
+            `document.querySelector('nerv-models-panel [role="status"]')?.textContent.trim() === 'Saved.' && !document.querySelector('${setting('keep-loaded', 'select')}').disabled`,
+            10000,
+          );
+          assert.ok(check(readConfig(home).models), `Keep loaded ${value} is in config.json`);
+        }
+        await evaluate(`document.querySelector('${setting('cloud', 'button')}').click()`);
+        await until(`/Cloud route: off/.test(document.querySelector('${setting('cloud')}')?.textContent)`, 10000);
+        assert.equal(readConfig(home).models.cloud?.enabled, false);
+        assert.equal(await textOf('cloud').then((t) => /Turn on/.test(t)), true);
+        // Turning it on needs a monthly limit: the service refuses and the panel says why.
+        await evaluate(`document.querySelector('${setting('cloud', 'button')}').click()`);
+        await until(`!!document.querySelector('nerv-models-panel [role="alert"]')`, 10000);
+        assert.match(
+          await evaluate(`document.querySelector('nerv-models-panel [role="alert"]').textContent`),
+          /monthly limit/,
+        );
+        assert.equal(readConfig(home).models.cloud?.enabled, false);
+
         // Axe in all 4 Theme x Mode combinations (with combobox open too) + Italian + 320px phone width
         await evaluate(AXE_SOURCE);
         for (const theme of ['simple', 'eva']) {
@@ -440,6 +481,9 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await choose(evaluate, SELECT.theme, 'simple');
         assert.equal(await evaluate(`document.querySelector('nerv-models-panel h2').textContent.trim()`), 'Modelli');
+        assert.match(await textOf('local'), /Modelli locali: 3/);
+        assert.match(await textOf('keep-loaded'), /Tieni in memoria/);
+        assert.match(await textOf('cloud'), /Via cloud: spenta · chiave mancante/);
         await evaluate(`document.querySelector('nerv-models-panel [data-role="consultant"] input').focus()`);
         await until(
           `[...document.querySelectorAll('nerv-models-panel [data-role="consultant"] [role="option"]')].some((n) => n.textContent.trim() === 'Spento')`,
