@@ -14,6 +14,7 @@ import {
   withGitConfig,
   type AllowedCodingRepo,
 } from './coding-job.ts';
+import { closedByName } from './files.ts';
 import { MAX_TEXT, readFileTexts, turnedTo, type ChangedFile, type FileText, type RunGit } from './file-texts.ts';
 
 /**
@@ -75,7 +76,9 @@ type Missing =
   /** Changed on disk, in a worktree whose git was told not to look at it (assume-unchanged, skip-worktree). */
   | 'assumed'
   /** NERV could not read it, or a link came in its path. */
-  | 'unreadable';
+  | 'unreadable'
+  /** By its name it can hold a key or a password: the Files window does not open it either (F-174-T13). */
+  | 'keys';
 /** A file as in a job's changes (F-216-T04), with what only a comparison finds. */
 export interface ComparedFile extends Omit<ChangedFile, 'missing' | 'hides'> {
   missing?: Missing;
@@ -819,6 +822,8 @@ async function compareLists(repo: AllowedCodingRepo, request: CompareRequest, st
   // Not `from` when the split is the first side: a commit, as the page compares it.
   if (way === 'everything') await markFiltered(files, from);
   await markFiltered(files, to);
+  for (const file of files)
+    if ([file.path, file.from].some((name) => name && closedByName(name))) file.missing = 'keys';
   sortFiles(files, [...(way === 'everything' ? from.untracked : []), ...to.untracked]);
   return { from: from.side, to: to.side, common, way, before, after: to.tree, files };
 }
