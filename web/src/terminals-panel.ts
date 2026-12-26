@@ -26,8 +26,9 @@ import {
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
-import { TREE_PLACE, besideTree, freeCell, placeBesideTree, placed } from '../../src/terminal-windows.ts';
+import { TREE_PLACE, besideTree, placeBesideTree, placed } from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
+import { CompareOpener } from './compare-opener.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -46,6 +47,14 @@ import {
   readWindowsHidden,
   saveWindowsHidden,
 } from './windows-hidden.ts';
+import {
+  FULL_BAND,
+  freeCellInBand,
+  inBand,
+  placementBand,
+  presetRows,
+  type PlacementBand,
+} from './windows-placement.ts';
 
 /** What the base keeps for one device (src/terminal-layout.ts). */
 const MAX_WINDOWS = 48;
@@ -83,192 +92,198 @@ const OLDER_EVERY_MS = 10_000;
   host: { '[attr.data-on]': 'on()', '(document:keydown)': 'onKey($event)' },
   template: `
     <section [attr.aria-labelledby]="list() || note() ? 'coding-terminals' : null">
-      @if (list() || note()) {
-        <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
-      }
-      <div class="row">
-        @if (on() !== null) {
-          <bx-select
-            data-testid="tm-folder"
-            [ariaLabel]="t().tmFolder"
-            [options]="folders()"
-            [value]="folder()"
-            (valueChange)="picked.set($event)"
-          />
-          <bx-button
-            class="plus"
-            size="sm"
-            data-testid="tm-plus"
-            controls="tm-launch"
-            [ariaLabel]="t().tmOpen"
-            [expanded]="plus()"
-            (click)="plus.set(!plus())"
-            >+</bx-button
-          >
-          <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
-            @for (a of list()?.agents; track a.id) {
-              <bx-button
-                size="sm"
-                [attr.data-agent]="a.id"
-                [disabled]="shut() || !folder() || !!whyOff(a)"
-                (click)="launch(a.id)"
-                >{{ a.name }}</bx-button
-              >
-              @if (whyOff(a); as why) {
-                <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
-              }
-            }
-            <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !folder()" (click)="launch()">{{
-              t().tmOne
-            }}</bx-button>
-            <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
-          </div>
+      <div class="controls" #controls>
+        @if (list() || note()) {
+          <h2 id="coding-terminals" class="sr-only">{{ t().tmTitle }}</h2>
         }
-        <nerv-compare-button />
-      </div>
-      @if (list() || note()) {
-        @if (list()?.off; as off) {
-          <p class="meta" data-testid="tm-off">{{ off === 'no-guard' ? t().tmNoGuard : t().tmNoPackage }}</p>
-        } @else if (list()) {
-          <div class="row">
-            <span class="meta count" data-testid="tm-count">{{ count() }}</span>
-            @if (windows().length) {
-              <div class="row presets" role="group" [attr.aria-label]="t().tmPresets">
-                @for (p of presets; track p) {
-                  <bx-button size="sm" [attr.data-preset]="p" (click)="arrange(p)">{{ presetWord()[p] }}</bx-button>
-                }
-              </div>
-              <bx-button
-                class="hide-windows"
-                size="sm"
-                [variant]="windowsHidden() && waiting() ? 'primary' : 'secondary'"
-                data-testid="tm-hide"
-                controls="tm-windows"
-                [expanded]="!windowsHidden()"
-                [title]="hideKey"
-                (pointerdown)="rememberPointerFocus()"
-                (pressed)="toggleHidden(true)"
-                >{{ hideLabel() }}</bx-button
-              >
-            }
-          </div>
-          <div class="row">
-            <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+        <div class="row">
+          @if (on() !== null) {
+            <bx-select
+              data-testid="tm-folder"
+              [ariaLabel]="t().tmFolder"
+              [options]="folders()"
+              [value]="folder()"
+              (valueChange)="picked.set($event)"
+            />
             <bx-button
+              class="plus"
               size="sm"
-              variant="ghost"
-              data-testid="tm-more"
-              controls="tm-guard-more"
-              [expanded]="more()"
-              (click)="more.set(!more())"
-              >{{ t().tmMore }}</bx-button
+              data-testid="tm-plus"
+              controls="tm-launch"
+              [ariaLabel]="t().tmOpen"
+              [expanded]="plus()"
+              (click)="plus.set(!plus())"
+              >+</bx-button
             >
-          </div>
-          <p class="meta" id="tm-guard-more" [hidden]="!more()">{{ t().tmGuardMore }}</p>
-          @if (waits(); as why) {
-            <p class="meta" role="status" data-testid="tm-waits">{{ why }}</p>
-          }
-          <nerv-held-terminals [list]="list()!" (closed)="close($event)" />
-          @if (list()?.mainMoved?.length) {
-            <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ list()?.mainMoved?.join(', ') }}</p>
-          }
-        }
-        <p class="meta" role="status" data-testid="tm-note">{{ note() }}</p>
-        @if (on() !== null) {
-          @if (windows().length) {
-            <div class="area-slot" [class.hidden]="windowsHidden()">
-              <div
-                class="area"
-                id="tm-windows"
-                [style.--rows]="rows()"
-                [style.width.px]="windowsHidden() ? frozenWidth() : null"
-                [attr.inert]="windowsHidden() ? '' : null"
-              >
-                <bx-window-layout [label]="t().tmTitle" [layout]="windows()" (layoutChange)="move($event)">
-                @for (w of windows(); track w.id) {
-                  <ng-template #state>
-                    @if (told(w.id); as s) {
-                      @if (s.state === 'quiet') {
-                        <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                          quiet(s.since)
-                        }}</bx-badge>
-                      } @else {
-                        <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
-                          s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
-                        }}</bx-badge>
-                      }
-                    } @else if (!w.show) {
-                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                        runs(w.id) ? t().tmStateOpen : t().tmStateClosed
-                      }}</bx-badge>
-                    }
-                    @if (!w.show && readOnly(w.folder)) {
-                      <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
-                    }
-                  </ng-template>
-                  <ng-template #actions>
-                    <bx-icon-button
-                      icon="close"
-                      size="sm"
-                      data-testid="tm-close"
-                      [label]="t().tmClose + ' · ' + title(w)"
-                      (pressed)="close(w.id)"
-                    />
-                  </ng-template>
-                  <ng-template
-                    [bxWindow]="w.id"
-                    [bxWindowTitle]="title(w)"
-                    [bxWindowState]="state"
-                    [bxWindowActions]="actions"
-                  >
-                    @if (w.show === 'files') {
-                      <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
-                    } @else if (w.show === 'file') {
-                      <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
-                    } @else {
-                      <nerv-terminal-window
-                        [terminal]="w.id"
-                        [label]="title(w)"
-                        [running]="runs(w.id)"
-                        [fresh]="fresh() === w.id"
-                        [busy]="shut()"
-                        (size)="size = $event"
-                        (dropped)="refresh()"
-                        (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                        (reopen)="open(w.folder, w.agent, w)"
-                        (says)="hear(w.id, $event)"
-                      >
-                        @if (told(w.id); as s) {
-                          @let u = usage(w.agent);
-                          @if (s.line || u) {
-                            <div class="says">
-                              <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
-                              @if (u) {
-                                <bx-meter
-                                  data-testid="tm-usage"
-                                  [title]="u.title"
-                                  [label]="u.label"
-                                  [value]="u.used"
-                                  [valueText]="u.text"
-                                  [tone]="u.tone"
-                                />
-                                <!-- The meter says it to a screen reader. -->
-                                <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
-                              }
-                            </div>
-                          }
-                        }
-                      </nerv-terminal-window>
-                    }
-                  </ng-template>
+            <div class="row launch" id="tm-launch" role="group" [attr.aria-label]="t().tmOpen" [attr.data-open]="plus() ? '' : null">
+              @for (a of list()?.agents; track a.id) {
+                <bx-button
+                  size="sm"
+                  [attr.data-agent]="a.id"
+                  [disabled]="shut() || !folder() || !!whyOff(a)"
+                  (click)="launch(a.id)"
+                  >{{ a.name }}</bx-button
+                >
+                @if (whyOff(a); as why) {
+                  <span class="meta" [attr.data-why]="a.id">{{ why }}</span>
                 }
-              </bx-window-layout>
-              </div>
+              }
+              <bx-button size="sm" data-testid="tm-open" [disabled]="shut() || !folder()" (click)="launch()">{{
+                t().tmOne
+              }}</bx-button>
+              <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
             </div>
-          } @else if (!list()?.terminals?.length) {
+          }
+          <nerv-compare-button />
+        </div>
+        @if (list() || note()) {
+          @if (list()?.off; as off) {
+            <p class="meta" data-testid="tm-off">{{ off === 'no-guard' ? t().tmNoGuard : t().tmNoPackage }}</p>
+          } @else if (list()) {
+            <div class="row bar">
+              <span class="meta count" data-testid="tm-count">{{ count() }}</span>
+              @if (windows().length) {
+                <div class="row presets" role="group" [attr.aria-label]="t().tmPresets">
+                  @for (p of presets; track p) {
+                    <bx-button size="sm" [attr.data-preset]="p" (click)="arrange(p)">{{ presetWord()[p] }}</bx-button>
+                  }
+                </div>
+                <bx-button
+                  class="hide-windows"
+                  size="sm"
+                  [variant]="windowsHidden() && waiting() ? 'primary' : 'secondary'"
+                  data-testid="tm-hide"
+                  controls="tm-windows"
+                  [expanded]="!windowsHidden()"
+                  [title]="hideKey"
+                  (pointerdown)="rememberPointerFocus()"
+                  (pressed)="toggleHidden(true)"
+                  >{{ hideLabel() }}</bx-button
+                >
+              }
+            </div>
+            <div class="row">
+              <p class="meta" data-testid="tm-guard">{{ t().tmGuard }}</p>
+              <bx-button
+                size="sm"
+                variant="ghost"
+                data-testid="tm-more"
+                controls="tm-guard-more"
+                [expanded]="more()"
+                (click)="more.set(!more())"
+                >{{ t().tmMore }}</bx-button
+              >
+            </div>
+            <p class="meta" id="tm-guard-more" [hidden]="!more()">{{ t().tmGuardMore }}</p>
+            @if (waits(); as why) {
+              <p class="meta" role="status" data-testid="tm-waits">{{ why }}</p>
+            }
+            <nerv-held-terminals [list]="list()!" (closed)="close($event)" />
+            @if (list()?.mainMoved?.length) {
+              <p class="meta moved" data-testid="tm-moved">{{ t().tmMoved }} {{ list()?.mainMoved?.join(', ') }}</p>
+            }
+          }
+          <p class="meta note" role="status" data-testid="tm-note">{{ note() }}</p>
+          @if (on() !== null && !windows().length && !list()?.terminals?.length) {
             <p class="meta" data-testid="tm-none">{{ t().tmNone }}</p>
           }
         }
+      </div>
+      @if ((list() || note()) && on() !== null && windows().length) {
+        <div class="area-slot" [class.over]="!narrow()" [class.narrow]="narrow()" [class.hidden]="windowsHidden()">
+          <div
+            class="area"
+            id="tm-windows"
+            [style.--area-top.px]="narrow() ? null : areaTop()"
+            [style.width.px]="windowsHidden() ? frozenWidth() : null"
+            [attr.inert]="windowsHidden() ? '' : null"
+          >
+            <bx-window-layout
+              [label]="t().tmTitle"
+              [layout]="windows()"
+              [overPage]="!narrow()"
+              (layoutChange)="move($event)"
+            >
+              @for (w of windows(); track w.id) {
+                <ng-template #state>
+                  @if (told(w.id); as s) {
+                    @if (s.state === 'quiet') {
+                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                        quiet(s.since)
+                      }}</bx-badge>
+                    } @else {
+                      <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
+                        s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
+                      }}</bx-badge>
+                    }
+                  } @else if (!w.show) {
+                    <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
+                      runs(w.id) ? t().tmStateOpen : t().tmStateClosed
+                    }}</bx-badge>
+                  }
+                  @if (!w.show && readOnly(w.folder)) {
+                    <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
+                  }
+                </ng-template>
+                <ng-template #actions>
+                  <bx-icon-button
+                    icon="close"
+                    size="sm"
+                    data-testid="tm-close"
+                    [label]="t().tmClose + ' · ' + title(w)"
+                    (pressed)="close(w.id)"
+                  />
+                </ng-template>
+                <ng-template
+                  [bxWindow]="w.id"
+                  [bxWindowTitle]="title(w)"
+                  [bxWindowState]="state"
+                  [bxWindowActions]="actions"
+                >
+                  @if (w.show === 'files') {
+                    <nerv-files-window [shown]="shownFile()" (open)="file($event)" />
+                  } @else if (w.show === 'file') {
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" />
+                  } @else {
+                    <nerv-terminal-window
+                      [terminal]="w.id"
+                      [label]="title(w)"
+                      [running]="runs(w.id)"
+                      [fresh]="fresh() === w.id"
+                      [busy]="shut()"
+                      (size)="size = $event"
+                      (dropped)="refresh()"
+                      (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
+                      (reopen)="open(w.folder, w.agent, w)"
+                      (says)="hear(w.id, $event)"
+                    >
+                      @if (told(w.id); as s) {
+                        @let u = usage(w.agent);
+                        @if (s.line || u) {
+                          <div class="says">
+                            <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
+                            @if (u) {
+                              <bx-meter
+                                data-testid="tm-usage"
+                                [title]="u.title"
+                                [label]="u.label"
+                                [value]="u.used"
+                                [valueText]="u.text"
+                                [tone]="u.tone"
+                              />
+                              <!-- The meter says it to a screen reader. -->
+                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
+                            }
+                          </div>
+                        }
+                      }
+                    </nerv-terminal-window>
+                  }
+                </ng-template>
+              }
+            </bx-window-layout>
+          </div>
+        </div>
       }
     </section>
   `,
@@ -276,7 +291,6 @@ const OLDER_EVERY_MS = 10_000;
     :host {
       display: block;
       min-width: 0;
-      container: terminals / inline-size;
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
@@ -304,6 +318,19 @@ const OLDER_EVERY_MS = 10_000;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 8px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      /* Kept off :host so container-type never becomes the containing block for .area's position: fixed. */
+      container: terminals / inline-size;
+    }
+    .bar {
+      min-block-size: var(--bx-control-height-sm, 28px);
+    }
+    .note {
+      min-block-size: 1.25em;
     }
     .row {
       display: flex;
@@ -355,27 +382,33 @@ const OLDER_EVERY_MS = 10_000;
     .moved {
       color: var(--warn);
     }
-    /* Its end stays clear of the chat button in the page's corner, where a terminal prints: above it where the page fits
-       the screen, and with that room below where it scrolls. */
-    .area {
-      height: max(calc(100dvh - 332px), var(--rows) * 240px);
-      margin-bottom: 72px;
-    }
-    .area-slot.hidden {
+    /* Above page content, below the header (10) and chat button (20). Empty space passes clicks through. */
+    .area-slot.over {
       position: absolute;
       inset-inline: 0;
       top: 0;
       height: 0;
-      overflow: hidden;
-      visibility: hidden;
       pointer-events: none;
     }
-    .area-slot.hidden .area {
-      position: absolute;
-      inset-inline-start: 0;
-      top: 0;
-      width: 100%;
-      margin-bottom: 0;
+    .area-slot.over .area {
+      position: fixed;
+      inset-inline: 0;
+      top: var(--area-top, 0px);
+      bottom: 0;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .area-slot.over.hidden,
+    .area-slot.over.hidden .area {
+      visibility: hidden;
+    }
+    /* Below 720 px windows stay in flow under tabs; container lets nerv-terminal-window keep its narrow height. */
+    .area-slot.narrow {
+      container: terminals / inline-size;
+    }
+    .area-slot.narrow .area {
+      height: auto;
+      margin-bottom: 72px;
     }
     /* Bricks' narrowWidth: one window at a time under tabs, so there is nothing to arrange. */
     @container terminals (max-width: 719.98px) {
@@ -393,21 +426,6 @@ const OLDER_EVERY_MS = 10_000;
       }
       .launch {
         order: 1;
-      }
-      .area {
-        height: auto;
-      }
-      .area-slot.hidden {
-        position: static;
-        height: auto;
-        overflow: visible;
-        visibility: visible;
-        pointer-events: auto;
-      }
-      .area-slot.hidden .area {
-        position: static;
-        width: auto;
-        margin-bottom: 72px;
       }
     }
   `,
@@ -442,9 +460,14 @@ export class TerminalsPanel {
   /** On a phone the launch buttons stand behind a "+". */
   protected readonly plus = signal(false);
   private readonly hidden = signal(readWindowsHidden());
-  private readonly narrow = signal(false);
+  /** The compare window is open: it stands in the page, where the windows would cover it. Not kept. */
+  private readonly aside = signal(false);
+  protected readonly narrow = signal(false);
+  protected readonly areaTop = signal(0);
   protected readonly frozenWidth = signal<number | null>(null);
-  protected readonly windowsHidden = computed(() => this.hidden() && !this.narrow() && this.windows().length > 0);
+  protected readonly windowsHidden = computed(
+    () => (this.hidden() || this.aside()) && !this.narrow() && this.windows().length > 0,
+  );
   protected readonly waiting = computed(
     () => this.windows().filter((w) => this.told(w.id)?.state === 'waiting').length,
   );
@@ -479,12 +502,9 @@ export class TerminalsPanel {
       .tmCount.replace('{n}', String(this.list()?.terminals.length ?? 0))
       .replace('{max}', String(this.list()?.max ?? 0)),
   );
-  /** How many windows stand above each other at most, so each keeps a usable height. */
-  protected readonly rows = computed(() =>
-    Math.max(1, ...this.windows().map((w) => Math.round(1 / Math.max(w.height, 0.1)))),
-  );
   protected size: TerminalSize | undefined;
   private readonly layout = viewChild(BxWindowLayout);
+  private readonly controls = viewChild<ElementRef<HTMLElement>>('controls');
   /** Closed by the owner and still ending on the base: no window comes back for them. */
   private readonly closing = new Set<string>();
   /** Whether the kept layout arrived: before, saving would replace it with less. */
@@ -496,7 +516,18 @@ export class TerminalsPanel {
   private pointerFocus: { id: string | null; el: HTMLElement } | null = null;
 
   constructor() {
+    let observedHead: HTMLElement | null = null;
+    const updateHeader = () => {
+      const head = document.querySelector<HTMLElement>('header.dash-head');
+      if (head && head !== observedHead) {
+        if (observedHead) sized?.unobserve(observedHead);
+        observedHead = head;
+        sized?.observe(head);
+      }
+      this.areaTop.set(head ? Math.max(0, Math.ceil(head.getBoundingClientRect().bottom + window.scrollY)) : 0);
+    };
     const updateWidth = () => {
+      updateHeader();
       const width = this.host.clientWidth;
       if (width <= 0) return;
       const narrow = width < NARROW_WINDOWS_PX;
@@ -506,6 +537,15 @@ export class TerminalsPanel {
     afterNextRender(updateWidth);
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(updateWidth) : undefined;
     sized?.observe(this.host);
+    const compare = inject(CompareOpener);
+    effect(() => {
+      const open = compare.open();
+      untracked(() => {
+        if (open && !this.windowsHidden() && !this.narrow()) this.freezeWidth();
+        if (!open && !this.hidden()) this.frozenWidth.set(null);
+        this.aside.set(open);
+      });
+    });
     const opener = inject(TerminalOpener);
     effect(() => {
       opener.jobs();
@@ -558,17 +598,20 @@ export class TerminalsPanel {
     window.addEventListener('pointercancel', clear, { once: true });
   }
 
+  private freezeWidth(): void {
+    const width = this.host.querySelector<HTMLElement>('#tm-windows')?.offsetWidth ?? 0;
+    if (width > 0) this.frozenWidth.set(width);
+  }
+
   protected toggleHidden(fromClick: boolean): void {
     const fromPointer = fromClick ? this.pointerFocus : null;
     this.pointerFocus = null;
     if (!this.windows().length || this.narrow()) return;
-    if (this.hidden()) {
+    if (this.windowsHidden()) {
       this.showWindows(true);
       return;
     }
-    const area = this.host.querySelector<HTMLElement>('#tm-windows');
-    const width = area?.offsetWidth ?? 0;
-    if (width > 0) this.frozenWidth.set(width);
+    this.freezeWidth();
     const wasIn = this.findWindowFocus() ?? fromPointer;
     this.returnFocus = wasIn?.id ? { id: wasIn.id, el: wasIn.el } : null;
     if (wasIn) {
@@ -584,6 +627,7 @@ export class TerminalsPanel {
     const back = restoreFocus ? this.returnFocus : null;
     this.returnFocus = null;
     this.frozenWidth.set(null);
+    this.aside.set(false);
     if (this.hidden()) {
       this.hidden.set(false);
       saveWindowsHidden(false);
@@ -778,6 +822,16 @@ export class TerminalsPanel {
     if (this.closing.size) setTimeout(() => void this.refresh(), 500);
   }
 
+  private band(rows: number): PlacementBand {
+    if (this.narrow()) return FULL_BAND;
+    const head = document.querySelector<HTMLElement>('header.dash-head');
+    const top = head ? Math.max(0, Math.ceil(head.getBoundingClientRect().bottom + window.scrollY)) : this.areaTop();
+    this.areaTop.set(top);
+    // Up to the note: the line under it, that no terminal is open, goes when the first window comes.
+    const last = this.controls()?.nativeElement.querySelector('.note');
+    return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
+  }
+
   private add({ id, folder, agent }: TerminalList['terminals'][number]): void {
     this.put({ id, folder, ...(agent && { agent }) });
   }
@@ -787,19 +841,26 @@ export class TerminalsPanel {
       const closed = windows.find((x) => !x.show && !this.runs(x.id)) ?? windows.find((x) => x.show);
       windows = windows.filter((x) => x !== closed);
     }
+    const band = this.band(1);
     if (w.show === 'files') {
-      this.change([...besideTree(windows), { ...w, ...TREE_PLACE }]);
+      this.change([...besideTree(windows), { ...w, ...inBand(TREE_PLACE, band) }]);
       return;
     }
     const tree = windows.some((x) => x.id === FILES_ID);
-    const cell = tree && windows.length === 1 ? undefined : freeCell(windows);
+    const cell = tree && windows.length === 1 ? undefined : freeCellInBand(windows, band);
     const beside = tree && !cell ? placeBesideTree(windows, FILES_ID) : undefined;
-    const place = beside?.place ?? cell;
-    const next = [...(beside?.windows ?? windows), { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
-    this.change(place ? next : tiled(next, 'grid'));
+    const place = beside ? (windows.length === 1 ? inBand(beside.place, band) : beside.place) : cell;
+    const kept = beside
+      ? windows.length === 1 && beside.windows[0] !== windows[0]
+        ? beside.windows.map((x) => inBand(x, band))
+        : beside.windows
+      : windows;
+    const next = [...kept, { ...w, ...(place ?? { x: 0, y: 0, width: 1, height: 1 }) }];
+    this.change(place ? next : tiled(next, 'grid', this.band(presetRows('grid', next.length))));
   }
   protected arrange(preset: WindowPreset): void {
-    this.change(tiled(this.windows(), preset));
+    const windows = this.windows();
+    this.change(tiled(windows, preset, this.band(presetRows(preset, windows.length))));
   }
   protected move(places: readonly WindowRect[]): void {
     this.change(placed(this.windows(), places));
@@ -825,11 +886,11 @@ export class TerminalsPanel {
   }
 }
 
-const tiled = (windows: SavedWindow[], preset: WindowPreset): SavedWindow[] =>
+const tiled = (windows: SavedWindow[], preset: WindowPreset, band: PlacementBand = FULL_BAND): SavedWindow[] =>
   placed(
     windows,
     presetLayout(
       preset,
       windows.map((w) => w.id),
-    ),
+    ).map((place) => inBand(place, band)),
   );

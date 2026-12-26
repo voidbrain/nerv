@@ -274,15 +274,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
         const inside = `document.activeElement?.closest('[data-testid="tm-screen"]')?.closest('.bx-wl-window')?.getAttribute('aria-label')`;
         assert.deepEqual(await titles(), [words.titles[0]]);
-        assert.deepEqual(await places(), [[0, 0, 100, 100]]);
+        const [firstPlace] = await places();
+        assert.equal(firstPlace[0], 0);
+        assert.equal(firstPlace[2], 100);
+        assert.ok(firstPlace[1] > 0 && firstPlace[1] + firstPlace[3] === 100, 'first window opens below the controls');
         await pick('relay/fix-1');
         await press('tm-open');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         assert.deepEqual(await titles(), words.titles);
-        assert.deepEqual(await places(), [
-          [0, 0, 50, 100],
-          [50, 0, 50, 100],
-        ]);
+        // A line above them may have gone since the first one opened, so the row is where the controls end now.
+        const [left, right] = await places();
+        assert.deepEqual([left[0], left[2], right[0], right[2]], [0, 50, 50, 50]);
+        assert.deepEqual(
+          left.slice(1).filter((_, i) => i !== 1),
+          right.slice(1).filter((_, i) => i !== 1),
+          'side by side',
+        );
+        assert.ok(left[1] > 0 && left[1] + left[3] === 100, 'below the controls, down to the end of the page');
+        assert.ok(
+          await evaluate(
+            `document.querySelector('.bx-wl-window').getBoundingClientRect().top >= document.querySelector('[data-testid="tm-hide"]').getBoundingClientRect().bottom`,
+          ),
+          'the hide button stays free',
+        );
         assert.equal(await evaluate(text('tm-count')), words.count);
         assert.equal(
           await evaluate(`document.querySelector('.bx-wl-window[aria-current="true"]').getAttribute('aria-label')`),
@@ -313,26 +327,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // One above the other; the base keeps it, and a reload brings both back there.
         await evaluate(`document.querySelector('[data-preset="one"] button').click()`);
-        const stacked = [
-          [0, 0, 100, 50],
-          [0, 50, 100, 50],
-        ];
         await until(`${windows}[0].style.width === '100%'`, 5000);
-        assert.deepEqual(await places(), stacked);
+        const stacked = await places();
+        assert.equal(stacked[0][0], 0);
+        assert.equal(stacked[0][2], 100);
+        assert.equal(stacked[1][0], 0);
+        assert.equal(stacked[1][2], 100);
+        assert.ok(stacked[0][1] > 0 && stacked[1][1] > stacked[0][1], 'stacked preset stays below the controls');
+        assert.equal(stacked[1][1] + stacked[1][3], 100);
         const kept = () => readTerminalLayout(store.db, 'dashboard');
-        for (let i = 0; i < 60 && kept()[1]?.y !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        for (let i = 0; i < 60 && !(kept().length === 2 && kept()[0]?.width === 1); i++)
+          await new Promise((done) => setTimeout(done, 50));
+        const stackedSaved = kept();
         assert.deepEqual(
-          kept().map((w) => [w.folder, w.y]),
-          [
-            ['home', 0],
-            ['relay/fix-1', 0.5],
-          ],
+          stackedSaved.map((w) => w.folder),
+          ['home', 'relay/fix-1'],
         );
+        assert.ok(stackedSaved[0].y > 0 && stackedSaved[1].y > stackedSaved[0].y);
         // A layout from before F-174-T65 may end a hair outside the area: the next save trims it instead of being refused.
         saveTerminalLayout(
           store.db,
           'dashboard',
-          kept().map((w) => ({ ...w, height: 0.502 })),
+          stackedSaved.map((w) => ({ ...w, height: w.height + 0.002 })),
         );
         const answered = answers();
         await signIn();
@@ -401,7 +417,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 300));
         saveTerminalLayout(store.db, 'dashboard', apart);
         await signIn();
-        await until(`${windows}.length === 2 && Math.round(parseFloat(${windows}[0].style.height)) === 50`, 30000);
+        await until(
+          `${windows}.length === 2 && Math.round(parseFloat(${windows}[0].style.height)) === ${stacked[0][3]}`,
+          30000,
+        );
         await evaluate(AXE_SOURCE);
         assert.equal(asked.filter((m) => m.type === 'close').length, 0, 'leaving the list closes no terminal');
 
@@ -414,12 +433,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-reopen');
         await until(`${inside} === ${JSON.stringify(words.titles[1])}`, 30000);
         await until(`${badges} === ${JSON.stringify([words.open, words.open].join())}`, 10000);
-        for (let i = 0; i < 60 && kept()[1]?.height !== 0.5; i++) await new Promise((done) => setTimeout(done, 50));
+        for (let i = 0; i < 60 && Math.abs((kept()[1]?.height ?? 0) - (1 - stackedSaved[1].y)) > 0.0001; i++)
+          await new Promise((done) => setTimeout(done, 50));
         assert.deepEqual(
           kept().map((w) => [w.y, w.height]),
           [
-            [0, 0.502],
-            [0.5, 0.5],
+            [stackedSaved[0].y, stackedSaved[0].height + 0.002],
+            [stackedSaved[1].y, 1 - stackedSaved[1].y],
           ],
           'the old layout is saved again, inside the area',
         );
@@ -434,7 +454,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await press('tm-more');
         await until(`!${rest}.checkVisibility()`, 5000);
 
-        // The last window ends above the chat button, also at the end of a page that scrolls.
+        // The chat button in the corner stays above the windows and pressable at any height.
         for (const height of [900, 600]) {
           await page('Emulation.setDeviceMetricsOverride', {
             width: 1440,
@@ -445,9 +465,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))`);
           await until(
             `(() => {
-              scrollTo(0, document.documentElement.scrollHeight);
-              const end = Math.max(...${windows}.map((w) => w.getBoundingClientRect().bottom));
-              return end <= document.querySelector('.bx-chat-fab').getBoundingClientRect().top;
+              const fab = document.querySelector('.bx-chat-fab');
+              const r = fab.getBoundingClientRect();
+              const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              return hit === fab || fab.contains(hit);
             })()`,
             5000,
           );
@@ -576,6 +597,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${inJob}.length === 1`, 20000);
         assert.equal(await evaluate(`${inJob}[0].closest('[data-job]').dataset.job`), 't02');
         assert.equal(await evaluate(`${inJob}[0].querySelector('button').getAttribute('aria-label')`), words.inJob);
+        await press('tm-hide');
+        await until(`document.getElementById('tm-windows')?.inert === true`, 5000);
         assert.deepEqual(await evaluate(axeRun('nerv-coding-jobs-card')), NO_FINDINGS, 'axe, a job');
         const opened = asked.filter((m) => m.type === 'open').length;
         await evaluate(`${inJob}[0].querySelector('button').click()`);
