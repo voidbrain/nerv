@@ -4,7 +4,7 @@
   "parent": "B-589",
   "title": "Failing test first: the last look waits for a busy doctor and names what differs",
   "goal": "Failing test first: the last look waits for a busy doctor and names what differs",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "A look missed only by a busy doctor is repeated for at most 90 s while the process that passed the health check is still there. Another process, build, base, commit, registration, definition or an HTTP refusal ends uncertain at the first look, and the message names it. The next update on the owner's busy Mac ends completed, or names what differed.",
     "2026-12-23, implemented: the failing tests came first (15 failed on macOS on the old code, through the macOS, Linux and Windows adapters with fake system commands), then the fix; 280 lifecycle tests pass. Process identity is the pid of the nervous process in the doctor's answer, from the health check on. Not checked: a live update; whether the 2026-12-23 update failed for this reason",
@@ -55,6 +55,10 @@
     {
       "pr": 2524,
       "note": "recorded"
+    },
+    {
+      "pr": 2757,
+      "note": "implemented"
     }
   ],
   "areas": [
