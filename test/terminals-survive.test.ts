@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { endsOf, fakeNodePty, makeEnv, makePage, TOKEN, until } from './fixtures/terminal-host.ts';
+import { DeviceBook } from '../src/device-book.ts';
 import { Store } from '../src/store.ts';
 import { createSocketHostLink } from '../src/terminal-host-link.ts';
 import { startHostServer } from '../src/terminal-host-server.ts';
@@ -429,3 +431,35 @@ test(
     assert.ok(!dump.includes(secret), 'what was typed never appears in an event, log or ledger');
   },
 );
+
+test('a device removed while no service runs cannot join its terminal again; the others can', posix, async (t) => {
+  const { home, store, socketPath, secretPath, makeTerminals } = makeEnv(t);
+  const { spawned, loadPty } = fakeNodePty();
+  const host = await startHostServer({ socketPath, secretPath, loadPty, hangUpMs: 30 });
+  t.after(() => host.close());
+  const place = { ensureRunning: async () => {}, isAlive: async () => true };
+  const deviceFile = join(home, 'devices.json');
+  const first = makeTerminals(place);
+  const before = await makePage(t, store, first, deviceFile);
+  const removed = await before.pair('Old phone');
+  const kept = await before.pair('Phone');
+  const { id } = await first.open({ folder: 'home' }, 'Old phone');
+  await before.show(id, removed);
+  spawned[0]!.pty.emit('kept');
+  await first.leave();
+
+  const book = new DeviceBook(() => TOKEN, deviceFile);
+  assert.ok(book.revoke(book.list().find((d) => d.name === 'Old phone')!.id));
+
+  const second = makeTerminals(place);
+  t.after(() => second.leave());
+  await second.join();
+  const after = await makePage(t, store, second, deviceFile);
+  for (const [method, path] of [
+    ['GET', ''],
+    ['POST', `/${id}/ticket`],
+    ['DELETE', `/${id}`],
+  ] as const)
+    assert.equal((await after.ask(method, path, removed)).status, 401, `${method} ${path}`);
+  assert.ok((await after.show(id, kept)).join('').includes('kept'), 'the terminal itself went on');
+});

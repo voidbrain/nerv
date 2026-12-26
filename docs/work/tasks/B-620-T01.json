@@ -6,7 +6,8 @@
   "goal": "Failing case first: the three tests pass with their slow part delayed",
   "status": "planned",
   "acceptance": [
-    "Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass."
+    "Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass.",
+    "2026-12-26, 2026-12-26: test/terminal-hang-up.test.ts failed on main's macOS run 51979403972: its own signal reached a first process that had already ended (ESRCH). The test allows that now; the exit code it checks is the same"
   ],
   "dependsOn": [],
   "resources": [

@@ -645,6 +645,17 @@ setTimeout(() => {}, 12000);
     );
   });
 
+  it('B-564-T02: only Linux looks for tools in /home, which macOS answers slowly', (t) => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    t.after(() => Object.defineProperty(process, 'platform', platform));
+    const inHome = (value: string) => {
+      Object.defineProperty(process, 'platform', { ...platform, value });
+      return toolDirs('/invented').filter((d) => d.startsWith('/home/'));
+    };
+    assert.deepEqual(inHome('darwin'), []);
+    assert.deepEqual(inHome('linux'), ['/home/linuxbrew/.linuxbrew/bin']);
+  });
+
   it(
     'B-199: finds the agent in a known user tool folder when the service PATH lacks it; a missing agent stays a setup message',
     { skip: !unix && 'process groups are POSIX-only' },
