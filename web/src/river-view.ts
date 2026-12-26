@@ -111,6 +111,7 @@ import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { runErrorText } from './queue-length.ts';
 import { QueueMenu, type MenuControls, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
@@ -119,11 +120,13 @@ import { WorkshopViewsStore } from './workshop-views.ts';
 import {
   batchRunner,
   changeQueueAgent,
+  changeQueueLength,
   changeQueueModel,
   laterRuns,
   queueControls,
   queueName,
   removeLaterRun,
+  type RunUntil,
   runLine,
   runRows,
   type QueueControlState,
@@ -332,7 +335,7 @@ interface ServedBatch extends ServedLane {
         <ng-container [ngTemplateOutlet]="tools" />
       }
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
-      <nerv-queue-menu (chosen)="queueAction($event)" />
+      <nerv-queue-menu [today]="today" (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <p class="rv-unread" data-testid="rv-unread" role="status">{{ unreadWords() }}</p>
       <!-- What a queue's Pause, Stop or Resume does now, for a screen reader; its head shows it. -->
@@ -2295,6 +2298,7 @@ export class RiverView {
       preview ? null : this.menuControls(settings, queue, above),
       run?.model ?? 'default',
       run?.runner ?? 'claude',
+      run?.until,
     );
   }
   /**
@@ -2310,15 +2314,24 @@ export class RiverView {
   private runSettings() {
     return { ...this.store.saved(), queues: this.lanes() };
   }
-  protected queueAction({ queue, action, model, runner }: QueueChoice): void {
+  protected queueAction({ queue, action, model, runner, until }: QueueChoice): void {
     const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
     else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
     else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
+    else if (action === 'length') this.changeLength(n, until);
     else if (action === 'remove') this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
+  }
+  /** F-185-T44: saved, or the menu's dialog says why not. */
+  private changeLength(queue: number, until: RunUntil | undefined): void {
+    try {
+      this.store.keep(changeQueueLength(this.runSettings(), queue, until, Date.now()));
+    } catch (e) {
+      this.queueMenu()?.error.set(runErrorText(e, this.t()));
+    }
   }
   /** F-268-T03, B-604: the queues only the owner's Save starts, with the jobs it gives each (src/queue-save-line.ts). */
   protected readonly waitForSave = computed(() =>
