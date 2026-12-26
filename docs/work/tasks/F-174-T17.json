@@ -4,11 +4,12 @@
   "parent": "F-174",
   "title": "Design: database panel on the Coding page (connect, query, browse tables, schema diagram)",
   "goal": "Design: database panel on the Coding page (connect, query, browse tables, schema diagram)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
     "Connections: local SQLite files (NERV's own and the projects'), then PostgreSQL and MySQL, remote ones through the F-174-T14 SSH hosts; passwords in the macOS Keychain, never in NERV's database or logs. Read-only by default: NERV's own databases only read-only (writes go through NERV), other connections ask before any write. Owner 2026-12-15: \"visual\" is the schema diagram (tables as boxes, foreign keys as lines); query results show as a table, no charts. The owner approves before code",
-    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code."
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: Design only: docs/decisions/coding-database-panel.md sections 1-3 (SQLite, PostgreSQL, MySQL, Keychain, read-only, diagram). The part left on 2026-12-21, the owner's approval, is recorded in F-174-T22 (closed, owner 'ok' 2026-12-19). The page's status line still says proposed."
   ],
   "dependsOn": [],
   "resources": [
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
