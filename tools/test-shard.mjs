@@ -4,7 +4,7 @@
 // (then about 5 minutes each on Windows) on one shard, side by side; B-165's test in the first runs the second again in a
 // child, and with three copies of the heaviest file on the runner that child overran its 280 s limit. The listed files
 // are dealt first, in order, so the first three never share a shard; every file goes to the shard with the least time.
-// B-486-T01: the Linux tests job runs the test:coverage script the same way: its `node --test` command, quotes
+// B-486-T01: the Linux test shards run the test:coverage script the same way: its `node --test` command, quotes
 // removed (no shell runs it), with the reporters' folders created first.
 // An --alone file gets a shard of its own (the first shards, in the order given); the others are dealt over the rest.
 // B-486-T01: on Linux, B-165's child Gauntlet run in test/gauntlet-ledger.test.mjs (280 s bound) starved when that file
