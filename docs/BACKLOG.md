@@ -1150,9 +1150,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop (Planned).
+💻 **→** Next: B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1164,7 +1164,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | 1 h | Planned | updates-and-reliability | — |
+| 🟢 Small | <a id="b-555-t03"></a>B-555-T03 — Tell the owner too when one of NERV's own processes is still alive after an unfinished stop | — | 0 h | 1 h | Implemented; verification pending | updates-and-reliability | [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 4 steps recorded) | 1 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -1184,7 +1184,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| PR / evidence | Steps: B-555-T01: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T02: [PR #2448](https://github.com/voidbrain/nerv/pull/2448) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-555-T03: [PR #2710](https://github.com/voidbrain/nerv/pull/2710) implemented · B-555-T04: [PR #2455](https://github.com/voidbrain/nerv/pull/2455) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |

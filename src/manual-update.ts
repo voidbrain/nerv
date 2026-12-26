@@ -30,6 +30,8 @@ export interface ManualUpdateResult {
   entered?: UpdateEntered;
   /** B-555-T02: this update stopped NERV and it was seen stopped at the end. */
   stopped?: true;
+  /** B-555-T03: the update's stop did not finish, the manager let NERV go, and one of its processes is still alive. */
+  stopAlive?: true;
 }
 
 export interface ManualUpdateDeps {
@@ -278,7 +280,7 @@ async function updateOnce(
       const stopped = await stopService(deps, host, beforeStop);
       if (typeof stopped === 'object') {
         const unfinished = { channel, revision: targetRevision, ...stopped };
-        return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished) : unfinished;
+        return stopped.outcome === 'uncertain' ? sayStopped(host, unfinished, true) : unfinished;
       }
       stoppedHere = stopped === 'here';
     }
@@ -297,11 +299,25 @@ async function updateOnce(
   return sayStopped(host, result);
 }
 
-/** B-555: an uncertain end of our own stop or update says first that NERV is stopped, when that is seen. */
-async function sayStopped(host: ServiceHost, result: ManualUpdateResult): Promise<ManualUpdateResult> {
-  return (await observedStopped(host))
-    ? { ...result, stopped: true, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] }
-    : result;
+/**
+ * B-555: an uncertain end of our own stop or update says first that NERV is stopped, when that is seen. When our own
+ * stop did not finish and the service manager let NERV go while one of NERV's own processes is still alive, the host
+ * reports the runtime as unknown: say that plainly without calling NERV stopped (B-555-T03).
+ */
+async function sayStopped(host: ServiceHost, result: ManualUpdateResult, stop = false): Promise<ManualUpdateResult> {
+  const now = await host.inspect().catch(() => undefined);
+  if (now?.registration === 'absent' && now.runtime === 'stopped')
+    return { ...result, stopped: true, recovery: ['NERV is stopped: the update did not finish.', ...result.recovery] };
+  if (stop && now?.registration === 'absent' && now.runtime === 'unknown' && now.pids.length > 0)
+    return {
+      ...result,
+      stopAlive: true,
+      recovery: [
+        "NERV may be off: the update's stop did not finish and one of NERV's own processes is still running.",
+        ...result.recovery,
+      ],
+    };
+  return result;
 }
 
 /** The update of a stopped service. `refused` only when source, data and service are as they were. */

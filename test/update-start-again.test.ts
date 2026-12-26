@@ -480,72 +480,200 @@ test('B-555-T02: a standby base never calls the Bot API, not even to say that it
   }
 });
 
+test(
+  'B-555-T03: unfinished stop with manager gone and a NERV process alive says NERV may be off, not stopped',
+  supported,
+  async () => {
+    const { f, update, runs } = await runningService();
+    try {
+      const inspect = f.host.inspect;
+      f.host.inspect = async () => {
+        const seen = await inspect();
+        return seen.registration === 'absent' ? { ...seen, runtime: 'unknown', pids: [7000001] } : seen;
+      };
+      f.setBeforeCommand((step) => {
+        if (step !== 'unregister') return;
+        f.setManager(false);
+        throw new CommandUnfinished('Neutral timeout');
+      });
+      const result = await update();
+      assert.equal(result.outcome, 'uncertain', JSON.stringify(result));
+      assert.equal(await runs(), false);
+      assert.equal(result.stopped, undefined);
+      assert.equal(result.stopAlive, true);
+      assert.match(
+        result.recovery[0]!,
+        /NERV may be off: the update's stop did not finish and one of NERV's own processes is still running\./,
+      );
+      assert.doesNotMatch(result.recovery.join('\n'), /NERV is stopped/);
+      assert.match(result.recovery.join('\n'), /--release-stop/);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-555-T03: other unknown-runtime endings do not send the unfinished-stop notice or change their words',
+  supported,
+  async () => {
+    for (const fault of ['stop, no pids', 'stop, still registered', 'update after stop'] as const) {
+      const { f, update } = await runningService();
+      try {
+        const inspect = f.host.inspect;
+        let unknown = false;
+        f.host.inspect = async () => {
+          const seen = await inspect();
+          if (!unknown) return seen;
+          return { ...seen, runtime: 'unknown', pids: fault === 'stop, no pids' ? [] : [7000001] };
+        };
+        f.setBeforeCommand((step) => {
+          if (fault === 'update after stop') {
+            if (step !== 'dependencies') return;
+            unknown = true;
+            throw Error('Neutral failure');
+          }
+          if (step !== 'unregister') return;
+          if (fault === 'stop, no pids') f.setManager(false);
+          unknown = true;
+          throw new CommandUnfinished('Neutral timeout');
+        });
+        const result = await update();
+        assert.equal(result.outcome, 'uncertain', `${fault}: ${JSON.stringify(result)}`);
+        assert.equal(result.stopped, undefined, fault);
+        assert.equal(result.stopAlive, undefined, fault);
+        assert.doesNotMatch(result.recovery.join('\n'), /NERV may be off|NERV is stopped/, fault);
+      } finally {
+        f.close();
+      }
+    }
+  },
+);
+
+test(
+  'B-555-T03: unfinished-stop notice goes to the linked chat in both languages, never stopped',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    try {
+      const { home } = f.host.context;
+      const sent: { chatId: number; text: string }[] = [];
+      const send = async (chatId: number, text: string) => void sent.push({ chatId, text });
+      const alive = { outcome: 'uncertain', revision: NEXT, stopAlive: true } as unknown as ManualUpdateResult;
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' } }));
+      await noticeStopped(home, alive, send);
+      assert.equal(sent.length, 0, 'no chat is linked');
+      for (const [language, wanted, forbidden] of [
+        [
+          'en',
+          /⚠️ NERV may be off on BASE-01: the update's stop did not finish, and one of NERV's own processes is still running\./,
+          /NERV is stopped/i,
+        ],
+        [
+          'it',
+          /⚠️ NERV potrebbe essere spento su BASE-01: l’arresto per l’aggiornamento non è finito e uno dei processi di NERV è ancora in esecuzione\./,
+          /NERV è fermo/i,
+        ],
+      ] as const) {
+        writeFileSync(
+          join(home, 'config.json'),
+          JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' }, language, telegram: { chatId: 4242 } }),
+        );
+        await noticeStopped(home, alive, send);
+        assert.equal(sent.at(-1)!.chatId, 4242);
+        assert.match(sent.at(-1)!.text, wanted);
+        assert.doesNotMatch(sent.at(-1)!.text, forbidden);
+      }
+      writeFileSync(join(home, STANDBY_DB_FILE), '');
+      await noticeStopped(home, alive, send);
+      assert.equal(sent.length, 2, 'a standby base stays silent');
+      rmSync(join(home, STANDBY_DB_FILE));
+      await noticeStopped(home, alive, async () => {
+        throw Error('Neutral network failure');
+      });
+    } finally {
+      f.close();
+    }
+  },
+);
+
 /**
  * The commands NERV itself runs: `nodes self-update` is what the service starts at 04:00 and for Update now. launchctl,
  * ps and git are stand-ins on PATH, and the sandbox refuses the real launchctl, so the machine's own NERV is out of reach.
  */
-for (const [args, starts, unwritable] of [
-  [['nodes', 'self-update', '--revision', NEXT], true, false],
-  [['update'], true, false],
-  [['nodes', 'self-update', '--revision', NEXT], false, false],
-  [['nodes', 'self-update', '--revision', NEXT], false, true],
-  [['update'], false, true],
-] as const)
-  test(
-    `B-555-T01 the join: nerv ${args.slice(0, 2).join(' ')} ${starts ? 'leaves NERV running when the trial refuses' : 'tells the phone when NERV does not start again'}${unwritable ? ', also when its result cannot be written' : ''}`,
-    macOnly,
-    async () => {
-      const m = await movedHost();
-      const { f, c } = m;
-      try {
-        const bin = join(f.directory, 'bin'),
-          registered = join(f.directory, 'registered'),
-          log = join(f.directory, 'calls.txt'),
-          node = lifecycleNode(f.definition);
-        writeFileSync(f.definition, renderService('darwin', c.home, c.source, node), { mode: 0o600 });
-        writeFileSync(registered, '');
-        mkdirSync(bin);
-        mkdirSync(join(f.directory, 'empty'));
-        const manager = [
-          `path = ${f.definition}`,
-          `program = ${node}`,
-          `working directory = ${c.source}`,
-          'arguments = {',
-          ...[node, ...NODE_FLAGS, join(c.source, 'src/cli.ts'), 'serve'].map((s) => `  ${s}`),
-          '}',
-          'environment = {',
-          `  NERV_HOME => ${c.home}`,
-          '}',
-          'pid = 7000001',
-        ].join('\n');
-        writeFileSync(join(f.directory, 'manager.txt'), manager);
-        const serve = [node, ...NODE_FLAGS, join(c.source, 'src/cli.ts'), 'serve'].join(' ');
-        const stand = (name: string, body: string) =>
-          writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\n${body}\n`, { mode: 0o755 });
-        stand(
-          'launchctl',
-          `case "$1" in
+for (const [args, mode, unwritable] of [
+  [['nodes', 'self-update', '--revision', NEXT], 'starts', false],
+  [['update'], 'starts', false],
+  [['nodes', 'self-update', '--revision', NEXT], 'stopped', false],
+  [['nodes', 'self-update', '--revision', NEXT], 'stopped', true],
+  [['update'], 'stopped', true],
+  [['nodes', 'self-update', '--revision', NEXT], 'stop-alive', false],
+  [['update'], 'stop-alive', false],
+] as const) {
+  const what =
+    mode === 'stop-alive'
+      ? 'tells the phone when the stop did not finish and a NERV process stays alive'
+      : mode === 'starts'
+        ? 'leaves NERV running when the trial refuses'
+        : 'tells the phone when NERV does not start again';
+  const prefix = mode === 'stop-alive' ? 'B-555-T03' : 'B-555-T01';
+  const note = unwritable ? ', also when its result cannot be written' : '';
+  test(`${prefix} the join: nerv ${args.slice(0, 2).join(' ')} ${what}${note}`, macOnly, async () => {
+    const m = await movedHost();
+    const { f, c } = m;
+    try {
+      const bin = join(f.directory, 'bin'),
+        registered = join(f.directory, 'registered'),
+        log = join(f.directory, 'calls.txt'),
+        node = lifecycleNode(f.definition);
+      writeFileSync(f.definition, renderService('darwin', c.home, c.source, node), { mode: 0o600 });
+      writeFileSync(registered, '');
+      mkdirSync(bin);
+      mkdirSync(join(f.directory, 'empty'));
+      const manager = [
+        `path = ${f.definition}`,
+        `program = ${node}`,
+        `working directory = ${c.source}`,
+        'arguments = {',
+        ...[node, ...NODE_FLAGS, join(c.source, 'src/cli.ts'), 'serve'].map((s) => `  ${s}`),
+        '}',
+        'environment = {',
+        `  NERV_HOME => ${c.home}`,
+        '}',
+        'pid = 7000001',
+      ].join('\n');
+      writeFileSync(join(f.directory, 'manager.txt'), manager);
+      const serve = [node, ...NODE_FLAGS, join(c.source, 'src/cli.ts'), 'serve'].join(' ');
+      const stand = (name: string, body: string) =>
+        writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $*" >> '${log}'\n${body}\n`, { mode: 0o755 });
+      stand(
+        'launchctl',
+        `case "$1" in
   print) case "$2" in
     */io.nerv.agent) if [ -e '${registered}' ]; then cat '${join(f.directory, 'manager.txt')}'; else echo 'Could not find service' >&2; exit 113; fi;;
     */io.nodo.agent) echo 'Could not find service' >&2; exit 113;;
     *) echo 'Neutral GUI session';;
   esac;;
-  bootstrap) ${starts ? `touch '${registered}'` : 'exit 5'};;
-  bootout) rm -f '${registered}';;
+  bootstrap) ${mode === 'starts' ? `touch '${registered}'` : 'exit 5'};;
+  bootout) rm -f '${registered}'${mode === 'stop-alive' ? '; exit 5' : ''};;
   *) exit 64;;
 esac`,
-        );
-        stand(
-          'ps',
-          `case "$*" in
-  -axo*) if [ -e '${registered}' ]; then echo '7000001 1 node ${serve}'; fi;;
+      );
+      const psLine =
+        mode === 'stop-alive'
+          ? `echo '7000001 1 node ${serve}'`
+          : `if [ -e '${registered}' ]; then echo '7000001 1 node ${serve}'; fi`;
+      stand(
+        'ps',
+        `case "$*" in
+  -axo*) ${psLine};;
   *pgid*) echo 1;;
   *) echo 'Mon Jan  5 09:00:00 2026 neutral process';;
 esac`,
-        );
-        stand(
-          'git',
-          `if [ "$1" = -C ]; then shift 2; fi
+      );
+      stand(
+        'git',
+        `if [ "$1" = -C ]; then shift 2; fi
 case "$1" in
   rev-parse) echo ${INSTALLED};;
   remote) echo https://github.com/voidbrain/nerv.git;;
@@ -556,80 +684,98 @@ case "$1" in
   cat-file) echo commit;;
   archive) exec /usr/bin/tar -cf "$4" -C '${join(f.directory, 'empty')}' .;;
 esac`,
+      );
+      await m.serveDoctor(INSTALLED, (_req, res) => {
+        if (!existsSync(registered)) return void res.destroy();
+        res.setHeader('content-type', 'application/json');
+        res.end(
+          JSON.stringify({
+            base: { id: 'BASE-01' },
+            build: { commit: INSTALLED },
+            database: { quick_check: 'ok' },
+            processes: { nervous: 7000001, brain: 1, brainAlive: true },
+            models: {},
+          }),
         );
-        await m.serveDoctor(INSTALLED, (_req, res) => {
-          if (!existsSync(registered)) return void res.destroy();
+      });
+      if (unwritable) mkdirSync(join(c.home, `${UPDATER_RESULT}.tmp`));
+      const told: { path: string; body: string }[] = [];
+      const telegram = createServer((req, res) => {
+        let body = '';
+        req.on('data', (d: Buffer) => (body += d));
+        req.on('end', () => {
+          told.push({ path: req.url ?? '', body });
           res.setHeader('content-type', 'application/json');
-          res.end(
-            JSON.stringify({
-              base: { id: 'BASE-01' },
-              build: { commit: INSTALLED },
-              database: { quick_check: 'ok' },
-              processes: { nervous: 7000001, brain: 1, brainAlive: true },
-              models: {},
-            }),
-          );
+          res.end('{"ok":true,"result":{"message_id":1}}');
         });
-        if (unwritable) mkdirSync(join(c.home, `${UPDATER_RESULT}.tmp`));
-        const told: { path: string; body: string }[] = [];
-        const telegram = createServer((req, res) => {
-          let body = '';
-          req.on('data', (d: Buffer) => (body += d));
-          req.on('end', () => {
-            told.push({ path: req.url ?? '', body });
-            res.setHeader('content-type', 'application/json');
-            res.end('{"ok":true,"result":{"message_id":1}}');
-          });
-        });
-        await new Promise<void>((r) => telegram.listen(0, '127.0.0.1', r));
-        const config = JSON.parse(readFileSync(join(c.home, 'config.json'), 'utf8')) as object;
-        writeFileSync(join(c.home, 'config.json'), JSON.stringify({ ...config, telegram: { chatId: 4242 } }));
-        writeFileSync(join(c.home, 'telegram-token'), `12345:${'n'.repeat(35)}`, { mode: 0o600 });
-        const child = spawn(
-          '/usr/bin/sandbox-exec',
-          [
-            '-p',
-            '(version 1)(allow default)(deny process-exec (literal "/bin/launchctl"))',
-            process.execPath,
-            new URL('../src/cli.ts', import.meta.url).pathname,
-            ...args,
-          ],
-          {
-            env: {
-              NERV_TELEGRAM_API: `http://127.0.0.1:${(telegram.address() as { port: number }).port}`,
-              HOME: f.directory,
-              NERV_HOME: c.home,
-              NERV_INSTALL: c.source,
-              PATH: `${bin}:/usr/bin:/bin`,
-            },
-            stdio: ['ignore', 'pipe', 'pipe'],
-            cwd: dirname(bin),
+      });
+      await new Promise<void>((r) => telegram.listen(0, '127.0.0.1', r));
+      const config = JSON.parse(readFileSync(join(c.home, 'config.json'), 'utf8')) as object;
+      writeFileSync(join(c.home, 'config.json'), JSON.stringify({ ...config, telegram: { chatId: 4242 } }));
+      writeFileSync(join(c.home, 'telegram-token'), `12345:${'n'.repeat(35)}`, { mode: 0o600 });
+      const child = spawn(
+        '/usr/bin/sandbox-exec',
+        [
+          '-p',
+          '(version 1)(allow default)(deny process-exec (literal "/bin/launchctl"))',
+          process.execPath,
+          new URL('../src/cli.ts', import.meta.url).pathname,
+          ...args,
+        ],
+        {
+          env: {
+            NERV_TELEGRAM_API: `http://127.0.0.1:${(telegram.address() as { port: number }).port}`,
+            HOME: f.directory,
+            NERV_HOME: c.home,
+            NERV_INSTALL: c.source,
+            PATH: `${bin}:/usr/bin:/bin`,
           },
+          stdio: ['ignore', 'pipe', 'pipe'],
+          cwd: dirname(bin),
+        },
+      );
+      let out = '';
+      child.stdout.on('data', (d: Buffer) => (out += d));
+      child.stderr.on('data', (d: Buffer) => (out += d));
+      await new Promise((r) => child.once('close', r));
+      telegram.closeAllConnections();
+      await new Promise<void>((r) => telegram.close(() => r()));
+      const calls = readFileSync(log, 'utf8');
+      assert.match(calls, /launchctl bootout/, out);
+      if (mode === 'stop-alive') {
+        assert.equal(existsSync(registered), false);
+        assert.doesNotMatch(calls, /launchctl bootstrap/, out);
+        assert.equal(told.length, 1, out);
+        assert.match(told[0]!.path, /\/sendMessage$/);
+        assert.match(
+          told[0]!.body,
+          /NERV may be off on BASE-01: the update's stop did not finish, and one of NERV's own processes is still running\./,
         );
-        let out = '';
-        child.stdout.on('data', (d: Buffer) => (out += d));
-        child.stderr.on('data', (d: Buffer) => (out += d));
-        await new Promise((r) => child.once('close', r));
-        telegram.closeAllConnections();
-        await new Promise<void>((r) => telegram.close(() => r()));
-        const calls = readFileSync(log, 'utf8');
-        assert.match(calls, /launchctl bootout/, out);
-        assert.match(calls, /git archive|archive --format=tar/, out);
-        if (!starts) {
-          assert.equal(existsSync(registered), false);
-          assert.equal(told.length, 1, out);
-          assert.match(told[0]!.path, /\/sendMessage$/);
-          assert.match(told[0]!.body, /NERV is stopped on BASE-01/);
-          assert.doesNotMatch(out, /12345:n/, 'the token is never printed');
-          return;
-        }
-        assert.deepEqual(told, []);
-        assert.ok(existsSync(registered), `NERV was left stopped:\n${out}`);
-        assert.ok(calls.lastIndexOf('launchctl bootstrap') > calls.indexOf('launchctl bootout'));
-        assert.ok(out.includes(STARTED_AGAIN), out);
-        assert.equal(readUpdaterStatus(c.home)?.state === 'running', false);
-      } finally {
-        await m.close();
+        assert.doesNotMatch(told[0]!.body, /NERV is stopped/);
+        assert.match(
+          out,
+          /NERV may be off: the update's stop did not finish and one of NERV's own processes is still running\./,
+        );
+        assert.doesNotMatch(out, /NERV is stopped/);
+        assert.doesNotMatch(out, /12345:n/, 'the token is never printed');
+        return;
       }
-    },
-  );
+      assert.match(calls, /git archive|archive --format=tar/, out);
+      if (mode !== 'starts') {
+        assert.equal(existsSync(registered), false);
+        assert.equal(told.length, 1, out);
+        assert.match(told[0]!.path, /\/sendMessage$/);
+        assert.match(told[0]!.body, /NERV is stopped on BASE-01/);
+        assert.doesNotMatch(out, /12345:n/, 'the token is never printed');
+        return;
+      }
+      assert.deepEqual(told, []);
+      assert.ok(existsSync(registered), `NERV was left stopped:\n${out}`);
+      assert.ok(calls.lastIndexOf('launchctl bootstrap') > calls.indexOf('launchctl bootout'));
+      assert.ok(out.includes(STARTED_AGAIN), out);
+      assert.equal(readUpdaterStatus(c.home)?.state === 'running', false);
+    } finally {
+      await m.close();
+    }
+  });
+}
