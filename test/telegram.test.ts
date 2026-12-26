@@ -918,6 +918,11 @@ test('F-056-T02: Telegram /cards sends pending cards with inline buttons and rea
     tg.tap(OWNER, `spear:confirm:${sortie}`);
     await until(() => tg.sent().some((m) => m.text.includes(`Stopped S-${sortie.slice(0, 4).toUpperCase()}`)));
     assert.equal((await runtime.sorties()).find((s) => s.id === sortie)?.status, 'revoked');
+
+    // F-130-T37: a second Confirm on the old message says that it had already ended, and stops nothing.
+    tg.tap(OWNER, `spear:confirm:${sortie}`);
+    await until(() => tg.sent().some((m) => m.text === `S-${sortie.slice(0, 4).toUpperCase()} had already ended.`));
+    assert.equal(tg.sent().filter((m) => m.text.includes('Stopped S-')).length, 1);
   } finally {
     await channel?.stop();
     await runtime?.close();
