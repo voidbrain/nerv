@@ -326,6 +326,7 @@
       "id": "browser-workshop-f",
       "files": [
         "test/workshop-river-folds.browser.mjs",
+        "test/workshop-river-quiet-queue.browser.mjs",
         "test/workshop-move.browser.mjs",
         "test/workshop-summary-gaps.browser.mjs",
         "test/workshop-kanban-fit.browser.mjs",
