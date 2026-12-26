@@ -153,6 +153,12 @@ const SECRET_PATTERNS: RegExp[] = [
 /** A secret's name up to where its value starts, which may come with the next line. */
 const NAME =
   /(?:\bBearer[*`]{0,3}\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?[*`]{0,3})\s{0,200}(?:[=:][*`]{0,3}\s{0,200}(?:\\*"\s{0,200})?)?/gi;
+/**
+ * B-550-T07: a JSON value whose closing quote has not come. That quote can come on a later line, and hides all before
+ * it: the text waits for it, up to PENDING_BOUND characters.
+ */
+const UNCLOSED =
+  /(?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}(?:"\s*:\s*"[^"\\]*(?:\\[^][^"\\]*)*\\?|\\*"\s*:\s*\\*"[^"]*)$/i;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -199,6 +205,8 @@ function safeCut(text: string, cut: number): number {
   for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
     for (const m of text.matchAll(pattern)) spans.push({ from: m.index, to: m.index + m[0].length - 1 });
   for (const m of text.matchAll(KEY_UNDECIDED)) spans.push({ from: m.index, to: m.index + m[0].length });
+  const open = UNCLOSED.exec(text);
+  if (open && text.length - open.index <= PENDING_BOUND) spans.push({ from: open.index, to: text.length });
   // From the last to the first: a step back can only land in one that starts earlier.
   spans.sort((a, b) => b.from - a.from);
   for (const { from, to } of spans) if (from < at && at <= to) at = from;
