@@ -92,7 +92,7 @@ const THINKING_MS = 3_000;
               <span class="so-state" [attr.data-state]="s.status">{{ badge(s) }}</span>
               <span class="so-sub">@if (origin(s); as from) {{{ from }} · }{{ when(s) }} · {{ actions(s) }}@for (p of s.patterns; track $index) {&ngsp;<span [class]="eva() ? 'so-pattern' : 'so-letter'" role="img" [attr.data-pattern]="p" [title]="pattern(p)" [attr.aria-label]="pattern(p)">{{ p[0]?.toUpperCase() }}</span>}</span>
               @for (e of thinking().get(s.realId); track e.id) {
-                <span class="so-sub so-thinks"><span aria-hidden="true">●</span> {{ e.text }} · {{ since(e.startedAt) }}</span>
+                <span class="so-sub so-thinks">{{ e.text }} · {{ since(e.startedAt) }}</span>
               }
               @if (s.why) {
                 <span [class]="eva() ? 'so-why' : 'so-sub'"><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ $implicit: s.why }" /></span>
@@ -209,6 +209,10 @@ const THINKING_MS = 3_000;
     }
     .so-sub.so-thinks {
       color: var(--accent);
+    }
+    /* Drawn, not text: it says nothing the words after it do not. */
+    .so-thinks::before {
+      content: '● ' / '';
     }
     .so-letter {
       padding: 0 4px;
