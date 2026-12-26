@@ -4,7 +4,7 @@
   "parent": "B-546",
   "title": "The Workshop draws before the module list answers",
   "goal": "The Workshop draws before the module list answers",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing browser test first: with /api/modules held open, /workshop draws its views and reads their data; with the coordinator module off, it says so once the list answers",
     "The page waits for no list it needs only to hide something: a module is on until the list says otherwise, as after a failed read today",
@@ -36,7 +36,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2717,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],

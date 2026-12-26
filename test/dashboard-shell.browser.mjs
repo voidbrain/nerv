@@ -300,12 +300,15 @@ test(
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const store = new Store(':memory:');
     let full = true;
+    const busy = () => {
+      throw new RpcFault(-32004, 'Process queue is full.');
+    };
     Object.assign(store, {
       setLanguage: async (language) => ({ language }),
-      modules: async () => {
-        if (full) throw new RpcFault(-32004, 'Process queue is full.');
-        return [];
-      },
+      modules: async () => (full ? busy() : []),
+      // B-546-T01 changed this expectation on purpose: /workshop no longer waits on /api/modules with "Reading the
+      // modules…", so the graph read holds the page in its loading skeleton while the queue is full.
+      liveIndexGraph: async () => (full ? busy() : { state: 'not-set-up', commands: ['nerv setup'] }),
     });
     const token = 'w'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language: 'en', timeZone: 'Europe/Rome' });
@@ -320,8 +323,10 @@ test(
         const line = `document.querySelector('[data-testid="service-waiting"]')`;
         await until(`${line}?.textContent.includes('NERV is busy: this page waits for its turn')`, 30000);
         assert.equal(await evaluate(`document.body.textContent.includes('Process queue is full')`), false);
+        // B-546-T01 changed this expectation on purpose: the Workshop draws first instead of waiting behind
+        // "Reading the modules…", so its skeleton is the loading state while the queue is full.
         assert.equal(
-          await evaluate(`document.body.textContent.includes('Reading the modules')`),
+          await evaluate(`!!document.querySelector('nerv-live-index-card bx-skeleton')`),
           true,
           'still loading',
         );
@@ -343,7 +348,10 @@ test(
         await choose(evaluate, SELECT.lang, 'it');
         await until(`${line}?.textContent.includes('NERV è occupato: questa pagina aspetta il suo turno')`);
         full = false;
-        await until(`!${line} && !!document.querySelector('nerv-live-index-card')`, 30000);
+        await until(
+          `!${line} && !!document.querySelector('nerv-live-index-card') && !document.querySelector('nerv-live-index-card bx-skeleton')`,
+          30000,
+        );
         // Leaving the page: a read only the Workshop makes still waits, and the home page, which waits for nothing,
         // does not say it.
         await page('Page.addScriptToEvaluateOnNewDocument', {
