@@ -47,6 +47,15 @@ test('F-163-T02: GET /api/bases carries each base’s version: its own as the se
   assert.equal(by('NERV-03').version, undefined, 'an older base that says none shows none');
 });
 
+test('F-163-T02: a base that went offline keeps the version it said last', async () => {
+  const bases = controller();
+  const before = new Date(Date.now() - 3_600_000).toISOString();
+  bases.notePeerHealth('NERV-02', { state: 'online', reasons: [], version: '1.401', at: before });
+  const lab = (await bases.bases()).find((b) => b.baseId === 'NERV-02');
+  assert.equal(lab?.health, null);
+  assert.equal(lab?.version, '1.401');
+});
+
 test('F-163-T02: the base cards show the version, in English and Italian', () => {
   const body = [
     { baseId: 'NERV-01', name: 'Home', status: 'enrolled', online: true, self: true, version: '1.482' },
