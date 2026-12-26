@@ -715,7 +715,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(wide ? gap > 24 : gap > 0 && gap <= 16, `${gap} px from the button beside it at ${width} px`);
           await shot('button');
           // A little down the page, as an owner who scrolled; a picture may move the page, so after it.
-          const from = await evaluate(`(scrollTo(0, 60), scrollY)`);
+          const from = await evaluate(`(document.body.style.minHeight = '1800px', scrollTo(0, 60), scrollY)`);
           assert.ok(from > 0, 'scrolled');
           await press(button);
           await until(`${texts(rows)}.length === 9`, 30000).catch(async () => {
@@ -725,6 +725,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const [columns, panel] = [await box('.coding'), await box('nerv-compare-panel')];
           assert.ok(panel.top >= columns.bottom, `below the columns at ${width} px`);
           assert.deepEqual([panel.left, panel.right], [columns.left, columns.right], `as wide as both at ${width} px`);
+          const aside = `document.getElementById('tm-windows').inert`;
+          assert.equal(await evaluate(aside), wide, `the terminals' windows do not cover it at ${width} px`);
           await shot('terminal');
           await press(`${at('vc-close')} button`);
           await until(
@@ -732,6 +734,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             5000,
           );
           assert.equal(await evaluate('scrollY'), from, `back where the page was at ${width} px`);
+          assert.equal(await evaluate(aside), false, `the windows are back at ${width} px`);
           // The button closes its window too.
           await press(button);
           await until(titled, 5000);

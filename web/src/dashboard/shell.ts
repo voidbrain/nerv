@@ -425,6 +425,9 @@ function wideScreen() {
       --bx-line-height-tight: normal;
     }
     .dash-head {
+      /* Above the Coding page's fixed window area (5), below chat and side dialogs (20). */
+      position: relative;
+      z-index: 10;
       display: flex;
       flex-wrap: wrap;
       gap: 8px 16px;
