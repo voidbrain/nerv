@@ -47,6 +47,10 @@
     {
       "pr": 2748,
       "note": "terminal exit code"
+    },
+    {
+      "pr": 2749,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
