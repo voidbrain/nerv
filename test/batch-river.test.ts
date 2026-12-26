@@ -24,6 +24,8 @@ import {
   knownWaitEnds,
   unknownWaitQueues,
   repoLanding,
+  overNumberText,
+  queueOverNumber,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { forecastQueues, type QueueControlState } from '../src/queue-runs.ts';
@@ -1184,4 +1186,57 @@ test('B-505-T04, B-505-T03: the pool says which queue holds a step, and gives no
     riverPool(nodes, plan, items, now, []).milestones.every((m) => m.at !== null),
     true,
   );
+});
+
+// B-612-T03: one reading of why a queue above the saved number is still listed, for the Timeline and the Queues section.
+test("B-612-T03: a queue above the number says why in the River's words, from its latest batch and its PRs", () => {
+  const words = {
+    rvOver: '{why}, over the number',
+    rvOverJob: 'finishes its job',
+    rvOverStep: 'holds 1 step',
+    rvOverSteps: 'holds {n} steps',
+    rvOverPr: 'landing 1 PR',
+    rvOverPrs: 'landing {n} PRs',
+    rvHealthPaused: 'paused',
+    rvHealthStopped: 'stopped',
+  };
+  type Facts = Parameters<typeof queueOverNumber>[2];
+  const list = [node('S01'), node('S02', { state: 'done' }), node('S03')];
+  const open = (id: string) => ({ step: `alpha:${id}`, state: 'open' });
+  const batch = { queue: 2, steps: [open('S01'), open('S02'), open('S03')] };
+  const facts: Facts = {
+    batches: [batch],
+    byId: new Map(list.map((n) => [n.id, n] as const)),
+    controls: [],
+    active: () => false,
+    jobs: [],
+  };
+  const say = (count: number, over: Partial<Facts> = {}, queue = 2) =>
+    queueOverNumber(queue, count, { ...facts, ...over }, words);
+  const running = [{ repoId: 'alpha', stepId: 'S01', state: 'running' }];
+  const paused: QueueControlState[] = [{ queue: 2, control: 'paused' }];
+  const stopped: QueueControlState[] = [{ queue: 2, control: 'stopped' }];
+
+  // S02 is done in the graph: the batch holds S01 and S03.
+  assert.equal(say(1), 'holds 2 steps, over the number');
+  assert.equal(say(1), overNumberText({ runs: false, steps: 2 }, words), 'the words are the River’s own');
+  assert.equal(say(2), null, 'inside the number');
+  assert.equal(say(1, {}, 3), null, 'no batch of its own');
+  assert.equal(say(1, { batches: [{ queue: 2, steps: [open('S02')] }] }), null, 'everything in it is done');
+  assert.equal(say(1, { jobs: running }), 'finishes its job, over the number');
+  assert.equal(say(1, { active: (id) => id === 'alpha:S03' }), 'finishes its job, over the number', 'a claim runs it');
+  assert.equal(say(1, { controls: paused, jobs: running }), 'paused, finishes its job, over the number');
+  assert.equal(
+    say(1, { controls: stopped, jobs: running }),
+    'stopped, holds 2 steps, over the number',
+    'a Stop ends the job',
+  );
+  // A batch its sweep closed holds nothing, but its PRs may still land; the open steps come first.
+  const swept = { batches: [{ ...batch, closing: { sweep: 'done' } }] };
+  assert.equal(say(1, swept), null);
+  assert.equal(say(1, { ...swept, prs: 1 }), 'landing 1 PR, over the number');
+  assert.equal(say(1, { ...swept, prs: 2 }), 'landing 2 PRs, over the number');
+  assert.equal(say(1, { batches: [], prs: 2 }), 'landing 2 PRs, over the number', 'no batch left');
+  assert.equal(say(1, { prs: 2 }), 'holds 2 steps, over the number');
+  assert.equal(say(2, { ...swept, prs: 2 }), null, 'inside the number');
 });
