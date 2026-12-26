@@ -400,6 +400,7 @@
       "id": "browser-workshop-i",
       "files": [
         "test/terminals-hide.browser.mjs",
+        "test/terminals-over-page.browser.mjs",
         "test/workshop-river-live.browser.mjs",
         "test/adoption-effect.browser.mjs",
         "test/sorties-panel.browser.mjs",

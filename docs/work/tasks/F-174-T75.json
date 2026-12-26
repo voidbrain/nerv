@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The Coding page's windows move over the whole page, not only in their own section",
   "goal": "A window can stand anywhere on the Coding page",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-25 in chat: \"draggable windows in code should be able to be drag all around the page, not only the section. maybe a button to hide / show windows\"",
     "A drawing first, for the owner's look: where the project tree, the jobs and the launch buttons stand when windows may cover them, how a covered part is reached, and what happens when the page scrolls. The hide button of the next step is in it",

@@ -220,12 +220,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           };
         })()`);
         assert.equal(whileHidden.slotHeight, 0, 'area slot takes no room');
-        assert.ok(
-          whileHidden.panelHeight <= before.panelHeight - before.areaHeight + 20,
-          'panel shrank when windows hid',
-        );
+        assert.equal(whileHidden.panelHeight, before.panelHeight, 'panel stays compact with no empty box');
         assert.equal(whileHidden.visibility, 'hidden');
-        assert.equal(whileHidden.position, 'absolute');
+        assert.equal(whileHidden.position, 'fixed');
         assert.equal(whileHidden.inert, true);
         assert.equal(whileHidden.areaWidth, before.areaWidth, 'real width kept while hidden');
         assert.equal(whileHidden.areaHeight, before.areaHeight, 'real height kept while hidden');
