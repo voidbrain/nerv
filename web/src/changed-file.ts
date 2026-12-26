@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { BxIcon } from '@voidbrain/bricks/components';
-import { plainName, sizeWords } from '../../src/job-changes.ts';
+import { commitWords, plainName, sizeWords } from '../../src/job-changes.ts';
 import type { ChangedFile } from '../../src/file-texts.ts';
 import type { ComparedFile } from '../../src/version-compare.ts';
 import { Language } from './language.ts';
@@ -73,6 +73,7 @@ import { Language } from './language.ts';
     .word {
       color: var(--muted);
       font-size: 12px;
+      overflow-wrap: anywhere;
     }
     .plus,
     .minus {
@@ -116,6 +117,7 @@ export class ChangedFileLine {
         binary: t.jcBinary,
         large: t.jcLarge,
         name: t.jcName,
+        submodule: t.jcSubmodule,
         link: t.vcLink,
         filter: t.vcFilter,
         unread: t.vcUnread,
@@ -124,9 +126,10 @@ export class ChangedFileLine {
         unreadable: t.vcUnreadable,
       }[f.missing];
     const size = f.missing && sizeWords(f, this.language.lang());
+    const commits = commitWords(f.commits);
     const endings = compared.lineEndings && t.vcEndings;
     const hides =
       'hides' in f && (f.hides === 1 ? t.jcHides : f.hides && t.jcHidesMany.replace('{n}', String(f.hides)));
-    return [state, turned, why, size, endings, hides].filter(Boolean).join(' · ');
+    return [state, turned, why, size, commits, endings, hides].filter(Boolean).join(' · ');
   });
 }

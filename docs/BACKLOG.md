@@ -6380,9 +6380,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-573-T01 — List a submodule's change in the job view and the Changes tab, without entering it (Planned).
+💻 **→** Next: B-573-T01 — List a submodule's change in the job view and the Changes tab, without entering it (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6392,10 +6392,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-573-t01"></a>B-573-T01 — List a submodule's change in the job view and the Changes tab, without entering it | — | 0 h | 1 h | Planned | security |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-573-t01"></a>B-573-T01 — List a submodule's change in the job view and the Changes tab, without entering it | — | 0 h | 1 h | Implemented; verification pending | security | [PR #2719](https://github.com/voidbrain/nerv/pull/2719) implemented |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6404,7 +6404,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-573-T01: [PR #2719](https://github.com/voidbrain/nerv/pull/2719) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
