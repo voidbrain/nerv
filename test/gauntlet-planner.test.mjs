@@ -14,6 +14,7 @@ import { buildPlannerPack, readPlannerSource, plannerPackFile } from '../tools/g
 import { builtinTools, toolDocs } from '../src/executors.ts';
 import { patternOf, defaultPolicy } from '../src/policy.ts';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+import { failedCases } from './fixtures/gauntlet-failures.mjs';
 
 const SLOW_HOST = { timeout: 120_000 };
 const profile = '--profile=node_modules/@voidbrain/gauntlet-protocol/examples/profiles/gemma4-12b.json';
@@ -166,7 +167,7 @@ test('F-120-T09: a fake model run grades the decision exactly and never needs a 
     );
   try {
     const right = await run('right.json', () => undefined);
-    assert.equal(right.passed, true);
+    assert.equal(right.passed, true, failedCases(join(root, 'right.json')));
     assert.equal(readEvidence(join(root, 'right.json')).results.length, pack.cases.length);
     // Replying where an action was expected, or acting where a reply or a question was expected, fails.
     const wrong = await run('wrong.json', (e) =>
@@ -174,7 +175,10 @@ test('F-120-T09: a fake model run grades the decision exactly and never needs a 
     );
     assert.equal(wrong.passed, false);
     const results = readEvidence(join(root, 'wrong.json')).results;
-    assert.ok(results.every((r) => r.status === 'failed'));
+    assert.ok(
+      results.every((r) => r.status === 'failed'),
+      failedCases(join(root, 'wrong.json')),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

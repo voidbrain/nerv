@@ -223,7 +223,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
         // Stopped, the queue has no batch left to be open: its menu offers Stack (F-238-T07, each card its own choice).
-        assert.deepEqual(await menuOf(1), w.stopped);
+        // The stored control is read back, but the panel may not have it yet: open the menu again until it offers Resume.
+        assert.deepEqual(await menuOnceSaved(1, w.stopped), w.stopped);
         await evaluate(choose(w.stopped[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([]), []);
