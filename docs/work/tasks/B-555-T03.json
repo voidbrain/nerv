@@ -4,7 +4,7 @@
   "parent": "B-555",
   "title": "Tell the owner too when one of NERV's own processes is still alive after an unfinished stop",
   "goal": "NERV that is off after an update never stays unsaid",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The stop of an update ends uncertain, the service manager has let NERV go, but one of NERV's own processes is still alive: the host then reports the runtime as unknown, not stopped, so today neither the result nor the Telegram notice says that NERV may be off. The owner gets an important notice that says exactly this, without calling NERV stopped",
     "Test committed failing first, on the stand-in service"
