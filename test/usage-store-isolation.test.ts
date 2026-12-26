@@ -93,7 +93,7 @@ describe('B-583 a test never touches the machine’s own work-usage store', () =
     });
   });
 
-  it('a test that names a store still gets its job written there',{ skip: process.platform === 'win32' }, async () => {
+  it('a test that names a store still gets its job written there', { skip: process.platform === 'win32' }, async () => {
     const own = join(root, 'usage');
     process.env.NERV_WORK_USAGE_STORE = own;
     await runJob();
