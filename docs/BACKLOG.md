@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 115 | 102 |
+| **This week** | 21 | 10 | 116 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 183 |
+| **Open** | 136 | 184 |
 | **Require Human 🧑** | 19 | 5 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1214.25 h agent + 30.5 h owner across 797 open steps of 133 features and 147 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1218.5 h agent + 30.5 h owner across 800 open steps of 133 features and 148 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -285,6 +285,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-24 |
 | Verification | Pending |
 | Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-621"></a>[🐞 B-621](#top)
+
+**No adviser was asked once NERV had more than 80 tools**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.25 h | — | [F-087-T27](#f-087-t27) | 🤖 | — | — |
+
+💻 **→** Next: B-621-T01 — An adviser is asked however many tools there are, and its failure is logged (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Since 2026-12-05 no pilot or consultant advised Misato in 41 requests, and nothing said so. NERV sends an adviser every tool it has (69 built in, plus the granted ones of other apps); the call takes at most 80, so it was refused before any model was asked, and the refusal was dropped. |
+| **Reproduce** | Grant tools of other apps until built-in and granted ones are more than 80, set roles.consultant, ask Misato anything: no misato.consult event. |
+| **Check** | With more than 80 tools the adviser is asked and gets the 80 closest to the request; a failed adviser call leaves one line in the service's log, without the request. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-621-t01"></a>B-621-T01 — An adviser is asked however many tools there are, and its failure is logged | — | 0 h | 0.25 h | Implemented; verification pending | — | [F-087-T27](#f-087-t27) | models-and-pilots | [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-621.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-621-T01: [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | Pending |
+| Reviewed | 2026-12-26 |
 
 </details>
 
@@ -10468,7 +10509,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 53.75 h | [F-121-T03](#f-121-t03), [F-142-T02](#f-142-t02) | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 56.75 h | [F-121-T03](#f-121-t03), [F-142-T02](#f-142-t02), [B-621-T01](#b-621-t01) | — | 🤖 | — | — |
 
 💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
 
@@ -10501,7 +10542,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-087-t22"></a>F-087-T22 — The print card shows a picture of the plate, so the owner sees that it is empty | — | 0 h | 3 h | Planned | [F-087-T09](#f-087-t09) | — | assistant-skills | ⏳ 🤖 | [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded |
 | 🟡 Medium | <a id="f-087-t23"></a>F-087-T23 — After a start NERV checks that the filament loaded, and sends a picture of the first layer | — | 0 h | 4 h | Planned | [F-087-T07](#f-087-t07), [F-087-T09](#f-087-t09) | — | assistant-skills | ⏳ 🤖 | [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded |
 | 🔴 Large | <a id="f-087-t24"></a>F-087-T24 — Buttons for the printer: Photo, Pause, Resume and Cancel on its card, and Photo and Pause in Telegram | — | 0 h | 5 h | Planned | [F-087-T09](#f-087-t09), [F-087-T15](#f-087-t15), [F-087-T17](#f-087-t17) | — | assistant-skills | ⏳ 🤖 | [PR #2647](https://github.com/voidbrain/nerv/pull/2647) recorded |
-| 🟣 Very large | **Total** | 2.5 h (3 of 26 steps) | 0.25 h (1 of 26 steps recorded) | 53.75 h | 7 of 26 completed | | | | | |
+| 🟡 Medium | <a id="f-087-t27"></a>F-087-T27 — Before the card, Print Master says in plain words what the measurements mean | — | 0 h | 3 h | Planned | [B-621-T01](#b-621-t01) | — | assistant-skills | ⏳ 🤖 | [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded |
+| 🟣 Very large | **Total** | 2.5 h (3 of 27 steps) | 0.25 h (1 of 27 steps recorded) | 56.75 h | 7 of 27 completed | | | | | |
 
 <details><summary>Done steps (7)</summary>
 
@@ -10524,7 +10566,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T04: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T15: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T16: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T17: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T18: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T19: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T20: [PR #2632](https://github.com/voidbrain/nerv/pull/2632) recorded · F-087-T21: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T22: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T23: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T24: [PR #2647](https://github.com/voidbrain/nerv/pull/2647) recorded · F-087-T25: [PR #2729](https://github.com/voidbrain/nerv/pull/2729) implemented · F-087-T26: [PR #2750](https://github.com/voidbrain/nerv/pull/2750) implemented. — |
+| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T04: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #2224](https://github.com/voidbrain/nerv/pull/2224) 2026-12-20 first good LAN print noted; [PR #2226](https://github.com/voidbrain/nerv/pull/2226) 2026-12-20 closed: feet print counts · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded; [PR #2220](https://github.com/voidbrain/nerv/pull/2220) 2026-12-20 owner request added; [PR #2385](https://github.com/voidbrain/nerv/pull/2385) recorded · F-087-T15: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T16: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T17: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T18: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T19: [PR #2387](https://github.com/voidbrain/nerv/pull/2387) recorded · F-087-T20: [PR #2632](https://github.com/voidbrain/nerv/pull/2632) recorded · F-087-T21: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T22: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T23: [PR #2643](https://github.com/voidbrain/nerv/pull/2643) recorded · F-087-T24: [PR #2647](https://github.com/voidbrain/nerv/pull/2647) recorded · F-087-T25: [PR #2729](https://github.com/voidbrain/nerv/pull/2729) implemented · F-087-T26: [PR #2750](https://github.com/voidbrain/nerv/pull/2750) implemented · F-087-T27: [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
@@ -15207,7 +15249,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 5.25 h agent + 0.25 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 6.25 h agent + 0.25 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | ⏳ 🤔 |
 
 💻 **→** Next: F-155-T06 — Give each active pilot its Gauntlet pack, or record that none exists, so the pilot table has models to confirm (Planned).
 
@@ -15225,9 +15267,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-155-t09"></a>F-155-T09 — Run the multi-step-agent pack on the local candidates so file-management has a choice | — | 0 h | 1.5 h | Planned | — | — | models-and-pilots | 🤖 | [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded; [PR #1743](https://github.com/voidbrain/nerv/pull/1743) Queue ND: skipped |
 | 🟢 Small | <a id="f-155-t10"></a>F-155-T10 — Run nerv-printer on the local candidates so the printer pilot has a choice | 1 h | 0 h | 0 h | Implemented; verification pending | — | [F-155-T11](#f-155-t11) | models-and-pilots | 🤖 | [PR #1743](https://github.com/voidbrain/nerv/pull/1743) recorded; [PR #1786](https://github.com/voidbrain/nerv/pull/1786) nerv-printer run; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: kept |
 | 🟢 Small | <a id="f-155-t12"></a>F-155-T12 — Retire the generated pilots file-system-access, time-request and fpv-inventory | — | 0 h | 0.25 h | Planned | — | — | models-and-pilots | 🤖 | [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner answer 2026-12-15 |
+| 🟢 Small | <a id="f-155-t13"></a>F-155-T13 — A pilot's model is not proposed from a run that stopped partway | — | 0 h | 1 h | Planned | — | — | models-and-pilots | 🤖 | [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded |
 | 🟡 Medium | <a id="f-155-t07"></a>F-155-T07 — Evaluate Songe: pilots that learn from the owner's corrections on the local model, gated by their Gauntlet pack | — | 0 h | 1.5 h | Planned | [F-155-T06](#f-155-t06) | — | models-and-pilots | ⏳ 🤖 | [PR #1530](https://github.com/voidbrain/nerv/pull/1530) recorded |
-| 🟢 Small | <a id="f-155-t11"></a>F-155-T11 — Owner: point the printer pilot at nerv-printer and confirm its model (inkling-2-mini) | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-155-T10](#f-155-t10) | — | models-and-pilots | ⏳ 🧑‍🔧 ⏳ 🤔 | [PR #1786](https://github.com/voidbrain/nerv/pull/1786) recorded |
-| 🔴 Large | **Total** | 6 h (6 of 12 steps) | 0 h (0 of 12 steps recorded) | 5.25 h agent + 0.25 h owner | 6 of 12 completed | | | | | |
+| 🟢 Small | <a id="f-155-t11"></a>F-155-T11 — Owner: point the printer pilot at nerv-printer and confirm its model (inkling-2-mini) | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-155-T10](#f-155-t10) | — | models-and-pilots | ⏳ 🧑‍🔧 ⏳ 🤔 | [PR #1786](https://github.com/voidbrain/nerv/pull/1786) recorded; [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded |
+| 🔴 Large | **Total** | 6 h (6 of 13 steps) | 0 h (0 of 13 steps recorded) | 6.25 h agent + 0.25 h owner | 6 of 13 completed | | | | | |
 
 <details><summary>Done steps (6)</summary>
 
@@ -15249,7 +15292,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-155-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green · F-155-T02: [PR #923](https://github.com/voidbrain/nerv/pull/923) found from git log by B-370-T01; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: closed · F-155-T04: [PR #926](https://github.com/voidbrain/nerv/pull/926) found from git log by B-370-T01 · F-155-T05: [PR #1449](https://github.com/voidbrain/nerv/pull/1449) Queue C batch 1, copy-paste; [PR #1525](https://github.com/voidbrain/nerv/pull/1525) recorded; [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded · F-155-T06: [PR #1525](https://github.com/voidbrain/nerv/pull/1525) recorded; [PR #1532](https://github.com/voidbrain/nerv/pull/1532) Queue A batch 36; [PR #1539](https://github.com/voidbrain/nerv/pull/1539) Queue A batch 38 · F-155-T07: [PR #1530](https://github.com/voidbrain/nerv/pull/1530) recorded · F-155-T08: [PR #1532](https://github.com/voidbrain/nerv/pull/1532) Queue A batch 36; [PR #1534](https://github.com/voidbrain/nerv/pull/1534) recorded; [PR #1743](https://github.com/voidbrain/nerv/pull/1743) Queue ND: printer pack; [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner answer 2026-12-15; [PR #1786](https://github.com/voidbrain/nerv/pull/1786) owner question noted · F-155-T09: [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded; [PR #1743](https://github.com/voidbrain/nerv/pull/1743) Queue ND: skipped · F-155-T10: [PR #1743](https://github.com/voidbrain/nerv/pull/1743) recorded; [PR #1786](https://github.com/voidbrain/nerv/pull/1786) nerv-printer run; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: kept · F-155-T11: [PR #1786](https://github.com/voidbrain/nerv/pull/1786) recorded · F-155-T12: [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner answer 2026-12-15. — |
+| PR / evidence | Steps: F-155-T01: [PR #916](https://github.com/voidbrain/nerv/pull/916) merged green · F-155-T02: [PR #923](https://github.com/voidbrain/nerv/pull/923) found from git log by B-370-T01; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: closed · F-155-T04: [PR #926](https://github.com/voidbrain/nerv/pull/926) found from git log by B-370-T01 · F-155-T05: [PR #1449](https://github.com/voidbrain/nerv/pull/1449) Queue C batch 1, copy-paste; [PR #1525](https://github.com/voidbrain/nerv/pull/1525) recorded; [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded · F-155-T06: [PR #1525](https://github.com/voidbrain/nerv/pull/1525) recorded; [PR #1532](https://github.com/voidbrain/nerv/pull/1532) Queue A batch 36; [PR #1539](https://github.com/voidbrain/nerv/pull/1539) Queue A batch 38 · F-155-T07: [PR #1530](https://github.com/voidbrain/nerv/pull/1530) recorded · F-155-T08: [PR #1532](https://github.com/voidbrain/nerv/pull/1532) Queue A batch 36; [PR #1534](https://github.com/voidbrain/nerv/pull/1534) recorded; [PR #1743](https://github.com/voidbrain/nerv/pull/1743) Queue ND: printer pack; [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner answer 2026-12-15; [PR #1786](https://github.com/voidbrain/nerv/pull/1786) owner question noted · F-155-T09: [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded; [PR #1743](https://github.com/voidbrain/nerv/pull/1743) Queue ND: skipped · F-155-T10: [PR #1743](https://github.com/voidbrain/nerv/pull/1743) recorded; [PR #1786](https://github.com/voidbrain/nerv/pull/1786) nerv-printer run; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep; [PR #2390](https://github.com/voidbrain/nerv/pull/2390) closing sweep 2026-12-22: kept · F-155-T11: [PR #1786](https://github.com/voidbrain/nerv/pull/1786) recorded; [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded · F-155-T12: [PR #1802](https://github.com/voidbrain/nerv/pull/1802) owner answer 2026-12-15 · F-155-T13: [PR #2775](https://github.com/voidbrain/nerv/pull/2775) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-27 |
