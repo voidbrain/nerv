@@ -846,16 +846,19 @@ export class CodingJobs {
           }
           // B-476-T01, B-551-T01: a finished job on a 'Failing test first' step whose commits do not hold the test
           // first, or hold no fix, is sent back: no PR, and a failed end the queue retries once in a fresh session.
-          const refusal =
-            res.status === 'completed' && !res.limit && !asked && res.testResult.passed && input.stepId
-              ? this.testFirst(repo, input.stepId, res.branch)
-              : null;
+          // B-551-T02: with no fix because the job skipped the step, it ends skipped: no PR and no retry.
+          const completed = res.status === 'completed' && !res.limit && !asked && res.testResult.passed;
+          const { stepId } = input;
+          const lacking = completed && stepId ? this.testFirst(repo, stepId, res.branch) : null;
+          const skipped = lacking?.cause === 'fix-missing' && queue !== undefined ? this.skippedStep(queueRow) : null;
+          const refusal = skipped ? null : lacking;
+          const skippedNote = skipped ? (skipped.note ? `skipped: ${skipped.note}` : 'skipped') : null;
           const sentBack = refusal?.reason ?? null;
-          record(jobCameTo(res, detail, sentBack, work, before));
+          record(jobCameTo(res, skippedNote ?? detail, sentBack, work, before));
           this.jobEnded(
             queueRow,
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
-            sentBack ?? limited ?? `${res.status}: ${res.testResult.summary}`,
+            sentBack ?? skippedNote ?? limited ?? `${res.status}: ${res.testResult.summary}`,
             refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
           );
           if (limited) {
@@ -870,14 +873,13 @@ export class CodingJobs {
           }
           // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
           // B-564-T02: while the job still holds the repository, because a queue's start can come in between.
-          if (res.status === 'completed' && res.testResult.passed && !res.limit && !sentBack && !asked && input.stepId)
-            await this.ownerCheck(repo, res, input.stepId);
+          if (completed && !sentBack && !skipped && stepId) await this.ownerCheck(repo, res, stepId);
           this.jobs.finish(
             `coding-${runId}`,
             !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
               ? res.status
               : 'failed',
-            `${sentBack ?? detail} ${actedBy}`,
+            `${sentBack ?? skippedNote ?? detail} ${actedBy}`,
           );
           if (sentBack) {
             const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
@@ -937,6 +939,12 @@ export class CodingJobs {
               `Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`,
               actor,
               notice('skipped', res.testResult.summary),
+            );
+          else if (skipped)
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}) skipped, no PR${skipped.note ? `: ${skipped.note}` : ''}`,
+              actor,
+              notice('skipped', skipped.note || res.testResult.summary),
             );
           else {
             const upTo = wentOn(runId) ? 'up to ' : '';
@@ -1142,6 +1150,19 @@ export class CodingJobs {
     const line = `Coding job ${card.runId}: you refused ${card.name}@${card.version}. Nothing was installed and the request ended; the job does not restart (its branch keeps its work).`;
     // The run has ended, so the job is told on its own line (its notice), which the inbox also shows the owner.
     this.deps.notify(line, undefined, waiting?.tell('stopped', line));
+  }
+
+  /** B-551-T02: the skip note when this queue job skipped its step, else null. */
+  private skippedStep(jobId: string): { note: string | null } | null {
+    const has = (name: string) =>
+      !!this.deps.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    if (!has('queue_jobs') || !has('queue_steps')) return null;
+    const row = this.deps.db
+      .prepare(
+        "SELECT s.note FROM queue_jobs j JOIN queue_steps s ON s.queue = j.queue AND s.batch = j.batch AND s.step = j.step WHERE j.job_id = ? AND j.state = 'running' AND s.state = 'skipped'",
+      )
+      .get(jobId) as { note: string | null } | undefined;
+    return row ?? null;
   }
 
   /** B-476-T01, B-551-T01: why the job's branch is no 'Failing test first' step's work; null for any other step. */

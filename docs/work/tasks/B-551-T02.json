@@ -4,7 +4,7 @@
   "parent": "B-551",
   "title": "A job that commits only a test and then skips its step reads as skipped, not as failed",
   "goal": "The batch report gives a skipped step one outcome",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first, across runner, supervisor and batch report (test/queue-standing-grant.test.ts): a queue job on a 'Failing test first' step commits a test, skips the step with a reason and ends; the report says skipped with that reason and never 'job failed' beside it",
     "Still no PR for that branch and no retry; a job that did not skip its step keeps cause fix-missing",
