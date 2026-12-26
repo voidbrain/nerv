@@ -273,9 +273,7 @@ function wideScreen() {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
         }
-        @if (!modules.loaded()) {
-          <p class="meta" role="status">{{ t().modLoading }}</p>
-        } @else if (modules.shown('coordinator')) {
+        @if (modules.shown('coordinator')) {
           <nerv-live-index-card page [openStep]="openStep" [openLanding]="openLanding" />
         } @else {
           <p class="meta">{{ t().wsOff }}</p>

@@ -62,6 +62,9 @@ export const notReached = (status: number): boolean => [0, 502, 504].includes(st
 /** B-436-T06: up to a quarter longer, so that open tabs do not all ask at the same moment. */
 export const spread = (ms: number, random = Math.random()): number => ms * (1 + random / 4);
 
+/** B-436-T06, B-546-T01: growing pause between retrying reads (1 s, doubling up to 15 s). */
+const RETRY_START_MS = 1000;
+const RETRY_MAX_MS = 15_000;
 /** B-436-T07: tries once a read was late: about a minute (5 s each and the pauses), 90 s where the service asks twice. */
 const MAX_LATE_READS = 5;
 /** B-609: how long each further try of a read that has a time limit may take. */
@@ -100,6 +103,8 @@ export class Session {
    * for each sign-in; `said`: the page shown now asked for it.
    */
   private waitingReads = new Map<string, { read: Promise<unknown>; said: boolean }>();
+  /** B-546-T01: reads asked again after any failure, by address; a new map for each sign-in. */
+  private retryingReads = new Map<string, Promise<unknown>>();
 
   constructor(deps: SessionDeps) {
     this.deps = deps;
@@ -220,6 +225,35 @@ export class Session {
     }
   }
 
+  /**
+   * B-546-T01: a read that asks again after a failure `stop` does not accept, with the same growing pause (1 s up to
+   * 15 s, spread), hidden-page wait, sign-in bound and one-request-per-address joining as B-436-T06. A full queue still
+   * goes through `request()` so the page says it waits.
+   */
+  async retryRead(
+    path: string,
+    stop: (e: RequestError) => boolean = (e) => [401, 403, 404].includes(e.status),
+  ): Promise<unknown> {
+    const existing = this.retryingReads.get(path);
+    if (existing) return existing;
+    const reads = this.retryingReads;
+    const run = (async () => {
+      for (let ms = RETRY_START_MS; ; ms = Math.min(ms * 2, RETRY_MAX_MS)) {
+        try {
+          return await this.request(path);
+        } catch (e) {
+          if (!(e instanceof RequestError) || stop(e) || reads !== this.retryingReads) throw e;
+          await this.waitTurn(ms);
+          if (reads !== this.retryingReads) throw e;
+        }
+      }
+    })().finally(() => {
+      if (reads.get(path) === run) reads.delete(path);
+    });
+    reads.set(path, run);
+    return run;
+  }
+
   /** F-267-T03: a write is on its way: a reload now would lose its answer. */
   sending(): boolean {
     return this.writes > 0;
@@ -237,19 +271,24 @@ export class Session {
     this.waiting.set([...this.waitingReads.values()].some((w) => w.said));
   }
 
+  /** B-436-T06, B-546-T01: one spread pause of a retrying read, then waits until the page is shown. */
+  private async waitTurn(ms: number): Promise<void> {
+    const pause = this.deps.pause ?? ((d: number) => new Promise<void>((done) => setTimeout(done, spread(d))));
+    await pause(ms);
+    await this.deps.shown?.();
+  }
+
   /**
    * Asks again after 1 s, doubling up to 15 s, while the page is shown and for as long as this sign-in lasts. B-436-T07:
    * a service that still does not answer in time after MAX_LATE_READS more reads is said to the page instead.
    */
   private async readWhenFree(path: string, init: RequestInit, refused: RequestError): Promise<unknown> {
     const reads = this.waitingReads;
-    const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, spread(ms))));
     let late = 0;
-    for (let ms = 1000; ; ms = Math.min(ms * 2, 15_000)) {
+    for (let ms = RETRY_START_MS; ; ms = Math.min(ms * 2, RETRY_MAX_MS)) {
       // The caller marks this read as waiting before the first pause starts.
       await Promise.resolve();
-      await pause(ms);
-      await this.deps.shown?.();
+      await this.waitTurn(ms);
       if (reads !== this.waitingReads) throw refused;
       try {
         // A time limit of the caller's was for the first try and has passed: each further one has its own (B-609).
@@ -305,6 +344,7 @@ export class Session {
   /** B-436-T06: a sign-in or a sign-out starts anew: nothing joins or repeats a call of the one before. */
   private dropWaiting(): void {
     this.waitingReads = new Map();
+    this.retryingReads = new Map();
     this.waiting.set(false);
     this.last = null;
     this.resent.set(false);

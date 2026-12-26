@@ -32,9 +32,11 @@ import {
   toolDirs,
   type CodingJobAgentOutput,
   type CodingJobAgentRunner,
+  type CodingJobResult,
 } from './coding-job.ts';
 import { JOB_RULES, jobCliSettings, jobGitEnv, jobSystemRules, READ_AGENTS_FIRST } from './job-commands.ts';
 import type { AgentUsage } from './coding-usage.ts';
+import { claudeMessageUsage } from './job-events.ts';
 import { DescendantTracker, endAgent } from './process-tree.ts';
 
 /**
@@ -197,6 +199,13 @@ const tokensIn = (u: Record<string, unknown>): number | null => {
   const parts = [count(u.input_tokens), count(u.cache_read_input_tokens), count(u.cache_creation_input_tokens)];
   return parts.every((p) => p !== null) ? (parts as number[]).reduce((a, b) => a + b, 0) : null;
 };
+const claudeDelta = (u: Record<string, unknown>): AgentUsage => ({
+  inputTokens: count(u.input_tokens) === null ? null : tokensIn(u),
+  outputTokens: count(u.output_tokens),
+  cacheReadTokens: count(u.cache_read_input_tokens),
+  cacheWriteTokens: count(u.cache_creation_input_tokens),
+  reasoningTokens: null,
+});
 
 /**
  * B-561: a Claude result's `usage` leaves its helpers' tokens out; `modelUsage`, one entry per model, has them. The sum
@@ -236,19 +245,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       text: typeof j.result === 'string' ? j.result : '',
       tokens,
       // F-166-T27: the result's usage is this one run's (the ledger's input counts the cache reads and writes too).
-      ...(j.usage && typeof j.usage === 'object' && !Array.isArray(j.usage)
-        ? {
-            usage: [
-              {
-                inputTokens: count(usage.input_tokens) === null ? null : tokensIn(usage),
-                outputTokens: count(usage.output_tokens),
-                cacheReadTokens: count(usage.cache_read_input_tokens),
-                cacheWriteTokens: count(usage.cache_creation_input_tokens),
-                reasoningTokens: null,
-              },
-            ],
-          }
-        : {}),
+      ...(j.usage && typeof j.usage === 'object' && !Array.isArray(j.usage) ? { usage: [claudeDelta(usage)] } : {}),
       costUsd: typeof j.total_cost_usd === 'number' && j.total_cost_usd >= 0 ? j.total_cost_usd : null,
       ...(j.subtype === 'error_max_budget_usd' ? { reachedLimit: true as const } : {}),
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
@@ -273,7 +270,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
         text = item.text;
       if (event.type === 'turn.completed') {
         const usage = (event.usage ?? {}) as Record<string, unknown>;
-        tokens += num(usage.input_tokens) + num(usage.output_tokens);
+        tokens += (count(usage.input_tokens) ?? 0) + (count(usage.output_tokens) ?? 0);
         // F-166-T27: each turn is its own delta.
         turns.push({
           inputTokens: count(usage.input_tokens),
@@ -327,17 +324,37 @@ function parseAgyStream(stdout: string): AgentResult {
   };
 }
 
-/** F-268-T05: what an agy run has used so far: each step reports its own use (their sum is the end result's). */
+/** F-268-T05, B-591-T02: what an agy run reported so far: `result` when printed, else each step once. */
 function agyUsedSoFar(stdout: string): number {
-  let tokens = 0;
+  const byStep = new Map<number | string, number>();
+  let unindexed = 0;
+  let final: number | undefined;
   for (const line of stdout.split('\n')) {
+    let event: {
+      event?: unknown;
+      step_update?: { step_index?: unknown; usage?: unknown };
+      result?: { usage?: unknown };
+    };
     try {
-      tokens += agyTokens((JSON.parse(line) as { step_update?: { usage?: unknown } }).step_update?.usage);
+      event = JSON.parse(line) as typeof event;
     } catch {
       continue;
     }
+    if (event.event === 'result' && event.result && typeof event.result === 'object') {
+      const n = agyTokens(event.result.usage);
+      if (n > 0) final = n;
+      continue;
+    }
+    const step = event.step_update;
+    if (!step || typeof step !== 'object') continue;
+    const n = agyTokens(step.usage);
+    if (n <= 0) continue;
+    if (typeof step.step_index === 'number' || typeof step.step_index === 'string') byStep.set(step.step_index, n);
+    else unindexed += n;
   }
-  return tokens;
+  if (final !== undefined) return final;
+  for (const n of byStep.values()) unindexed += n;
+  return unindexed;
 }
 
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
@@ -382,7 +399,7 @@ const LINE_BOUND = 16 * 1024 * 1024;
 
 /**
  * F-216-T02: reads `claude --output-format stream-json`, one message a line. `end` gives the last message, the run's
- * result, what came that is no message, and a message cut in the middle.
+ * result, what came that is no message, a message cut in the middle, and each assistant message's usage once.
  */
 function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: unknown) => void) {
   // The line so far, joined only when it ends: joining it at each chunk takes long for a long one.
@@ -391,6 +408,7 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   let result = '';
   let other = '';
   let cut = '';
+  const reported = new Map<string, { usage: Record<string, unknown>; tokens: number }>();
   const line = (text: string) => {
     if (!text.trim()) return;
     let message: { type?: string; message?: { content?: unknown } } | null;
@@ -403,6 +421,8 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
       return;
     }
     if (message?.type === 'result') result = text;
+    const report = claudeMessageUsage(message);
+    if (report) reported.set(report.id, { usage: report.usage, tokens: report.tokens });
     try {
       onMessage?.(message);
     } catch {
@@ -433,11 +453,74 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
         hold(part);
       }
     },
-    end(): { result: string; other: string; cut: string } {
+    end(): {
+      result: string;
+      other: string;
+      cut: string;
+      reported: ReadonlyMap<string, { usage: Record<string, unknown>; tokens: number }>;
+    } {
       lineEnd();
-      return { result, other, cut };
+      return { result, other, cut, reported };
     },
   };
+}
+
+/**
+ * B-591-T02: what the agent itself printed as usage before it was stopped, counting each report once.
+ */
+function reportedBeforeStop(
+  kind: CodingAgentKind,
+  stdout: string,
+  read: ReturnType<ReturnType<typeof claudeStream>['end']> | undefined,
+): { reported: boolean; spend: CodingJobResult['spend'] } {
+  if (kind === 'claude') {
+    const messages = read ? [...read.reported.values()].filter((m) => m.tokens > 0) : [];
+    if (read?.result) {
+      try {
+        const r = parseAgentOutput('claude', read.result);
+        if (r.tokens > 0 || r.costUsd !== null) {
+          const tokens = r.tokens || messages.reduce((sum, m) => sum + m.tokens, 0);
+          const usage = r.tokens ? r.usage : messages.length ? messages.map((m) => claudeDelta(m.usage)) : r.usage;
+          return {
+            reported: true,
+            spend: {
+              tokens,
+              costUsd: r.costUsd ?? 0,
+              ...(tokens ? {} : { tokensUnknown: true as const }),
+              ...(r.costUsd === null ? { costUnknown: true as const } : {}),
+              ...(usage ? { usage } : {}),
+            },
+          };
+        }
+      } catch {
+        /* result line was not valid JSON */
+      }
+    }
+    if (messages.length)
+      return {
+        reported: true,
+        spend: {
+          tokens: messages.reduce((sum, m) => sum + m.tokens, 0),
+          costUsd: 0,
+          costUnknown: true,
+          usage: messages.map((m) => claudeDelta(m.usage)),
+        },
+      };
+    return { reported: false, spend: { tokens: 0, costUsd: 0, tokensUnknown: true, costUnknown: true } };
+  }
+  if (kind === 'codex') {
+    const r = parseAgentOutput('codex', stdout);
+    const usage = r.usage?.filter((u) => u.inputTokens !== null || u.outputTokens !== null);
+    if (r.tokens > 0)
+      return { reported: true, spend: { tokens: r.tokens, costUsd: 0, ...(usage?.length ? { usage } : {}) } };
+    return { reported: false, spend: { tokens: 0, costUsd: 0, tokensUnknown: true } };
+  }
+  if (kind === 'antigravity') {
+    const tokens = agyUsedSoFar(stdout);
+    if (tokens > 0) return { reported: true, spend: { tokens, costUsd: 0 } };
+    return { reported: false, spend: { tokens: 0, costUsd: 0, tokensUnknown: true } };
+  }
+  return { reported: false, spend: { tokens: 0, costUsd: 0, tokensUnknown: true } };
 }
 
 /** B-591: how long a stopped agent and what it started have to end by themselves. */
@@ -537,7 +620,7 @@ export function createAgentRunner(
       } catch (e) {
         const more = [await leftRunning(), giveBack(false)?.message].filter(Boolean);
         if (more.length && e instanceof CodingAgentError)
-          throw new CodingAgentError([e.message, ...more].join('; '), e.spend);
+          throw new CodingAgentError([e.message, ...more].join('; '), e.spend, e.answer, e.incomplete);
         throw e;
       }
       onOutput?.(`agy ${checked.version}: sandbox self-check passed (${checked.tokens} tokens)\n`);
@@ -631,19 +714,21 @@ export function createAgentRunner(
         if (note) void leftRunning().finally(settle);
         else settle();
       });
-      /** F-268-T05: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
-      const atLimit = (): CodingJobAgentOutput => {
-        const tokens = kind === 'antigravity' ? agyUsedSoFar(stdout) : 0;
-        return {
-          testPassed: false,
-          testSummary:
-            `Stopped: it reached its limit of ${Math.round(options.timeoutMs / 60_000)} minutes` +
-            (tokens ? '.' : '; its use was not measured.'),
-          tokens,
-          costUsd: 0,
-          reachedLimit: true,
-        };
-      };
+      /** F-268-T05, B-591-T02: a run stopped at its time: only claude takes a limit in dollars; the others' time is their use limit. */
+      const atLimit = (before: ReturnType<typeof reportedBeforeStop>): CodingJobAgentOutput => ({
+        testPassed: false,
+        testSummary:
+          `Stopped: it reached its limit of ${Math.round(options.timeoutMs / 60_000)} minutes` +
+          (before.reported
+            ? '; the tokens reported before the stop may be incomplete.'
+            : '; its use was not measured.'),
+        tokens: before.spend.tokens,
+        costUsd: before.spend.costUsd,
+        ...(before.spend.tokensUnknown ? { tokensUnknown: true as const } : {}),
+        ...(before.spend.costUnknown ? { costUnknown: true as const } : {}),
+        ...(before.spend.usage ? { usage: before.spend.usage } : {}),
+        reachedLimit: true,
+      });
       // At the exit, not the close: a process left running may hold the output open.
       const leftovers = new Promise<string | undefined>((ready) =>
         child.once('exit', () => ready(stopping.then(() => followed?.endAll()).then(leftRunning))),
@@ -742,12 +827,25 @@ export function createAgentRunner(
           .filter(Boolean)
           .join('; ');
         const limited = stopped === late && kind !== 'claude';
-        if (stopped && !limited) return reject(new Error(why));
-        const out = limited ? atLimit() : outcome(code, read);
+        const before = stopped ? reportedBeforeStop(kind, stdout, read) : undefined;
+        if (stopped && !limited) {
+          const incomplete = before!.reported || (checked?.tokens ?? 0) > 0;
+          const note = incomplete ? 'reported usage may be incomplete' : 'no usage reported before the stop';
+          return reject(new CodingAgentError(`${why}; ${note}`, before!.spend, undefined, incomplete));
+        }
+        const out = limited ? atLimit(before!) : outcome(code, read);
         if (!changed && !back) return resolve(out);
         // What the run used, and answered if it finished, is kept though nothing is taken from it.
-        const spend = { tokens: out.tokens, costUsd: out.costUsd };
-        reject(new CodingAgentError(why, spend, limited ? undefined : out.testSummary));
+        const spend: CodingJobResult['spend'] = {
+          tokens: out.tokens,
+          costUsd: out.costUsd,
+          ...(out.tokensUnknown ? { tokensUnknown: true as const } : {}),
+          ...(out.costUnknown ? { costUnknown: true as const } : {}),
+          ...(out.usage ? { usage: out.usage } : {}),
+        };
+        const incomplete = limited && (before!.reported || (checked?.tokens ?? 0) > 0);
+        const message = incomplete ? `${why}; reported usage may be incomplete` : why;
+        reject(new CodingAgentError(message, spend, limited ? undefined : out.testSummary, incomplete));
       };
       // Whatever goes wrong in it, the job settles.
       child.on('close', (code) => void closed(code).catch(reject));
@@ -755,11 +853,27 @@ export function createAgentRunner(
     if (!checked) return ended;
     const { tokens } = checked;
     return ended.then(
-      (out) => ({ ...out, tokens: out.tokens + tokens }),
+      (out) => {
+        const total = out.tokens + tokens;
+        if (!total || !out.tokensUnknown) return { ...out, tokens: total };
+        const { tokensUnknown: _known, ...rest } = out;
+        return { ...rest, tokens: total };
+      },
       (e: unknown) => {
         const run = e instanceof CodingAgentError ? e : undefined;
-        const spend = { tokens: tokens + (run?.spend.tokens ?? 0), costUsd: run?.spend.costUsd ?? 0 };
-        throw new CodingAgentError(e instanceof Error ? e.message : String(e), spend, run?.answer);
+        const base = run?.spend ?? { tokens: 0, costUsd: 0 };
+        const total = tokens + base.tokens;
+        let spend: CodingJobResult['spend'];
+        if (total && base.tokensUnknown) {
+          const { tokensUnknown: _known, ...rest } = base;
+          spend = { ...rest, tokens: total };
+        } else spend = { ...base, tokens: total };
+        throw new CodingAgentError(
+          e instanceof Error ? e.message : String(e),
+          spend,
+          run?.answer,
+          run?.incomplete ?? false,
+        );
       },
     );
   };

@@ -47,6 +47,8 @@ export interface CodingJobAgentOutput {
   testSummary: string;
   tokens: number;
   costUsd: number;
+  /** B-591-T02: the agent reported no tokens before a stop: `tokens` is 0 and says nothing. */
+  tokensUnknown?: true;
   /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
   costUnknown?: true;
   /** F-166-T27: what the agent reported as usage (Claude, Codex), one delta per report; none: nothing was reported. */
@@ -86,17 +88,20 @@ export class CodingAgentError extends Error {
   readonly spend: CodingJobResult['spend'];
   /** B-493-T06: what the agent of a finished run answered: kept apart, since NERV reads the cause from the message. */
   readonly answer: string | undefined;
-  constructor(message: string, spend: CodingJobResult['spend'], answer?: string) {
+  /** B-591-T02: the spend was read before a stop and may be incomplete. */
+  readonly incomplete: boolean;
+  constructor(message: string, spend: CodingJobResult['spend'], answer?: string, incomplete = false) {
     super(message);
     this.spend = spend;
     this.answer = answer;
+    this.incomplete = incomplete;
   }
 }
 
 /** `error` with another message, keeping what the agent spent and answered. */
 function withMessage(error: unknown, message: string): Error {
   return error instanceof CodingAgentError
-    ? new CodingAgentError(message, error.spend, error.answer)
+    ? new CodingAgentError(message, error.spend, error.answer, error.incomplete)
     : new Error(message);
 }
 
@@ -113,6 +118,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-591-T02: the agent reported no tokens before a stop: `tokens` is 0 and says nothing. */
+    tokensUnknown?: true;
     /** B-614: claude reported no cost: `costUsd` is 0 and says nothing. */
     costUnknown?: true;
     /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
@@ -2138,6 +2145,7 @@ export async function runCodingJobInWorktree(
     spend = {
       tokens: out.tokens,
       costUsd: out.costUsd,
+      ...(out.tokensUnknown ? { tokensUnknown: true as const } : {}),
       ...(out.costUnknown ? { costUnknown: true as const } : {}),
       ...(out.usage ? { usage: out.usage } : {}),
       ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
@@ -2196,14 +2204,21 @@ export async function runCodingJobInWorktree(
     };
   } catch (err) {
     if (controller.signal.aborted) {
+      const used = err instanceof CodingAgentError ? err.spend : spend;
+      const note =
+        err instanceof CodingAgentError && err.incomplete
+          ? '; reported usage may be incomplete'
+          : used.tokensUnknown
+            ? '; usage was not reported'
+            : '';
       return {
         status: 'cancelled',
         repoId: repo.id,
         worktreePath,
         branch,
         diffSummary: await summarizeWorktreeDiff(worktreePath),
-        testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: err instanceof CodingAgentError ? err.spend : spend,
+        testResult: { passed: false, summary: `Cancelled; worktree preserved for inspection${note}` },
+        spend: used,
       };
     }
     const why = err instanceof Error ? err.message : String(err);

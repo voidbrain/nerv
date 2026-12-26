@@ -1425,6 +1425,15 @@ export class LiveIndexCard implements OnInit {
       clearInterval(timer);
       if (this.quietTimer !== null) clearTimeout(this.quietTimer);
       this.stopPolling();
+      this.status.stale.set(null);
+      if (this.page()) {
+        this.status.age.set(null);
+        this.status.screen.set(null);
+        this.status.refreshing.set(false);
+        this.status.again.set(false);
+        this.status.refresh = () => undefined;
+        this.riverTools.hosted.set(false);
+      }
     });
   }
 

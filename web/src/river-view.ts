@@ -2435,8 +2435,12 @@ export class RiverView {
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
   }
-  /** B-545: the queue's change on its way, that it is above the number, or that it waits for approval; null when none. */
-  private queueState(queue: number, count: number, many = false): string | null {
+  /**
+   * B-545: the queue's change on its way, that it is above the number, or that it waits for approval; with no batch
+   * drawn (`empty`), also that it is paused or stopped; null when none or for a queue a what-if adds.
+   */
+  private queueState(queue: number, count: number, { many = false, empty = false } = {}): string | null {
+    if (!this.savedLanes().includes(queue)) return null;
     const t = this.t();
     const action = this.store.pending().get(queue);
     if (action)
@@ -2445,6 +2449,11 @@ export class RiverView {
         : this.workingWords(action);
     const over = this.overNumber(queue, count);
     if (over) return over;
+    if (empty) {
+      const control = this.store.controls().find((c) => c.queue === queue)?.control;
+      if (control === 'paused') return many ? t.rvHealthPausedMany : t.rvHealthPaused;
+      if (control === 'stopped') return many ? t.rvHealthStoppedMany : t.rvHealthStopped;
+    }
     // B-602: with its jobs used up and no batch drawn, no card gives the reason.
     if (
       (this.runLimits().get(queue) === 0 || this.health().get(queue)?.causes.includes('approval-limit')) &&
@@ -2459,7 +2468,7 @@ export class RiverView {
    * whether it is stopped or paused.
    */
   private overNumber(queue: number, count: number): string | null {
-    if (queue <= count || !this.savedLanes().includes(queue)) return null;
+    if (queue <= count) return null;
     const t = this.t();
     const control = this.store.controls().find((c) => c.queue === queue)?.control;
     const steps = heldSteps(this.kept().get(queue) ?? [], this.byId());
@@ -2505,20 +2514,20 @@ export class RiverView {
     const own = plan.filter((x) => x.queue === b.queue);
     return (own.find((x) => x.zone === 'running') ?? own[0]) === b ? this.queueState(b.queue, count) : null;
   }
-  /** B-545-T02: on a phone, the queues with no batch drawn, whose state no card says: "Q-03, Q-04: wait for your approval". */
+  /** B-545-T02, B-545-T03: on a phone, the queues with no batch drawn, whose state no card says. */
   protected readonly phoneStates = computed(() => {
     if (!this.river()?.narrow()) return '';
     const drawn = new Set((this.whatIfPlan()?.plan ?? this.plan()).map((b) => b.queue));
+    const count = this.drawnCount();
+    const stateOf = (queue: number, many = false) => this.queueState(queue, count, { many, empty: true });
     const same = new Map<string, number[]>();
     for (const queue of this.drawnLanes()) {
-      // A queue the what-if adds is new: its head says so.
-      const state =
-        !this.savedLanes().includes(queue) || drawn.has(queue) ? null : this.queueState(queue, this.drawnCount());
+      const state = drawn.has(queue) ? null : stateOf(queue);
       if (state) same.set(state, [...(same.get(state) ?? []), queue]);
     }
     return [...same]
       .map(([state, queues]) => {
-        const words = queues.length > 1 ? this.queueState(queues[0]!, this.drawnCount(), true) : state;
+        const words = queues.length > 1 ? stateOf(queues[0]!, true) : state;
         return `${queues.map((q) => this.queueName(q)).join(', ')}: ${words}`;
       })
       .join(' · ');
