@@ -193,7 +193,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
                 `no sideways scroll, ${at}`,
               );
               await evaluate(`${row(1)}.scrollIntoView({ block: 'center' })`);
-            await shot(page, `t03-${language}-${look.theme}-${look.mode}-${width}`);
+              await shot(page, `t03-${language}-${look.theme}-${look.mode}-${width}`);
               await evaluate(`${night}.scrollIntoView({ block: 'center' })`);
               await shot(page, `t03-night-${language}-${look.theme}-${look.mode}-${width}`);
             }

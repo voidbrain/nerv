@@ -8,10 +8,11 @@ import { makeServer } from '../../src/server.ts';
 import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
- * @param {{ language: 'en' | 'it', queues?: number, health?: object[], more?: object }} o
- *   `health`: what NERV says of each queue now, a list the test may change; `more`: other parts of the store.
+ * @param {{ language: 'en' | 'it', queues?: number, health?: object[], more?: object, usageStore?: string }} o
+ *   `health`: what NERV says of each queue now, a list the test may change; `more`: other parts of the store; `usageStore`:
+ *   the folder of the providers' readings.
  */
-export async function queueButtons({ language, queues = 2, health = [], more = {} }) {
+export async function queueButtons({ language, queues = 2, health = [], more = {}, usageStore }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-qbuttons-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-qbuttons-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -60,7 +61,7 @@ export async function queueButtons({ language, queues = 2, health = [], more = {
     ...more,
   });
   const token = 'q'.repeat(32);
-  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', usageStore });
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   return {
