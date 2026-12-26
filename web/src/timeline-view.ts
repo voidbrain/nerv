@@ -39,7 +39,8 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
-import { batchBudgetText, prWaitText, type BatchBudget, type PrWait } from '../../src/queues.ts';
+import { heldSteps, laneRuns, overNumberText } from '../../src/batch-river.ts';
+import { batchBudgetText, prWaitText } from '../../src/queues.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
@@ -144,6 +145,9 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
         }
       </p>
+      @if (overLines().length) {
+        <p class="meta tl-over" data-testid="tl-over">{{ overLines().join(' · ') }}</p>
+      }
       <bx-disclosure class="tl-info" data-testid="tl-info" [summary]="t().tlBasisInfo">
         <ul class="meta tl-info-lines" data-testid="tl-speed">
           @for (line of infoLines(); track $index) {
@@ -525,8 +529,11 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       margin: 0;
     }
     /* The forecast's basis, one fact a line, folded under the result. */
+    .tl-over,
     .tl-info {
       margin: 0 0 8px;
+    }
+    .tl-info {
       --bx-disclosure-fg: var(--muted);
     }
     .tl-info-lines {
@@ -1120,11 +1127,12 @@ export class TimelineView {
       void this.readBaselines();
     });
     void this.readPaste();
-    void this.readPrWaits();
+    void this.store.readBatches();
     void this.readTrains();
     // F-191-T04: the trains are read again with the waits, as the River does, so a train's state and time stay current.
     const timer = setInterval(() => {
-      void this.readPrWaits();
+      void this.store.readBatches();
+      void this.store.readControls();
       void this.readTrains();
     }, PR_WAIT_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
@@ -1140,27 +1148,57 @@ export class TimelineView {
     }
   }
 
-  /** F-185-T12: each queue's open PR wait before its next step, as the river reads it. */
-  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
+  /** F-185-T12: each queue's open PR wait before its next step, from the shared batch read. */
+  private readonly prWaits = computed(
+    () => new Map(this.store.batches().flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))),
+  );
   /** F-185-T17: each stored queue's batch budget, read with the waits. */
-  private readonly budgets = signal<ReadonlyMap<number, BatchBudget>>(new Map());
-  private async readPrWaits(): Promise<void> {
-    try {
-      const r = (await this.session.request('live-index/queue-batches')) as {
-        batches?: { queue: number; prWait?: PrWait | null; budget?: BatchBudget }[];
-      };
-      this.prWaits.set(new Map((r.batches ?? []).flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
-      this.budgets.set(new Map((r.batches ?? []).flatMap((b) => (b.budget ? [[b.queue, b.budget] as const] : []))));
-    } catch {
-      /* not read: the queue rows say no wait */
-    }
+  private readonly budgets = computed(
+    () => new Map(this.store.batches().flatMap((b) => (b.budget ? [[b.queue, b.budget] as const] : []))),
+  );
+  /** B-612-T04: why a queue above the saved (or what-if) number still holds steps here, in the River's words. */
+  private overReason(queue: number): string | null {
+    const count = this.edits().queues ?? this.store.saved().queues ?? 1;
+    if (queue <= count) return null;
+    const batch = this.store.batches().find((b) => b.queue === queue && !(b.closing && b.closing.sweep !== 'open'));
+    if (!batch) return null;
+    const byId = new Map(this.allNodes().map((n) => [n.id, n]));
+    const steps = heldSteps(batch.steps, byId);
+    if (!steps) return null;
+    const control = this.store.controls().find((c) => c.queue === queue)?.control;
+    const working = this.working();
+    const active = (id: string) => (working.get(id)?.source ?? 'pr') !== 'pr';
+    const ids = batch.steps.map((s) => s.step);
+    const runs = laneRuns(ids, { active: ids.find(active), agent: batch.agent, jobs: this.jobs() });
+    return overNumberText({ control, runs, steps }, this.t());
   }
-  /** F-185-T12: a queue's row heading, with its open PR wait when it takes no new step. */
+  /** B-612-T04: queues above the number that still hold shown steps, said over the chart as well as on their rows. */
+  protected readonly overLines = computed(() => {
+    const queues = [
+      ...new Set(
+        this.shownForecast()
+          .items.filter((i) => i.held)
+          .map((i) => i.queue),
+      ),
+    ].sort((a, b) => a - b);
+    const t = this.t();
+    return queues.flatMap((q) => {
+      const why = this.overReason(q);
+      return why ? [`${t.rvQueue.replace('{n}', queueName(q))}: ${why}`] : [];
+    });
+  });
+  /** F-185-T12, B-612-T04: a queue's row heading, with its above-number reason and any open PR wait. */
   private queueRow(queue: number): string {
     const t = this.t();
     const name = t.rvQueue.replace('{n}', queueName(queue));
+    const over = this.overReason(queue);
     const w = this.prWaits().get(queue);
-    return w ? `${name} · ${prWaitText(w, repoMark(this.repos(), w.repo).name, t)}` : name;
+    const parts = [
+      name,
+      ...(over ? [over] : []),
+      ...(w ? [prWaitText(w, repoMark(this.repos(), w.repo).name, t)] : []),
+    ];
+    return parts.join(' · ');
   }
 
   /** F-170-T10: the agenda's owner to-dos with their text to paste; nothing shown when it cannot be read. */

@@ -14,7 +14,8 @@ import {
   type LandingReason,
   type Speed,
 } from '../../src/forecast.ts';
-import { forecastPlan } from '../../src/forecast-plan.ts';
+import { forecastPlan, type HeldBatchInput } from '../../src/forecast-plan.ts';
+import type { BatchBudget, PrWait } from '../../src/queues.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
@@ -36,6 +37,12 @@ function legacy(): Partial<ForecastSettings> {
 }
 
 export type QueueControlAction = 'pause' | 'stop' | 'resume';
+
+interface StoredQueueBatch extends HeldBatchInput {
+  agent?: { ended: string | null } | null;
+  prWait?: PrWait | null;
+  budget?: BatchBudget;
+}
 
 /** B-545: how long a queue control's request may take: a longer wait would hold back the next press. */
 const CONTROL_LIMIT_MS = 10_000;
@@ -86,6 +93,8 @@ export class ForecastStore {
   readonly jobsRead = signal(false);
   /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
   readonly controls = signal<readonly QueueControlState[]>([]);
+  /** B-612-T04: each queue's latest store batch, for queues above the saved number, PR waits and budgets. */
+  readonly batches = signal<readonly StoredQueueBatch[]>([]);
   /** B-545: whether the last read of the controls answered; null until the first one ends. */
   readonly controlsRead = signal<boolean | null>(null);
   /** B-545: the Pause, Stop or Resume each queue waits an answer for, and those that did not happen. */
@@ -127,6 +136,7 @@ export class ForecastStore {
       .catch(() => this.landingHours.set(null));
     void this.loadNights();
     void this.readControls();
+    void this.readBatches();
     void this.session
       .request('usage')
       .then((r) => {
@@ -271,9 +281,20 @@ export class ForecastStore {
         usage: this.usage(),
         jobs: this.jobs(),
         controls: this.controls(),
+        batches: this.batches(),
       },
       now,
     );
+  }
+
+  /** B-612-T04: each queue's latest store batch as the service holds it now. */
+  async readBatches(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/queue-batches')) as { batches?: StoredQueueBatch[] };
+      this.batches.set(r.batches ?? []);
+    } catch {
+      /* not read: the forecast and queue rows use no stored batches */
+    }
   }
 
   /** B-545: counts the changes to the controls, so a read that began before one never lands after it. */

@@ -127,7 +127,13 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
     .map((i): TimelineBar => {
       const n = byId.get(i.id)!;
       const who =
-        i.lane === 'owner' ? (input.you?.(i.id) ?? w.youShort) : i.queue === -1 ? w.nightShort : queueName(i.queue);
+        i.lane === 'owner'
+          ? (input.you?.(i.id) ?? w.youShort)
+          : i.queue === -1
+            ? w.nightShort
+            : i.held && input.queueLabel
+              ? input.queueLabel(i.queue)
+              : queueName(i.queue);
       const lo = input.when(i.end);
       const hi = input.when(i.endHigh);
       const lands = (i.atLeast ? w.atLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
