@@ -65,6 +65,7 @@ const answer = (
     ...(errors ? { errors } : {}),
   });
 const waiting = (n: number) => answer({ alpha: { prs: [commit('a', n)] }, beta: {} });
+const settled = () => new Promise<void>((done) => setImmediate(done));
 
 describe('F-260-T01 the reader counts the check jobs that wait', () => {
   it('adds the queued checks of every repository in one call, a commit on a PR and on main once', async () => {
@@ -216,6 +217,8 @@ async function queues(
   const log: string[] = [];
   const quiet = { on: false };
   const levels: string[] = [];
+  /** B-544-T01: the next write of a notice waits for `next` (it rejects: the inbox did not take it). */
+  const inbox: { writes: number; next?: () => Promise<void> } = { writes: 0 };
   const nodes = [...(options.first ?? [A]), B].map(node);
   const deps = {
     db,
@@ -241,7 +244,11 @@ async function queues(
       store.grants.setJobId(store.grants.claimJob({ ...p, runner: 'claude', model: 'default', round }), jobId);
       return { state: 'running' as const, jobId };
     },
-    notify: (m: string, level: string) => {
+    notify: async (m: string, level: string) => {
+      inbox.writes++;
+      const write = inbox.next;
+      inbox.next = undefined;
+      if (write) await write();
       notes.push(m);
       levels.push(level);
     },
@@ -284,6 +291,7 @@ async function queues(
     started,
     notes,
     levels,
+    inbox,
     log,
     nodes,
     tick,
@@ -368,6 +376,32 @@ describe('F-260-T01 the queues wait while GitHub is busy', () => {
     for (let i = 0; i < 100; i++) await h.tick(5);
     assert.deepEqual(h.levels, ['info', 'important'], 'one for both queues, never again in this hold');
     assert.match(h.notes[1]!, /since .*09:00.*GitHub is busy.*63 checks.*start again by themselves/);
+  });
+
+  it('B-544-T01: a notice the inbox could not take is written at the next pass, once', async () => {
+    const h = await queues({ start: 63 });
+    await h.tick();
+    for (let i = 0; i < 11; i++) await h.tick(5);
+    assert.equal(h.inbox.writes, 0, '55 minutes');
+    h.inbox.next = () => Promise.reject(new Error('inbox is down'));
+    await h.tick(5);
+    await settled();
+    assert.equal(h.inbox.writes, 1, 'at 60 minutes the write was tried');
+    assert.deepEqual(h.notes, [], 'the inbox did not take it');
+    let fail: (e: Error) => void = () => {};
+    h.inbox.next = () => new Promise<void>((_, reject) => (fail = reject));
+    await h.tick(5);
+    assert.equal(h.inbox.writes, 2, 'the next pass writes it');
+    await h.tick(5);
+    assert.equal(h.inbox.writes, 2, 'a write still going is not sent again');
+    fail(new Error('inbox is down'));
+    await settled();
+    await h.tick(5);
+    assert.equal(h.inbox.writes, 3, 'it failed again: the next pass writes it');
+    assert.deepEqual(h.levels, ['info']);
+    for (let i = 0; i < 6; i++) await h.tick(5);
+    assert.equal(h.inbox.writes, 3, 'written: no later pass repeats it');
+    assert.deepEqual(h.levels, ['info']);
   });
 
   it('a new hold is said again, after its own 60 minutes', async () => {
