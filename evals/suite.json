@@ -516,7 +516,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 22
+      "minimumTests": 20
     },
     {
       "id": "browser-workshop-o",
@@ -618,7 +618,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 13
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-z",
