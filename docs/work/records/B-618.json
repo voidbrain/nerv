@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-618",
+  "kind": "bug",
+  "title": "Text typed into a terminal while NERV joins again can be dropped without a word",
+  "priority": "P3",
+  "opened": "2026-12-25",
+  "reviewed": "2026-12-25"
+}

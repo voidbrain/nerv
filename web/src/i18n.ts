@@ -425,6 +425,7 @@ export const messages = {
     tmLost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     tmJoining: 'Mi ricollego al terminale…',
     tmRejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
+    tmInputLost: 'Hai scritto troppo mentre NERV si ricollegava: non è stato inviato niente.',
     tmOlder:
       'Questi terminali sono di prima dell’aggiornamento e non si possono mostrare. Vanno avanti finché finiscono o li chiudi; solo dopo se ne aprono altri.',
     tmOldHost: 'Un terminale nuovo si apre quando è finito il servizio dei terminali di prima dell’aggiornamento.',
@@ -2410,6 +2411,7 @@ export const messages = {
     tmLost: 'The connection broke. The terminal is still open.',
     tmJoining: 'Joining the terminal again…',
     tmRejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
+    tmInputLost: 'Too much was typed while NERV was connecting again: none of it was sent.',
     tmOlder:
       'These terminals are from before the update and cannot be shown. They go on until they end or you close them; more can be opened only after that.',
     tmOldHost: 'A new terminal opens once the terminal service from before the update has ended.',

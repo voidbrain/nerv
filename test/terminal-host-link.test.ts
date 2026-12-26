@@ -100,6 +100,65 @@ test('too much typed while NERV joins again is dropped whole, and a Close still 
   assert.deepEqual(got.sort(), ['after', 'close', 'resize']);
 });
 
+test(
+  'dropped input while NERV joins again tells every affected terminal once per join, with none of what was typed',
+  posix,
+  async (t) => {
+    const ID2 = '00000000-0000-4000-8000-000000000002';
+    const ID3 = '00000000-0000-4000-8000-000000000003';
+    const ID4 = '00000000-0000-4000-8000-000000000004';
+    let host!: FrameChannel;
+    const { place, got } = await scripted(t, (channel) => {
+      host = channel;
+      channel.sendJson(HOST_KINDS.joined, {
+        instance: 'one',
+        terminals: [ID, ID2, ID3, ID4].map((id) => ({ id, open: true })),
+      });
+    });
+    const heard: HostEvent[] = [];
+    const logs: string[] = [];
+    const link = createSocketHostLink({
+      ...place,
+      ensureRunning: async () => {},
+      isAlive: async () => true,
+      retryDelaysMs: [10],
+      onLog: (line) => logs.push(line),
+    })((e) => heard.push(e));
+    t.after(() => link.stop());
+    const lostIds = () => heard.flatMap((e) => (e.type === 'inputLost' ? e.ids : []));
+
+    const joining = link.joinExisting!();
+    await until(() => heard.some((e) => e.type === 'joined'), 'joined');
+    const secret = 'invented-secret-paste-';
+    const chunk = Buffer.from(secret.repeat(Math.ceil((150 * 1024) / secret.length)).slice(0, 150 * 1024));
+    link.send({ type: 'resize', id: ID4, cols: 90, rows: 30 });
+    link.send({ type: 'input', id: ID, data: chunk });
+    assert.deepEqual(lostIds(), [], 'what fits says nothing');
+    link.send({ type: 'input', id: ID2, data: chunk });
+    link.send({ type: 'input', id: ID, data: Buffer.from('more') });
+    link.send({ type: 'input', id: ID3, data: Buffer.from('late') });
+    link.send({ type: 'input', id: ID3, data: Buffer.from('again') });
+    link.send({ type: 'close', id: ID2 });
+    assert.deepEqual(lostIds(), [ID, ID2, ID3], 'each terminal that lost input is told once, never the quiet one');
+    host.sendJson(HOST_KINDS.ready, { instance: 'one' });
+    await joining;
+    link.send({ type: 'input', id: ID, data: Buffer.from('after') });
+    await until(() => got.includes('after'), 'typing goes on');
+    assert.deepEqual(got.sort(), ['after', 'close', 'resize']);
+
+    // A second disconnect resets the per-join guard, so a new overflow tells the terminal once again.
+    const beforeEvents = heard.length;
+    host.destroy();
+    await until(() => heard.slice(beforeEvents).some((e) => e.type === 'joined'), 'joined a second time');
+    link.send({ type: 'input', id: ID, data: chunk });
+    link.send({ type: 'input', id: ID, data: chunk });
+    assert.deepEqual(lostIds(), [ID, ID2, ID3, ID], 'told once again on the second join');
+    host.sendJson(HOST_KINDS.ready, { instance: 'one' });
+    await until(() => heard.slice(beforeEvents).some((e) => e.type === 'ready'), 'ready a second time');
+    assert.ok(!JSON.stringify({ heard, logs }).includes(secret), 'typed text never appears in an event or log');
+  },
+);
+
 test('an opening fails when the host is lost in the middle of the join and does not come back', posix, async (t) => {
   let joins = 0;
   const { place } = await scripted(t, (channel) => {

@@ -6,6 +6,27 @@ const ESC = String.fromCharCode(27);
 const MODES = new RegExp(`${ESC}(?:\\[\\?([\\d;]*)([hl])|c)`, 'g');
 /** Longer than any mode sequence: one that is split over two frames is still seen. */
 const TAIL = 64;
+/**
+ * What the page's emulator (xterm 6.0.0) answers by itself, each in a frame of its own and in no other form: focus, its
+ * kind, that it is well, the cursor's place, a mode, a colour, a setting. Anything else is the owner's.
+ */
+const EMULATOR_ANSWER = new RegExp(
+  `^\\x1b(?:${[
+    '\\[[IO]',
+    '\\[\\?1;2c',
+    '\\[>0;276;0c',
+    '\\[0n',
+    '\\[\\??\\d{1,5};\\d{1,5}R',
+    '\\[\\??\\d{1,5};[0-4]\\$y',
+    '\\](?:4;\\d{1,3}|1[0-2]);rgb:[0-9a-f]{4}/[0-9a-f]{4}/[0-9a-f]{4}\\x1b\\\\',
+    'P(?:0\\$r|1\\$r(?:[01]"q|61;1"p|\\d{1,5};\\d{1,5}r|0m|[1-6] q))\\x1b\\\\',
+  ].join('|')})$`,
+);
+
+/** Whether text from the terminal emulator is real owner typing rather than empty or an automatic answer. */
+export function isOwnerTyping(text: string): boolean {
+  return text.length > 0 && !EMULATOR_ANSWER.test(text);
+}
 
 export class PasteMode {
   private on = false;

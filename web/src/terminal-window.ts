@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
-import { PasteMode } from '../../src/terminal-paste.ts';
+import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
@@ -51,6 +51,7 @@ const REFUSED = [4401, 1013, 1003];
       </div>
     }
     <p class="said" role="status" data-testid="tm-drop">{{ said() }}</p>
+    <p class="said" role="status" data-testid="tm-input-lost">{{ inputLost() ? t().tmInputLost : '' }}</p>
     @if (choice(); as c) {
       <div class="bar" role="group" [attr.aria-label]="c.ask" data-testid="tm-drop-pick">
         <span>{{ c.ask }}</span>
@@ -145,6 +146,8 @@ export class TerminalWindow {
   private tries = 0;
   private again: ReturnType<typeof setTimeout> | undefined;
   protected readonly ended = signal('');
+  /** B-618: typed bytes were dropped while NERV joined the terminal host again. */
+  protected readonly inputLost = signal(false);
   /** F-174-T04: what came of a dropped file, and the files the owner picks from. */
   protected readonly said = signal('');
   protected readonly choice = signal<
@@ -201,6 +204,7 @@ export class TerminalWindow {
   protected async connect(): Promise<void> {
     this.disconnect();
     this.lost.set(false);
+    this.inputLost.set(false);
     const turn = ++this.turn;
     let ticket: string;
     try {
@@ -244,6 +248,7 @@ export class TerminalWindow {
       const said = JSON.parse(data) as
         | { live: true }
         | { rejoining: boolean }
+        | { inputLost: true }
         | { says: AgentSays }
         | { typed: false; line?: string }
         | { exit: number | null };
@@ -255,6 +260,11 @@ export class TerminalWindow {
         if (this.socket !== socket) return;
         this.joining.set(said.rejoining ? 'host' : '');
         this.dropped.emit();
+        return;
+      }
+      if ('inputLost' in said) {
+        if (this.socket !== socket) return;
+        this.inputLost.set(true);
         return;
       }
       if ('typed' in said) {
@@ -287,6 +297,7 @@ export class TerminalWindow {
 
   protected type(text: string): void {
     if (!this.live) return;
+    if (!this.joining() && isOwnerTyping(text)) this.inputLost.set(false);
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
     for (let i = 0; i < bytes.length; i += FRAME)

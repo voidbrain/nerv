@@ -96,6 +96,8 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
     let queued: HostRequest[] = [];
     let queuedBytes = 0;
     let tooMuch = false;
+    /** Terminals already told during this join that their held input was dropped. */
+    const inputLost = new Set<string>();
     /** Openings without an answer. The service itself asks them again once it hears `joined`. */
     const opening = new Set<string>();
 
@@ -138,6 +140,7 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
       queued = [];
       queuedBytes = 0;
       tooMuch = false;
+      inputLost.clear();
     };
     const hold = (message: HostRequest) => {
       if (message.type !== 'input') {
@@ -145,12 +148,30 @@ export function createSocketHostLink(options: SocketHostLinkOptions): StartHost 
         const id = 'id' in message ? message.id : undefined;
         queued = queued.filter((m) => m.type !== message.type || ('id' in m ? m.id : undefined) !== id);
       } else {
-        if (tooMuch) return;
+        if (tooMuch) {
+          if (!inputLost.has(message.id)) {
+            inputLost.add(message.id);
+            hear({ type: 'inputLost', ids: [message.id] });
+          }
+          return;
+        }
         queuedBytes += message.data.length + PER_MESSAGE_BYTES;
         // Half of what was typed could be another command: then none of it.
         if (queuedBytes > MAX_HELD_BYTES) {
           tooMuch = true;
+          const ids: string[] = [];
+          for (const m of queued) {
+            if (m.type === 'input' && !inputLost.has(m.id)) {
+              inputLost.add(m.id);
+              ids.push(m.id);
+            }
+          }
+          if (!inputLost.has(message.id)) {
+            inputLost.add(message.id);
+            ids.push(message.id);
+          }
           queued = queued.filter((m) => m.type !== 'input');
+          hear({ type: 'inputLost', ids });
           return;
         }
       }
