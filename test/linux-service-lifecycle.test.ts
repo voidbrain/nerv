@@ -27,7 +27,7 @@ import {
   type DoctorProbeOptions,
   type ServiceContext,
 } from '../src/node-lifecycle-execution.ts';
-import { renderService } from '../src/service.ts';
+import { HAND_STARTED_RUNNING, renderService, serviceCommand } from '../src/service.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { nervUpdate } from '../src/nerv-update.ts';
 import { confirmsOnlyTheSameProcess } from './uncertain-update.ts';
@@ -674,5 +674,95 @@ test(
     } finally {
       await env.close();
     }
+  },
+);
+
+test(
+  'B-619: Linux systemctl stop reports a hand-started NERV, waits briefly for stop, else stays quiet',
+  { skip: process.platform !== 'linux' || process.getuid?.() === 0 },
+  async (t) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-linux-stop-hand-')));
+    const { PATH, XDG_CONFIG_HOME } = process.env;
+    const token = 'l'.repeat(32);
+    let onStatus: (() => void) | undefined;
+    let closed = false;
+    const server = createServer((req, res) => {
+      if (req.url === '/api/status' && req.headers.authorization === `Bearer ${token}`) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ name: 'NERV Agency' }));
+        onStatus?.();
+        return;
+      }
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Authentication required.' }));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const port = (server.address() as { port: number }).port;
+    const closeServer = async () => {
+      if (closed) return;
+      closed = true;
+      server.closeAllConnections();
+      await new Promise<void>((done) => server.close(() => done()));
+    };
+    t.after(async () => {
+      if (PATH === undefined) delete process.env.PATH;
+      else process.env.PATH = PATH;
+      if (XDG_CONFIG_HOME === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = XDG_CONFIG_HOME;
+      await closeServer();
+      rmSync(root, { recursive: true, force: true });
+    });
+
+    const home = join(root, '.nerv');
+    const unitDir = join(root, '.config/systemd/user');
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    mkdirSync(unitDir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(unitDir, 'nerv.service'), '[Unit]\nDescription=Invented\n');
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ port }));
+    writeFileSync(join(home, 'token'), token + '\n', { mode: 0o600 });
+    writeFileSync(join(root, 'systemctl'), `#!/bin/sh\necho "$*" >> '${root}/asked'\nexit 0\n`, { mode: 0o755 });
+    process.env.PATH = `${root}:${PATH ?? ''}`;
+    process.env.XDG_CONFIG_HOME = join(root, '.config');
+
+    const noopEnds = { before: async () => {}, after: async () => {} };
+    const said: string[] = [];
+
+    // 1. Hand-started NERV still answers after systemctl --user stop.
+    const stillUp = await serviceCommand('stop', home, undefined, {}, noopEnds, {
+      deadlineMs: 120,
+      intervalMs: 20,
+      say: (line) => void said.push(line),
+    });
+    assert.equal(stillUp, false);
+    assert.deepEqual(said, [HAND_STARTED_RUNNING]);
+    assert.equal(readFileSync(join(root, 'asked'), 'utf8').trim(), '--user stop nerv.service');
+    const headers = { authorization: `Bearer ${token}` };
+    const check = await fetch(`http://127.0.0.1:${port}/api/status`, { headers });
+    assert.equal(check.status, 200);
+    await check.body?.cancel();
+
+    // 2. Service finishes stopping a moment later: no line printed.
+    onStatus = () => {
+      onStatus = undefined;
+      void closeServer();
+    };
+    said.length = 0;
+    const stoppedSoon = await serviceCommand('stop', home, undefined, {}, noopEnds, {
+      deadlineMs: 2000,
+      intervalMs: 20,
+      say: (line) => void said.push(line),
+    });
+    assert.equal(stoppedSoon, true);
+    assert.equal(said.length, 0);
+
+    // 3. Nothing runs: no line printed.
+    said.length = 0;
+    const nothing = await serviceCommand('stop', home, undefined, {}, noopEnds, {
+      deadlineMs: 2000,
+      intervalMs: 20,
+      say: (line) => void said.push(line),
+    });
+    assert.equal(nothing, true);
+    assert.equal(said.length, 0);
   },
 );

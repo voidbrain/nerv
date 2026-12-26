@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 113 | 102 |
+| **This week** | 21 | 10 | 114 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 181 |
+| **Open** | 136 | 182 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1332.5 h agent + 30.5 h owner across 912 open steps of 134 features and 176 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1333.5 h agent + 30.5 h owner across 913 open steps of 134 features and 177 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -13123,6 +13123,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-24 |
 | Verification | Pending |
 | Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### <a id="b-619"></a>[🐞 B-619](#top)
+
+**nerv service stop says it stopped while a NERV started by hand keeps running**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-619-T01 — nerv service stop says it stopped while a NERV started by hand keeps running (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found by the reviewer of F-174-T72, 2026-12-25: on macOS, stop counts a service that launchd has not loaded as stopped already. When NERV was started by hand (nerv serve in a terminal), launchd has nothing to stop, the command ends without an error, and NERV still answers. |
+| **Reproduce** | Install the service, stop it, run nerv serve in a terminal, then nerv service stop in another: it ends well and NERV still runs. Read in src/service.ts, not tried on the owner's Mac. |
+| **Check** | After such a stop the command says that a NERV started by hand still runs, and how to end it; it ends nothing itself. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-619-t01"></a>B-619-T01 — nerv service stop says it stopped while a NERV started by hand keeps running | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2704](https://github.com/voidbrain/nerv/pull/2704) implemented |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-619.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-619-T01: [PR #2704](https://github.com/voidbrain/nerv/pull/2704) implemented. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | Pending |
+| Reviewed | 2026-12-26 |
 
 </details>
 

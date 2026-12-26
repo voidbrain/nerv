@@ -2,12 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installedPromotionService, PROMOTION_MARKER_FILE } from '../src/coordinator-promote.ts';
 import { executeManualUpdate } from '../src/manual-update.ts';
 import { applyService, planService } from '../src/node-lifecycle-execution.ts';
-import { serviceCommand } from '../src/service.ts';
+import { HAND_STARTED_RUNNING, serviceCommand } from '../src/service.ts';
 import type { TerminalEnds } from '../src/terminal-end.ts';
 import { applyDrained } from '../src/update-drain.ts';
 import { serviceFixture } from './mac-service-fixture.ts';
@@ -136,4 +138,143 @@ test('kaji promote ends them before the store is swapped', async () => {
     ends,
   }).stop();
   assert.deepEqual(order, ['ask the service to end them', 'stop', 'end the host']);
+});
+
+async function fakeNerv(token: string) {
+  const requests: string[] = [];
+  let onStatus: (() => void) | undefined;
+  let closed = false;
+  const server = createServer((req, res) => {
+    requests.push(`${req.method ?? ''} ${req.url ?? ''}`);
+    if (req.url === '/api/status' && req.headers.authorization === `Bearer ${token}`) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ name: 'NERV Agency' }));
+      onStatus?.();
+      return;
+    }
+    res.writeHead(401, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Authentication required.' }));
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+  };
+  return {
+    port,
+    requests,
+    setOnStatus: (fn?: () => void) => {
+      onStatus = fn;
+    },
+    close,
+  };
+}
+
+test('B-619: service stop reports a hand-started NERV, waits briefly for stop, else stays quiet', async (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-stop-hand-'));
+  const token = 'n'.repeat(32);
+  const nerv = await fakeNerv(token);
+  t.after(async () => {
+    await nerv.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: nerv.port }));
+  writeFileSync(join(home, 'token'), token + '\n', { mode: 0o600 });
+  const noopEnds: TerminalEnds = { before: async () => {}, after: async () => {} };
+
+  // 1. A NERV started by hand still answers after stop: one plain line, nothing ended.
+  const said: string[] = [];
+  const stillUp = await serviceCommand('stop', home, () => {}, {}, noopEnds, {
+    deadlineMs: 120,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stillUp, false);
+  assert.deepEqual(said, [HAND_STARTED_RUNNING]);
+  assert.ok(nerv.requests.length > 0 && nerv.requests.every((r) => r === 'GET /api/status'));
+  const stillAnswering = await fetch(`http://127.0.0.1:${nerv.port}/api/status`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(stillAnswering.status, 200, 'stop never ends the hand-started NERV itself');
+  await stillAnswering.body?.cancel();
+
+  // Another data home's NERV (different token -> 401) does not trigger the line.
+  writeFileSync(join(home, 'token'), 'x'.repeat(32) + '\n', { mode: 0o600 });
+  said.length = 0;
+  const otherHome = await serviceCommand('stop', home, () => {}, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(otherHome, true);
+  assert.equal(said.length, 0);
+  writeFileSync(join(home, 'token'), token + '\n', { mode: 0o600 });
+
+  // 2. The stopped service ends a moment later: returns once gone and prints no line.
+  nerv.setOnStatus(() => {
+    nerv.setOnStatus(undefined);
+    void nerv.close();
+  });
+  said.length = 0;
+  const started = Date.now();
+  const stoppedSoon = await serviceCommand('stop', home, () => {}, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(stoppedSoon, true);
+  assert.equal(said.length, 0);
+  assert.ok(Date.now() - started < 1500, 'returns as soon as the service stops answering');
+
+  // 3. Nothing runs: quiet and fast, as before.
+  said.length = 0;
+  const alreadyOff = await serviceCommand('stop', home, () => {}, {}, noopEnds, {
+    deadlineMs: 2000,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(alreadyOff, true);
+  assert.equal(said.length, 0);
+});
+
+test('B-619: macOS launchctl bootout (113) reports a hand-started NERV and leaves it running', mac, async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-stop-mac-hand-'));
+  const { PATH, HOME } = process.env;
+  const token = 'm'.repeat(32);
+  const nerv = await fakeNerv(token);
+  t.after(async () => {
+    Object.assign(process.env, { PATH, HOME });
+    await nerv.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const home = join(root, '.nerv');
+  mkdirSync(join(root, 'Library/LaunchAgents'), { recursive: true });
+  mkdirSync(home);
+  writeFileSync(join(root, 'Library/LaunchAgents/io.nerv.agent.plist'), 'invented');
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ port: nerv.port }));
+  writeFileSync(join(home, 'token'), token + '\n', { mode: 0o600 });
+  writeFileSync(
+    join(root, 'launchctl'),
+    `#!/bin/sh\necho "$1" >> '${root}/asked'\ncase $1 in bootout) exit 3;; print) exit 113;; esac\nexit 64\n`,
+    { mode: 0o755 },
+  );
+  Object.assign(process.env, { PATH: `${root}:${PATH}`, HOME: root });
+  const said: string[] = [];
+  const { ends } = recorded();
+  const ok = await serviceCommand('stop', home, undefined, {}, ends, {
+    deadlineMs: 120,
+    intervalMs: 20,
+    say: (line) => void said.push(line),
+  });
+  assert.equal(ok, false);
+  assert.deepEqual(said, [HAND_STARTED_RUNNING]);
+  assert.deepEqual(readFileSync(join(root, 'asked'), 'utf8').trim().split('\n'), ['bootout', 'print']);
+  const stillUp = await fetch(`http://127.0.0.1:${nerv.port}/api/status`, {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(stillUp.status, 200);
+  await stillUp.body?.cancel();
 });
