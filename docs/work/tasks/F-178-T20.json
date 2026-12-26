@@ -4,11 +4,12 @@
   "parent": "F-178",
   "title": "The Bricks-first check does not count a menu button as a disclosure",
   "goal": "A button that opens bx-menu can say it is open without an interim line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-22 on #2247: the disclosure pattern of test/bricks-first.test.ts is any `aria-expanded`, so the base switcher's menu button failed it. Taking the attribute away passed the check and lost the only sign that the menu is open (review: CHANGES), so it is back with an interim line in F-178.md.",
     "Failing test first: a button with `aria-haspopup=\"menu\"` and `aria-expanded` passes; the same button without `aria-haspopup`, and a `<details>`, are still found, also when a menu button is in the same file.",
-    "The interim line of web/src/base-switcher.ts leaves F-178.md in the same change."
+    "The interim line of web/src/base-switcher.ts leaves F-178.md in the same change.",
+    "2026-12-26, closed (derived closing, F-034-T02): #2402 merged 2026-12-22 and #2689 merged 2026-12-25, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-163-T01"
@@ -41,7 +42,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -52,6 +53,10 @@
     {
       "pr": 2689,
       "note": "implemented"
+    },
+    {
+      "pr": 2702,
+      "note": "derived closing 2026-12-26"
     }
   ],
   "areas": [

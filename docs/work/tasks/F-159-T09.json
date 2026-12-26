@@ -4,12 +4,13 @@
   "parent": "F-159",
   "title": "`nerv tools --names`: server ids, allowed tools and coding repositories as JSON, nothing else",
   "goal": "Another project can check its links to NERV without seeing an address",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Serves coordinator:F-061-T06, which waits for it: its check compares the links between projects with what NERV has registered, and must never read an address or a token.",
     "Failing test first: `nerv tools --names` prints one JSON object, `{\"servers\":[{\"id\":\"…\",\"tools\":[\"…\"]}],\"codingRepos\":[\"…\"]}`, sorted by name. `tools` are the granted ones; a server that is off is left out, because NERV cannot use it; nothing configured gives empty lists.",
     "It reads config.json alone: no server is started or asked, so a grant suspended by a changed description still shows. The guide says so.",
-    "The test configures an invented URL, command with arguments, token and repository path, and checks that none of them, nor any part, appears on stdout or stderr, also when config.json is invalid."
+    "The test configures an invented URL, command with arguments, token and repository path, and checks that none of them, nor any part, appears on stdout or stderr, also when config.json is invalid.",
+    "2026-12-26, closed (derived closing, F-034-T02): #2402 merged 2026-12-22 and #2688 merged 2026-12-25, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -43,7 +44,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
     "reviewed": "2026-12-22",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -54,6 +55,10 @@
     {
       "pr": 2688,
       "note": "implemented"
+    },
+    {
+      "pr": 2702,
+      "note": "derived closing 2026-12-26"
     }
   ],
   "areas": [
