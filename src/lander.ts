@@ -441,13 +441,19 @@ export class Lander {
   /** `passed`: when verdicts are read, only the rows whose verdict was read and matched in that check. */
   private start(repo: string, passed?: Set<number>): void {
     if (this.stopped || this.children.has(repo)) return;
+    // B-562: the queue's PRs, each requested as 'one', are one run (--no-join, never a train); the owner's own
+    // request is that PR alone
     const waiting = (
       this.deps.db
         .prepare("SELECT * FROM landings WHERE repo=? AND state='waiting' ORDER BY id")
         .all(repo) as unknown as LandingRow[]
     )
       .filter((r) => !passed || passed.has(r.id))
-      .filter((r, _, all) => (all[0]!.mode === 'one' ? r === all[0] : r.mode === 'train'));
+      .filter((r, _, all) => {
+        const first = all[0]!;
+        if (first.mode === 'train') return r.mode === 'train';
+        return first.asked_by === 'queue' ? r.mode === 'one' && r.asked_by === 'queue' : r === first;
+      });
     const cwd = this.deps.checkout(repo);
     if (!waiting.length || !cwd) return;
     const ids = waiting.map((r) => r.id);
@@ -455,8 +461,8 @@ export class Lander {
     for (const id of ids) mark.run(new Date().toISOString(), id);
     const args = [
       this.deps.tool ?? INSTALLED_TOOL,
-      // B-538: 'one' is --no-join, not --one: only this PR lands, and the tool may build a train of it alone when its
-      // run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
+      // B-538: 'one' is --no-join, not --one: only the PRs named land, and the tool may build a train of them alone when
+      // their run was only a selection of the tests (🦺 Harness B-206; with --one it stops with exit 11 instead)
       ...(waiting[0]!.mode === 'one' ? ['--no-join'] : []),
       ...waiting.map((r) => String(r.pr)),
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),

@@ -8444,9 +8444,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-562-T01 — NERV's lander takes the approved PRs of a repository in one train of only those (Planned).
+💻 **→** Next: B-562-T01 — NERV's lander takes the approved PRs of a repository in one train of only those (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8456,10 +8456,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-562-t01"></a>B-562-T01 — NERV's lander takes the approved PRs of a repository in one train of only those | — | 0 h | 2 h | Planned | workshop-and-planning |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-562-t01"></a>B-562-T01 — NERV's lander takes the approved PRs of a repository in one train of only those | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #2741](https://github.com/voidbrain/nerv/pull/2741) implemented |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8468,7 +8468,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-562-T01: [PR #2741](https://github.com/voidbrain/nerv/pull/2741) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
