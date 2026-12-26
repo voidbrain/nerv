@@ -6190,9 +6190,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-545-T03 — On a phone, say that a queue with no batch is paused or stopped (Planned).
+💻 **→** Next: B-545-T03 — On a phone, say that a queue with no batch is paused or stopped (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6204,7 +6204,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-545-t03"></a>B-545-T03 — On a phone, say that a queue with no batch is paused or stopped | — | 0 h | 1 h | Planned | workshop-and-planning | — |
+| 🟢 Small | <a id="b-545-t03"></a>B-545-T03 — On a phone, say that a queue with no batch is paused or stopped | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #2711](https://github.com/voidbrain/nerv/pull/2711) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 1 h | 2 of 3 completed | | |
 
 <details><summary>Done steps (2)</summary>
@@ -6223,7 +6223,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-545-T01: [PR #2436](https://github.com/voidbrain/nerv/pull/2436) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-545-T02: [PR #2444](https://github.com/voidbrain/nerv/pull/2444) recorded; [PR #2421](https://github.com/voidbrain/nerv/pull/2421) carried the closed PR; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23. — |
+| PR / evidence | Steps: B-545-T01: [PR #2436](https://github.com/voidbrain/nerv/pull/2436) recorded; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-545-T02: [PR #2444](https://github.com/voidbrain/nerv/pull/2444) recorded; [PR #2421](https://github.com/voidbrain/nerv/pull/2421) carried the closed PR; [PR #2515](https://github.com/voidbrain/nerv/pull/2515) closing sweep 2026-12-23 · B-545-T03: [PR #2711](https://github.com/voidbrain/nerv/pull/2711) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -8353,9 +8353,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-546-T01 — The Workshop draws before the module list answers (Planned).
+💻 **→** Next: B-546-T01 — The Workshop draws before the module list answers (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8365,10 +8365,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-546-t01"></a>B-546-T01 — The Workshop draws before the module list answers | — | 0 h | 1.5 h | Planned | workshop-and-planning |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-546-t01"></a>B-546-T01 — The Workshop draws before the module list answers | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #2717](https://github.com/voidbrain/nerv/pull/2717) implemented |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8377,7 +8377,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-546-T01: [PR #2717](https://github.com/voidbrain/nerv/pull/2717) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -8660,9 +8660,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-586-T04 — The tools process is tried again after a failed start, and nerv engines start says when the program is missing (Planned).
+💻 **→** Next: B-586-T04 — The tools process is tried again after a failed start, and nerv engines start says when the program is missing (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8674,7 +8674,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-586-t04"></a>B-586-T04 — The tools process is tried again after a failed start, and nerv engines start says when the program is missing | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-586-t04"></a>B-586-T04 — The tools process is tried again after a failed start, and nerv engines start says when the program is missing | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #2716](https://github.com/voidbrain/nerv/pull/2716) implemented |
 | 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 2 h | 3 of 4 completed | | |
 
 <details><summary>Done steps (3)</summary>
@@ -8694,7 +8694,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-586-T01: [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 · B-586-T02: [PR #2584](https://github.com/voidbrain/nerv/pull/2584); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-586-T03: [PR #2601](https://github.com/voidbrain/nerv/pull/2601); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25. — |
+| PR / evidence | Steps: B-586-T01: [PR #2521](https://github.com/voidbrain/nerv/pull/2521) implemented; [PR #2585](https://github.com/voidbrain/nerv/pull/2585) derived closing 2026-12-24 · B-586-T02: [PR #2584](https://github.com/voidbrain/nerv/pull/2584); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-586-T03: [PR #2601](https://github.com/voidbrain/nerv/pull/2601); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-586-T04: [PR #2716](https://github.com/voidbrain/nerv/pull/2716) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
