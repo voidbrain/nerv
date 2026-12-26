@@ -42,6 +42,33 @@ export function sizeWords(file: Pick<ChangedFile, 'before' | 'after'>, language:
   return [...new Set(sizes)].join(' → ');
 }
 
+/** The commits a submodule pointed to before and after, shortened for a list row. */
+export function commitWords(commits: ChangedFile['commits']): string {
+  if (!commits) return '';
+  const { before, after } = commits;
+  if (before && after) return before === after ? after.slice(0, 7) : `${before.slice(0, 7)} → ${after.slice(0, 7)}`;
+  return (after ?? before ?? '').slice(0, 7);
+}
+
+function submoduleWords(commits: ChangedFile['commits'], language: DateLanguage): string {
+  const it = language === 'it';
+  const tail = it ? 'il contenuto non è confrontato.' : 'its contents are not compared.';
+  const { before, after } = commits ?? {};
+  if (before && after) {
+    const what = before === after ? `commit ${after}` : `commit ${before} → ${after}`;
+    return it ? `Un sottomodulo (${what}): ${tail}` : `A submodule (${what}): ${tail}`;
+  }
+  if (after)
+    return it
+      ? `Un sottomodulo (aggiunto al commit ${after}): ${tail}`
+      : `A submodule (added at commit ${after}): ${tail}`;
+  if (before)
+    return it
+      ? `Un sottomodulo (rimosso, prima al commit ${before}): ${tail}`
+      : `A submodule (removed, was commit ${before}): ${tail}`;
+  return it ? `Un sottomodulo: ${tail}` : `A submodule: ${tail}`;
+}
+
 /** Why a file's text is not shown. */
 export function missingWords(file: Missing, language: DateLanguage): string {
   const big = file.size === undefined ? '' : size(file.size, language);
@@ -74,6 +101,8 @@ export function missingWords(file: Missing, language: DateLanguage): string {
     return it
       ? 'Un altro repository dentro questo: non viene aperto.'
       : 'Another repository inside this one: it is not opened.';
+  if (file.missing === 'submodule')
+    return submoduleWords('commit' in file && file.commit ? { after: file.commit } : undefined, language);
   if (file.missing === 'unreadable')
     return it ? 'NERV non è riuscito a leggere questo file.' : 'NERV could not read this file.';
   return it
@@ -88,12 +117,17 @@ export interface ShownTexts {
   hidden: boolean;
 }
 
+const subCommit = (side: Side): string | undefined =>
+  'missing' in side && side.missing === 'submodule' && 'commit' in side ? side.commit : undefined;
+
 /** A file's two texts, empty where it is absent; or why they are not shown, in words. */
 export function shownTexts(
   { before, after }: { before: Side; after: Side },
   language: DateLanguage,
 ): ShownTexts | string {
   const sides = [before, after];
+  if (sides.some((side) => 'missing' in side && side.missing === 'submodule'))
+    return submoduleWords({ before: subCommit(before), after: subCommit(after) }, language);
   const missing = sides.find((side) => 'missing' in side && side.missing !== 'absent');
   if (missing && 'missing' in missing) return missingWords(missing, language);
   const [was, is] = sides.map((side) => ('text' in side ? side.text : ''));

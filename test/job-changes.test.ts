@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fileTree, fileViews, missingWords, sizeWords, viewHeight, viewOf } from '../src/job-changes.ts';
+import {
+  commitWords,
+  fileTree,
+  fileViews,
+  missingWords,
+  shownTexts,
+  sizeWords,
+  viewHeight,
+  viewOf,
+} from '../src/job-changes.ts';
 
 test('a file offers the views it can have: no Side by side in a narrow panel, no Original of a new file', () => {
   assert.deepEqual(fileViews('modified', true), ['side', 'inline', 'original', 'modified']);
@@ -75,4 +84,47 @@ test('a short file takes its own height, a long one scrolls', () => {
     viewHeight(['b\n'.repeat(15)], 'modified'),
   );
   assert.equal(viewHeight(['a\n'.repeat(5000)], 'modified'), viewHeight(['a\n'.repeat(9000)], 'modified'));
+});
+
+test('B-573: a submodule lists its commits before and after, and says so in English and Italian without a diff', () => {
+  const first = '1'.repeat(40);
+  const second = '2'.repeat(40);
+  const sub = (commit: string) => ({ missing: 'submodule' as const, commit });
+  const absent = { missing: 'absent' as const };
+  assert.equal(commitWords({ before: first, after: second }), '1111111 → 2222222');
+  assert.equal(commitWords({ after: second }), '2222222');
+  assert.equal(commitWords({ before: first }), '1111111');
+  assert.equal(commitWords({ before: first, after: first }), '1111111');
+  assert.equal(commitWords(undefined), '');
+
+  assert.equal(
+    shownTexts({ before: sub(first), after: sub(second) }, 'en'),
+    `A submodule (commit ${first} → ${second}): its contents are not compared.`,
+  );
+  assert.equal(
+    shownTexts({ before: sub(first), after: sub(second) }, 'it'),
+    `Un sottomodulo (commit ${first} → ${second}): il contenuto non è confrontato.`,
+  );
+  assert.equal(
+    shownTexts({ before: absent, after: sub(second) }, 'en'),
+    `A submodule (added at commit ${second}): its contents are not compared.`,
+  );
+  assert.equal(
+    shownTexts({ before: absent, after: sub(second) }, 'it'),
+    `Un sottomodulo (aggiunto al commit ${second}): il contenuto non è confrontato.`,
+  );
+  assert.equal(
+    shownTexts({ before: sub(first), after: absent }, 'en'),
+    `A submodule (removed, was commit ${first}): its contents are not compared.`,
+  );
+  assert.equal(
+    shownTexts({ before: sub(first), after: absent }, 'it'),
+    `Un sottomodulo (rimosso, prima al commit ${first}): il contenuto non è confrontato.`,
+  );
+  assert.equal(
+    shownTexts({ before: sub(first), after: sub(first) }, 'en'),
+    `A submodule (commit ${first}): its contents are not compared.`,
+  );
+  assert.equal(missingWords({ missing: 'submodule' }, 'en'), 'A submodule: its contents are not compared.');
+  assert.equal(missingWords({ missing: 'submodule' }, 'it'), 'Un sottomodulo: il contenuto non è confrontato.');
 });
