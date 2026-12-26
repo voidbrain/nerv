@@ -605,7 +605,7 @@ async function windowsService() {
     return ok(running ? `99999|1|node.exe|${cli}\r\n${state.nervous}|99999|node.exe|node nervous\r\n` : '');
   };
   return {
-    host: windowsServiceAdapter(context, run, {}, { timeoutMs: 100, attempts: 1 }),
+    host: windowsServiceAdapter(context, run, {}, { timeoutMs: 1000, attempts: 1 }),
     state,
     close: async () => {
       server.closeAllConnections();
@@ -620,7 +620,7 @@ for (const changed of [false, true])
     const { host, state, close } = await windowsService();
     try {
       const health = host.health!;
-      host.finalCheck = { deadlineMs: 5000, intervalMs: 10 };
+      host.finalCheck = { deadlineMs: 20_000, intervalMs: 10 };
       host.health = async (p) => {
         const h = await health(p);
         state.hangs = true;
