@@ -8,7 +8,8 @@
   "acceptance": [
     "2026-12-22, from the review of B-565-T01: `**password**: value` and a token cut by marks (`ghp_**…**`) match no pattern, so they show in the rendered documents, the diff and the raw output (B-550's patterns are the same)",
     "A failing test first, invented values: a name in bold, italics or code before its value, and a token with marks inside it, in the raw output, the diff and a rendered document; ordinary bold text stays",
-    "If a case cannot be hidden without hiding ordinary words, it is named and accepted in the record"
+    "If a case cannot be hidden without hiding ordinary words, it is named and accepted in the record",
+    "2026-12-26, 2026-12-26, from its verification: marks inside a token's first letters (`**ghp**_…`, `AK**IA…`, a web token's `eyJ`) no longer let it show; failing test first in test/coding-job-output.test.ts, ordinary words with such marks stay"
   ],
   "dependsOn": [
     "B-565-T01"
