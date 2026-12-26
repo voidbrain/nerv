@@ -11,7 +11,8 @@
     "2026-12-13 fresh-context review of #1555: on 0.27 the fixture failed only 'leaves the river' and 'shares a path'; the crossing check (cards, pool chips, side column) is correct but was not seen failing, so the owner's lines-over-cards case is not reproduced by this fixture",
     "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner's lines-over-cards case was not reproduced by the fixture (review of #1555)",
-    "2026-12-22 (sweep #2391), kept implemented: missing: the owner's lines-over-cards case, never seen failing in the fixture, so a look at the live River with dependency lines on."
+    "2026-12-22 (sweep #2391), kept implemented: missing: the owner's lines-over-cards case, never seen failing in the fixture, so a look at the live River with dependency lines on.",
+    "2026-12-26, read on main: the step stays open. Left: Open the live River with dependency lines on and look that no line runs over a card, its text or the side column."
   ],
   "dependsOn": [
     "bricks:B-049-T01"

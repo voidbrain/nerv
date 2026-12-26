@@ -4,11 +4,12 @@
   "parent": "B-576",
   "title": "The refusals of an approval that NERV knows are said in English and Italian (failing test through the runtime first)",
   "goal": "The owner knows why NERV did nothing with an approval, and where to look",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each of these answers says why NERV did nothing with it and where to look, in English and Italian, through the real processes; an unexpected error stays hidden",
     "2026-12-23, failing test first (test/approval-refusals.test.ts, through the real processes): an approval that expired, was withdrawn or was already used, an unknown card, and a base that is not the active main base say that NERV did nothing with this answer, and where to look; a lane or queue card outside Telegram says where to approve it",
-    "2026-12-23, after the review of 374e93bf8: none of them says that nothing ran, because NERV cannot prove it: the first tap may have run the action before the base lost its lease; a queue's push goes on under a new approval after a restart; a database restored from an older copy, or a standby promoted from a copy taken between the approval and its use, does not know that the action ran"
+    "2026-12-23, after the review of 374e93bf8: none of them says that nothing ran, because NERV cannot prove it: the first tap may have run the action before the base lost its lease; a queue's push goes on under a new approval after a restart; a database restored from an older copy, or a standby promoted from a copy taken between the approval and its use, does not know that the action ran",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/store-sorties.ts notUsed/refusedHere/unknownCard, src/store.ts; test/approval-refusals.test.ts through the real processes en/it: expired, withdrawn, used, unknown, standby, closed, lane, queue; 'an unexpected error stays hidden'. Pass."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

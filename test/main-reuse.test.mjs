@@ -23,7 +23,7 @@ const job = (name) => {
 };
 /** The complete run's jobs. @param {string[]} [without] */
 const fullRun = (without = []) =>
-  ['plan', 'checks', 'tests-1', 'tests', 'validate', 'browser-extended', 'windows-1', 'windows', 'full-suite']
+  ['plan', 'checks', 'tests-1', 'validate', 'browser-extended', 'windows-1', 'windows', 'full-suite']
     .filter((name) => !without.includes(name))
     .map((name) => ({
       name,
@@ -57,12 +57,11 @@ test(
   () => {
     /** @param {string} name @param {Record<string, string>} env */
     const gate = (name, env) => {
-      const script = job(name)
-        .split('run: |\n')[1]
-        .replace(/^ {10}/gm, '');
+      // The gate is the job's first script; what validate does after it (B-486-T03) runs only on a full plan.
+      const script = (/run: \|\n((?: {10}.*\n)+)/.exec(job(name))?.[1] ?? '').replace(/^ {10}/gm, '');
       return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, ...env } }).status;
     };
-    const reused = { PLAN: 'success', CHECKS: 'success', TESTS: 'skipped', NODE_WORK: 'false' };
+    const reused = { PLAN: 'success', CHECKS: 'success', SHARDS: 'skipped', NODE_WORK: 'false' };
     assert.equal(gate('validate', reused), 0);
     assert.notEqual(gate('validate', { ...reused, CHECKS: 'failure' }), 0);
     const parts = { PLAN: 'success', PART_1: 'skipped', PART_2: 'skipped', PART_3: 'skipped' };

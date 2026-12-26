@@ -106,8 +106,8 @@ export function makeEnv(t: TestContext) {
 export const TOKEN = 't'.repeat(32);
 
 /** NERV's server with these terminals, and the owner's page on it. */
-export async function makePage(t: TestContext, store: Store, terminals: Terminals) {
-  const server = makeServer(store, TOKEN, { terminals });
+export async function makePage(t: TestContext, store: Store, terminals: Terminals, deviceFile?: string) {
+  const server = makeServer(store, TOKEN, { terminals, ...(deviceFile ? { deviceFile } : {}) });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   t.after(
@@ -121,8 +121,8 @@ export async function makePage(t: TestContext, store: Store, terminals: Terminal
   const ask = (method: string, path: string, bearer = session) =>
     fetch(`${origin}/api/terminals${path}`, { method, headers: { authorization: `Bearer ${bearer}` } });
   /** Shows a terminal, and keeps what the page hears. */
-  const show = async (id: string): Promise<string[]> => {
-    const { ticket } = (await (await ask('POST', `/${id}/ticket`)).json()) as { ticket: string };
+  const show = async (id: string, bearer = session): Promise<string[]> => {
+    const { ticket } = (await (await ask('POST', `/${id}/ticket`, bearer)).json()) as { ticket: string };
     const heard: string[] = [];
     const client = new WebSocket(`${origin.replace('http', 'ws')}/terminal?ticket=${ticket}`, { headers: { origin } });
     t.after(() => client.terminate());
@@ -130,7 +130,16 @@ export async function makePage(t: TestContext, store: Store, terminals: Terminal
     await until(() => heard.includes('{"live":true}'), 'the page shows the terminal');
     return heard;
   };
-  return { ask, show };
+  /** Pairs a device; its credential. */
+  const pair = async (name: string): Promise<string> => {
+    const post = (path: string, headers: Record<string, string>, body = '{}') =>
+      fetch(origin + path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body });
+    const made = await post('/api/device/codes', { authorization: `Bearer ${session}` });
+    const { code } = (await made.json()) as { code: string };
+    return ((await (await post('/api/device/pair', {}, JSON.stringify({ code, name }))).json()) as { token: string })
+      .token;
+  };
+  return { ask, show, pair };
 }
 
 /** The ends the ledger has, of every terminal. */

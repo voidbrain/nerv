@@ -2,6 +2,7 @@
 // keeps what was loaded; no test talks to the real one. The stand-in app is test/fixtures/stand-in-app.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -10,6 +11,9 @@ import type { AppRow } from '../src/app-row.ts';
 import { appsApi } from '../src/apps-api.ts';
 import { takeLock } from '../src/apps-lock.ts';
 import { readApps, writeApps } from '../src/apps.ts';
+import { builtinToolDescriptors, builtinTools } from '../src/executors.ts';
+import { signedHeaders } from '../src/kaji-auth.ts';
+import { RuntimePeers } from '../src/runtime-peers.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { BORN, PID, mac, posix } from './fixtures/fake-mac.ts';
@@ -341,4 +345,59 @@ test('F-265-T04: the routes take an id from the signed-in owner and nothing else
   const linux = appsApi(m.runner, 'linux');
   const url = new URL('http://x/api/apps/standin/start');
   assert.equal((await linux({ method: 'POST' } as never, url)).status, 409);
+});
+
+test('F-265-T04: no tool starts or stops an app, for Misato or for another base', async () => {
+  const names = [...builtinTools, ...builtinToolDescriptors].map((tool) => tool.name);
+  assert.deepEqual(
+    names.filter((name) => /\bapps?\b/i.test(name)),
+    [],
+  );
+  const store = new Store(':memory:');
+  try {
+    const sortie = store.ledger.openSortie('owner', 'Start the app', 'trusted');
+    for (const tool of ['apps.start', 'apps.stop']) {
+      assert.throws(
+        () => store.runAction(sortie, { tool, args: { id: 'standin' }, stage: 'production' }),
+        /no tool by that name/,
+      );
+      // Another base asks for it by name, also when this one's settings offer that name.
+      const ran: unknown[] = [];
+      const peers = new RuntimePeers({
+        nervous: {
+          call: async (method: string) =>
+            method === 'worker.claim' ? { state: 'claimed', lease: { id: 'x' } } : undefined,
+        },
+        getSelfKey: () => 'key',
+        externalTools: async () => ({ byName: new Map(), suspended: [] }),
+        act: async (action: unknown) => (ran.push(action), { outcome: 'grant' }),
+      } as never);
+      const context = { session: randomUUID(), epoch: 1, expires: Date.now() + 60_000, ownerKey: 'owner' };
+      const item = { id: randomUUID(), request: 'Start it', tool, args: { id: 'standin' } };
+      const reply = await peers.runFromPeer('NERV-02', item as never, [tool], context as never);
+      assert.match((reply as { refused?: string }).refused ?? '', /is not granted on this base/);
+      assert.deepEqual(ran, []);
+    }
+  } finally {
+    store.close();
+  }
+});
+
+test("F-265-T04: another base's signed request starts and stops nothing", posix, async (t) => {
+  const m = mac(t);
+  const store = new Store(':memory:');
+  const server = makeServer(store, 'a'.repeat(32), { apps: appsApi(m.runner, 'darwin') }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    store.close();
+  });
+  const { privateKey } = generateKeyPairSync('ed25519');
+  for (const action of ['start', 'stop']) {
+    const path = `/api/apps/standin/${action}`;
+    const headers = signedHeaders('NERV-02', privateKey, 'req', 'POST', path, '{}');
+    const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`;
+    assert.equal((await fetch(at, { method: 'POST', headers, body: '{}' })).status, 401, action);
+  }
+  assert.deepEqual(m.changes, []);
 });

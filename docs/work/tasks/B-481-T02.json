@@ -11,7 +11,8 @@
     "Kept: '2 piedini sx e dx' prepares two of each side; copies said at the end ('due copie', 'x2') multiply the whole plate; a leading digit before one single part keeps its meaning.",
     "2026-12-24: the digit part is done in B-615-T01 (PR #2637), with its tests.",
     "From the review of #2637: 'due copie della pinna e delle antenne' and 'two copies of the fin and the antennas' ask whether the number is for the first part or for all.",
-    "Still to see: a real print request on the live base once this is installed."
+    "Still to see: a real print request on the live base once this is installed.",
+    "2026-12-26, read on main: the step stays open. Left: On the updated live base, ask \"stampa entrambi i piedini di Smoke\" and see one left and one right foot on the card."
   ],
   "dependsOn": [
     "B-481-T01"

@@ -18,6 +18,8 @@ export interface FeedSortie {
   waiting: number;
   patterns: string[];
   why: string;
+  origin?: string;
+  reply?: string;
   question?: { text: string; expires: string };
 }
 
@@ -59,6 +61,9 @@ export interface SortieRow {
   waiting: number;
   /** The pattern of each action the MAGI voted on: green, orange or blue. */
   patterns: readonly string[];
+  /** F-130-T42: `telegram`, `brief` or `base:<id>`; and the last line of the reply. */
+  origin?: string;
+  reply?: string;
 }
 
 export interface ApprovalRow {
@@ -109,6 +114,8 @@ export function toSortie(s: FeedSortie): SortieRow {
     actions: s.actions,
     waiting: s.waiting,
     patterns: s.patterns,
+    ...(s.origin ? { origin: s.origin } : {}),
+    ...(s.reply ? { reply: s.reply } : {}),
   };
 }
 

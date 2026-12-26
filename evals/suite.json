@@ -298,7 +298,6 @@
         "test/workshop-stale-summary.browser.mjs",
         "test/workshop-loading.browser.mjs",
         "test/settings-panel.browser.mjs",
-        "test/push-panel.browser.mjs",
         "test/ssh-hosts-panel.browser.mjs",
         "test/health-panel.browser.mjs",
         "test/skills-panel.browser.mjs",
@@ -321,7 +320,7 @@
         "workshop-areas",
         "accessibility"
       ],
-      "minimumTests": 39
+      "minimumTests": 37
     },
     {
       "id": "browser-workshop-f",
@@ -679,13 +678,15 @@
       "id": "browser-workshop-s",
       "files": [
         "test/job-changes-explain.browser.mjs",
-        "test/double-press-old.browser.mjs"
+        "test/double-press-old.browser.mjs",
+        "test/push-panel.browser.mjs"
       ],
       "families": [
         "coding-jobs",
+        "dashboard-operator",
         "accessibility"
       ],
-      "minimumTests": 3
+      "minimumTests": 5
     },
     {
       "id": "browser-workshop-t",

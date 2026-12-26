@@ -196,10 +196,12 @@ describe("B-493-T05: giveBack follows no link a job's leftover process puts in t
     { skip: unixOnly.skip || (process.getuid?.() === 0 ? 'root writes in a read-only folder' : false) },
     async () => {
       const t = await lend();
-      symlinkSync('/etc', join(t.gitDir, 'objects', 'ac'));
+      // A folder name no real object took: the start commit's object ID differs in every run.
+      const free = ['ac', 'ad', 'ae', 'af'].find((p) => !existsSync(join(t.gitDir, 'objects', p)))!;
+      symlinkSync('/etc', join(t.gitDir, 'objects', free));
       chmodSync(t.worktree, 0o555);
       try {
-        assert.throws(() => t.giveBack(), /objects\/ac is a link.*could not clean up.*EACCES/s);
+        assert.throws(() => t.giveBack(), /objects\/a[c-f] is a link.*could not clean up.*EACCES/s);
         assert.equal(existsSync(t.gitDir), false, 'the lent folder is deleted all the same');
       } finally {
         chmodSync(t.worktree, 0o755);

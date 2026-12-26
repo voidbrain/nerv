@@ -1190,6 +1190,32 @@ describe(
       assert.match(card.card, /\.github\//, 'and the path');
     });
 
+    it('F-268-T04: only that step waits: the next step starts and opens its PR meanwhile', async () => {
+      const options = { agentFile: '.github/workflows/ci.yml' };
+      const h = setup(options);
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      ownerSaves(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the first push waits for the owner');
+      options.agentFile = 'b.txt';
+      for (let i = 0; i < 3; i++) {
+        await h.supervisor.tick();
+        await h.settled();
+      }
+      assert.deepEqual(
+        h.queues.grants.jobs(1, 1).map((j) => j.step),
+        [A1, A2],
+      );
+      assert.deepEqual(
+        h.of('coding.push_pr').map((r) => r.decision),
+        [null, 'approve'],
+        'the first push still waits, the second needed no card',
+      );
+      assert.equal(h.opened.length, 1, 'the second step opened its PR');
+    });
+
     // The repository's guard and harness files: .harness.json itself, the files it lists as copied, forked or adapted
     // (the guard among them), and .claude/settings.json, where the guard's agent adapter is wired.
     const harness = JSON.stringify({
@@ -1590,6 +1616,23 @@ describe(
       assert.equal(h.pending().filter((r) => r.tool === 'queue.start_batch').length, 1);
     });
 
+    for (const [language, words] of [
+      ['en', 'no card yet: Process queue is full. NERV tries again by itself.'],
+      ['it', 'ancora nessuna carta: Process queue is full. NERV riprova da solo.'],
+    ] as const)
+      it(`the queue says that NERV is busy and tries again, until it did (${language})`, async () => {
+        const h = setup({
+          language,
+          runner: { runner: 'opencode-local', model: 'default' },
+          actFails: (call) => (call === 1 ? { error: full() } : undefined),
+        });
+        h.queues.freeze(1, [A1]);
+        await h.supervisor.tick();
+        assert.equal(h.supervisor.status()[0]!.wait, words);
+        await h.supervisor.tick();
+        assert.notEqual(h.supervisor.status()[0]!.wait, words);
+      });
+
     it('any other answer still refuses until a save', async () => {
       const h = setup({
         runner: { runner: 'opencode-local', model: 'default' },
@@ -1727,6 +1770,14 @@ describe('F-268-T05 the day’s API credit is used up', { skip: process.platform
         if (end === stopped) {
           assert.match(git(h.repo, 'log', '-1', '--format=%s', `coding/${first.jobId}`), /^WIP: job ran out of credit/);
           assert.equal(git(h.repo, 'show', `coding/${first.jobId}:half.txt`), 'half\n');
+          // B-564-T02: the job's text says where the work is, never "[object Promise]".
+          const said = h.store.inboxPage(0, 20).items.find((i) => i.message.includes(first.jobId))!.message;
+          assert.ok(
+            said.includes(
+              `(spent $0.05). The work in progress is committed as "WIP: job ran out of credit" (branch coding/${first.jobId}, `,
+            ),
+            said,
+          );
         }
         for (let i = 0; i < 3; i++) {
           await h.supervisor.tick();
