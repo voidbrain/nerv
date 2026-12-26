@@ -1452,11 +1452,14 @@ function preparePrNaming(naming: PrNaming): { push: string[]; finish: () => stri
  */
 export const isAgyFolder = (path: string): boolean => /(^|\/)[._]agents?(\/|$)/iu.test(path);
 
+/** B-447-T08: documents for people, which the harness lists only because it gave their first version: no guard, no rule. */
+const HARNESS_DOCUMENTS = new Set(['README.md', 'docs/STYLE-GUIDE.md', 'docs/DESIGN.md']);
+
 /**
  * B-447-T01: the guard and harness files a push may not change under a queue's standing approval: anything in
  * `.github/`, `.harness.json`, `.claude/settings.json` (where the guard's agent adapter is wired), agy's folders
  * (`isAgyFolder`) and every file the
- * base's `.harness.json` lists as copied, forked or adapted (the guard among them). `harness` is that file's text, or
+ * base's `.harness.json` lists as copied, forked or adapted (the guard among them), HARNESS_DOCUMENTS aside. `harness` is that file's text, or
  * null when the base has none.
  */
 export function protectedPushFiles(files: readonly string[], harness: string | null): string[] {
@@ -1466,7 +1469,7 @@ export function protectedPushFiles(files: readonly string[], harness: string | n
     for (const key of ['copied', 'forked', 'adapted']) {
       const v = parsed[key];
       const paths = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v) : [];
-      for (const p of paths) if (typeof p === 'string') listed.add(p);
+      for (const p of paths) if (typeof p === 'string' && !HARNESS_DOCUMENTS.has(p)) listed.add(p);
     }
   }
   return files.filter(

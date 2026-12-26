@@ -1225,6 +1225,34 @@ describe(
       it(`a job that edits ${path}: its push asks the owner`, async () => {
         await asks(setup({ agentFile: path, baseFiles: { '.harness.json': harness } }), path);
       });
+    // Owner 2026-12-26: "didnt we say no auth req for jobs since i launched queues": 13 of that day's 20 cards were for these.
+    it('B-447-T08 the documents people read never ask, though the harness lists them; the agents’ rules still do', () => {
+      const lists = JSON.stringify({
+        adapted: [
+          'README.md',
+          'docs/STYLE-GUIDE.md',
+          'docs/DESIGN.md',
+          'AGENTS.md',
+          'CLAUDE.md',
+          'docs/agents/areas.md',
+        ],
+        copied: { 'tools/guard.mjs': '0' },
+        forked: { 'docs/agents/angular.md': '0' },
+      });
+      assert.deepEqual(
+        protectedPushFiles(['README.md', 'docs/STYLE-GUIDE.md', 'docs/DESIGN.md', 'src/a.ts'], lists),
+        [],
+      );
+      const rules = ['AGENTS.md', 'CLAUDE.md', 'docs/agents/areas.md', 'docs/agents/angular.md', 'tools/guard.mjs'];
+      assert.deepEqual(protectedPushFiles(['docs/STYLE-GUIDE.md', ...rules], lists), rules);
+      // Only those exact paths.
+      const near = JSON.stringify({ adapted: ['docs/audits/README.md', '.github/README.md', 'readme.md'] });
+      assert.deepEqual(protectedPushFiles(['docs/audits/README.md', '.github/README.md', 'readme.md'], near), [
+        'docs/audits/README.md',
+        '.github/README.md',
+        'readme.md',
+      ]);
+    });
     it('B-493-T16 lists every folder agy may read hooks from, at any depth and in any letter case, and the name itself', () => {
       const agy = [
         '.agent/hooks.json',

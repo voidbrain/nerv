@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-447-T08",
+  "parent": "B-447",
+  "title": "README, STYLE-GUIDE and DESIGN are no guard files: a job that updates them opens its PR with no card",
+  "goal": "README, STYLE-GUIDE and DESIGN are no guard files: a job that updates them opens its PR with no card",
+  "status": "implemented",
+  "acceptance": [
+    "Failing test first: with the three listed as adapted in the base's .harness.json, protectedPushFiles leaves them out; AGENTS.md, CLAUDE.md, docs/agents, tools/guard.mjs, .github and .harness.json still ask",
+    "Owner 2026-12-26: \"didnt we say no auth req for jobs since i launched queues\": 20 of that day's 43 job PRs asked, each for a harness-listed file, 13 of them only for these three"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
