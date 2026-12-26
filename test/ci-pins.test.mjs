@@ -99,7 +99,11 @@ test('validate gathers the test shards itself and no tests job is left (B-486-T0
   const jobOf = (name) => ci.split(new RegExp(`^ {2}${name}:$`, 'm'))[1]?.split(/^ {2}\S/m)[0] ?? '';
   assert.doesNotMatch(ci, /^ {2}tests:$/m, 'no tests job');
   const validate = jobOf('validate');
-  assert.match(validate, /^ {4}needs: \[plan, checks, tests-shard\]$/m, 'validate needs the plan, checks and the shards');
+  assert.match(
+    validate,
+    /^ {4}needs: \[plan, checks, tests-shard\]$/m,
+    'validate needs the plan, checks and the shards',
+  );
   assert.match(validate, /^ {4}if: always\(\)$/m, 'validate runs after a failed or cancelled shard');
   assert.match(validate, /needs\.tests-shard\.result/, 'a shard result decides validate');
   assert.match(validate, /pattern: coverage-lcov-\*/, 'validate downloads every shard LCOV');
