@@ -59,6 +59,10 @@
     {
       "pr": 2435,
       "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
     }
   ]
 }
