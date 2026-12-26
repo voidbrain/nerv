@@ -4,7 +4,7 @@
   "parent": "B-565",
   "title": "A private key's first line in the raw output or an action hides the rest of it",
   "goal": "A job's output hides its secrets and nothing else",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-23, found while fixing the review of F-216-T04: JobOutput and the actions (src/coding-job-output.ts redactFrom, src/job-events.ts) hide everything after a lone BEGIN line until an END line comes. A job that prints the marker hides the rest of its raw output. The changes, the documents and the comments no longer do (keySpans)",
     "The same rule for a stream: between the markers only what looks like a key is hidden, also when the key comes in pieces; every form of a key in test/coding-job-output.test.ts stays hidden however the chunks fall; B-550's tests pass",
