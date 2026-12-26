@@ -4,7 +4,7 @@
   "parent": "B-607",
   "title": "A terminal whose ticket never comes offers Connect again",
   "goal": "No terminal stays without a way to connect",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing first: the request for a terminal's one-time ticket gets no answer; after a time limit the window says that the connection is lost and shows Connect again, which asks for a new ticket"
   ],
