@@ -171,30 +171,48 @@ export function elapsed(startedAt: string, now: number): string {
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
+const thinkingEntries = (body: unknown) =>
+  list((body as Entry | null)?.thinking).filter((e) => typeof e.id === 'string' && typeof e.startedAt === 'string');
+
+/** The role and model of one thinking entry: "Planner (model)", "Pilot Ada (model)". */
+function thinkingRole(e: Entry, language: PilotsLanguage, eva: boolean): string {
+  const r = WORDS[language].roles;
+  const pilot = str(e.pilot);
+  const role =
+    e.role === 'consultant'
+      ? pilot === 'Generic pilot'
+        ? r.consultant
+        : r.pilot(pilot)
+      : e.role === 'planner'
+        ? r.planner(pilot, eva)
+        : e.role === 'casper'
+          ? r.casper(eva)
+          : r.direct(eva);
+  return `${role}${e.model ? ` (${str(e.model)})` : ''}`;
+}
+
 /** Who is thinking now, one line each: the pilot, the role and model, the sortie code. */
 export function thinkingRows(body: unknown, language: PilotsLanguage, eva: boolean): ThinkingRow[] {
-  const r = WORDS[language].roles;
-  return list((body as Entry | null)?.thinking)
-    .filter((e) => typeof e.id === 'string' && typeof e.startedAt === 'string')
-    .map((e) => {
-      const pilot = str(e.pilot);
-      const role =
-        e.role === 'consultant'
-          ? pilot === 'Generic pilot'
-            ? r.consultant
-            : r.pilot(pilot)
-          : e.role === 'planner'
-            ? r.planner(pilot, eva)
-            : e.role === 'casper'
-              ? r.casper(eva)
-              : r.direct(eva);
-      const sortie = str(e.sortieId) ? ` · S-${str(e.sortieId).slice(0, 4).toUpperCase()}` : '';
-      return {
-        id: str(e.id),
-        text: `${e.role === 'consultant' ? `${pilot} · ` : ''}${role}${e.model ? ` (${str(e.model)})` : ''}${sortie}`,
-        startedAt: str(e.startedAt),
-      };
-    });
+  return thinkingEntries(body).map((e) => {
+    const sortie = str(e.sortieId) ? ` · S-${str(e.sortieId).slice(0, 4).toUpperCase()}` : '';
+    return {
+      id: str(e.id),
+      text: `${e.role === 'consultant' ? `${str(e.pilot)} · ` : ''}${thinkingRole(e, language, eva)}${sortie}`,
+      startedAt: str(e.startedAt),
+    };
+  });
+}
+
+/** F-130-T42: who is thinking for each sortie (its full id), for its row in Sorties. */
+export function thinkingBySortie(body: unknown, language: PilotsLanguage, eva: boolean): Map<string, ThinkingRow[]> {
+  const rows = new Map<string, ThinkingRow[]>();
+  for (const e of thinkingEntries(body)) {
+    const sortie = str(e.sortieId);
+    if (!sortie) continue;
+    const row = { id: str(e.id), text: thinkingRole(e, language, eva), startedAt: str(e.startedAt) };
+    rows.set(sortie, [...(rows.get(sortie) ?? []), row]);
+  }
+  return rows;
 }
 
 /** GET /api/tools as the granted MCP tools, the suspended ones, and NERV's own. */

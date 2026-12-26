@@ -5,7 +5,7 @@ import { explainSortie, type WhyRecord } from './why.ts';
 import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
 import { type SortieEvent } from './events.ts';
 import { traceSpans, type TraceJob, type TraceSpan } from './run-trace.ts';
-import type { ActionDetail, SortieSummary } from './ledger.ts';
+import type { ActionDetail, SortieOrigin, SortieSummary } from './ledger.ts';
 
 export interface LedgerQueryHost {
   readonly db: DatabaseSync;
@@ -77,8 +77,12 @@ export class LedgerQueries {
       .get(r.id, r.id) as { payload: string } | undefined;
     const question =
       r.status === 'open' && q ? (JSON.parse(q.payload) as { text: string; expires: string }) : undefined;
+    const origin = this.origin(r.id, r.source);
+    const reply = this.lastReplyLine(r.id);
     return {
       ...r,
+      ...(origin ? { origin } : {}),
+      ...(reply ? { reply } : {}),
       ...(question ? { question: { text: question.text, expires: question.expires } } : {}),
       actions: actions.length,
       waiting,
@@ -89,6 +93,32 @@ export class LedgerQueries {
         ? 'Waiting for your answer: ' + question.text
         : this.why(r, actions.length, actions.at(-1), ballots.at(-1)),
     };
+  }
+  /** F-130-T42: Telegram, the brief or another base, from the first request; the conversation's own id is left out. */
+  private origin(id: string, source: string): SortieOrigin | undefined {
+    if (source === 'hyuga') return 'brief';
+    const asked = this.host.db
+      .prepare(
+        "SELECT json_extract(payload,'$.conversation') AS conversation FROM events WHERE sortie_id=? AND kind='misato.request' ORDER BY sequence LIMIT 1",
+      )
+      .get(id) as { conversation: unknown } | undefined;
+    const conversation = String(asked?.conversation ?? '');
+    if (conversation.startsWith('telegram:')) return 'telegram';
+    if (conversation.startsWith('kaji:')) return `base:${conversation.slice(5).split('-').slice(0, 2).join('-')}`;
+    return undefined;
+  }
+  private lastReplyLine(id: string): string | undefined {
+    const said = this.host.db
+      .prepare(
+        "SELECT json_extract(payload,'$.text') AS text FROM events WHERE sortie_id=? AND kind='misato.reply' ORDER BY sequence DESC LIMIT 1",
+      )
+      .get(id) as { text: unknown } | undefined;
+    return String(said?.text ?? '')
+      .trim()
+      .split('\n')
+      .at(-1)
+      ?.trim()
+      .slice(0, 300);
   }
   /**
    * F-249-T04: an action whose time was up, or whose result was lost, may still run. An hour is far more than the

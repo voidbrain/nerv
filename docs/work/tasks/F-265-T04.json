@@ -10,7 +10,8 @@
     "Start checks the port and the pinned file first; a port in use is refused with the program's name, and that program is never ended. NERV then waits for the app's own answer up to 60 seconds and says running or did not start, with the log's place; a second tap while it starts does not start it twice; Stop also works while it starts, asks once more when the app says busy, and says Off only when launchd no longer lists the label and nothing listens on the port",
     "One lock per app for start, stop, idle stop and update, held for the whole operation, with the process number and its start time; a left-over lock is cleared, also when another program has the same number after a restart, a live one never",
     "Neither is offered to Misato or any tool; each start and stop gives one line in the service log (NERV has no durable log of the owner's taps today)",
-    "Failing-first tests with a fake launchctl and the stand-in app, across server, registration and launchd; the real launchd once under a scratch label; security review in a fresh context"
+    "Failing-first tests with a fake launchctl and the stand-in app, across server, registration and launchd; the real launchd once under a scratch label; security review in a fresh context",
+    "2026-12-26: test/apps-start.test.ts now asserts that no tool starts or stops an app for Misato or for another base, and that another base's signed request to the app routes is refused."
   ],
   "dependsOn": [
     "F-265-T03"
@@ -31,6 +32,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral invented data only; no secrets, tokens, machine names or personal data in Git.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -58,6 +68,10 @@
     {
       "pr": 2435,
       "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
     }
   ]
 }

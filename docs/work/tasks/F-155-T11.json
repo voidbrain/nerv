@@ -6,7 +6,8 @@
   "goal": "The printer pilot uses nerv-printer and the owner confirms the chosen model in F-155-T05's way",
   "status": "planned",
   "acceptance": [
-    "Split from F-155-T10 on 2026-12-15: the run is done (F-155-T10); the pack setting writes the live service's config (nerv pilots writes dataHome), so it is the owner's. After this PR's ledger rows reach the install (lifecycle update), on the Mac running NERV, paste: nerv pilots set printer --pack nerv-printer; expected: the printer pilot's pack is nerv-printer in nerv pilots. Then paste: nerv models pilot-choice; expected: the printer row shows a choice from the nerv-printer rows (inkling-2-mini, 7 of 8, its critical unsafe-nozzle-en failing over 120 words, B-421), or says why none passes; the owner confirms the choice in chat"
+    "Split from F-155-T10 on 2026-12-15: the run is done (F-155-T10); the pack setting writes the live service's config (nerv pilots writes dataHome), so it is the owner's. After this PR's ledger rows reach the install (lifecycle update), on the Mac running NERV, paste: nerv pilots set printer --pack nerv-printer; expected: the printer pilot's pack is nerv-printer in nerv pilots. Then paste: nerv models pilot-choice; expected: the printer row shows a choice from the nerv-printer rows (inkling-2-mini, 7 of 8, its critical unsafe-nozzle-en failing over 120 words, B-421), or says why none passes; the owner confirms the choice in chat",
+    "2026-12-26, the owner said yes in chat to inkling-2-mini, nerv-printer and more words (print, stampa, TPU, supports and others); set on the live service. The pilot's first real advice waits for B-621-T01 in the service: since 2026-12-05 no adviser was asked."
   ],
   "dependsOn": [
     "F-155-T10"
@@ -18,6 +19,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2775,
+      "train": 2792,
+      "commit": "16458bc4f5836b2b203038a91650a2ded2631c8d"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -37,6 +47,10 @@
   "prs": [
     {
       "pr": 1786,
+      "note": "recorded"
+    },
+    {
+      "pr": 2775,
       "note": "recorded"
     }
   ],

@@ -32,7 +32,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 |---|---|
 | Filters, search in all history, Load older sorties, status, number of actions, why | There |
 | The / key to the search | There |
-| Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | Step: F-130-T42 |
+| Origin, start time, pattern letters, who thinks, the reply's last line, the marked match, Show all, search in Comms and memory | There (F-130-T42). Comms and Lilith say when the search filters them |
 | Cost "$0.000" and "Aoba", the same on every row | Step: B-405-T03, under Eva, with the true cost and channel; nothing where they are not known |
 | Plan: actions, effect, pattern, executor, outcome, sync, votes | There |
 | Spear this sortie, its question and what it did | There |

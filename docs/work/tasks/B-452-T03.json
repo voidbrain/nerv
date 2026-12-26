@@ -13,7 +13,8 @@
     "A run folder left behind (service stopped mid-run) is removed before the job's next run and .git pointed back at the registered admin folder; the job's files stay as uncommitted work, as after a crash today. A test shows `git worktree prune` and `git gc --prune=now` in the primary checkout during a run leave the run folder, its private objects and the registered admin folder intact, and tools/worktree-sweep.mjs and check:freshness list the job worktree as before (they read `git worktree list`, which never shows the run folder).",
     "The agy and opencode lend path (lendJobGitFolder, F-232-T01, B-491-T01) keeps working, and every existing B-390, B-392, B-409, B-433, B-452-T01 and B-452-T02 test passes unchanged, except expectations that name the registered admin folder in the sandbox lists, which change deliberately and are named in the PR.",
     "docs/decisions/coding-jobs.md (item on the job's admin folder, the jobWorktreeGitEnv paragraph and the live sandbox probe) describes the run folder; the live sandbox probe of B-390/B-392 is repeated in a real claude job sandbox: the job commits, and cannot write the registered admin folder, the run folder's commondir/config/gitdir or any shared object or ref.",
-    "Live check after the merge and the service update: while a NERV queue job has committed and is still running, `git fetch` in the NERV primary checkout succeeds; recorded with its date in B-452."
+    "Live check after the merge and the service update: while a NERV queue job has committed and is still running, `git fetch` in the NERV primary checkout succeeds; recorded with its date in B-452.",
+    "2026-12-26, verified on main, kept implemented. Left: While a NERV queue job has committed and still runs, run git fetch in the NERV primary checkout, see it succeed and record the date in B-452."
   ],
   "dependsOn": [],
   "resources": [

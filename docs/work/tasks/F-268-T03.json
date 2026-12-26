@@ -4,12 +4,13 @@
   "parent": "F-268",
   "title": "Failing tests first, then the owner's saved queue setting is the approval",
   "goal": "Saving a queue on the signed-in page approves that queue through the gate, with who, when, agent, model and limits in the Ledger",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The setting and its approval are written in one transaction; the approval names the queue, runner, model, limits, the base and the kind of session; only a changed queue is approved, never the whole saved page, and an old page or a page that restores its own stored settings approves nothing",
     "Refused, each with a test: a chat message, a model's tool call, an MCP call, a Kaji peer, a read-only client, the admin token, a body that names its own source, and a settings row changed with no approval",
     "A queue saved before this change starts after one Save by the owner; a restored copy or a new main base also waits for one Save",
-    "Each new or changed permission sends one plain message that names the queue, agent and model; it asks nothing"
+    "Each new or changed permission sends one plain message that names the queue, agent and model; it asks nothing",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/queue-setting.ts, Store.saveQueueSetting; queue-owner-setting.test.ts (one transaction, only the changed queue, old page, chat, model, MCP, peer, token, row, base), native-auth.test.ts:112, restore-drill.test.ts:59, queue-needs-save.browser.mjs."
   ],
   "dependsOn": [
     "F-268-T01"
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

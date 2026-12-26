@@ -4,12 +4,13 @@
   "parent": "F-130",
   "title": "Bases topology map on /full",
   "goal": "The Kaji-line bases map and list, the base chronicle and Terminal Dogma (memory facts) work in the workspace",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
     "A test across the bases handler and the component",
     "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the topology map is bricks:F-075-T01 (bx-topology-map). The map already built for this step is kept in commit 36de89511 on branch queue/nod (not merged); it is the reference for the Bricks part",
-    "2026-12-23: can start: bx-topology-map (bricks:F-075-T01, closed) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)"
+    "2026-12-23: can start: bx-topology-map (bricks:F-075-T01, closed) is in the Bricks build NERV pins (next-a97bcd6, 0.40.0)",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/bases-map.ts, web/src/bases-panel.ts; bases-map.test.ts (places, routes, mesh, Midori, packets), bases-panel.browser.mjs (packet on a heartbeat, reduced motion). Hidden page: Bricks topology-map.spec.ts:116."
   ],
   "dependsOn": [
     "F-130-T30",
@@ -51,10 +52,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Split 2026-12-09 from F-130-T30: the map is canvas with layout. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Split 2026-12-09 from F-130-T30: the map is canvas with layout. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },

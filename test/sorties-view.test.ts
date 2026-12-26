@@ -8,15 +8,19 @@ import { Store } from '../src/store.ts';
 import { toSortie, type FeedSortie, type SortieRow } from '../src/dashboard-view.ts';
 import {
   inFilter,
+  markWords,
   matchesSearch,
   mergeSorties,
+  originLabel,
   planView,
+  searchNote,
   spearText,
   sortiesEmpty,
   sortiesLine,
   type FeedSortieDetail,
   rowWhen,
 } from '../src/sorties-view.ts';
+import { thinkingBySortie } from '../src/pilots-view.ts';
 import { LiveFeed } from '../web/src/live-feed.ts';
 import { Session } from '../web/src/session.ts';
 
@@ -114,6 +118,83 @@ test('F-130-T06 join: the sorties query pages, searches and explains a sortie as
     });
     store.close();
   }
+});
+
+test('F-130-T42 join: a row says where its sortie came from and the last line of the reply, never the chat id', async () => {
+  const store = new Store(':memory:');
+  const token = 's'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  try {
+    const open = (source: string, title: string, conversation?: string) => {
+      const id = store.ledger.openSortie(source, title, 'trusted');
+      if (conversation) store.ledger.note(id, 'misato.request', { text: title, conversation });
+      return id;
+    };
+    const phone = open('misato', 'Neutral phone request', 'telegram:4242');
+    const base = open('misato', 'Neutral base request', 'kaji:base-02-7f');
+    const brief = open('hyuga', 'Neutral brief');
+    const page = open('misato', 'Neutral page request', 'dashboard');
+    // Only Misato's own turn writes a reply: the test records one as that turn does.
+    const reply = 'misato.reply' as 'misato.request';
+    store.ledger.note(phone, reply, { text: 'An earlier reply' });
+    store.ledger.note(phone, reply, { text: 'First line\nThe kite is packed.\n\n' });
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/sorties?limit=20`, {
+      headers: { authorization: 'Bearer ' + token },
+    });
+    const body = await response.text();
+    assert.ok(!body.includes('4242'), 'the chat id stays in the service');
+    const rows = new Map((JSON.parse(body) as FeedSortie[]).map((s) => [s.id, toSortie(s)]));
+    const origins = (language: 'en' | 'it', eva: boolean) =>
+      [phone, base, brief, page].map((id) => originLabel(rows.get(id)!.origin, language, eva));
+    assert.deepEqual(origins('en', false), ['Telegram', 'from base-02', 'the brief', '']);
+    assert.deepEqual(origins('it', true), ['Telegram', 'da base-02', 'Hyuga', '']);
+    assert.equal(rows.get(phone)!.reply, 'The kite is packed.');
+    assert.equal(rows.get(page)!.reply, undefined);
+    assert.ok(matchesSearch(rows.get(phone)!, 'packed'), 'the search reads the reply too');
+  } finally {
+    await new Promise((done) => {
+      server.close(() => done(undefined));
+      server.closeAllConnections();
+    });
+    store.close();
+  }
+});
+
+test('F-130-T42: the searched words are marked, whatever their case, and special characters are plain text', () => {
+  assert.deepEqual(markWords('Pack the Kite (red)', 'kite (red'), [
+    { text: 'Pack the ', hit: false },
+    { text: 'Kite', hit: true },
+    { text: ' ', hit: false },
+    { text: '(red', hit: true },
+    { text: ')', hit: false },
+  ]);
+  assert.deepEqual(markWords('Kite', ' '), [{ text: 'Kite', hit: false }]);
+  assert.equal(searchNote('kite', 1, 'en'), '“kite” from the search in Sorties: 1 match here.');
+  assert.equal(searchNote('kite', 0, 'it'), '“kite” dalla ricerca in Sortite: 0 corrispondenze qui.');
+});
+
+test('F-130-T42: who thinks now is told for each sortie', () => {
+  const entry = {
+    id: 't1',
+    pilot: 'Misato',
+    role: 'planner',
+    model: 'neutral-model',
+    startedAt: '2026-12-26T09:00:00Z',
+  };
+  const body = {
+    thinking: [
+      { ...entry, sortieId: 'r1' },
+      { ...entry, id: 't2' },
+    ],
+  };
+  assert.deepEqual(
+    [...thinkingBySortie(body, 'it', false)],
+    [['r1', [{ id: 't1', text: 'Pianificatore (neutral-model)', startedAt: entry.startedAt }]]],
+  );
+  assert.equal(thinkingBySortie(null, 'en', true).size, 0);
 });
 
 const row = (over: Partial<SortieRow>): SortieRow =>

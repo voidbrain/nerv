@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing test first (test/b614-job-limit-resume.test.ts): a first run asks for a package, the run after it is limited, NERV is restarted, and the first run's Stop card is approved while the job waits, or after it went on. Without the change: \"is not running\", and the job goes on.",
     "The runs a waiting run goes on from are kept with its wait, in session_limit_targets (`goes_on_from`, additive); a database from before gets the column and reads as none.",
-    "A run the owner asked for since is still never stopped by an older card (the test of B-614-T01)."
+    "A run the owner asked for since is still never stopped by an older card (the test of B-614-T01).",
+    "2026-12-26: test/b614-job-limit-resume.test.ts now asserts that a job waiting in a database without goes_on_from gets the column, empty, and goes on from no run."
   ],
   "dependsOn": [
     "B-614-T01"
@@ -29,6 +30,20 @@
       "pr": 2662,
       "train": 2666,
       "commit": "7d4d45288077051adadd79a2ba55d5dc9727cb11"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2777,
+      "train": 2790,
+      "commit": "8c072611699d5b8c8ee1d4c46805cc2114dc5c0b"
     }
   ],
   "validation": [
@@ -51,6 +66,14 @@
   "prs": [
     {
       "pr": 2662,
+      "note": "recorded"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
+    },
+    {
+      "pr": 2777,
       "note": "recorded"
     }
   ]
