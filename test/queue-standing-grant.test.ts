@@ -1482,6 +1482,43 @@ describe(
       assert.equal(step(h).note, 'Already fixed on main');
     });
 
+    it('B-551-T02: a skipped step reads as skipped in the report, never job failed, no PR, no retry', async () => {
+      const h = await run({
+        agentCommits: [{ 'test/invented.test.ts': 'passes\n' }],
+        agentMarks: { step: B1, state: 'skipped', note: 'Already fixed on main' },
+      });
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(h.of('coding.push_pr').length, 0, 'no Open PR card and no push');
+      assert.equal(job(h).state, 'ended');
+      assert.equal(job(h).cause, null);
+      assert.equal(step(h).state, 'skipped');
+      assert.equal(step(h).note, 'Already fixed on main');
+      const told = h.notices().find((n) => n.jobId === job(h).jobId);
+      assert.equal(told?.outcome, 'skipped');
+      assert.equal(told?.summary, 'Already fixed on main');
+
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 1, 'no retry');
+      assert.equal(h.opened.length, 0, 'still no PR');
+      assert.notEqual(h.supervisor.status().find((s) => s.queue === 1)!.state, 'stuck');
+      const report = h.queues.closing(1, 1)?.report ?? '';
+      assert.match(report, /- alpha:B-001-T01 · skipped: Already fixed on main(\n|$)/);
+      assert.doesNotMatch(report, /job failed/);
+    });
+
+    it('B-551-T02: a job that commits only a test and leaves its step open keeps cause fix-missing', async () => {
+      const h = await run({ agentCommits: [{ 'test/invented.test.ts': 'fails\n' }] });
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      assert.equal(job(h).state, 'failed');
+      assert.equal(job(h).cause, 'fix-missing');
+      assert.equal(step(h).state, 'open');
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.agents.length, 2, 'the step ran again');
+    });
+
     it('a changelog entry beside the test is not the fix', async () => {
       for (const entry of ['changelog/unreleased/B-001.md', 'CHANGELOG.md']) {
         const h = await run({
