@@ -367,6 +367,45 @@ export function overNumberText(
 }
 
 /**
+ * B-612-T03: why a queue above the saved number `count` is still listed, from its latest batch its sweep has not closed
+ * (the open steps it holds, a job or a claim `active` on one) and the `prs` of its done steps still landing
+ * (landingPrs); null within the number, or when it holds nothing and lands nothing.
+ */
+export function queueOverNumber(
+  queue: number,
+  count: number,
+  {
+    batches,
+    byId,
+    controls,
+    active,
+    jobs,
+    prs = 0,
+  }: {
+    batches: readonly {
+      queue: number;
+      steps: readonly KeptStep[];
+      closing?: { sweep: string } | null;
+      agent?: { ended: string | null } | null;
+    }[];
+    byId: ReadonlyMap<string, WorkGraphNode>;
+    controls: readonly QueueControlState[];
+    active: (step: string) => boolean;
+    jobs: readonly { repoId: string; stepId: string | null; state: string }[];
+    prs?: number;
+  },
+  t: Parameters<typeof overNumberText>[1],
+): string | null {
+  if (queue <= count) return null;
+  const batch = batches.find((b) => b.queue === queue && !(b.closing && b.closing.sweep !== 'open'));
+  const steps = batch ? heldSteps(batch.steps, byId) : 0;
+  if (!steps && !prs) return null;
+  const ids = batch?.steps.map((s) => s.step) ?? [];
+  const runs = steps > 0 && laneRuns(ids, { active: ids.find(active), agent: batch?.agent, jobs });
+  return overNumberText({ control: controls.find((c) => c.queue === queue)?.control, runs, steps, prs }, t);
+}
+
+/**
  * B-612: how many PRs of each queue's done steps are neither merged nor closed, for the queues with any. `prs` are the
  * PRs read from GitHub (null: not read); for one not among them the graph's own open PR counts.
  */

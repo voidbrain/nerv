@@ -4,7 +4,7 @@
   "parent": "B-612",
   "title": "The Workshop's Queues section says why a queue above the number is still there",
   "goal": "The owner reads the same reason on every page that lists the queue",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a queue above the number that holds steps or lands PRs shows the River's reason beside its count, from the same code",
     "Browser test in English and Italian, 1440 and 390 px, axe clean"
@@ -21,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2725,
+      "train": 2727,
+      "commit": "4c76de2e0c8ae8844c9f14b03b294888bee0fdef"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -38,5 +47,10 @@
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 2725,
+      "note": "implemented"
+    }
+  ]
 }
