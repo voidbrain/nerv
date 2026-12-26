@@ -38,7 +38,22 @@ const ROLES: readonly Role[] = [
   { role: 'combobox', part: 'bx-combobox', matches: byPattern(/role="combobox"/) },
   { role: 'sortable list', part: 'bx-sortable-list', matches: byPattern(/\(dragstart\)|cdkDrag|draggable="true"/) },
   { role: 'drawing', part: 'bx-work-graph or a Bricks chart', matches: byPattern(/<canvas\b|<svg\b/) },
+  // F-178-T11: a native control is a hand-built role too.
+  { role: 'native select', part: 'bx-select', matches: byPattern(/<select[\s>]/) },
+  { role: 'native input', part: 'bx-input', matches: byPattern(/<input[\s>]/) },
+  { role: 'native textarea', part: 'bx-textarea', matches: byPattern(/<textarea[\s>]/) },
+  { role: 'native button', part: 'bx-button', matches: byPattern(/<button[\s>]/) },
+  { role: 'native table', part: 'bx-data-table', matches: byPattern(/<table[\s>]/) },
 ];
+
+/** F-178-T11: the interim list only goes down. A longer list is a new non-Bricks item; a shorter one must lower the baseline. */
+function ratchet(listed: number, baseline: number): string | undefined {
+  if (listed > baseline)
+    return `${listed} interims, baseline ${baseline}: use the Bricks part; a new interim needs an owner decision quoted on its line and a raised baseline`;
+  if (listed < baseline)
+    return `${listed} interims, baseline ${baseline}: lower "count" in docs/bricks-interims.json in the same change`;
+  return undefined;
+}
 
 /** The interim lines of a record: "- interim: `web/src/x.ts` tablist -> bx-tabs, F-178-T03". */
 function interims(record: string): Set<string> {
@@ -101,6 +116,36 @@ test('F-178-T20: a menu button is not a disclosure, while another disclosure in 
     `${menu}\n<details><summary>More</summary></details>`,
   ])
     assert.deepEqual(unlisted(new Map([['web/src/fold.ts', bad]]), ''), found('web/src/fold.ts'));
+});
+
+test('F-178-T11: the ratchet fails a longer list, and a shorter one whose baseline was not lowered', () => {
+  assert.equal(ratchet(5, 5), undefined);
+  assert.match(ratchet(6, 5) ?? '', /new interim needs an owner decision/);
+  assert.match(ratchet(4, 5) ?? '', /lower "count"/);
+});
+
+test('F-178-T11: native select, input, textarea, button and table are hand-built roles with their Bricks part', () => {
+  const html: Record<string, string> = {
+    'native select': '<select><option>a</option></select>',
+    'native input': '<input type="text" />',
+    'native textarea': '<textarea></textarea>',
+    'native button': '<button type="button">Go</button>',
+    'native table': '<table><tr><td>1</td></tr></table>',
+  };
+  for (const [role, text] of Object.entries(html)) {
+    const part = ROLES.find((r) => r.role === role)?.part;
+    assert.ok(part, role);
+    assert.deepEqual(unlisted(new Map([['web/src/x.ts', text]]), ''), [
+      `web/src/x.ts hand-builds a ${role}: use ${part} from @voidbrain/bricks`,
+    ]);
+  }
+  assert.deepEqual(unlisted(new Map([['web/src/x.ts', '<bx-button>Go</bx-button><bx-input />']]), ''), []);
+});
+
+test('F-178-T11: the interim count equals the committed baseline', () => {
+  const baseline = JSON.parse(readFileSync('docs/bricks-interims.json', 'utf8')) as { count: number };
+  const listed = interims(readFileSync('docs/work/records/F-178.md', 'utf8')).size;
+  assert.equal(ratchet(listed, baseline.count), undefined);
 });
 
 test('F-178-T02: every hand-built role in web/src is a listed interim, and every interim is still there', () => {
