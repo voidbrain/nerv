@@ -121,8 +121,12 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with a range picked');
           // A state change is refused with its reason; nothing is drafted.
+          // F-178-T21: bx-menu says on its button that it opens a menu, and whether it is open.
+          const bulkSays = `['aria-haspopup', 'aria-expanded'].map((a) => document.querySelector('[data-testid="wg-bulk"]').getAttribute(a)).join()`;
+          await until(`${bulkSays} === 'menu,false'`, 5000);
           await evaluate(click('[data-testid="wg-bulk"]'));
           await until(`!!${menuItem(words.state)}`, 10000);
+          await until(`${bulkSays} === 'menu,true'`, 5000);
           await evaluate(`${menuItem(words.state)}.click()`);
           await until(
             `document.querySelector('[data-testid="wg-bulk-refused"]')?.textContent.includes(${JSON.stringify(words.refused)})`,
