@@ -125,9 +125,10 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`document.querySelector('[data-testid="li-tab-summary"]').click()`);
         const rows = `[...document.querySelectorAll('[data-testid="li-summary-areas"] tbody tr')]`;
         await until(`${rows}.some((r) => r.innerText.includes('Invented docs'))`, 15000);
-        const docs = await evaluate(
-          `${rows}.find((r) => r.innerText.includes('Invented docs')).innerText.replace(/\\s+/g, ' ')`,
-        );
+        const row = `${rows}.find((r) => r.innerText.includes('Invented docs')).innerText.replace(/\\s+/g, ' ')`;
+        // The row is drawn before the step graph answers; what is wrong with it is told by the assertion.
+        await until(`${row}.includes(${JSON.stringify(words.waits)})`, 15000).catch(() => undefined);
+        const docs = await evaluate(row);
         assert.ok(docs.includes(words.waits), docs);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('[data-testid="li-summary-areas"]')), NO_FINDINGS, 'axe on the areas');

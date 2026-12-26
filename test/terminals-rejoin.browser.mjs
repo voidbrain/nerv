@@ -26,6 +26,7 @@ const WORDS = {
   en: {
     joining: 'Joining the terminal again…',
     rejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
+    inputLost: 'Too much was typed while NERV was connecting again: none of it was sent.',
     lost: 'The connection broke. The terminal is still open.',
     again: 'Connect again',
     older:
@@ -38,6 +39,7 @@ const WORDS = {
   it: {
     joining: 'Mi ricollego al terminale…',
     rejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
+    inputLost: 'Hai scritto troppo mentre NERV si ricollegava: non è stato inviato niente.',
     lost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
     again: 'Collega di nuovo',
     older:
@@ -198,8 +200,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`${text('tm-waits')} === ${JSON.stringify(words.rejoining)} && ${openOff}`, 10000);
         assert.equal(await evaluate(`!!document.querySelector('[data-testid="tm-again"]')`), false);
         assert.deepEqual(await axe(), NO_FINDINGS, 'axe, the host is joined again');
+        // B-618-T01: more is pasted meanwhile than NERV keeps: the window says that none of it was sent, until the owner
+        // types again.
+        assert.equal(await evaluate(text('tm-input-lost')), '');
+        await evaluate(`(() => { const data = new DataTransfer(); data.setData('text/plain', 'x'.repeat(300 * 1024));
+          document.querySelector('[data-testid="tm-screen"] textarea').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })); })()`);
+        await until(`${text('tm-input-lost')} === ${JSON.stringify(words.inputLost)}`, 10000);
         go();
         await until(`!document.querySelector('[data-testid="tm-state"]') && !${openOff}`, 10000);
+        assert.equal(await evaluate(text('tm-input-lost')), words.inputLost, 'still there once it is joined');
+        await evaluate(`document.querySelector('[data-testid="tm-screen"] textarea').focus()`);
+        await page('Input.dispatchKeyEvent', { type: 'keyDown', key: 'l', text: 'l' });
+        await until(`${text('tm-input-lost')} === ''`, 10000);
+        for (let i = 0; i < 100 && pty(0).written.length < 2; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(pty(0).written.map(String).join(''), 'kl', 'nothing of the paste reached the shell');
         pty(0).emit('line three\r\n');
         await until(`${screen}.includes('line three')`, 10000);
         assert.deepEqual([await times('line one'), await times('line three')], [1, 1]);

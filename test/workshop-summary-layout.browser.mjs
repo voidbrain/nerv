@@ -193,6 +193,24 @@ for (const [language, words] of /** @type {const} */ ([
           const hours = await evaluate(box('sm-hours'));
           assert.ok(queues.top >= 0 && hours.top >= 0, `labels on top: ${JSON.stringify([queues, hours])}`);
           assert.equal(queues.height, hours.height, 'one height');
+          // F-181-T49: NERV's own rule makes Bricks' inner box fill the field, its label at the top and its control at the
+          // bottom, however tall the row makes it.
+          for (const id of ['sm-queues', 'sm-hours'])
+            assert.deepEqual(
+              await evaluate(
+                `(() => { const f = ${field(id)}.closest('bx-form-field'); f.style.blockSize = '200px'; const b = f.querySelector('.bx-form-field-field'); const seen = [Math.round(b.getBoundingClientRect().height), getComputedStyle(b).justifyContent]; f.style.blockSize = ''; return seen; })()`,
+              ),
+              [200, 'space-between'],
+              id,
+            );
+          // Bricks stretches the label inside that box itself, so the computed style alone would not tell NERV's rule for it.
+          assert.equal(
+            await evaluate(
+              `(() => { const own = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.selectorText?.includes('.sm-area-bar') && r.style.blockSize === '100%'); return [...document.querySelectorAll('.sm-area-bar .bx-form-field-text')].every((x) => own.some((r) => x.parentElement.matches(r.selectorText))); })()`,
+            ),
+            true,
+            "NERV's rule names the class Bricks gives a label",
+          );
           // B-319: both labels' tops and both fields' tops line up at every width (the longer label wrapped to two
           // lines and the row aligned the fields' bottoms, so the shorter label sat a line lower); when narrow the result
           // ("4 h a day", F-166-T31) goes below the fields.
