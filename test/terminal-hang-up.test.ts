@@ -103,15 +103,14 @@ test("Close keeps the shell's own exit code, also of one that takes its time", m
   t.after(() => pool.hangUpAll());
   const cwd = folder(t);
   const shells: Record<string, string> = {
-    plain: 'exec sleep 60',
+    plain: 'echo; exec sleep 60',
     handler: 'trap "exit 7" HUP; echo; while :; do sleep 0.1; done',
     slow: 'trap "sleep 0.5; exit 8" HUP; echo; while :; do sleep 0.1; done',
   };
   for (const [id, line] of Object.entries(shells))
     await pool.open({ id, cwd, command: ['/bin/sh', '-c', line], env, cols: 80, rows: 24 });
-  // The two with a trap write a line once it is set: a slow machine takes longer than any fixed wait.
-  await until(() => ready.has('handler') && ready.has('slow'), 'both traps set');
-  await new Promise((done) => setTimeout(done, 800));
+  // Each writes a line once it runs, its trap set: one closed before that ends with another code.
+  await until(() => ready.size === 3, 'every shell runs');
   for (const id of Object.keys(shells)) pool.close(id);
   await until(() => Object.keys(codes).length === 3, 'every exit');
   assert.deepEqual(codes, { plain: 129, handler: 7, slow: 8 });
