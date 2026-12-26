@@ -128,14 +128,41 @@ export function replyLines(reply: unknown, language: CommsLanguage): CommsLine[]
   return lines;
 }
 
+/** A line of an exchange with Misato: its sortie, `''` when there is none, absent while the answer is awaited. */
+export type ExchangeLine = CommsLine & { exchange?: string };
+type Spoken = { who: string } & Pick<ExchangeLine, 'text' | 'exchange'>;
+
 /** GET /api/chat: the exchanges Misato still sees, as they were said. */
-export function rememberedLines(body: unknown): CommsLine[] {
+export function rememberedLines(body: unknown): ExchangeLine[] {
   const list = (body as { exchanges?: unknown } | null)?.exchanges;
   if (!Array.isArray(list)) return [];
-  return list.flatMap((e: { request?: unknown; reply?: unknown }): CommsLine[] => [
-    ...(typeof e.request === 'string' ? [{ who: 'you' as const, text: e.request, tone: 'none' as const }] : []),
-    ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const }] : []),
-  ]);
+  return list.flatMap((e: { request?: unknown; reply?: unknown; sortieId?: unknown }): ExchangeLine[] => {
+    const of = typeof e.sortieId === 'string' ? { exchange: e.sortieId } : {};
+    return [
+      ...(typeof e.request === 'string'
+        ? [{ who: 'you' as const, text: e.request, tone: 'none' as const, ...of }]
+        : []),
+      ...(typeof e.reply === 'string' ? [{ who: 'misato' as const, text: e.reply, tone: 'ok' as const, ...of }] : []),
+    ];
+  });
+}
+
+/**
+ * B-563: the read lines the page does not show already. A line is the same one when its exchange and its words are (an
+ * answer from another base has words after it). A question still without an answer has no exchange here: it is the last
+ * unanswered one read with its words.
+ */
+export function notShownYet<T extends Spoken>(read: readonly T[], shown: readonly Spoken[]): T[] {
+  const answered = new Set(read.filter((l) => l.who === 'misato').map((l) => l.exchange));
+  const left = read.filter(
+    (l) => !shown.some((s) => s.exchange && s.exchange === l.exchange && s.who === l.who && s.text.startsWith(l.text)),
+  );
+  for (const s of shown) {
+    if (s.who !== 'you' || s.exchange !== undefined) continue;
+    const same = left.filter((l) => l.who === 'you' && l.text === s.text && !answered.has(l.exchange)).at(-1);
+    if (same) left.splice(left.indexOf(same), 1);
+  }
+  return left;
 }
 
 /** The request failed before an answer (the service was not reached or refused it). */

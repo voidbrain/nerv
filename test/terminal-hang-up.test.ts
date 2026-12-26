@@ -93,7 +93,13 @@ test(
 
 test("Close keeps the shell's own exit code, also of one that takes its time", mac, async (t) => {
   const codes: Record<string, number> = {};
-  const pool = new PtyPool({ onEvent: (e) => e.type === 'exit' && (codes[e.id] = e.code) });
+  const ready = new Set<string>();
+  const pool = new PtyPool({
+    onEvent: (e) => {
+      if (e.type === 'exit') codes[e.id] = e.code;
+      if (e.type === 'data') ready.add(e.id);
+    },
+  });
   t.after(() => pool.hangUpAll());
   const cwd = folder(t);
   const shells: Record<string, string> = {
@@ -103,6 +109,8 @@ test("Close keeps the shell's own exit code, also of one that takes its time", m
   };
   for (const [id, line] of Object.entries(shells))
     await pool.open({ id, cwd, command: ['/bin/sh', '-c', line], env, cols: 80, rows: 24 });
+  // The two with a trap write a line once it is set: a slow machine takes longer than any fixed wait.
+  await until(() => ready.has('handler') && ready.has('slow'), 'both traps set');
   await new Promise((done) => setTimeout(done, 800));
   for (const id of Object.keys(shells)) pool.close(id);
   await until(() => Object.keys(codes).length === 3, 'every exit');
