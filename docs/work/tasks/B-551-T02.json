@@ -4,7 +4,7 @@
   "parent": "B-551",
   "title": "A job that commits only a test and then skips its step reads as skipped, not as failed",
   "goal": "The batch report gives a skipped step one outcome",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first, across runner, supervisor and batch report (test/queue-standing-grant.test.ts): a queue job on a 'Failing test first' step commits a test, skips the step with a reason and ends; the report says skipped with that reason and never 'job failed' beside it",
     "Still no PR for that branch and no retry; a job that did not skip its step keeps cause fix-missing",
@@ -20,6 +20,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2713,
+      "train": 2718,
+      "commit": "7e029c659339cdbe520e65a88dc827ce2c034043"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -34,7 +43,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2713,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
