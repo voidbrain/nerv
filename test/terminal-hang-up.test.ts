@@ -103,18 +103,45 @@ test("Close keeps the shell's own exit code, also of one that takes its time", m
   t.after(() => pool.hangUpAll());
   const cwd = folder(t);
   const shells: Record<string, string> = {
-    plain: 'exec sleep 60',
+    plain: 'echo; exec sleep 60',
     handler: 'trap "exit 7" HUP; echo; while :; do sleep 0.1; done',
     slow: 'trap "sleep 0.5; exit 8" HUP; echo; while :; do sleep 0.1; done',
   };
   for (const [id, line] of Object.entries(shells))
     await pool.open({ id, cwd, command: ['/bin/sh', '-c', line], env, cols: 80, rows: 24 });
-  // The two with a trap write a line once it is set: a slow machine takes longer than any fixed wait.
-  await until(() => ready.has('handler') && ready.has('slow'), 'both traps set');
-  await new Promise((done) => setTimeout(done, 800));
+  // Each writes a line once it runs, its trap set: one closed before that ends with another code.
+  await until(() => ready.size === 3, 'every shell runs');
   for (const id of Object.keys(shells)) pool.close(id);
   await until(() => Object.keys(codes).length === 3, 'every exit');
   assert.deepEqual(codes, { plain: 129, handler: 7, slow: 8 });
+});
+
+// B-620: the terminal's first process hears of the hang-up just after its shell has ended by it: 1 in 20 left 1.
+test('a shell that the hang-up ends at once leaves 129, however close the two signals are', mac, async (t) => {
+  const codes: number[] = [];
+  const said = new Map<string, string>();
+  const pool = new PtyPool({
+    onEvent: (e) => {
+      if (e.type === 'exit') codes.push(e.code);
+      if (e.type !== 'data') return;
+      const before = said.get(e.id) ?? '';
+      if (before.includes('\n')) return;
+      said.set(e.id, before + e.data.toString());
+      const [, first, shell] = /^(\d+) (\d+)\r?\n/.exec(said.get(e.id)!) ?? [];
+      if (!shell) return;
+      process.kill(Number(shell), 'SIGHUP');
+      for (const end = performance.now() + (said.size % 5) / 20; performance.now() < end;);
+      process.kill(Number(first), 'SIGHUP');
+    },
+  });
+  t.after(() => pool.hangUpAll());
+  const cwd = folder(t);
+  const command = ['/bin/sh', '-c', 'echo $PPID $$; exec sleep 60'];
+  for (let round = 1; round <= 15; round++) {
+    for (let i = 0; i < 10; i++) await pool.open({ id: `${round}-${i}`, cwd, command, env, cols: 80, rows: 24 });
+    await until(() => codes.length === round * 10, `every exit of round ${round}`);
+  }
+  assert.deepEqual([...new Set(codes)], [129]);
 });
 
 test('a host that is killed takes what runs in its terminals with it, and nothing else', mac, async (t) => {
