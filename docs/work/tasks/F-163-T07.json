@@ -51,6 +51,12 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Q-03 batch 47, branch coding/f-163-t07-5829cf0b: skipped, no code changed. Bricks need: the switcher is a 🧱 bx-menu, whose MenuItem has only label, value, disabled and danger, and no other Bricks list part takes a colour per choice; to show each base in its colour, MenuItem needs an optional decorative colour mark (a token name, with the words staying the label). The queue forbids a local copy. The rest needs no new part: an optional accent in config.json's base, with the three bases' defaults by id when it is absent; said in the signed heartbeat beside the dashboard origin and checked against ACCENTS; carried by GET /api/bases and the cached base list; ThemeService (web/src/theme.ts) uses this base's accent when the browser stored none and stores only the parts chosen, since today choosing a mode stores orange too. To settle then: a browser that already stored orange cannot tell a choice from the old default, and before the first sign-in the page does not know its base's colour (/api/alive gives the base id only)."
+    }
+  ],
   "category": "code",
   "areas": [
     "old-dashboard-migration"
