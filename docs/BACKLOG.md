@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1337.25 h agent + 30.5 h owner across 918 open steps of 134 features and 178 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1337.75 h agent + 30.5 h owner across 919 open steps of 134 features and 178 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1956,7 +1956,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-452-T03 — A running job's commit never breaks git fetch in the primary repository (Implemented; verification pending).
 
@@ -1971,8 +1971,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-452-t03"></a>B-452-T03 — A running job's commit never breaks git fetch in the primary repository | 6 h | 0 h | 0.5 h | Implemented; verification pending | — | [B-452-T04](#b-452-t04) | coding-agents, security | [PR #2069](https://github.com/voidbrain/nerv/pull/2069) step recorded; [PR #2339](https://github.com/voidbrain/nerv/pull/2339) plan; made ready; [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) implementation, carries #2365 |
+| 🟢 Small | <a id="b-452-t05"></a>B-452-T05 — A job's commit that landed ends with success | — | 0 h | 0.5 h | Implemented; verification pending | — | — | coding-agents | [PR #2773](https://github.com/voidbrain/nerv/pull/2773) implemented |
 | 🟡 Medium | <a id="b-452-t04"></a>B-452-T04 — A job the service stopped mid-run is cleaned up even if it never runs again | — | 0 h | 2 h | Planned | [B-452-T03](#b-452-t03) | — | coding-agents | [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded |
-| 🟡 Medium | **Total** | 6 h (1 of 4 steps) | 0 h (0 of 4 steps recorded) | 2.5 h | 2 of 4 completed | | | | |
+| 🟡 Medium | **Total** | 6 h (1 of 5 steps) | 0 h (0 of 5 steps recorded) | 3 h | 2 of 5 completed | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -1990,7 +1991,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-452-T01: [PR #1962](https://github.com/voidbrain/nerv/pull/1962) reset HEAD on refusal, gc.auto=0; needs security review; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-452-T02: [PR #2202](https://github.com/voidbrain/nerv/pull/2202) opened by NERV; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-452-T03: [PR #2069](https://github.com/voidbrain/nerv/pull/2069) step recorded; [PR #2339](https://github.com/voidbrain/nerv/pull/2339) plan; made ready; [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) implementation, carries #2365 · B-452-T04: [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded. — |
+| PR / evidence | Steps: B-452-T01: [PR #1962](https://github.com/voidbrain/nerv/pull/1962) reset HEAD on refusal, gc.auto=0; needs security review; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-452-T02: [PR #2202](https://github.com/voidbrain/nerv/pull/2202) opened by NERV; [PR #2282](https://github.com/voidbrain/nerv/pull/2282) closing sweep · B-452-T03: [PR #2069](https://github.com/voidbrain/nerv/pull/2069) step recorded; [PR #2339](https://github.com/voidbrain/nerv/pull/2339) plan; made ready; [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) implementation, carries #2365 · B-452-T04: [PR #2365](https://github.com/voidbrain/nerv/pull/2365) superseded: carried by #2383; [PR #2383](https://github.com/voidbrain/nerv/pull/2383) step recorded · B-452-T05: [PR #2773](https://github.com/voidbrain/nerv/pull/2773) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |

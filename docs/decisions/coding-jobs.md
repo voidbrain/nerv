@@ -201,7 +201,9 @@ has the tool to enter another worktree (B-614).
    index at its start commit, so the work stays as uncommitted files and no worktree
    `HEAD` names an object the repository lacks, which failed every `git fetch` in it on 2026-12-18 (B-452); the job's
    git runs with `maintenance.auto=false` and `gc.auto=0`, so it does not pack its own objects (`gc.auto=0` alone
-   still let a commit's automatic maintenance repack on git 2.54). Claude Code by
+   still let a commit's automatic maintenance repack on git 2.54), and with `rerere.enabled=false`: with the
+   repository's `rr-cache` folder there, the refused `MERGE_RR.lock` ended a commit that had landed with 128, and three
+   jobs stopped on 2026-12-26 believing nothing was committed (B-452-T05). Claude Code by
    itself lets a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every entry
    of each folder on the way (the shared `objects/`, `refs/`, `logs/`, `packed-refs` and `reftable/` among them), as
    it stands when the job starts, and the names git follows even before they exist (`commondir`, `config`,
