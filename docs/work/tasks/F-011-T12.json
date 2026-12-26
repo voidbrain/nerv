@@ -9,7 +9,7 @@
     "A question that takes more than 18 seconds is answered 202 and goes on; the panel fetches the answer for ten minutes, only its own (owner's question of 2026-12-25 was still open after a minute)",
     "The first eight characters of the sortie's id come with the answer; a panel never gets another's",
     "Whole questions about queues and approvals are answered from NERV's own numbers, not older than a minute, without a model",
-    "2026-12-26, read on main: the step stays open. Left: No test asserts that the answer can be fetched for ten minutes (nor the 18 seconds default): the tests set their own short wait and fetch at once."
+    "2026-12-26: test/panel-server.test.ts now asserts, on a moved clock, that a question is answered 202 after 18 seconds and that its answer can be fetched for ten minutes after it came."
   ],
   "dependsOn": [
     "F-011-T08"
@@ -28,6 +28,13 @@
       "pr": 2680,
       "train": 2681,
       "commit": "1fe2321da1bbce92860f93f2ebad592d343ab409"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
     }
   ],
   "validation": [
@@ -48,6 +55,10 @@
     {
       "pr": 2680,
       "note": "late and quick answers for a panel"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
     }
   ],
   "areas": [

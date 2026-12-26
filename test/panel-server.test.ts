@@ -28,7 +28,8 @@ const ROOT = 'r'.repeat(32);
 async function panelLink(
   t: TestContext,
   extra: Partial<StoreApi> = {},
-  waitMs = 200,
+  /** Null: the wait a real panel gets. */
+  waitMs: number | null = 200,
   printer?: () => Promise<PrinterReading>,
 ) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-panel-'));
@@ -42,7 +43,7 @@ async function panelLink(
     home,
     settings: () => ({ language: 'en', timeZone: 'Europe/Rome' }),
     onAttack: (detail) => attacks.push(detail),
-    waitMs,
+    ...(waitMs === null ? {} : { waitMs }),
     ...(printer ? { printer } : {}),
   });
   const native = makeServer(store, ROOT, {
@@ -373,6 +374,33 @@ test('one question at a time, with a short plain answer, a later one or a 503', 
   await reply;
   const late = await fetchAnswer();
   assert.deepEqual([late.status, late.value], [200, { answer: 'Three.', sortie: 'd117a71f' }]);
+});
+
+test('F-011-T12: a question is answered 202 after 18 seconds, and its answer is kept for ten minutes', async (t) => {
+  let heard!: () => void;
+  const started = new Promise<void>((done) => (heard = done));
+  let ready!: (r: ChatReply) => void;
+  const reply = new Promise<ChatReply>((done) => (ready = done));
+  const p = await panelLink(t, { chat: () => (heard(), reply) }, null);
+  const { token } = await p.pair();
+  const answer = () => p.call('/api/panel/answer', { token });
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() });
+  let asked: Answer | undefined;
+  const asking = p.call('/api/panel/ask', { token, json: { question: 'What runs?' } }).then((a) => (asked = a));
+  await started;
+  t.mock.timers.tick(17_999);
+  assert.equal((await answer()).status, 202);
+  assert.equal(asked, undefined, 'the question itself still waits');
+  t.mock.timers.tick(1);
+  assert.equal((await asking).status, 202);
+  t.mock.timers.tick(60_000);
+  ready({ sortieId: 'd117a71f-ab63', reply: 'Three.', steps: [], waiting: [] });
+  await reply;
+  assert.equal((await answer()).status, 200);
+  t.mock.timers.tick(10 * 60_000 - 1);
+  assert.deepEqual((await answer()).value, { answer: 'Three.', sortie: 'd117a71f' });
+  t.mock.timers.tick(1);
+  assert.equal((await answer()).status, 404);
 });
 
 test('questions about queues and approvals are answered from the numbers, without a model', async (t) => {
