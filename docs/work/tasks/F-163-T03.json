@@ -4,7 +4,7 @@
   "parent": "F-163",
   "title": "\"Update this base\" button on the serving base",
   "goal": "The owner updates the base serving the dashboard from the dashboard",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner request 2026-12-02.",
     "\"Update this base\" on the base serving the dashboard starts the safe lifecycle update (rehearsal, backup, install, verify, restart) with an owner confirmation step, never a bare git pull",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-02 at agent speed; reuses the existing lifecycle update trigger and the update settings panel. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 1,
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
