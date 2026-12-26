@@ -11,7 +11,8 @@
     "The page's code has the order that is seen, in both themes; a theme change moves panels without building them again, so what is typed or open stays",
     "Each column is a named area the keyboard reaches and scrolls; nothing at a column's end is under the chat button",
     "Simple is unchanged; one picture of Simple with three columns for the owner",
-    "test/eva-columns.browser.mjs, failing first; pictures old beside new at 1440, 1920 and 390 px"
+    "test/eva-columns.browser.mjs, failing first; pictures old beside new at 1440, 1920 and 390 px",
+    "2026-12-26, read on main: the step stays open. Left: No trace of the promised pictures at 1920 px, nor of the picture of Simple with three columns for the owner."
   ],
   "dependsOn": [
     "B-405-T01"

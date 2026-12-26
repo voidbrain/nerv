@@ -4,10 +4,11 @@
   "parent": "B-555",
   "title": "Tell the owner too when one of NERV's own processes is still alive after an unfinished stop",
   "goal": "NERV that is off after an update never stays unsaid",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The stop of an update ends uncertain, the service manager has let NERV go, but one of NERV's own processes is still alive: the host then reports the runtime as unknown, not stopped, so today neither the result nor the Telegram notice says that NERV may be off. The owner gets an important notice that says exactly this, without calling NERV stopped",
-    "Test committed failing first, on the stand-in service"
+    "Test committed failing first, on the stand-in service",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/manual-update.ts sayStopped/stopAlive, src/updater-notice.ts; test/update-start-again.test.ts, B-555-T03: stand-in service, other endings unchanged, Telegram text en/it, joins through nerv update and nodes self-update. Pass."
   ],
   "dependsOn": [
     "B-555-T02"
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

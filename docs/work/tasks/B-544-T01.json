@@ -4,9 +4,10 @@
   "parent": "B-544",
   "title": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
   "goal": "Failing test first: a queue or update-check notice the inbox could not take is written at the next pass, once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A test where the inbox write fails once: the next pass writes the notice, once"
+    "A test where the inbox write fails once: the next pass writes the notice, once",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/queue-supervisor.ts:1317 say() with undo; test/queue-github-busy.test.ts:381, queue-supervisor.test.ts:758, :787, failure-classes.test.ts:106 (update check) pass: a failed write is written at the next pass, once."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
