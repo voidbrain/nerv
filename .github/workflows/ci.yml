@@ -86,26 +86,48 @@ jobs:
   # B-416: the required check. The suite with coverage (tests) and every other check (checks) run side by side, each
   # inside its own limit: in one job they took 14 to 20 minutes against a 20-minute limit (the suite alone 10.4 to 15.4
   # minutes over the 20 green runs of 2026-12-15, every test file about 1.5 times slower on a slow runner).
+  # B-486-T03: validate gathers the test shards itself (no tests job between them and it: that job waited for a runner
+  # of its own), so it merges the LCOV files and checks the coverage table.
   validate:
-    needs: [plan, checks, tests]
+    needs: [plan, checks, tests-shard]
     if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Both halves passed, or the plan selected no Node work for the suite
         env:
           PLAN: ${{ needs.plan.result }}
           CHECKS: ${{ needs.checks.result }}
-          TESTS: ${{ needs.tests.result }}
+          SHARDS: ${{ needs.tests-shard.result }}
           NODE_WORK: ${{ needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true' }}
         run: |
           test "$PLAN" = success
           test "$CHECKS" = success
-          test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
+          test "$SHARDS" = success || { test "$SHARDS" = skipped && test "$NODE_WORK" = false; }
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the coverage table reads main's baseline
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - if: needs.plan.outputs.full == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-lcov-*
+          path: ${{ runner.temp }}/coverage-shards
+      - name: One LCOV and coverage summary from the shards
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/lcov-merge.mjs coverage/lcov.info "$RUNNER_TEMP"/coverage-shards/*/lcov.info && node tools/lcov-summary.mjs
+      # The table is printed and a drop of more than coverage.drop points fails (B-159).
+      - name: Code coverage table (fails a drop against main's baseline, B-159)
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/coverage-table.mjs --check --github
   # B-486-T01: the suite outgrew one runner (wall 1160 s = 3477 s of file time over 3 workers on 2026-12-20, cancelled at
   # 20 minutes with every test passed). It runs as four parallel shards (tools/test-shard.mjs: the files
-  # dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and the tests job merges
-  # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table, so validate still sees one result.
+  # dealt by measured time, as on Windows; one shard when the plan is not full); each uploads its LCOV and validate merges
+  # them (tools/lcov-merge.mjs), writes the summary and checks the coverage table (B-486-T03).
   tests-shard:
     needs: plan
     if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
@@ -154,36 +176,6 @@ jobs:
         env:
           NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
-  tests:
-    needs: [plan, tests-shard]
-    if: always() && (needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Every test shard passed
-        env:
-          SHARDS: ${{ needs.tests-shard.result }}
-        run: test "$SHARDS" = success
-      - if: needs.plan.outputs.full == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # the coverage table reads main's baseline
-      - if: needs.plan.outputs.full == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - if: needs.plan.outputs.full == 'true'
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: coverage-lcov-*
-          path: ${{ runner.temp }}/coverage-shards
-      - name: One LCOV and coverage summary from the shards
-        if: needs.plan.outputs.full == 'true'
-        run: node tools/lcov-merge.mjs coverage/lcov.info "$RUNNER_TEMP"/coverage-shards/*/lcov.info && node tools/lcov-summary.mjs
-      # The table is printed and a drop of more than coverage.drop points fails (B-159).
-      - name: Code coverage table (fails a drop against main's baseline, B-159)
-        if: needs.plan.outputs.full == 'true'
-        run: node tools/coverage-table.mjs --check --github
   checks:
     needs: plan
     runs-on: ubuntu-latest
