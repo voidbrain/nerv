@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { browser } from './fixtures/browser.mjs';
-import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -68,7 +68,10 @@ test('F-163-T03: the serving base is updated only after the confirmation', { tim
       assert.match(text, /Update NERV-01\?/);
       assert.match(text, /bbbbbbb/);
       await evaluate(AXE_SOURCE);
-      assert.deepEqual(await evaluate(axeRun('nerv-health-panel')), { violations: [], undecided: [] }, 'axe');
+      // axe cannot decide the question's text over the page under the dialog, so its contrast is measured here.
+      const measured = { '.bx-dialog-body > p': 'measured with textContrast below' };
+      assert.deepEqual(await evaluate(axeRun('nerv-health-panel', measured)), { violations: [], undecided: [] }, 'axe');
+      assert.deepEqual(await evaluate(textContrast('nerv-health-panel .bx-dialog-body > p')), [], 'its text');
       await evaluate(`${inDialog('hl-update-cancel')}.click()`);
       await until(`!${DIALOG}`, 10000);
       assert.deepEqual(handed, [], 'neither the tap nor Cancel starts the update');
@@ -82,6 +85,8 @@ test('F-163-T03: the serving base is updated only after the confirmation', { tim
       await until(`!!${DIALOG}`, 10000);
       await evaluate(`${inDialog('hl-update-yes')}.click()`);
       await until(`${APPLY}?.disabled === true`, 15000);
+      // The button is off as soon as it is pressed; the request reaches the updater a moment later.
+      for (let i = 0; i < 100 && !handed.length; i++) await new Promise((r) => setTimeout(r, 50));
       assert.deepEqual(handed, [{ channel: 'main', revision: B }]);
       assert.equal(await evaluate(`!!${DIALOG}`), false);
       assert.deepEqual(errors, [], 'no page errors');
