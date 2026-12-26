@@ -380,17 +380,41 @@ async function defaultSpawn(
   cwd: string,
   env?: Record<string, string>,
 ): Promise<{ pid: number }> {
-  const child: ChildProcess = nodeSpawn(executable, args, {
-    cwd,
-    env: env ? { ...process.env, ...env } : process.env,
-    detached: true,
-    stdio: 'ignore',
-  });
-  if (!child.pid) {
-    throw new Error('Failed to spawn owned local engine process.');
+  const plain = (error: unknown) => {
+    const e = error as NodeJS.ErrnoException;
+    const why = e?.code === 'ENOENT' && !existsSync(executable) ? 'program not found' : (e?.message ?? String(error));
+    return new Error(`Owned local engine could not start (${executable}): ${why}${why.endsWith('.') ? '' : '.'}`);
+  };
+  let child: ChildProcess;
+  try {
+    child = nodeSpawn(executable, args, {
+      cwd,
+      env: env ? { ...process.env, ...env } : process.env,
+      detached: true,
+      stdio: 'ignore',
+    });
+  } catch (error) {
+    throw plain(error);
   }
-  child.unref();
-  return { pid: child.pid };
+  return new Promise<{ pid: number }>((resolve, reject) => {
+    let settled = false;
+    // B-586-T04: keep listening after settle so a later error on the child never goes unheard.
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      reject(plain(error));
+    });
+    child.once('spawn', () => {
+      if (settled) return;
+      settled = true;
+      if (!child.pid) {
+        reject(new Error(`Owned local engine could not start (${executable}).`));
+        return;
+      }
+      child.unref();
+      resolve({ pid: child.pid });
+    });
+  });
 }
 
 export async function executeEngineLifecycle(
