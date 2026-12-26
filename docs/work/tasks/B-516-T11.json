@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-516-T11",
+  "parent": "B-516",
+  "title": "Owner: review docs/design/B-516-T09/README.md",
+  "goal": "Owner: review docs/design/B-516-T09/README.md",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/design/B-516-T09/README.md, written by B-516-T09 on branch coding/b-516-t09-a36084e6, and answers ok, changes or no in chat; the answer and its date go in B-516's Notes."
+  ],
+  "dependsOn": [
+    "B-516-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Added by NERV when the job ended. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "ownerLink": "docs/design/B-516-T09/README.md"
+}
