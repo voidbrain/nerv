@@ -147,12 +147,6 @@ test('F-130-T34: speaking in the chat asks first, answers in the chat and reads 
 
       // The answer is there, but its voice fails, in the service or in the browser: that is said too, and goes with the next one.
       const unread = `(${card('nerv-home-chat')}.textContent.includes('could not be read aloud'))`;
-      if (
-        !(await evaluate(
-          `${card('nerv-home-chat .aloud input, nerv-home-chat .aloud [role="switch"]')}?.checked ?? false`,
-        ))
-      )
-        await evaluate(press('nerv-home-chat .aloud'));
       const answered = async (/** @type {string} */ words) => {
         await say(words);
         await until(`!!${card('nerv-home-chat .heard .yes')}`);

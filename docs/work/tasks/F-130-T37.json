@@ -11,7 +11,8 @@
     "After it the plan says how many grants were revoked and cards stood down, and what had already happened with what undoes it (or that nothing does); a refusal is said with its reason",
     "Failing first: a browser test across the real service and the panel stops a waiting sortie, keeps it on Cancel, and shows a refusal; Italian and English, axe clean, 390 px",
     "2026-12-23, implemented on branch feat/f-130-t37-spear: test/sortie-spear.browser.mjs (English and Italian, axe in Simple and Eva, dark and light, 390 px), test/sorties-view.test.ts",
-    "Review of #2544, 2026-12-23: a stop of a sortie that has ended writes no event and lowers no pilot's trust, in the page, Telegram and the command line, and says so; only a card or a grant it left live is withdrawn, and its requests for another base are still cancelled; the answer tells apart what is done, still runs and failed, and names requests for another base, whose cancellation the service already asks for (it may still happen there); a question left open is asked again"
+    "Review of #2544, 2026-12-23: a stop of a sortie that has ended writes no event and lowers no pilot's trust, in the page, Telegram and the command line, and says so; only a card or a grant it left live is withdrawn, and its requests for another base are still cancelled; the answer tells apart what is done, still runs and failed, and names requests for another base, whose cancellation the service already asks for (it may still happen there); a question left open is asked again",
+    "2026-12-26, 2026-12-26: a second Confirm in Telegram says that the sortie had already ended and stops nothing: test/telegram.test.ts"
   ],
   "dependsOn": [
     "F-130-T06"
