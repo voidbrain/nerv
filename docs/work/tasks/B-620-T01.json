@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-620-T01",
+  "parent": "B-620",
+  "title": "Failing case first: the three tests pass with their slow part delayed",
+  "goal": "Failing case first: the three tests pass with their slow part delayed",
+  "status": "planned",
+  "acceptance": [
+    "Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
