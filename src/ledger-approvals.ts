@@ -20,6 +20,9 @@ export interface LedgerApprovalHost {
     now: Date,
   ): void;
   issue(actionId: string, tool: string, args: Record<string, unknown>, sortieId: string, now: Date): string;
+  /** B-598: the arguments an action runs with; `kept` is what the database has of them. */
+  argsOf(actionId: string, kept: string): Record<string, unknown>;
+  secretLost(actionId: string): boolean;
 }
 
 /** F-011-T08: a card as it was shown: any change to it or to its end is another version. */
@@ -163,6 +166,8 @@ export class LedgerApprovals {
         return { decision: row.decision, ...(grant ? { grantId: grant.id } : {}) };
       }
       const final = row.expires <= iso(now) ? 'expired' : decision;
+      if (final === 'approve' && this.host.secretLost(row.action_id))
+        throw new Error('The secret hidden on this card is no longer known: ask for the action again.');
       this.host.db
         .prepare('UPDATE approvals SET decision=?,decided=?,source=? WHERE id=?')
         .run(final, iso(now), final === 'expired' ? 'ttl' : source, approvalId);
@@ -175,7 +180,7 @@ export class LedgerApprovals {
             grantId: this.host.issue(
               row.action_id,
               row.tool,
-              JSON.parse(row.args) as Record<string, unknown>,
+              this.host.argsOf(row.action_id, row.args),
               row.sortie_id,
               now,
             ),

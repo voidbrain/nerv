@@ -856,7 +856,7 @@ export class Store {
       // B-436-T03: this process still has it in line.
       if (this.ledger.waits(r.actionId)) continue;
       const grant = r.source.slice('grant:'.length);
-      const args = JSON.parse(r.args) as Record<string, unknown>;
+      const args = this.ledger.argsOf(r.actionId, r.args);
       const jobId = pushedJob(args);
       // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop committed
       // by the service either lands before the check (no push) or waits until the approval is written.
@@ -869,6 +869,15 @@ export class Store {
           });
           // Its single-use grant is revoked, so it is told once and never runs later.
           this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
+          return null;
+        }
+        // B-598: what was approved held a secret NERV did not save: what is left of it is not what was approved.
+        if (this.ledger.secretLost(r.actionId)) {
+          this.settleGrantPush(jobId, 'failed', {
+            error:
+              'Its PR under a queue grant was approved but not opened before the service stopped, and its text held a secret, which NERV does not save. Open it from the job view.',
+          });
+          this.ledger.spear(r.sortieId, 'its hidden secret was lost in a restart');
           return null;
         }
         this.ledger.spear(r.sortieId, 'replaced after a restart by a fresh grant-approved push');
