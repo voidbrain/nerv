@@ -22,7 +22,7 @@ import {
   agyTokens,
   type AgySelfCheckInput,
 } from './agy-self-check.ts';
-import { JobOutput, redactOutput } from './coding-job-output.ts';
+import { JobOutput, redactOutput, SplitSecrets } from './coding-job-output.ts';
 import {
   CodingAgentError,
   gitCommandEnv,
@@ -409,6 +409,7 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
   let other = '';
   let cut = '';
   const reported = new Map<string, { usage: Record<string, unknown>; tokens: number }>();
+  const split = new SplitSecrets();
   const line = (text: string) => {
     if (!text.trim()) return;
     let message: { type?: string; message?: { content?: unknown } } | null;
@@ -431,7 +432,8 @@ function claudeStream(onOutput?: (chunk: string) => void, onMessage?: (message: 
     const content = message?.type === 'assistant' ? message.message?.content : undefined;
     if (Array.isArray(content))
       for (const block of content as ({ type?: unknown; text?: unknown } | null)[])
-        if (block?.type === 'text' && typeof block.text === 'string' && block.text) onOutput?.(`${block.text}\n`);
+        if (block?.type === 'text' && typeof block.text === 'string' && block.text)
+          onOutput?.(`${split.next(block.text)}\n`);
   };
   const hold = (part: string) => {
     length += part.length;

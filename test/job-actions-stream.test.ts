@@ -531,22 +531,35 @@ describe('F-216-T07: a secret split over two text messages', posix, () => {
     for (const said of [raw, titles.join('\n')]) assert.doesNotMatch(said, /inve/);
   });
 
+  it('a private key over two messages, and a quoted password of two words', async () => {
+    const line = 'MIIinventedINVENTED0123456789abcdefABCDEF0123456789inventedABCD01';
+    const begin = `-----BEGIN ${'PRIVATE'} KEY-----`;
+    for (const [one, two] of [
+      [`${begin}\n${line}\n${line.slice(0, 30)}`, `${line.slice(30)}\n${line}\n-----END ${'PRIVATE'} KEY-----`],
+      ['password: "inve12 one', 'inve34 two" is it'],
+    ] as const) {
+      const { raw, titles } = await shown(one, two);
+      for (const said of [raw, titles.join('\n')]) assert.doesNotMatch(said, /inve|INVE|MII/);
+    }
+  });
+
   it('ordinary words stay, whatever the message before ends with', async () => {
     for (const [one, two] of [
       ['It imports sk-learn', 'and numpy, both installed.'],
       ['The page is at http://localhost:4396', 'Next, the tests.'],
       ['Next: the token', 'count is wrong.'],
       ['Two files changed.', 'Now the tests.'],
+      ['Send it with the header Bearer', 'and a value.'],
     ] as const) {
       const { raw, titles } = await shown(one, two);
       assert.equal(raw, `${one}\n${two}\n`);
       assert.deepEqual(titles, [one, two]);
     }
     // The secret is whole in the first message: the next one starts with a word, not with the rest of it.
-    for (const one of [`Found ghp_${X}`, 'I set password: inve12']) {
-      const { raw, titles } = await shown(one, 'Now the tests.');
-      assert.match(raw, /\nNow the tests\.\n$/);
-      assert.equal(titles[1], 'Now the tests.');
+    for (const one of [`Found ghp_${X}`, 'I set password: inve12', 'password: inve12']) {
+      const { raw, titles } = await shown(one, 'Now the 2 tests.');
+      assert.match(raw, /\nNow the 2 tests\.\n$/);
+      assert.equal(titles[1], 'Now the 2 tests.');
       assert.doesNotMatch(raw + titles.join(), /inve/);
     }
   });
