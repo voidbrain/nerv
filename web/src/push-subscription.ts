@@ -12,14 +12,13 @@ export function pushAvailable(): boolean {
   );
 }
 
-/** Whether this page's worker holds a push subscription; false when it cannot tell. */
+/** F-130-T43: the person did not allow notifications when asked (the browser's answer was not "granted"). */
+export class PermissionDeclined extends Error {}
+
+/** Whether this page's worker holds a push subscription; throws when the worker cannot be reached. */
 export async function pushSubscribed(): Promise<boolean> {
-  try {
-    const reg = await navigator.serviceWorker.ready;
-    return !!(await reg.pushManager.getSubscription());
-  } catch {
-    return false;
-  }
+  const reg = await navigator.serviceWorker.ready;
+  return !!(await reg.pushManager.getSubscription());
 }
 
 function keyBytes(base64: string): Uint8Array {
@@ -42,7 +41,7 @@ export async function setPush(on: boolean, request: Request): Promise<void> {
     return;
   }
   if (existing) return;
-  if ((await Notification.requestPermission()) !== 'granted') throw new Error('Permission denied');
+  if ((await Notification.requestPermission()) !== 'granted') throw new PermissionDeclined('Permission denied');
   const key = (await request('push/key')) as { publicKey?: string };
   if (!key?.publicKey) throw new Error('No VAPID key');
   const sub = await reg.pushManager.subscribe({
