@@ -26,6 +26,11 @@ const WORDS = {
     noMatch: (q: string, f: string) =>
       `No sortie matches “${q}” in all history${f ? ` among the ${f} ones` : ''}. Try another word, or press Esc in the box to clear it.`,
     noneOf: (f: string) => `No ${f} sorties right now.`,
+    showAll: 'Show all',
+    brief: 'the brief',
+    from: (base: string) => `from ${base}`,
+    patterns: { green: 'ran without a card', orange: 'asked the MAGI', blue: 'needed you' },
+    searched: (q: string, found: string) => `“${q}” from the search in Sorties: ${found} here.`,
     action: (n: number) => `${n} ${n === 1 ? 'action' : 'actions'}`,
     spear: {
       button: 'Spear this sortie',
@@ -60,6 +65,11 @@ const WORDS = {
     noMatch: (q: string, f: string) =>
       `Nessuna sortita corrisponde a “${q}” in tutta la storia${f ? ` tra quelle ${f}` : ''}. Prova un’altra parola, o premi Esc nella casella per svuotarla.`,
     noneOf: (f: string) => `Nessuna sortita tra quelle ${f} adesso.`,
+    showAll: 'Mostra tutte',
+    brief: 'il brief',
+    from: (base: string) => `da ${base}`,
+    patterns: { green: 'eseguita senza scheda', orange: 'ha chiesto ai MAGI', blue: 'serviva a te' },
+    searched: (q: string, found: string) => `“${q}” dalla ricerca in Sortite: ${found} qui.`,
     action: (n: number) => `${n} ${n === 1 ? 'azione' : 'azioni'}`,
     spear: {
       button: 'Ferma questa sortita',
@@ -106,12 +116,51 @@ export function inFilter(s: SortieRow, f: SortieFilter): boolean {
   return s.status === f;
 }
 
-/** dashboard.js matchesSearch: every word of the box in the sortie's code, title or why. */
+const searchWords = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
+
+/** Whether a text has every word of the search box. */
+export function hasWords(text: string, q: string): boolean {
+  const low = text.toLowerCase();
+  return searchWords(q).every((w) => low.includes(w));
+}
+
+/** dashboard.js matchesSearch: every word of the box in the sortie's code, title, reply or why. */
 export function matchesSearch(s: SortieRow, q: string): boolean {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return true;
-  const text = [s.id, s.title, s.why].filter(Boolean).join(' ').toLowerCase();
-  return words.every((w) => text.includes(w));
+  return hasWords([s.id, s.title, s.reply, s.why].filter(Boolean).join(' '), q);
+}
+
+/** F-130-T42: a text cut where the searched words are, for the row to mark them. */
+export function markWords(text: string, q: string): { text: string; hit: boolean }[] {
+  const words = searchWords(q).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return [{ text, hit: false }];
+  // A split on one group puts what matched at the odd places.
+  return text
+    .split(new RegExp(`(${words.join('|')})`, 'gi'))
+    .map((part, i) => ({ text: part, hit: i % 2 === 1 }))
+    .filter((part) => part.text);
+}
+
+/** F-130-T42: what Comms and Lilith say while the search in Sorties filters them too. */
+export function searchNote(q: string, found: number, language: DateLanguage): string {
+  const w = WORDS[language];
+  return w.searched(q.trim(), `${found} ${w.match(found)}`);
+}
+
+/** F-130-T42: where a sortie came from; nothing for this base's own chat. */
+export function originLabel(origin: string | undefined, language: DateLanguage, eva: boolean): string {
+  if (origin === 'telegram') return 'Telegram';
+  if (origin === 'brief') return eva ? 'Hyuga' : WORDS[language].brief;
+  return origin?.startsWith('base:') ? WORDS[language].from(origin.slice(5)) : '';
+}
+
+/** "Pattern green: ran without a card", as the old rows' badges say it. */
+export function patternLabel(pattern: string, language: DateLanguage): string {
+  const meaning = (WORDS[language].patterns as Record<string, string>)[pattern];
+  return `Pattern ${pattern}${meaning ? `: ${meaning}` : ''}`;
+}
+
+export function showAllLabel(language: DateLanguage): string {
+  return WORDS[language].showAll;
 }
 
 /** live.js poll: the newest sorties, the older pages loaded and the search's matches, once each, newest first. */
