@@ -4,7 +4,7 @@
   "parent": "F-272",
   "title": "One reading for sessions: free, slow or stop for the five-hour and the weekly window, with the reset",
   "goal": "A session or agent learns from NERV what it may do now, as it cannot read its own percentages",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing tests first, on invented readings: under 80% free, from 80% slow, from 90% stop, for the five-hour and the weekly window of each subscription, with the share, the reset time and the age of the reading; a window that has renewed since is free",
     "It extends src/window-hold.ts (F-268-T07), which holds the numbers once for queues and keeper jobs, and reads the data behind the header's rings (F-170-T06, B-439-T09 for Antigravity). No second source and no second 90%",
@@ -34,14 +34,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Implemented 2026-12-27.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "evidence": [
+    {
+      "date": "2026-12-27",
+      "text": "Branch coding/job-f-272-t02-6892b7d9, failing tests in a commit of their own first (test/window-hold.test.ts). `nerv session-limit read` prints free, slow, stop or unknown for the five hours and the week of Claude, Codex and Antigravity's two groups, with the share, the reset and the age; it opens no database. src/window-hold.ts has one reader of a window for the queues' hold and for this; the queues behave as before. Tested on invented readings only, not run on the owner's real ones. Two limits, the same as the queues' hold: a Codex job that hit its limit after the last Codex reading is not counted (the rings show it, B-512-T01), and readings of more than one account (F-174-T05) are not marked."
+    }
   ]
 }
