@@ -5501,9 +5501,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-430-T01 — Make workshop-river-queue-menu wait for the pause request before reading the queue controls (Planned).
+💻 **→** Next: B-430-T01 — Make workshop-river-queue-menu wait for the pause request before reading the queue controls (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5515,7 +5515,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-430-t01"></a>B-430-T01 — Make workshop-river-queue-menu wait for the pause request before reading the queue controls | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1847](https://github.com/voidbrain/nerv/pull/1847) recorded |
+| 🟢 Small | <a id="b-430-t01"></a>B-430-T01 — Make workshop-river-queue-menu wait for the pause request before reading the queue controls | — | 0 h | 1 h | Implemented; verification pending | ci-and-tests | [PR #1847](https://github.com/voidbrain/nerv/pull/1847) recorded; [PR #2734](https://github.com/voidbrain/nerv/pull/2734) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -5525,7 +5525,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-430-T01: [PR #1847](https://github.com/voidbrain/nerv/pull/1847) recorded. — |
+| PR / evidence | Steps: B-430-T01: [PR #1847](https://github.com/voidbrain/nerv/pull/1847) recorded; [PR #2734](https://github.com/voidbrain/nerv/pull/2734) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -12932,9 +12932,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-587-T01 — Failing test first, then Your turn leaves out an owner step until its date (Planned).
+💻 **→** Next: B-587-T01 — Failing test first, then Your turn leaves out an owner step until its date (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -12946,7 +12946,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-587-t01"></a>B-587-T01 — Failing test first, then Your turn leaves out an owner step until its date | — | 0 h | 0.5 h | Planned | workshop-and-planning | [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded |
+| 🟢 Small | <a id="b-587-t01"></a>B-587-T01 — Failing test first, then Your turn leaves out an owner step until its date | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded; [PR #2731](https://github.com/voidbrain/nerv/pull/2731) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
@@ -12956,7 +12956,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-587-T01: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded. — |
+| PR / evidence | Steps: B-587-T01: [PR #2516](https://github.com/voidbrain/nerv/pull/2516) recorded; [PR #2731](https://github.com/voidbrain/nerv/pull/2731) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
@@ -13110,7 +13110,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-616-t01"></a>B-616-T01 — The two fake-model Gauntlet tests say which case failed and why; then find the cause | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded |
+| 🟢 Small | <a id="b-616-t01"></a>B-616-T01 — The two fake-model Gauntlet tests say which case failed and why; then find the cause | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded; [PR #2736](https://github.com/voidbrain/nerv/pull/2736) opened by NERV |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -13120,7 +13120,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-616-T01: [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded. — |
+| PR / evidence | Steps: B-616-T01: [PR #2637](https://github.com/voidbrain/nerv/pull/2637) recorded; [PR #2736](https://github.com/voidbrain/nerv/pull/2736) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |

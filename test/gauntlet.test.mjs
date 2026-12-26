@@ -31,6 +31,7 @@ import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.m
 import { readSuite, sourceInputs } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
 import { watchSharedBuild } from './fixtures/shared-build.mjs';
+import { failedCases } from './fixtures/gauntlet-failures.mjs';
 
 /** A pack the pinned Gauntlet release ships; the tests below name only packs it has. @typedef {ReturnType<typeof import('../tools/gauntlet.mjs').commonPacks>[number]} CommonPack */
 
@@ -448,7 +449,7 @@ test(
       assert.equal(invocations, 0);
       assert.equal(requests, 0);
       const first = await main([...args, '--confirm-scenario', '--out=' + join(root, 'nerv.json')], services);
-      assert.equal(first.passed, true);
+      assert.equal(first.passed, true, failedCases(join(root, 'nerv.json')));
       assert.equal(calls, 10);
       // Deliberate change, owner decision 2026-11-27 (F-120-T19): NERV runs a model case for MODEL_TIMEOUT_MS, so another
       // consumer reuses its evidence under the same limits, no longer under the release's plain day limits.

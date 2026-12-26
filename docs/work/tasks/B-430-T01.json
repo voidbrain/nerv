@@ -4,10 +4,11 @@
   "parent": "B-430",
   "title": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
   "goal": "Make workshop-river-queue-menu wait for the pause request before reading the queue controls",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The (it) case waits for the pause request to be saved (its response, or the stored control read back) before it reads the controls, and passes in repeated runs",
-    "The same race after Stop: the menu opened right after Stop shows Resume, not Pause/Stop (seen on #2075 in test/workshop-river-queue-menu.browser.mjs (it), 2026-12-19); covered by the same fix and test"
+    "The same race after Stop: the menu opened right after Stop shows Resume, not Pause/Stop (seen on #2075 in test/workshop-river-queue-menu.browser.mjs (it), 2026-12-19); covered by the same fix and test",
+    "2026-12-26, The menu opened after Stop waits for the saved control (menuOnceSaved) before it reads the items, as Pause and Resume already did; no hours remain (0 h)."
   ],
   "dependsOn": [],
   "resources": [
@@ -17,6 +18,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2734,
+      "train": 2751,
+      "commit": "eb6eba67b570493bc5902ad8c46cbc778cb86e3e"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,6 +45,10 @@
     {
       "pr": 1847,
       "note": "recorded"
+    },
+    {
+      "pr": 2734,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
