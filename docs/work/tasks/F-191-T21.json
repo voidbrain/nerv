@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2758,
+      "note": "opened by NERV"
+    }
+  ],
   "ownerLink": "docs/design/F-191-T02.md"
 }
