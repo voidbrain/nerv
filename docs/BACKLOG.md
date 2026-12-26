@@ -14104,7 +14104,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-620-t01"></a>B-620-T01 — Failing case first: the three tests pass with their slow part delayed | — | 0 h | 2 h | Planned | ci-and-tests | [PR #2746](https://github.com/voidbrain/nerv/pull/2746) four of five tests |
+| 🟡 Medium | <a id="b-620-t01"></a>B-620-T01 — Failing case first: the three tests pass with their slow part delayed | — | 0 h | 2 h | Planned | ci-and-tests | [PR #2746](https://github.com/voidbrain/nerv/pull/2746) four of five tests; [PR #2748](https://github.com/voidbrain/nerv/pull/2748) terminal exit code |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
@@ -14114,7 +14114,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-620-T01: [PR #2746](https://github.com/voidbrain/nerv/pull/2746) four of five tests. — |
+| PR / evidence | Steps: B-620-T01: [PR #2746](https://github.com/voidbrain/nerv/pull/2746) four of five tests; [PR #2748](https://github.com/voidbrain/nerv/pull/2748) terminal exit code. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-26 |
