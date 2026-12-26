@@ -34,7 +34,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2743,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "security"
   ]
