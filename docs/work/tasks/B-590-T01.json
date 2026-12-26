@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-590-T01",
+  "parent": "B-590",
+  "title": "Correct the four stale agent rule lines",
+  "goal": "Correct the four stale agent rule lines",
+  "status": "planned",
+  "acceptance": [
+    "Every file the impact rows name exists; the UI copy rule is the stricter one in both places; the other two lines match main."
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".harness.json",
+    "AGENTS.md",
+    "contract:agents-md",
+    "docs/agents/areas/frontend.md",
+    "docs/agents/impact-map.md",
+    "docs/agents/models-review.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.25
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 2525,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
