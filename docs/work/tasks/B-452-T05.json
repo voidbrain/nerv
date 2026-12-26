@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-452-T05",
+  "parent": "B-452",
+  "title": "A job's commit that landed ends with success",
+  "goal": "git commit in a claude job exits 0 when the commit landed, without giving the sandbox any new write access.",
+  "status": "implemented",
+  "acceptance": [
+    "In a repository with an rr-cache folder, git commit in a job's worktree with jobGitEnv, AUTO_MERGE and MERGE_RR refused as in the sandbox, lands and exits 0 (test/coding-job.test.ts, failing first).",
+    "The job rules say that a line about AUTO_MERGE.lock after a commit is harmless and to check with git log -1.",
+    "Live: after the service update, a queue job's commit in NERV ends without the MERGE_RR error; recorded with its date.",
+    "2026-12-26, implemented: rerere.enabled=false in jobGitEnv; the sandbox's write list is unchanged. Of seven jobs on 2026-12-26 that met the error, all had their commits; F-163-T02, F-130-T40 and B-616-T01 stopped for it."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/job-commands.ts",
+    "test/coding-job.test.ts",
+    "test/claude-sdk-runner.test.ts",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2773,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -253,6 +253,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // The job rules (who commits, who pushes, which commands run) go with the system prompt; the task prompt is unchanged.
     assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: JOB_RULES });
     assert.match(JOB_RULES, /git commit/);
+    assert.match(JOB_RULES, /AUTO_MERGE.*the commit landed.*git log -1/); // B-452-T05
     assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
     assert.equal(options.sandbox?.enabled, true);
     assert.equal(options.sandbox?.failIfUnavailable, true);
