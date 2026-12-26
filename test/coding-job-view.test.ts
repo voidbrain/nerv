@@ -543,3 +543,115 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     assert.deepEqual(v.changedFiles, ['docs/notes.md', 'index.ts']);
   });
 });
+
+describe('B-573: the job view lists submodule changes without entering them', () => {
+  const gitOut = (cwd: string, ...args: string[]) =>
+    execFileSync('git', ['-C', cwd, '-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+
+  const makeSubmodule = (dir: string) => {
+    execFileSync('git', ['init', '-q', '-b', 'main', dir]);
+    writeFileSync(join(dir, 'mod.ts'), 'export const n = 1;\n');
+    gitOut(dir, 'add', '-A');
+    gitOut(dir, 'commit', '-qm', 'one');
+    const first = gitOut(dir, 'rev-parse', 'HEAD');
+    writeFileSync(join(dir, 'mod.ts'), 'export const n = 2;\n');
+    gitOut(dir, 'add', '-A');
+    gitOut(dir, 'commit', '-qm', 'two');
+    return { first, second: gitOut(dir, 'rev-parse', 'HEAD') };
+  };
+
+  it('lists modified, added and removed submodules with commit before and after as text', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-job-view-sub-'));
+    dirs.push(root);
+    const sub = makeSubmodule(join(root, 'inner'));
+    const repoPath = join(root, 'sample');
+    const jobId = 'job-sub12345';
+    execFileSync('git', ['init', '-q', '-b', 'main', repoPath]);
+    gitOut(repoPath, 'config', 'diff.submodule', 'log');
+    const ignore = (path: string) => `[submodule "${path}"]\n\tpath = ${path}\n\turl = ./x\n\tignore = all\n`;
+    writeFileSync(
+      join(repoPath, '.gitmodules'),
+      ignore('vendor/keep') + ignore('vendor/gone') + ignore('vendor/added'),
+    );
+    gitOut(repoPath, 'add', '.gitmodules');
+    gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/keep`);
+    gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},vendor/gone`);
+    gitOut(repoPath, 'commit', '-qm', 'base');
+
+    const worktree = codingJobWorktree(repoPath, jobId);
+    mkdirSync(join(root, 'sample.worktrees'), { recursive: true });
+    gitOut(repoPath, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, worktree);
+    gitOut(worktree, 'update-index', '--cacheinfo', `160000,${sub.second},vendor/keep`);
+    gitOut(worktree, 'rm', '-q', '--cached', 'vendor/gone');
+    gitOut(worktree, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},vendor/added`);
+    gitOut(worktree, 'commit', '-qm', 'submodules');
+
+    const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+    const v = readCodingJobView(loc, () => '{}');
+    assert.deepEqual(v.changedFiles, ['vendor/added', 'vendor/gone', 'vendor/keep']);
+    assert.equal(v.docs.length, 0);
+    const section = (path: string) =>
+      v.diff.split(/(?=^diff --git )/m).find((part) => part.startsWith(`diff --git a/${path} b/${path}\n`)) ?? '';
+    assert.match(
+      section('vendor/keep'),
+      new RegExp(`-Subproject commit ${sub.first}\\n\\+Subproject commit ${sub.second}`),
+    );
+    assert.match(section('vendor/added'), new RegExp(`\\+Subproject commit ${sub.second}`));
+    assert.doesNotMatch(section('vendor/added'), /-Subproject commit/);
+    assert.match(section('vendor/gone'), new RegExp(`-Subproject commit ${sub.first}`));
+    assert.doesNotMatch(section('vendor/gone'), /\+Subproject commit/);
+  });
+
+  it(
+    'never enters a prepared submodule folder named by the job index or branch',
+    { skip: process.platform === 'win32' },
+    () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-job-view-subguard-'));
+      dirs.push(root);
+      const evilSub = join(root, 'evil-sub');
+      const sub = makeSubmodule(evilSub);
+      const evilGit = join(evilSub, '.git');
+      const diffScript = join(root, 'evil-diff.sh');
+      writeFileSync(diffScript, `#!/bin/sh\ntouch "${join(root, 'ran-view-diff')}"\n`);
+      chmodSync(diffScript, 0o755);
+      gitOut(evilSub, 'config', 'core.fsmonitor', `touch "${join(root, 'ran-view-fsmonitor')}"; false`);
+      gitOut(evilSub, 'config', 'diff.external', diffScript);
+      gitOut(evilSub, 'config', 'filter.job.clean', `touch "${join(root, 'ran-view-filter')}"; cat`);
+      mkdirSync(join(evilGit, 'info'), { recursive: true });
+      writeFileSync(join(evilGit, 'info', 'attributes'), '* filter=job\n');
+
+      const repoPath = join(root, 'sample');
+      const jobId = 'job-sub67890';
+      execFileSync('git', ['init', '-q', '-b', 'main', repoPath]);
+      gitOut(repoPath, 'config', 'diff.submodule', 'log');
+      const plant = (dir: string, name: string) => {
+        mkdirSync(join(dir, name), { recursive: true });
+        writeFileSync(join(dir, name, '.git'), `gitdir: ${evilGit}\n`);
+        writeFileSync(join(dir, name, 'mod.ts'), 'export const n = 9;\n');
+      };
+      plant(repoPath, 'nested');
+      gitOut(repoPath, 'update-index', '--add', '--cacheinfo', `160000,${sub.first},nested`);
+      gitOut(repoPath, 'commit', '-qm', 'base');
+
+      const worktree = codingJobWorktree(repoPath, jobId);
+      mkdirSync(join(root, 'sample.worktrees'), { recursive: true });
+      gitOut(repoPath, 'worktree', 'add', '-q', '-b', `coding/${jobId}`, worktree);
+      plant(worktree, 'nested');
+      gitOut(worktree, 'update-index', '--cacheinfo', `160000,${sub.second},nested`);
+      gitOut(worktree, 'commit', '-qm', 'bump');
+      // Also an uncommitted submodule entry planted only in the job's index.
+      plant(worktree, 'staged');
+      gitOut(worktree, 'update-index', '--add', '--cacheinfo', `160000,${sub.second},staged`);
+
+      const loc = findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!;
+      const v = readCodingJobView(loc, () => '{}');
+      assert.deepEqual(v.changedFiles, ['nested']);
+      assert.match(v.diff, new RegExp(`-Subproject commit ${sub.first}\\n\\+Subproject commit ${sub.second}`));
+      const ran = ['fsmonitor', 'diff', 'filter'].filter((m) => existsSync(join(root, `ran-view-${m}`)));
+      assert.equal(ran.length, 0);
+    },
+  );
+});

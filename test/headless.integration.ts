@@ -9,8 +9,9 @@ import { createServer } from 'node:net';
 import { readToken } from '../src/config.ts';
 test(
   'one headless process serves UI and reminders, exits cleanly, and recovers after restart',
-  // B-076: CI took 10.3-10.9 s, once 14.95 s (PR #503), and passed 15 s twice on 2026-11-18 (PR #508): 30 s keeps 2x margin.
-  { timeout: 30000 },
+  // B-076: CI took 10.3-10.9 s, once 14.95 s (PR #503), and passed 15 s twice on 2026-11-18 (PR #508): 30 s kept 2x margin.
+  // 2026-12-26: CI takes 20.5-28.5 s and passed 30 s twice in a night (trains #2709, #2723): 60 s keeps 2x margin.
+  { timeout: 60000 },
   async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-process-'));
     let child: ChildProcess | undefined;
@@ -27,7 +28,7 @@ test(
       child = processChild;
       await new Promise<void>((resolve, reject) => {
         // B-076-T06: the first output line, not a startup-speed check. Five integration files start services at once;
-        // run 47034658996 (Linux validate) missed a fixed 5 s here. 15 s, still inside the test's own 30 s limit.
+        // run 47034658996 (Linux validate) missed a fixed 5 s here. 15 s, still inside the test's own 60 s limit.
         const timer = setTimeout(() => reject(new Error('Nodo startup timed out')), 15000);
         processChild.once('exit', (code) => {
           clearTimeout(timer);
