@@ -4,10 +4,11 @@
   "parent": "B-498",
   "title": "Plan the upgrade of Calvary to Debian 12 bookworm",
   "goal": "Calvary gets security fixes again",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A short plan in docs/acceptance/ chooses in-place upgrade or reflash (Debian 12 bookworm or Raspberry Pi OS bookworm) and keeps the DevTerm hardware working (the clockworkpi kernel and drivers); lists the NERV state to back up and restore (~/.nerv, keys, the enrolment) and how the base re-joins the Kaji mesh; the Node runtime per docs/decisions/node-upgrades.md; the clockworkpi apt source (keep with a signed key, or drop)",
-    "The owner's copy-paste steps (npm run new -- owner-check) for B-498-T02, each with the machine and the expected result, and a rollback"
+    "The owner's copy-paste steps (npm run new -- owner-check) for B-498-T02, each with the machine and the expected result, and a rollback",
+    "2026-12-26, verified on main by a reader who did not build it, closed: Document step, no code: docs/acceptance/b498-calvary-bookworm-upgrade.md: in-place chosen, vendor kernel held, state backup and Kaji re-join, Node, clockworkpi source off, steps 0-6 with machine and expected result, rollbacks A and B. The run is B-498-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-21. Reads the host over ssh, no change to it. Not a measurement. Target 2026-12-22.",
-    "reviewed": "2026-12-21",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-21. Reads the host over ssh, no change to it. Not a measurement. Target 2026-12-22. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
