@@ -300,6 +300,8 @@ const CONFIRM_NEXT: Record<ConfirmRefused['next'], string> = {
   repair: 'Nothing was changed. NERV runs: put that back as it was, then run the same command again.',
   steps: 'Nothing was changed. The update is not healthy: go on with the next steps it printed.',
   fence: 'Nothing was changed. Use the number in the first step the uncertain update printed.',
+  manual:
+    'Nothing was changed. Follow the other steps the update printed: stop the service and use nerv nodes lifecycle-release or nerv nodes lifecycle-recover.',
 };
 /** B-589-T02: `--confirm-running FENCE` closes an uncertain update of a healthy NERV; it updates and restarts nothing. */
 async function confirmRunning(host: ServiceHost, fence: number): Promise<NervUpdateReport> {

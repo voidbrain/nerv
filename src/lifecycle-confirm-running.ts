@@ -22,10 +22,11 @@ import {
 /**
  * A refusal, with what the owner does next: `again` when NERV or the updater was only busy, `repair` when something
  * beside a healthy NERV has to be put back first, `steps` when the update is not healthy and its other steps apply,
- * `fence` when no update can be confirmed under the typed number.
+ * `fence` when no update can be confirmed under the typed number, `manual` when this command cannot check the service
+ * and the owner has to resolve the update by hand.
  */
 export class ConfirmRefused extends Error {
-  readonly next: 'again' | 'repair' | 'steps' | 'fence';
+  readonly next: 'again' | 'repair' | 'steps' | 'fence' | 'manual';
   constructor(message: string, next: ConfirmRefused['next']) {
     super(message);
     this.next = next;
@@ -162,7 +163,7 @@ export async function confirmRunningUpdate(host: ServiceHost, fence: number): Pr
     if (!now || now === receipt.identity)
       throw new ConfirmRefused(`The process that ran the update still runs (pid ${receipt.pid}).`, 'again');
   }
-  if (!host.health) throw Error('This service has no health check.');
+  if (!host.health) throw new ConfirmRefused('This service has no health check.', 'manual');
   let health: ServiceHealthCheck, changed: string[];
   try {
     health = await host.health(plan);

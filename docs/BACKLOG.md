@@ -3126,7 +3126,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-589-t01"></a>B-589-T01 — Failing test first: the last look waits for a busy doctor and names what differs | — | 0 h | 2 h | Implemented; verification pending | — | [B-589-T03](#b-589-t03) | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded |
-| 🟢 Small | <a id="b-589-t04"></a>B-589-T04 — Failing test first: "This service has no health check" does not end with "Try again" | — | 0 h | 0.5 h | Planned | — | — | updates-and-reliability | [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded |
+| 🟢 Small | <a id="b-589-t04"></a>B-589-T04 — Failing test first: "This service has no health check" does not end with "Try again" | — | 0 h | 0.5 h | Implemented; verification pending | — | — | updates-and-reliability | [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented |
 | 🟡 Medium | <a id="b-589-t03"></a>B-589-T03 — Decide and build: NERV starts again after a crash while an update is held | — | 0 h | 3 h | Planned | [B-589-T01](#b-589-t01) | — | updates-and-reliability | [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded |
 | 🔴 Large | **Total** | 3 h (1 of 4 steps) | 0 h (0 of 4 steps recorded) | 5.5 h | 1 of 4 completed | | | | |
 
@@ -3145,7 +3145,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded. — |
+| PR / evidence | Steps: B-589-T01: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded · B-589-T02: [PR #2531](https://github.com/voidbrain/nerv/pull/2531) recorded; [PR #2561](https://github.com/voidbrain/nerv/pull/2561) closed, records PR · B-589-T03: [PR #2524](https://github.com/voidbrain/nerv/pull/2524) recorded · B-589-T04: [PR #2561](https://github.com/voidbrain/nerv/pull/2561) recorded; [PR #2708](https://github.com/voidbrain/nerv/pull/2708) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
