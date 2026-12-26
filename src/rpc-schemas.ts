@@ -1,4 +1,4 @@
-import { MAX_WITH_PAGE } from './comms-view.ts';
+import { MAX_ADVISER_TOOLS, MAX_WITH_PAGE } from './comms-view.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { HISTORY_LIMIT } from './history.ts';
 
@@ -870,7 +870,7 @@ export const methodSchemas = {
       request: { type: 'string', minLength: 1, maxLength: MAX_WITH_PAGE },
       tools: {
         type: 'array',
-        maxItems: 80,
+        maxItems: MAX_ADVISER_TOOLS,
         items: {
           type: 'object',
           required: ['name', 'about'],
