@@ -30,7 +30,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2746,
+      "note": "four of five tests"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]

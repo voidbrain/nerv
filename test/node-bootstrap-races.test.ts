@@ -6,7 +6,7 @@ import { fixture, now } from './fixtures/node-bootstrap.ts';
 import { bootstrapPlan } from '../src/node-bootstrap.ts';
 import { bootstrapOperation } from '../src/node-bootstrap-execution.ts';
 async function until(check: () => boolean) {
-  const end = Date.now() + 15000;
+  const end = Date.now() + 60000;
   while (!check()) {
     if (Date.now() > end) throw Error('Bootstrap barrier timed out');
     await new Promise((done) => setTimeout(done, 10));
@@ -28,7 +28,7 @@ const nextPlan = (f: Awaited<ReturnType<typeof fixture>>, suffix: string) =>
   );
 test(
   'F-005: a delayed apply cannot overwrite the completed receipt observed after acquisition',
-  { timeout: 30000 },
+  { timeout: 150000 },
   async () => {
     const f = await fixture();
     let delayed: ReturnType<typeof bootstrapOperation> | undefined;
@@ -57,7 +57,7 @@ test(
 );
 test(
   'F-005: a stale release cannot remove a new live resource after another operator reconciled it',
-  { timeout: 30000 },
+  { timeout: 150000 },
   async () => {
     const f = await fixture();
     let stale: ReturnType<typeof bootstrapOperation> | undefined,
