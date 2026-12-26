@@ -402,6 +402,18 @@ test(
         await evaluate(`${flip}.click()`);
         assert.ok(await settled(() => store.listPushSubscriptions().length === 0), 'and lets it go');
         await until(`${flip}.getAttribute('aria-checked') === 'false'`);
+        // F-130-T43: a permission that is not given is said here too, in the words of the Dashboard's Notifications.
+        const said = `document.querySelector('nerv-home .push-toggle + [role=status]').textContent.trim()`;
+        for (const [answer, words] of [
+          ['default', 'Not allowed: notifications stay off.'],
+          ['denied', 'Blocked on this device: allow notifications for NERV in its settings, then reload.'],
+        ]) {
+          await evaluate(
+            `window.Notification = { permission: '${answer}', requestPermission: async () => '${answer}' }; ${flip}.click()`,
+          );
+          await until(`${said} === ${JSON.stringify(words)}`);
+          await until(`${flip}.getAttribute('aria-checked') === 'false'`);
+        }
         assert.deepEqual(errors, [], 'no page errors');
       });
     }),

@@ -131,7 +131,12 @@ test('a shell that the hang-up ends at once leaves 129, however close the two si
       if (!shell) return;
       process.kill(Number(shell), 'SIGHUP');
       for (const end = performance.now() + (said.size % 5) / 20; performance.now() < end;);
-      process.kill(Number(first), 'SIGHUP');
+      try {
+        process.kill(Number(first), 'SIGHUP');
+      } catch (error) {
+        // On a slow machine the terminal's first process has gone by itself by now; its code still counts.
+        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+      }
     },
   });
   t.after(() => pool.hangUpAll());

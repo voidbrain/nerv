@@ -26,6 +26,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopStatus } from './workshop-status.ts';
+import { yourTurn } from '../../src/workshop-turn.ts';
 import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../src/workshop-cards.ts';
 import {
   isOwnersStep,
@@ -942,7 +943,10 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T52, F-164-T75: the Your turn tab's count: the owner's steps that can be done now. */
   protected readonly todoTotal = computed(() => {
     const v = this.graphView();
-    return v?.state === 'ready' ? v.graph.nodes.filter((n) => isOwnersStep(n) && n.state === 'available').length : 0;
+    if (v?.state !== 'ready') return 0;
+    const d = new Date();
+    const today = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    return yourTurn(v.graph.nodes, [], today).now.length;
   });
   protected readonly orderView = signal<SolutionOrderView | null>(null);
   protected readonly orderProblem = signal('');
