@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-011-T16",
+  "parent": "F-011",
+  "title": "The Mosaico tells a stopped print from a failed one",
+  "goal": "The owner stopped a print and read that it failed",
+  "status": "planned",
+  "acceptance": [
+    "Owner, 2026-12-26: 'mosaico said failed but it was stopped'. The printer says FAILED for both; the panel gets 'stopped' for a cancelled print (0300-400C) or one that ended early with no error, and 'failed' only for an error of the printer's own"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "companion-and-phone"
+  ]
+}
