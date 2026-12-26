@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River: a paused queue's waiting cards and lines go quiet",
   "goal": "River: a paused queue's waiting cards and lines go quiet",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-24 in chat: \"river disabled / stopped queues / should their cards / lines go disabled\", then \"the disabled q cards and lines color?\"",
     "Owner 2026-12-24 in chat, on the pictures of that day (today beside proposed, invented data; not in Git): \"yes grey queues\": grey with the pause sign, and no times on the waiting cards",
@@ -16,7 +16,10 @@
     "Today a paused queue's cards still say \"waiting\" in the warning colour, and the paused word stands only in the head's small text and the card's note. F-221-T04 asks for the badge's word (Paused in place of Running or Waiting) and the buttons: this step takes the look, and whichever is built first does the badge",
     "Bricks first: bx-river has no input for a quiet queue. It needs one on RiverQueue that its bands, their badge and meter, and its lines follow, and the pause sign; no rule of NERV's reaches into the part. Its lines have a \"faded\" tone (one pixel, border colour), too faint here. The Bricks step is bricks:F-033-T63",
     "Seen while drawing: a paused queue's cards still give times (\"next … ~11:00\"), though nobody knows when it goes on. They go (owner, 2026-12-24)",
-    "After #2573 and #2577, which change the same files. Failing browser test first, Italian and English, axe in light, dark and Eva, 1440 and 390 px"
+    "After #2573 and #2577, which change the same files. Failing browser test first, Italian and English, axe in light, dark and Eva, 1440 and 390 px",
+    "2026-12-26, why F-238-T08 does not hold this step: its return lines (work sent back, its fixing batch) are another kind of line and landed in #2573; it is kept Implemented for its own checks, and nothing here reads them",
+    "2026-12-26, implemented on 🧱 Bricks 0.41.0 (RiverQueue.quiet): a paused queue has an outlined Paused / In pausa in its head, its waiting cards say paused / in pausa in the quiet grey, its lines are thin with a pause sign and no arrow, and no card of it says a time (the pool says \"no day\" for what waits on it). A queue above the number of queues is the maximum there is today (F-274 is not built): the same look with Held / Sospesa and its reason on the line under the head; a stopped queue has the badge Stopped / Fermata. The word paused is no longer repeated in the head and the card note. This does the head and waiting-card word of F-221-T04 for Paused; its buttons and its Stuck and Waiting reasons stay there",
+    "2026-12-26, known limits: a step still running in a paused queue keeps its look but says no finish time, as in a queue above the number; a batch whose steps are done and whose PR still lands in a paused queue says Finished with its landing line instead of Waiting, for Bricks 0.41.0 draws every waiting batch of a quiet queue as held (a quiet mark per batch in Bricks would undo it). Tests: test/workshop-river-quiet-queue.browser.mjs, committed failing first: en and it, light, dark and both Eva modes, 1440 and 390 px, axe and text contrast clean. Three expectations changed on purpose: the head says Paused in a badge (test/workshop-river-queue-feedback.browser.mjs, test/river-queue-health.browser.mjs)"
   ],
   "dependsOn": [
     "F-238-T08"
@@ -39,15 +42,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-24, without the Bricks part. Not a measurement.",
-    "reviewed": "2026-12-24",
-    "agentHours": 2
+    "estimate": "0 h left: built",
+    "basis": "Built 2026-12-26. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2632,
+      "note": "recorded"
+    },
+    {
+      "pr": 2787,
       "note": "recorded"
     }
   ],
