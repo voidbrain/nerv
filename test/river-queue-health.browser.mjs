@@ -348,13 +348,14 @@ for (const [language, words] of /** @type {const} */ ([
 // B-612, "no hidden queues": with one queue left of five, Q-02 is stopped and holds steps, Q-03's work is done and its PR
 // open, Q-04 is paused, and Q-05's batch is closed with its PR open. Each keeps its lane and says why; the queue set for
 // later comes after them under one name, and Q-02's head names the agent its batch ran with, not the later one's.
+// Changed with F-181-T62: a badge says Stopped or Paused in the head, the reason on the line under it.
 for (const [language, words] of /** @type {const} */ ([
   [
     'en',
     {
-      stopped: 'Q-02 stopped, holds 10 steps, over the number you set · antigravity',
+      stopped: 'Q-02 Stopped antigravity ⋯ holds 10 steps, over the number you set',
       landing: 'Q-03 landing 1 PR, over the number you set',
-      paused: 'Q-04 paused, holds 2 steps, over the number you set',
+      paused: 'Q-04 Paused ⋯ holds 2 steps, over the number you set',
       closed: 'Q-05 landing 1 PR, over the number you set',
       menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Ask Misato'],
       stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Ask Misato'],
@@ -363,9 +364,9 @@ for (const [language, words] of /** @type {const} */ ([
   [
     'it',
     {
-      stopped: 'Q-02 fermata, tiene 10 passi, oltre il numero che hai scelto · antigravity',
+      stopped: 'Q-02 Fermata antigravity ⋯ tiene 10 passi, oltre il numero che hai scelto',
       landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
-      paused: 'Q-04 in pausa, tiene 2 passi, oltre il numero che hai scelto',
+      paused: 'Q-04 In pausa ⋯ tiene 2 passi, oltre il numero che hai scelto',
       closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
       menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Chiedi a Misato'],
       stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Chiedi a Misato'],

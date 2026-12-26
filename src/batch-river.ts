@@ -337,11 +337,14 @@ export function overNumberText(
     runs,
     steps,
     prs = 0,
+    badged = false,
   }: {
     control?: 'paused' | 'stopped';
     runs: boolean;
     steps: number;
     prs?: number;
+    /** F-181-T62: a badge beside these words says the control already. */
+    badged?: boolean;
   },
   t: Record<
     | 'rvOver'
@@ -362,7 +365,7 @@ export function overNumberText(
       : steps
         ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
         : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
-  const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
+  const words = [...(control && !badged ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
   return t.rvOver.replace('{why}', words.join(', '));
 }
 

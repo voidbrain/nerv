@@ -19,16 +19,16 @@ const WORDS = {
   en: {
     paused: 'Paused',
     card: 'paused',
-    over: 'Over the number',
-    overCard: 'over the number',
+    over: 'Held',
+    overCard: 'held',
     holds: 'holds 2 steps, over the number you set',
     running: 'Running',
   },
   it: {
     paused: 'In pausa',
     card: 'in pausa',
-    over: 'Oltre il numero',
-    overCard: 'oltre il numero',
+    over: 'Sospesa',
+    overCard: 'sospeso',
     holds: 'tiene 2 passi, oltre il numero che hai scelto',
     running: 'In corso',
   },
@@ -125,16 +125,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 5`, 10000);
           await until(`${river}.querySelectorAll('.bx-rv-head-quiet').length > 0`, 10000);
-          const heads = /** @type {[string | null, string][]} */ (
+          const heads = /** @type {[string | null, string, boolean][]} */ (
             await evaluate(`[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [
               h.querySelector('.bx-rv-head-quiet')?.textContent.trim() ?? null,
-              h.querySelector('.bx-rv-head-meta')?.textContent.trim() ?? '',
+              h.textContent.replace(/\\s+/g, ' '),
+              [...h.querySelectorAll('.bx-rv-head-quiet .bx-badge')].every((x) => x.scrollWidth <= x.clientWidth),
             ])`)
           );
           assert.deepEqual(
             heads.map(([badge]) => badge),
             [w.paused, null, w.paused, w.over, w.paused],
             look,
+          );
+          assert.ok(
+            heads.every(([, , whole]) => whole),
+            `each badge is whole, ${look}`,
           );
           // The badge says it once; above the number the reason stays in full.
           assert.ok(!heads[0]?.[1].includes(w.card), heads[0]?.[1]);
