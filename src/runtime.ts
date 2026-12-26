@@ -23,13 +23,13 @@ import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
+import { PROCESS_GONE, REFUSED_BEFORE_GATE, RpcFault, type Method, type ModelCall } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
 import { ThinkingRegistry, type ThinkingEntry } from './thinking.ts';
 import { PieceModelRelay } from './orchestration-link.ts';
-import { ProcessClient } from './process-client.ts';
+import { ProcessClient, STARTUP_MS } from './process-client.ts';
 import { RequestQueue, type QueueSnapshot } from './request-queue.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { RetriedSortie } from './store-sorties.ts';
@@ -247,6 +247,9 @@ import { LaneStarter } from './lane-starter.ts';
 import { Lanes, type LaneStart } from './lanes.ts';
 import { nextLaneRefs, type LaneNext } from './lane-next.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
+/** B-586-T04: growing pauses before trying the tools process again after a failed start (5 retries, then give up). */
+const TOOLS_RETRY_PAUSES_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
+
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
@@ -279,12 +282,19 @@ export class Runtime implements StoreApi {
       modelsApi?: string;
       /** B-542-T02 (tests only): the nervous process's RPC timeout, for a test that waits out a stalled runner. */
       rpcTimeoutMs?: number;
+      /** B-586-T04 (tests only): stand-in tools process, short retry pauses and log sink. */
+      toolsEntry?: URL;
+      toolsRetryPausesMs?: readonly number[];
+      toolsLog?: (message: string) => void;
     } = {},
   ) {
     this.database = database;
     this.home = home;
     this.testOpenPrs = test.openPrs;
     this.testFreeGB = test.freeGB;
+    this.testToolsEntry = test.toolsEntry;
+    this.testToolsRetryPausesMs = test.toolsRetryPausesMs;
+    this.testToolsLog = test.toolsLog;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -1037,16 +1047,27 @@ export class Runtime implements StoreApi {
   proposePilot(domain: string, now = new Date()): Promise<boolean> {
     return this.pilotsController.proposePilot(domain, now);
   }
+  private readonly testToolsEntry?: URL;
+  private readonly testToolsRetryPausesMs?: readonly number[];
+  private readonly testToolsLog?: (message: string) => void;
+  private closed = false;
   private toolsClient?: ProcessClient;
   /** The tools process, started the first time a granted MCP tool is needed (F-021). */
   private toolsProcess(): ProcessClient {
-    if (!this.toolsClient)
+    if (!this.toolsClient) {
+      if (this.closed) throw new RpcFault(PROCESS_GONE, 'tools process unavailable.');
       this.toolsClient = new ProcessClient(
-        new URL('./tools-process.ts', import.meta.url),
+        this.testToolsEntry ?? new URL('./tools-process.ts', import.meta.url),
         this.home ? [this.home] : [],
         'tools',
         30_000,
+        STARTUP_MS,
+        {
+          retryPausesMs: this.testToolsRetryPausesMs ?? TOOLS_RETRY_PAUSES_MS,
+          ...(this.testToolsLog ? { log: this.testToolsLog } : {}),
+        },
       );
+    }
     return this.toolsClient;
   }
   private alertPoller?: AlertPoller;
@@ -2500,6 +2521,7 @@ export class Runtime implements StoreApi {
   }
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
+    this.closed = true;
     this.laneStarter?.stop();
     try {
       this.queueSupervisorValue?.stop();

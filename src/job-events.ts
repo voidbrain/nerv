@@ -104,6 +104,22 @@ function testResult(output: string): NonNullable<JobEvent['result']> {
 /** The counts of a claude message that make its tokens, as the job's end adds them up (`parseAgentOutput`). */
 const COUNTED = ['input_tokens', 'output_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'];
 
+/** B-591-T02: one claude assistant message's usage, keyed by its id so later blocks replace, never add. */
+export function claudeMessageUsage(
+  message: unknown,
+): { id: string; usage: Record<string, unknown>; tokens: number } | undefined {
+  const m = message as { type?: unknown; message?: { id?: unknown; usage?: unknown } } | null;
+  const id = str(m?.message?.id);
+  const usage = m?.type === 'assistant' && id ? m.message?.usage : undefined;
+  if (!usage || typeof usage !== 'object' || Array.isArray(usage)) return undefined;
+  const u = usage as Record<string, unknown>;
+  const counts = COUNTED.map((name) => u[name]).filter(
+    (n): n is number => Number.isSafeInteger(n) && (n as number) >= 0,
+  );
+  if (!counts.length) return undefined;
+  return { id, usage: u, tokens: counts.reduce((a, b) => a + b, 0) };
+}
+
 export class JobEventParser {
   /** Lines that were not a valid event stream line. */
   skipped = 0;
@@ -144,15 +160,8 @@ export class JobEventParser {
       cwd?: unknown;
       message?: { id?: unknown; usage?: Record<string, unknown> | null; content?: unknown };
     } | null;
-    const id = str(m?.message?.id);
-    const usage = m?.type === 'assistant' && id ? m.message?.usage : undefined;
-    if (usage) {
-      const counts = COUNTED.map((name) => usage[name]).filter((n) => Number.isSafeInteger(n) && (n as number) > 0);
-      this.used.set(
-        id,
-        (counts as number[]).reduce((a, b) => a + b, 0),
-      );
-    }
+    const report = claudeMessageUsage(message);
+    if (report) this.used.set(report.id, report.tokens);
     if (m?.type === 'system' && str(m.cwd)) this.folder = `${str(m.cwd)}/`;
     const content = m?.message?.content;
     if (!Array.isArray(content) || (m?.type !== 'assistant' && m?.type !== 'user')) return [];

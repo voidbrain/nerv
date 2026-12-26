@@ -509,15 +509,14 @@
     {
       "id": "browser-workshop-n",
       "files": [
-        "test/workshop-river-queue-feedback.browser.mjs",
-        "test/workshop-river-added-queue.browser.mjs"
+        "test/workshop-river-queue-feedback.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 22
+      "minimumTests": 20
     },
     {
       "id": "browser-workshop-o",
@@ -607,6 +606,7 @@
       "id": "browser-workshop-y",
       "files": [
         "test/update-banner.browser.mjs",
+        "test/workshop-river-added-queue.browser.mjs",
         "test/workshop-river-what-if.browser.mjs",
         "test/workshop-river-fit.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs"
@@ -618,7 +618,7 @@
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 13
+      "minimumTests": 17
     },
     {
       "id": "browser-workshop-z",
@@ -664,6 +664,7 @@
       "files": [
         "test/job-changes.browser.mjs",
         "test/double-press-full.browser.mjs",
+        "test/workshop-draws-first.browser.mjs",
         "test/timeline-queue-above.browser.mjs"
       ],
       "families": [
@@ -671,7 +672,7 @@
         "workshop-graph",
         "accessibility"
       ],
-      "minimumTests": 5
+      "minimumTests": 7
     },
     {
       "id": "browser-workshop-s",

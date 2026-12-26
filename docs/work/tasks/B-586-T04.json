@@ -4,7 +4,7 @@
   "parent": "B-586",
   "title": "The tools process is tried again after a failed start, and nerv engines start says when the program is missing",
   "goal": "One failed start of the tools process does not leave it unavailable until NERV restarts, and a missing engine program gives a plain message",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "When the tools process cannot start, such as with no file number left, NERV tries again with a growing pause and up to a limit, and says that it is trying again or has given up; today it stays unavailable until NERV restarts, even with file numbers free again (failing test first; review of #2601, point 1). A call that was under way is not sent a second time.",
     "nerv engines start (defaultSpawn in src/engine-lifecycle.ts) listens for the error of a program that cannot start and ends with a plain message; today the command ends with the raw error (failing test first; point 2).",
@@ -21,6 +21,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2716,
+      "train": 2722,
+      "commit": "781f3d8640eac1c9b3d7056690c36f822d11bf23"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -35,7 +44,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2716,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
