@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 10 | 112 | 102 |
+| **This week** | 21 | 10 | 113 | 102 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 136 | 180 |
+| **Open** | 136 | 181 |
 | **Require Human 🧑** | 19 | 4 |
 
 ### Require Human 🧑
@@ -36,7 +36,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 1331 h agent + 30.5 h owner across 911 open steps of 134 features and 175 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 1332.5 h agent + 30.5 h owner across 912 open steps of 134 features and 176 other records. 178.25 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -13994,6 +13994,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-21 |
 | Verification | Pending |
 | Reviewed | 2026-12-21 |
+
+</details>
+
+---
+
+### <a id="b-618"></a>[🐞 B-618](#top)
+
+**Text typed into a terminal while NERV joins again can be dropped without a word**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-618-T01 — Text typed into a terminal while NERV joins again can be dropped without a word (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found in the review of #2700 (F-174-T72), 2026-12-25: src/terminal-host-link.ts keeps at most 256 KB of what is typed or pasted while the service joins its terminals again. More than that is dropped whole, on purpose, but nobody is told: the owner believes that the text arrived. |
+| **Reproduce** | Paste more than 256 KB into a terminal while the service is joining the terminal host again |
+| **Check** | The terminal's own window says once that what was typed meanwhile was not sent |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-618-t01"></a>B-618-T01 — Text typed into a terminal while NERV joins again can be dropped without a word | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #2703](https://github.com/voidbrain/nerv/pull/2703) implemented |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-618.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-618-T01: [PR #2703](https://github.com/voidbrain/nerv/pull/2703) implemented. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-25 |
+| Verification | Pending |
+| Reviewed | 2026-12-25 |
 
 </details>
 

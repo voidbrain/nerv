@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-618-T01",
+  "parent": "B-618",
+  "title": "Text typed into a terminal while NERV joins again can be dropped without a word",
+  "goal": "Text typed into a terminal while NERV joins again can be dropped without a word",
+  "status": "implemented",
+  "acceptance": [
+    "The terminal's own window says once that what was typed meanwhile was not sent"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2703,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

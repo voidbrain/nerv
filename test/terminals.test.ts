@@ -1065,3 +1065,29 @@ test("F-174-T05: an agent's window hears its state and line when they change; a 
   await until(() => plain.out().includes('secret'));
   assert.ok(!plain.text.some((x) => x.includes('says')));
 });
+
+test('B-618: inputLost reaches only connected pages of affected terminals, with no queue', async (t) => {
+  const b = await base(t);
+  const first = await b.open();
+  const second = await b.open();
+  const absent = await b.open();
+  const one = await joined(b, first);
+  const two = await joined(b, second);
+  await until(() => one.text.includes('{"live":true}') && two.text.includes('{"live":true}'));
+  b.host.say({ type: 'inputLost', ids: [first, absent] });
+  await until(() => one.text.includes('{"inputLost":true}'));
+  await new Promise((done) => setTimeout(done, 30));
+  assert.deepEqual(
+    one.text.filter((x) => x.includes('inputLost')),
+    ['{"inputLost":true}'],
+  );
+  assert.deepEqual(
+    two.text.filter((x) => x.includes('inputLost')),
+    [],
+    'a terminal whose input was not dropped hears nothing',
+  );
+  const late = await joined(b, absent);
+  await until(() => late.text.includes('{"live":true}'));
+  await new Promise((done) => setTimeout(done, 30));
+  assert.deepEqual(late.text, ['{"live":true}']);
+});

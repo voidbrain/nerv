@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { WebSocket } from 'ws';
 import { endsOf, fakeNodePty, makeEnv, makePage, TOKEN, until } from './fixtures/terminal-host.ts';
 import { Store } from '../src/store.ts';
 import { createSocketHostLink } from '../src/terminal-host-link.ts';
@@ -341,5 +342,90 @@ test(
         .sort(),
       [0, 129],
     );
+  },
+);
+
+test(
+  'B-618: pasting over 256 KB while NERV joins again tells that terminal once, with none of what was typed kept',
+  posix,
+  async (t) => {
+    const { store, socketPath, secretPath, makeTerminals } = makeEnv(t);
+    const { spawned, loadPty } = fakeNodePty();
+    const host = await startHostServer({ socketPath, secretPath, loadPty, hangUpMs: 30 });
+    t.after(() => host.close());
+    let release: () => void = () => {};
+    let hold = false;
+    let readyCount = 0;
+    const logs: string[] = [];
+    const linkFactory = createSocketHostLink({
+      socketPath,
+      secretPath,
+      ensureRunning: async () => {},
+      isAlive: () => (hold ? new Promise<boolean>((done) => (release = () => done(true))) : Promise.resolve(true)),
+      retryDelaysMs: [5],
+      onLog: (line) => logs.push(line),
+    });
+    const terminals = makeTerminals(
+      { ensureRunning: async () => {}, isAlive: async () => true },
+      {
+        startHost: (hear) =>
+          linkFactory((e) => {
+            if (e.type === 'ready') readyCount++;
+            hear(e);
+          }),
+      },
+    );
+    t.after(() => terminals.leave());
+    const { id: first } = await terminals.open({ folder: 'home' }, 'dashboard');
+    const { id: second } = await terminals.open({ folder: 'home' }, 'dashboard');
+    const { ask, show } = await makePage(t, store, terminals);
+    const ticketRes = await ask('POST', `/${first}/ticket`);
+    const origin = new URL(ticketRes.url).origin;
+    const { ticket } = (await ticketRes.json()) as { ticket: string };
+    const heardFirst: string[] = [];
+    const url = `${origin.replace('http', 'ws')}/terminal?ticket=${ticket}`;
+    const client = new WebSocket(url, { headers: { origin } });
+    t.after(() => client.terminate());
+    client.on('message', (d) => heardFirst.push(String(d)));
+    await until(() => heardFirst.includes('{"live":true}'), 'first page connected');
+    const heardSecond = await show(second);
+
+    const readyBefore = readyCount;
+    hold = true;
+    host.dropClient();
+    await until(() => heardFirst.includes('{"rejoining":true}'), 'rejoining');
+    const secret = 'invented-secret-input-';
+    const chunk = Buffer.from(secret.repeat(Math.ceil((32 * 1024) / secret.length)).slice(0, 32 * 1024));
+    for (let i = 0; i < 10; i++) client.send(chunk);
+    await until(() => heardFirst.includes('{"inputLost":true}'), 'first terminal hears inputLost');
+    hold = false;
+    release();
+    await until(() => heardFirst.includes('{"rejoining":false}') && readyCount > readyBefore, 'joined again');
+    client.send(Buffer.from('after'));
+    await until(() => spawned[0]!.pty.written.some((b) => b.toString() === 'after'), 'typing resumes');
+    assert.deepEqual(
+      heardFirst.filter((m) => m === '{"inputLost":true}'),
+      ['{"inputLost":true}'],
+      'told once per join, not again',
+    );
+    assert.equal(
+      heardSecond.some((m) => m.includes('inputLost')),
+      false,
+      'the other terminal was not affected',
+    );
+    assert.deepEqual(
+      spawned[0]!.pty.written.map((b) => b.toString()),
+      ['after'],
+      'the dropped paste never reached the shell',
+    );
+    const sorties = store.ledger.sorties(10) as { id: string }[];
+    const dump = JSON.stringify({
+      heardFirst,
+      heardSecond,
+      logs,
+      sorties,
+      events: sorties.flatMap((s) => store.ledger.events(s.id)),
+    });
+    assert.ok(!dump.includes(secret), 'what was typed never appears in an event, log or ledger');
   },
 );
