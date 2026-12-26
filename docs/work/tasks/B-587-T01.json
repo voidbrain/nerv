@@ -4,7 +4,7 @@
   "parent": "B-587",
   "title": "Failing test first, then Your turn leaves out an owner step until its date",
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day"
   ],
@@ -17,6 +17,10 @@
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Implemented on branch coding/job-b-587-t01-c98f48d4: yourTurn takes today and leaves out an available owner step until its notBefore day; the tab's number and the ready list use it. 0 h remain."
+    },
     {
       "date": "2026-12-23",
       "text": "Landed in a merge train",
