@@ -778,6 +778,23 @@ describe('B-565-T02 secrets with Markdown marks', () => {
     assert.doesNotMatch(redactOutput(`jwt ${jwt} end`), /zdWI|c2ln/);
   });
 
+  it('hides a token whose first letters are cut by marks', () => {
+    for (const [text, hidden] of [
+      [`**ghp**_${part}`, '**[redacted]'],
+      [`gh**p_${part}**`, '[redacted]**'],
+      [`**github**_pat_${part}`, '**[redacted]'],
+      [`\`sk\`-ant-${part}`, '`[redacted]'],
+      ['AK**IAINVENTEDINVENTED**', '[redacted]**'],
+      [`**xoxb**-${part}`, '**[redacted]'],
+      [`AI*za${'aB3-x'.repeat(7)}*`, '[redacted]*'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden, text);
+    const jwt = `**ey**JhbGciOi${'hbGciOi'.repeat(2)}.e**y**J${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+    assert.doesNotMatch(redactOutput(`jwt ${jwt} end`), /hbGci|zdWI|c2ln/);
+    const words = 'The **gh**p_ prefix, **sk**-lists, `AK`IA and **AI**za are names, not tokens.';
+    assert.equal(redactOutput(words), words);
+  });
+
   it('a token next to a mark never takes the name of the secret after it', () => {
     assert.doesNotMatch(redactOutput(`sk-ant-${part}*Bearer ${part}`), /invented/i);
     assert.doesNotMatch(redactOutput(`xoxb-${part}\`https://user:${value}@host.invalid/x`), /invented/i);
