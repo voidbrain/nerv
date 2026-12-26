@@ -369,6 +369,12 @@ export async function prepareBlueprintPrint(phrase: string, read: GrantedRead): 
       if (/not found/i.test((e as Error).message)) continue;
       return notSliced(`FPVBuddy could not be read: ${(e as Error).message} Nothing was sliced.`);
     }
+    if (parsed.face)
+      return ask(
+        phraseLanguage(phrase) === 'it'
+          ? `I pezzi di ${drone.name} vengono da Blueprints e li gira Bambu Studio: il verso non lo posso scegliere. Chiedimelo senza il verso, oppure affettali tu in Bambu Studio.`
+          : `${drone.name}'s parts come from Blueprints and Bambu Studio turns them: I cannot choose the way up. Ask without it, or slice them yourself in Bambu Studio.`,
+      );
     const lead = digit?.[2] ?? (parsed.part && LEADING_PLURAL.exec(phrase)?.[1]);
     const part = lead ? `${lead} ${attempt.part}` : attempt.part;
     return preparePlate(drone, part, parsed.count, Boolean(parsed.one), read, phraseLanguage(phrase));

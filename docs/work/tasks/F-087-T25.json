@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-087-T25",
+  "parent": "F-087",
+  "title": "A print request can say which way up the part lies",
+  "goal": "The owner chooses the direction when NERV's own choice does not suit the part",
+  "status": "implemented",
+  "acceptance": [
+    "Owner's print of 2026-12-26: a soft TPU case was to be stood on its side, because the check counts only the overhang's area. A phrase that ends in face down, upside down, capovolto, as modelled or com'è modellato is sliced that way, and the reply says that way's overhang and bridge",
+    "With no such words the choice stays as it was; the check still stops a part that will fail that way",
+    "With Blueprints connected NERV never read its own parts library, so a part of a thing that is no drone (this case) could not be printed: such a part now comes from the library; a drone's or its model's part still comes from Blueprints, and a way up asked for it is refused in words"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/print-job.ts",
+    "src/printability.ts",
+    "src/blueprint-print.ts",
+    "src/executors.ts",
+    "docs/work/tasks/F-087-T25.json"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}

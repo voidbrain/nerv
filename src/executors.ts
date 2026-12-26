@@ -23,7 +23,7 @@ import { parseAreaEditRequest } from './area-edit.ts';
 import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
-import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
+import { libraryOnlyPart, preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
 import {
   controlBasePrinter,
   readBasePrinter,
@@ -1554,8 +1554,8 @@ function executeRaw(
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
       // F-121-T05: with FPVBuddy and Blueprints granted, the coordinator reads the part from the drone's blueprint.
-      if (config && blueprintPrintReady(config.tools)) {
-        const phrase = text(args, 'phrase');
+      const phrase = text(args, 'phrase');
+      if (config && blueprintPrintReady(config.tools) && !libraryOnlyPart(backend.fleet, phrase)) {
         if (phrase.length > 500) throw new Error('Print phrase must contain 1–500 characters.');
         return {
           handled: true,
@@ -1565,12 +1565,12 @@ function executeRaw(
         };
       }
       if (slicer && slicer !== config.base.id) {
-        return preparePrintPartFor(backend.fleet, home, text(args, 'phrase'), slicer);
+        return preparePrintPartFor(backend.fleet, home, phrase, slicer);
       }
       return printPartByChat(
         backend.fleet,
         home,
-        text(args, 'phrase'),
+        phrase,
         (request, content) => sliceLibraryPart(home!, request, content, backend.slicerExec),
         Boolean(config?.prints?.printer),
       );

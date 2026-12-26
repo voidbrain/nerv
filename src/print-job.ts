@@ -31,7 +31,7 @@ import { readConfig } from './config.ts';
 import { knownColour } from './print-colour.ts';
 import { flat } from './outside-text.ts';
 import { plateLabel, warningLines, type SlicePlate, type SliceWarning } from './print-plate.ts';
-import { checkPrintability } from './printability.ts';
+import { checkPrintability, type Orientation } from './printability.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -54,6 +54,8 @@ export interface PrintPartPhrase {
   count?: number;
   /** F-121-T06: the part began with "un", "uno", "una", "a" or "an": one piece of it. */
   one?: true;
+  /** F-087: the way up the owner asked for; absent: NERV chooses. */
+  face?: Orientation['id'];
 }
 
 /** What the slicing base receives: the part identity and the job, never a path outside its own cache. */
@@ -143,6 +145,11 @@ const LEADING_COUNT = /^(\d{1,3})\s+(.+)$/u;
 /** F-121-T06: "Smoke, anche 2 copie", "Smoke due copie", "Smoke x2". */
 const TRAILING_COUNT =
   /^(.+?)[,;]?\s+(?:(?:e|and|anche|also)\s+)*(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3}|[a-z]+)\s+(?:pezzi|copie|pieces|copies))$/iu;
+/** F-087: how the part lies, said last: "face down", "capovolto", "as modelled". */
+const FACES: readonly (readonly [Orientation['id'], RegExp])[] = [
+  ['top-down', /[,;]?\s+(?:face[\s-]down|upside[\s-]down|capovolt[oaie]|a\s+faccia\s+in\s+giù)$/iu],
+  ['as-modelled', /[,;]?\s+(?:as\s+modell?ed|com['’]è\s+modellat[oa]|come\s+sono\s+modellat[ie])$/iu],
+];
 /** F-121-T06: count words in Italian and English. */
 export const NUMBER_WORDS: Record<string, number> = {
   un: 1,
@@ -182,6 +189,8 @@ export function parsePrintPartPhrase(phrase: string): PrintPartPhrase | undefine
   const verb = VERB.exec(phrase.trim());
   if (!verb) return undefined;
   let rest = verb[1]!.trim();
+  const face = FACES.find(([, words]) => words.test(rest));
+  if (face) rest = rest.replace(face[1], '');
   let count: number | undefined;
   const leading = LEADING_COUNT.exec(rest);
   if (leading) {
@@ -194,7 +203,7 @@ export function parsePrintPartPhrase(phrase: string): PrintPartPhrase | undefine
     count = trailingCount;
     rest = trailing[1]!;
   }
-  const withCount = count ? { count } : {};
+  const withCount = { ...(count ? { count } : {}), ...(face ? { face: face[0] } : {}) };
   const connected = CONNECTOR.exec(rest);
   if (connected)
     return {
@@ -529,6 +538,18 @@ export function isPendingRemotePrint(value: unknown): value is PrintPartReply & 
 
 type Preparation = { reply: PrintPartReply } | { prepared: PreparedPrint; content: Buffer };
 
+/** F-087: whether the phrase names a part of a library model that is no drone's, which no blueprint can have. */
+export function libraryOnlyPart(fleet: FleetStore, phrase: string): boolean {
+  const parsed = parsePrintPartPhrase(phrase);
+  if (!parsed) return false;
+  const resolved = resolvePart(fleet, parsed);
+  return (
+    resolved.status === 'ok' &&
+    !resolved.drone &&
+    !fleet.listDrones().some((d) => fleet.droneModel(d.name)?.name === resolved.model)
+  );
+}
+
 /** Resolve a print phrase and read the part once: either a reply already (ask, missing file) or the prepared request. */
 export function preparePrintPart(fleet: FleetStore, home: string | undefined, phrase: string): Preparation {
   if (!phrase.trim() || phrase.trim().length > 500) throw new Error('Print phrase must contain 1–500 characters.');
@@ -562,7 +583,12 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   if (read.status !== 'ok')
     return { reply: { handled: true, sliced: false, reply: `${plan}. Not sliced: ${read.reason}` } };
   // F-087-T05: measured for the A1 before any slicer runs; a part that will fail stops here.
-  const check = checkPrintability(read.content, part.file.slice(part.file.lastIndexOf('.')), phraseLanguage(phrase));
+  const check = checkPrintability(
+    read.content,
+    part.file.slice(part.file.lastIndexOf('.')),
+    phraseLanguage(phrase),
+    parsed.face,
+  );
   if (!check.ok) return { reply: { handled: true, sliced: false, reply: `${plan}. ${check.text}` } };
   const rotation = check.best?.orientation;
   const orientation =
