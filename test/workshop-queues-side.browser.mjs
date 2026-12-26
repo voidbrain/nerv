@@ -2,7 +2,7 @@
 // F-164-T81 and F-164-T63, in Chrome (run `npm run build` first): the side column's Queues section lists each queue,
 // Parked and Not ranked with their step counts, and a click filters the steps view to one of them through the one
 // Queue filter; Generate Q-0N fills a new queue from the order as a draft "not yet committed", each choice saying
-// why. Italian and English; axe clean; no sideways scroll at phone width. Neutral invented data. With NERV_SHOTS set
+// why. B-612-T03: a queue above the saved number says why it is still there. Italian and English; axe clean; no sideways scroll at phone width. Neutral invented data. With NERV_SHOTS set
 // to a folder, it saves a screenshot per language, width and colour mode there (for the PR).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,8 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       section: 'Queues',
-      rows: ['Q-01 1', 'Q-02 1', 'Parked 1', 'Not ranked 3'],
+      rows: ['Q-01 1', 'Q-02 holds 1 step, over the number you set 1', 'Parked 1', 'Not ranked 3'],
+      within: 'Q-02 1',
       generate: 'Generate Q-03',
       taken: 'different repository',
       skipped: "same repository as Q-01's alpha:F-001-T01",
@@ -34,7 +35,8 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       section: 'Code',
-      rows: ['Q-01 1', 'Q-02 1', 'Parcheggiati 1', 'Non in ordine 3'],
+      rows: ['Q-01 1', 'Q-02 tiene 1 passo, oltre il numero che hai scelto 1', 'Parcheggiati 1', 'Non in ordine 3'],
+      within: 'Q-02 1',
       generate: 'Genera Q-03',
       taken: 'altro repository',
       skipped: 'stesso repository di Q-01 (alpha:F-001-T01)',
@@ -80,6 +82,8 @@ for (const [language, words] of /** @type {const} */ ([
       ],
     });
     const store = new Store(':memory:', undefined, { home });
+    // Q-02 is above the saved number and holds a step.
+    store.forecastSettings().save({ queues: 1, hoursPerDay: 8 });
     const batch = (queue, ids) => ({
       queue,
       batch: 1,
@@ -193,7 +197,18 @@ for (const [language, words] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 390`, 10000);
+        assert.deepEqual(
+          await evaluate(`${rows}.filter((r) => r.scrollWidth > r.clientWidth).length`),
+          0,
+          'the reason wraps inside its row',
+        );
+        assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe at phone width');
         await shots(390);
+
+        // Inside the number again, the row is only its name and count.
+        store.forecastSettings().save({ queues: 2, hoursPerDay: 8 });
+        await page('Page.reload');
+        await until(`${rows}.length === 4 && ${rowText}[1] === ${jsString(words.within)}`, 30000);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

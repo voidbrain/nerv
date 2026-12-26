@@ -59,6 +59,7 @@ import {
   overQueues,
   heldSteps,
   landingPrs,
+  overNumberText,
   servedLanes,
   APPROVAL_NEXT,
   NEEDS_SAVE,
@@ -2469,19 +2470,10 @@ export class RiverView {
    */
   private overNumber(queue: number, count: number): string | null {
     if (queue <= count) return null;
-    const t = this.t();
     const control = this.store.controls().find((c) => c.queue === queue)?.control;
     const steps = heldSteps(this.kept().get(queue) ?? [], this.byId());
     const prs = this.landingAbove().get(queue) ?? 0;
-    // A Stop ends the job, so a stopped queue finishes none.
-    const why =
-      control !== 'stopped' && this.runs().has(`q${queue}-b1`)
-        ? t.rvOverJob
-        : steps
-          ? (steps === 1 ? t.rvOverStep : t.rvOverSteps).replace('{n}', String(steps))
-          : (prs === 1 ? t.rvOverPr : t.rvOverPrs).replace('{n}', String(prs));
-    const words = [...(control ? [control === 'paused' ? t.rvHealthPaused : t.rvHealthStopped] : []), why];
-    return t.rvOver.replace('{why}', words.join(', '));
+    return overNumberText({ control, runs: this.runs().has(`q${queue}-b1`), steps, prs }, this.t());
   }
   /** B-602: the health still says paused or stopped, though the owner has resumed the queue. */
   private resumedSince(h: QueueHealth): boolean {

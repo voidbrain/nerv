@@ -4,7 +4,7 @@
   "parent": "B-612",
   "title": "The Workshop's Queues section says why a queue above the number is still there",
   "goal": "The owner reads the same reason on every page that lists the queue",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: a queue above the number that holds steps or lands PRs shows the River's reason beside its count, from the same code",
     "Browser test in English and Italian, 1440 and 390 px, axe clean"
