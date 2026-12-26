@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2798,
+      "note": "opened by NERV"
+    }
+  ],
   "ownerLink": "docs/decisions/session-limits.md"
 }
