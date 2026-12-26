@@ -94,7 +94,14 @@ describe('B-512-T01 the failure read from the queue jobs', () => {
       ({ db, grants } = open());
       assert.deepEqual(codexLimitHit(db), HIT);
       const resetAt = '2026-12-21T15:00:00.000Z';
-      grants.endJob('hand-2', 'failed', 'usage limit', at('2026-12-21T11:00:00.000Z'), { cause: 'quota', resetAt }, 'codex');
+      grants.endJob(
+        'hand-2',
+        'failed',
+        'usage limit',
+        at('2026-12-21T11:00:00.000Z'),
+        { cause: 'quota', resetAt },
+        'codex',
+      );
       assert.deepEqual(codexLimitHit(db), { at: '2026-12-21T11:00:00.000Z', resetAt }, 'the newer limit wins');
       grants.endJob('hand-3', 'failed', 'crash', at('2026-12-21T11:10:00.000Z'), { cause: 'crash' }, 'codex');
       assert.equal(codexLimitHit(db)?.resetAt, resetAt, 'a later failure of another kind did not get through');
