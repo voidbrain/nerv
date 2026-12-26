@@ -28,6 +28,7 @@ import type { TerminalSize } from '@voidbrain/bricks/terminal';
 import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { TREE_PLACE, besideTree, placeBesideTree, placed } from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
+import { CompareOpener } from './compare-opener.ts';
 import { FileWindow } from './file-window.ts';
 import { FilesWindow, type FileAt } from './files-window.ts';
 import { HeldTerminals, held } from './held-terminals.ts';
@@ -459,10 +460,14 @@ export class TerminalsPanel {
   /** On a phone the launch buttons stand behind a "+". */
   protected readonly plus = signal(false);
   private readonly hidden = signal(readWindowsHidden());
+  /** The compare window is open: it stands in the page, where the windows would cover it. Not kept. */
+  private readonly aside = signal(false);
   protected readonly narrow = signal(false);
   protected readonly areaTop = signal(0);
   protected readonly frozenWidth = signal<number | null>(null);
-  protected readonly windowsHidden = computed(() => this.hidden() && !this.narrow() && this.windows().length > 0);
+  protected readonly windowsHidden = computed(
+    () => (this.hidden() || this.aside()) && !this.narrow() && this.windows().length > 0,
+  );
   protected readonly waiting = computed(
     () => this.windows().filter((w) => this.told(w.id)?.state === 'waiting').length,
   );
@@ -532,6 +537,15 @@ export class TerminalsPanel {
     afterNextRender(updateWidth);
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(updateWidth) : undefined;
     sized?.observe(this.host);
+    const compare = inject(CompareOpener);
+    effect(() => {
+      const open = compare.open();
+      untracked(() => {
+        if (open && !this.windowsHidden() && !this.narrow()) this.freezeWidth();
+        if (!open && !this.hidden()) this.frozenWidth.set(null);
+        this.aside.set(open);
+      });
+    });
     const opener = inject(TerminalOpener);
     effect(() => {
       opener.jobs();
@@ -584,17 +598,20 @@ export class TerminalsPanel {
     window.addEventListener('pointercancel', clear, { once: true });
   }
 
+  private freezeWidth(): void {
+    const width = this.host.querySelector<HTMLElement>('#tm-windows')?.offsetWidth ?? 0;
+    if (width > 0) this.frozenWidth.set(width);
+  }
+
   protected toggleHidden(fromClick: boolean): void {
     const fromPointer = fromClick ? this.pointerFocus : null;
     this.pointerFocus = null;
     if (!this.windows().length || this.narrow()) return;
-    if (this.hidden()) {
+    if (this.windowsHidden()) {
       this.showWindows(true);
       return;
     }
-    const area = this.host.querySelector<HTMLElement>('#tm-windows');
-    const width = area?.offsetWidth ?? 0;
-    if (width > 0) this.frozenWidth.set(width);
+    this.freezeWidth();
     const wasIn = this.findWindowFocus() ?? fromPointer;
     this.returnFocus = wasIn?.id ? { id: wasIn.id, el: wasIn.el } : null;
     if (wasIn) {
@@ -610,6 +627,7 @@ export class TerminalsPanel {
     const back = restoreFocus ? this.returnFocus : null;
     this.returnFocus = null;
     this.frozenWidth.set(null);
+    this.aside.set(false);
     if (this.hidden()) {
       this.hidden.set(false);
       saveWindowsHidden(false);

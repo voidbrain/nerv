@@ -336,7 +336,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.ok(stacked[0][1] > 0 && stacked[1][1] > stacked[0][1], 'stacked preset stays below the controls');
         assert.equal(stacked[1][1] + stacked[1][3], 100);
         const kept = () => readTerminalLayout(store.db, 'dashboard');
-        for (let i = 0; i < 60 && kept()[0]?.width !== 1; i++) await new Promise((done) => setTimeout(done, 50));
+        for (let i = 0; i < 60 && !(kept().length === 2 && kept()[0]?.width === 1); i++)
+          await new Promise((done) => setTimeout(done, 50));
         const stackedSaved = kept();
         assert.deepEqual(
           stackedSaved.map((w) => w.folder),
