@@ -10,8 +10,7 @@
     "The open session answers for itself (`handsFree` of the cooking pack, `src/cooking-session.ts`): starting a recipe keeps the yes, as its name is free text (F-083-T08 let it run at once), and \"ready\" skips it only while a step's timer waits.",
     "POST /api/voice/confirm asks the session again: the page's word is never enough.",
     "Speak stops the reading aloud before the microphone opens, and an answer that comes while it is open is not read (test/home-voice.browser.mjs). The old dashboard at /dashboard/ has no microphone and no voice.",
-    "Not checked: a real microphone and a real voice.",
-    "2026-12-26, read on main: the step stays open. Left: The owner cooks a step by voice on Home: 'next step' runs with no yes, another sentence asks, and Speak silences NERV's voice."
+    "Not checked: a real microphone and a real voice."
   ],
   "dependsOn": [],
   "resources": [

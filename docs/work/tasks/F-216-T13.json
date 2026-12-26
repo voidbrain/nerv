@@ -4,7 +4,7 @@
   "parent": "F-216",
   "title": "Explain a coding job's change, one file or all of it, in plain words on a press",
   "goal": "Understand a change without reading the code",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22 about 23:15, owner: \"a explain changes button, for file, show original, show modified, inline view too?\" Each opened file has an Explain button and the list has Explain all changes; the answer stands above the diff in the owner's language, marked as written by a model, and says what changed and why, with the step's goal as context",
     "Search 2026-12-22: NERV has Explain for a step (F-169-T06) and for a gap (F-164-T98), both with a local model only (src/step-explain.ts); no Explain for a change was found. This step extends that code",
@@ -18,8 +18,7 @@
     "2026-12-23, the coordinator's points: the press says at once that the model works and for how many seconds, or that the question waits behind another one; Stop ends it at the model; a second press, or the panel closed and opened again, is the same question; the limit of 110 s counts from the model's start. The first version sent one request for the whole answer, which the service would have cut after 15 quiet seconds",
     "Found by measuring: a question over 16,000 characters was refused before it reached the model, so the limits are 15,000 for the change and 800 for the goal now",
     "2026-12-23, after the review: looking at a question and stopping it no longer read the job list, so they work while that part of NERV is down. A Stop that did not work says so, and a service that does not answer is no longer called a silent model. A question that gave up waiting for its turn never reaches the model later, and a model stopped at the time limit counts as a fault of the local route again. The answer has the text colour of the drawing",
-    "2026-12-24: the test that only a new question reads the goal failed once on Windows (#2642): it took the job list away before the question had read it. It waits for the model to be asked first, then looks and stops.",
-    "2026-12-26, verified on main by a reader who did not build it, closed: src/change-explain.ts; change-explain.test.ts (secrets hidden, planted instruction stays data, no cloud, left-out files, kept answer, stop, time limit), job-changes-explain.browser.mjs (en/it). Cloud part split to F-216-T18"
+    "2026-12-24: the test that only a new question reads the goal failed once on Windows (#2642): it took the job list away before the question had read it. It waits for the model to be asked first, then looks and stops."
   ],
   "dependsOn": [
     "F-216-T04"
@@ -65,10 +64,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed: the existing Explain extended with a diff, a kept answer and two buttons. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed: the existing Explain extended with a diff, a kept answer and two buttons. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 3
   },
   "category": "code",
   "areas": [

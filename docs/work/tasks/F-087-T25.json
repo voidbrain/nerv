@@ -4,12 +4,11 @@
   "parent": "F-087",
   "title": "A print request can say which way up the part lies",
   "goal": "The owner chooses the direction when NERV's own choice does not suit the part",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Owner's print of 2026-12-26: a soft TPU case was to be stood on its side, because the check counts only the overhang's area. A phrase that ends in face down, upside down, capovolto, as modelled or com'è modellato is sliced that way, and the reply says that way's overhang and bridge",
     "With no such words the choice stays as it was; the check still stops a part that will fail that way",
-    "With Blueprints connected NERV never read its own parts library, so a part of a thing that is no drone (this case) could not be printed: such a part now comes from the library; a drone's or its model's part still comes from Blueprints, and a way up asked for it is refused in words",
-    "2026-12-26, verified on main by a reader who did not build it, closed: src/print-job.ts FACES, libraryOnlyPart; printability.ts face; fleet-print-job.test.ts 'F-087: the owner says which way up' and 'a part of a thing that is no drone', printability.test.ts (bad way stops), blueprint-print.test.ts:1126"
+    "With Blueprints connected NERV never read its own parts library, so a part of a thing that is no drone (this case) could not be printed: such a part now comes from the library; a drone's or its model's part still comes from Blueprints, and a way up asked for it is refused in words"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
     "reviewed": "2026-12-26",
-    "agentHours": 0
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

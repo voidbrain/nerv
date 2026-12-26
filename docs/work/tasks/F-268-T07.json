@@ -4,13 +4,12 @@
   "parent": "F-268",
   "title": "At 90% of a subscription's window its queues start nothing new, until it renews or the owner says go on",
   "goal": "The owner keeps the rest of the window, and can override it",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-23 in chat, to \"Should the queues stop at 90% of the subscription window\": \"OK but i can override\". Failing tests first: at 90% of the five-hour window no queue on that subscription starts a job, a running one finishes, and they go on by themselves when it renews; a queue on another subscription or on the API key is not touched",
     "One rule and one number for the queues and Misato's keeper jobs (decided 2026-12-21, F-192-T01; not in code yet, so it is written here once and the keeper jobs read it)",
     "When the usage cannot be read, or the reading is old, the queues run and NERV says so once",
-    "Go on anyway, for one queue until its subscription's window renews, only from a page or phone session, written in the Ledger, and it can be taken back; no card and no question",
-    "2026-12-26, verified on main by a reader who did not build it, closed: src/window-hold.ts, queue-supervisor.ts:1355; queue-supervisor.test.ts:1578 (running job ends, renews by itself, other subscription, unread said once), window-hold.test.ts (Ledger, page session only, taken back, across processes)."
+    "Go on anyway, for one queue until its subscription's window renews, only from a page or phone session, written in the Ledger, and it can be taken back; no card and no question"
   ],
   "dependsOn": [
     "F-268-T03"
@@ -39,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
   },
   "category": "code",
   "prs": [

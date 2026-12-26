@@ -7,8 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "After F-238-T01. A failing browser test first: a batch card says 'Steps finished' apart from its landing line ('1 waiting for review · 1 checks 9/14 ⏳ · 1 sent back ✋'), and that line links the train it landed in (B-356-T01's train panel lists the batches); Finished only when every PR merged or none was opened; en and it, axe, 390 and 1440 px",
-    "2026-12-18 (closing sweep #1920), kept implemented: #1885 merged on green CI; left: the two-line band and train link wait on a 🧱 Bricks band line; the link goes to the train PR until B-356-T01's train panel exists.",
-    "2026-12-26, read on main: the step stays open. Left: The band's two lines and the link to the train's own panel are not built, and there is no side-by-side picture."
+    "2026-12-18 (closing sweep #1920), kept implemented: #1885 merged on green CI; left: the two-line band and train link wait on a 🧱 Bricks band line; the link goes to the train PR until B-356-T01's train panel exists."
   ],
   "dependsOn": [],
   "resources": [

@@ -4,10 +4,9 @@
   "parent": "B-607",
   "title": "A terminal whose ticket never comes offers Connect again",
   "goal": "No terminal stays without a way to connect",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
-    "Failing first: the request for a terminal's one-time ticket gets no answer; after a time limit the window says that the connection is lost and shows Connect again, which asks for a new ticket",
-    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/terminal-ticket.ts (10 s), terminal-window.ts; terminal-ticket.test.ts passes; terminals-rejoin.browser.mjs:207 en/it: ticket never answered, connection lost said, Connect again asks a new ticket and the terminal is live (read, not run)."
+    "Failing first: the request for a terminal's one-time ticket gets no answer; after a time limit the window says that the connection is lost and shows Connect again, which asks for a new ticket"
   ],
   "dependsOn": [
     "B-607-T02"
@@ -37,9 +36,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-24",
     "agentHours": 0
   },
   "category": "code",

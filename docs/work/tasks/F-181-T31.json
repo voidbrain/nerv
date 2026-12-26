@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2: the Landing arrow from each running batch, and the past batches under their train",
   "goal": "The parts of F-181-T18 that wait: the arrow Bricks lacks, and past batches drawn from the batch reports",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Split from F-181-T18 (Queue A batch 52, 2026-12-13), which holds the past by train, the calendar day lines, Now and the zoom in tests: each running batch shows an arrow up to the Landing zone saying it lands with the next train, once 🧱 Bricks:F-033-T18 (bricks#297, recorded) is released and adopted",
     "The past draws each finished batch under the train that carried it (RiverBatch train, Bricks 0.28), from the batch reports F-185-T05 writes; a batch whose PR is in no train shows under its day",
@@ -13,8 +13,7 @@
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
     "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440.",
     "2026-12-21 (live check, service v1.1686): every past queue batch showed under Not in a train: a queue job's step keeps no PR, NERV opens it later from the approved card. Bug B-511 (fix B-511-T01); the live look waits for it.",
-    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): the fixture has evidence (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png: train #71 opens to its two PRs and Q-01·12 under it, Q-02·6 under \"Not in a train\"; the Landing arrows; test/workshop-river-past.browser.mjs en, it, axe; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence); B-511-T01 (#2294) writes a queue job's PR back to its step. Left: the owner's live River, where every past batch showed under Not in a train before B-511: owner check in F-181-T59 (an agent may do it instead with access to the live page)",
-    "2026-12-26, verified on main by a reader who did not build it, closed: workshop-river-past.browser.mjs:49-67 (batch under its train, one in none), landing-board.browser.mjs:286 arrows; side-by-side-2026-12-21-sweep-en-dark-1440-past.png. The live look it left was done: F-181-T59 step 2 passed 2026-12-22, owner agreed."
+    "2026-12-21, kept implemented (closing sweep 2026-12-21 #2343): the fixture has evidence (docs/design/river-v2/side-by-side-2026-12-21-sweep-en-dark-1440-past.png: train #71 opens to its two PRs and Q-01·12 under it, Q-02·6 under \"Not in a train\"; the Landing arrows; test/workshop-river-past.browser.mjs en, it, axe; every River browser suite (groups a, c, f, g, h, i, j, k of evals/suite.json) passed in CI run 50901119366 of #2325 (head 7ca0b426b, all 19 checks green); main since then (7c07e6dac..1b3c46a02) changed no file under web/, src/River code or test/ River suites (records, src/slicer.ts only); main push runs skip the browser halves, so that PR run is the latest browser evidence); B-511-T01 (#2294) writes a queue job's PR back to its step. Left: the owner's live River, where every past batch showed under Not in a train before B-511: owner check in F-181-T59 (an agent may do it instead with access to the live page)"
   ],
   "dependsOn": [
     "F-181-T18",
@@ -36,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-21",
+    "agentHours": 2
   },
   "category": "code",
   "prs": [

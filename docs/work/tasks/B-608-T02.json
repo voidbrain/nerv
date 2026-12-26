@@ -10,8 +10,7 @@
     "The adapter uses the run of src/headless-resume.ts (runProgram), no copy. Its reasons are fixed words with the exit code or the signal's name.",
     "A session that was cut off or ended by a signal is never tried again. Before, words such as \"try again\" or \"quota\" in what it had written counted as a usage limit that still held, so it could run a second time over half-done work.",
     "Found on the way and fixed: after Ctrl-C on `nerv headless-resume` the sessions still waiting were marked failed without having started. They now keep their attempt. Test first.",
-    "Not checked: the real Claude Code.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: nerv resume-intent tick --claude-code on a real Claude Code session, stopped once with Ctrl-C, ends it and does not run it again."
+    "Not checked: the real Claude Code."
   ],
   "dependsOn": [
     "B-608-T01"

@@ -4,12 +4,11 @@
   "parent": "B-610",
   "title": "The test of the Workshop's top waits for the header's answer too",
   "goal": "The test measures the header once its own data is there",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Failing first: with the header's answer a second after the steps', the test fails as on Linux, in English and Italian",
     "The test waits until the age, the link to the index screen and the page's language are there, then measures; no check is dropped or loosened",
-    "The same for test/live-index.browser.mjs, which read the header after waiting for its rows only",
-    "2026-12-26, verified on main by a reader who did not build it, closed: workshop-top.browser.mjs and live-index.browser.mjs answer the header 1 s late and wait for ws-age, ws-screen (and the language in the first), then measure; no check dropped in the diff (read, not run; CI on main green). The step is the tests themselves."
+    "The same for test/live-index.browser.mjs, which read the header after waiting for its rows only"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,8 +40,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-24 with its test. No actual measured. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
+    "basis": "Built 2026-12-24 with its test. No actual measured.",
+    "reviewed": "2026-12-24",
     "agentHours": 0
   },
   "category": "code",

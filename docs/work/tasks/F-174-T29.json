@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "The guard: no terminal can write to NERV's own folders or the primary checkouts",
   "goal": "The guard: no terminal can write to NERV's own folders or the primary checkouts",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-22 in chat: \"3 y\" (a sandbox that refuses writes in ~/.nerv-app and the primary checkouts). It covers every terminal, also one opened in the home folder: until this step is done F-174-T02 refuses every terminal, so nothing goes live without it",
     "With the guard in place ~/.nerv-app and the primary checkouts are offered in the folder list, marked read-only and never the default",
@@ -16,8 +16,7 @@
     "Seen 2026-12-23: inside any macOS sandbox `sudo`, `ps` and `top` do not start (\"Operation not permitted\"), because they run with raised rights. The page says so",
     "Security review 2026-12-23, each with a test that failed first: `main` cannot be moved by a prepared folder in the place of `.git/refs/heads`; the Codex window writes only in its own repository's git data; a folder with an odd name is protected and closes no terminal; no signal leaves a terminal",
     "Coordinator 2026-12-23: OpenCode's background service and Codex's second socket are closed in both profiles, for reading, writing and connecting, each with a test that failed first; the page says to start OpenCode with `opencode --standalone`. Read in OpenCode 2.1.2's program, not tried with the real one",
-    "Coordinator 2026-12-23: Claude's background service is closed too, socket and folder, with a test that failed first. Known limit, said in the page and the design: Claude's agent view and `--bg` do not work in NERV's terminals. Tried with Claude Code 2.1.357: `claude -p` answers; the window was seen up to its trust question only",
-    "2026-12-26, verified on main by a reader who did not build it, closed: src/terminal-guard.ts; test/terminal-guard.test.ts:99 refused places, :116 data folder, :137 worktree work, :202,529 Codex, :229-412 sockets, :500 no sandbox, :579 main moved; terminals.test.ts:451,490,883; limits said in web/src/i18n.ts:2466. All pass on macOS."
+    "Coordinator 2026-12-23: Claude's background service is closed too, socket and folder, with a test that failed first. Known limit, said in the page and the design: Claude's agent view and `--bg` do not work in NERV's terminals. Tried with Claude Code 2.1.357: `claude -p` answers; the window was seen up to its trust question only"
   ],
   "dependsOn": [
     "F-174-T02"
@@ -48,9 +47,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
     "agentHours": 0,
     "estimateAgentHours": 3
   },

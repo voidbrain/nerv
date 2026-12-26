@@ -4,14 +4,13 @@
   "parent": "F-267",
   "title": "nerv update shows each step with its time, and a slow health check in plain words",
   "goal": "The owner sees what nerv update is doing, how long each step takes and how it ended",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "In a terminal one line per step as it starts and ends, with its time and a moving sign on the running one, then \"NERV is updated: old → new\" or the reason and what to do",
     "The steps are the ones the lifecycle and the Health page already have, from one list of words, in English and Italian by NERV's language",
     "Not a terminal (a log, --background, the updater's launchd job): plain lines, no moving sign, no colour codes. NO_COLOR has no colours",
     "Refused for a slow health check: the first line says that nothing changed and to try again in a minute; not said when the service was stopped and started again",
-    "Tests committed failing first run the real lifecycle on a stand-in host, never a real update",
-    "2026-12-26, verified on main by a reader who did not build it, closed: update-progress.test.ts: steps with times in en and it, same words on Health, moving sign, NO_COLOR, TERM=dumb, refusal says nothing changed, not after a restart, updater's log. All pass. The live look is F-267-T02."
+    "Tests committed failing first run the real lifecycle on a stand-in host, never a real update"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-22",
+    "agentHours": 1.5
   },
   "category": "code",
   "prs": [

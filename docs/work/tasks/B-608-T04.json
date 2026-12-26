@@ -15,8 +15,7 @@
     "saysLimit has the words of the installed Claude Code 2.1.358, read in the program and not run: \"You've hit your limit\", the same with one word before limit, and \"You've reached your Fable limit\"; not the fast limit, the monthly spend limit or \"not your usage limit\". \"5-hour limit reached\" is no message there.",
     "From the work on Antigravity, 2026-12-24, for the two helpers that read start times: they are better read in UTC, and \"the table could not be read\" is not \"the process is gone\". How the two are joined is written in B-493-T15's record.",
     "Not checked: the real Claude Code, and Windows, where only the program itself is ended and nothing is looked for at the next start.",
-    "2026-12-24, The first run of PR #2630 failed in test/headless.integration.ts (30 s limit) on Linux. Measured: 22 earlier runs without this change took 16.6 to 29.0 s there. On a Mac five stops took 0.8 to 1.9 s with this change and 0.9 to 2.0 s without; the five starts took 7 to 15 s on both and set the time. So it was the load of the new 37 s file beside it, not the stop: that file now runs alone after the others, and no limit was raised.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: NERV's service is stopped while it resumes a real Claude Code session; nothing of it is left and the owner is told once."
+    "2026-12-24, The first run of PR #2630 failed in test/headless.integration.ts (30 s limit) on Linux. Measured: 22 earlier runs without this change took 16.6 to 29.0 s there. On a Mac five stops took 0.8 to 1.9 s with this change and 0.9 to 2.0 s without; the five starts took 7 to 15 s on both and set the time. So it was the load of the new 37 s file beside it, not the stop: that file now runs alone after the others, and no limit was raised."
   ],
   "dependsOn": [
     "B-608-T03"

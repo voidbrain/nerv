@@ -4,11 +4,10 @@
   "parent": "B-612",
   "title": "Failing test, then fix: the Timeline plans the steps a queue above the number holds on another queue",
   "goal": "A held step has one place on every page",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Read in the review of #2645: the forecast does not know the batch of a queue above the number, so the Timeline can plan its steps on another queue. Older than B-612-T01",
-    "A failing test first: such steps are planned on no other queue, and the Timeline says who holds them, as the River does",
-    "2026-12-26, verified on main by a reader who did not build it, closed: src/forecast.ts, forecast-plan.ts (held); forecast.test.ts and forecast-plan.test.ts 'B-612-T04'; timeline-queue-above.browser.mjs: held steps only on their queue, River's words, en/it, axe"
+    "A failing test first: such steps are planned on no other queue, and the Timeline says who holds them, as the River does"
   ],
   "dependsOn": [
     "B-612-T01"
@@ -31,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-24 from the code read. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-24 from the code read. Not a measurement.",
+    "reviewed": "2026-12-24",
+    "agentHours": 1
   },
   "category": "code",
   "areas": [

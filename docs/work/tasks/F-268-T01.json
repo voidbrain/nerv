@@ -4,10 +4,9 @@
   "parent": "F-268",
   "title": "The decision page and the pages it replaces",
   "goal": "The decision page and the pages it replaces",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
-    "A queue the owner set on the signed-in page starts and goes on with no card, also after a changed model, a restart, an update and Resume. No model, chat message, MCP call or sandboxed job can make or widen that permission (tests, failing first). Pause and Stop work at once. The daily and per-job limits hold with no card. Pushes that touch .github/ or guard files, and opencode-local jobs, still ask, by day.",
-    "2026-12-26, verified on main by a reader who did not build it, closed: docs/decisions/queue-setting-approval.md and the pages it replaces; queue-owner-setting.test.ts:296-322 (chat, model, MCP, token refused); queue-standing-grant.test.ts:327,737,1176,1291,1717 pass. Built in #2530 (last review APPROVE) and #2546."
+    "A queue the owner set on the signed-in page starts and goes on with no card, also after a changed model, a restart, an update and Resume. No model, chat message, MCP call or sandboxed job can make or widen that permission (tests, failing first). Pause and Stop work at once. The daily and per-job limits hold with no card. Pushes that touch .github/ or guard files, and opencode-local jobs, still ask, by day."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 0.75
   },
   "category": "docs",
   "prs": [

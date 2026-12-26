@@ -4,7 +4,7 @@
   "parent": "F-273",
   "title": "Decision page: the four levels, the consent a level gives, and the two rules it changes",
   "goal": "What each level may use, and what saving it approves, is agreed before any code",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/usage-levels.md has the owner's table of the four levels, and his maximum for Ridiculous (2026-12-24: \"ridiculous max 20$ a day only token api?\")",
     "The first security review's points are in the page: every paid request reserved at its most before it is sent; paid use only through NERV's proxy and at a known price; one window of any 24 hours for the 5 and the 20 dollars; clock, restored database, one paying base; the check before 90% is passed; the sandbox and the allowed list; the tier at every move; cards never read the level",
@@ -12,8 +12,7 @@
     "A level moves only new jobs, or a queue between two jobs, never a running job or a session (F-272-T10 is not designed)",
     "A smaller first part with its hours: Low, Normal, the most queues at once and the switch, with no paid use beyond today's",
     "The questions for F-273-T03, each with a recommendation",
-    "2026-12-24, written: docs/decisions/usage-levels.md, the first part ready to build",
-    "2026-12-26, verified on main by a reader who did not build it, closed: Document step, no code: docs/decisions/usage-levels.md has the levels table with 20 dollars, the money rules 1-8, the three changed rules with what stays, only new jobs move, first part 16.5 h, three questions each with a recommendation; listed in decisions/README.md:43"
+    "2026-12-24, written: docs/decisions/usage-levels.md, the first part ready to build"
   ],
   "dependsOn": [
     "F-272-T01"
@@ -43,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-23",
+    "agentHours": 2
   },
   "category": "docs",
   "prs": [

@@ -4,10 +4,9 @@
   "parent": "B-617",
   "title": "On the Coding page a window goes back to its old size, and the active one stays under the others",
   "goal": "On the Coding page a window goes back to its old size, and the active one stays under the others",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
-    "The new size stays and is kept by the base; the window the owner picks lies above the others",
-    "2026-12-26, verified on main by a reader who did not build it, closed: Fix is in the pinned Bricks build (package.json:105); terminals.browser.mjs: two overlapping windows, the picked one lies on top (elementFromPoint), the resize stays and the base keeps the new height; en/it"
+    "The new size stays and is kept by the base; the window the owner picks lies above the others"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-25",
+    "agentHours": 0.5
   },
   "category": "code",
   "prs": [

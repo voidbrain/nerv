@@ -9,8 +9,7 @@
     "Failing tests first, in test/blueprint-print.test.ts, Italian and English: the four points of B-615's Check.",
     "2026-12-24, review of #2637 (CHANGES at 6f95f49a8): one failing test for each group of the review first, then only a closed list of harmless words is ignored, a part named twice and a second drone ask, and a count belongs to its own part.",
     "The Gauntlet planner pack has a case for each kind of phrase, Italian and English.",
-    "Still to see: a real print request on the live base once this is installed.",
-    "2026-12-26, read on main: the step stays open. Left: Ask the live NERV for a real print in the owner's own words, such as 'stampa il paraurti posteriore di Smoke', and see that it names the right part."
+    "Still to see: a real print request on the live base once this is installed."
   ],
   "dependsOn": [
     "B-481-T01"

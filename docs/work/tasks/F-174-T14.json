@@ -4,12 +4,11 @@
   "parent": "F-174",
   "title": "Design: terminals and file browsing on other machines over SSH and SFTP (no plain FTP)",
   "goal": "Design: terminals and file browsing on other machines over SSH and SFTP (no plain FTP)",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "Saved hosts (for example NERV-02) using the owner's own ~/.ssh keys and config, never stored by NERV; a terminal window over ssh and the folder tree over SFTP; plain FTP refused (sends passwords in clear); the owner approves the design before code",
-    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code.",
-    "2026-12-26, verified on main by a reader who did not build it, closed: docs/decisions/coding-remote-hosts.md: saved hosts, no keys stored, SSH, SFTP, FTP refused; owner approved it 2026-12-19 (F-174-T21 closed), before the code step F-174-T24"
+    "2026-12-21 (closing sweep #2282), kept implemented: its PRs merged on green CI; left: the owner approves the design before code."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
-    "reviewed": "2026-12-26",
-    "agentHours": 0
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
   },
   "category": "docs",
   "prs": [

@@ -11,8 +11,7 @@
     "As its own group is not reached by Ctrl-C or by the end of the service, both now stop it: `nerv headless-resume` on SIGINT and SIGTERM, and the scheduler process when NERV stops.",
     "2026-12-24, review of d8ee7ce1: NERV's process was killed two seconds after the signal, before it had ended the session on a busy Mac. It has more time while a resumed session runs, and two seconds as before otherwise. How the session ended is kept, its lease given back and the owner told before NERV ends; a session still waiting keeps its attempt. How long a stop may take, and a NERV that is killed or crashes: B-608-T04.",
     "The reason kept in the database, told to the owner and printed by `nerv headless-resume` is made of fixed words with the exit code or the signal's name; NERV writes no log line of it.",
-    "Not checked: the real Claude Code, and Windows, where only the program itself is ended, as before.",
-    "2026-12-26, read on main: the step stays open. Left: A live run: NERV resumes one real Claude Code session after its usage limit resets, and its notice says how it ended."
+    "Not checked: the real Claude Code, and Windows, where only the program itself is ended, as before."
   ],
   "dependsOn": [],
   "resources": [
