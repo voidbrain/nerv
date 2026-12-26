@@ -16,8 +16,15 @@ test('F-011-T09: each state of the printer in one word, and never more than the 
     'printing',
     'paused',
     'done',
-    'failed',
+    'stopped',
   ]);
+  // F-011: the printer says FAILED also for a print stopped by hand; only an error of its own is a failure.
+  const ended = (faults?: string[]) =>
+    panelPrinter({ state: 'FAILED', ...(faults ? { faults } : {}) }, 0).printerState?.state;
+  assert.equal(ended([]), 'stopped');
+  assert.equal(ended(['0300-400C']), 'stopped');
+  assert.equal(ended(['0300-400C', 'HMS_0300_0100_0001_0007']), 'stopped');
+  assert.equal(ended(['0300-800A']), 'failed');
   // The base that has the printer does not answer: the printer may well be on.
   for (const s of ['BASE_OFFLINE', 'BASE_OLD', 'NOCODE', 'UNREADABLE', 'NEW_WORD', 'constructor'])
     assert.equal(word(s), 'unknown', s);

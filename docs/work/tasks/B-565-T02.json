@@ -4,7 +4,7 @@
   "parent": "B-565",
   "title": "A secret written with Markdown marks shows in neither the job view nor the raw output",
   "goal": "Marks inside or around a secret do not keep it visible",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-22, from the review of B-565-T01: `**password**: value` and a token cut by marks (`ghp_**…**`) match no pattern, so they show in the rendered documents, the diff and the raw output (B-550's patterns are the same)",
     "A failing test first, invented values: a name in bold, italics or code before its value, and a token with marks inside it, in the raw output, the diff and a rendered document; ordinary bold text stays",
@@ -23,6 +23,15 @@
     "bounded-edit"
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2743,
+      "train": 2745,
+      "commit": "64ac80bc177c4ed6c6f3e2d455c99510e256382d"
+    }
+  ],
   "validation": [
     "The checks in AGENTS.md, \"Checks before you finish\"; CI"
   ],
@@ -37,7 +46,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2743,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "security"
   ]

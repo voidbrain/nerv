@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-620",
+  "kind": "bug",
+  "title": "Three tests fail now and then because they wait a fixed time",
+  "priority": "P3",
+  "opened": "2026-12-26",
+  "reviewed": "2026-12-26"
+}

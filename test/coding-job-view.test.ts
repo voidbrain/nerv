@@ -119,6 +119,30 @@ describe('F-090-T11 coding job view data', () => {
     assert.ok(view.changedFiles.includes('docs/[redacted].md') && view.files.includes('docs/[redacted].md'));
   });
 
+  // B-565-T02: marks inside or around a secret keep it from no pattern; ordinary bold stays bold.
+  it('hides a secret written with Markdown marks in the diff and the rendered document, not ordinary bold', () => {
+    const part = 'inventedINVENTED0123456789';
+    const doc = [
+      '# Notes',
+      '',
+      '**password**: hunter2INVENTED',
+      '',
+      '*api_key*: hunter3INVENTED',
+      '',
+      `A token ghp_${part.slice(0, 13)}**${part.slice(13)}** and more.`,
+      '',
+      'A **bold** word with `code`.',
+      '',
+    ].join('\n');
+    const view = viewOf({ 'README.txt': 'Start\n' }, { 'notes.md': doc });
+    assert.doesNotMatch(JSON.stringify(view), /invented/i);
+    const html = view.docs.find((d) => d.path === 'notes.md')!.html;
+    assert.match(html, /<strong>password<\/strong>: \[redacted\]/);
+    assert.match(html, /<strong>bold<\/strong> word with <code>code<\/code>/);
+    assert.match(view.diff, /\+\*\*password\*\*: \[redacted\]\n/);
+    assert.match(view.diff, /\+A token \[redacted\]\*\* and more\.\n/);
+  });
+
   it('hides a secret where a long diff or document is cut', () => {
     const { repoPath, worktree, jobId } = makeJob();
     const secret = 'ghp_inventedINVENTED0123456789ABCD';

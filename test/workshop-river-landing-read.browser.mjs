@@ -100,7 +100,7 @@ for (const language of /** @type {const} */ (['en', 'it']))
           const held = new Promise((done) => (go = () => done(null)));
           answer = () => held;
           await fixture.open(b);
-          assert.equal(await evaluate(line), w.unread);
+          await until(`${line} === ${JSON.stringify(w.unread)}`, 10000);
           go();
           await until(`${line} === '' && !!${river}.querySelector('.bx-lb-train')`, 10000);
         }

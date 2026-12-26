@@ -92,6 +92,7 @@ export function terminalPackageInstalled(): boolean {
  * (its parent is launchd, 1), it hangs up the others itself, at once: `trapsasync` is why this is zsh, which every Mac
  * has; in sh a trap waits for the shell to end. The work is a process
  * beside it, or the shell's exit code would be lost with the shell. It holds the terminal open, so its name can belong to no other one.
+ * B-620: it is no job of this shell (`&!`): with `&`, a shell that the hang-up ended at that very moment left 1, not 129.
  */
 const KEEPER_SHELL = '/bin/zsh';
 const KEEPER = `zmodload zsh/system
@@ -124,7 +125,7 @@ alone() {
     /bin/sleep 0.05
   done
 }
-trap 'alone &' HUP
+trap 'alone &!' HUP
 trap : INT QUIT TERM
 unset SHLVL OLDPWD
 "$@"

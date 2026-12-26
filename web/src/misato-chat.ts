@@ -4,6 +4,7 @@ import {
   freshLine,
   isCommand,
   newConversationId,
+  notShownYet,
   pendingLine,
   rememberedLines,
   replyLines,
@@ -28,6 +29,8 @@ export interface Said extends TraceLine {
   cancel?: string;
   /** An answer's sortie (its full id): a page that shows its checklist finds it in that sortie's trace. */
   answers?: string;
+  /** Its exchange's sortie, `''` when there is none; a question has none until its answer comes (B-563). */
+  exchange?: string;
 }
 
 /** How a request goes out: typed text to POST /api/chat; spoken words say their own way (voice.ts). */
@@ -108,8 +111,9 @@ export class MisatoChat {
     this.keep();
     const conversation = this.conversation();
     const signIn = this.signIn;
-    const add = (progress: boolean, ...lines: (CommsLine & Pick<Said, 'cancel' | 'answers'>)[]) =>
+    const add = (progress: boolean, ...lines: (CommsLine & Pick<Said, 'cancel' | 'answers' | 'exchange'>)[]) =>
       signIn === this.signIn && this.add(conversation, lines, progress);
+    const asked = `tab:${this.seq}`;
     add(false, { who: 'you', text: message, tone: 'none' });
     add(true, pendingLine(message, lang));
     this.waiting.update((w) => [...w, conversation]);
@@ -140,11 +144,13 @@ export class MisatoChat {
       const sortie = (reply as { sortieId?: unknown } | null)?.sortieId;
       const sortieId = typeof sortie === 'string' ? sortie : '';
       const lines = replyLines(reply, lang);
-      add(false, ...lines.map((l) => ({ ...l, answers: sortieId })));
+      add(false, ...lines.map((l) => ({ ...l, answers: sortieId, exchange: sortieId })));
+      if (signIn === this.signIn) this.settle(asked, sortieId);
       if (signIn === this.signIn && lines.length) this.answered.set({ text: lines[0]!.text });
       return sortieId;
     } catch (e) {
       add(false, failureLine(e instanceof RequestError ? e.message : String(e), lang));
+      if (signIn === this.signIn) this.settle(asked, '');
       return '';
     } finally {
       settled = true;
@@ -180,9 +186,24 @@ export class MisatoChat {
     this.add(this.conversation(), [line]);
   }
 
+  /** The question's exchange is known: what was read of it before its answer came is not shown a second time. */
+  private settle(asked: string, exchange: string): void {
+    this.said.update((all) => {
+      const lines = all.map((l) => (l.key === asked ? { ...l, exchange } : l));
+      const read = lines.filter((l) => l.kept);
+      const left = new Set(
+        notShownYet(
+          read,
+          lines.filter((l) => !l.kept && l.exchange),
+        ),
+      );
+      return lines.filter((l) => !l.kept || left.has(l));
+    });
+  }
+
   private add(
     conversation: string,
-    lines: readonly (CommsLine & Pick<Said, 'cancel' | 'answers'>)[],
+    lines: readonly (CommsLine & Pick<Said, 'cancel' | 'answers' | 'exchange'>)[],
     progress = false,
   ): void {
     const at = Date.now();
@@ -210,7 +231,13 @@ export class MisatoChat {
         chat: true,
         conversation,
       }));
-      this.said.update((shown) => [...lines, ...shown]);
+      this.said.update((shown) => [
+        ...notShownYet(
+          lines,
+          shown.filter((l) => l.conversation === conversation),
+        ),
+        ...shown,
+      ]);
     } catch {
       if (signIn === this.signIn && conversation === this.conversation()) this.unread.set(true);
     }

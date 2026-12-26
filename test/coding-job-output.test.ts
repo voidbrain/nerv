@@ -734,3 +734,116 @@ describe('F-174-T13 more secrets in files', () => {
     }
   });
 });
+
+// B-565-T02: a secret written with Markdown marks: the marks stay, the secret goes. Every value is invented.
+describe('B-565-T02 secrets with Markdown marks', () => {
+  const value = 'hunter2-invented';
+  const part = 'inventedINVENTED0123456789';
+  const half = part.slice(0, 13);
+  const rest = part.slice(13);
+
+  for (const mark of ['**', '*', '__', '_', '`'])
+    it(`hides a value after a name in ${mark}…${mark}, and the name stays`, () => {
+      for (const name of ['password', 'api_key', 'token', 'secret'])
+        assert.equal(redactOutput(`${mark}${name}${mark}: ${value}`), `${mark}${name}${mark}: [redacted]`);
+      assert.equal(redactOutput(`${mark}password:${mark} ${value}`), `${mark}password:${mark} [redacted]`);
+      assert.doesNotMatch(redactOutput(`${mark}password${mark} = "${value} two"`), /hunter2|two/);
+      assert.doesNotMatch(redactOutput(`${mark}PASSWORD${mark}=${value}`), /hunter2/);
+      assert.doesNotMatch(redactOutput(`${mark}PASSWORD:${mark} ${value}`), /hunter2/);
+      assert.doesNotMatch(redactOutput(`- ${mark}Password${mark}: ${value} two`), /hunter2|two/);
+    });
+
+  it('leaves ordinary bold, italics and code as they are', () => {
+    const text = '**Note**: the **token** is read from `config` and *shown* once; __done__ and a_token_name.';
+    assert.equal(redactOutput(text), text);
+  });
+
+  it('hides a token with marks inside or around it', () => {
+    for (const [text, hidden] of [
+      [`ghp_**${part}**`, '[redacted]**'],
+      [`ghp_${half}**${rest}**`, '[redacted]**'],
+      [`ghp_${half}\`${rest}\``, '[redacted]`'],
+      [`**ghp_${part}**`, '**[redacted]**'],
+      [`__ghp_${part}__`, '__[redacted]__'],
+      [`\`ghp_${part}\``, '`[redacted]`'],
+      [`github_pat_${half}**${rest}**`, '[redacted]**'],
+      [`sk-ant-${half}*${rest}`, '[redacted]'],
+      [`sk-${half}**${rest}**`, '[redacted]**'],
+      ['AKIAINVENTEDI**NVENTED', '[redacted]'],
+      [`xoxb-${part.slice(0, 12)}*${part.slice(12)}`, '[redacted]'],
+      [`AIza${'aB3-x'.repeat(3)}**${'aB3-x'.repeat(4)}`, '[redacted]'],
+    ] as const)
+      assert.equal(redactOutput(text), hidden, text);
+    const jwt = `eyJhbGciOi**${'hbGciOi'.repeat(2)}.eyJ${'zdWIiOi'.repeat(4)}.${'c2ln_-'.repeat(5)}`;
+    assert.doesNotMatch(redactOutput(`jwt ${jwt} end`), /zdWI|c2ln/);
+  });
+
+  it('a token next to a mark never takes the name of the secret after it', () => {
+    assert.doesNotMatch(redactOutput(`sk-ant-${part}*Bearer ${part}`), /invented/i);
+    assert.doesNotMatch(redactOutput(`xoxb-${part}\`https://user:${value}@host.invalid/x`), /invented/i);
+    assert.doesNotMatch(redactOutput(`**password:** token: ${value}`), /invented/i);
+    assert.equal(redactOutput(`- Password: ${half} ${rest} __sk-${part}`), '- Password: [redacted]');
+  });
+
+  it('hides them in the diff and in the live output however it is split', () => {
+    const lines = [`**password**: ${value}`, `*api_key*: ${value}`, `ghp_${half}**${rest}**`];
+    const diff = redactDiff(asDiff(`${lines.join('\n')}\nafter\n`));
+    assert.doesNotMatch(diff.text, /hunter2|invented/i);
+    assert.match(diff.text, /\+after\n/);
+    assert.ok(diff.hidden >= 3);
+    for (const line of lines)
+      for (let at = 1; at < line.length; at++) {
+        const out = new JobOutput();
+        out.append(line.slice(0, at));
+        out.append(`${line.slice(at)}\nafter\n`);
+        assert.doesNotMatch(out.read(0).text, /hunter2|invented/i, `${line} cut at ${at}`);
+        assert.match(out.read(0).text, /after\n$/);
+      }
+    const next = `start\n**password**:\n${value}\nafter\n`;
+    const live = new JobOutput();
+    for (const line of next.split(/(?<=\n)/)) live.append(line);
+    assert.equal(live.read(0).text, redactOutput(next));
+    assert.doesNotMatch(live.read(0).text, /hunter2/);
+  });
+});
+
+// B-565-T03: a lone first line of a key hides nothing after it; a real key stays hidden however the chunks fall.
+describe('B-565-T03 a lone first line of a key', () => {
+  const lone = '-----BEGIN PRIVATE KEY-----';
+  const text = `before\n${lone}\nnpm test: 12 passing\nall done\n`;
+  const chunked = (whole: string, size: number) => {
+    const out = new JobOutput();
+    for (let i = 0; i < whole.length; i += size) out.append(whole.slice(i, i + size));
+    out.end();
+    return out.read(0).text;
+  };
+
+  it('hides nothing after it, in the raw output however it arrives, and in an action', () => {
+    assert.equal(redactOutput(text), text);
+    for (const size of [1, 7, 20, text.length]) assert.equal(chunked(text, size), text, `chunks of ${size}`);
+    const events = new JobEvents();
+    events.add({ kind: 'command', title: 'run', details: { outputTail: text }, start: '', foldKey: 'command' });
+    assert.equal(events.read().events[0]!.details!.outputTail, text);
+  });
+
+  it('hides the lines of a key after it and shows what follows them', () => {
+    const open = `${lone}\n${PEM_BODY.join('\n')}\nnpm test: 12 passing\n`;
+    for (const size of [1, 7, 64, open.length]) {
+      const shown = chunked(open, size);
+      assert.doesNotMatch(shown, /Inv(?:\d|Last)|aB3\+/, `chunks of ${size}`);
+      assert.equal(shown, redactOutput(open), `chunks of ${size}`);
+      assert.ok(shown.startsWith(`${lone}\n`) && shown.endsWith('npm test: 12 passing\n'), `chunks of ${size}`);
+    }
+  });
+
+  for (const [form, key] of Object.entries(FORMS).filter(([, k]) => k.includes('BEGIN')))
+    it(`a real key stays hidden however the chunks fall: ${form}`, () => {
+      const whole = `first();\n${key}\nlast();\n`;
+      for (const size of [1, 13, 64, whole.length]) {
+        const shown = chunked(whole, size);
+        assert.doesNotMatch(shown, /Inv(?:\d|Last|C)|aB3\+|Q7/, `${form}, chunks of ${size}`);
+        assert.match(shown, /first\(\);/);
+        assert.equal(shown, redactOutput(whole), `${form}, chunks of ${size}`);
+      }
+    });
+});

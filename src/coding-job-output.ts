@@ -87,6 +87,34 @@ const nestedValue = (n: number): RegExp => {
   );
 };
 
+/** B-565-T02: Markdown marks (`*`, a backtick) may stand before any character of a token: bold or code cut it. */
+const marked = (chars: string, count: string): string => String.raw`(?:[*\x60]{0,4}${chars})${count}`;
+/** A token that follows no letter or digit (the `_` or `*` of italics may) and is followed by none. */
+const token = (head: string, chars: string, count: string): RegExp =>
+  new RegExp(String.raw`(?<![A-Za-z0-9])${head}${marked(chars, count)}(?![A-Za-z0-9])`, 'g');
+
+const MARKED_PATTERNS: RegExp[] = [
+  // What stands after a mark right behind a hidden token is the rest of it.
+  /\[redacted\](?:[*`]{1,4}[\w-]+)+/g,
+  token('(?:ghp|gho|ghu|ghs|ghr)_', '[A-Za-z0-9]', '{20,}'),
+  token('github_pat_', '[A-Za-z0-9_]', '{20,}'),
+  token('sk-(?:ant-)?', '[A-Za-z0-9_-]', '{20,}'),
+  token('AKIA', '[A-Z0-9]', '{16}'),
+  token('xox[abprs]-', '[A-Za-z0-9-]', '{10,}'),
+  new RegExp(
+    String.raw`(?<![\w-])eyJ${marked('[\\w-]', '{10,400}')}\.eyJ${marked('[\\w-]', '{10,}')}(?:\.(?:[*\x60]{0,4}[\w-])*)?`,
+    'g',
+  ),
+  new RegExp(String.raw`\bAIza${marked('[\\w-]', '{35}')}`, 'g'),
+  // B-565-T02: a name in bold, italics or code (`**password**: x`) is a name; a lone `_` before it is no word.
+  /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:password|passwd|passphrase)[*_`]{0,3}\s{0,20}[=:][*_`]{0,3}\s{0,20}")[^"\n]+(")/gi,
+  /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:password|passwd|passphrase)[*_`]{0,3}\s{0,20}[=:][*_`]{0,3}\s{0,20}')[^'\n]+(')/gi,
+  /^([ \t]*(?:[-*] )?[*_`]{0,3}(?:password|passwd|passphrase)[*_`]{0,3}[ \t]{0,20}:(?:[*_`]{0,3}[ \t]{1,20}|(?![*_`]{1,3}[ \t])))[^\s()[\]{}<>|&?"'`=;]+(?: [^\s()[\]{}<>|&?"'`=;]+)+$/gim,
+  /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:Bearer|token|Token)[*_`]{0,3}\s+)[A-Za-z0-9._~+/=-]{16,}/g,
+  /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}[*`]{0,3}\s*[=:][*`]{0,3}\s*)\S+/g,
+  /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:password|passwd|secret|token|api_?key)[*_`]{0,3}\s*[=:][*_`]{0,3}\s*)\S+/gi,
+];
+
 const SECRET_PATTERNS: RegExp[] = [
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
@@ -111,15 +139,18 @@ const SECRET_PATTERNS: RegExp[] = [
   ...[0, 1, 3, 7].map(nestedValue),
   // A JSON value, also in JSON that is itself a string (\"token\": \"…\"), and one cut before its closing quote.
   /((?:token|secret|password|passwd|api_?key|key)[a-z_]{0,40}\\*"\s*:\s*\\*")(?!\\*")(?:[^"\\]*(?:\\+[^"\\]+)*(\\*")|[^"\n]+$)/gi,
-  /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:]\s*)\S+/g,
-  /\b((?:password|passwd|secret|token|api_?key)\s*[=:]\s*)\S+/gi,
+  // B-565-T02: in `**password:** x` the marks are not the value, unless another name follows them.
+  /((?:TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|APIKEY|PRIVATE_KEY)[A-Z0-9_]{0,40}\s*[=:](?:[*_`]{1,3}[ \t]{1,20}(?!\S{0,40}(?:[Pp]assw|PASSW|[Ss]ecret|SECRET|[Tt]oken|TOKEN|[Kk]ey|KEY)\S{0,40}\s{0,20}[=:])|\s*))\S+/g,
+  /\b((?:password|passwd|secret|token|api_?key)\s*[=:](?:[*_`]{1,3}[ \t]{1,20}(?!\S{0,40}(?:password|passwd|secret|token|key)\S{0,40}\s{0,20}[=:])|\s*))\S+/gi,
   // B-550-T02: the password of a web address (https://user:password@host), which git can print for a remote.
   /\b([a-z][a-z0-9+.-]{1,20}:\/\/[^\s/:@"'`]*:)[^\s/"'`]+(@)/gi,
+  // After all of them, so that what these add never takes the name or the start of another secret.
+  ...MARKED_PATTERNS,
 ];
 
 /** A secret's name up to where its value starts, which may come with the next line. */
 const NAME =
-  /(?:\bBearer\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?)\s{0,200}(?:[=:]\s{0,200}(?:\\*"\s{0,200})?)?/gi;
+  /(?:\bBearer[*`]{0,3}\s|(?:token|secret|password|passwd|api_?key|key)[a-z0-9_]{0,40}\\*"?[*`]{0,3})\s{0,200}(?:[=:][*`]{0,3}\s{0,200}(?:\\*"\s{0,200})?)?/gi;
 const KEY_LINE = String.raw`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`;
 const QUOTE = '\\\\*["\'`]';
 const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
@@ -129,9 +160,11 @@ const GAP = String.raw`(?:\s|\\+[nrt]){0,200}`;
  */
 const KEY_BEGIN = new RegExp(
   String.raw`${KEY_LINE}(?!\\*["'` + '`' + String.raw`)/\]](?!${GAP},${GAP}${QUOTE}(?:[A-Za-z0-9+/=]{16}|Proc-Type)))`,
+  'g',
 );
 const KEY_FIRST = new RegExp(KEY_LINE);
 const KEY_END = /-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----/;
+const KEY_ENDS = new RegExp(KEY_END.source, 'g');
 /** A first line up to where the text says which of the two it is. */
 const KEY_UNDECIDED = new RegExp(
   String.raw`${KEY_LINE}\\*(?:${QUOTE}${GAP}(?:,${GAP}(?:\\*|${QUOTE}[A-Za-z0-9+/=-]{0,15}))?)?`,
@@ -152,6 +185,13 @@ function safeCut(text: string, cut: number): number {
   for (const m of text.matchAll(NAME)) {
     if (m.index >= cut) break;
     if (m.index + m[0].length >= cut) at = m.index;
+  }
+  // A private key's lines wait until what they are is seen: its last line, or a line that is not a key's (B-565-T03).
+  for (const r of keyRegions(text)) {
+    if (r.begin >= cut) break;
+    const stop = { at: -1 };
+    if (r.open && r.to >= cut) keySpans(text, r.from, cut, true, stop);
+    if (r.open ? r.to >= cut && stop.at < 0 : r.after > cut) at = Math.min(at, r.begin);
   }
   const spans: { from: number; to: number }[] = [];
   for (const pattern of [...SECRET_PATTERNS, KEY_MARKER])
@@ -178,21 +218,55 @@ function shorten(text: string): string {
   return text.slice(0, PENDING_BOUND).replace(/\\+$/, '') + '\\'.repeat(kept) + text.slice(from + run);
 }
 
-/** Hides what stands between a private key's first and last line; `inside`: the text starts, or ends, within one. */
-function hideKeys(text: string, inside: boolean): { text: string; inside: boolean } {
-  let out = '';
-  let rest = text;
-  for (;;) {
-    const m = (inside ? KEY_END : KEY_BEGIN).exec(rest);
-    if (!m) return { text: inside ? out : out + rest, inside };
-    out += inside ? m[0] : `${rest.slice(0, m.index)}${m[0]}[redacted]`;
-    rest = rest.slice(m.index + m[0].length);
-    inside = !inside;
+/** Where each private key's lines are: after its first line, up to its last line or, with none (`open`), the next first line. */
+function keyRegions(text: string): { begin: number; from: number; to: number; after: number; open: boolean }[] {
+  const ends = [...text.matchAll(KEY_ENDS)];
+  const begins = [...text.matchAll(KEY_BEGIN)];
+  const regions: { begin: number; from: number; to: number; after: number; open: boolean }[] = [];
+  let done = 0;
+  let e = 0;
+  for (const [i, m] of begins.entries()) {
+    if (m.index < done) continue;
+    const from = m.index + m[0].length;
+    while (e < ends.length && ends[e]!.index < from) e++;
+    const end = ends[e];
+    const to = end ? end.index : (begins[i + 1]?.index ?? text.length);
+    done = end ? end.index + end[0].length : to;
+    regions.push({ begin: m.index, from, to, after: done, open: !end });
   }
+  return regions;
+}
+
+/**
+ * Hides a private key's lines between its first and last line: what reads like a key (keySpans), as for a file. On
+ * one line all of it: that is a key written as a string.
+ */
+function hideKeys(text: string): string {
+  let out = '';
+  let done = 0;
+  for (const r of keyRegions(text)) {
+    const spans: [number, number][] =
+      !r.open && !text.slice(r.from, r.to).includes('\n') ? [[r.from, r.to]] : keySpans(text, r.from, r.to, r.open);
+    for (const [from, to] of spans) {
+      if (from < done || from >= to) continue;
+      out += `${text.slice(done, from)}[redacted]`;
+      done = to;
+    }
+  }
+  return out + text.slice(done);
 }
 
 /** Hides tokens, keys and secret values; everything else of the line stays. */
-export const redactOutput = (text: string): string => redactFrom(text, false).text;
+export function redactOutput(text: string): string {
+  let out = hideKeys(text);
+  for (const pattern of SECRET_PATTERNS)
+    out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
+      // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
+      const [before, after] = around(match, rest.slice(0, -2));
+      return `${before}[redacted]${after}`;
+    });
+  return out;
+}
 
 /** What of a match stays: a secret's name before it, its closing quote after it. */
 function around(match: string, groups: readonly unknown[]): [before: string, after: string] {
@@ -200,19 +274,6 @@ function around(match: string, groups: readonly unknown[]): [before: string, aft
   if (!name || !match.startsWith(name)) return ['', ''];
   const gap = /^\s*/.exec(match.slice(name.length))![0];
   return [name + gap, end && match.endsWith(end) ? end : ''];
-}
-
-/** `redactOutput` for a part of a longer text: `inside` says whether it starts, then ends, within a private key. */
-function redactFrom(text: string, inside: boolean): { text: string; inside: boolean } {
-  const keys = hideKeys(text, inside);
-  let out = keys.text;
-  for (const pattern of SECRET_PATTERNS)
-    out = out.replace(pattern, (match: string, ...rest: unknown[]) => {
-      // B-550: after the groups come the offset and the whole text, which is no group (no pattern here names a group).
-      const [before, after] = around(match, rest.slice(0, -2));
-      return `${before}[redacted]${after}`;
-    });
-  return { text: out, inside: keys.inside };
 }
 
 /** A line of a private key's body, alone or as a string in a list: base64 of a length no word has, or a key header. */
@@ -274,7 +335,7 @@ function onlyKey(between: string): boolean {
  * with them. A word of 16 letters and more is hidden only beside a line of a key, or alone between the two
  * markers: there a real key counts for more than a word, and the owner sees how many lines are hidden.
  */
-function keySpans(text: string, from: number, to: number, open: boolean): [number, number][] {
+function keySpans(text: string, from: number, to: number, open: boolean, stop?: { at: number }): [number, number][] {
   const spans: [number, number][] = [];
   let run: [number, number][] = [];
   const alone = !open && onlyKey(text.slice(from, to));
@@ -292,9 +353,11 @@ function keySpans(text: string, from: number, to: number, open: boolean): [numbe
     const end = Math.min(endOfLine(text, at), to);
     const line = text.slice(at, end);
     const key = keyLine(line);
-    if (key && (key.long || before === 'long' || (before && /^\W*=/.test(line)))) {
+    // B-565-T03: with no last line, a word of 8 or more with a digit, right after the first line, can be a short key.
+    const bare = open && !!key?.short && !key.long && /\d/.test(line) && line.trim().length >= 8;
+    if (key && (key.long || bare || before === 'long' || (before && /^\W*=/.test(line)))) {
       run.push([at, end]);
-      isKey ||= key.mixed;
+      isKey ||= key.mixed || bare;
       before = key.short ? 'short' : 'long';
       lead = undefined;
     } else {
@@ -303,7 +366,10 @@ function keySpans(text: string, from: number, to: number, open: boolean): [numbe
       const after = lead !== undefined && line.startsWith(lead) ? line.slice(lead.length) : '';
       const [rest] = /^[A-Za-z0-9+/]+={0,2}/.exec(after) ?? [''];
       const last = rest && KEY_TAIL.test(after.slice(rest.length).trim());
-      if (open && at > from && !runs.length && !last && !KEY_ABOVE.test(line)) break;
+      if (open && at > from && !runs.length && !last && !KEY_ABOVE.test(line)) {
+        if (stop) stop.at = at;
+        break;
+      }
       for (const m of runs) spans.push([at + m.index, at + m.index + m[0].length]);
       if (last && !runs.length) spans.push([at + lead!.length, at + lead!.length + rest.length]);
       lead = runs.length ? line.slice(0, runs[0]!.index) : undefined;
@@ -479,8 +545,6 @@ export class JobOutput {
   private ended = false;
   /** B-550-T06: a long text held back is read again at a line's end or once it is this long: for every few characters is slow. */
   private readAt = 0;
-  /** The output so far ends within a private key. */
-  private inKey = false;
 
   append(chunk: string): void {
     if (this.ended) return;
@@ -515,9 +579,7 @@ export class JobOutput {
   }
 
   private keep(text: string): void {
-    const clean = redactFrom(text, this.inKey);
-    this.inKey = clean.inside;
-    this.kept += clean.text;
+    this.kept += redactOutput(text);
     if (this.kept.length > OUTPUT_BOUND) {
       const drop = this.kept.length - OUTPUT_BOUND;
       this.kept = this.kept.slice(drop);

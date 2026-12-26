@@ -4,7 +4,7 @@
   "parent": "B-562",
   "title": "NERV's lander takes the approved PRs of a repository in one train of only those",
   "goal": "Approved PRs that NERV asks for together cost one CI run, not one each",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first, across landGreenPrs, the lander's rows and the tool's arguments: two PRs green and approved on their head start the merge tool once, with --no-join, both numbers and an --expect head for each.",
     "The security rule of B-441-T12 stays, with its join test through the real tool: a green fork PR, an unreviewed PR and one sent back are neither landed nor joined. A PR whose verdict or head changed before the start is left out and the others go on.",
@@ -38,7 +38,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2741,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
