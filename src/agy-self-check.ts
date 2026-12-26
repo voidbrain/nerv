@@ -127,7 +127,7 @@ export const agySandboxArgs = (settings: string, added: readonly string[] = []):
 export function agyTokens(usage: unknown): number {
   const u = (usage ?? {}) as Record<string, unknown>;
   return [u.input_tokens, u.output_tokens, u.cache_read_tokens].reduce<number>(
-    (sum, n) => sum + (typeof n === 'number' && Number.isFinite(n) ? n : 0),
+    (sum, n) => sum + (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0),
     0,
   );
 }
@@ -704,9 +704,16 @@ export async function agySelfCheck(input: AgySelfCheckInput): Promise<CheckedAgy
       throw new Error(`agy updated itself (${version}) during the check; start the job again`);
     return { version, program, tokens };
   } catch (e) {
-    const fail = (message: string) => new CodingAgentError(redactOutput(message), { tokens, costUsd: 0 });
-    if (input.signal.aborted) throw fail('antigravity cancelled');
-    if (e instanceof OutOfTime) throw fail(`antigravity timed out after ${input.timeoutMs} ms`);
+    const fail = (message: string, stopped = false) =>
+      new CodingAgentError(
+        redactOutput(message),
+        { tokens, costUsd: 0, ...(stopped && !tokens ? { tokensUnknown: true as const } : {}) },
+        undefined,
+        stopped && tokens > 0,
+      );
+    const stoppedNote = tokens ? '; reported usage may be incomplete' : '; no usage reported before the stop';
+    if (input.signal.aborted) throw fail(`antigravity cancelled${stoppedNote}`, true);
+    if (e instanceof OutOfTime) throw fail(`antigravity timed out after ${input.timeoutMs} ms${stoppedNote}`, true);
     throw fail(
       `setup: agy's sandbox self-check failed, so the job did not run: ${e instanceof Error ? e.message : String(e)}`,
     );
