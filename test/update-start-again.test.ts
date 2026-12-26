@@ -550,48 +550,52 @@ test(
   },
 );
 
-test('B-555-T03: unfinished-stop notice goes to the linked chat in both languages, never stopped', async () => {
-  const f = serviceFixture();
-  try {
-    const { home } = f.host.context;
-    const sent: { chatId: number; text: string }[] = [];
-    const send = async (chatId: number, text: string) => void sent.push({ chatId, text });
-    const alive = { outcome: 'uncertain', revision: NEXT, stopAlive: true } as unknown as ManualUpdateResult;
-    writeFileSync(join(home, 'config.json'), JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' } }));
-    await noticeStopped(home, alive, send);
-    assert.equal(sent.length, 0, 'no chat is linked');
-    for (const [language, wanted, forbidden] of [
-      [
-        'en',
-        /⚠️ NERV may be off on BASE-01: the update's stop did not finish, and one of NERV's own processes is still running\./,
-        /NERV is stopped/i,
-      ],
-      [
-        'it',
-        /⚠️ NERV potrebbe essere spento su BASE-01: l’arresto per l’aggiornamento non è finito e uno dei processi di NERV è ancora in esecuzione\./,
-        /NERV è fermo/i,
-      ],
-    ] as const) {
-      writeFileSync(
-        join(home, 'config.json'),
-        JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' }, language, telegram: { chatId: 4242 } }),
-      );
+test(
+  'B-555-T03: unfinished-stop notice goes to the linked chat in both languages, never stopped',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    try {
+      const { home } = f.host.context;
+      const sent: { chatId: number; text: string }[] = [];
+      const send = async (chatId: number, text: string) => void sent.push({ chatId, text });
+      const alive = { outcome: 'uncertain', revision: NEXT, stopAlive: true } as unknown as ManualUpdateResult;
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' } }));
       await noticeStopped(home, alive, send);
-      assert.equal(sent.at(-1)!.chatId, 4242);
-      assert.match(sent.at(-1)!.text, wanted);
-      assert.doesNotMatch(sent.at(-1)!.text, forbidden);
+      assert.equal(sent.length, 0, 'no chat is linked');
+      for (const [language, wanted, forbidden] of [
+        [
+          'en',
+          /⚠️ NERV may be off on BASE-01: the update's stop did not finish, and one of NERV's own processes is still running\./,
+          /NERV is stopped/i,
+        ],
+        [
+          'it',
+          /⚠️ NERV potrebbe essere spento su BASE-01: l’arresto per l’aggiornamento non è finito e uno dei processi di NERV è ancora in esecuzione\./,
+          /NERV è fermo/i,
+        ],
+      ] as const) {
+        writeFileSync(
+          join(home, 'config.json'),
+          JSON.stringify({ base: { id: 'BASE-01', name: 'Neutral' }, language, telegram: { chatId: 4242 } }),
+        );
+        await noticeStopped(home, alive, send);
+        assert.equal(sent.at(-1)!.chatId, 4242);
+        assert.match(sent.at(-1)!.text, wanted);
+        assert.doesNotMatch(sent.at(-1)!.text, forbidden);
+      }
+      writeFileSync(join(home, STANDBY_DB_FILE), '');
+      await noticeStopped(home, alive, send);
+      assert.equal(sent.length, 2, 'a standby base stays silent');
+      rmSync(join(home, STANDBY_DB_FILE));
+      await noticeStopped(home, alive, async () => {
+        throw Error('Neutral network failure');
+      });
+    } finally {
+      f.close();
     }
-    writeFileSync(join(home, STANDBY_DB_FILE), '');
-    await noticeStopped(home, alive, send);
-    assert.equal(sent.length, 2, 'a standby base stays silent');
-    rmSync(join(home, STANDBY_DB_FILE));
-    await noticeStopped(home, alive, async () => {
-      throw Error('Neutral network failure');
-    });
-  } finally {
-    f.close();
-  }
-});
+  },
+);
 
 /**
  * The commands NERV itself runs: `nodes self-update` is what the service starts at 04:00 and for Update now. launchctl,
