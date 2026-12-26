@@ -2075,7 +2075,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-486-t02"></a>B-486-T02 — Coverage baselines and the merged LCOV: the shard merge is not exact either way, and an unsharded baseline sits about 2.3 branch points above CI | — | 0 h | 1 h | Planned | ci-and-tests | — |
-| 🟢 Small | <a id="b-486-t03"></a>B-486-T03 — One gate job fewer in a row: validate merges the coverage itself | — | 0 h | 1 h | Planned | ci-and-tests | [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record |
+| 🟢 Small | <a id="b-486-t03"></a>B-486-T03 — One gate job fewer in a row: validate merges the coverage itself | — | 0 h | 1 h | Implemented; verification pending | ci-and-tests | [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record; [PR #2738](https://github.com/voidbrain/nerv/pull/2738) opened by NERV |
 | 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2 h | 1 of 3 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -2093,7 +2093,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-486-T03: [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record. — |
+| PR / evidence | Steps: B-486-T01: [PR #2188](https://github.com/voidbrain/nerv/pull/2188) recorded; [PR #2228](https://github.com/voidbrain/nerv/pull/2228) derived closing 2026-12-21 · B-486-T03: [PR #2565](https://github.com/voidbrain/nerv/pull/2565) record; [PR #2738](https://github.com/voidbrain/nerv/pull/2738) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-20 |
@@ -8634,7 +8634,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟢 Small | <a id="b-583-t01"></a>B-583-T01 — Failing test first: a test's coding job never lands in the machine's own work-usage store | — | 0 h | 1 h | Implemented; verification pending | — | [B-583-T02](#b-583-t02) | ci-and-tests | 🤖 | [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded |
-| 🟢 Small | <a id="b-583-t03"></a>B-583-T03 — Failing test first: a test file run without --test, or with --test-isolation=none, does not write the real ledger | — | 0 h | 0.5 h | Planned | — | — | ci-and-tests | 🤖 | — |
+| 🟢 Small | <a id="b-583-t03"></a>B-583-T03 — Failing test first: a test file run without --test, or with --test-isolation=none, does not write the real ledger | — | 0 h | 0.5 h | Implemented; verification pending | — | — | ci-and-tests | 🤖 | [PR #2735](https://github.com/voidbrain/nerv/pull/2735) opened by NERV |
 | 🟢 Small | <a id="b-583-t02"></a>B-583-T02 — Owner: keep or remove the invented jobs already in the usage store | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [B-583-T01](#b-583-t01) | — | ci-and-tests | ⏳ 🤔 | [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded |
 | 🟡 Medium | **Total** | 0 h (1 of 3 steps) | 0 h (0 of 3 steps recorded) | 1.5 h agent + 0.25 h owner | 0 of 3 completed | | | | | |
 
@@ -8645,7 +8645,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-583-T01: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded · B-583-T02: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded. — |
+| PR / evidence | Steps: B-583-T01: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded · B-583-T02: [PR #2513](https://github.com/voidbrain/nerv/pull/2513) recorded · B-583-T03: [PR #2735](https://github.com/voidbrain/nerv/pull/2735) opened by NERV. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |
