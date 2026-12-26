@@ -2126,8 +2126,8 @@ export class RiverView {
             : laneStatus(b.status, this.runs().has(b.id)),
         // Compact (compact-1440.png), a band draws one icon per step: done, running now, to do, the owner's, a "you" mark
         // on an agent step that waits on one. Open, each step is a full card (B-338): the done ones folded first into
-        // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), at most four open ones, the rest in
-        // "+ N more"; B-435-T02: a skipped step is counted skipped.
+        // "✓ N done" (F-181-T41, also with Show done off, owner 2026-12-19), then every open one in the same list (owner
+        // 2026-12-26, "remove the +n more"); B-435-T02: a skipped step is counted skipped.
         steps: b.steps.map((s) => {
           const area = workGraphAreaStyle(s.area, this.areas());
           const repoId = s.id.slice(0, s.id.indexOf(':'));
@@ -2962,8 +2962,7 @@ export class RiverView {
         of: t.rvBandOf,
         from: t.rvBandFrom,
         to: t.rvBandTo,
-        // F-181-T41 (🧱 Bricks:F-033-T26): the folds' words, "+ 3 more" and a waiting band's "10 steps · 10 h".
-        more: t.rvBandMore,
+        // F-181-T41 (🧱 Bricks:F-033-T26): the words of a waiting band's "10 steps · 10 h".
         stepCount: t.rvPoolSteps,
         hours: t.rvPoolHours,
       },
