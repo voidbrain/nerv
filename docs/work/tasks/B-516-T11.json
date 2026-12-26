@@ -34,6 +34,11 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2796,
+      "note": "opened by NERV"
+    }
+  ],
   "ownerLink": "docs/design/B-516-T09/README.md"
 }
