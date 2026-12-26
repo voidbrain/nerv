@@ -15,7 +15,8 @@
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch",
-    "2026-12-22, kept implemented (closing sweep #2390): left: the 12 cases ran on 2026-11-28 (#891), but a later source change made all 12 pending again (gauntlet.mjs pending, 2026-12-22: source-changed), so its own last check fails; one more night run."
+    "2026-12-22, kept implemented (closing sweep #2390): left: the 12 cases ran on 2026-11-28 (#891), but a later source change made all 12 pending again (gauntlet.mjs pending, 2026-12-22: source-changed), so its own last check fails; one more night run.",
+    "2026-12-26, read on main: the step stays open. Left: One more night run of the listed cases on the local model, then the ledger entry."
   ],
   "dependsOn": [
     "F-120-T16"
