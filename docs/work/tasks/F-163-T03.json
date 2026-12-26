@@ -49,5 +49,11 @@
   "category": "code",
   "areas": [
     "old-dashboard-migration"
+  ],
+  "prs": [
+    {
+      "pr": 2768,
+      "note": "opened by NERV"
+    }
   ]
 }
