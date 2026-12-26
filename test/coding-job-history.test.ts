@@ -3,17 +3,30 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, describe, it } from 'node:test';
+import { createAgentRunner } from '../src/coding-agents.ts';
 import { jobBranchWork, type CodingJobAgentOutput, type CodingJobAgentRunner } from '../src/coding-job.ts';
 import { CodingJobHistory, type CodingRunsPage } from '../src/coding-job-history.ts';
 import { readOutputEvents, type CodingJobSummary } from '../src/coding-job-output.ts';
 import { CodingJobs, type CodingJobStart } from '../src/coding-job-runner.ts';
 import { JobEvents, type JobAction, type JobActionsRead } from '../src/job-events.ts';
+import { jobFacts } from '../src/job-page.ts';
+import { jobLines } from '../src/job-panel.ts';
+import { jobCells } from '../src/jobs-list.ts';
 import { methodSchemas } from '../src/rpc-schemas.ts';
 import { MAX_FRAME_BYTES } from '../src/rpc.ts';
 import { makeServer } from '../src/server.ts';
@@ -958,3 +971,170 @@ describe('F-216-T06: a history that cannot be written', () => {
     }
   });
 });
+
+describe(
+  'B-591-T02: a stopped job keeps reported tokens as incomplete and records nothing-reported as unknown',
+  { skip: process.platform === 'win32' && 'process groups are POSIX-only' },
+  () => {
+    type UsageRow = { coverage?: string; outcome?: string };
+    const fakeBin = (stdout: string, sleepMs = 30_000) => {
+      const dir = mkdtempSync(join(root, 'fake-bin-'));
+      const bin = join(dir, 'agent');
+      writeFileSync(
+        bin,
+        `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(stdout)});\nsetTimeout(() => process.exit(0), ${sleepMs});\n`,
+      );
+      chmodSync(bin, 0o755);
+      return bin;
+    };
+    const usageDir = () => join(mkdtempSync(join(realpathSync(tmpdir()), 'nerv-b591-usage-')), 'store');
+    const waitOut = async (jobs: CodingJobs, jobId: string, needle: string) => {
+      for (const end = Date.now() + 10_000; !jobs.output(jobId, 0)?.text.includes(needle) && Date.now() < end;)
+        await new Promise((r) => setTimeout(r, 20));
+    };
+    const usageEnd = (usage: string) =>
+      readdirSync(join(usage, 'jobs'))
+        .map((f) => JSON.parse(readFileSync(join(usage, 'jobs', f), 'utf8')) as UsageRow)
+        .find((j) => j.coverage);
+
+    it('keeps reported tokens on a cancelled claude job across history, page, inbox and ledger', async () => {
+      const base = {
+        input_tokens: 100,
+        output_tokens: 5,
+        cache_read_input_tokens: 800,
+        cache_creation_input_tokens: 50,
+      };
+      const msg = (usage: Record<string, number>, text: string) =>
+        JSON.stringify({ type: 'assistant', message: { id: 'm1', usage, content: [{ type: 'text', text }] } });
+      const bin = fakeBin([msg(base, 'first'), msg({ ...base, output_tokens: 50 }, 'ready-now')].join('\n') + '\n');
+      const usage = usageDir();
+      const store = new Store(newDb());
+      const inbox: string[] = [];
+      try {
+        store.codingJobs = new CodingJobs({
+          db: store.db,
+          allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+          runnerFor: () => createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 }),
+          usageStore: () => usage,
+          notify: (m) => inbox.push(m),
+        });
+        const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+        const { jobId } = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
+        await waitOut(store.codingJobs, jobId, 'ready-now');
+        store.codingJobs.stop(jobId);
+        const settled = await store.codingJobs.settled(jobId);
+        assert.equal(settled?.status, 'cancelled');
+        assert.equal(settled?.spend.tokens, 1000);
+        assert.match(settled?.testResult.summary ?? '', /may be incomplete/);
+
+        const [run] = (await runsOf(store, `?run=${jobId}`)).runs;
+        assert.equal(run!.result, 'stopped');
+        assert.deepEqual(run!.spend, { tokens: 1000, costUsd: 0 });
+        assert.match(run!.detail ?? '', /may be incomplete/);
+        const costTile = jobFacts(run!, 'en')[4]!;
+        assert.equal(costTile.value, 'Subscription');
+        assert.equal(costTile.detail, '1k tokens · Claude');
+        const cells = jobCells(run!, 'en', { now: new Date() });
+        assert.equal(cells.tokens, '1k');
+        assert.match(cells.why, /may be incomplete/);
+        assert.match(inbox[0] ?? '', /1000 tokens/);
+        assert.match(inbox[0] ?? '', /may be incomplete/);
+
+        assert.equal(readdirSync(join(usage, 'events')).length, 1);
+        const finished = usageEnd(usage);
+        assert.deepEqual([finished?.coverage, finished?.outcome], ['partial', 'interrupted']);
+      } finally {
+        store.close();
+        rmSync(join(usage, '..'), { recursive: true, force: true });
+      }
+    });
+
+    it('records a cancelled job that reported nothing as unknown across history, page, inbox and ledger', async () => {
+      const bin = fakeBin('working\n');
+      const usage = usageDir();
+      const store = new Store(newDb());
+      const inbox: string[] = [];
+      try {
+        store.codingJobs = new CodingJobs({
+          db: store.db,
+          allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+          runnerFor: () => createAgentRunner('claude', { bin, timeoutMs: 60_000, stopGraceMs: 300 }),
+          usageStore: () => usage,
+          notify: (m) => inbox.push(m),
+        });
+        const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+        const { jobId } = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
+        await waitOut(store.codingJobs, jobId, 'working');
+        store.codingJobs.stop(jobId);
+        const settled = await store.codingJobs.settled(jobId);
+        assert.equal(settled?.status, 'cancelled');
+        assert.equal(settled?.spend.tokensUnknown, true);
+
+        const [listed] = store.codingJobs.list();
+        assert.equal(listed!.spend, undefined);
+        assert.equal(jobLines(listed!, Date.now(), 'en').cost, 'Claude subscription');
+
+        const [run] = (await runsOf(store, `?run=${jobId}`)).runs;
+        assert.equal(run!.result, 'stopped');
+        assert.equal(run!.spend, undefined);
+        assert.equal(jobFacts(run!, 'en')[4]!.value, 'not known');
+        assert.equal(jobCells(run!, 'en', { now: new Date() }).tokens, 'not known');
+        assert.match(inbox[0] ?? '', /tokens unknown/);
+        assert.doesNotMatch(inbox[0] ?? '', /\b0 tokens\b/);
+
+        assert.equal(readdirSync(join(usage, 'events')).length, 0);
+        const finished = usageEnd(usage);
+        assert.deepEqual([finished?.coverage, finished?.outcome], ['unavailable', 'interrupted']);
+      } finally {
+        store.close();
+        rmSync(join(usage, '..'), { recursive: true, force: true });
+      }
+    });
+
+    it('keeps codex turns on timeout and keeps completed claude jobs unchanged', async () => {
+      const codexBin = fakeBin(
+        JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 120, output_tokens: 30 } }) + '\n',
+      );
+      const claudeBin = fakeBin(
+        JSON.stringify({
+          type: 'result',
+          is_error: false,
+          result: 'all set',
+          session_id: 's1',
+          total_cost_usd: 0.25,
+          usage: { input_tokens: 80, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+        }) + '\n',
+        0,
+      );
+      const store = new Store(newDb());
+      const inbox: string[] = [];
+      try {
+        store.codingJobs = new CodingJobs({
+          db: store.db,
+          allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+          runnerFor: (agent) =>
+            agent === 'codex'
+              ? createAgentRunner('codex', { bin: codexBin, timeoutMs: 300, stopGraceMs: 300 })
+              : createAgentRunner('claude', { bin: claudeBin, timeoutMs: 10_000 }),
+          notify: (m) => inbox.push(m),
+        });
+        const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+        const timed = store.codingJobs.start({ repoId: 'sample', agent: 'codex', prompt: 'p' }, sortie);
+        await store.codingJobs.settled(timed.jobId);
+        const [timedRun] = (await runsOf(store, `?run=${timed.jobId}`)).runs;
+        assert.deepEqual(timedRun!.spend, { tokens: 150, costUsd: 0 });
+        assert.match(timedRun!.detail ?? '', /may be incomplete/);
+
+        const done = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
+        const res = await store.codingJobs.settled(done.jobId);
+        assert.equal(res?.status, 'completed');
+        assert.equal(res?.spend.tokens, 100);
+        assert.equal(res?.spend.costUsd, 0.25);
+        assert.equal(res?.testResult.summary, 'all set');
+        assert.doesNotMatch(inbox[1] ?? '', /incomplete|unknown/);
+      } finally {
+        store.close();
+      }
+    });
+  },
+);

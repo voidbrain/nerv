@@ -6281,9 +6281,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-551-T02 — A job that commits only a test and then skips its step reads as skipped, not as failed (Planned).
+💻 **→** Next: B-551-T02 — A job that commits only a test and then skips its step reads as skipped, not as failed (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6295,7 +6295,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-551-t02"></a>B-551-T02 — A job that commits only a test and then skips its step reads as skipped, not as failed | — | 0 h | 0.5 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-551-t02"></a>B-551-T02 — A job that commits only a test and then skips its step reads as skipped, not as failed | — | 0 h | 0.5 h | Implemented; verification pending | coding-agents | [PR #2713](https://github.com/voidbrain/nerv/pull/2713) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -6313,7 +6313,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-551-T01: [PR #2439](https://github.com/voidbrain/nerv/pull/2439) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23. — |
+| PR / evidence | Steps: B-551-T01: [PR #2439](https://github.com/voidbrain/nerv/pull/2439) recorded; [PR #2461](https://github.com/voidbrain/nerv/pull/2461) derived closing 2026-12-23 · B-551-T02: [PR #2713](https://github.com/voidbrain/nerv/pull/2713) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-22 |
@@ -6421,9 +6421,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-591-T02 — A stopped agent's tokens are counted (Planned).
+💻 **→** Next: B-591-T02 — A stopped agent's tokens are counted (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6435,7 +6435,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-591-t02"></a>B-591-T02 — A stopped agent's tokens are counted | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-591-t02"></a>B-591-T02 — A stopped agent's tokens are counted | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #2714](https://github.com/voidbrain/nerv/pull/2714) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -6453,7 +6453,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-591-T01: [PR #2586](https://github.com/voidbrain/nerv/pull/2586); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25. — |
+| PR / evidence | Steps: B-591-T01: [PR #2586](https://github.com/voidbrain/nerv/pull/2586); [PR #2676](https://github.com/voidbrain/nerv/pull/2676) derived closing 2026-12-25 · B-591-T02: [PR #2714](https://github.com/voidbrain/nerv/pull/2714) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-23 |

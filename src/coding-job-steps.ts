@@ -182,7 +182,16 @@ export async function runCodingJobSteps(
     spend.costUsd += res.spend.costUsd;
     // F-166-T27: every step's usage deltas, in order, so the job's ledger holds each report once.
     usage.push(...(res.spend.usage ?? []));
-    last = { ...res, spend: { ...res.spend, ...spend, ...(usage.length ? { usage: [...usage] } : {}) } };
+    const { tokensUnknown, ...resSpend } = res.spend;
+    last = {
+      ...res,
+      spend: {
+        ...resSpend,
+        ...spend,
+        ...(tokensUnknown && !spend.tokens ? { tokensUnknown } : {}),
+        ...(usage.length ? { usage: [...usage] } : {}),
+      },
+    };
     if (res.status !== 'completed' || res.limit) {
       store.end(jobId, next.idx, 'failed', handoffOf(res));
       return last;
