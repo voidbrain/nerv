@@ -9758,9 +9758,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-612-t01"></a>B-612-T01 — A queue above the number stays visible while it has something | — | 0 h | 3 h | Implemented; verification pending | — | [B-612-T02](#b-612-t02), [B-612-T03](#b-612-t03), [B-612-T04](#b-612-t04) | workshop-and-planning | [PR #2645](https://github.com/voidbrain/nerv/pull/2645) recorded |
+| 🟢 Small | <a id="b-612-t04"></a>B-612-T04 — Failing test, then fix: the Timeline plans the steps a queue above the number holds on another queue | — | 0 h | 1 h | Implemented; verification pending | [B-612-T01](#b-612-t01) | — | workshop-and-planning | [PR #2721](https://github.com/voidbrain/nerv/pull/2721) implemented |
 | 🟢 Small | <a id="b-612-t02"></a>B-612-T02 — The owner removes what a queue above the number still holds | — | 0 h | 1 h | Planned | [B-612-T01](#b-612-t01) | — | workshop-and-planning | — |
 | 🟢 Small | <a id="b-612-t03"></a>B-612-T03 — The Workshop's Queues section says why a queue above the number is still there | — | 0 h | 1 h | Planned | [B-612-T01](#b-612-t01) | — | workshop-and-planning | — |
-| 🟢 Small | <a id="b-612-t04"></a>B-612-T04 — Failing test, then fix: the Timeline plans the steps a queue above the number holds on another queue | — | 0 h | 1 h | Planned | [B-612-T01](#b-612-t01) | — | workshop-and-planning | — |
 | 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6 h | 0 of 4 completed | | | | |
 
 <details>
@@ -9770,7 +9770,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-612-T01: [PR #2645](https://github.com/voidbrain/nerv/pull/2645) recorded. — |
+| PR / evidence | Steps: B-612-T01: [PR #2645](https://github.com/voidbrain/nerv/pull/2645) recorded · B-612-T04: [PR #2721](https://github.com/voidbrain/nerv/pull/2721) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |

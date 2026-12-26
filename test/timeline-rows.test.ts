@@ -1,10 +1,12 @@
 // F-170-T11, F-170-T12: the Timeline's Gantt bars from the forecast. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { overNumberText } from '../src/batch-river.ts';
 import { forecast, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { localInstant, readTimelineRows, timelineBars, type TimelineRows } from '../src/timeline-rows.ts';
 import { areaTokens } from '../src/workshop-cards.ts';
+import { messages } from '../web/src/i18n.ts';
 
 const now = new Date(2030, 0, 7, 9, 0).getTime();
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -200,4 +202,45 @@ test('the rows choice reads back, areas by default', () => {
   assert.equal(readTimelineRows('step'), 'step');
   assert.equal(readTimelineRows('bogus'), 'area');
   assert.equal(readTimelineRows(null), 'area');
+});
+
+test('B-612-T04: held steps show on their queue row and detail with the River words', () => {
+  assert.equal(overNumberText({ runs: true, steps: 2 }, messages.en), 'finishes its job, over the number you set');
+  assert.equal(overNumberText({ runs: false, steps: 2 }, messages.it), 'tiene 2 passi, oltre il numero che hai scelto');
+  assert.equal(
+    overNumberText({ control: 'stopped', runs: true, steps: 1 }, messages.en),
+    'stopped, holds 1 step, over the number you set',
+  );
+  assert.equal(
+    overNumberText({ control: 'paused', runs: false, steps: 1 }, messages.it),
+    'in pausa, tiene 1 passo, oltre il numero che hai scelto',
+  );
+  const nodes = [node('F-001-T01', { placement: 1 }), node('F-001-T02', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 24, held: { 2: ['alpha:F-001-T01'] } }, speed, now);
+  const label = (q: number) =>
+    q === 2 ? `Q-02 · ${overNumberText({ runs: false, steps: 1 }, messages.en)}` : `Q-0${q}`;
+  const run = (rows: TimelineRows) =>
+    timelineBars({
+      forecast: f,
+      nodes,
+      rows,
+      areaTokens: areaTokens(nodes),
+      words,
+      areaTitle: (_repo, area) => area,
+      icon: () => null,
+      when: (t) => localInstant(t),
+      day: (d) => d,
+      queueLabel: label,
+    });
+  const byQueue = run('queue');
+  assert.deepEqual(
+    byQueue.map((b) => [b.short, b.group, b.groupLabel]),
+    [
+      ['F-001-T02', 'q1', 'Q-01'],
+      ['F-001-T01', 'q2', 'Q-02 · holds 1 step, over the number you set'],
+    ],
+  );
+  const heldDetail = run('area').find((b) => b.short === 'F-001-T01')!.detail;
+  assert.ok(heldDetail.includes('Q-02 · holds 1 step, over the number you set'), heldDetail);
+  assert.ok(!heldDetail.includes('Q-01'), heldDetail);
 });

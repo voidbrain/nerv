@@ -35,6 +35,11 @@ export interface ForecastSettings {
    * saved with them: only their confirmed batch and their drafts run at night; no other step is placed on a night.
    */
   nights?: readonly NightPlan[];
+  /**
+   * B-612-T04: steps still held by queues above the saved number of queues, by queue number: read beside the settings
+   * and never saved with them. They stay on their own queue, and no other step is placed there.
+   */
+  held?: Readonly<Record<number, readonly string[]>>;
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
   /** F-170-T30: the time of day (HH:MM) a kept step's session starts, by step id; 19:00 when it has none. */
@@ -95,6 +100,8 @@ export interface ForecastItem {
   /** F-170-T15: the night queue that runs it, and whether it is still a draft waiting for the owner's Confirm. */
   night?: number;
   draft?: boolean;
+  /** B-612-T04: held by a queue above the saved number of queues, not planned on any active queue. */
+  held?: true;
   start: number;
   /** Landing with the median ratio, and with the 80th percentile. */
   end: number;
@@ -201,6 +208,7 @@ type Slot = {
   end: number;
   queue: number;
   atLeast: boolean;
+  held?: true;
   session?: number;
   /** F-170-T15: the night queue and the night (its start) a step runs in. */
   night?: { queue: number; at: number; draft: boolean };
@@ -214,6 +222,7 @@ function schedule(
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
   queueOf: ReadonlyMap<string, number>,
+  heldOf: ReadonlyMap<string, number>,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
   // F-170-T32: an owner's queue with an open step runs, even past the queues set; the other steps stay within the set.
@@ -237,6 +246,11 @@ function schedule(
   // B-434-T02: slot i runs as the queue numbered numberOf(i); past the named numbers, the ones after the last.
   const named = settings.queueNumbers ?? [];
   const numberOf = (i: number) => named[i] ?? Math.max(0, ...named) + (i - named.length) + 1;
+  const heldFree = new Map<number, { at: number; atLeast: boolean }>();
+  const activeSlotOf = (queue: number): number | undefined => {
+    for (let i = 0; i < set; i++) if (numberOf(i) === queue) return i;
+    return undefined;
+  };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
   const book = new AllowanceBook(settings.allowance);
@@ -324,10 +338,25 @@ function schedule(
       });
       continue;
     }
-    // F-170-T32: a step in an owner's queue stays on it; the rest take the first free queue.
-    const kept = queueOf.get(n.id);
-    // F-170-T25: a queue's start waits for a week with room in its provider's allowance.
     const work = (hours ?? 0) * ratio;
+    const heldQueue = heldOf.get(n.id);
+    const activeHeld = heldQueue === undefined ? undefined : activeSlotOf(heldQueue);
+    if (heldQueue !== undefined && activeHeld === undefined) {
+      const slot = heldFree.get(heldQueue) ?? { at: now, atLeast: false };
+      const start = Math.max(slot.at, ready);
+      const end = start + work * msPerHour;
+      const less = atLeast || unknown || slot.atLeast;
+      const waiting = waitUntil > Math.max(slot.at, depsReady);
+      heldFree.set(heldQueue, {
+        at: waiting ? slot.at : end + landed(-heldQueue, n.repo),
+        atLeast: waiting ? slot.atLeast : less,
+      });
+      out.set(n.id, { start, end, queue: heldQueue, atLeast: less, held: true });
+      continue;
+    }
+    // F-170-T32: a step in an owner's queue stays on it; the rest take the first free queue.
+    const kept = activeHeld ?? queueOf.get(n.id);
+    // F-170-T25: a queue's start waits for a week with room in its provider's allowance.
     const startOn = (i: number) => book.start(numberOf(i), Math.max(free[i]!.at, ready), work);
     let q = kept ?? 0;
     if (kept === undefined) for (let i = 1; i < set; i++) if (startOn(i) < startOn(q)) q = i;
@@ -373,6 +402,17 @@ export function forecast(
     const slots = placed.flatMap((n, i) => (members.includes(n.id) ? [i] : []));
     slots.forEach((slot, k) => (placed[slot] = openById.get(members[k]!)!));
   });
+  // B-612-T04: steps held by a queue above the saved number stay on that queue, in its batch's order.
+  const heldOf = new Map<string, number>();
+  for (const [q, list] of Object.entries(settings.held ?? {})) {
+    const queue = Number(q);
+    if (!Number.isInteger(queue) || queue < 1) continue;
+    const members = list.filter((id) => openById.has(id) && !isOwnersStep(openById.get(id)!));
+    if (!members.length) continue;
+    members.forEach((id) => heldOf.set(id, queue));
+    const slots = placed.flatMap((n, i) => (members.includes(n.id) ? [i] : []));
+    slots.forEach((slot, k) => (placed[slot] = openById.get(members[k]!)!));
+  }
   // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
   // scheduled before its blocker; the rest keeps the committed order.
   const byId = new Map(placed.map((n, i) => [n.id, { n, i }]));
@@ -393,8 +433,8 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf);
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf, heldOf);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf, heldOf);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {
@@ -406,6 +446,7 @@ export function forecast(
       lane: isOwnersStep(n) ? 'owner' : 'agent',
       queue: l.queue,
       ...(l.night ? { night: l.night.queue, ...(l.night.draft ? { draft: true } : {}) } : {}),
+      ...(l.held ? { held: true as const } : {}),
       start: l.start,
       end: l.end,
       endHigh: Math.max(l.end, high.get(n.id)!.end),
@@ -516,11 +557,11 @@ export function landingReason(
 export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<string>, now: number): Set<string> {
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
-  let free = Math.max(1, queues) - f.items.filter((i) => running.has(i.id)).length;
+  let free = Math.max(1, queues) - f.items.filter((i) => !i.held && running.has(i.id)).length;
   const out = new Set<string>();
   for (const i of f.items) {
     if (free <= 0) break;
-    if (running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
+    if (i.held || running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
     free--;
     if (!i.atLeast && i.end <= midnight.getTime()) out.add(i.id);
   }
