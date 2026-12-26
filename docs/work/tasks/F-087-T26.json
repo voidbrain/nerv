@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-087-T26",
+  "parent": "F-087",
+  "title": "A turned part is printed whole, not only the half above the bed",
+  "goal": "What comes off the printer is the whole part",
+  "status": "implemented",
+  "acceptance": [
+    "Owner's print of 2026-12-26: a 13.6 mm TPU case asked face down came out as two loose pieces. The printer said 34 layers of 0.2 mm: 6.8 mm, half of it. Bambu Studio's command line turns a part about its centre and lifts it onto the bed only with --ensure-on-bed (off by default); NERV now passes it with every turn",
+    "A slice of a lone STL or OBJ whose stated height is more than 0.5 mm under the part's is refused and its file removed. A 3MF, a plate of several parts and a slice that states no height are not judged",
+    "Left: a real slice on the printing base states the part's full height"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
