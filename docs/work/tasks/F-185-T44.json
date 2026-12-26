@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-185-T44",
+  "parent": "F-185",
+  "title": "Queue menu: Change length… after a queue is made: without end, a number of steps or until a time",
+  "goal": "Queue menu: Change length… after a queue is made: without end, a number of steps or until a time",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-26: \"once it is set, can i change it?\"",
+    "Failing tests first: changeQueueLength keeps the agent, start and named steps and refuses a time gone by (test/queue-runs.test.ts); the menu's dialog opens on the length now, says why it refuses and saves, in English and Italian, axe clean (test/workshop-river-queue-menu.browser.mjs)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2781,
+      "train": 2794,
+      "commit": "cffe017449dae44e09a0d1793dfb9597b14cd638"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2781,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
