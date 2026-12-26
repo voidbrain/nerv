@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-26 in chat, on pictures of Q-01·292 and Q-01·293: \"why 292 and 293 so tight?\", \"why expanding a batch pushes down others?\", \"this is ugly, remove the +n more\". Bricks F-033-T66, F-033-T67 and F-033-T68 do it; NERV takes that Bricks build and drops the words of the fold",
     "test/workshop-river-mock.browser.mjs lists every open card with no fold after them, failing first on the old build, in English and Italian; the other River browser tests pass",
-    "2026-12-26, implemented: pinned to the Bricks next build with F-033-T66, T67 and T68. workshop-river-mock and workshop-river changed on purpose (every open card, no fold after them), the first seen failing on the old build in both languages; the 39 River browser test files pass."
+    "2026-12-26, implemented: pinned to the Bricks next build with F-033-T66, T67 and T68. workshop-river-mock and workshop-river changed on purpose (every open card, no fold after them), the first seen failing on the old build in both languages; the 39 River browser test files pass.",
+    "2026-12-27: Bricks pinned to next-f3e4f10 (bricks#694 and bricks#695: no fold in a batch's list, equal gaps, opening a batch moves only its own queue). The 39 River browser test files pass on it."
   ],
   "dependsOn": [],
   "resources": [
