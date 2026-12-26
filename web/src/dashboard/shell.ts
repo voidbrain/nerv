@@ -448,6 +448,10 @@ function wideScreen() {
     .dash-head label {
       color: var(--hdr-fg);
     }
+    /* The queues' buttons and the agents strip, in the bar's own colour: Eva's bar is a filled band. */
+    .dash-head :is(nerv-pause-all, nerv-running-agents) {
+      --bar-fg: var(--hdr-fg);
+    }
     .dash-brand {
       font-weight: 700;
       letter-spacing: 0.1em;

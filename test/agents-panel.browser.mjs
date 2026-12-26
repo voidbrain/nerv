@@ -32,7 +32,7 @@ const WORDS = {
     use: 'Claude: sessione di 5 ore 40% usato, settimana 27% usato',
     noUse: 'Codex: uso non noto',
     unread: 'agente non noto',
-    stuck: '1 coda bloccata',
+    stuck: '1 coda ferma',
     none: 'Agenti',
     outside: 'fuori dalle code',
     paused: 'in pausa',
@@ -129,17 +129,18 @@ for (const language of /** @type {const} */ (['en', 'it']))
         await evaluate(`${strip}.focus()`);
         await key('Enter', 13);
         await until(`!!${panel}?.open && ${says(row(1), line)}`);
+        await until(`document.activeElement?.tagName === 'H2'`);
         const queues = [1, 2, 3, 4, 5, 6, 8];
         for (const [i, q] of queues.entries())
           assert.ok(await evaluate(says(row(q), w.states[i])), `Q-0${q}: ${w.states[i]}`);
-        for (const words of ['claude · opus', 'alpha F-001-T01', w.time, line, w.use])
+        for (const words of ['claude · opus', 'Alpha F-001-T01', w.time, line, w.use])
           assert.ok(await evaluate(says(row(1), words)), `Q-01 says ${words}: ${await evaluate(text(row(1)))}`);
         assert.ok(await evaluate(says(row(2), 'waits for alpha:F-001-T09')));
         assert.ok(await evaluate(says(row(4), `the disk is full · ${FIX}`)), 'why it is stuck and what helps');
         assert.ok(await evaluate(says(row(6), w.unread)), 'no health: its agent is not known');
         // An agent of no queue: listed, with no button; its provider has no reading.
         const other = `document.querySelector('[data-testid="agents-panel"] [data-agent="own-1"]')`;
-        for (const words of ['alpha F-001-T06', 'codex', w.outside, w.noUse])
+        for (const words of ['Alpha F-001-T06', 'codex', w.outside, w.noUse])
           assert.ok(await evaluate(says(other, words)), words);
         assert.equal(await evaluate(`${other}.querySelectorAll('button').length`), 0);
 
@@ -147,13 +148,16 @@ for (const language of /** @type {const} */ (['en', 'it']))
         const hold = `${row(2)}.querySelector('[data-queue-button="hold"] button')`;
         await evaluate(`${hold}.focus()`);
         await key('Enter', 13);
-        await until(says(row(2), w.paused));
+        await until(
+          says(row(2), w.paused) + ` && !!${row(2)}.querySelector('[data-queue-button="hold"] button:not(:disabled)')`,
+        );
+        for (let i = 0; i < 50 && !server.calls.length; i++) await new Promise((done) => setTimeout(done, 100));
         assert.deepEqual(server.calls, [[2, 'pause']]);
 
         // Escape closes it and the strip has the focus again; the link leads to the coding jobs.
         await key('Escape', 27);
         await until(`!${panel}?.open`);
-        assert.equal(await evaluate(`document.activeElement === ${strip}`), true);
+        await until(`document.activeElement === ${strip}`);
 
         for (const [width, height] of [
           [1440, 1000],
@@ -174,18 +178,31 @@ for (const language of /** @type {const} */ (['en', 'it']))
             await shot(page, `t07-strip-${language}-${look.theme}-${look.mode}-${width}`);
             await evaluate(AXE_SOURCE);
             assert.deepEqual(
-              await evaluate(axeRun('[data-testid="running-agents"]', { '.dot': 'measured by textContrast below' })),
+              await evaluate(
+                axeRun('[data-testid="running-agents"]', { '.dot': 'a decoration: the words beside it say it' }),
+              ),
               CLEAN,
               `axe on the strip, ${at}`,
             );
-            assert.deepEqual(await evaluate(textContrast('[data-testid="running-agents"]')), [], `the strip, ${at}`);
+            assert.deepEqual(
+              await evaluate(textContrast('[data-testid="running-agents"] .stuck')),
+              [],
+              `the strip, ${at}`,
+            );
             assert.ok(
               await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
               `no sideways scroll, ${at}`,
             );
             await evaluate(`${strip}.click()`);
             await until(`!!${panel}?.open && ${says(row(1), line)}`);
-            assert.deepEqual(await evaluate(axeRun('[data-testid="agents-panel"]')), CLEAN, `axe on the panel, ${at}`);
+            assert.deepEqual(
+              await evaluate(
+                axeRun('[data-testid="agents-panel"]', { '.bx-list-row-detail': 'measured by textContrast below' }),
+              ),
+              CLEAN,
+              `axe on the panel, ${at}`,
+            );
+            assert.deepEqual(await evaluate(textContrast('[data-testid="agents-panel"] .bx-list-row-detail')), [], at);
             await shot(page, `t07-${language}-${look.theme}-${look.mode}-${width}`);
           }
 

@@ -37,6 +37,13 @@ export type QueueCause =
 /** How long a queue that should work may start nothing before it is idle. */
 export const QUEUE_IDLE_AFTER_MS = 10 * 60_000;
 
+/** F-174-T07: the job a queue runs. */
+export interface QueueJob {
+  step: string;
+  jobId: string;
+  runner: string;
+}
+
 /** What the supervisor says of one queue after a pass (src/queue-supervisor.ts QueueStatus). */
 export interface QueueIdleStatus {
   queue: number;
@@ -48,7 +55,7 @@ export interface QueueIdleStatus {
   /** B-505-T02: the queue is above the count and drains: nothing new starts until the count rises. */
   drains?: boolean;
   batch: number | null;
-  job: unknown;
+  job: QueueJob | null;
   wait: string | null;
   causes: readonly QueueCause[];
   /** B-545: the approval id of the card behind the cause 'card'. */
@@ -70,6 +77,8 @@ export interface QueueHealth {
    */
   state: 'working' | 'waiting' | 'idle' | 'paused' | 'stopped';
   batch: number | null;
+  /** F-174-T07: the job it runs; absent when it runs none. */
+  job?: QueueJob;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
   wait: string | null;
   causes: QueueCause[];
@@ -190,7 +199,16 @@ function healthOf(
   return statuses.map((s) => {
     const from = since.get(s.queue);
     if (s.job)
-      return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+      return {
+        queue: s.queue,
+        state: 'working',
+        batch: s.batch,
+        job: s.job,
+        wait: null,
+        causes: [],
+        since: null,
+        action: null,
+      };
     // B-471-T01: the owner's Pause or Stop is its own state, not a wait.
     if (s.control === 'paused' || s.control === 'stopped')
       return {

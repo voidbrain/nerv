@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { BxAlert, BxButton, BxDialog, BxIconButton } from '@voidbrain/bricks/components';
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { nearWhen } from '../../src/dates.ts';
@@ -130,6 +130,8 @@ export function queueActionLabel(
   `,
 })
 export class QueueRows {
+  /** F-174-T07: what the agents panel says of each queue's agent, after why it starts nothing. */
+  readonly about = input<{ lines: ReadonlyMap<number, string>; unknown: string } | null>(null);
   protected readonly store = inject(ForecastStore);
   private readonly reading = inject(QueueHealthReading);
   private readonly language = inject(Language);
@@ -187,8 +189,9 @@ export class QueueRows {
   }
 
   protected detail(r: ControlRow): string {
-    if (r.ending) return r.state === 'stopped' ? this.t().qrEnding : this.t().qrFinishes;
-    return r.why ?? '';
+    const about = this.about();
+    const why = !r.ending ? r.why : r.state === 'stopped' ? this.t().qrEnding : this.t().qrFinishes;
+    return [...(why ? [why] : []), ...(about ? [about.lines.get(r.queue) ?? about.unknown] : [])].join('\n');
   }
 
   protected label(action: QueueControlAction, queue: number): string {
