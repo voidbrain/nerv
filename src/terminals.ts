@@ -14,7 +14,7 @@ import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agen
 import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
 import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './terminal-layout.ts';
-import { PasteMode } from './terminal-paste.ts';
+import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
@@ -34,22 +34,6 @@ const SAYS_EVERY_MS = 300;
 /** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
-/**
- * What the page's emulator (xterm 6.0.0) answers by itself, each in a frame of its own and in no other form: focus, its
- * kind, that it is well, the cursor's place, a mode, a colour, a setting. Anything else is the owner's.
- */
-const EMULATOR_ANSWER = new RegExp(
-  `^\\x1b(?:${[
-    '\\[[IO]',
-    '\\[\\?1;2c',
-    '\\[>0;276;0c',
-    '\\[0n',
-    '\\[\\??\\d{1,5};\\d{1,5}R',
-    '\\[\\??\\d{1,5};[0-4]\\$y',
-    '\\](?:4;\\d{1,3}|1[0-2]);rgb:[0-9a-f]{4}/[0-9a-f]{4}/[0-9a-f]{4}\\x1b\\\\',
-    'P(?:0\\$r|1\\$r(?:[01]"q|61;1"p|\\d{1,5};\\d{1,5}r|0m|[1-6] q))\\x1b\\\\',
-  ].join('|')})$`,
-);
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -116,6 +100,8 @@ export type HostEvent =
   | { type: 'ready'; instance: string }
   /** F-174-T72: socket dropped while the host may still live. */
   | { type: 'disconnected' }
+  /** B-618: too much was typed while joining again, so held input for these terminals was dropped whole. */
+  | { type: 'inputLost'; ids: string[] }
   /** F-174-T72: a newer service replaced this one on the host; write no ends. */
   | { type: 'replaced' }
   /** F-174-T72: an idle host said goodbye and will take no more requests. */
@@ -650,7 +636,7 @@ export class Terminals {
    * there cancels it, so the two never join in one line, and the page hears it.
    */
   private pressed(entry: Entry, bytes: Buffer): void {
-    if (!(entry.toType || entry.waits) || EMULATOR_ANSWER.test(bytes.toString('latin1'))) return;
+    if (!(entry.toType || entry.waits) || !isOwnerTyping(bytes.toString('latin1'))) return;
     if (entry.toType) {
       this.untype(entry);
       this.notTyped(entry);
@@ -751,6 +737,15 @@ export class Terminals {
       this.rejoining = true;
       for (const entry of this.entries.values())
         for (const client of entry.viewers) client.send(JSON.stringify({ rejoining: true }));
+      return;
+    }
+    if (event.type === 'inputLost') {
+      const note = JSON.stringify({ inputLost: true });
+      for (const id of event.ids) {
+        const entry = this.entries.get(id);
+        if (!entry?.open) continue;
+        for (const client of entry.viewers) if (client.readyState === WebSocket.OPEN) client.send(note);
+      }
       return;
     }
     if (event.type === 'replaced') {

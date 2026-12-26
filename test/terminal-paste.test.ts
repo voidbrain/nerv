@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PasteMode } from '../src/terminal-paste.ts';
+import { isOwnerTyping, PasteMode } from '../src/terminal-paste.ts';
+import { messages } from '../web/src/i18n.ts';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -32,4 +33,24 @@ test('F-174-T04: a dropped path goes only between marks, never as keys', () => {
   assert.equal(mode.path("'/tmp/a' "), "\x1b[200~'/tmp/a' \x1b[201~");
   mode.see(bytes('\x1b[?2004l'));
   assert.equal(mode.path("'/tmp/a' "), undefined);
+});
+
+test('B-618: real owner typing clears a notice, not emulator answers, and copy exists in both languages', () => {
+  for (const own of ['a', '\r', '\x03', '\x1b', '\x1b[A', '\x1b[200~hello\x1b[201~'])
+    assert.equal(isOwnerTyping(own), true, JSON.stringify(own));
+  for (const auto of [
+    '',
+    '\x1b[I',
+    '\x1b[O',
+    '\x1b[?1;2c',
+    '\x1b[>0;276;0c',
+    '\x1b[0n',
+    '\x1b[3;17R',
+    '\x1b[?2004;1$y',
+    '\x1b]11;rgb:0000/0000/0000\x1b\\',
+    '\x1bP1$r0m\x1b\\',
+  ])
+    assert.equal(isOwnerTyping(auto), false, JSON.stringify(auto));
+  assert.equal(messages.en.tmInputLost, 'Too much was typed while NERV was connecting again: none of it was sent.');
+  assert.equal(messages.it.tmInputLost, 'Hai scritto troppo mentre NERV si ricollegava: non è stato inviato niente.');
 });
