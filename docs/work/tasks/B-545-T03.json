@@ -4,7 +4,7 @@
   "parent": "B-545",
   "title": "On a phone, say that a queue with no batch is paused or stopped",
   "goal": "On a phone, say that a queue with no batch is paused or stopped",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "At 390 px the line over the River also names a paused or stopped queue with no batch drawn, in the words the wide window's head uses, queues with the same state named once together, plural in both languages; a browser test fails first, Italian and English, axe clean",
     "The check that a queue is beyond the plan's own (`queue > this.lanes()`, a what-if's added queue) sits inside `queueState` in web/src/river-view.ts, so its three callers share it (review of B-545-T02)"
@@ -35,7 +35,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2711,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
