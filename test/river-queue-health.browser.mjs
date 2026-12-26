@@ -356,8 +356,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 landing 1 PR, over the number you set',
       paused: 'Q-04 paused, holds 2 steps, over the number you set',
       closed: 'Q-05 landing 1 PR, over the number you set',
-      menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Ask Misato'],
-      stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Ask Misato'],
+      menu: ['Stack', 'Resume (starts with a higher number)', 'Stop', 'Remove', 'Ask Misato'],
+      stoppedMenu: ['Stack', 'Resume (starts with a higher number)', 'Remove', 'Ask Misato'],
     },
   ],
   [
@@ -367,8 +367,8 @@ for (const [language, words] of /** @type {const} */ ([
       landing: 'Q-03 1 PR sta atterrando, oltre il numero che hai scelto',
       paused: 'Q-04 in pausa, tiene 2 passi, oltre il numero che hai scelto',
       closed: 'Q-05 1 PR sta atterrando, oltre il numero che hai scelto',
-      menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Chiedi a Misato'],
-      stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Chiedi a Misato'],
+      menu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Ferma', 'Rimuovi', 'Chiedi a Misato'],
+      stoppedMenu: ['Impila', 'Riprendi (parte con un numero più alto)', 'Rimuovi', 'Chiedi a Misato'],
     },
   ],
 ])) {
@@ -469,6 +469,18 @@ for (const [language, words] of /** @type {const} */ ([
           const line = `${river}.querySelector('[data-testid="rv-phone-states"]')`;
           await until(`!!${line} && ${clean(line)} === ${JSON.stringify(words.closed.replace(' ', ': '))}`, 10000);
           assert.deepEqual(await evaluate(axe), NO_FINDINGS, 'axe at 390 px');
+          // B-612-T02: Remove takes what a queue above the number still holds off the River, its lane with it.
+          await page('Emulation.clearDeviceMetricsOverride');
+          await until(`${heads}.some((h) => h.startsWith('Q-02'))`, 5000);
+          await evaluate(`${more(1)}.click()`);
+          await until(`${items}.length > 0`, 5000);
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].find((i) => i.textContent.trim() === ${JSON.stringify(words.menu[3])}).click()`,
+          );
+          await until(
+            `!${heads}.some((h) => h.startsWith('Q-02')) && ${heads}.some((h) => h.startsWith('Q-04'))`,
+            5000,
+          );
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

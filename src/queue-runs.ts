@@ -323,6 +323,17 @@ export function removeLaterRun<S extends RunSettings>(settings: S, now: number, 
 export interface QueueControlState {
   queue: number;
   control: 'paused' | 'stopped';
+  /** F-185-T43: stopped and off the River until it is brought back. */
+  removed?: true;
+}
+/** What a queue can be told (F-164-T93, F-185-T43). */
+export type QueueControlAction = 'pause' | 'stop' | 'resume' | 'remove';
+
+/** The control a queue has after an action; null when it runs. */
+export function controlAfter(queue: number, action: QueueControlAction): QueueControlState | null {
+  if (action === 'resume') return null;
+  if (action === 'remove') return { queue, control: 'stopped', removed: true };
+  return { queue, control: action === 'pause' ? 'paused' : 'stopped' };
 }
 
 /**
@@ -360,6 +371,8 @@ export interface QueueControls {
    * number (B-434), so a queue stopped from the API before it keeps its lane apart.
    */
   stop: boolean;
+  /** F-185-T43: nothing of it runs and another queue is left; above the number (B-612) only that nothing runs. */
+  remove: boolean;
   /** B-612: above the number and still drawn: it starts nothing, so it offers no Pause. */
   above?: true;
 }
@@ -370,10 +383,11 @@ export function queueControls(
   now: number,
   controls: readonly QueueControlState[],
   above = false,
+  busy = false,
 ): QueueControls {
   const queues = settings.queues ?? 1;
   const control = controls.find((c) => c.queue === queue)?.control ?? null;
-  if (above) return { later: false, models: [], control, stop: control !== 'stopped', above };
+  if (above) return { later: false, models: [], control, stop: control !== 'stopped', remove: !busy, above };
   const run = queueRun(settings, queue, now);
   const later = queue > queues;
   const left = forecastQueues(queues, controls);
@@ -386,6 +400,7 @@ export function queueControls(
     models: run ? runnerModels(run.runner) : [],
     control,
     stop: !later && control !== 'stopped' && queue === last && left > 1,
+    remove: !later && !busy && queues - controls.filter((c) => c.removed && c.queue <= queues).length > 1,
   };
 }
 

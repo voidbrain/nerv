@@ -102,7 +102,7 @@ import { stepCategoryWords } from '../../src/live-index-charts.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
-import { CONTROL_AFTER, ForecastStore, type QueueControlAction } from './forecast-store.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { MisatoChat } from './misato-chat.ts';
 import { blockText } from './runway-panel.ts';
@@ -129,6 +129,8 @@ import {
   type RunUntil,
   runLine,
   runRows,
+  controlAfter,
+  type QueueControlAction,
   type QueueControlState,
 } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
@@ -486,6 +488,7 @@ interface ServedBatch extends ServedLane {
             [now]="now"
             [previewing]="extra() > 0"
             (whatIf)="extra.set(1)"
+            (bringBack)="control($event, 'resume')"
           />
           <nerv-plan-column
             [forecast]="forecast()"
@@ -1726,13 +1729,21 @@ export class RiverView {
     const kept = [...this.kept()].map(([queue, steps]) => ({ queue, steps }));
     const all = landingPrs([...kept, ...this.closedKept(), ...this.pastKept()], this.prLandings(), this.byId());
     const nights = new Set((this.store.saved().nights ?? []).map((n) => n.queue));
-    return new Map([...all].filter(([queue]) => queue > this.lanes() && !nights.has(queue)));
+    const gone = this.removed();
+    return new Map([...all].filter(([queue]) => queue > this.lanes() && !nights.has(queue) && !gone.has(queue)));
   });
   private readonly byId = computed(() => new Map(this.nodes().map((n) => [n.id, n])));
-  /** `count` queues, then those above that number that still hold steps or land PRs (B-612). */
+  /** F-185-T43: the queues the owner took off the River. */
+  private readonly removed = computed(
+    () => new Set(this.store.controls().flatMap((c) => (c.removed ? [c.queue] : []))),
+  );
+  /** `count` queues without the removed ones, then those above that number that still hold steps or land PRs (B-612). */
   private lanesFor(count: number, plan: readonly RiverPlanBatch[]): number[] {
     const above = new Set([...plan.map((b) => b.queue), ...this.landingAbove().keys()].filter((q) => q > count));
-    return [...Array.from({ length: count }, (_, i) => i + 1), ...[...above].sort((a, b) => a - b)];
+    const gone = this.removed();
+    return [...Array.from({ length: count }, (_, i) => i + 1), ...[...above].sort((a, b) => a - b)].filter(
+      (q) => !gone.has(q),
+    );
   }
   /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
@@ -2321,7 +2332,8 @@ export class RiverView {
     else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
     else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
     else if (action === 'length') this.changeLength(n, until);
-    else if (action === 'remove') this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
+    else if (action === 'remove' && !this.queueNames().includes(queue))
+      this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
     else if (action === 'card') void this.router.navigate(['/full'], { fragment: 'needs' });
     else void this.control(n, action);
   }
@@ -2440,11 +2452,11 @@ export class RiverView {
   private menuControls(settings: ReturnType<RiverView['runSettings']>, queue: number, above: boolean): MenuControls {
     const pending = this.store.pending();
     const controls = [...pending].reduce<readonly QueueControlState[]>((all, [q, action]) => {
-      const control = CONTROL_AFTER[action];
-      return [...all.filter((c) => c.queue !== q), ...(control ? [{ queue: q, control }] : [])];
+      const after = controlAfter(q, action);
+      return [...all.filter((c) => c.queue !== q), ...(after ? [after] : [])];
     }, this.store.controls());
     return {
-      ...queueControls(settings, queue, this.now, controls, above),
+      ...queueControls(settings, queue, this.now, controls, above, this.health().get(queue)?.state === 'working'),
       known: this.store.controlsRead() === true || pending.has(queue),
       card: this.health().get(queue)?.causes.includes('card') ?? false,
     };
@@ -2459,7 +2471,7 @@ export class RiverView {
     const action = this.store.pending().get(queue);
     if (action)
       return many
-        ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany }[action]
+        ? { pause: t.rvPausingMany, stop: t.rvStoppingMany, resume: t.rvResumingMany, remove: t.rvRemovingMany }[action]
         : this.workingWords(action);
     const over = this.overNumber(queue, count);
     if (over) return over;
@@ -2539,14 +2551,14 @@ export class RiverView {
   });
   private workingWords(action: QueueControlAction): string {
     const t = this.t();
-    return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming }[action];
+    return { pause: t.rvPausing, stop: t.rvStopping, resume: t.rvResuming, remove: t.rvRemoving }[action];
   }
   protected readonly controlSaid = computed(() =>
     [...this.store.pending()].map(([q, a]) => `${this.queueName(q)}: ${this.workingWords(a)}`).join('. '),
   );
   protected readonly failedControls = computed(() => {
     const t = this.t();
-    const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed };
+    const words = { pause: t.rvPauseFailed, stop: t.rvStopFailed, resume: t.rvResumeFailed, remove: t.rvRemoveFailed };
     return [...this.store.failed()].map(([queue, { action, answered }]) => ({
       queue,
       action,

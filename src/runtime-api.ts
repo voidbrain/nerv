@@ -326,7 +326,7 @@ export interface StoreApi {
   /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
   queueControl?(
     queue: number | 'all',
-    action: 'pause' | 'stop' | 'resume',
+    action: import('./queue-runs.ts').QueueControlAction,
   ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;

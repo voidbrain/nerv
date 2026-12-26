@@ -4,11 +4,12 @@
   "parent": "B-612",
   "title": "The owner removes what a queue above the number still holds",
   "goal": "The owner frees the steps a queue above the number holds, from the River",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: the menu of a queue above the number offers Remove once no job of it runs; its open steps are then free for the other queues, and its lane goes",
     "It shares its code with F-185-T43 (Remove for any queue with nothing running)",
-    "Browser test in English and Italian, 1440 and 390 px, axe clean"
+    "Browser test in English and Italian, 1440 and 390 px, axe clean",
+    "2026-12-26, Done 2026-12-26: Remove skips the open steps with no hold and marks the queue removed; Bring back is Resume; the admin token may not remove. Owner that day: \"put this in another queue and close this\", without losing or parking its steps"
   ],
   "dependsOn": [
     "B-612-T01"
@@ -30,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-24 from the code read. Not a measurement.",
     "reviewed": "2026-12-24",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

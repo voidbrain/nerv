@@ -1135,11 +1135,16 @@ export function makeServer(
           const action = b.action;
           if (
             Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
-            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume' && action !== 'remove') ||
             !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
-            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop, resume or remove.');
           // F-268-T03: a queue's approval outlives Pause and Stop, so Resume starts work with no card, as a Save does.
+          // F-185-T43: Remove gives the queue's steps away, so it is the owner's too.
+          if (root && action === 'remove') {
+            reply(403, { error: 'Not removed: press Remove on the page; the admin token only pauses and stops.' });
+            return;
+          }
           if (root && action === 'resume') {
             reply(403, {
               error: 'Not resumed: press Resume on the page or the phone; the admin token only pauses and stops.',

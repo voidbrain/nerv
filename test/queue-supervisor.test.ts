@@ -1166,7 +1166,7 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
       h.supervisor.status().map((s) => s.state),
       ['paused', 'paused'],
     );
-    await assert.rejects(h.supervisor.control('all', 'stop'), /Stop acts on one queue/);
+    await assert.rejects(h.supervisor.control('all', 'stop'), /Stop and Remove act on one queue/);
     await h.supervisor.control('all', 'resume');
     assert.deepEqual(
       h.cards.map((c) => c.args.queue),
