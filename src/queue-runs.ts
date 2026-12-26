@@ -422,6 +422,26 @@ export function changeQueueAgent<S extends RunSettings>(
   return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed(r) : r)) };
 }
 
+/**
+ * F-185-T44: a queue's length changed from its ⋯ menu: without end (`until` left out), a number of steps, or until a
+ * time still to come. The queue keeps its agent, start and named steps. The save that follows is a new approval, so a
+ * number of steps counts from it.
+ */
+export function changeQueueLength<S extends RunSettings>(
+  settings: S,
+  queue: number,
+  until: RunUntil | undefined,
+  now: number,
+): S {
+  const run = queueRun(settings, queue, now);
+  if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
+  if (until && 'at' in until && !(until.at > now)) throw new QueueRunError('until', 'until is a time still to come.');
+  const { until: _was, ...rest } = run;
+  const changed: QueueRun = until ? { ...rest, until } : rest;
+  parseRun(changed, [run.model]);
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? changed : r)) };
+}
+
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
 export interface RunAgent {
   queue: number;
