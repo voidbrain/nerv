@@ -4,10 +4,11 @@
   "parent": "B-589",
   "title": "Failing test first: the last look waits for a busy doctor and names what differs",
   "goal": "Failing test first: the last look waits for a busy doctor and names what differs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A look missed only by a busy doctor is repeated for at most 90 s while the process that passed the health check is still there. Another process, build, base, commit, registration, definition or an HTTP refusal ends uncertain at the first look, and the message names it. The next update on the owner's busy Mac ends completed, or names what differed.",
-    "2026-12-23, implemented: the failing tests came first (15 failed on macOS on the old code, through the macOS, Linux and Windows adapters with fake system commands), then the fix; 280 lifecycle tests pass. Process identity is the pid of the nervous process in the doctor's answer, from the health check on. Not checked: a live update; whether the 2026-12-23 update failed for this reason"
+    "2026-12-23, implemented: the failing tests came first (15 failed on macOS on the old code, through the macOS, Linux and Windows adapters with fake system commands), then the fix; 280 lifecycle tests pass. Process identity is the pid of the nervous process in the doctor's answer, from the health check on. Not checked: a live update; whether the 2026-12-23 update failed for this reason",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/node-lifecycle-apply.ts; test/lifecycle-final-look.test.ts:31-111, upgrade-health, linux- and windows-service-lifecycle tests pass (one Linux B-619 test skipped here). The step says a live update was not checked; I found no later note of one. Live on this Mac, 2026-12-26: updates to adbba06, 896f10e and e428ab6 each ended 'completed'."
   ],
   "dependsOn": [],
   "resources": [
@@ -44,15 +45,19 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 2524,
+      "note": "recorded"
+    },
+    {
+      "pr": 2757,
       "note": "recorded"
     }
   ],
