@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-155-T13",
+  "parent": "F-155",
+  "title": "A pilot's model is not proposed from a run that stopped partway",
+  "goal": "models pilot-choice counts the cases a pack has, not only those that ran",
+  "status": "planned",
+  "acceptance": [
+    "On 2026-12-26 pilot-choice proposed Qwen3.8-27B for the printer pilot with 100 %, from 1 case of nerv-printer's 8: the others had timed out (F-155-T10). A run with fewer cases than its pack is shown as incomplete and never chosen; failing test first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2775,
+      "train": 2792,
+      "commit": "16458bc4f5836b2b203038a91650a2ded2631c8d"
+    }
+  ],
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-26 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-26",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2775,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

@@ -48,6 +48,8 @@ export class Voice {
   readonly unheard = signal<'' | 'blocked' | 'nothing'>('');
   readonly aloud = signal(false);
   readonly speaking = signal(false);
+  /** The last answer is in the chat, but its voice failed. */
+  readonly unread = signal(false);
   private readonly locale = computed(() => (this.language.lang() === 'it' ? 'it-IT' : 'en-US'));
   private readonly voices = signal<readonly SpeechSynthesisVoice[]>(window.speechSynthesis?.getVoices() ?? []);
   /** A voice of this computer for the language: one of the browser's others may read the reply on its maker's servers. */
@@ -159,6 +161,7 @@ export class Voice {
 
   setAloud(on: boolean): void {
     this.aloud.set(on);
+    this.unread.set(false);
     if (!on) this.stop();
   }
 
@@ -169,6 +172,7 @@ export class Voice {
 
   private async speak(text: string): Promise<void> {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+    this.unread.set(false);
     try {
       const { speech } = (await this.session.request('voice/speak', {
         method: 'POST',
@@ -180,11 +184,16 @@ export class Voice {
       words.lang = speech.locale;
       words.rate = speech.rate;
       words.voice = this.ownVoice() ?? null;
-      words.onend = words.onerror = () => this.speaking.set(false);
+      words.onend = () => this.speaking.set(false);
+      words.onerror = (ev) => {
+        this.speaking.set(false);
+        // Stopped on purpose, by Stop or by the next answer.
+        if (ev.error !== 'interrupted' && ev.error !== 'canceled') this.unread.set(true);
+      };
       this.speaking.set(true);
       window.speechSynthesis.speak(words);
-    } catch (e) {
-      this.fail(e);
+    } catch {
+      this.unread.set(true);
     }
   }
 

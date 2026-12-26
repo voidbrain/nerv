@@ -744,6 +744,18 @@ describe('B-614 the plain claude --resume never runs for a coding job', { skip: 
     assert.match(s.notes[0]!, /^Needs attention: .*only the job itself goes on/);
   });
 
+  it('B-614-T02: a job that waits in a database from before goes_on_from gets the column, and goes on from no run', async () => {
+    const s = setup();
+    const before = s.open();
+    const { jobId } = await s.limited(before);
+    before.db.exec('ALTER TABLE session_limit_targets DROP COLUMN goes_on_from');
+    s.close(before);
+    const store = s.open();
+    const row = store.db.prepare('SELECT goes_on_from FROM session_limit_targets').get();
+    assert.deepEqual({ ...row }, { goes_on_from: null });
+    assert.deepEqual(store.sessionLimits.waiting(jobId)?.goesOnFrom, []);
+  });
+
   it('opens a database from before, with its rows', () => {
     const db = new DatabaseSync(':memory:');
     db.exec(

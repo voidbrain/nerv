@@ -566,13 +566,26 @@ test('B-091: Windows inspect waits for a live database lock held by an exiting s
   }
 });
 
-/** B-589: a Windows service behind fake system commands; `state` sets its nervous process and whether its doctor hangs. */
+/**
+ * B-589: a Windows service behind fake system commands; `state` sets its nervous process. After `hang` its doctor stays
+ * silent until one look has given up on it: only that look has a short limit (B-620), so a slow answer is no miss.
+ */
 async function windowsService() {
-  let running = false;
-  const state = { nervous: 9999998, hangs: false };
+  let running = false,
+    hangs = false;
+  const probe = { timeoutMs: 60_000, attempts: 1 };
+  const state = { nervous: 9999998 };
+  const hang = () => {
+    hangs = true;
+    probe.timeoutMs = 100;
+  };
   const server = createServer((req, res) => {
     if (!running) return void req.socket.destroy();
-    if (state.hangs) return;
+    if (hangs)
+      return void res.on('close', () => {
+        hangs = false;
+        probe.timeoutMs = 60_000;
+      });
     const processes = { nervous: state.nervous, brain: 2, brainAlive: true };
     res.end(
       JSON.stringify({
@@ -605,8 +618,9 @@ async function windowsService() {
     return ok(running ? `99999|1|node.exe|${cli}\r\n${state.nervous}|99999|node.exe|node nervous\r\n` : '');
   };
   return {
-    host: windowsServiceAdapter(context, run, {}, { timeoutMs: 1000, attempts: 1 }),
+    host: windowsServiceAdapter(context, run, {}, probe),
     state,
+    hang,
     close: async () => {
       server.closeAllConnections();
       await new Promise<void>((done) => server.close(() => done()));
@@ -617,15 +631,14 @@ async function windowsService() {
 
 for (const changed of [false, true])
   test(`B-589: a busy Windows service that misses the final look ${changed ? 'and runs as another process ends uncertain' : 'is asked again'}`, async () => {
-    const { host, state, close } = await windowsService();
+    const { host, state, hang, close } = await windowsService();
     try {
       const health = host.health!;
-      host.finalCheck = { deadlineMs: 20_000, intervalMs: 10 };
+      host.finalCheck = { deadlineMs: 60_000, intervalMs: 10 };
       host.health = async (p) => {
         const h = await health(p);
-        state.hangs = true;
+        hang();
         if (changed) state.nervous = 8888888;
-        setTimeout(() => (state.hangs = false), 250);
         return h;
       };
       const plan = await planService(host, 'install');

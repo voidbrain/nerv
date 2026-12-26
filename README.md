@@ -22,6 +22,7 @@ The service serves them on `http://127.0.0.1:4317`. The commands below open a pa
 | `/full` | The full dashboard (`nerv open full`) |
 | `/workshop` | Planning: the River (each queue's batches, with the Landing zone where pull requests merge), the Timeline and the solution's steps |
 | `/coding` | The coding jobs, each with its own job view |
+| `/apps` | Your registered apps and web pages: how each one is, Open, and Start or Stop for an app on this Mac (a link on Home) |
 | `/gauntlet` | Evaluation packs, the models measured and their results |
 | `/dashboard/` | The older dashboard, which `nerv launch` still opens (`nerv open dashboard`) |
 

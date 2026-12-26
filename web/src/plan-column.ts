@@ -89,6 +89,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           [nightSlots]="calNights()"
           [slotLabels]="slotLabels()"
           [weekdayNames]="weekdayNames()"
+          [viewLabels]="viewLabels()"
           [showLabel]="false"
           [dayMarks]="false"
           weekFrom="anchor"
@@ -373,6 +374,7 @@ export class PlanColumn {
     ),
   );
   protected readonly slotLabels = computed(() => ({ kept: this.t().rpKept, planned: this.t().rpPlannedSlot }));
+  protected readonly viewLabels = computed(() => ({ week: this.t().rvWeek, month: this.t().rvMonth }));
   protected readonly weekdayNames = computed(() => this.t().tlWeekdays.split(','));
 
   protected dayLabel(day: string): string {
