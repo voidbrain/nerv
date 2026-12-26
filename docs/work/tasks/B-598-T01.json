@@ -36,7 +36,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2797,
+      "note": "opened by NERV"
+    }
+  ],
   "areas": [
     "security"
   ]
