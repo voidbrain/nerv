@@ -26,6 +26,9 @@ const WORDS = {
   },
 };
 
+/** Not asked yet, whatever this machine's browser says: some headless ones answer 'denied' by themselves. */
+const NOT_ASKED = `Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'default' });`;
+
 // F-130-T43: each reason Turn on cannot work has its own line, as on the old page. `setup` runs before the page's scripts.
 const STATES = {
   blocked: {
@@ -86,7 +89,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             })
           ).json();
           await browser(async ({ page, evaluate, until, errors }) => {
-            await page('Page.addScriptToEvaluateOnNewDocument', { source: state.setup });
+            await page('Page.addScriptToEvaluateOnNewDocument', {
+              source: (name === 'blocked' ? '' : NOT_ASKED) + state.setup,
+            });
             await page('Page.navigate', { url: origin + '/full#code=' + code });
             if (state.click) {
               await until(`!!${panel}.querySelector('[data-testid="pu-toggle"]')`, 30000);
@@ -138,6 +143,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).code;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: NOT_ASKED });
           await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
           await until(`${text('pu-state')} === ${JSON.stringify(w.off)}`, 30000);
           assert.equal(await evaluate(text('pu-toggle')), w.on);
