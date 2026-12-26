@@ -370,8 +370,9 @@ try {
     } else console.log(JSON.stringify(value, null, 2));
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
-  else if (command === 'service') await serviceCommand(args[0] ?? '', home);
-  else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
+  else if (command === 'service') {
+    if (!(await serviceCommand(args[0] ?? '', home))) process.exitCode = 1;
+  } else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
     // Handled by cli-commands.ts
   } else if (!command || command === 'help') {
     const detail = args[0] ? formatCommandHelp(args[0]) : undefined;
