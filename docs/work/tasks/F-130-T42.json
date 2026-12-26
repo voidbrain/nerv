@@ -4,7 +4,13 @@
   "parent": "F-130",
   "title": "Sorties on /full: where it came from, when, who thinks and the reply",
   "goal": "A row says as much as on the old page",
-  "status": "planned",
+  "status": "implemented",
+  "history": [
+    {
+      "date": "2026-12-26",
+      "text": "Implemented on coding/f-130-t42-e4d71fb1, 0 h remain: origin, start, patterns, who thinks and the reply's last line on each row, searched words marked, Show all, and the search filters Comms and Lilith. The browser test (axe, 390 px, both languages) runs in the PR's CI, not in the job."
+    }
+  ],
   "acceptance": [
     "Owner 2026-12-23 in chat: \"you will remove old dashboard only when i will confirm all is migrated\"; found by comparing both pages for docs/acceptance/f130-old-dashboard-moved.md",
     "A row shows its origin (Telegram, the brief, another base), when it started, the pattern of each action, who thinks now and the last line of the reply; the words searched for are marked",
@@ -44,6 +50,10 @@
     {
       "pr": 2540,
       "note": "recorded"
+    },
+    {
+      "pr": 2763,
+      "note": "opened by NERV"
     }
   ],
   "areas": [
