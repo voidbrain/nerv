@@ -6,7 +6,8 @@
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
   "status": "implemented",
   "acceptance": [
-    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day"
+    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day",
+    "2026-12-26: test/workshop-turn.browser.mjs now has an available owner step with a far notBefore and asserts that the Your turn tab's number and its list both leave it out."
   ],
   "dependsOn": [],
   "resources": [

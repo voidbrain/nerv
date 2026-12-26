@@ -8,7 +8,8 @@
   "acceptance": [
     "A question that takes more than 18 seconds is answered 202 and goes on; the panel fetches the answer for ten minutes, only its own (owner's question of 2026-12-25 was still open after a minute)",
     "The first eight characters of the sortie's id come with the answer; a panel never gets another's",
-    "Whole questions about queues and approvals are answered from NERV's own numbers, not older than a minute, without a model"
+    "Whole questions about queues and approvals are answered from NERV's own numbers, not older than a minute, without a model",
+    "2026-12-26: test/panel-server.test.ts now asserts, on a moved clock, that a question is answered 202 after 18 seconds and that its answer can be fetched for ten minutes after it came."
   ],
   "dependsOn": [
     "F-011-T08"

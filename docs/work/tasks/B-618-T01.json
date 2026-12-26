@@ -6,7 +6,8 @@
   "goal": "Text typed into a terminal while NERV joins again can be dropped without a word",
   "status": "implemented",
   "acceptance": [
-    "The terminal's own window says once that what was typed meanwhile was not sent"
+    "The terminal's own window says once that what was typed meanwhile was not sent",
+    "2026-12-26: test/terminals-rejoin.browser.mjs now pastes 300 KB while NERV joins again and asserts, in English and Italian, that the terminal's window says none of it was sent, until the owner types again."
   ],
   "dependsOn": [],
   "resources": [

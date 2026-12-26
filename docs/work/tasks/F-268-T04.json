@@ -10,7 +10,8 @@
     "A step whose own runner differs from the queue's runs on the queue's runner and model, so a task file cannot choose a paid or unsandboxed runner",
     "A job that ends after the owner changed the model still opens its PR; a push that touches .github/ or guard files asks (B-447-T01) and an opencode-local job asks (B-447-T06), and only that step waits",
     "queue.allow and queue.allow_night and their code, words and tests are removed; a card still waiting at the update is closed",
-    "Failing test first (live 2026-12-22, queues 2 to 4 stood overnight on \"no card: Process queue is full.\"): a refusal NERV made itself, on a full process queue or a time-out, is tried again with growing pauses of at most five minutes and taken up after a restart; one the owner made stays until he presses Resume; the River says since when a queue stands, not since the restart"
+    "Failing test first (live 2026-12-22, queues 2 to 4 stood overnight on \"no card: Process queue is full.\"): a refusal NERV made itself, on a full process queue or a time-out, is tried again with growing pauses of at most five minutes and taken up after a restart; one the owner made stays until he presses Resume; the River says since when a queue stands, not since the restart",
+    "2026-12-26: test/queue-standing-grant.test.ts now asserts that while a push of a .github/ file waits for the owner, the queue starts its next step and that step opens its PR with no card."
   ],
   "dependsOn": [
     "F-268-T03",

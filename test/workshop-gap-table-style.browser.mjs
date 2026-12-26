@@ -129,6 +129,15 @@ for (const [language, tab] of /** @type {const} */ ([
           assert.equal(await evaluate(`getComputedStyle(${cell(4)}).whiteSpace`), 'nowrap', 'Fix in on one line');
           for (const ws of await evaluate(`${actions}.map((b) => getComputedStyle(b).whiteSpace)`))
             assert.equal(ws, 'nowrap', 'an action label on one line');
+          // F-181-T49: NERV's own rule still reaches the actions. Bricks keeps them on one line too, so the computed style
+          // alone would not tell.
+          assert.equal(
+            await evaluate(
+              `(() => { const own = [...document.styleSheets].flatMap((s) => [...s.cssRules]).filter((r) => r.selectorText?.includes('li-gap-table') && r.style.whiteSpace === 'nowrap'); return ${actions}.every((b) => own.some((r) => b.matches(r.selectorText))); })()`,
+            ),
+            true,
+            "NERV's rule names the class Bricks gives an action",
+          );
           // Missing is the row's title; Evidence is muted body.
           assert.ok(Number(await evaluate(`getComputedStyle(${cell(2)}).fontWeight`)) >= 600, 'Missing in bold');
           assert.equal(await evaluate(`getComputedStyle(${cell(3)}).color`), await evaluate(token_('--muted')));

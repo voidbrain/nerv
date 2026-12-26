@@ -44,6 +44,29 @@ const WORDS = {
   },
 };
 
+/**
+ * In the page: the empty bands of the plan column in px, top to bottom: the heights that no text, control, icon or day
+ * cell reaches. What the sections' scroll area hides does not count.
+ */
+const BANDS = `(() => {
+  const column = document.querySelector('[data-testid="rv-plan"]'), scroll = column.querySelector('[data-testid="rv-plan-scroll"]');
+  const box = column.getBoundingClientRect(), view = scroll.getBoundingClientRect(), seen = [];
+  for (const e of column.querySelectorAll('*')) {
+    const drawn = e.matches('button, input, bx-icon, bx-tag, .bx-cal-day') || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    if (!drawn || !e.checkVisibility()) continue;
+    const r = e.getBoundingClientRect(), edge = scroll.contains(e) ? view : box;
+    const top = Math.max(r.top, edge.top), bottom = Math.min(r.bottom, edge.bottom);
+    if (bottom > top) seen.push([top, bottom]);
+  }
+  const bands = [];
+  let at = box.top;
+  for (const [top, bottom] of [...seen.sort((a, b) => a[0] - b[0]), [box.bottom, box.bottom]]) {
+    if (top > at) bands.push(Math.round(top - at));
+    at = Math.max(at, bottom);
+  }
+  return bands;
+})()`;
+
 const PANELS = ['rv-run', 'rv-plan-frame', 'rv-plan-planned', 'rv-plan-unplanned'];
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -66,6 +89,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           panels,
           PANELS.map((id, i) => [id, w.heads[i]]),
         );
+        // F-181-T49: NERV's own rule draws the quiet cards' titles a step larger than Bricks does.
+        const sizes = await evaluate(
+          `(() => { const at = (e) => parseFloat(getComputedStyle(e).fontSize); const p = document.createElement('i'); ${plan}.append(p);
+            const token = (n) => ((p.style.fontSize = 'var(' + n + ')'), at(p));
+            const seen = { titles: [...${plan}.querySelectorAll('bx-card.bx-card-quiet .bx-card-title')].map(at), md: token('--bx-font-size-md'), sm: token('--bx-font-size-sm') };
+            p.remove(); return seen; })()`,
+        );
+        assert.ok(sizes.md > sizes.sm, JSON.stringify(sizes));
+        assert.deepEqual(sizes.titles, [sizes.md, sizes.md, sizes.md]);
         // The calendar's card holds the calendar, named by its own label (one landmark, not two of one name).
         assert.ok(
           await evaluate(
@@ -119,6 +151,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(c.title, /^\d{2}:\d{2}\b/, JSON.stringify(c));
           assert.match(c.name, /^\d{2}:\d{2}\b/, JSON.stringify(c));
           assert.deepEqual([c.icon, c.cut], [true, false], JSON.stringify(c));
+        }
+
+        // B-326-T01: no empty band in the column, its sections at their top or their end: none as high as a calendar's
+        // day (the paddings and edges between two cards are less).
+        const dayHeight = await evaluate(`${plan}.querySelector('.bx-cal-day').getBoundingClientRect().height`);
+        for (const end of [false, true]) {
+          await evaluate(
+            `(() => { const s = ${plan}.querySelector('[data-testid="rv-plan-scroll"]'); s.scrollTop = ${end} ? s.scrollHeight : 0; })()`,
+          );
+          const bands = await evaluate(BANDS);
+          assert.ok(Math.max(...bands) < dayHeight, `${JSON.stringify(bands)}, a day is ${dayHeight} px`);
         }
 
         // Planned: "N slots"; each slot a card with its steps as chips, or "Drop steps here".
