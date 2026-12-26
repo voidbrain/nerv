@@ -89,6 +89,8 @@ const nestedValue = (n: number): RegExp => {
 
 /** B-565-T02: Markdown marks (`*`, a backtick) may stand before any character of a token: bold or code cut it. */
 const marked = (chars: string, count: string): string => String.raw`(?:[*\x60]{0,4}${chars})${count}`;
+/** The letters a token starts with, which marks may cut too (`**ghp**_…`); `[…]` is one letter of several. */
+const cut = (head: string): string => (head.match(/\[[^\]]+\]|./g) ?? []).join(String.raw`[*\x60]{0,4}`);
 /** A token that follows no letter or digit (the `_` or `*` of italics may) and is followed by none. */
 const token = (head: string, chars: string, count: string): RegExp =>
   new RegExp(String.raw`(?<![A-Za-z0-9])${head}${marked(chars, count)}(?![A-Za-z0-9])`, 'g');
@@ -96,16 +98,16 @@ const token = (head: string, chars: string, count: string): RegExp =>
 const MARKED_PATTERNS: RegExp[] = [
   // What stands after a mark right behind a hidden token is the rest of it.
   /\[redacted\](?:[*`]{1,4}[\w-]+)+/g,
-  token('(?:ghp|gho|ghu|ghs|ghr)_', '[A-Za-z0-9]', '{20,}'),
-  token('github_pat_', '[A-Za-z0-9_]', '{20,}'),
-  token('sk-(?:ant-)?', '[A-Za-z0-9_-]', '{20,}'),
-  token('AKIA', '[A-Z0-9]', '{16}'),
-  token('xox[abprs]-', '[A-Za-z0-9-]', '{10,}'),
+  token(cut('gh[pousr]_'), '[A-Za-z0-9]', '{20,}'),
+  token(cut('github_pat_'), '[A-Za-z0-9_]', '{20,}'),
+  token(cut('sk-'), '[A-Za-z0-9_-]', '{20,}'),
+  token(cut('AKIA'), '[A-Z0-9]', '{16}'),
+  token(cut('xox[abprs]-'), '[A-Za-z0-9-]', '{10,}'),
   new RegExp(
-    String.raw`(?<![\w-])eyJ${marked('[\\w-]', '{10,400}')}\.eyJ${marked('[\\w-]', '{10,}')}(?:\.(?:[*\x60]{0,4}[\w-])*)?`,
+    String.raw`(?<![\w-])${cut('eyJ')}${marked('[\\w-]', '{10,400}')}\.${cut('eyJ')}${marked('[\\w-]', '{10,}')}(?:\.(?:[*\x60]{0,4}[\w-])*)?`,
     'g',
   ),
-  new RegExp(String.raw`\bAIza${marked('[\\w-]', '{35}')}`, 'g'),
+  new RegExp(String.raw`\b${cut('AIza')}${marked('[\\w-]', '{35}')}`, 'g'),
   // B-565-T02: a name in bold, italics or code (`**password**: x`) is a name; a lone `_` before it is no word.
   /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:password|passwd|passphrase)[*_`]{0,3}\s{0,20}[=:][*_`]{0,3}\s{0,20}")[^"\n]+(")/gi,
   /(?<![A-Za-z0-9])(?<![A-Za-z0-9]_)((?:password|passwd|passphrase)[*_`]{0,3}\s{0,20}[=:][*_`]{0,3}\s{0,20}')[^'\n]+(')/gi,

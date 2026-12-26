@@ -21,6 +21,7 @@ const WORDS = {
     runMeta: "the same as the Timeline's Queues in parallel",
     later: /^Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
     calendar: 'Plan calendar',
+    views: ['Week', 'Month'],
     today: 'Mon 7 Dec',
     picked: 'clicked day',
     slots: /^\d+ slots?$/,
@@ -34,6 +35,7 @@ const WORDS = {
     runMeta: 'la stessa impostazione di Code in parallelo della Timeline',
     later: /^Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
     calendar: 'Calendario del piano',
+    views: ['Settimana', 'Mese'],
     today: 'lun 7 dic',
     picked: 'giorno scelto',
     slots: /^\d+ slot$/,
@@ -72,6 +74,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar [aria-label]')].some((e) => e.getAttribute('aria-label') === ${JSON.stringify(w.calendar)})`,
           ),
           'the calendar in its card',
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar button')].map((e) => e.textContent.trim()).filter((s) => ${JSON.stringify([...WORDS.en.views, ...WORDS.it.views])}.includes(s))`,
+          ),
+          w.views,
+          "the calendar's views in the page's language",
         );
         const tops = await evaluate(
           `[...${plan}.querySelectorAll('bx-card')].map((c) => c.getBoundingClientRect().top)`,
