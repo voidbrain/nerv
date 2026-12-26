@@ -175,7 +175,7 @@ export interface CodingJobDeps {
   /** F-228-T05: makes the owner's card for an unknown package; absent, the owner is told in the inbox only. */
   requestPackageApproval?: (card: PackageCard) => void;
   /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
-  onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd) => void;
+  onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd, agent?: string) => void;
   /** B-614: the owner stopped a job that waited for its usage limit, or ran it again: a queue's step is his now. */
   onTakenOver?: (jobId: string) => void;
   /**
@@ -861,6 +861,7 @@ export class CodingJobs {
             res.status === 'completed' && !res.limit && !sentBack ? 'ended' : 'failed',
             sentBack ?? skippedNote ?? limited ?? `${res.status}: ${res.testResult.summary}`,
             refusal ? { cause: refusal.cause } : jobEnd(input.agent, res, limited),
+            input.agent,
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
@@ -978,9 +979,13 @@ export class CodingJobs {
           await closeUsage(undefined, 'failed');
           const why = err instanceof Error ? err.message : String(err);
           record({ state: 'failed', result: 'failed', detail: why });
-          this.jobEnded(queueRow, 'failed', why, {
-            cause: err instanceof NotResumedError ? 'not-resumed' : classifyRunFailure(input.agent, why).cause,
-          });
+          this.jobEnded(
+            queueRow,
+            'failed',
+            why,
+            { cause: err instanceof NotResumedError ? 'not-resumed' : classifyRunFailure(input.agent, why).cause },
+            input.agent,
+          );
           this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
           this.deps.notify(
             err instanceof NotResumedError
@@ -1184,9 +1189,9 @@ export class CodingJobs {
   }
 
   /** F-185-T04: a failing listener never changes the job's own outcome. */
-  private jobEnded(runId: string, state: 'ended' | 'failed', reason: string, end: JobEnd = {}): void {
+  private jobEnded(runId: string, state: 'ended' | 'failed', reason: string, end: JobEnd, agent: string): void {
     try {
-      this.deps.onJobEnd?.(runId, state, reason, end);
+      this.deps.onJobEnd?.(runId, state, reason, end, agent);
     } catch (e) {
       console.error(`Coding job ${runId}: its end was not recorded: ${e instanceof Error ? e.message : String(e)}`);
     }
