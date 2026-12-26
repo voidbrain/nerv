@@ -4,12 +4,13 @@
   "parent": "B-607",
   "title": "After a sign-in, an unanswered change or a lost terminal, a press counts again",
   "goal": "The lock against double presses never holds back a press the owner means",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing first: two clicks on a terminal's Connect again in the same instant each ask for a one-time ticket of their own; the newest connects, so the terminal is live and shows its output once",
     "Failing first: a new sign-in or a sign-out ends the lock, so the same change is sent again with the new sign-in",
     "Failing first: a change that gets no answer holds the same press for 30 s; after that the press is sent again and a line above the page says that NERV did not answer the first time and that the change may have counted twice, until the owner presses for another change, goes to another page, or 10 s after its answer; a change the page sends by itself leaves it",
-    "Failing first: Enter held on a heading that folds (Settings, Timeline) opens or closes it once"
+    "Failing first: Enter held on a heading that folds (Settings, Timeline) opens or closes it once",
+    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/session.ts:73-95; session-refresh.test.ts 'B-607-T02' (ticket each time, new sign-in, 30 s, line goes) pass; one-press.browser.mjs (heading folds once, line shown) and terminals.browser.mjs:211 (Connect again twice, output once) read, not run."
   ],
   "dependsOn": [
     "B-607-T01"
@@ -46,9 +47,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-24",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-24 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
     "agentHours": 0
   },
   "category": "code",

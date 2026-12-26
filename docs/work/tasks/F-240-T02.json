@@ -8,7 +8,8 @@
   "acceptance": [
     "A test that fails without the trigger: a landed train starts one verify job for its steps.",
     "The job follows the T01 design note.",
-    "2026-12-21, implemented (job on queue 2, batch 125): test/queue-verify-trigger.test.ts (committed first, failing); the supervisor's verifyLanded (src/queue-supervisor.ts) starts one startVerify per repository for the done queue steps of the merged lander rows, each row once (queue_verified_landings). Not yet wired in the running service: the lander lives in the nervous process and the verify job's body (T01 design: evidence, owner step, dated reason) does not exist; both are F-240-T05. The PR number is added once it is opened."
+    "2026-12-21, implemented (job on queue 2, batch 125): test/queue-verify-trigger.test.ts (committed first, failing); the supervisor's verifyLanded (src/queue-supervisor.ts) starts one startVerify per repository for the done queue steps of the merged lander rows, each row once (queue_verified_landings). Not yet wired in the running service: the lander lives in the nervous process and the verify job's body (T01 design: evidence, owner step, dated reason) does not exist; both are F-240-T05. The PR number is added once it is opened.",
+    "2026-12-26, verified on main, kept implemented. Left: A landed train starts no verify job in the real service and the job of the design note does not exist; both are F-240-T05 (planned)."
   ],
   "dependsOn": [
     "F-240-T01"

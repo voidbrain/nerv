@@ -11,7 +11,8 @@
     "🧱 Bricks draws the choice, after the stacked look (F-238-T07) and the return lines (F-238-T08); NERV adopts it with its words and drops its own Zoom select, its state and its tests",
     "Failing browser test first: each level regroups the list, an old value reads as All, the top bar has no Zoom; en and it, axe, 390 and 1440 px; a real screenshot before the PR is ready",
     "2026-12-22: built in the F-238-T04 PR (groupBy of bx-river); NERV kept no choice on the device, so there is no old value to turn into All; on the 🧱 Bricks next build next-054ae9a (bricks#614)",
-    "2026-12-22, landed with #2392 and checked on main 6308f270 by reading: Day, Week, Month and All each regroup the list (test/workshop-river-fit.browser.mjs), and the top bar has no Zoom (test/workshop-river.browser.mjs), en and it. The side-by-side with docs/design/river-v2/compact-1440.png and its named differences are in F-238-T04; the owner's look is F-238-T06."
+    "2026-12-22, landed with #2392 and checked on main 6308f270 by reading: Day, Week, Month and All each regroup the list (test/workshop-river-fit.browser.mjs), and the top bar has no Zoom (test/workshop-river.browser.mjs), en and it. The side-by-side with docs/design/river-v2/compact-1440.png and its named differences are in F-238-T04; the owner's look is F-238-T06.",
+    "2026-12-26, read on main: the step stays open. Left: No side-by-side picture with compact-1440.png is in the repository."
   ],
   "dependsOn": [
     "F-238-T04"

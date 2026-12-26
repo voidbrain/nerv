@@ -12,7 +12,8 @@
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): nights and the forecast now exist but do not feed the agenda yet; the read tool is F-171-T04",
-    "2026-12-22, kept implemented (closing sweep #2390): left: nights and the forecast still do not feed the agenda (src/agenda.ts), though both exist now."
+    "2026-12-22, kept implemented (closing sweep #2390): left: nights and the forecast still do not feed the agenda (src/agenda.ts), though both exist now.",
+    "2026-12-26, read on main: the step stays open. Left: Nights and the forecast still do not feed the agenda."
   ],
   "dependsOn": [],
   "resources": [

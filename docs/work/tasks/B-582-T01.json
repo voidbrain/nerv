@@ -4,9 +4,10 @@
   "parent": "B-582",
   "title": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
   "goal": "Failing tests first, then a job stopped by its limit keeps its work and the queue goes on",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The job says 'Stopped: it reached its limit' in one line, with its real tokens and cost; its work stays on its branch; the step does not start again by itself and the queue goes on with the next one."
+    "The job says 'Stopped: it reached its limit' in one line, with its real tokens and cost; its work stays on its branch; the step does not start again by itself and the queue goes on with the next one.",
+    "2026-12-26, verified on main by a reader who did not build it, closed: src/coding-agents.ts reachedLimit, coding-job.ts keepWork, queue-supervisor.ts:1920; coding-agents.test.ts:367 (real tokens and cost), queue-standing-grant.test.ts:1609 (work kept, not started again, next step runs, pause/restart, en/it), queue-health.test.ts:181. Pass."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

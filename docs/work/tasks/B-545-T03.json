@@ -4,10 +4,11 @@
   "parent": "B-545",
   "title": "On a phone, say that a queue with no batch is paused or stopped",
   "goal": "On a phone, say that a queue with no batch is paused or stopped",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "At 390 px the line over the River also names a paused or stopped queue with no batch drawn, in the words the wide window's head uses, queues with the same state named once together, plural in both languages; a browser test fails first, Italian and English, axe clean",
-    "The check that a queue is beyond the plan's own (`queue > this.lanes()`, a what-if's added queue) sits inside `queueState` in web/src/river-view.ts, so its three callers share it (review of B-545-T02)"
+    "The check that a queue is beyond the plan's own (`queue > this.lanes()`, a what-if's added queue) sits inside `queueState` in web/src/river-view.ts, so its three callers share it (review of B-545-T02)",
+    "2026-12-26, verified on main by a reader who did not build it, closed: web/src/river-view.ts:2443 queueState (empty, savedLanes inside), phoneStates; i18n rvHealthPausedMany/StoppedMany; workshop-river-queue-feedback.browser.mjs 'on a phone, a paused or stopped queue with no batch is named' en/it: 390 px, grouped, singular, what-if queue, axe (read, not run)."
   ],
   "dependsOn": [
     "B-545-T02"
@@ -38,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-22 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
