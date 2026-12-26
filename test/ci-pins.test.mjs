@@ -63,6 +63,12 @@ test('native-macos does not run on pull requests: it is not in ci.yml and native
   );
 });
 
+test('the macOS run builds the page before its Node tests: nerv serve does not start without it (F-174-T77)', () => {
+  const native = readFileSync('.github/workflows/native.yml', 'utf8');
+  const build = native.indexOf('- run: npm run build\n');
+  assert.ok(build > 0 && build < native.indexOf('tools/macos-node-tests.mjs'), 'npm run build comes first');
+});
+
 // B-272-T04: a red native-macos run on main must be seen without someone looking. The harness tools (ci-status,
 // check:freshness; 🦺 Harness F-146) read the workflows named in mainWorkflows; NERV names native.yml there.
 test('CI status and freshness watch native.yml on main (B-272-T04)', () => {

@@ -145,14 +145,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         };
         /** Sends as the owner does and waits for the numbered answer. */
         const ask = async (/** @type {string} */ text, /** @type {number} */ n) => {
+          await submit(text);
+          await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
+          assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
+        };
+        const submit = async (/** @type {string} */ text) => {
           await until(`!${chat}.querySelector('bx-composer :is(input, textarea)').disabled`, 10000);
           await evaluate(
             `(() => { const b = ${chat}.querySelector('bx-composer :is(input, textarea)'); b.value = ${JSON.stringify(text)}; b.dispatchEvent(new Event('input', { bubbles: true })); })()`,
           );
           await new Promise((done) => setTimeout(done, 100));
           await evaluate(`${chat}.querySelector('bx-composer form').requestSubmit()`);
-          await until(`${said}.some((l) => l.includes('Answer ${n}.'))`, 30000);
-          assert.equal(await evaluate(`${chat}.querySelector('bx-composer :is(input, textarea)').value`), '');
         };
         /** A finger on the middle of a control: it reaches what is on top there. */
         const tap = async (/** @type {string} */ selector) => {
@@ -168,10 +171,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
         // The Workshop: a step selected, the chat opened.
         await size(1440);
-        const login = await (
-          await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
-        ).json();
-        await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        const enter = async () => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+        };
+        await enter();
         await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
         await evaluate(`document.querySelector('[data-testid="li-tab-graph"]').click()`);
         await until(`!!document.querySelector('.wg-node[data-node-id="${STEP}"]')`, 10000);
@@ -374,6 +383,49 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' ')),
           [w.asks[0].split(' ').slice(-2).join(' '), 'Answer 4.', `${w.you} late?`, 'Answer 5.'],
         );
+        // B-563: what is sent while the read of the earlier messages waits is shown once, in its order: answered before
+        // the read (6, and 7 with the same words said again), or after it (8).
+        const lastWords = async () =>
+          (await evaluate(said)).map((/** @type {string} */ l) => l.split(' ').slice(-2).join(' '));
+        const held = async () => {
+          let release = () => {};
+          const wait = new Promise((done) => (release = () => done(undefined)));
+          runtime.chatHistory = async (/** @type {string} */ conversation) => {
+            await wait;
+            return read(conversation);
+          };
+          await page('Page.reload', {});
+          await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-fab')`, 30000);
+          await evaluate(`document.querySelector('nerv-workshop-chat .bx-chat-fab').click()`);
+          await until(`!!${chat}`, 5000);
+          return release;
+        };
+        // The typed key is gone with a reload: in again with a code, which stays.
+        await enter();
+        await until(`location.pathname === '/workshop' && !!document.querySelector('nerv-workshop-chat')`, 30000);
+        const once = ['one more', 'Answer 6.'];
+        for (const n of [6, 7]) {
+          const release = await held();
+          await ask('one more', n);
+          release();
+          await until(`${said}.some((l) => l.includes('Answer 5.'))`, 10000);
+          if (n === 7) once.push('one more', 'Answer 7.');
+          assert.deepEqual((await lastWords()).slice(-once.length), once, `once, in order (${n})`);
+          assert.equal((await lastWords()).filter((/** @type {string} */ l) => l === 'one more').length, n - 5);
+        }
+        const release = await held();
+        m.gate.hold = new Promise((done) => (answer = () => done()));
+        await submit('one more');
+        while (m.turns.length < 8) await new Promise((done) => setTimeout(done, 50));
+        release();
+        await until(`${said}.some((l) => l.includes('Answer 7.'))`, 10000);
+        // She sees the last three exchanges: the sixth, the seventh and this one.
+        assert.deepEqual((await lastWords()).slice(0, 5), [...once, 'one more'], 'while it waits');
+        assert.equal((await lastWords()).filter((/** @type {string} */ l) => l === 'one more').length, 3);
+        answer();
+        await until(`${said}.some((l) => l.includes('Answer 8.'))`, 30000);
+        assert.deepEqual(await lastWords(), [...once, 'one more', 'Answer 8.'], 'and once answered');
+        runtime.chatHistory = read;
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

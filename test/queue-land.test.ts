@@ -2,11 +2,12 @@
 // (never a second: the lock is checked) and names the failing ones in one message and one log line. Invented PRs.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import {
   landFailure,
@@ -16,6 +17,7 @@ import {
   partitionPrs,
   readOpenPrList,
   type LandGreenResult,
+  type LanderLike,
 } from '../src/queue-land.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
@@ -177,18 +179,21 @@ describe('B-441-T12 which open PRs a lander takes', () => {
 
 describe('B-441-T12 the lander starts once', () => {
   const lander = () => {
-    const rows: { repo: string; pr: number; state: string }[] = [];
+    const rows: ReturnType<LanderLike['rows']> = [];
     const requests: number[] = [];
     const modes: string[] = [];
+    const bys: string[] = [];
     return {
       requests,
       modes,
+      bys,
       rows,
       lander: {
         rows: () => rows,
-        request: (t: { repo: string; pr: number; head: string }, mode: string) => {
+        request: (t: { repo: string; pr: number; head: string }, mode: string, by: string) => {
           requests.push(t.pr);
           modes.push(mode);
+          bys.push(by);
           rows.push({ repo: t.repo, pr: t.pr, state: 'waiting' });
           return rows.at(-1)!;
         },
@@ -208,6 +213,32 @@ describe('B-441-T12 the lander starts once', () => {
     // Review of #2023 (security): a train of one joins every other green PR (tools/merge-when-green.mjs, F-141-T02),
     // with no verdict or fork check; --no-join lands only the PRs named (B-538).
     assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --no-join');
+    // B-562: the lander takes the PRs the queue asked for together as one run of the tool (test/lander.test.ts).
+    assert.deepEqual(l.bys, ['queue', 'queue']);
+  });
+
+  // B-538: a PR sent back on its head waits for a new head; one that failed its own checks, or ended otherwise, may be
+  // asked for again. A failed train names the PR that went back and the others are asked for again (B-562).
+  it('a PR sent back on the same head is not asked for again; the others are', async () => {
+    const l = lander();
+    l.rows.push(
+      {
+        repo: 'alpha',
+        pr: 1,
+        state: 'not-ready',
+        head: sha(1),
+        exit_code: 3,
+        reason: 'still not landed with its own checks green: invented',
+      },
+      { repo: 'alpha', pr: 2, state: 'failed', head: sha(2), exit_code: 3, reason: 'check failed: test' },
+    );
+    const r = await landGreenPrs('alpha', { lander: l.lander, list: async () => LIST });
+    assert.deepEqual(r.started, [2]);
+    assert.deepEqual(l.requests, [2]);
+    assert.match(
+      r.failing.find((f) => f.pr === 1)!.why,
+      /^did not land: a check failed; NERV does not try it again until its head changes$/,
+    );
   });
 
   it('a lander outside NERV holding the repository lock is said, and NERV requests nothing', async () => {
@@ -595,33 +626,8 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
 // Review of #2023 (security): the join across NERV's request and the real tools/merge-when-green.mjs (fake gh on PATH,
 // as test/lander.test.ts runs it). A train of one joins every other green, non-draft PR of the base (F-141-T02), with
 // no verdict or fork check; NERV's landing must merge the approved PR and nothing else.
-describe('B-441-T12 the lander NERV starts lands only the approved PR', { skip: process.platform === 'win32' }, () => {
-  it(
-    'a green fork PR and a green PR sent back (CHANGES) stay open while the approved one merges',
-    { timeout: 60_000 },
-    async () => {
-      const home = mkdtempSync(join(tmpdir(), 'nerv-land-only-'));
-      const bin = join(home, 'bin');
-      const checkout = join(home, 'alpha');
-      mkdirSync(bin);
-      mkdirSync(checkout);
-      const full = (n: number, extra: Record<string, unknown>) => ({
-        ...pr(n, extra),
-        title: `PR ${n}`,
-        headRepositoryOwner: { login: n === 2 ? 'passer-by' : 'voidbrain' },
-      });
-      const state = join(home, 'state.json');
-      writeFileSync(
-        state,
-        JSON.stringify({
-          '1': full(1, approved(1)),
-          '2': full(2, { isCrossRepository: true, comments: [] }),
-          '3': full(3, { comments: [verdict('CHANGES', sha(3))] }),
-        }),
-      );
-      writeFileSync(
-        join(bin, 'gh'),
-        `#!/usr/bin/env node
+// The fake gh keeps the PRs in a state file; `pr merge` marks one merged; anything unknown fails loudly.
+const fakeGh = (state: string) => `#!/usr/bin/env node
 const fs = require('node:fs');
 const f = ${JSON.stringify(state)};
 const a = process.argv.slice(2), prs = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -637,8 +643,106 @@ else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullR
 else if (a[0] === 'api' && a[1].includes('/contents/.harness.json')) { process.stderr.write('gh: Not Found (HTTP 404)'); process.exit(1); } // B-538: no planner
 else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
 else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+`;
+
+describe('B-441-T12 the lander NERV starts lands only the approved PR', { skip: process.platform === 'win32' }, () => {
+  const full = (n: number, extra: Record<string, unknown>) => ({
+    ...pr(n, extra),
+    title: `PR ${n}`,
+    headRepositoryOwner: { login: n === 2 ? 'passer-by' : 'voidbrain' },
+  });
+
+  // B-562: the approved PRs NERV asks for together are one run of the real tool (a wrapper logs its arguments), with
+  // --no-join, so a fork PR, an unreviewed one and one sent back join nothing.
+  it(
+    'two approved PRs land in one run, started once with --no-join, and no other PR joins it',
+    { timeout: 60_000 },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-land-two-'));
+      const bin = join(home, 'bin');
+      const checkout = join(home, 'alpha');
+      mkdirSync(bin);
+      mkdirSync(checkout);
+      const state = join(home, 'state.json');
+      writeFileSync(
+        state,
+        JSON.stringify({
+          '1': full(1, approved(1)),
+          '2': full(2, { isCrossRepository: true, comments: [] }),
+          '3': full(3, { comments: [verdict('CHANGES', sha(3))] }),
+          '4': full(4, approved(4)),
+          '5': full(5, { comments: [] }),
+        }),
+      );
+      writeFileSync(join(bin, 'gh'), fakeGh(state));
+      chmodSync(join(bin, 'gh'), 0o755);
+      const log = join(home, 'runs');
+      const wrapper = join(home, 'merge-when-green-runs.mjs');
+      writeFileSync(
+        wrapper,
+        `import { appendFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');
+const tool = ${JSON.stringify(fileURLToPath(new URL('../tools/merge-when-green.mjs', import.meta.url)))};
+process.exit(spawnSync(process.execPath, [tool, ...process.argv.slice(2)], { stdio: 'inherit' }).status ?? 1);
 `,
       );
+      const saved = { PATH: process.env.PATH, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
+      process.env.PATH = bin + delimiter + process.env.PATH;
+      process.env.XDG_CACHE_HOME = join(home, 'cache');
+      const lander = new Lander({
+        db: new DatabaseSync(':memory:'),
+        checkout: (repo) => (repo === 'alpha' ? checkout : undefined),
+        notify: () => {},
+        tool: wrapper,
+        every: 1,
+      });
+      try {
+        const r = await landGreenPrs('alpha', { lander, list: readOpenPrList, viewer: async () => 'voidbrain' });
+        assert.deepEqual(r.started, [1, 4]);
+        await lander.settled('alpha');
+        const after = JSON.parse(readFileSync(state, 'utf8')) as Record<string, { state: string }>;
+        assert.deepEqual(
+          Object.values(after).map((p) => p.state),
+          ['MERGED', 'OPEN', 'OPEN', 'MERGED', 'OPEN'],
+          'only the two approved PRs merge',
+        );
+        const runs = readFileSync(log, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line) as string[]);
+        assert.deepEqual(runs, [
+          ['--no-join', '1', '4', '--expect', `1=${sha(1)}`, '--expect', `4=${sha(4)}`, '--every', '1'],
+        ]);
+      } finally {
+        lander.stop();
+        process.env.PATH = saved.PATH;
+        if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
+        else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'a green fork PR and a green PR sent back (CHANGES) stay open while the approved one merges',
+    { timeout: 60_000 },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-land-only-'));
+      const bin = join(home, 'bin');
+      const checkout = join(home, 'alpha');
+      mkdirSync(bin);
+      mkdirSync(checkout);
+      const state = join(home, 'state.json');
+      writeFileSync(
+        state,
+        JSON.stringify({
+          '1': full(1, approved(1)),
+          '2': full(2, { isCrossRepository: true, comments: [] }),
+          '3': full(3, { comments: [verdict('CHANGES', sha(3))] }),
+        }),
+      );
+      writeFileSync(join(bin, 'gh'), fakeGh(state));
       chmodSync(join(bin, 'gh'), 0o755);
       const saved = { PATH: process.env.PATH, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
       process.env.PATH = bin + delimiter + process.env.PATH;

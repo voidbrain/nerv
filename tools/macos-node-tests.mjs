@@ -100,7 +100,7 @@ if (direct) {
     // The whole stream on a failure: the YAML block under each `not ok` says what failed and where.
     console.error(tap);
     console.error('macos-node-tests: ' + (result.ok ? 'node --test exited ' + run.status : result.why));
-    process.exit(1);
-  }
-  console.log('macos-node-tests: ' + result.why);
+    // Not process.exit: it drops what a pipe has not taken yet, and that is where the failure is.
+    process.exitCode = 1;
+  } else console.log('macos-node-tests: ' + result.why);
 }
