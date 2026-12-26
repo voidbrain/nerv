@@ -17,6 +17,7 @@ import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer } from '../../src/terminal-view.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
+import { TicketWaiter } from './terminal-ticket.ts';
 
 const FRAME = 32 * 1024;
 /** Files looked for in one drop. */
@@ -163,6 +164,7 @@ export class TerminalWindow {
   private gone = false;
   /** Which press of Connect is the newest: only that one connects. */
   private turn = 0;
+  private readonly tickets = new TicketWaiter();
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -186,6 +188,7 @@ export class TerminalWindow {
   }
 
   private disconnect(): void {
+    this.tickets.cancel();
     const socket = this.socket;
     this.socket = undefined;
     this.live = false;
@@ -206,14 +209,20 @@ export class TerminalWindow {
     this.lost.set(false);
     this.inputLost.set(false);
     const turn = ++this.turn;
-    let ticket: string;
-    try {
-      ({ ticket } = (await this.session.request(`terminals/${this.terminal()}/ticket`, { method: 'POST' }, true)) as {
-        ticket: string;
-      });
-    } catch (e) {
-      if (this.gone || turn !== this.turn) return;
-      const status = e instanceof RequestError ? e.status : 0;
+    const path = `terminals/${this.terminal()}/ticket`;
+    const asked = await this.tickets.ask(async (signal) => {
+      const { ticket } = (await this.session.request(path, { method: 'POST', signal }, true)) as { ticket: string };
+      return ticket;
+    });
+    if (this.gone || turn !== this.turn || asked.kind === 'cancelled') return;
+    if (asked.kind === 'timeout') {
+      this.joining.set('');
+      this.lost.set(true);
+      this.dropped.emit();
+      return;
+    }
+    if (asked.kind === 'error') {
+      const status = asked.error instanceof RequestError ? asked.error.status : 0;
       if (status === 0 || status >= 500) {
         this.joinAgain();
         return;
@@ -223,7 +232,7 @@ export class TerminalWindow {
       this.dropped.emit();
       return;
     }
-    if (this.gone || turn !== this.turn) return;
+    const { ticket } = asked;
     this.rounds.update(([n = 0]) => [n + 1]);
     const socket = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/terminal?ticket=${ticket}`);
     socket.binaryType = 'arraybuffer';

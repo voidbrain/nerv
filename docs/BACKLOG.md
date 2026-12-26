@@ -6593,7 +6593,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0 h | [F-130-T33](#f-130-t33) | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | [F-130-T33](#f-130-t33) | — | 🤖 | — | — |
 
 💻 **→** Next: B-607-T01 — One press, one action: a held Enter counts once on every page (Implemented; verification pending).
 
@@ -6609,7 +6609,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-607-t01"></a>B-607-T01 — One press, one action: a held Enter counts once on every page | — | 0 h | 0 h | Implemented; verification pending | [F-130-T33](#f-130-t33) | [B-607-T02](#b-607-t02) | old-dashboard-migration | [PR #2625](https://github.com/voidbrain/nerv/pull/2625) recorded |
 | 🟢 Small | <a id="b-607-t02"></a>B-607-T02 — After a sign-in, an unanswered change or a lost terminal, a press counts again | — | 0 h | 0 h | Implemented; verification pending | [B-607-T01](#b-607-t01) | [B-607-T03](#b-607-t03) | old-dashboard-migration | [PR #2635](https://github.com/voidbrain/nerv/pull/2635) recorded |
-| 🟢 Small | <a id="b-607-t03"></a>B-607-T03 — A terminal whose ticket never comes offers Connect again | — | 0 h | 0 h | Planned | [B-607-T02](#b-607-t02) | — | old-dashboard-migration | — |
+| 🟢 Small | <a id="b-607-t03"></a>B-607-T03 — A terminal whose ticket never comes offers Connect again | — | 0 h | 0 h | Implemented; verification pending | [B-607-T02](#b-607-t02) | — | old-dashboard-migration | [PR #2707](https://github.com/voidbrain/nerv/pull/2707) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 3 steps recorded) | 0 h | 0 of 3 completed | | | | |
 
 <details>
@@ -6619,7 +6619,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-607-T01: [PR #2625](https://github.com/voidbrain/nerv/pull/2625) recorded · B-607-T02: [PR #2635](https://github.com/voidbrain/nerv/pull/2635) recorded. — |
+| PR / evidence | Steps: B-607-T01: [PR #2625](https://github.com/voidbrain/nerv/pull/2625) recorded · B-607-T02: [PR #2635](https://github.com/voidbrain/nerv/pull/2635) recorded · B-607-T03: [PR #2707](https://github.com/voidbrain/nerv/pull/2707) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-24 |

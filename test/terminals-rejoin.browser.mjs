@@ -26,6 +26,8 @@ const WORDS = {
   en: {
     joining: 'Joining the terminal again…',
     rejoining: 'NERV is joining its terminals again. More can be opened in a moment.',
+    lost: 'The connection broke. The terminal is still open.',
+    again: 'Connect again',
     older:
       'These terminals are from before the update and cannot be shown. They go on until they end or you close them; more can be opened only after that.',
     unknown: 'NERV did not open these terminals, so it does not show them. You can close them.',
@@ -36,6 +38,8 @@ const WORDS = {
   it: {
     joining: 'Mi ricollego al terminale…',
     rejoining: 'NERV si sta ricollegando ai suoi terminali. Tra poco se ne possono aprire altri.',
+    lost: 'Il collegamento si è interrotto. Il terminale è ancora aperto.',
+    again: 'Collega di nuovo',
     older:
       'Questi terminali sono di prima dell’aggiornamento e non si possono mostrare. Vanno avanti finché finiscono o li chiudi; solo dopo se ne aprono altri.',
     unknown: 'NERV non ha aperto questi terminali, quindi non li mostra. Puoi chiuderli.',
@@ -60,6 +64,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     let host = await startHostServer({ ...place, loadPty, hangUpMs: 30 });
     /** launchd's answer is held back while this waits, so the page can be seen meanwhile. */
     let answer = Promise.resolve();
+    /** B-607-T03: ticket requests held without answering, to verify the window's time limit. */
+    let holdTickets = 0;
+    let ticketRequests = 0;
+    let ticketAborted = 0;
     let port = 0;
     const serve = async () => {
       const terminals = new Terminals({
@@ -89,6 +97,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         timeZone: 'Europe/Rome',
         terminals,
         sessionFile: join(home, 'sessions.json'),
+      });
+      const [handleRequest] = /** @type {import('node:http').RequestListener[]} */ (server.listeners('request'));
+      assert.ok(handleRequest);
+      server.removeAllListeners('request');
+      server.on('request', (req, res) => {
+        if (req.method === 'POST' && /^\/api\/terminals\/[^/]+\/ticket$/.test(req.url ?? '')) {
+          ticketRequests++;
+          if (holdTickets > 0) {
+            holdTickets--;
+            res.on('close', () => {
+              if (!res.writableEnded) ticketAborted++;
+            });
+            return;
+          }
+        }
+        handleRequest.call(server, req, res);
       });
       await new Promise((done) => server.listen(port, '127.0.0.1', () => done(undefined)));
       port = /** @type {import('node:net').AddressInfo} */ (server.address()).port;
@@ -179,6 +203,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         pty(0).emit('line three\r\n');
         await until(`${screen}.includes('line three')`, 10000);
         assert.deepEqual([await times('line one'), await times('line three')], [1, 1]);
+
+        // B-607-T03: a ticket request that gets no answer is given up after its time limit and offers Connect again.
+        holdTickets = 1;
+        const beforeTickets = ticketRequests;
+        await signIn();
+        await until(`${bar} === ${JSON.stringify(words.lost)}`, 25000);
+        assert.equal(ticketRequests, beforeTickets + 1, 'one ticket was asked for');
+        for (let i = 0; i < 40 && ticketAborted < 1; i++) await new Promise((done) => setTimeout(done, 50));
+        assert.equal(ticketAborted, 1, 'the held ticket request was aborted');
+        assert.equal(await evaluate(text('tm-again')), words.again);
+        assert.equal(await evaluate(`document.querySelectorAll('[data-testid="tm-screen"]').length`), 0, 'no socket');
+        assert.deepEqual(await axe(), NO_FINDINGS, 'axe, ticket timed out');
+        await evaluate(`document.querySelector('[data-testid="tm-again"] button').click()`);
+        await until(`${screen}.includes('line one')`, 30000);
+        await until(`!document.querySelector('[data-testid="tm-state"]')`, 10000);
+        assert.equal(ticketRequests, beforeTickets + 2, 'Connect again asked for a new ticket');
+        pty(0).emit('line four\r\n');
+        await until(`${screen}.includes('line four')`, 10000);
+        assert.deepEqual([await times('line one'), await times('line four')], [1, 1]);
 
         // An update brought another protocol number; and one terminal is not in the database.
         await service.stop();
