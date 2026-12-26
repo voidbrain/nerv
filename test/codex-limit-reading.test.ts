@@ -78,6 +78,72 @@ describe('B-512-T01 the failure read from the queue jobs', () => {
     assert.equal(codexLimitHit(db), null, 'a later job ran: the limit is over');
   });
 
+  it('B-512-T02: reads a Codex job by hand (no queue row), kept across a restart, until a later one gets through', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-codex-hand-'));
+    try {
+      const open = () => {
+        const db = new DatabaseSync(join(dir, 'db'));
+        return { db, grants: new QueueGrants(db) };
+      };
+      let { db, grants } = open();
+      const at = (iso: string) => new Date(iso);
+      grants.endJob('hand-1', 'failed', 'usage limit', at(HIT.at), { cause: 'quota' }, 'codex');
+      assert.deepEqual(codexLimitHit(db), HIT, 'no reset known: reset unknown');
+      // A restart: the same file, a new connection.
+      db.close();
+      ({ db, grants } = open());
+      assert.deepEqual(codexLimitHit(db), HIT);
+      const resetAt = '2026-12-21T15:00:00.000Z';
+      grants.endJob(
+        'hand-2',
+        'failed',
+        'usage limit',
+        at('2026-12-21T11:00:00.000Z'),
+        { cause: 'quota', resetAt },
+        'codex',
+      );
+      assert.deepEqual(codexLimitHit(db), { at: '2026-12-21T11:00:00.000Z', resetAt }, 'the newer limit wins');
+      grants.endJob('hand-3', 'failed', 'crash', at('2026-12-21T11:10:00.000Z'), { cause: 'crash' }, 'codex');
+      assert.equal(codexLimitHit(db)?.resetAt, resetAt, 'a later failure of another kind did not get through');
+      grants.endJob('hand-4', 'ended', 'done', at('2026-12-21T11:20:00.000Z'), {}, 'claude');
+      assert.equal(codexLimitHit(db)?.resetAt, resetAt, 'another runner says nothing');
+      grants.endJob('hand-5', 'ended', 'done', at('2026-12-21T11:30:00.000Z'), {}, 'codex');
+      assert.equal(codexLimitHit(db), null, 'a later Codex job got through');
+      db.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('B-512-T02: /api/usage shows the limit a Codex job by hand hit, with its reset', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-codex-hand-api-'));
+    const runtime = new Runtime(join(dir, 'db'));
+    const token = 'd'.repeat(32);
+    let server: ReturnType<typeof makeServer> | undefined;
+    try {
+      await runtime.ready();
+      const db = new DatabaseSync(join(dir, 'db'));
+      db.exec('PRAGMA busy_timeout = 5000');
+      const resetAt = new Date(Date.now() + 3_600_000).toISOString();
+      new QueueGrants(db).endJob('hand-1', 'failed', 'usage limit', new Date(), { cause: 'quota', resetAt }, 'codex');
+      db.close();
+      server = makeServer(runtime, token, { usageStore: join(dir, 'none') });
+      await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as { port: number };
+      const body = (await (
+        await fetch(`http://127.0.0.1:${port}/api/usage`, { headers: { authorization: `Bearer ${token}` } })
+      ).json()) as { providers?: { provider: string; limitHit?: { resetAt: string | null } }[] };
+      assert.deepEqual(
+        body.providers?.map((p) => [p.provider, p.limitHit?.resetAt]),
+        [['codex', resetAt]],
+      );
+    } finally {
+      if (server) await new Promise<void>((resolve) => server!.close(() => resolve()));
+      await runtime.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('is served by /api/usage, given a Runtime as serve does, with no snapshot store at all', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nerv-codex-limit-'));
     const runtime = new Runtime(join(dir, 'db'));

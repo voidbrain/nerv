@@ -14,6 +14,7 @@ import {
 } from '../../src/comms-trace.ts';
 import { TRACE_KEEP } from '../../src/trace-event.ts';
 import { shortId } from '../../src/dashboard-view.ts';
+import { hasWords, searchNote } from '../../src/sorties-view.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';
 import { MisatoChat, type Said } from './misato-chat.ts';
@@ -42,6 +43,9 @@ import { Panel } from './ui.ts';
           </button>
         }
       </div>
+      @if (find().trim()) {
+        <p class="meta" data-testid="cm-find">{{ found() }}</p>
+      }
       <bx-message-log [label]="t().cmTitle" data-testid="cm-log">
         @for (m of lines(); track m.key) {
           <bx-message
@@ -62,7 +66,9 @@ import { Panel } from './ui.ts';
             }
           </bx-message>
         } @empty {
-          <p class="meta">{{ empty() }}</p>
+          @if (!find().trim()) {
+            <p class="meta">{{ empty() }}</p>
+          }
         }
       </bx-message-log>
       <bx-composer
@@ -181,6 +187,8 @@ export class CommsPanel {
   protected readonly commands = computed(() => composerCommands(this.catalog(), this.lang()));
   /** The sortie picked in Sorties (its full id): This sortie shows its trace, and the feed keeps it current. */
   readonly sortie = input<string | null>(null);
+  /** F-130-T42: the search in Sorties: only the lines with its words stay. */
+  readonly find = input('');
   protected readonly filters = TRACE_FILTERS;
   protected readonly filter = signal<TraceFilter>('all');
   protected readonly chat = inject(MisatoChat);
@@ -191,8 +199,13 @@ export class CommsPanel {
       .slice(-TRACE_KEEP),
   );
   protected readonly lines = computed(() =>
-    filterTrace(this.all(), this.filter(), this.sortie() ? shortId(this.sortie()!) : ''),
+    filterTrace(
+      this.all().filter((l) => hasWords(`${l.sortie} ${l.text}`, this.find())),
+      this.filter(),
+      this.sortie() ? shortId(this.sortie()!) : '',
+    ),
   );
+  protected readonly found = computed(() => searchNote(this.find(), this.lines().length, this.lang()));
   protected readonly empty = computed(() => traceEmpty(this.filter(), this.lang()));
 
   constructor() {

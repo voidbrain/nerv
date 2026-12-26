@@ -6,7 +6,8 @@
   "goal": "Failing test first, then Your turn leaves out an owner step until its date",
   "status": "implemented",
   "acceptance": [
-    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day"
+    "A test with a fixed today: an available owner step with a later notBefore is not in Your turn's number or its ready list, and is on its day",
+    "2026-12-26: test/workshop-turn.browser.mjs now has an available owner step with a far notBefore and asserts that the Your turn tab's number and its list both leave it out."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,13 @@
       "pr": 2731,
       "train": 2751,
       "commit": "4f4574483dc5f1d18e6a55e1d338c5f1bfd9181f"
+    },
+    {
+      "date": "2026-12-26",
+      "text": "Landed in a merge train",
+      "pr": 2769,
+      "train": 2776,
+      "commit": "402165ad82eaef41f4a61010d7c58ace237b97b1"
     }
   ],
   "validation": [
@@ -58,6 +66,10 @@
     {
       "pr": 2731,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2769,
+      "note": "implemented"
     }
   ],
   "areas": [

@@ -460,7 +460,8 @@ export class Store {
       },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
-      onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
+      onJobEnd: (runId, state, reason, end, agent) =>
+        this.queues().grants.endJob(runId, state, reason, new Date(), end, agent),
       onTakenOver: (jobId) => this.queues().grants.leaveLimited(jobId),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
       requestPackageApproval: (card) => this.proposePackageCard(card),
