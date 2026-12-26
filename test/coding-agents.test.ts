@@ -893,3 +893,250 @@ describe('F-232-T01 the agy (Antigravity) adapter', () => {
     },
   );
 });
+
+describe('B-591-T02: a stopped agent keeps what it reported before the stop', { skip: !unix }, () => {
+  const assistant = (id: string, usage: Record<string, unknown>, text = 'working') =>
+    JSON.stringify({ type: 'assistant', message: { id, usage, content: [{ type: 'text', text }] } });
+
+  /** Starts a fake agent that writes `stdout` and waits until stopped; cancels once `ready` matches the stream. */
+  const cancelAfter = async (
+    kind: 'claude' | 'codex' | 'opencode',
+    stdout: string,
+    ready: (seen: string) => boolean,
+  ) => {
+    const slow = fakeAgent(stdout, { sleepMs: 30_000 });
+    const ac = new AbortController();
+    let seen = '';
+    const run = createAgentRunner(kind, {
+      bin: slow.bin,
+      ...(kind === 'opencode' ? { model: 'm' } : {}),
+      timeoutMs: 60_000,
+      stopGraceMs: 300,
+    })(
+      slow.work,
+      'p',
+      ac.signal,
+      (chunk) => {
+        seen += chunk;
+        if (!ac.signal.aborted && ready(seen)) ac.abort();
+      },
+      (message) => {
+        seen += JSON.stringify(message);
+        if (!ac.signal.aborted && ready(seen)) ac.abort();
+      },
+    );
+    let err: unknown;
+    try {
+      await run;
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err instanceof CodingAgentError, String(err));
+    return err;
+  };
+
+  it('claude cancelled keeps each message once, never counts a block twice, and marks it incomplete', async () => {
+    const first = {
+      input_tokens: 100,
+      output_tokens: 5,
+      cache_read_input_tokens: 500,
+      cache_creation_input_tokens: 50,
+    };
+    const second = { input_tokens: 200, output_tokens: 10, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    const printed = [
+      assistant('m1', first, 'step one'),
+      // Same message id with a later block: replaces the earlier count, never adds to it.
+      assistant('m1', { ...first, output_tokens: 25 }, 'step one done'),
+      assistant('m2', second, 'step two'),
+      // Cut mid-JSON when the stop arrives: ignored, never estimated.
+      '{"type":"assistant","message":{"id":"m3","usage":{"input_tokens":999',
+    ].join('\n');
+    const err = await cancelAfter('claude', printed, (seen) => seen.includes('step two'));
+    assert.match(err.message, /^claude cancelled; reported usage may be incomplete$/);
+    assert.equal(err.incomplete, true);
+    assert.equal(err.spend.tokens, 885);
+    assert.equal(err.spend.costUsd, 0);
+    assert.equal(err.spend.costUnknown, true);
+    assert.equal(err.spend.tokensUnknown, undefined);
+    assert.deepEqual(err.spend.usage, [
+      { inputTokens: 650, outputTokens: 25, cacheReadTokens: 500, cacheWriteTokens: 50, reasoningTokens: null },
+      { inputTokens: 200, outputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, reasoningTokens: null },
+    ]);
+  });
+
+  it('claude cancelled after a result event uses that result without adding assistant messages', async () => {
+    const usage = { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+    const printed =
+      [
+        assistant('m1', usage, 'hi'),
+        JSON.stringify({ type: 'result', is_error: false, result: 'done', total_cost_usd: 0.15, usage }),
+      ].join('\n') + '\n';
+    const err = await cancelAfter('claude', printed, (seen) => seen.includes('"total_cost_usd"'));
+    assert.match(err.message, /reported usage may be incomplete/);
+    assert.equal(err.incomplete, true);
+    assert.equal(err.spend.tokens, 120);
+    assert.equal(err.spend.costUsd, 0.15);
+    assert.equal(err.spend.costUnknown, undefined);
+    assert.equal(err.spend.usage?.length, 1);
+  });
+
+  it('claude timed out keeps what it reported before the timeout and says it may be incomplete', async () => {
+    const base = { input_tokens: 40, output_tokens: 10, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 };
+    const printed = [assistant('m1', base), assistant('m1', { ...base, output_tokens: 30 })].join('\n') + '\n';
+    const slow = fakeAgent(printed, { sleepMs: 30_000 });
+    let err: unknown;
+    try {
+      await createAgentRunner('claude', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
+        slow.work,
+        'p',
+        new AbortController().signal,
+      );
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err instanceof CodingAgentError, String(err));
+    assert.match(err.message, /^claude timed out after 300 ms; reported usage may be incomplete$/);
+    assert.equal(err.incomplete, true);
+    assert.equal(err.spend.tokens, 170);
+    assert.equal(err.spend.costUsd, 0);
+    assert.equal(err.spend.costUnknown, true);
+    assert.deepEqual(err.spend.usage, [
+      { inputTokens: 140, outputTokens: 30, cacheReadTokens: 100, cacheWriteTokens: 0, reasoningTokens: null },
+    ]);
+  });
+
+  it('claude, codex and opencode that reported nothing before a stop record tokens as unknown, not 0', async () => {
+    const claudeSilent = await cancelAfter(
+      'claude',
+      JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'ready' }] } }) + '\n',
+      (seen) => seen.includes('ready'),
+    );
+    assert.match(claudeSilent.message, /^claude cancelled; no usage reported before the stop$/);
+    assert.equal(claudeSilent.incomplete, false);
+    assert.deepEqual(claudeSilent.spend, { tokens: 0, costUsd: 0, tokensUnknown: true, costUnknown: true });
+
+    const codexSilent = await cancelAfter('codex', JSON.stringify({ type: 'turn.started' }) + '\n', (seen) =>
+      seen.includes('turn.started'),
+    );
+    assert.match(codexSilent.message, /^codex cancelled; no usage reported before the stop$/);
+    assert.equal(codexSilent.incomplete, false);
+    assert.deepEqual(codexSilent.spend, { tokens: 0, costUsd: 0, tokensUnknown: true });
+
+    const opencodeSilent = await cancelAfter('opencode', 'working\n', (seen) => seen.includes('working'));
+    assert.match(opencodeSilent.message, /^opencode cancelled; no usage reported before the stop$/);
+    assert.equal(opencodeSilent.incomplete, false);
+    assert.deepEqual(opencodeSilent.spend, { tokens: 0, costUsd: 0, tokensUnknown: true });
+  });
+
+  it('codex cancelled and timed out keep completed turns and say the count may be incomplete', async () => {
+    const turn = (usage: Record<string, number>) => JSON.stringify({ type: 'turn.completed', usage });
+    const turns = [
+      turn({ input_tokens: 100, cached_input_tokens: 40, output_tokens: 20 }),
+      turn({ input_tokens: 50, output_tokens: 10, reasoning_output_tokens: 3 }),
+      '{"type":"turn.comp',
+    ].join('\n');
+    const cancelled = await cancelAfter('codex', turns, (seen) => seen.includes('{"type":"turn.comp'));
+    assert.match(cancelled.message, /^codex cancelled; reported usage may be incomplete$/);
+    assert.equal(cancelled.incomplete, true);
+    assert.equal(cancelled.spend.tokens, 180);
+    assert.equal(cancelled.spend.costUsd, 0);
+    assert.equal(cancelled.spend.tokensUnknown, undefined);
+    assert.deepEqual(cancelled.spend.usage, [
+      { inputTokens: 100, outputTokens: 20, cacheReadTokens: 40, cacheWriteTokens: null, reasoningTokens: null },
+      { inputTokens: 50, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: 3 },
+    ]);
+
+    const slow = fakeAgent(turns, { sleepMs: 30_000 });
+    const timedOut = await createAgentRunner('codex', { bin: slow.bin, timeoutMs: 300, stopGraceMs: 300 })(
+      slow.work,
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(timedOut.reachedLimit, true);
+    assert.equal(timedOut.testPassed, false);
+    assert.equal(timedOut.tokens, 180);
+    assert.equal(timedOut.tokensUnknown, undefined);
+    assert.match(timedOut.testSummary, /may be incomplete/);
+    assert.doesNotMatch(timedOut.testSummary, /not measured/);
+    assert.deepEqual(timedOut.usage, cancelled.spend.usage);
+  });
+
+  it('agy cancelled keeps each step once or result without double-counting, and marks it incomplete', async () => {
+    const step = (step_index: number, state: string, usage: Record<string, number>) =>
+      JSON.stringify({ event: 'step_update', step_update: { step_index, state, usage } });
+    const cancelAgy = async (lines: string[]) => {
+      const marker = JSON.stringify({ event: 'step_update', step_update: { state: 'ACTIVE', text_delta: 'done' } });
+      const printed = [...lines, marker].join('\n') + '\n';
+      const agy = fakeAgy({
+        job: `process.stdout.write(${JSON.stringify(printed)}); setInterval(() => {}, 1000);`,
+      });
+      const home = fakeHome();
+      const work = mkdtempSync(join(tmpdir(), 'nerv-agy-cancel-'));
+      dirs.push(agy.dir, home, work);
+      const ac = new AbortController();
+      let seen = '';
+      let err: unknown;
+      try {
+        await createAgentRunner('antigravity', {
+          bin: agy.bin,
+          agySandbox: agy.sandbox,
+          timeoutMs: 40_000,
+          stopGraceMs: 300,
+          env: { PATH: process.env.PATH ?? '', HOME: home },
+        })(work, 'p', ac.signal, (chunk) => {
+          seen += chunk;
+          if (!ac.signal.aborted && seen.includes('"text_delta":"done"')) ac.abort();
+        });
+      } catch (e) {
+        err = e;
+      }
+      assert.ok(err instanceof CodingAgentError, String(err));
+      return err;
+    };
+
+    const repeated = await cancelAgy([
+      step(1, 'ACTIVE', { input_tokens: 100, output_tokens: 5, cache_read_tokens: 0 }),
+      step(1, 'DONE', { input_tokens: 100, output_tokens: 20, cache_read_tokens: 0 }),
+      step(2, 'DONE', { input_tokens: 50, output_tokens: 10, cache_read_tokens: 300 }),
+    ]);
+    assert.match(repeated.message, /^antigravity cancelled; reported usage may be incomplete$/);
+    assert.equal(repeated.incomplete, true);
+    // Step 1 counted once (120) + step 2 (360) + self-check (110).
+    assert.equal(repeated.spend.tokens, 590);
+    assert.equal(repeated.spend.costUsd, 0);
+
+    const usage = { input_tokens: 100, output_tokens: 20, cache_read_tokens: 300 };
+    const withResult = await cancelAgy([
+      step(1, 'DONE', { input_tokens: 100, output_tokens: 20, cache_read_tokens: 0 }),
+      JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'ok', usage } }),
+    ]);
+    // Result (420) + self-check (110), never adding step_update on top of result.
+    assert.equal(withResult.spend.tokens, 530);
+    assert.equal(withResult.incomplete, true);
+  });
+
+  it('agy cancelled during its self-check before any usage records tokens as unknown', async () => {
+    const agy = fakeAgy({ inside: 'hang' });
+    const home = fakeHome();
+    const work = mkdtempSync(join(tmpdir(), 'nerv-agy-check-cancel-'));
+    dirs.push(agy.dir, home, work);
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 1200);
+    let err: unknown;
+    try {
+      await createAgentRunner('antigravity', {
+        bin: agy.bin,
+        agySandbox: agy.sandbox,
+        timeoutMs: 40_000,
+        stopGraceMs: 300,
+        env: { PATH: process.env.PATH ?? '', HOME: home },
+      })(work, 'p', ac.signal);
+    } catch (e) {
+      err = e;
+    }
+    assert.ok(err instanceof CodingAgentError, String(err));
+    assert.match(err.message, /antigravity cancelled/);
+    assert.equal(err.incomplete, false);
+    assert.deepEqual(err.spend, { tokens: 0, costUsd: 0, tokensUnknown: true });
+  });
+});

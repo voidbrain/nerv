@@ -811,7 +811,8 @@ export class CodingJobs {
       .then(
         async (res) => {
           freeLease();
-          summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
+          if (!res.spend.tokensUnknown || res.spend.costUsd)
+            summary.spend = { tokens: res.spend.tokens, costUsd: res.spend.costUsd };
           // A limit hand-off and a stop end the ledger job `interrupted`; a refused start, a failure `failed`.
           await closeUsage(
             res.spend.usage,
@@ -948,10 +949,16 @@ export class CodingJobs {
             );
           else {
             const upTo = wentOn(runId) ? 'up to ' : '';
+            const tokensText =
+              res.reachedLimit && !res.spend.tokens
+                ? 'tokens not measured'
+                : res.spend.tokensUnknown && !res.spend.tokens
+                  ? 'tokens unknown'
+                  : `${upTo}${res.spend.tokens} tokens`;
             const line =
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${res.reachedLimit && !res.spend.tokens ? 'tokens not measured' : `${upTo}${res.spend.tokens} tokens`}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
+              `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
             const done = res.status === 'completed' && res.testResult.passed;
             // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
             const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };

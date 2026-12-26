@@ -4,7 +4,7 @@
   "parent": "B-591",
   "title": "A stopped agent's tokens are counted",
   "goal": "A job that was cancelled or timed out says what it had used",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Today a cancelled or timed-out job of claude, codex, opencode or agy is recorded with 0 tokens and 0 dollars, whatever it had used. What the agent reported before the stop is kept, and the result says that it may be incomplete (failing test first, with the fake agents only).",
     "An agent that reported nothing is recorded as unknown, not as 0, if the page can show it."
@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2714,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
