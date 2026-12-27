@@ -44,39 +44,67 @@ export function shortOfSpace(home: string, source: string, free = () => freeGB(s
 
 const SWEEP_MINUTES = 30;
 const MAX_WHY = 200;
-const ELSEWHERE = 'another folder';
+const MAX_OUTPUT_MB = 16;
 
-/** What `text` says without a secret, a sign-in in an address, and without a path outside the repository's folder and its worktrees. */
-function withoutPaths(text: string, localPath: string): string {
-  let out = redactOutput(text)
-    .replaceAll('file://', '')
-    .replace(/\/\/[^/\s@]+@/g, '//');
+/** The repository's folder as given and as it really is; read before the sweep, since it can be gone after it. */
+function foldersOf(localPath: string): string[] {
+  try {
+    return [localPath, realpathSync(localPath)];
+  } catch {
+    return [localPath];
+  }
+}
+
+/**
+ * What `text` says without a secret, a host, or a path that is not the repository's or its worktrees': from where such
+ * a path starts the rest is left out, since nothing says where it ends.
+ */
+function withoutPaths(text: string, folders: readonly string[]): string {
+  // The slashes of the project's own paths, kept apart meanwhile.
+  const [slash, back] = ['\u0001', '\u0002'];
+  let out = redactOutput(text).replace(/\p{Cc}/gu, ' ');
   // A JavaScript error writes a Windows path with each backslash doubled.
-  for (const root of new Set([localPath, realpathSync(localPath)].flatMap((p) => [p, p.replaceAll('\\', '\\\\')])))
-    for (const after of ['.worktrees', '/', '\\']) out = out.replaceAll(root + after, basename(localPath) + after);
-  return (
-    out
-      .replace(/(['"`])(?:\/|[A-Za-z]:[\\/]).*?\1/g, `$1${ELSEWHERE}$1`)
-      // Without quotes nothing says where a path with spaces ends.
-      .replace(/(?<![\w.:/\\-])(?:\/|[A-Za-z]:[\\/])\S.*$/, ELSEWHERE)
-  );
+  for (const root of new Set(folders.flatMap((p) => [p, p.replaceAll('\\', '\\\\')]))) {
+    const parts = out.split(root);
+    out = parts.reduce((said, part) => {
+      const own = /^(?:\.worktrees)?(?:[\\/][^\s'"`:]*)?/.exec(part)![0];
+      const ours = !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(own) && (own !== '' || /^(?:[\s'"`:]|$)/.test(part));
+      if (!ours) return said + root + part;
+      return said + basename(folders[0]!) + own.replaceAll('/', slash).replaceAll('\\', back) + part.slice(own.length);
+    });
+  }
+  return out
+    .replace(/(?:[a-z][\w+.-]*:\/\/|[a-z]:(?=[\\/])|[\w.~-]*)[\\/].*$/i, 'another folder or address')
+    .replace(/\S+@\S+|\b\d{1,3}(?:\.\d{1,3}){3}\b|(?:[\da-f]*:){2,}[\da-f:.]*/gi, 'another host')
+    .replace(/\b(host(?:name)?:?|ENOTFOUND|EAI_AGAIN|ECONNREFUSED)\s+(?!another host)\S+/gi, '$1 another host')
+    .replaceAll(slash, '/')
+    .replaceAll(back, '\\');
 }
 
 /** B-628: why a sweep failed: how it ended, and the error it wrote (a trace ends with lines that say nothing). */
-function sweepFailure(error: ExecFileException, stderr: string, localPath: string): string {
-  const lines = stderr.split('\n').map((l) => l.trim());
+function sweepFailure(error: ExecFileException, stderr: string, folders: readonly string[]): string {
+  const lines = stderr.split(/[\r\n]+/).map((l) => l.trim());
   const line =
     lines.findLast((l) => /^\w*Error(?: \[\w+\])?: /.test(l)) ??
     lines.findLast((l) => l && !/^Node\.js v\d/.test(l)) ??
     '';
-  const end = error.killed
-    ? `stopped after ${SWEEP_MINUTES} minutes`
-    : error.signal
-      ? `ended by ${error.signal}`
-      : typeof error.code === 'number'
-        ? `exit code ${error.code}`
-        : `not run (${error.code})`;
-  const said = withoutPaths(line, localPath);
+  const end =
+    (error.code as unknown) === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+      ? `stopped: it wrote more than ${MAX_OUTPUT_MB} MB`
+      : error.killed
+        ? `stopped after ${SWEEP_MINUTES} minutes`
+        : error.signal
+          ? `ended by ${error.signal}`
+          : typeof error.code === 'number'
+            ? `exit code ${error.code}`
+            : `not run (${error.code})`;
+  let said = '';
+  try {
+    // A line can be megabytes long.
+    said = withoutPaths(line.slice(0, 10 * MAX_WHY), folders);
+  } catch {
+    // How it ended is said all the same.
+  }
   return end + (said && `: ${said.length > MAX_WHY ? `${said.slice(0, MAX_WHY - 1)}…` : said}`);
 }
 
@@ -87,12 +115,13 @@ function sweepFailure(error: ExecFileException, stderr: string, localPath: strin
 export function sweepRepo(localPath: string): Promise<void> {
   const tool = join(localPath, 'tools', 'worktree-sweep.mjs');
   if (!existsSync(tool)) return Promise.resolve();
+  const folders = foldersOf(localPath);
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
       [tool, '--apply'],
-      { cwd: localPath, timeout: SWEEP_MINUTES * 60_000, maxBuffer: 16 * 1024 * 1024 },
-      (error, _stdout, stderr) => (error ? reject(new Error(sweepFailure(error, stderr, localPath))) : resolve()),
+      { cwd: localPath, timeout: SWEEP_MINUTES * 60_000, maxBuffer: MAX_OUTPUT_MB * 1024 * 1024 },
+      (error, _stdout, stderr) => (error ? reject(new Error(sweepFailure(error, stderr, folders))) : resolve()),
     );
   });
 }
