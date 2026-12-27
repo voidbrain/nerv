@@ -29,6 +29,12 @@ const JOIN_AFTER_MS = [1000, 2000, 4000, 8000, 15_000];
 /** The base closed the connection for a reason that trying again does not change: signed out, too many pages, bad input. */
 const REFUSED = [4401, 1013, 1003];
 
+/** Whether the owner is in a field outside the terminals: one that is ready later does not take the focus from it. */
+function typingElsewhere(): boolean {
+  const at = document.activeElement;
+  return !!at?.matches('input, textarea, select, [contenteditable="true"]') && !at.closest('[data-testid="tm-screen"]');
+}
+
 /**
  * F-174-T03: one terminal in its window: the emulator, its socket and what it says when the connection broke or the
  * terminal ended. A terminal goes on without it; shown again it brings back its last output. A connection that broke, as
@@ -429,7 +435,7 @@ export class TerminalWindow {
         void write('').then(() => {
           if (this.socket !== socket) return;
           this.live.set(true);
-          if (this.fresh()) this.screen()?.focus();
+          if (this.fresh() && !typingElsewhere()) this.screen()?.focus();
         });
         return;
       }

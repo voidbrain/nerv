@@ -574,11 +574,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const agent = (id) => `document.querySelector('nerv-terminals-panel [data-agent="${id}"] button')`;
         const why = (id) =>
           `(document.querySelector('nerv-terminals-panel [data-why="${id}"]')?.textContent ?? '').trim()`;
+        // The windows are drawn anew for the wide page: none takes the focus from a field above that is in use.
+        await until(`!!document.querySelector('[data-testid="tm-folder"] input:not(:disabled)')`, 5000);
+        await evaluate(`(() => {
+          window.__took = [];
+          document.addEventListener('focusin', (e) => e.target.closest('[data-testid="tm-screen"]') && window.__took.push(e.target.tagName));
+          document.querySelector('[data-testid="tm-folder"] input').focus();
+        })()`);
         await until(`${agent('opencode')}.checkVisibility()`, 5000);
         assert.equal(await evaluate(`${agent('opencode')}.disabled`), true);
         assert.equal(await evaluate(why('opencode')), words.missing);
         assert.equal(await evaluate(`${agent('codex')}.disabled`), true);
         assert.equal(await evaluate(why('codex')), words.worktree);
+        await until(
+          `[...document.querySelectorAll('[data-testid="tm-screen"]')].filter((x) => x.checkVisibility() && x.textContent.includes('ready>')).length === ${windows}.length`,
+          30000,
+        );
+        await new Promise((done) => setTimeout(done, 500));
+        assert.deepEqual(await evaluate('window.__took'), [], 'no terminal takes the focus from the folder picker');
         await pickByTyping(on, 'tm-folder', 'fix-1', 'relay · fix-1');
         await until(`!${agent('codex')}.disabled && ${why('codex')} === ''`, 5000);
         const line = 'codex --no-daemon --sandbox danger-full-access';
