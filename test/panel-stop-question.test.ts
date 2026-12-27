@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { initializeNativeTLS, NativeAuth } from '../src/native-auth.ts';
 import { makePanelServer } from '../src/panel-server.ts';
 import type { ChatReply, StoreApi } from '../src/runtime-api.ts';
+import { readConfig } from '../src/config.ts';
 import { Runtime } from '../src/runtime.ts';
 import { Store } from '../src/store.ts';
 
@@ -185,7 +186,7 @@ async function thinking(t: TestContext) {
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(plan) }, finish_reason: 'stop' }] }));
   };
-  return { runtime, waiting, say, turns: () => turns };
+  return { runtime, home, waiting, say, turns: () => turns };
 }
 const ADD = { action: { tool: 'reminders.add', args: { title: 'Water the plants', due: '2099-01-01T00:00:00Z' } } };
 
@@ -242,4 +243,34 @@ test('a question that waits for its turn is stopped before it starts', async (t)
     return !q.running.length && !q.queued.length;
   });
   assert.deepEqual([turns(), (await runtime.sorties(5)).length], [1, 1]);
+});
+
+test('taking a question back is no judgement of the pilot who advised on it; an ordinary stop still is', async (t) => {
+  const { runtime, home, waiting, say } = await thinking(t);
+  const p = await link(t, runtime as unknown as StoreApi);
+  const token = await p.pair(['ask'], 'Panel');
+  const coder = { id: 'coder', name: 'Coder', domain: 'code', keywords: ['code'], model: 'm', parent: 'generic' };
+  const advised = async () => {
+    await until('the model thinks', () => waiting.length);
+    const [sortie] = await runtime.sorties(1);
+    const payload = { advice: 'Check tests.', model: 'm', pilot: { id: 'coder', name: 'Coder', why: 'keywords' } };
+    await runtime.nervous.call('misato.note', { sortieId: sortie!.id, kind: 'misato.consult', payload });
+    return sortie!.id;
+  };
+  assert.equal((await p.call('/api/panel/ask', token, { question: 'What is a relay?' })).status, 202);
+  const misheard = await advised();
+  const pilots = [{ ...coder, stage: 'production', evaClass: 'eva-02' }];
+  writeFileSync(join(home, 'config.json'), JSON.stringify({ ...readConfig(home), pilots }));
+  runtime.setPilots(() => readConfig(home).pilots ?? []);
+  const stage = () => runtime.pilotRoster().find((x) => x.id === 'coder')!.stage;
+  assert.equal((await p.call('/api/panel/stop', token, {})).status, 200);
+  assert.equal((await runtime.sortie(misheard))!.status, 'revoked');
+  assert.equal(stage(), 'production');
+  const spear = (await runtime.events(misheard)).find((e) => e.kind === 'spear')!.payload as { reason: string };
+  assert.match(spear.reason, /^The owner took the question back \(panel:/);
+  say({ reply: 'A switch.' });
+  assert.equal((await p.call('/api/panel/ask', token, { question: 'What is a relay?' })).status, 202);
+  await runtime.spear(await advised(), 'dashboard');
+  assert.equal(stage(), 'test');
+  say({ reply: 'A switch.' });
 });
