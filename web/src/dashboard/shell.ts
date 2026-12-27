@@ -1,4 +1,14 @@
-import { afterRenderEffect, Component, computed, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -156,7 +166,7 @@ function wideScreen() {
         <p class="feed" role="status" [class.sr-only]="live()">{{ feedLabel() }}</p>
         @if (live(); as line) {
           <!-- Not a live region: its time changes with every read. -->
-          <p class="live"><b>{{ line.head }}</b> <span>— {{ line.text }}</span></p>
+          <p class="live"><b>{{ line.head }}</b>&ngsp;<span>— {{ line.text }}</span></p>
         }
         <ng-container [ngTemplateOutlet]="links" />
         <nerv-language-control />
@@ -737,7 +747,7 @@ export class DashboardShell {
     if (!this.session.token() || (read === null && !problem)) return null;
     return liveLine(
       { bases: this.basesPanel()?.list(), recent: this.feed.sorties().length, read, problem },
-      this.language.lang(),
+      this.lang.lang(),
     );
   });
   protected readonly problemText = this.page.problem;

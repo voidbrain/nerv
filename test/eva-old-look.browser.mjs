@@ -283,7 +283,9 @@ test(
           const old = [];
           for (const [, sel, , props] of PAIRS) old.push(await styles(sel, props));
           await until(`document.querySelectorAll('#log .msg').length > 1`, 10000);
-          const oldComms = await evaluate(COMMS('aside.banner > div', '#p-comms > .hdr > span:first-child'));
+          const oldComms = await evaluate(
+            COMMS('aside.banner > div:first-of-type', '#p-comms > .hdr > span:first-child'),
+          );
           const oldHead = await evaluate(HEADER('header.top', '.brand-block', '.brand > div:last-child'));
           const tiles = await evaluate(
             `[...document.querySelectorAll('.questions .qt')].map((e) => e.textContent.trim())`,
