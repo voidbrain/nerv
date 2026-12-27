@@ -4,12 +4,15 @@
   "parent": "B-436",
   "title": "Failing test, then fix: gh calls of an approved GitHub action hold the nervous process",
   "goal": "An approved GitHub action never holds up another answer of the nervous process",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-27 with B-436-T11: src/github-actions.ts (update_branch, rerun_failed, and the look at a PR before it) and CodingJobs.approvePr call gh with execFileSync on the nervous process's thread, 2 calls or more with a limit of 20 to 30 s each",
     "Failing test first: while a slow stand-in gh runs for each of them, approvals.pending is answered at once",
     "An executor that waits takes the late path of src/store-sorties.ts ('outcome unknown' after its bound), as B-436-T03 found: their time limits cover all their gh calls, nothing runs twice, and a security review reads that change to the approval path",
-    "The grant is still used before the first call, and the check of the PR's head still comes just before the write"
+    "The grant is still used before the first call, and the check of the PR's head still comes just before the write",
+    "2026-12-27, built on what B-436-T03 made for pushes (ActionLine): src/github-turn.ts. The approval is recorded before the first gh call. While gh only reads, the action is in line: its grant is held and unused, a second press does nothing, a stop means it was never sent, and after a restart the owner is told that NERV has no record that it ran. The grant is used just before the first thing that is sent; a restart after that records its outcome as unknown, once, and nothing is sent again",
+    "One at a time for each PR or job, as before. Reads and writes together have 90 s and 20 s for each call, a wait for the action before it 100 s, and the store's own bound is above both. A gh cut off before anything was sent is 'Not started', after it 'outcome unknown'. When one of several runs is refused, the answer says how many were started",
+    "github.land_pr and github.train_add read the PR the same way, so they are repaired too. test/github-approved.test.ts: 14 tests, 13 of them failing first"
   ],
   "dependsOn": [
     "B-436-T11"

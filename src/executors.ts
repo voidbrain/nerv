@@ -2,7 +2,7 @@ import type { Tool, Trust } from './policy.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
-import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
+import { askToLand, parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
@@ -1132,6 +1132,9 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
+/** B-436-T12: the same for an approved action on GitHub (src/github-turn.ts): its reads, then what it sends. */
+export const GITHUB_LIMITS = { waitMs: 100_000, runMs: 90_000 };
+const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
 export class OutcomeUnknown extends Error {}
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
@@ -1165,6 +1168,11 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'solution.notes_pr': PR_WORKER_MS,
   'solution.runner_pr': PR_WORKER_MS,
   'solution.new_record_pr': PR_WORKER_MS,
+  'github.update_branch': GITHUB_MS,
+  'github.rerun_failed': GITHUB_MS,
+  'github.land_pr': GITHUB_MS,
+  'github.train_add': GITHUB_MS,
+  'coding.approve_pr': GITHUB_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1963,15 +1971,7 @@ function executeRaw(
       );
     }
     case 'github.update_branch':
-    case 'github.rerun_failed': {
-      const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
-      const target = parsePrTarget(
-        args,
-        repos.map((r) => r.id),
-      );
-      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
-      return tool === 'github.update_branch' ? updateBranch(target, base) : rerunFailed(target, base);
-    }
+    case 'github.rerun_failed':
     case 'github.land_pr':
     case 'github.train_add': {
       const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
@@ -1979,19 +1979,16 @@ function executeRaw(
         args,
         repos.map((r) => r.id),
       );
+      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
+      if (tool === 'github.update_branch') return updateBranch(target, base, context.line);
+      if (tool === 'github.rerun_failed') return rerunFailed(target, base, context.line);
       if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
-      // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
-      readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
-      const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
-      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state } satisfies Pick<
-        import('./lander.ts').LandingRow,
-        'repo' | 'pr' | 'head' | 'state'
-      >;
+      return askToLand(backend.lander, target, base, tool === 'github.land_pr' ? 'one' : 'train', context.line);
     }
     case 'coding.approve_pr': {
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.approvePr(text(args, 'jobId'));
+      return backend.codingJobs.approvePr(text(args, 'jobId'), context.line);
     }
     case 'queue.start_batch': {
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');

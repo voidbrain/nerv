@@ -210,6 +210,27 @@ for (const kind of ['read', 'write'] as const)
     }
   });
 
+test('B-436-T12: a second press in another process of NERV during the check sends it once', { skip }, async () => {
+  const b = await withStore('github-two');
+  try {
+    b.hold('read');
+    const { approvalId } = b.card(UPDATE);
+    const one = b.approve(approvalId);
+    await b.until(() => b.calls('read').length);
+    const other = b.open();
+    const two = Promise.resolve()
+      .then(() => settledOutcome(other.decide(approvalId, 'approve', 'owner')))
+      .catch((e: unknown) => ({ error: String(e), result: undefined }));
+    await wait(300);
+    b.go('read');
+    const answers = [await one, await two];
+    assert.equal(answers.filter((a) => a.result !== undefined).length, 1, JSON.stringify(answers));
+    assert.equal(b.calls('write').length, 1);
+  } finally {
+    await b.close();
+  }
+});
+
 test(
   'B-436-T12: the approval is recorded before gh is called, and used before anything is sent',
   { skip },

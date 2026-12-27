@@ -98,9 +98,9 @@ export const defaultGh: GhRunner = (args, cwd) =>
   });
 
 /** B-436-T02: `defaultGh` as an asynchronous child process (same limit and environment), for a caller on a timer. */
-export async function defaultGhAsync(args: string[], cwd: string): Promise<string> {
+export async function defaultGhAsync(args: string[], cwd: string, timeout = 30_000): Promise<string> {
   const env = repositoryGitEnv(cwd, gitCommandEnv());
-  const run = promisify(execFile)('gh', args, { cwd, encoding: 'utf8', timeout: 30_000, env });
+  const run = promisify(execFile)('gh', args, { cwd, encoding: 'utf8', timeout, env });
   run.child.stdin?.end();
   return (await run).stdout;
 }
