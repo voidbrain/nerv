@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { nameOpenedPrAsync, pushBranchAndOpenPr } from '../src/coding-job.ts';
+import { freshDefaultRef, nameOpenedPrAsync, pushBranchAndOpenPr } from '../src/coding-job.ts';
 
 // B-474-T01: a coding job's calls to a remote stop their whole process tree at the limit, as the push check does
 // (B-447-T07); the other callers are in test/remote-git.test.ts. The remote's transport hangs for 3 s and then leaves a
@@ -19,7 +19,7 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
   });
 
-function hangingRemote() {
+function hangingRemote(program = 'receivepack') {
   const root = mkdtempSync(join(tmpdir(), 'nerv-remote-tree-'));
   dirs.push(root);
   const repo = join(root, 'sample');
@@ -32,7 +32,7 @@ function hangingRemote() {
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
   git(repo, 'remote', 'add', 'origin', origin);
   git(repo, 'push', '-q', 'origin', 'main');
-  git(repo, 'config', 'remote.origin.receivepack', `sh -c 'sleep 3; touch "${marker}"'; :`);
+  git(repo, 'config', `remote.origin.${program}`, `sh -c 'sleep 3; touch "${marker}"'; :`);
   return { repo, marker, head: git(repo, 'rev-parse', 'HEAD').trim() };
 }
 
@@ -69,6 +69,12 @@ describe('B-474-T01 a remote git call that times out leaves no remote-side proce
       prUrl: 'https://github.com/example/sample/pull/61',
     };
     await assert.rejects(nameOpenedPrAsync(naming, 500), /did not finish/);
+    assert.equal(await outlived(marker), false, 'the transport was stopped with git');
+  });
+
+  it('coding-job: the fetch a lane starts from', { timeout: 15_000, skip: !posix }, async () => {
+    const { repo, marker } = hangingRemote('uploadpack');
+    await assert.rejects(freshDefaultRef(repo, 'main', 500));
     assert.equal(await outlived(marker), false, 'the transport was stopped with git');
   });
 });
