@@ -1021,6 +1021,7 @@
         "test/timeline-trains.browser.mjs",
         "test/terminals.browser.mjs",
         "test/eva-old-look.browser.mjs",
+        "test/panels-phone.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
