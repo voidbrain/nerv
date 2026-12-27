@@ -154,6 +154,7 @@ interface Entry extends TerminalView {
   waits?: string;
 }
 
+const ONLY_HERE = 'A terminal without the guard opens only on the Mac itself, in a page signed in there.';
 const OTHER_HOST =
   'Terminals from before the update still run in the older terminal host. Close them; a minute later new ones open.';
 
@@ -169,10 +170,10 @@ export class TerminalRefused extends Error {
 const AGENT_CONFIG = ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'];
 /** agy's shared server may run outside the guard; it listens on a changing port, so the profile cannot name it. */
 const NO_AGY_SERVER = { AGY_ENABLE_SHARED_SERVER: '0' };
-export function terminalEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+export function terminalEnv(env: NodeJS.ProcessEnv, unguarded = false): Record<string, string> {
   const out = scrubAgentEnv(env);
   for (const key of AGENT_CONFIG) if (typeof env[key] === 'string') out[key] = env[key];
-  return { ...out, ...GUARDED_GIT, ...NO_AGY_SERVER, TERM: 'xterm-256color' };
+  return { ...out, ...(!unguarded && { ...GUARDED_GIT, ...NO_AGY_SERVER }), TERM: 'xterm-256color' };
 }
 
 const loginShell = (env: Record<string, string>): string =>
@@ -349,14 +350,14 @@ export class Terminals {
     if (this.deps.lasting) await this.join();
   }
 
-  /** Waits for the terminals that just ended, so what they moved is in it. */
-  async list(): Promise<TerminalList> {
+  /** Waits for the terminals that just ended, so what they moved is in it. `here`: for a page on this Mac (F-174-T73). */
+  async list(here = false): Promise<TerminalList> {
     await Promise.all(this.closing);
     return {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, status, unknown, otherProtocol }) => ({
+        .map(({ id, folder, label, started, agent, status, unknown, otherProtocol, unguarded }) => ({
           id,
           folder,
           label,
@@ -365,6 +366,7 @@ export class Terminals {
           ...(status && { says: status.now.read(this.now()) }),
           ...(unknown && { unknown }),
           ...(otherProtocol && { otherProtocol }),
+          ...(unguarded && { unguarded, ...(!here && { elsewhere: true as const }) }),
         })),
       folders: this.deps.folders().map(({ id, label, readOnly, repo }) => ({
         id,
@@ -379,6 +381,7 @@ export class Terminals {
         ...(a.id === 'codex' && { worktreeOnly: true }),
       })),
       mainMoved: [...this.mainMoved],
+      ...(here && !this.off() && { mayUnguard: true as const }),
       max: MAX_TERMINALS,
       ...(this.rejoining && { rejoining: true as const }),
       ...(this.protocolMismatch && { protocolMismatch: true as const }),
@@ -395,11 +398,22 @@ export class Terminals {
     await this.deps.layouts?.save(device, windows);
   }
 
-  /** Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell runs. */
-  async open(input: Record<string, unknown>, device: string): Promise<{ id: string; waits: boolean }> {
+  /**
+   * Opens a terminal for the signed-in owner, with an agent's command typed in if one is named; resolves once its shell
+   * runs. F-174-T73: `unguarded` opens a plain one without the guard, only `here`, for a page on this Mac; the launch
+   * buttons' commands are made for the guard.
+   */
+  async open(input: Record<string, unknown>, device: string, here = false): Promise<{ id: string; waits: boolean }> {
     const { folder, agent: agentId, cols = 80, rows = 24 } = input;
-    if (Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows'].includes(k)) || !isSize(cols, rows))
+    if (
+      Object.keys(input).some((k) => !['folder', 'agent', 'cols', 'rows', 'unguarded'].includes(k)) ||
+      !isSize(cols, rows)
+    )
       throw new TerminalRefused(400, 'Send the folder, and the size in columns and rows.');
+    const unguarded = 'unguarded' in input;
+    if (unguarded && (input.unguarded !== true || 'agent' in input))
+      throw new TerminalRefused(400, 'Only a plain terminal opens without the guard.');
+    if (unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
     if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
     if (this.rejoining) throw new TerminalRefused(503, 'NERV is joining its terminals again. Try again in a moment.');
     if (this.protocolMismatch) throw new TerminalRefused(503, OTHER_HOST);
@@ -417,11 +431,11 @@ export class Terminals {
       throw new TerminalRefused(400, 'Codex opens only in a worktree of a listed repository.');
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
-    const env = terminalEnv(this.deps.env ?? process.env);
+    const env = terminalEnv(this.deps.env ?? process.env, unguarded);
     let command: string[];
     try {
       const shell = [loginShell(env), '-l'];
-      command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : guard(shell);
+      command = agent?.id === 'codex' ? codex!(place.path, repo!, shell) : unguarded ? shell : guard(shell);
     } catch {
       throw new TerminalRefused(503, 'The guard of the protected folders could not be set up.');
     }
@@ -434,6 +448,7 @@ export class Terminals {
       folder: place.id,
       label: place.label,
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
+      ...(unguarded && { unguarded }),
       path: place.path,
       device,
       started: new Date(this.now()).toISOString(),
@@ -451,12 +466,18 @@ export class Terminals {
     const label = agent ? `${agent.name} · ${place.label}` : place.label;
     this.entries.set(id, entry);
     try {
-      if (this.deps.mains) entry.mains = await this.deps.mains.mains();
+      // Without the guard `main` may move: a pull in a primary checkout is what it is for.
+      if (this.deps.mains && !unguarded) entry.mains = await this.deps.mains.mains();
       if (agent) {
         const used = (await this.deps.commands?.used()) ?? [];
         entry.toType = { line: agent.line, enter: used.includes(agent.line), shell: new PasteMode() };
       }
-      entry.sortieId = await this.deps.record.open({ folder: place.path, label, device });
+      entry.sortieId = await this.deps.record.open({
+        folder: place.path,
+        label,
+        device,
+        ...(unguarded && { unguarded }),
+      });
     } catch (e) {
       this.entries.delete(id);
       throw new TerminalRefused(403, e instanceof Error ? e.message : 'The terminal was refused.');
@@ -471,6 +492,7 @@ export class Terminals {
       started: entry.started,
       mains: mainsRecord,
       label,
+      ...(unguarded && { unguarded }),
     };
     if (this.deps.open) {
       try {
@@ -505,7 +527,7 @@ export class Terminals {
   }
 
   /** A one-time ticket for one terminal's socket, tied to the session that asked. */
-  ticket(id: string, session: string): { ticket: string; expiresInMs: number } {
+  ticket(id: string, session: string, here = false): { ticket: string; expiresInMs: number } {
     const entry = this.entries.get(id);
     // At a start whose host has not answered yet, a terminal the database has as open is not gone.
     if (!entry && this.rejoining && this.knownOpen.has(id) && !this.knownOpen.get(id)!.ended)
@@ -518,6 +540,7 @@ export class Terminals {
           ? 'NERV did not open this terminal, so it is not shown. You can close it.'
           : 'This terminal is from before the update and cannot be shown. You can close it.',
       );
+    if (entry.unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
     this.dropTickets();
     if (this.tickets.length >= MAX_TICKETS) this.tickets.shift();
     const ticket = randomBytes(32).toString('base64url');
@@ -530,13 +553,14 @@ export class Terminals {
   }
 
   /** Uses a ticket up: the terminal and session it was made for, or undefined. */
-  take(ticket: string): { id: string; session: string } | undefined {
+  take(ticket: string, here = false): { id: string; session: string } | undefined {
     this.dropTickets();
     const hash = digest(ticket);
     const found = this.tickets.find((t) => timingSafeEqual(t.hash, hash));
     if (!found) return undefined;
     this.tickets = this.tickets.filter((t) => t !== found);
-    return this.entries.get(found.id)?.open ? { id: found.id, session: found.session } : undefined;
+    const entry = this.entries.get(found.id);
+    return entry?.open && (here || !entry.unguarded) ? { id: found.id, session: found.session } : undefined;
   }
 
   /** Joins a page to a terminal: what is kept first, then live. `valid` says whether its session still stands. */
@@ -651,9 +675,10 @@ export class Terminals {
   }
 
   /** F-174-T04: where a file dropped on this terminal lies, quoted for its shell. The page pastes it; nothing runs here. */
-  async dropped(id: string, input: Record<string, unknown>): Promise<DropAnswer> {
+  async dropped(id: string, input: Record<string, unknown>, here = false): Promise<DropAnswer> {
     const entry = this.entries.get(id);
     if (!entry?.open || entry.unknown || entry.otherProtocol) throw new TerminalRefused(404, 'No such terminal.');
+    if (entry.unguarded && !here) throw new TerminalRefused(403, ONLY_HERE);
     const file = readDropped(input);
     if (!file) throw new TerminalRefused(400, "Send the file's name, size and date.");
     const shell = loginShell(terminalEnv(this.deps.env ?? process.env));
@@ -878,6 +903,7 @@ export class Terminals {
       ...(agent && { agent }),
       ...(status && { status }),
       ...(!known && { unknown: true as const }),
+      ...(known?.unguarded && { unguarded: true as const }),
       ...(otherProtocol && { otherProtocol: true as const }),
       path: known?.folder ?? '',
       device: known?.device ?? '',

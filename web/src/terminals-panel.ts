@@ -132,9 +132,34 @@ const OLDER_EVERY_MS = 10_000;
                 t().tmOne
               }}</bx-button>
               <bx-button size="sm" data-testid="tm-files" (click)="files()">{{ t().fwTitle }}</bx-button>
+              @if (list()?.mayUnguard) {
+                <bx-button
+                  size="sm"
+                  variant="ghost"
+                  data-testid="tm-unguard"
+                  controls="tm-unguard-ask"
+                  [expanded]="unguarding()"
+                  [disabled]="shut() || !folder()"
+                  (click)="unguarding.set(!unguarding())"
+                  >{{ t().tmUnguard }}</bx-button
+                >
+              }
             </div>
           }
           <nerv-compare-button />
+        </div>
+        <div id="tm-unguard-ask" role="group" [attr.aria-label]="t().tmUnguardOpen" [hidden]="!asksUnguard()">
+          @if (asksUnguard()) {
+            <p class="meta moved" role="status" data-testid="tm-unguard-why">{{ unguardAsk() }}</p>
+            <div class="row">
+              <bx-button size="sm" data-testid="tm-unguard-open" [disabled]="shut()" (click)="launchUnguarded()">{{
+                t().tmUnguardOpen
+              }}</bx-button>
+              <bx-button size="sm" variant="ghost" data-testid="tm-unguard-no" (click)="unguarding.set(false)">{{
+                t().tmUnguardNo
+              }}</bx-button>
+            </div>
+          }
         </div>
         @if (list() || note()) {
           @if (list()?.off; as off) {
@@ -221,7 +246,11 @@ const OLDER_EVERY_MS = 10_000;
                       runs(w.id) ? t().tmStateOpen : t().tmStateClosed
                     }}</bx-badge>
                   }
-                  @if (!w.show && readOnly(w.folder)) {
+                  @if (unguarded(w.id)) {
+                    <bx-badge appearance="outline" tone="warn" data-testid="tm-unguarded">{{
+                      t().tmUnguarded
+                    }}</bx-badge>
+                  } @else if (!w.show && readOnly(w.folder)) {
                     <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
                   }
                 </ng-template>
@@ -257,6 +286,9 @@ const OLDER_EVERY_MS = 10_000;
                       (reopen)="open(w.folder, w.agent, w)"
                       (says)="hear(w.id, $event)"
                     >
+                      @if (unguarded(w.id)) {
+                        <p class="bare" data-testid="tm-unguarded-say">{{ t().tmUnguardedSay }}</p>
+                      }
                       @if (told(w.id); as s) {
                         @let u = usage(w.agent);
                         @if (s.line || u) {
@@ -363,6 +395,13 @@ const OLDER_EVERY_MS = 10_000;
       color: var(--muted);
       border-bottom: 1px solid var(--border);
     }
+    .bare {
+      margin: 0;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--warn);
+      border-bottom: 1px solid var(--border);
+    }
     .last {
       flex: 1 1 128px;
       min-width: 0;
@@ -459,6 +498,12 @@ export class TerminalsPanel {
   protected readonly more = signal(false);
   /** On a phone the launch buttons stand behind a "+". */
   protected readonly plus = signal(false);
+  /** F-174-T73: the owner is asked whether to open one without the guard. Never kept: each one is asked for anew. */
+  protected readonly unguarding = signal(false);
+  protected readonly asksUnguard = computed(() => this.unguarding() && this.list()?.mayUnguard === true);
+  protected readonly unguardAsk = computed(() =>
+    this.t().tmUnguardAsk.replace('{folder}', () => this.name(this.folder())),
+  );
   private readonly hidden = signal(readWindowsHidden());
   /** The compare window is open: it stands in the page, where the windows would cover it. Not kept. */
   private readonly aside = signal(false);
@@ -681,6 +726,9 @@ export class TerminalsPanel {
   protected readOnly(folder: string): boolean {
     return this.list()?.folders.find((f) => f.id === folder)?.readOnly === true;
   }
+  protected unguarded(id: string): boolean {
+    return this.list()?.terminals.find((x) => x.id === id)?.unguarded === true;
+  }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
   }
@@ -754,16 +802,22 @@ export class TerminalsPanel {
 
   protected launch(agent?: string): Promise<void> {
     this.plus.set(false);
+    this.unguarding.set(false);
     return this.open(this.folder(), agent);
   }
+  protected launchUnguarded(): Promise<void> {
+    this.plus.set(false);
+    this.unguarding.set(false);
+    return this.open(this.folder(), undefined, undefined, true);
+  }
   /** Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over. */
-  protected async open(folder: string, agent?: string, instead?: SavedWindow): Promise<void> {
+  protected async open(folder: string, agent?: string, instead?: SavedWindow, unguarded = false): Promise<void> {
     this.busy.set(true);
     this.note.set(this.t().tmOpening);
     try {
       const { id, waits } = (await this.session.request('terminals', {
         method: 'POST',
-        body: JSON.stringify({ folder, ...(agent && { agent }), ...this.size }),
+        body: JSON.stringify({ folder, ...(agent && { agent }), ...(unguarded && { unguarded }), ...this.size }),
       })) as { id: string; waits: boolean };
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);

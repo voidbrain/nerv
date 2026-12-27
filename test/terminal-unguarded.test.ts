@@ -9,14 +9,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocket } from 'ws';
-import { fakeNodePty, makeEnv, until } from './fixtures/terminal-host.ts';
-import { startHostServer } from '../src/terminal-host-server.ts';
+import { openStore } from './fixtures/open-terminals.ts';
+import { until } from './fixtures/terminal-host.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 import { listOpenTerminals, saveOpenTerminal, terminalLayoutSchema } from '../src/terminal-layout.ts';
 import { recordTerminalClosed, recordTerminalOpen } from '../src/terminal-ledger.ts';
 import type { TerminalList } from '../src/terminal-view.ts';
-import { Terminals, type HostEvent, type HostRequest } from '../src/terminals.ts';
+import { Terminals, type HostEvent, type HostRequest, type JoinedTerminal } from '../src/terminals.ts';
 
 type Answer = TerminalList & { id: string; code: string; token: string; ticket: string; error: string };
 type Headers = Record<string, string>;
@@ -70,7 +70,13 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
       const own = { host: at, origin: `http://${at}`, ...headers };
       const sent = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== ''));
       const req = request(
-        { host: '127.0.0.1', port: at.split(':')[1], method, path, headers: { ...sent, 'authorization': `Bearer ${bearer}`, 'content-type': 'application/json' } },
+        {
+          host: '127.0.0.1',
+          port: at.split(':')[1],
+          method,
+          path,
+          headers: { ...sent, 'authorization': `Bearer ${bearer}`, 'content-type': 'application/json' },
+        },
         (res) => {
           let text = '';
           res.on('data', (d) => (text += String(d)));
@@ -104,7 +110,9 @@ async function base(t: TestContext, options: Partial<ConstructorParameters<typeo
 }
 
 test('the owner on the Mac itself opens one without the guard; every other stays inside it', async (t) => {
-  const b = await base(t, { mains: { mains: async () => new Map([['relay', 'a']]), moved: async () => ['relay'] } });
+  const b = await base(t, {
+    mains: { mains: async () => new Map([['relay', 'a']]), moved: async (before) => [...before.keys()] },
+  });
   const bare = await b.call('POST', '/api/terminals', b.session, BARE);
   assert.equal(bare.status, 201);
   assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' })).status, 201);
@@ -146,7 +154,10 @@ test('a paired phone opens none, also on the Mac itself, and cannot type in one'
   assert.equal(b.opened().length, 0);
   const { id } = (await b.call('POST', '/api/terminals', b.session, BARE)).body;
   assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, phone)).status, 403);
-  assert.equal((await b.call('POST', `/api/terminals/${id}/drop`, phone, { name: 'a', size: 1, modified: 1 })).status, 403);
+  assert.equal(
+    (await b.call('POST', `/api/terminals/${id}/drop`, phone, { name: 'a', size: 1, modified: 1 })).status,
+    403,
+  );
   const list = (await b.call('GET', '/api/terminals', phone)).body;
   assert.equal(list.mayUnguard, undefined);
   assert.equal(list.terminals[0]!.elsewhere, true, 'it is named, for Close only');
@@ -166,7 +177,11 @@ test('a page that is open elsewhere, on another base say, opens none and cannot 
     ['no page', { origin: '' }],
   ] as [string, Headers][]) {
     assert.equal((await b.call('POST', '/api/terminals', b.session, BARE, headers)).status, 403, what);
-    assert.equal((await b.call('POST', `/api/terminals/${id}/ticket`, b.session, undefined, headers)).status, 403, what);
+    assert.equal(
+      (await b.call('POST', `/api/terminals/${id}/ticket`, b.session, undefined, headers)).status,
+      403,
+      what,
+    );
   }
   assert.equal(b.opened().length, 1);
   // A ticket made on the Mac is worth nothing elsewhere.
@@ -178,7 +193,11 @@ test('a page that is open elsewhere, on another base say, opens none and cannot 
   const list = (await b.call('GET', '/api/terminals', b.session, undefined, away)).body;
   assert.equal(list.mayUnguard, undefined);
   assert.equal(list.terminals[0]!.elsewhere, true);
-  assert.equal((await b.call('POST', '/api/terminals', b.session, { folder: 'home' }, away)).status, 201, 'a guarded one');
+  assert.equal(
+    (await b.call('POST', '/api/terminals', b.session, { folder: 'home' }, away)).status,
+    201,
+    'a guarded one',
+  );
 });
 
 test('a coding job, or a program with the admin token, opens none and cannot type in one', async (t) => {
@@ -240,21 +259,43 @@ test('the mark is in the database, also in one from before it', () => {
   db.close();
 });
 
-const posix = { skip: process.platform === 'win32' ? 'Unix domain sockets' : false };
-test('after a restart of NERV it is still marked, and still closed to other devices', posix, async (t) => {
-  const { socketPath, secretPath, makeTerminals } = makeEnv(t);
-  const { loadPty } = fakeNodePty();
-  const host = await startHostServer({ socketPath, secretPath, loadPty, hangUpMs: 30 });
-  t.after(() => host.close());
-  const job = { ensureRunning: async () => {}, isAlive: async () => true };
-  const before = makeTerminals(job);
+test('after a restart of NERV it is still marked, and still closed to other devices', async (t) => {
+  const store = new Store(':memory:');
+  t.after(() => store.close());
+  // A host that goes on without the service, as the launchd job does, and says nothing of the guard itself.
+  const held: JoinedTerminal[] = [];
+  const make = () =>
+    new Terminals({
+      folders: () => [{ id: 'home', label: '~', path: tmpdir() }],
+      record: {
+        open: async (x) => recordTerminalOpen(store.ledger, x),
+        close: async (x) => recordTerminalClosed(store, x),
+      },
+      lasting: true,
+      open: openStore(store.db),
+      guard: (command) => ['guard', ...command],
+      startHost: (hear) => ({
+        send: (m) => {
+          if (m.type !== 'open') return;
+          held.push({ id: m.id, note: m.note!, cols: 80, rows: 24, front: 'sh', bytesIn: 0, bytesOut: 0, open: true });
+          queueMicrotask(() => hear({ type: 'opened', id: m.id }));
+        },
+        joinExisting: async () => {
+          hear({ type: 'joined', instance: 'one', terminals: held });
+          return true;
+        },
+        leave: async () => {},
+        stop: async () => {},
+      }),
+    });
+  const before = make();
   await before.join();
   const { id } = await before.open({ folder: 'home', unguarded: true }, 'dashboard', true);
   await before.leave();
-  const after = makeTerminals(job);
-  t.after(() => after.leave());
+  const after = make();
   await after.join();
   assert.equal((await after.list(true)).terminals[0]!.unguarded, true);
   assert.throws(() => after.ticket(id, 'session-1'), /on the Mac itself/);
   assert.ok(after.ticket(id, 'session-1', true).ticket);
+  await after.leave();
 });

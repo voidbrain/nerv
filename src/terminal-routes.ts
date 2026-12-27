@@ -1,11 +1,27 @@
 /** F-174-T02: the HTTP and WebSocket doors of the terminals (docs/decisions/web-terminals.md, section 3). */
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer } from 'ws';
+import { isLoopbackHost } from './apps-view.ts';
 import { servesHost, type HostNames } from './host-check.ts';
 import { MAX_FRAME, TerminalRefused, type Terminals } from './terminals.ts';
 
 export const TERMINAL_PATH = '/terminal';
 const SIGN_IN = 'Terminals open only from the dashboard, signed in on this base.';
+
+/** What a proxy adds, `tailscale serve` included: through one every client comes from 127.0.0.1. */
+const PASSED_ON = /^(x-forwarded-.*|x-real-ip|forwarded|via|tailscale-.*)$/;
+
+/**
+ * F-174-T73: whether a page on this very Mac asks: straight over the loopback address, under a loopback name, and from
+ * this base's own page. A read may come without an origin, since a browser sends none with it.
+ */
+export function onThisMac(req: IncomingMessage): boolean {
+  const { host = '', origin } = req.headers;
+  if (!/^(::ffff:)?127\.0\.0\.1$|^::1$/.test(req.socket.remoteAddress ?? '')) return false;
+  if (Object.keys(req.headers).some((name) => PASSED_ON.test(name))) return false;
+  if (!isLoopbackHost(host.replace(/:\d{1,5}$/, ''))) return false;
+  return origin === undefined ? req.method === 'GET' : origin === `http://${host}` || origin === `https://${host}`;
+}
 
 /**
  * `who` is the owner's sign-in that asked: a dashboard session or a paired device, which may type too (owner
@@ -27,6 +43,8 @@ export async function handleTerminalRoute(
     reply(403, { error: SIGN_IN });
     return;
   }
+  // A paired device may hold the same Mac, but it is no sign-in of the owner there.
+  const here = who.deviceId === 'dashboard' && onThisMac(req);
   const input = async () => {
     const value = await readBody(req);
     if (!signIn()) throw new TerminalRefused(403, SIGN_IN);
@@ -34,16 +52,16 @@ export async function handleTerminalRoute(
   };
   const one = /^\/api\/terminals\/([a-f0-9-]{36}|[a-z]{1,10})(\/ticket|\/drop)?$/.exec(path);
   try {
-    if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list());
+    if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list(here));
     else if (path === '/api/terminals' && req.method === 'POST')
-      reply(201, await terminals.open(await input(), who.device));
+      reply(201, await terminals.open(await input(), who.device, here));
     else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
     else if (path === '/api/terminals/layout' && req.method === 'PUT') {
       await terminals.saveLayout(who.deviceId, await input());
       reply(200, { ok: true });
     } else if (one?.[2] === '/drop' && req.method === 'POST')
-      reply(200, await terminals.dropped(one[1]!, await input()));
-    else if (one?.[2] === '/ticket' && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer));
+      reply(200, await terminals.dropped(one[1]!, await input(), here));
+    else if (one?.[2] === '/ticket' && req.method === 'POST') reply(200, terminals.ticket(one[1]!, who.bearer, here));
     else if (one && !one[2] && req.method === 'DELETE') {
       terminals.close(one[1]!);
       reply(200, { ok: true });
@@ -79,7 +97,7 @@ export function attachTerminalSocket(
         return;
       }
       const ticket = /^\/terminal\?ticket=([A-Za-z0-9_-]{43})$/.exec(req.url ?? '')?.[1];
-      const taken = ticket ? terminals.take(ticket) : undefined;
+      const taken = ticket ? terminals.take(ticket, onThisMac(req)) : undefined;
       if (!taken || !options.signedIn(taken.session)) {
         refuse();
         return;

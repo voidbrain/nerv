@@ -456,7 +456,16 @@ export const messages = {
       'NERV non ha potuto leggere {name}. Su un Mac si permette in Impostazioni di Sistema, Privacy e sicurezza, File e cartelle.',
     fwLarge: 'Questo file è troppo grande per mostrarlo qui (oltre 256 KB).',
     fwBinary: 'Questo file non è un testo.',
-    tmGuard: 'Da questi terminali non si scrive nelle cartelle di NERV né nei checkout principali.',
+    tmGuard:
+      'Da questi terminali non si scrive nelle cartelle di NERV né nei checkout principali, salvo in uno senza protezione.',
+    tmUnguard: 'Senza protezione…',
+    tmUnguardAsk:
+      'Questo terminale può cambiare tutto, anche le cartelle di NERV e i checkout principali. Serve per lavorare su NERV: comandi nerv, git pull, sudo, vista agenti e --bg di Claude. Si apre in {folder}.',
+    tmUnguardOpen: 'Apri senza protezione',
+    tmUnguardNo: 'Annulla',
+    tmUnguarded: 'senza protezione',
+    tmUnguardedSay: 'Qui niente è protetto: un errore può cambiare o cancellare NERV e i checkout principali.',
+    tmElsewhere: 'Questi terminali sono senza protezione: si usano solo sul Mac di questa base. Qui puoi chiuderli.',
     tmMissing: 'non installato: {command}',
     tmWorktreeOnly: 'solo in un worktree',
     tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
@@ -2455,7 +2464,17 @@ export const messages = {
       'NERV could not read {name}. On a Mac you allow it in System Settings, Privacy & Security, Files and Folders.',
     fwLarge: 'This file is too large to show here (over 256 KB).',
     fwBinary: 'This file is no text.',
-    tmGuard: "Terminals here cannot write to NERV's own folders or the primary checkouts.",
+    tmGuard:
+      "Terminals here cannot write to NERV's own folders or the primary checkouts, except one without the guard.",
+    tmUnguard: 'Without the guard…',
+    tmUnguardAsk:
+      "This terminal can change everything, also NERV's own folders and the primary checkouts. It is for work on NERV itself: nerv commands, git pull, sudo, Claude's agent view and --bg. It opens in {folder}.",
+    tmUnguardOpen: 'Open without the guard',
+    tmUnguardNo: 'Cancel',
+    tmUnguarded: 'without the guard',
+    tmUnguardedSay: 'Nothing is protected here: a mistake can change or delete NERV and the primary checkouts.',
+    tmElsewhere:
+      "These terminals have no guard, so they are used only on this base's own Mac. You can close them here.",
     tmMissing: 'not installed: {command}',
     tmWorktreeOnly: 'only in a worktree',
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',

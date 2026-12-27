@@ -4,13 +4,14 @@
   "parent": "F-174",
   "title": "A terminal for work on NERV itself, without the guard, opened on purpose",
   "goal": "The owner can do everything in NERV's terminals that they do in herdr, and mistakes stay as hard as today everywhere else",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-25 in chat, on moving from herdr: \"An update or restart of NERV ends every terminal: can we do something? keep / save / restore?\"; on the protected folders: \"we did to avoid unintentional actions but this must not block working and migration\"; on the limit of 8 and on the agent view and --bg: \"can raise\"",
     "The guard stays the default for every terminal and every launch button. A second, separate choice when a terminal is opened, never remembered and never the first one, opens it without the guard: nerv commands, git pull in the primary checkouts, sudo, and Claude's agent view and --bg work there",
     "Only from a page open on the base's own Mac with the owner signed in: a paired phone, another base, a model and a coding job cannot open one or type in one, checked by the service and not by the page, with a failing test for each",
     "Its window says all the time, in words and not by colour alone, that nothing is protected there. The ledger marks it",
-    "Security review. English and Italian, browser test with axe"
+    "Security review. English and Italian, browser test with axe",
+    "2026-12-27, built on branch coding/job-f-174-t73-2610d389: src/terminal-routes.ts (who may), src/terminals.ts, src/terminal-layout.ts (the mark), web/src/terminals-panel.ts. test/terminal-unguarded.test.ts has a test for each refused caller; test/terminal-unguarded.browser.mjs, English and Italian with axe, runs in CI and was not run in the job, which starts no browser, so there is no screenshot yet; the web build did not run there either (its sandbox closes the home folder), CI does it. The security review by a reader who did not build it is still to do, on the PR. The launch buttons stay guarded: Claude is typed by hand there. Not tried: sudo, nerv and Claude's agent view in a real one"
   ],
   "dependsOn": [
     "F-174-T29"
@@ -39,10 +40,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-25 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-25",
-    "agentHours": 3
+    "estimate": "0.5 h remaining: the security review on the PR, a look at the real page, and sudo, nerv and the agent view tried in a real one",
+    "basis": "Estimated 2026-12-27 at agent speed, after the build. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 0.5,
+    "estimateAgentHours": 3
   },
   "category": "code",
   "prs": [
