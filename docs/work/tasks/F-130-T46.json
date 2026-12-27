@@ -47,10 +47,6 @@
     {
       "pr": 2540,
       "note": "recorded"
-    },
-    {
-      "pr": 2867,
-      "note": "the owner's page"
     }
   ],
   "areas": [
@@ -62,6 +58,5 @@
       "kind": "distinct",
       "why": "T14 checks what is left once the old page is gone; this moves the phone before it"
     }
-  ],
-  "ownerLink": "docs/acceptance/f130-t46-new-app-on-the-phone.md"
+  ]
 }
