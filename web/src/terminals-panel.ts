@@ -342,7 +342,7 @@ interface Opens {
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
-                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (database)="opensDatabase($event)" />
+                    <nerv-file-window [place]="w.folder" [path]="w.path ?? ''" [window]="w.id" (asks)="bring(w.id)" (database)="opensDatabase($event)" />
                   } @else if (w.show === 'database') {
                     <nerv-database-window [place]="w.folder" [path]="w.path ?? ''" [(sql)]="sql" (open)="picksDatabase($event)" />
                   } @else if (w.show === 'git') {
@@ -1079,7 +1079,6 @@ export class TerminalsPanel {
   /** F-174-T31: opens one more Files window. */
   protected files(): void {
     this.plus.set(false);
-    this.showWindows(false);
     const id = FILES_IDS.find((x) => !this.windows().some((w) => w.id === x));
     this.note.set(id ? '' : this.t().fwFull.replace('{n}', String(MAX_FILES)));
     if (!id) return;
@@ -1108,7 +1107,6 @@ export class TerminalsPanel {
   }
   /** Shows a file in the file window of the Files window it was picked in. */
   protected file({ place, path }: FileAt, tree: string): void {
-    this.showWindows(false);
     const id = fileWindowOf(tree);
     const before = this.windows().find((w) => w.id === id);
     if (before) {
@@ -1120,7 +1118,6 @@ export class TerminalsPanel {
   /** F-174-T18: shows the Database window, a new one or the one that is there. */
   protected database(): void {
     this.plus.set(false);
-    this.showWindows(false);
     if (!this.windows().some((w) => w.id === DATABASE_ID))
       this.put({ id: DATABASE_ID, show: 'database', folder: this.start(true)?.place ?? NO_PLACE });
     this.bring(DATABASE_ID);
@@ -1146,7 +1143,6 @@ export class TerminalsPanel {
   /** F-174-T16: shows the Git window, a new one or the one that is there. */
   protected git(): void {
     this.plus.set(false);
-    this.showWindows(false);
     if (!this.windows().some((w) => w.id === GIT_ID))
       this.put({ id: GIT_ID, show: 'git', folder: projectOf(this.start(true)?.place ?? '') || NO_PROJECT });
     this.bring(GIT_ID);
@@ -1159,8 +1155,9 @@ export class TerminalsPanel {
     this.change(this.windows().map((w) => (w.id === GIT_ID ? { ...w, folder } : w)));
     this.uses(this.placeOf(GIT_ID));
   }
-  /** A window that was only just added is drawn first. */
-  private bring(id: string): void {
+  /** Shows a window before the others; one that was only just added is drawn first. */
+  protected bring(id: string): void {
+    this.showWindows(false);
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
   }
 

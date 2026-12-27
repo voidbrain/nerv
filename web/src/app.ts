@@ -17,6 +17,7 @@ import { ServiceWaiting } from './service-waiting.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { GitSettingsLine } from './git-settings-line.ts';
+import { asksForUnsavedText } from './unsaved-text.ts';
 import { UpdateBannerLine } from './update-banner.ts';
 import { UpdateWatch, writingIn } from './update-watch.ts';
 
@@ -59,6 +60,7 @@ export const routes: Routes = [
     path: 'coding',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
     data: { coding: true },
+    canDeactivate: [asksForUnsavedText],
     title: 'NERV · Coding',
   },
   {
