@@ -12,7 +12,8 @@
     "In the Files window a SQLite file offers Open as database",
     "Still read-only, with today's limits (writes are F-174-T82). A window on any of these places passes the real check of saved layouts. Failing tests first; browser test in English and Italian with axe, light and dark, 1440 and 390 px",
     "2026-12-27, implemented: the field and the path (src/database.ts, web/src/database-window.ts), the button on a SQLite file (src/files.ts, web/src/file-window.ts). Tests: test/database.test.ts (order, words, number, time, paths opened and refused), test/files.test.ts, test/terminal-layout-rpc.test.ts (the real check of saved layouts), test/open-database.browser.mjs in English and Italian. Pictures: docs/design/F-174-T86. Not in the Files tree's own menu, which #2864 adds",
-    "2026-12-27, after the coordinator's review: of NERV's own data only nerv.sqlite and coordinator-standby.sqlite are shown; native-auth.sqlite and any other file there is not listed, found or opened, also by a path, a link, a second name or other capitals (test/database.test.ts). The search goes on until its time is over and names the projects it did not finish"
+    "2026-12-27, after the coordinator's review: of NERV's own data only nerv.sqlite and coordinator-standby.sqlite are shown; native-auth.sqlite and any other file there is not listed, found or opened, also by a path, a link, a second name or other capitals (test/database.test.ts). The search goes on until its time is over and names the projects it did not finish",
+    "2026-12-27, the coordinator's second request: columns of NERV's own data with a key or a sign-in are listed and never read (CLOSED_COLUMNS in src/database.ts), also through a view, a join, SELECT * or a subquery; a test compares the list with the tables in the code. USING and NATURAL are refused there, since SQLite's authorizer does not see what they read"
   ],
   "dependsOn": [
     "F-174-T18"

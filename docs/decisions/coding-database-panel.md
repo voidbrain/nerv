@@ -25,8 +25,13 @@ Of NERV's own data only `nerv.sqlite` and a standby base's `coordinator-standby.
 `src/database.ts`; any other file there, such as `native-auth.sqlite` with its sign-ins, is not listed, found or opened. A
 database with a second name (a hard link) opens nowhere, since the other name may be there or in a closed folder.
 
-A question runs in a process of its own, which is ended at the limit or when the window closes. The rows are shown as they
-are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
+In those two, a column with a key or a sign-in is listed and never read (`CLOSED_COLUMNS`, such as
+`push_vapid.private_key`): SQLite's authorizer refuses the statement, also through a view, `SELECT *` or a subquery. It says
+nothing of a join by equal names, and a `FULL JOIN … USING` showed the value (tried 2026-12-27), so `USING` and `NATURAL`
+are refused on NERV's own data. A test compares the list with the tables in the code.
+
+A question runs in a process of its own, which is ended at the limit or when the window closes. The other rows are shown as
+they are, NERV's own too, on every signed-in device that may open a terminal, a paired phone included. The ledger has
 `db.connect` and `db.query`, one sortie for each database and device. Not built: saved
 connections with Keychain passwords (F-174-T79), PostgreSQL and MySQL (F-174-T80), SSH (F-174-T81), writes (F-174-T82)
 and the diagram (F-174-T19).

@@ -559,6 +559,8 @@ export class DatabaseWindow {
     if (!status) return t.tmOffline;
     const known: Record<string, string> = {
       write: t.dbWrite,
+      closed: t.dbClosed,
+      using: t.dbUsing,
       several: t.dbSeveral,
       slow: t.dbSlow,
       busy: t.dbBusy,

@@ -17,7 +17,7 @@ import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
+import { CLOSED_COLUMNS, databaseApart, databasePlaces, DatabaseRefused, type DatabaseRoots } from '../src/database.ts';
 import { STANDBY_DB_FILE } from '../src/coordinator-relocation.ts';
 import { recordDatabaseUse } from '../src/database-ledger.ts';
 import {
@@ -373,6 +373,124 @@ test("F-174-T86: of NERV's own data only the databases named for it are shown; o
       await assert.rejects(m.ask(what, { place, path, sql: 'SELECT 1' }), refused('not-shown'), `${place} ${path}`);
 });
 
+test("F-174-T86: a column with a key or a sign-in in NERV's own data is listed and never read", async (t) => {
+  const m = mac(t);
+  const KEY = 'invented-key';
+  for (const name of ['nerv.sqlite', STANDBY_DB_FILE])
+    m.make(
+      join(m.data, name),
+      `CREATE TABLE push_vapid(id TEXT PRIMARY KEY, public_key TEXT, private_key TEXT, created TEXT);
+       INSERT INTO push_vapid VALUES ('v', 'open', '${KEY}', 'today');
+       CREATE TABLE other(private_key TEXT); INSERT INTO other VALUES ('mine');
+       CREATE VIEW seen AS SELECT id, private_key AS shown FROM push_vapid;`,
+    );
+  for (const path of ['nerv.sqlite', STANDBY_DB_FILE]) {
+    const own = (sql: string) => m.query(sql, 'nerv', path);
+    const { tables } = await m.ask<{ tables: DatabaseTable[] }>('tables', { place: 'nerv', path });
+    const vapid = tables.find((x) => x.name === 'push_vapid')!;
+    assert.deepEqual(
+      [vapid.rows, vapid.columns.map((c) => c.name)],
+      [1, ['id', 'public_key', 'private_key', 'created']],
+    );
+    assert.deepEqual((await own('SELECT id, public_key FROM push_vapid')).rows, [['v', 'open']]);
+    assert.deepEqual((await own('SELECT private_key FROM other')).rows, [['mine']], 'the same name elsewhere');
+    for (const sql of [
+      'SELECT * FROM push_vapid',
+      'SELECT private_key FROM push_vapid',
+      'SELECT p."PRIVATE_KEY" FROM Push_Vapid p',
+      'SELECT * FROM seen',
+      'SELECT id FROM seen',
+      'SELECT o.private_key FROM other o JOIN push_vapid p ON p.private_key > o.private_key',
+      'SELECT 1 WHERE EXISTS (SELECT 1 FROM push_vapid WHERE length(private_key) > 3)',
+      'SELECT (SELECT private_key FROM push_vapid)',
+      'WITH t AS (SELECT * FROM push_vapid) SELECT id FROM t',
+      'SELECT id FROM push_vapid ORDER BY private_key',
+    ])
+      await assert.rejects(own(sql), refused('closed'), sql);
+    // SQLite does not say that these read the column, and the first shows it.
+    for (const sql of [
+      'SELECT private_key FROM push_vapid FULL JOIN (SELECT 1 AS private_key) USING(private_key)',
+      'SELECT private_key FROM push_vapid RIGHT JOIN other USING/**/(private_key)',
+      'SELECT id FROM push_vapid natural join other',
+      'SELECT * FROM push_vapid NATURAL FULL JOIN (SELECT 1 AS private_key)',
+    ])
+      await assert.rejects(own(sql), refused('using'), sql);
+    await assert.rejects(m.ask('rows', { place: 'nerv', path, table: 'push_vapid', offset: 0 }), refused('closed'));
+    await assert.rejects(m.ask('rows', { place: 'nerv', path, table: 'seen', offset: 0 }), refused('closed'));
+  }
+  const joined = await m.query('SELECT count(*) FROM part JOIN maker USING(id)');
+  assert.deepEqual(joined.rows, [['1']], "only NERV's own data is asked for this");
+});
+
+/** The columns of every table that NERV's code makes, from its text: `table.column`. */
+function columnsInCode(): Set<string> {
+  const found = new Set<string>();
+  const folder = join(import.meta.dirname, '../src');
+  for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts'))) {
+    const text = readFileSync(join(folder, name), 'utf8');
+    for (const made of text.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?(\w+)\s*\(/g)) {
+      let [depth, part] = [1, ''];
+      for (let i = made.index + made[0].length; depth && i < text.length; i++) {
+        const letter = text[i]!;
+        depth += letter === '(' ? 1 : letter === ')' ? -1 : 0;
+        if (depth && !(depth === 1 && letter === ',')) part += letter;
+        else {
+          const column = /^\s*["`]?(\w+)/.exec(part)?.[1];
+          if (column && !/^(?:primary|unique|foreign|check|constraint)$/i.test(column))
+            found.add(`${made[1]}.${column}`);
+          part = '';
+        }
+      }
+    }
+    for (const [, table, column] of text.matchAll(/ALTER TABLE (\w+) ADD COLUMN (\w+)/g))
+      found.add(`${table}.${column}`);
+  }
+  return found;
+}
+
+test('F-174-T86: each column whose name sounds like a key or a sign-in is closed, or named here as harmless', () => {
+  /** What they hold instead: a name to look things up by, a count, a check sum, a public signature. */
+  const HARMLESS = [
+    'alert_episodes.alert_key',
+    'coding_runs.tests_passed',
+    'coding_runs.tokens',
+    'common_settings.issuer_key',
+    'common_settings.signature',
+    'coordinator_replication_pending.key_json',
+    'eva_jobs.hash',
+    'eva_jobs.lock_key',
+    'grants.args_hash',
+    'live_index_cache.key',
+    'orchestration_chunks.item_keys_json',
+    'orchestration_plan_calls.plan_hash',
+    'printed_parts.file_key',
+    'prompt_samples.prompt_tokens',
+    'prompt_samples.tool_schema_tokens',
+    'push_vapid.public_key',
+    'registry.signature',
+    'root_migrations.backupHash',
+    'session_limit_targets.session_id',
+    'settings_override.key',
+    'stall_notices.key',
+    'thread_messages.author_kind',
+    'worker_jobs.hash',
+    'workshop_finding_decisions.key',
+    'workshop_gap_decisions.key',
+  ];
+  const code = columnsInCode();
+  assert.ok(code.size > 500, `${code.size} columns were found`);
+  const sounds =
+    /key|secret|token|hash|auth|pass|session|nonce|sign|private|p256|cred|cookie|ticket|bearer|salt|verifier/i;
+  const open = [...code].filter((c) => sounds.test(c.split('.')[1]!) && !CLOSED_COLUMNS.has(c.toLowerCase()));
+  assert.deepEqual(open.sort(), [...HARMLESS].sort());
+  const known = new Set([...code].map((c) => c.toLowerCase()));
+  assert.deepEqual(
+    [...CLOSED_COLUMNS].filter((c) => !known.has(c)),
+    [],
+    'a closed column that no table has is a mistake in its name',
+  );
+});
+
 test('F-174-T86: searches wait for each other and take no place from the databases that are read', async (t) => {
   const m = manyPlaces(t);
   // The process of the test before may still be ending, and holds one of the two places until then.
@@ -382,6 +500,30 @@ test('F-174-T86: searches wait for each other and take no place from the databas
     asked.slice(0, 2).map((f) => (f as FoundAnywhere).files.length),
     [1, 1],
   );
+});
+
+test('F-174-T86: twelve searches sent together still run one at a time, and one given up starts nothing', async (t) => {
+  const m = manyPlaces(t);
+  const running = () => process.getActiveResourcesInfo().filter((r) => r === 'ProcessWrap').length;
+  while (running()) await new Promise((done) => setTimeout(done, 20));
+  let most = 0;
+  const watch = setInterval(() => (most = Math.max(most, running())), 1);
+  t.after(() => clearInterval(watch));
+  const left = new AbortController();
+  const all = Array.from({ length: 12 }, () =>
+    m.find('maps').then(
+      (f) => f.files.length,
+      (e: unknown) => refused('busy')(e) && 'busy',
+    ),
+  );
+  const given = assert.rejects(m.find('maps', { signal: left.signal }), DatabaseRefused);
+  left.abort();
+  const ended = await Promise.all(all);
+  await given;
+  assert.equal(most, 1, 'processes at once');
+  assert.equal(ended[0], 1);
+  assert.ok(ended.every((e) => e === 1 || e === 'busy'));
+  assert.equal((await m.find('maps')).files.length, 1, 'the place is free again');
 });
 
 test('F-174-T86: a path opens where the Files window shows it, and nowhere else', async (t) => {
