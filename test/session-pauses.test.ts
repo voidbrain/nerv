@@ -60,9 +60,12 @@ describe('F-272-T04 a pause is taken once', () => {
     new SessionPauses(first).pause(base, RESET - MIN);
     new SessionPauses(first).take('sess-0001', 'window-a', RESET);
     first.close();
-    const again = new SessionPauses(openDb(file));
+    const second = openDb(file);
+    const again = new SessionPauses(second);
     assert.equal(again.take('sess-0001', 'window-b', RESET + MIN).kind, 'conflict');
     assert.equal(again.list()[0]!.status, 'taken');
+    // Windows removes no file that is open.
+    second.close();
   });
 
   it('records the same pause twice as one', () => {
@@ -223,9 +226,11 @@ describe('F-272-T04 one message when nobody took the pause', () => {
     new SessionPauses(first).pause({ ...base, notePath: '/n.json' }, RESET - MIN);
     for (let t = RESET; t < RESET + 8 * MIN; t += MIN) new SessionPauses(first).look(t, notify);
     first.close();
-    const again = new SessionPauses(openDb(file));
+    const second = openDb(file);
+    const again = new SessionPauses(second);
     for (let t = RESET + 8 * MIN; t < RESET + 30 * MIN; t += MIN) again.look(t, notify);
     assert.equal(said.length, 1);
+    second.close();
   });
 
   it('does not tell for a weekly or a cancelled pause', () => {
