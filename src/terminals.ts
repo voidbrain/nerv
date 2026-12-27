@@ -11,7 +11,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { WebSocket } from 'ws';
 import { scrubAgentEnv } from './coding-agents.ts';
 import type { SshHost } from './ssh-hosts-limits.ts';
-import { sshCommand } from './ssh-terminal.ts';
+import { hostKeyCommand, hostKeyTrouble, lookAtHostKey, sshCommand, SshStart } from './ssh-terminal.ts';
 import { hasProgram, TERMINAL_AGENTS, type TerminalAgent } from './terminal-agents.ts';
 import { dropRoots, quotePath, readDropped, searchDropped } from './terminal-drop.ts';
 import { GUARDED_GIT, type Guard } from './terminal-guard.ts';
@@ -19,7 +19,14 @@ import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './t
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
-import type { DropAnswer, SavedWindow, TerminalList, TerminalsOff, TerminalView } from './terminal-view.ts';
+import type {
+  DropAnswer,
+  HostKeyTrouble,
+  SavedWindow,
+  TerminalList,
+  TerminalsOff,
+  TerminalView,
+} from './terminal-view.ts';
 
 export const MAX_TERMINALS = 24;
 export const TICKET_MS = 30_000;
@@ -36,6 +43,8 @@ const SAYS_EVERY_MS = 300;
 /** An agent's command is typed once the shell's prompt has stood for this long; without a prompt by the second, never. */
 const QUIET_MS = 150;
 const TYPE_BY_MS = 10_000;
+/** A failing `ssh` says why and ends at once; what stands for this long came from the other side. */
+const ANSWERED_MS = 300;
 export const MAX_FRAME = 64 * 1024;
 
 export interface TerminalFolder {
@@ -133,6 +142,9 @@ interface Entry extends TerminalView {
   bytesIn: number;
   bytesOut: number;
   viewers: Set<WebSocket>;
+  /** F-174-T44: the one view whose keys and size count; none once it went away, until another asks. */
+  typist?: WebSocket;
+  size: { cols: number; rows: number };
   mains: ReadonlyMap<string, string>;
   /** F-174-T72: bytes the host sends again at a join that this service has already shown. */
   again?: number;
@@ -154,6 +166,14 @@ interface Entry extends TerminalView {
   status?: { now: AgentStatus; told: string; quiet?: NodeJS.Timeout; hold?: NodeJS.Timeout };
   /** The command typed that waits for the owner's Enter. */
   waits?: string;
+  /** F-174-T25: until the other side answers: what `ssh` said, and how to look at a key it refused. */
+  ssh?: {
+    start: SshStart;
+    alias: string;
+    env: Record<string, string>;
+    answered?: NodeJS.Timeout;
+    look?: AbortController;
+  };
 }
 
 const OTHER_HOST =
@@ -248,6 +268,13 @@ const isSize = (cols: unknown, rows: unknown): boolean =>
   (rows as number) >= 1 &&
   (rows as number) <= 300;
 
+/** F-174-T44: a view asks to be the one that types ("Type here"). */
+const TAKE = JSON.stringify({ take: true });
+/** F-174-T25: the other side of an SSH terminal answered. */
+const CONNECTED = JSON.stringify({ connected: true });
+/** What a view that only watches hears: the size to show. */
+const watch = ({ size }: Entry): string => JSON.stringify({ watch: size });
+
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
 export class Terminals {
@@ -266,6 +293,7 @@ export class Terminals {
   private readonly written = new Set<string>();
   private readonly closing = new Set<Promise<void>>();
   private readonly mainMoved = new Set<string>();
+  private readonly hostKeys = new Map<string, HostKeyTrouble>();
   private readonly knownOpen = new Map<string, OpenTerminalRecord>();
   private readonly reportedUnknown = new Set<string>();
   private readonly deps: {
@@ -360,13 +388,14 @@ export class Terminals {
       off: this.off(),
       terminals: [...this.entries.values()]
         .filter((e) => e.open)
-        .map(({ id, folder, label, started, agent, host, status, unknown, otherProtocol }) => ({
+        .map(({ id, folder, label, started, agent, host, ssh, status, unknown, otherProtocol }) => ({
           id,
           folder,
           label,
           started,
           ...(agent && { agent }),
           ...(host && { host }),
+          ...(ssh && { connecting: true as const }),
           ...(status && { says: status.now.read(this.now()) }),
           ...(unknown && { unknown }),
           ...(otherProtocol && { otherProtocol }),
@@ -384,6 +413,7 @@ export class Terminals {
         ...(a.id === 'codex' && { worktreeOnly: true }),
       })),
       hosts: (this.deps.sshHosts?.() ?? []).map((h) => h.label),
+      ...(this.hostKeys.size && { hostKeys: [...this.hostKeys.values()] }),
       mainMoved: [...this.mainMoved],
       max: MAX_TERMINALS,
       ...(this.rejoining && { rejoining: true as const }),
@@ -456,7 +486,7 @@ export class Terminals {
       id,
       folder: place.id,
       label: saved?.label ?? place.label,
-      ...(saved && { host: saved.label }),
+      ...(saved && { host: saved.label, ssh: { start: new SshStart(), alias: saved.alias, env } }),
       ...(agent && { agent: agent.id, status: { now: new AgentStatus(this.now()), told: '' } }),
       path: place.path,
       device,
@@ -470,6 +500,7 @@ export class Terminals {
       bytesIn: 0,
       bytesOut: 0,
       viewers: new Set(),
+      size: { cols: cols as number, rows: rows as number },
       mains: new Map(),
     };
     const label = agent ? `${agent.name} · ${place.label}` : (saved?.label ?? place.label);
@@ -588,6 +619,7 @@ export class Terminals {
     client.once('close', () => {
       clearInterval(check);
       entry.viewers.delete(client);
+      if (entry.typist === client) entry.typist = undefined;
     });
     client.on('message', (data, binary) => {
       if (client.readyState !== WebSocket.OPEN || !entry.open) return;
@@ -596,6 +628,8 @@ export class Terminals {
         return;
       }
       if (binary) {
+        // Dropped, not an error: a key may cross with another view that takes over.
+        if (entry.typist !== client) return;
         const bytes = Buffer.isBuffer(data) ? data : Buffer.concat([data].flat() as Buffer[]);
         entry.bytesIn += bytes.length;
         entry.status?.now.typed(bytes, this.now());
@@ -604,12 +638,27 @@ export class Terminals {
         this.host?.send({ type: 'input', id, data: bytes });
         return;
       }
-      const size = readSize(String(data));
-      if (size) {
+      const text = String(data);
+      if (text === TAKE) {
+        const { typist } = entry;
+        entry.typist = client;
+        if (typist && typist !== client) typist.send(watch(entry));
+        client.send(JSON.stringify({ typing: true }));
+        return;
+      }
+      const size = readSize(text);
+      if (!size) client.close(1003, 'Send bytes, or the size.');
+      else if (entry.typist === client) {
+        entry.size = size;
         entry.status?.now.resized(this.now());
         this.host?.send({ type: 'resize', id, ...size });
-      } else client.close(1003, 'Send bytes, or the size.');
+        for (const viewer of entry.viewers) if (viewer !== client) viewer.send(watch(entry));
+      }
     });
+    // The only view types; one that joins others watches, so a phone that looks changes nothing. First of all, so its
+    // emulator has the size before the kept output.
+    if (entry.viewers.size) client.send(watch(entry));
+    else entry.typist = client;
     // The page sends nothing before this. The first page gets it at once, since its emulator answers what a program asks
     // at its start; a later one after the kept output, whose questions nobody asks any more.
     const live = () => client.send(JSON.stringify({ live: true }));
@@ -618,6 +667,8 @@ export class Terminals {
     if (entry.joined) live();
     if (this.rejoining) client.send(JSON.stringify({ rejoining: true }));
     if (entry.status) client.send(JSON.stringify({ says: entry.status.now.read(this.now()) }));
+    // It may have answered after the page read the list.
+    if (entry.host && !entry.ssh) client.send(CONNECTED);
     entry.joined = true;
     entry.viewers.add(client);
   }
@@ -708,8 +759,11 @@ export class Terminals {
   }
 
   close(id: string): void {
-    if (!this.entries.get(id)?.open) throw new TerminalRefused(404, 'No such terminal.');
-    this.host?.send({ type: 'close', id });
+    const entry = this.entries.get(id);
+    if (!entry?.open) throw new TerminalRefused(404, 'No such terminal.');
+    // Its `ssh` has ended already: only the look at the key keeps it.
+    if (entry.ssh?.look) entry.ssh.look.abort();
+    else this.host?.send({ type: 'close', id });
   }
 
   /** The service stops: on a lasting host every terminal goes on; on the pipe they end with it. */
@@ -728,6 +782,8 @@ export class Terminals {
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
+    clearTimeout(entry.ssh?.answered);
+    entry.ssh?.look?.abort();
     entry.opened.fail(new TerminalRefused(503, why));
     for (const client of entry.viewers) client.close(1001, why);
   }
@@ -821,7 +877,10 @@ export class Terminals {
     } else if (event.type === 'exit') {
       // The base sends no output, so of another host's terminal only the host knows the counts.
       if (entry.otherProtocol) Object.assign(entry, { bytesIn: event.bytesIn ?? 0, bytesOut: event.bytesOut ?? 0 });
-      this.ended(entry, event.code, undefined, true);
+      const { ssh } = entry;
+      const state = ssh && !ssh.look && hostKeyTrouble(ssh.start.text);
+      if (state) void this.keyRefused(entry, state).finally(() => this.ended(entry, event.code, undefined, true));
+      else if (!ssh?.look) this.ended(entry, event.code, undefined, true);
     } else if (event.type === 'kept') {
       // Only an entry made at this join lacks it.
       if (entry.unknown || entry.keeps) return;
@@ -842,6 +901,35 @@ export class Terminals {
       }
       if (again < event.data.length) this.show(entry, event.data.subarray(again));
     }
+  }
+
+  /** F-174-T25: `ssh` refused the host's key: what the page needs to say so. Only the owner's own `ssh` can accept one. */
+  private async keyRefused(entry: Entry, state: HostKeyTrouble['state']): Promise<void> {
+    const { id, label, path: cwd } = entry;
+    const { alias, env, answered } = entry.ssh!;
+    clearTimeout(answered);
+    const look = (entry.ssh!.look = new AbortController());
+    let key: Awaited<ReturnType<typeof lookAtHostKey>>;
+    if (state === 'unknown')
+      try {
+        key = await lookAtHostKey(this.deps.guard!(hostKeyCommand(alias)), { cwd, env, signal: look.signal });
+      } catch {
+        // Without the guard, or without the program, there is no fingerprint to show.
+      }
+    this.hostKeys.set(id, { id, label, alias, state, ...key });
+    if (this.hostKeys.size > MAX_TERMINALS) this.hostKeys.delete(this.hostKeys.keys().next().value!);
+  }
+
+  /** The other side counts as answered once its words stand: a `ssh` that failed ends right after its own. */
+  private answering(entry: Entry, data: Buffer): void {
+    const { ssh } = entry;
+    if (!ssh || !ssh.start.see(data) || ssh.answered) return;
+    ssh.answered = setTimeout(() => {
+      if (entry.ssh?.look) return;
+      entry.ssh = undefined;
+      for (const client of entry.viewers) client.send(CONNECTED);
+    }, ANSWERED_MS);
+    ssh.answered.unref();
   }
 
   /** A login shell may call itself "-zsh". */
@@ -919,6 +1007,7 @@ export class Terminals {
       bytesIn: t.bytesIn,
       bytesOut: t.bytesOut,
       viewers: new Set(),
+      size: { cols: t.cols, rows: t.rows },
       mains: new Map(Object.entries(known?.mains ?? {})),
     };
   }
@@ -999,6 +1088,7 @@ export class Terminals {
       entry.status.quiet = setTimeout(() => this.says(entry), WORKING_MS + 50);
       entry.status.quiet.unref();
     }
+    this.answering(entry, data);
     this.typeSoon(entry, data);
     entry.bytesOut += data.length;
     this.appendKept(entry, data);
@@ -1024,6 +1114,8 @@ export class Terminals {
     this.untype(entry);
     clearTimeout(entry.status?.quiet);
     clearTimeout(entry.status?.hold);
+    clearTimeout(entry.ssh?.answered);
+    entry.ssh?.look?.abort();
     entry.opened.fail(new TerminalRefused(503, error ?? 'The terminal ended.'));
     for (const client of entry.viewers) {
       client.send(JSON.stringify({ exit: exitCode }));

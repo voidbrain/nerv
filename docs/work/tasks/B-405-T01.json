@@ -10,7 +10,8 @@
     "2026-12-19 (closing sweep of stale PRs, owner chat OK \"yes check and close\"): not on main. Redo from main; the old branch queue/nod (PR #1777, closed, branch kept on GitHub) holds a first attempt: test/eva-old-look.browser.mjs and the EVA rules in web/src/dashboard/shell.ts, web/src/ui.ts and web/src/styles.css; the 🧱 Bricks eva.css spacing sits on Bricks branch fix/b-405-eva-old-look, no PR. Bricks first. The record came from branch fix/b-405-eva-old-look (PR #1765, closed, branch kept).",
     "Owner 2026-12-23 on the old and new pictures: \"new page still missing japan text\", \"sizes seems fine\". Every Japanese and Hebrew text of the old page is on the new one, under Eva only, named as such and not read aloud; the header has the old words on one line at 1440 px, and what the old header did not have (connection, links, language) stands in the line above it",
     "2026-12-23, the review's small point: the MAGI's result word stays on one line at 1240, 1440 and 1600 px while its reason wraps (test/sortie-flow.browser.mjs)",
-    "2026-12-26, verified on main, kept implemented. Left: Compare the old and the new dashboard under Eva, orange, at 1440 px, dark and light, now that the Japanese text is in."
+    "2026-12-26, verified on main, kept implemented. Left: Compare the old and the new dashboard under Eva, orange, at 1440 px, dark and light, now that the Japanese text is in.",
+    "2026-12-27, kept implemented: old beside new under Eva at 1440 px, dark and light, with the Japanese text: docs/design/B-405/old-new-dark-1440.png and old-new-light-1440.png. Left: the owner looks at them."
   ],
   "dependsOn": [],
   "resources": [
@@ -65,6 +66,10 @@
     },
     {
       "pr": 2554,
+      "note": "recorded"
+    },
+    {
+      "pr": 2817,
       "note": "recorded"
     }
   ],

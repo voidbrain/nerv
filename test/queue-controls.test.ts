@@ -51,6 +51,47 @@ describe('F-164-T93 queue controls in the store', () => {
     assert.deepEqual(q.controls(), []);
   });
 
+  // F-185-T43, owner 2026-12-26: "put this in another queue and close this, without losing or parking its steps".
+  it('Remove frees the open steps for another queue; back, it does not take again what that queue took', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const nodes = [1, 2].map((n) => ({
+      id: `alpha:B-00${n}-T01`,
+      repo: 'alpha',
+      kind: 'step',
+      title: `Step ${n}`,
+      status: 'planned',
+      dependsOn: [],
+      blockedBy: [],
+      prs: [],
+    })) as unknown as WorkGraphNode[];
+    const ids = nodes.map((n) => n.id);
+    q.freeze(1, ids, AT);
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken].sort(), ids);
+    q.remove(1, AT);
+    assert.deepEqual(q.controls(), [{ queue: 1, control: 'stopped', since: AT.toISOString(), removed: true }]);
+    assert.deepEqual([...q.heldSteps(nodes, AT).taken], [], 'free for every other queue');
+    q.freeze(2, [ids[0]!], AT);
+    // Pause all and a Stop leave it removed; Resume all does not bring it back.
+    q.pauseAll(AT);
+    q.setControl(1, 'stopped', AT);
+    assert.ok(!q.resumeAll().includes(1));
+    assert.deepEqual(
+      q.controls().map((c) => [c.queue, c.removed]),
+      [[1, true]],
+    );
+    q.setControl(1, null);
+    assert.deepEqual(q.controls(), []);
+    assert.ok(q.heldSteps(nodes, AT, { queue: 1, last: q.current(1) }).taken.has(ids[0]!), 'queue 2 has it');
+    assert.ok(!q.heldSteps(nodes, AT, { queue: 1, last: q.current(1) }).taken.has(ids[1]!));
+  });
+
+  it('refuses to remove a queue whose job runs', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    Object.assign(q.grants, { running: () => ({ queue: 1 }) });
+    assert.throws(() => q.remove(1, AT), /has a job running: stop it first/);
+    assert.deepEqual(q.controls(), []);
+  });
+
   it('refuses a queue outside 1 to 8 and an unknown control', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     assert.throws(() => q.setControl(0, 'paused'), /A queue is a whole number from 1 to 8/);
@@ -121,12 +162,15 @@ describe('F-164-T93 /api/queues/controls', () => {
         assert.equal(refused.status, 403);
         assert.match((refused.json as { error: string }).error, /press Resume on the page or the phone/);
       }
+      assert.equal((await call('POST', { queue: 2, action: 'remove' })).status, 403);
       const session = await ownerSession(origin, token);
       assert.equal((await call('POST', { queue: 2, action: 'resume' }, session)).status, 200);
+      assert.equal((await call('POST', { queue: 2, action: 'remove' }, session)).status, 200);
       assert.deepEqual(calls, [
         [2, 'stop'],
         ['all', 'pause'],
         [2, 'resume'],
+        [2, 'remove'],
       ]);
     } finally {
       await new Promise((done) => {

@@ -7,7 +7,7 @@ import { Session } from './session.ts';
 /**
  * F-163-T01: the base switcher in the page header: a Bricks bx-menu of the enrolled bases. Choosing one that is on opens
  * its own address and its own pairing; this base, one that is off and one with no https address are listed, not
- * choosable. Not shown while this base knows no other.
+ * choosable. Each with the version it runs (F-163-T02), written as the header writes its own. Not shown while this base knows no other.
  */
 @Component({
   selector: 'nerv-base-switcher',
@@ -73,7 +73,7 @@ export class BaseSwitcher {
   }
 
   private label(b: ListedBase): string {
-    const name = b.name ? `${b.baseId} · ${b.name}` : b.baseId;
+    const name = [b.baseId, b.name, b.version && `v${b.version}`].filter(Boolean).join(' · ');
     const t = this.t();
     const note = { here: t.baseHere, on: '', off: t.baseOff, 'no-address': t.baseNoAddress }[b.state];
     return note ? `${name} (${note})` : name;

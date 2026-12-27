@@ -18,7 +18,7 @@ Expected: the printer shows LAN Only and Developer Mode on.
 
 ## 2. On Tabgha (NERV-02, PowerShell, as you)
 
-Replace `192.168.1.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
+Replace `192.0.2.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
 
 ```powershell
 # 2a. Slicer profile allowlist: the A1 0.4 nozzle with Generic TPU and the 0.20mm Standard process (Bambu Studio's system presets).
@@ -49,7 +49,7 @@ $c = "$env:USERPROFILE\.nerv\config.json"
 $cfg = Get-Content $c -Raw | ConvertFrom-Json
 $cfg | Add-Member -Force -NotePropertyName prints -NotePropertyValue ([pscustomobject]@{
   accept = @('NERV-01')
-  printer = [pscustomobject]@{ host = '192.168.1.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
+  printer = [pscustomobject]@{ host = '192.0.2.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
 })
 [IO.File]::WriteAllText($c, (ConvertTo-Json -InputObject $cfg -Depth 20))
 

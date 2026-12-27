@@ -27,6 +27,10 @@ exception, and it is the owner's own SSH, not the Kaji line.
 - **Host keys.** `StrictHostKeyChecking` stays as the owner's config has it; NERV adds nothing and never passes
   `-o StrictHostKeyChecking=no`. An unknown host key stops the connection with the fingerprint shown, and the owner
   trusts it once in their own terminal (`ssh <alias>`), then reconnects. NERV does not write `known_hosts`.
+  Built (F-174-T25, 2026-12-27) in the strictest reading: under `BatchMode` `ssh` refuses such a key without naming it, so
+  NERV looks once more with `ssh -v`, behind the same guard, with every way to sign in off, and reads only the key's type
+  and fingerprint. No button accepts a key. A key that changed or was revoked is told as a warning, with no command to
+  trust it. When a jump host's own key is the unknown one, no fingerprint is shown.
 - **Stored in** NERV's SQLite, per base, like the saved terminal layouts ([web terminals](web-terminals.md), section 4).
   Nothing of it goes to Git, the Kaji line, other bases or the ledger beyond the label.
 - **Limits.** At most 8 saved hosts and the existing 8 terminals per base, remote ones included.
@@ -37,6 +41,8 @@ exception, and it is the owner's own SSH, not the Kaji line.
   `ssh -tt <alias>` in its pty (`BatchMode=yes`, `ConnectTimeout=10`, so it never waits on a prompt NERV cannot show;
   `ServerAliveInterval=30` so a dead link ends the window). The window header shows the host label, a lock mark and the
   state (connecting, open, ended).
+  Connecting ends when something other than a warning of `ssh` itself has stood for 0.3 s; a server's greeting before the
+  sign-in counts too, so a sign-in refused after one shows open for a moment.
 - **Same gate.** `terminal.open` through `Ledger.propose` and `Ledger.authorize`, with the host label as the target; the
   signed-in click is the approval (the owner's answer 2 in the web terminals design). The ledger
   keeps the label, the device, start, end, exit code and byte counts; never the command line or what was typed.

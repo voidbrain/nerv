@@ -21,6 +21,8 @@ export interface TerminalView {
   agent?: string;
   /** F-174-T25: the label of the saved SSH host it runs on; none runs on this Mac. */
   host?: string;
+  /** F-174-T25: `ssh` runs, and the other side has not answered yet. */
+  connecting?: true;
   says?: AgentSays;
   /** F-174-T72: held by the host without a record in this base; named with Close only and never shown. */
   unknown?: true;
@@ -42,6 +44,19 @@ export interface SavedWindow {
   y: number;
   width: number;
   height: number;
+}
+
+/** F-174-T25: `ssh` refused the key of a saved host, so terminal `id` ended before it connected. NERV accepts none. */
+export interface HostKeyTrouble {
+  id: string;
+  label: string;
+  /** Its `Host` name in `~/.ssh/config`, for the owner's own `ssh`. */
+  alias: string;
+  /** `changed`: another key than the known one, or one that was revoked. */
+  state: 'unknown' | 'changed';
+  /** The unknown key; missing when it could not be read. */
+  type?: string;
+  fingerprint?: string;
 }
 
 /** F-174-T04: where a dropped file may lie. */
@@ -68,6 +83,8 @@ export interface TerminalList {
   agents: { id: string; name: string; install: string | null; worktreeOnly?: true }[];
   /** F-174-T25: the labels of the saved SSH hosts a terminal can open on, besides this Mac. */
   hosts: string[];
+  /** F-174-T25: the terminals that ended on a host's key since NERV started, the last ones only. */
+  hostKeys?: HostKeyTrouble[];
   /** Primary checkouts whose `main` moved during a terminal since NERV started. */
   mainMoved: string[];
   max: number;

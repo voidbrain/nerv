@@ -45,7 +45,7 @@ For the owner, before the old page (`/dashboard/`) goes: every panel, text, numb
 | Old page | New page |
 |---|---|
 | Waiting requests with Cancel, delivered reminders with Done, the next reminders | There |
-| Edit and Cancel a reminder, "in 5 min", all-day and from–to, that there are more | On Home (F-130-T33). On the full page, step: F-130-T39 |
+| Edit and Cancel a reminder, "in 5 min", all-day and from–to, that there are more | There: on Home (F-130-T33) and on the full page, with the same parts (F-130-T39) |
 
 ## Comms
 

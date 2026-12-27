@@ -256,6 +256,8 @@ jobs:
         run: npm run check:pr-record
       - name: No merge conflict markers (B-089)
         run: npm run check:conflicts
+      - name: No printer serial number or private LAN address in docs and tests (B-533)
+        run: npm run check:device-details
       - name: Archive blocks and closure index (F-135, B-160)
         run: npm run check:archive-recap
       - name: Generated runtime section of the architecture (F-245-T02)
@@ -290,6 +292,7 @@ jobs:
   # B-403-T03: the browser groups run on three runners in parallel (A-D, I, L and M; E-H, J, K, N and O; Q-U, the coding
   # jobs of F-216); the browser-extended job only gathers them, so the required check keeps its name. Each part uploads its evidence under its own name.
   # B-369-T04: groups V and W run in the first part too, P and X-Z in the third.
+  # B-369-T05: AC runs in the first part, AA and AB in the second, AD in the third.
   browser-extended-1:
     needs: plan
     if: needs.plan.outputs.frontend == 'true'
@@ -339,6 +342,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-w
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-w
+      - name: Extended Workshop browser acceptance (group AC)
+        run: node tools/evaluate.mjs --only=browser-workshop-ac
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ac
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -393,6 +400,14 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-o
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-o
+      - name: Extended Workshop browser acceptance (group AA)
+        run: node tools/evaluate.mjs --only=browser-workshop-aa
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-aa
+      - name: Extended Workshop browser acceptance (group AB)
+        run: node tools/evaluate.mjs --only=browser-workshop-ab
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ab
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -451,6 +466,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-u
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-u
+      - name: Extended Workshop browser acceptance (group AD)
+        run: node tools/evaluate.mjs --only=browser-workshop-ad
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-ad
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

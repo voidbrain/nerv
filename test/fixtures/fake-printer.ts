@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { duplexPair, type Duplex } from 'node:stream';
 import type { PrinterConnect } from '../../src/printer-lan.ts';
 
-// Invented printer identity and code: documentation addresses only.
+// Invented printer identity and code; the address is private because prints.printer takes no other.
 export const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
 export const CODE = 'ab12cd34';
 export const DATA_PORT = 4 * 256 + 1;

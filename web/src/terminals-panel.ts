@@ -25,7 +25,7 @@ import {
   type WindowRect,
 } from '@voidbrain/bricks/components';
 import type { TerminalSize } from '@voidbrain/bricks/terminal';
-import type { AgentSays, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
+import type { AgentSays, HostKeyTrouble, SavedWindow, TerminalList } from '../../src/terminal-view.ts';
 import { TREE_PLACE, besideTree, placeBesideTree, placed } from '../../src/terminal-windows.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
@@ -223,13 +223,16 @@ const OLDER_EVERY_MS = 10_000;
                     }
                   } @else if (!w.show) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                      runs(w.id) ? t().tmStateOpen : t().tmStateClosed
+                      stateWord(w.id)
                     }}</bx-badge>
                   }
                   @if (w.host) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-ssh"
                       ><span aria-hidden="true">🔒 </span>{{ t().tmSsh }}</bx-badge
                     >
+                  }
+                  @if (!w.host) {
+                    <bx-badge appearance="outline" tone="neutral" data-testid="tm-here">{{ t().tmHere }}</bx-badge>
                   }
                   @if (!w.show && readOnly(w.folder)) {
                     <bx-badge appearance="outline" tone="warn">{{ t().tmReadOnly }}</bx-badge>
@@ -261,6 +264,7 @@ const OLDER_EVERY_MS = 10_000;
                       [running]="runs(w.id)"
                       [fresh]="fresh() === w.id"
                       [busy]="shut()"
+                      [hostKey]="hostKey(w.id)"
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
@@ -672,11 +676,10 @@ export class TerminalsPanel {
   protected title(w: SavedWindow): string {
     if (w.show === 'files') return this.t().fwTitle;
     if (w.show === 'file') return `${w.path?.split('/').at(-1)} · ${this.place(w.folder)}`;
-    if (w.host) return `${this.t().tmOne} · ${w.host}`;
-    const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
-    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent);
+    const same = this.windows().filter((x) => x.folder === w.folder && x.agent === w.agent && x.host === w.host);
     const n = same.findIndex((x) => x.id === w.id) + 1;
-    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${this.name(w.folder)}`;
+    const agent = this.list()?.agents.find((a) => a.id === w.agent)?.name;
+    return `${agent ?? this.t().tmOne}${n > 1 ? ` ${n}` : ''} · ${w.host ?? this.name(w.folder)}`;
   }
   /** A place of the Files window (src/files.ts): "project:relay" is the terminals' folder "relay". */
   private place(id: string): string {
@@ -694,6 +697,15 @@ export class TerminalsPanel {
   }
   protected runs(id: string): boolean {
     return this.list()?.terminals.some((x) => x.id === id) === true;
+  }
+
+  protected stateWord(id: string): string {
+    const terminal = this.list()?.terminals.find((x) => x.id === id);
+    if (!terminal) return this.t().tmStateClosed;
+    return terminal.connecting ? this.t().tmStateConnecting : this.t().tmStateOpen;
+  }
+  protected hostKey(id: string): HostKeyTrouble | undefined {
+    return this.list()?.hostKeys?.find((k) => k.id === id);
   }
 
   /** What a running agent says; nothing once it has ended and the window is a plain terminal again. */
@@ -786,6 +798,9 @@ export class TerminalsPanel {
       this.fresh.set(id);
       this.showWindows(false);
       await this.refresh(instead && { from: instead.id, to: id });
+      // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
+      if (!this.windows().some((w) => w.id === id) && !this.runs(id))
+        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }) });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);

@@ -37,8 +37,8 @@ test(
     const base = (baseId, name, more) => ({ baseId, name, status: 'enrolled', self: false, online: true, ...more });
     let betaOn = true;
     store.bases = async () => [
-      base('NERV-01', 'Alpha', { self: true }),
-      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin }),
+      base('NERV-01', 'Alpha', { self: true, version: '1.482' }),
+      base('NERV-02', 'Beta', { online: betaOn, dashboard: otherOrigin, version: '1.401' }),
       base('NERV-03', 'Gamma', { online: false, dashboard: 'http://127.0.0.1:9' }),
     ];
     const token = 's'.repeat(32);
@@ -64,8 +64,8 @@ test(
               `${ITEMS}.map((i) => [i.textContent.trim(), i.getAttribute('aria-disabled') === 'true' || !!i.disabled])`,
             ),
             [
-              ['NERV-01 · Alpha (this base)', true],
-              ['NERV-02 · Beta', false],
+              ['NERV-01 · Alpha · v1.482 (this base)', true],
+              ['NERV-02 · Beta · v1.401', false],
               ['NERV-03 · Gamma (off)', true],
             ],
             path,

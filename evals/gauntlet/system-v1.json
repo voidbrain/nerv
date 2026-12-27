@@ -440,7 +440,6 @@
         "shared/",
         "web/",
         "test/mobile-viewport.browser.mjs",
-        "test/workshop-river.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -472,7 +471,6 @@
         "test/sorties-panel.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-turn-skipped.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -501,10 +499,8 @@
         "test/workshop-done-head.browser.mjs",
         "test/workshop-notes.browser.mjs",
         "test/workshop-move.browser.mjs",
-        "test/workshop-search.browser.mjs",
         "test/timeline-calendar-width.browser.mjs",
         "test/coding-page.browser.mjs",
-        "test/terminal-drop.browser.mjs",
         "test/terminals.browser.mjs",
         "test/terminals-rejoin.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
@@ -568,7 +564,6 @@
         "shared/",
         "web/",
         "test/workshop-river-landing-read.browser.mjs",
-        "test/workshop-timeline.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -595,9 +590,11 @@
         "src/",
         "shared/",
         "web/",
-        "test/workshop-river-panels.browser.mjs",
         "test/workshop-river-line-reasons.browser.mjs",
         "test/workshop-dep-status.browser.mjs",
+        "test/terminal-drop.browser.mjs",
+        "test/workshop-list-controls.browser.mjs",
+        "test/skills-panel.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -624,6 +621,8 @@
         "shared/",
         "web/",
         "test/workshop-river-queue-feedback.browser.mjs",
+        "test/job-panel.browser.mjs",
+        "test/queue-save-press.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -650,7 +649,6 @@
         "shared/",
         "web/",
         "test/workshop-river-steady.browser.mjs",
-        "test/workshop-river-line-room.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
         "test/positions-arrange.browser.mjs",
         "test/workshop-chat-theme.browser.mjs",
@@ -680,7 +678,6 @@
         "shared/",
         "web/",
         "test/workshop-river-returns.browser.mjs",
-        "test/work-graph.browser.mjs",
         "test/workshop-window.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/compare-window.browser.mjs",
@@ -742,9 +739,7 @@
         "web/",
         "test/river-queue-health.browser.mjs",
         "test/workshop-river-batch-menu.browser.mjs",
-        "test/workshop-river-queue-phone.browser.mjs",
         "test/updater-status.browser.mjs",
-        "test/workshop-river-budget.browser.mjs",
         "test/workshop-project-filter.browser.mjs",
         "test/workshop-page.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -773,7 +768,6 @@
         "shared/",
         "web/",
         "test/workshop-river-batch-landing.browser.mjs",
-        "test/workshop-river-queue-lanes.browser.mjs",
         "test/workshop-river-landing-board.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -802,7 +796,6 @@
         "web/",
         "test/update-banner.browser.mjs",
         "test/workshop-river-what-if.browser.mjs",
-        "test/workshop-river-fit.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
@@ -831,12 +824,10 @@
         "web/",
         "test/sortable-order.browser.mjs",
         "test/agenda-card.browser.mjs",
-        "test/coding-jobs-card.browser.mjs",
         "test/usage-rings.browser.mjs",
         "test/coming-up.browser.mjs",
         "test/models-panel.browser.mjs",
         "test/language-control.browser.mjs",
-        "test/control-theme.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
         "test/queue-window.browser.mjs",
         "test/fixtures/browser.mjs"
@@ -864,8 +855,9 @@
         "src/",
         "shared/",
         "web/",
-        "test/job-panel.browser.mjs",
         "test/workshop-river-past.browser.mjs",
+        "test/workshop-river-queue-phone.browser.mjs",
+        "test/one-press.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -924,6 +916,7 @@
         "test/double-press-old.browser.mjs",
         "test/fixtures/double-press.mjs",
         "test/fixtures/job-changes.mjs",
+        "test/workshop-summary-result.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -981,7 +974,126 @@
         "test/home-voice.browser.mjs",
         "test/fixtures/home.mjs",
         "test/jobs-list.browser.mjs",
+        "test/workshop-turn-skipped.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-aa",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-aa",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river-line-room.browser.mjs",
+        "test/workshop-river-fit.browser.mjs",
+        "test/workshop-river-budget.browser.mjs",
+        "test/workshop-timeline.browser.mjs",
+        "test/base-update.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-ab",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-ab",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river-panels.browser.mjs",
         "test/terminal-status.browser.mjs",
+        "test/workshop-river.browser.mjs",
+        "test/control-theme.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-ac",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-ac",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river-quiet-queue.browser.mjs",
+        "test/workshop-river-queue-lanes.browser.mjs",
+        "test/work-graph.browser.mjs",
+        "test/workshop-done-area.browser.mjs",
+        "test/workshop-search.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-ad",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-ad",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/bases-panel.browser.mjs",
+        "test/workshop-refresh-press.browser.mjs",
+        "test/push-panel.browser.mjs",
+        "test/coding-jobs-card.browser.mjs",
+        "test/workshop-card-menu.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

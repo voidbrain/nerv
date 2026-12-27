@@ -213,7 +213,7 @@ describe('B-612 a lower number of queues leaves nothing hidden that goes on', ()
     );
   });
 
-  it('a queue set for later is numbered after it, and its menu offers Resume and Stop only', () => {
+  it('a queue set for later is numbered after it, and its menu offers Resume, Stop and Remove only', () => {
     const now = Date.parse('2026-12-06T10:00:00Z');
     const later: QueueRun = { runner: 'claude', model: 'default', start: now + 3_600_000 };
     const settings = { queues: 1, runs: [later] };
@@ -221,7 +221,7 @@ describe('B-612 a lower number of queues leaves nothing hidden that goes on', ()
     assert.equal(runRows(settings, now, 2)[1]!.agents[0]!.queue, 3);
     const above = (controls: { queue: number; control: 'paused' | 'stopped' }[]) =>
       queueControls(settings, 2, now, controls, true);
-    assert.deepEqual(above([]), { later: false, models: [], control: null, stop: true, above: true });
+    assert.deepEqual(above([]), { later: false, models: [], control: null, stop: true, remove: true, above: true });
     assert.equal(above([{ queue: 2, control: 'paused' }]).stop, true);
     assert.equal(above([{ queue: 2, control: 'stopped' }]).stop, false);
   });

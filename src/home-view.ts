@@ -261,6 +261,17 @@ export function reminderWhen(r: ReminderTime, now: Date, language: DateLanguage,
   return `${start}, ${time(r.due)}`;
 }
 
+/** How far away a reminder is, as the old page said it: "in 5 min", "in 3 h", "in 2 d". */
+export function reminderIn(due: string, now: Date, language: DateLanguage): string {
+  const it = language === 'it';
+  const lead = it ? 'tra' : 'in';
+  const min = Math.floor((Date.parse(due) - now.getTime()) / 60_000);
+  if (min < 1) return it ? 'tra meno di un minuto' : 'in less than a minute';
+  if (min < 60) return `${lead} ${min} min`;
+  if (min < 24 * 60) return `${lead} ${Math.floor(min / 60)} h`;
+  return `${lead} ${Math.floor(min / (24 * 60))} ${it ? 'g' : 'd'}`;
+}
+
 /** When a message came: "Today, 07:00". */
 export function messageWhen(created: string, now: Date, language: DateLanguage, timeZone?: string): string {
   return `${nearDay(created, now, language, timeZone)}, ${formatDate(created, language, { now, timeZone }).time}`;

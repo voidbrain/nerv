@@ -1,4 +1,5 @@
 import type { Actor } from './actor.ts';
+import type { CodingRunResult } from './coding-job-history.ts';
 /**
  * F-090-T10: a coding job's live output (docs/decisions/coding-jobs.md, Stage 2): read-only, bounded to the newest
  * OUTPUT_BOUND characters, with tokens and secrets redacted before anything is kept. Text is kept by whole lines so a
@@ -27,6 +28,8 @@ export interface CodingJobSummary {
   tokensSoFar?: number;
   /** B-387: `not_started` when the job was refused before its agent ran. */
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
+  /** F-216-T17: what the run came to, once the history keeps it (a job that ran to its end with failing tests is `failed`). */
+  result?: CodingRunResult;
   /** F-173-T04: who acted, from the job record. */
   actor?: Actor;
   /** B-368-T03: an agent outside NERV's runner (`nerv queue N start`): listed read-only, with no output, stop or follow-up. */
@@ -276,6 +279,23 @@ export function redactOutput(text: string): string {
       return `${before}[redacted]${after}`;
     });
   return out;
+}
+
+const SECRET_NAME = /(?:token|secret|password|passwd|api_?key)$/i;
+
+/** B-598: `redactOutput` for each text in a JSON value; under a name that says it is a secret, the whole text. */
+export function redactValue<T>(value: T, name = ''): T {
+  const hide = (v: unknown, k: string): unknown =>
+    typeof v === 'string'
+      ? v && SECRET_NAME.test(k)
+        ? '[redacted]'
+        : redactOutput(v)
+      : Array.isArray(v)
+        ? v.map((item) => hide(item, k))
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).map(([key, item]) => [key, hide(item, key)]))
+          : v;
+  return hide(value, name) as T;
 }
 
 /** What of a match stays: a secret's name before it, its closing quote after it. */

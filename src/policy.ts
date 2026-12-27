@@ -224,6 +224,8 @@ export interface Ballot {
   outcome: 'grant' | 'approval' | 'reject';
   reason: string;
   blocked?: 'isolation' | 'proactive' | 'budget';
+  /** B-598: the kept arguments have a secret hidden; only the process that proposed the action knows it. */
+  hidden?: true;
 }
 export const effects: readonly Effect[] = ['read', 'write-local', 'write-external', 'irreversible', 'physical'];
 export const defaultPolicy: Policy = {

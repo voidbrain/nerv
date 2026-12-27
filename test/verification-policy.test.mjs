@@ -373,6 +373,14 @@ test('B-403-T03, F-216-T10: browser groups A-D, E-H and Q-U run in three paralle
         [0, 1, 2].map((n) => (n === i ? 1 : 0)),
         'group ' + g,
       );
+  // B-369-T05: four more, the same way.
+  for (const [i, groups] of [['ac'], ['aa', 'ab'], ['ad']].entries())
+    for (const g of groups)
+      assert.deepEqual(
+        parts.map((part) => part.split('--only=browser-workshop-' + g + '\n').length - 1),
+        [0, 1, 2].map((n) => (n === i ? 1 : 0)),
+        'group ' + g,
+      );
   assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2, browser-extended-3\]/);
   assert.match(gate, /if: always\(\)/);
   assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');

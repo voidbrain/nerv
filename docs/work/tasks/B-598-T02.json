@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-598-T02",
+  "parent": "B-598",
+  "title": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
+  "goal": "A secret typed in chat is hidden in what the ledger keeps of the conversation",
+  "status": "planned",
+  "acceptance": [
+    "A test asks in chat for a coding job with an invented token in its task: the events misato.request, misato.step and misato.reply do not hold it, and a request that resumes after the owner's decision still goes on correctly."
+  ],
+  "dependsOn": [
+    "B-598-T01"
+  ],
+  "resources": [
+    "src/ledger.ts",
+    "src/runtime-planning.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

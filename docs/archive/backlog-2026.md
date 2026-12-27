@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 10 | 102 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 12 | 131 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -20124,6 +20124,1124 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Decisions | — |
 | Opened | 2026-12-23 |
 | Verification | Pending |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+## Closed 2026-12-27
+
+### B-316
+
+**Kanban: a column's hover card draws behind the column**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2556: the fold button's tip is the topmost element in every column, open and folded, which is what the owner described on 2026-12-16; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-11: in Kanban, hovering the To verify column header shows its summary card ("9 steps", "12.5 h") behind the column's dashed drop area instead of above it |
+| **Reproduce** | Workshop › Steps › Kanban, hover a column head (To verify), dark theme |
+| **Check** | A browser test committed failing first: the column's hover card is the topmost element at its centre (elementFromPoint) in every column, Italian and English; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2556: the fold button's tip is the topmost element in every column, open and folded, which is what the owner described on 2026-12-16; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-19: 2026-12-19: B-316-T01: check that B-316 still reproduces before more work: #1873 was closed because its new test passed on main without the fix. If the hover card no longer draws behind the column, close B-316 with that evidence; if it does, the failing test must first fail on main. 2026-12-14 (Workshop bug batch): not reproduced on origin/main: in Kanban (Columns: Stages) at 1440 x 900 px, dark, with the To verify column open or folded, hovering its head shows no summary card; the nearest match is the folded column's dashed recap ("3 steps"). Needs the owner's 2026-12-11 screenshot or the steps that open the card; the fix would land in web/src/work-graph.ts, which five open PRs edit (#1550 moves the Graph to bx-work-graph). Found meanwhile: B-391. 2026-12-14 (Queue N4, #1725): not reproduced, so no fix and no failing test committed. The owner's 2026-12-14 screenshot (Kanban, Rows Project, Columns Stages, dark) shows the Planned column open and the NERV and Bricks lanes folded (each lane's fold button shows the down chevron), with a white, round-topped edge about half the recap's width just above the NERV recap. A built Workshop (main d9ea7a951, 1440 px, dark, invented steps: two projects, then 46 steps with categories and owner checks) was rendered with the Planned column folded, then with both lanes folded: no edge above any recap, and `document.elementFromPoint` at the centre and every 4 px along the top edge of each recap returns the recap (en and it). Nothing else is placed in that gap (the stage holds only the lines canvas, heads, recaps and cards; a folded lane has no cards). Owner question, in plain words: "Point at the white edge, open the browser's element inspector on it, and paste the highlighted line (its tag and class); or say whether the edge shows only while the pointer is over the recap, or after a click." 2026-12-11: opened; first step B-316-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-kanban-fit.browser.mjs`. |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-430
+
+**Browser test workshop-river-queue-menu (it) reads the queue controls before the pause request is saved**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #1847 and #2734: the test waits for the saved control after Pause, Resume and Stop; passed in repeated CI runs 51930229037, 51974956594 and 52046208566; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | The browser test test/workshop-river-queue-menu.browser.mjs, Italian case, reads the queue controls (GET /api/queues/controls) before the Pause request (POST) has been saved, so it can see the old state and fail: a race in the test, seen on #1835 on 2026-12-16. |
+| **Reproduce** | Run node tools/evaluate.mjs for the browser group holding test/workshop-river-queue-menu.browser.mjs on a busy runner; the (it) case fails now and then after choosing Pausa in the queue menu (CI on #1835, 2026-12-16). |
+| **Check** | The (it) case waits for the pause request to be saved (its response, or the stored control read back) before it reads the controls, and passes in repeated runs |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #1847 and #2734: the test waits for the saved control after Pause, Resume and Stop; passed in repeated CI runs 51930229037, 51974956594 and 52046208566; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-16: opened; first step B-430-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-river-queue-menu.browser.mjs`. |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-451
+
+**River: the now line holds every forecast batch, not only what is on the table now**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2292: forecast batches stand under Next, only current ones under now; the kept picture docs/design/river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png, looked at on 2026-12-27, shows it beside the mock; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 in chat, with screenshots of the River: 'why now shows now, next futur and even tomorrow? now shoud be now, what we have now on the table, working or stuck. the following are just not now. i would change nothin other than separate real now from close future'. Under the 'now 12:49' line each queue column holds its current batch (A·42, B·25, C·5, waiting, lands with the next train) and then its forecast batches (A·43 at 15:49, B·26 at 13:49, C·6, a 'Sat 19 Dec' day line, C·7, A·44, B·28…) in the same band: 🧱 Bricks' bx-river puts every timed band in the running zone (F-033-T20). Related: F-181 (the River), F-238 (batch status and landing). |
+| **Reproduce** | Open the Workshop River with queues running and a forecast: under the now line the current batches are followed, with no separation, by every forecast batch and the next days' day lines. |
+| **Check** | Under the now line only each queue's current batch (running, waiting or stuck); every forecast batch below, under a Next heading, with the same cards, rail times and day lines; nothing else changes; browser test en and it at 1440 and 390 px with axe; a screenshot beside docs/design/river-v2/mock2-1440.png |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2292: forecast batches stand under Next, only current ones under now; the kept picture docs/design/river-v2/side-by-side-2026-12-23-t45-en-dark-1440.png, looked at on 2026-12-27, shows it beside the mock; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-19 (closing sweep of stale PRs, owner chat OK "yes check and close"; [#2068](https://github.com/voidbrain/nerv/pull/2068)): this record existed only on branch fix/b-451-t01-river-now-next ([#1957](https://github.com/voidbrain/nerv/pull/1957)); the PR closed unmerged, the branch kept on GitHub. B-451-T01: redo from main once NERV adopts 🧱 Bricks 0.37.0 (bricks#533 ships F-033-T41); the branch holds a first attempt. 2026-12-18: opened; first step B-451-T01. Built in [#1957](https://github.com/voidbrain/nerv/pull/1957), browser test first; it compiles once a 🧱 Bricks release carries 🧱 Bricks:F-033-T41 (bricks#507), then #1957 moves to that version. docs/design/river-v2.md zone 6 now differs from the mock (owner).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-river-now-next.browser.mjs`. |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-479
+
+**A changed queue count re-binds the saved runs to other queues and re-asks every queue's card**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2568: each run names its queue, so a changed count asks only for the queues it adds; F-268 and B-604 keep that rule under the owner's Save; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20 06:33:06Z, live: the forecast settings saved with queues 5 (runs unchanged, four 'now' runs), then 4 again at 06:34:08Z. runRows (src/queue-runs.ts ~355) binds the last N 'now' runs to the last queues (slice(-queues); the first queues - runs get no run, so config's queueRunner): with 5 queues queue 1 lost its run (config default: claude), queue 3 took queue 2's run (claude-sdk), queue 4 queue 3's (claude-sonnet-5-5, 30 steps). holdStanding (src/queue-supervisor.ts) then ended every approved grant whose runner or model differed ('the queue's runner or model changed') and proposed new queue.allow cards; at 4 the runs moved back and the cards ended again. The owner got 6 approval cards in 5 minutes. |
+| **Reproduce** | Save queues 4 with four 'now' runs of different runners and approve each queue's card; save queues 5: queues 1, 3 and 4 get new cards for other runners; save 4: new cards again. |
+| **Check** | A count change asks only for the queues it adds (or ends the ones it removes); each queue keeps its own run across count changes (a run bound to its queue, not to its position from the end); a test across the settings save, runRows and the supervisor, failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2568: each run names its queue, so a changed count asks only for the queues it adds; F-268 and B-604 keep that rule under the owner's Save; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: Correction to the note of 2026-12-23 about B-479-T01 (#2568), from its review. Going back to an older NERV: it refuses every save of the forecast settings, not only the queues, so days off, hours and session dates are not saved either, and only the Timeline shows it. It also counts from the end again, so agents can move to other queues once, and each queue that moved asks for a new card. Left over: a page still open from before the change that holds more runs than there are queues can give a leftover run to an added queue; that queue still needs its own approval. 2026-12-23: B-479-T01 (#2568) lands before #2530 (F-268-T03, F-268-T04) and #2546 (F-268-T07), which contains #2530's work. Condition for each of them to land: main with B-479-T01 is merged in, the four tests of test/queue-count-change.test.ts and those of test/queue-run-binding.test.ts pass, and the two B-479 tests in test/queue-standing-grant.test.ts, written for the queue cards, are rewritten for the owner's Save: a count change approves only the queue it adds. Reason, measured on #2530 at 4f7d2bdb7: three saved queues (claude, codex, antigravity) lowered to 2 left codex on queue 1 and antigravity on queue 2, both newly approved by that Save, with an information message and no card. Raised to 4, the agents moved again. An older NERV refuses to save settings whose runs name their queue: after going back to one, the page's save of the queues fails until the queues are updated again. 2026-12-20: opened (coordinator, from the owner's "6 approvals in 5 minutes"). Live evidence in queue_standing: 06:33:06Z new grants for queues 1 (claude), 3 (claude-sdk) and 4 (claude-sonnet-5-5, 30 steps), ended at 06:34:08Z by the same reason, replaced by 1 (claude-sdk), 3 (claude-sonnet-5-5) and 4 (claude, 20 steps). Each card was made one after another in one pass, each waiting for its MAGI ballot (Casper about 10 to 25 s), so the re-asked cards arrived over a minute or two. The Casper refusal of queue 4's night card that morning (its text said 'today 08:00', its action a UTC until) is a different cause: B-478. First step B-479-T01. 2026-12-22: B-479-T01 is ready; it needs no owner decision. The River's Apply (What if: +1 agent now) shows the same bug. An earlier attempt, #2203, was sent back because a queue added again ran its old run, and then closed as stale; its branch `coding/b-479-t01-85571d2c` is kept. The step waits in practice for F-259-T03, which also changes `src/queue-runs.ts`.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | 2026-12-27, Unit/integration: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/queue-count-change.test.ts`, `test/queue-run-binding.test.ts`, `test/queue-standing-grant.test.ts`. |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-488
+
+**nerv update --release-stop is refused by the startup guard, so an unresolved stop can only be released by hand**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2638: the real cli.ts names and releases a held stop and every other command stays fenced; no real Windows computer was tried, and the Check asks for none; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-20, Tabgha (NERV-02, Windows), after B-487 left fence 18 uncertain: nerv update --release-stop 18, and plain nerv update, print 'Lifecycle operation is unresolved; inspect its receipt before startup.' and change nothing. src/cli.ts (~l.229-234, 409d129 and 5ae58fc) runs guardLocalService -> assertServiceStartup for every command but nodes, help and backup; a held resource makes it throw before updateCommand, so releaseUnresolvedStop (src/lifecycle-unresolved-stop.ts) and the 'Run nerv update --release-stop FENCE' line of B-270 are never reached on any platform. Only nodes lifecycle-release --receipt FILE --evidence FILE works. Related: B-270 (the recovery this blocks), B-273 and B-365 (the guard's scope), B-290. |
+| **Reproduce** | With a lifecycle journal whose resource is held by an uncertain stop (state uncertain, steps stop:started) and nothing it planned alive, run nerv update --release-stop FENCE with the service's data folder: it fails with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
+| **Check** | B-488-T01: a failing test first, across the CLI and the lifecycle: the real cli.ts entry with a held uncertain stop whose handler and planned pids are gone runs update --release-stop FENCE to the release (receipt released, resource free) and plain update prints the release-stop line instead of the startup refusal; every other command stays fenced. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2638: the real cli.ts names and releases a held stop and every other command stays fenced; no real Windows computer was tried, and the Check asks for none; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-20: opened in #2192 (records only); first step B-488-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-20 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/b488-release-stop.test.ts`, `test/lifecycle-stop-descendants.test.ts`. Review: security review of #2638 (CHANGES, one blocker: a process whose identity cannot be read counted as gone); its fix 06d0bc6c1 and test 8e42544d8 read in a fresh context on 2026-12-27, blocker gone, no finding. |
+| Reviewed | 2026-12-20 |
+
+</details>
+
+---
+
+### B-540
+
+**The lander start for a full repository is given up after 5 s, and its reason is lost**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2403: the request waits up to 120 s for gh, its result reaches the queue log and the inbox, and a failure names its reason; not watched on the running service, which the Check does not ask; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | NERV-01's service-error.log says 'Lander start for nerv failed.' (11 times) and '… for bricks failed.' (2), with no reason and no date; the last two were written on 2026-12-22, the latest at 13:38 local. When a queue waits because its repository is over the open-PR limit, the supervisor asks at most every 10 minutes for the green, approved PRs to be landed (B-441-T12, 2026-12-19). That request has the nervous client's usual 5 s, but it reads every open PR with gh (limit 30 s) and then the gh user: with 37 open PRs the list alone took 4.1 to 4.7 s on 2026-12-22. The log hides the error, so the time-out is reproduced, not read there. The work goes on after the time-out, so a lander may start all the same; the owner misses the one line (inbox and service.log) that says what landed and which PRs fail. |
+| **Reproduce** | test/queue-land.test.ts, 'B-540 a slow PR list': a gh that answers after 5.5 s ends in 'nervous queue.landGreen timed out after 5000 ms' |
+| **Check** | The result of a slow read reaches the queue log and the inbox; a real failure names its reason |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2403: the request waits up to 120 s for gh, its result reaches the queue log and the inbox, and a failure names its reason; not watched on the running service, which the Check does not ask; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; first step B-540-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/queue-land.test.ts`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-544
+
+**An owner notice whose inbox write fails is only logged for queues and the update check, never tried again**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2726: a notice whose inbox write failed is written at the next pass, once, for queues and the update check; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Queue notices (src/queue-supervisor.ts notify, the GitHub hold's included) and the daily update check (src/cli.ts) send through runtime.notice without waiting for it: a failed inbox write is logged, the sender takes the notice as said, and the owner never gets it. Found in the review of F-249-T02, which fixed the same for the synchronous senders of src/failure-tracker.ts |
+| **Reproduce** | Make the inbox insert fail once (a trigger that aborts) while a queue gets stuck or a GitHub hold passes 2 hours: the log has the error, and no later pass writes the notice |
+| **Check** | A test where the inbox write fails once: the next pass writes the notice, once |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2726: a notice whose inbox write failed is written at the next pass, once, for queues and the update check; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; first step B-544-T01. 2026-12-26: B-544-T01 built. A sender marks its notice said, then sends it; when the write fails, the next pass takes the mark back first and sends it again. The mark of a job's own message stays, because it is also what keeps the queue Stuck: only the message is sent again, while it is still true. What failed is kept in memory: NERV stopped between the failed write and the next pass does not send it again.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/queue-github-busy.test.ts`, `test/queue-supervisor.test.ts`, `test/failure-classes.test.ts`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-546
+
+**The Workshop page stays empty while the list of modules is not answered**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2717: with the module list held open the Workshop draws and reads its data, and says when the module is off; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-22 15:53:57, the Workshop page empty except for "The service answered (400): Process queue is full." and "Reading the modules…": "NOT REALLY working offline btw". web/src/dashboard/shell.ts draws the whole page only once /api/modules has answered (modules.loaded), only to know whether the coordinator module is on; web/src/modules-panel.ts sets no time limit on that read, so a busy service leaves the page empty until it answers or closes the request (server.timeout, 15 s). A read that fails already counts every module as on. The last saved data with its age is F-254-T02, not built. |
+| **Reproduce** | Serve the dashboard with /api/modules held open and open /workshop: only "Reading the modules…" shows. |
+| **Check** | With /api/modules held or slow, the Workshop draws and reads its own data; once the list says the coordinator module is off, it says so. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2717: with the module list held open the Workshop draws and reads its data, and says when the module is off; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; first step B-546-T01. The 400 answer on the same screen is not part of this bug: B-436-T06 (#2445) answers 503, and the page says that it waits and asks again. The Workshop still waits for the module list before it draws.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-draws-first.browser.mjs`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-549
+
+**On a phone the Workshop grows past the screen after a runner choice: the waiting sentence never wraps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2431: at 390 px the page is no wider than the screen after both choices, English and Italian; the picture was looked at in that PR and is not kept; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | After a runner is chosen or suggested from a card's menu, the Workshop's toolbar says it waits on the owner's approval, with the evidence. At 390 px that sentence stayed on one line and made the page 931 px wide in English and 970 px in Italian. 🧱 Bricks' toolbar group keeps its controls on one line (`white-space: nowrap`), and the sentence inside it took that over. Found in the review of B-548; older than it. |
+| **Reproduce** | At 390 px, open a card's ⋯ menu in the Workshop, choose Suggest runner, then post the suggestion: the page scrolls sideways. |
+| **Check** | `test/workshop-runner.browser.mjs` reads the page's width at 390 px after both choices, in English and Italian: it fails without the fix and passes with it. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2431: at 390 px the page is no wider than the screen after both choices, English and Italian; the picture was looked at in that PR and is not kept; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; B-549-T01 implemented: one style rule on `.wg-pos-bar` in web/src/work-graph.ts, so a sentence in the toolbar wraps. Pictures at 390 px before and after were compared in Italian. Searched first, by symptom and by element: no record covers it (B-182 is about the simple page and the dashboard).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-runner.browser.mjs`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-551
+
+**A 'Failing test first' queue job that commits only the test counts as completed and opens a PR**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2439 and #2713: a job that commits only the test is sent back, opens no PR and is retried once; a skipped step reads as skipped; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-22: queue job b-017-t01-8d1dfa50 (Q-01, batch 262, claude-sonnet-5-5) on gauntlet-protocol:B-017-T01, titled 'Failing test first: …', committed only the failing test, said in its last message that the fix belongs to a later step and that check:fast would not pass, and marked the step done. NERV ended the job as completed and opened gauntlet-protocol#253, whose CI could not compile. testFirstRefusal (src/coding-job.ts, B-476-T01) refuses source before a test but lets a branch with no source change pass; the runner's testPassed is only the agent's own exit result, not a test run. |
+| **Reproduce** | Run a queue job on a step titled 'Failing test first: …' whose agent commits one test file and ends without error: the job ends completed and its PR is proposed. |
+| **Check** | Failing test first, across runner and supervisor as in test/queue-standing-grant.test.ts (B-476-T01): such a job whose branch changes a test but nothing outside tests and prose is sent back with the reason, opens no PR and is retried once, and its step is not left done; a branch with the test and then the fix still passes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2439 and #2713: a job that commits only the test is sent back, opens no PR and is retried once; a skipped step reads as skipped; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: B-551-T01 implemented (branch records/b-551-test-only). The queue PRs opened since 2026-12-08 were read with gh: 457 from coding/ and queue/ branches in the twelve repositories, 26 with only tests or tests and records. None landed without its fix: the merged ones are steps whose task is only a test, or work already on main (judged from the step, not by running them). The same fault made two PRs that were closed: #2039 and #2054, both B-444-T05, whose fix landed in #2043. 2026-12-22: found while taking over gauntlet-protocol#253, which now holds the fix. Follows B-476-T01 (closed), whose check covers only the order of the commits. Evidence: the last message of the job and `testFirstRefusal` in the code; the queue's own row for the step was not read. 2026-12-22: opened; first step B-551-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Unit/integration: pass; B-551-T02 read against main by a reader who did not build it, 2026-12-26, the other steps closed on their merged green runs; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/queue-standing-grant.test.ts`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-562
+
+**NERV asks its lander for several approved PRs one by one, so each gets its own full CI run**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2741: the approved PRs of a repository start the merge tool once, those and no other; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | When a repository is over its open-PR limit, `landGreenPrs` (src/queue-land.ts, B-441-T12) asks NERV's lander for each green, approved PR on its own (mode `one`), and the lander runs them one after another. After each landing the next PR is behind `main`, so it gets a branch update and a full CI run of its own. Until the last one lands, no other lander can start in that repository. Seen on 2026-12-22 at 22:22: four approved PRs were asked for at once (#2444, #2439, #2435, #2422), each alone. One train would need one run instead of four. |
+| **Reproduce** | Two green PRs of one repository are approved on their head while a queue waits on its open-PR limit: the lander starts the merge tool twice, with one PR each time. |
+| **Check** | A test across the request and the lander: the tool starts once, for all the approved PRs and no other. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2741: the approved PRs of a repository start the merge tool once, those and no other; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened. Asking for mode `train` is not the fix: in that mode the tool may add other green PRs that nobody approved, forks excepted, which the review of #2023 ruled out (B-441-T12). The tool's `--no-join` takes several PRs and builds a train of only those. 2026-12-26: B-562-T01. `landGreenPrs` still asks for each approved PR as `one`; the lander takes the queue's waiting PRs of a repository as one run with `--no-join` and an `--expect` for each. The owner's own request is still that PR alone. A failing train is split in halves by the tool, so the others land.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/lander.test.ts`, `test/queue-land.test.ts`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-563
+
+**The chat shows a message twice when it was sent while the earlier messages were still being read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2739: a message sent while the earlier ones are read is shown once, in order; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | After a reload the chat reads the earlier messages (remember(), web/src/misato-chat.ts). A message sent and answered before that read succeeds is also in what it returns, and remember() puts the read messages above the shown ones without checking for repeats. The gap is longer since a read waits while the queue is full, with pauses up to 15 s (B-436-T06, F-250-T01). Only on screen: nothing runs or is stored twice, and a reload clears it. Found by reading in aac96182005163d5c's review of the branch of PR #2421, 2026-12-22; not reproduced. |
+| **Reproduce** | Reload the page while the nervous queue is full, send a message that is answered during a pause, then let the read succeed: by reading the code, the same exchange is there twice. |
+| **Check** | A browser test holds the read of the earlier messages, sends a message, then releases the read: the exchange is shown once, in its order. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2739: a message sent while the earlier ones are read is shown once, in order; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; first step B-563-T01. 2026-12-26: B-563-T01. `GET /api/chat` gives each exchange its sortie id, which the answer in the page already has: `notShownYet()` (`src/comms-view.ts`) matches by it, so the same words said twice both stay. A question still without an answer has no id yet: the last unanswered one read with its words is taken for it.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/misato-follows.browser.mjs`, `test/comms-view.test.ts`. |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### B-570
+
+**Two River browser tests fail on a busy Mac: the tests' own timing**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2506 and #2555: only silent requests keep the short limit, and the tests wait for the page's language; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Seen 2026-12-22 and 23 while preparing the River pin, on a busy Mac: test/workshop-river-queue-feedback.browser.mjs, 'a control changed elsewhere is read again', failed in 2 of 3 runs; test/workshop-river-queue-form.browser.mjs failed once in Italian. NERV itself is right in both |
+| **Reproduce** | The first: the test's page script cuts the time limit of every request to 300 ms, meant for a service that never answers. The River's read every 30 s has that limit too: when it takes longer, the page rightly says the controls could not be read, and the menu has neither Pause nor Resume. The second reads the '+ Queue' button before the page's Italian words have loaded |
+| **Check** | With the read of the controls 400 ms late, the first test passes; only a request the test keeps silent has the short limit. The second waits for the page's language, as the other browser tests do |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2506 and #2555: only silent requests keep the short limit, and the tests wait for the page's language; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-570-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-river-queue-feedback.browser.mjs`, `test/workshop-river-queue-form.browser.mjs`, `test/workshop-river-assign.browser.mjs`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-573
+
+**A coding job that changes only a submodule reads as if it changed nothing**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2719: the job view and the Changes tab list a submodule with its commit before and after, without entering it; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | NERV reads a job's changes with Git's submodule changes switched off (diff.ignoreSubmodules=all in repositoryGitEnv, src/coding-job.ts). A job that moves a submodule to another commit has that change in its branch and its PR, but neither the diff the Open PR card approves nor the Changes tab names it. A job that changes only that reads "This job changed no files". The owner approves a change he does not see. |
+| **Reproduce** | Found in the review of F-216-T04, 2026-12-23: in a repository with a submodule, commit a new submodule commit on a job's branch. readChangedFiles and readCodingJobView list nothing. |
+| **Check** | The new test lists the submodule with its commit before and after and failed before the fix; the B-390 tests still pass, so git enters no submodule the job's index names. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2719: the job view and the Changes tab list a submodule with its commit before and after, without entering it; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-573-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/coding-job-changes.test.ts`, `test/coding-job-view.test.ts`, `test/file-texts.test.ts`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-575
+
+**Tests: the first write to a new base can wait over 5 seconds for a slow Windows disk**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2487: a started base has the tests' disk setting; nine full Windows runs passed after it. That the disk was the cause stays inferred, not measured; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | On slow Windows runners a call to a base's scheduler process fails with 'timed out after 5000 ms', and the merge train stops. Seen on 2026-12-23 in test/stall-watch.test.ts, three different cases (inbox.brief: #2484 windows-1, #2475 windows-2), and before in kaji.add (B-568) and watch.poll (B-503). npm test turns off SQLite's wait for the disk (B-118-T04), but only in the test's own process. The base's own process still waited |
+| **Reproduce** | Not on a fast Mac: inbox.brief answers in 1 to 3 ms there. It is the first write that waits for the disk. The start-up leaves about 580 pages (2.4 MB) written but not flushed, and that one write has to flush them all. A flush took 0.7 to 2 s on a loaded Windows runner (B-444-T11) |
+| **Check** | test/sqlite-no-fsync.test.ts: under npm test the process of a started base runs with the same setting; without the preload it does not. No limit changes: a call that never answers still fails after 5 s |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2487: a started base has the tests' disk setting; nine full Windows runs passed after it. That the disk was the cause stays inferred, not measured; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-575-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/sqlite-no-fsync.test.ts`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-576
+
+**An approval that NERV refuses answers only 'Internal error.' for reasons it knows**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2499: each refusal NERV knows is said in English and Italian through the real processes, an unexpected error stays hidden; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-23 while building F-249-T05: only an RpcFault's text passes from the service's inner process to the dashboard, Telegram and the command line; every other error is hidden as 'Internal error.' (src/rpc.ts). An approval still throws plain errors for: a lane or queue card approved outside Telegram; a card that does not exist (any more); an approval whose permission expired, was withdrawn or was already used (A.T. Field denied); a base that is not the active main base |
+| **Reproduce** | In a scratch home, approve a queue card or an unknown card through the runtime as the dashboard does: the answer is 'Internal error.' The first three were probed on 2026-12-23, the standby base was read in the code |
+| **Check** | Each of these answers says why NERV did nothing with it and where to look, in English and Italian, through the real processes; an unexpected error stays hidden |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2499: each refusal NERV knows is said in English and Italian through the real processes, an unexpected error stays hidden; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-576-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/approval-refusals.test.ts`, `test/unrun-approval.test.ts`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-582
+
+**A coding job that reaches its use limit reads as a crash, runs again and stops the queue**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2511: a job at its limit says so with its real tokens and cost, keeps its work on its branch, is not started again, and the queue goes on; the test copies the end of a real claude run of 2026-12-23; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Claude jobs, subscription included, already ran with `--max-budget-usd 2`, fixed in src/store.ts. At the limit the program exits with 1 and no result text, so src/coding-agents.ts reported "claude exit 1: {json}" with 0 tokens and no cost, and NERV counted the job as one that ended without saying anything about its step: the step stayed open, "waits for you", and its batch never ended. Uncommitted work stayed only in the worktree. A claude-sdk job said that it was stopped, but its queue waited in the same way. |
+| **Reproduce** | A real claude run with `--max-budget-usd 0.001` (2026-12-23): exit 1, subtype `error_max_budget_usd`, zeros in `usage`, its tokens only in `modelUsage`. test/coding-agents.test.ts copies that end; test/queue-standing-grant.test.ts runs it through a queue. |
+| **Check** | The job says 'Stopped: it reached its limit' in one line, with its real tokens and cost; its work stays on its branch; the step does not start again by itself and the queue goes on with the next one. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2511: a job at its limit says so with its real tokens and cost, keeps its work on its branch, is not started again, and the queue goes on; the test copies the end of a real claude run of 2026-12-23; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-582-T01. 2026-12-23: the first text of this record said that the queue read a crash, started the step again and was Stuck. That was wrong: it came from the failure words alone, not from a run through the queue. 2026-12-23: the limit is now `apiCredit.jobUsd` for every claude job; when none is set, 3 dollars for a subscription job and 1 for an API-credit job. Past jobs, dollars at list price, median / 95th percentile / most: claude sonnet 125 jobs, 0.42 / 1.06 / 1.44; claude default model 47 jobs, 0.58 / 1.81 / 1.91; claude-sdk 321 jobs, 0.23 / 0.87 / 1.74. Review: fresh-context design review of #2511 (34b97046c), CHANGES. A limited step could start again after a Pause or a restart, a switch offer was lost when NERV was busy, and a job cut by the rest of the day's credit counted as at its own limit. All three fixed with failing tests first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/coding-agents.test.ts`, `test/queue-standing-grant.test.ts`, `test/queue-health.test.ts`. Review: fresh-context design review of #2511, CHANGES at 34b97046c, then APPROVE at 52188df28. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-584
+
+**An EVA job can send signals to processes outside its sandbox on macOS**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2517: in all four classes a signal out of the sandbox is refused, and a job and its time limit still end its own children; macOS test list 325 of 325, none skipped, on main 26317ac6f (run 52046187410); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | The macOS profile of the EVA runner (src/eva-runner.ts) has no rule for signals, so a job of any class can signal other processes of the same user, NERV's service included. Model-written scripts run there (class eva-03): such code could stop other programs, or disturb the service in ways the sandbox is meant to exclude. With a separate job user (eva.jobUser) macOS itself is expected to refuse it, not tried. Linux jobs have a PID namespace of their own. |
+| **Reproduce** | test/eva-classes-runner.test.ts, B-584: a job of each class signals an invented process outside; before the fix it arrives. Found 2026-12-23 while the guard of the terminals (F-174-T29) was reviewed. |
+| **Check** | In all four classes a signal to a process outside is refused, a job still ends its own children, and the time limit still ends a job with all its children. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2517: in all four classes a signal out of the sandbox is refused, and a job and its time limit still end its own children; macOS test list 325 of 325, none skipped, on main 26317ac6f (run 52046187410); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-584-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/eva-classes-runner.test.ts`. Review: fresh-context security review of #2517, APPROVE at 2dd9dc642. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-586
+
+**A child process that ends early can stop NERV: a write to it has no error handler**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2521, #2584, #2601 and #2716: a child that ends early or cannot start costs one piece of work, never NERV; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-23 in the review of NERV#2514: when NERV takes a coding job's objects (src/coding-job.ts, takeJobCommits), it writes their names to `git pack-objects` and pipes the pack to `git index-pack` with no error handler. A Git that ends before it read them makes the write fail (EPIPE), an error nobody listens for, which stops NERV. The same gap: a request to an MCP server that closed its input (src/mcp.ts), and an answer to a script plan that closed its input (src/eva-runner.ts) |
+| **Reproduce** | End a coding job that made more objects than a pipe holds the names of (about 1,600) with a `git` whose pack-objects exits at once: the write raises an uncaught EPIPE |
+| **Check** | test/b586-child-input.test.ts: the job's result says NERV could not take its objects, the call fails, the plan ends; NERV goes on in each case |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2521, #2584, #2601 and #2716: a child that ends early or cannot start costs one piece of work, never NERV; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-586-T01. Looked at every child process in src/ that NERV writes to: src/node-inspection.ts, src/desktop-macos-driver.ts and src/queue-undoable.ts have a handler; src/file-texts.ts gets one in NERV#2514. 2026-12-23, B-586-T02: a git that cannot start (`spawn git ENOENT`, or no process left) raised an error on the child itself, which nobody listened for. Read every `spawn` and `fork` in src/ again: the other children have that handler, except the ones of `nerv update --background` (src/update-cli.ts) and `nerv engines start` (src/engine-lifecycle.ts, B-586-T04), commands that end there anyway, the second with the raw error. 2026-12-23, seen with Node on macOS: when NERV has no file number left (EMFILE), the child has no streams at all, so code that uses them before it sets the error handler throws first and the error then has no handler. B-586-T03 goes through those. 2026-12-24, B-586-T03: every `spawn` and `fork` in src/ that uses the child's streams now listens for its error first or allows for a child without streams, and every child NERV keeps is listened to for each error, not only the first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Unit/integration: pass; B-586-T04 read against main by a reader who did not build it, 2026-12-26, the other steps closed on their merged green runs; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/b586-child-input.test.ts`, `test/b586-kill-child.test.ts`, `test/b586-no-file-number.test.ts`, `test/b586-tools-retry.test.ts`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-592
+
+**The old dashboard's MAGI contrast test passes or fails by the machine's speed**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2536: both MAGI texts are measured after the replay with the flicker stopped, limit 4.5:1 unchanged, in every theme, mode and colour; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | On the old dashboard in Eva, dark, orange, with the CRT effect on, the MAGI result's pattern badge and its reason fall below the 4.5:1 text contrast while the CRT flicker dims the page: at its deepest dip (opacity 0.92) they measure 4.39:1 and 4.41:1, and the badge still 4.44:1 at 0.94. At full opacity both pass. test/angular.browser.mjs measures at the deepest dip, but only sees the two texts when the picked sortie's replay has already reached the MAGI; on a quicker run they still say a dash, so the test passes or fails by the machine's speed. |
+| **Reproduce** | Open /dashboard/ in Eva, dark, orange, CRT on, with a sortie whose result has a Blue pattern and a reason; pause the crt-flicker animation of .wrap at 21100 ms and run axe on .s-magi. |
+| **Check** | With both MAGI texts always on the page (the replay finished) and the CRT flicker stopped, test/angular.browser.mjs measures them at 4.5:1 or more in every theme, mode and colour, whatever the machine's speed. The 4.5 limit is unchanged. Decided 2026-12-23 by the coordinator: the old page keeps its look, because the owner wants its Eva exactly so, and a dip of a few hundred milliseconds is not a reading problem. So the test's requirement changes: it no longer measures inside a dip. A text under 4.5:1 without the dip goes back to the coordinator. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2536: both MAGI texts are measured after the replay with the flicker stopped, limit 4.5:1 unchanged, in every theme, mode and colour; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-592-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/angular.browser.mjs`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-601
+
+**Every page load shows English words for a moment when NERV speaks Italian**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2555: a page opened again speaks the saved language from its first words, and a language changed elsewhere still wins; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Every page starts in English and takes NERV's saved language only from the live feed's first status answer (web/src/language.ts, web/src/live-feed.ts). Until then an Italian page shows English words, for a moment on a quiet Mac and longer on a busy one; if that first read fails it stays in English. B-336-T01 found the cause on 2026-12-15, made two tests wait for the language and left the page itself undecided. Seen again on 2026-12-23: two more Italian browser tests read English words. |
+| **Reproduce** | Set NERV to Italian, hold back the answer of /api/doctor and reload the Workshop: the header's language is English until the answer comes |
+| **Check** | A page opened again on the same device speaks the saved language from its first words, also while the status has not answered; a language changed on another device still wins when the status answers. A browser test fails first |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2555: a page opened again speaks the saved language from its first words, and a language changed elsewhere still wins; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step B-601-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/language-control.browser.mjs`, `test/home-language.browser.mjs`. |
+| Reviewed | 2026-12-23 |
+
+</details>
+
+---
+
+### B-603
+
+**Paid API jobs can spend more than their budget and the day's limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2593, #2613, #2617 and #2651: a paid request is sent only when the most it can cost fits the job's budget and the day's limit, and a refused one says why; shown with a stand-in API; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-24 in the security review of the usage levels (F-273): the proxy for paid API jobs (src/api-credit-proxy.ts) compared a job's budget only with what was already counted. With a budget of 1 dollar one request counted 1.04, and six at once were all let through and counted 6.24. The day's limit had the same gap, because a job that passed its budget passed it for the day too. In F-213's notes since 2026-12-13 as a follow-up, without a step. |
+| **Reproduce** | test/b603-credit-reserve.test.ts, with a stand-in API: one request that may cost more than the budget, six at once, two jobs at once, a job over midnight |
+| **Check** | A paid request is sent only when the most it can cost fits in the job's budget and in the day's limit, whatever runs beside it, and one that is not sent says why |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2593, #2613, #2617 and #2651: a paid request is sent only when the most it can cost fits the job's budget and the day's limit, and a refused one says why; shown with a stand-in API; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24: opened; first step B-603-T01. Not part of it: the rolling 24 hours and the levels (F-273), and the cloud chat routes, which have a budget for each sortie and get their daily limit with F-140-T03. 2026-12-24: the security review of #2593 found one way past the reservation, now closed: request fields and beta headers NERV does not know were forwarded, and some of them bill input that is not in the request. Left as B-603-T02: the 10% surcharge of an API workspace set to US-only. 2026-12-24: B-603-T02 done: requests are reserved at 1.1 times, and answers from a US-only workspace are counted at 1.1 times. A job may therefore be refused a request that would have fitted at the normal price by less than 10%.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Unit/integration: pass; B-603-T01 and B-603-T02 read against main by a reader who did not build it, 2026-12-26, the other steps closed on their merged green runs; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/b603-credit-reserve.test.ts`, `test/b603-us-only.test.ts`. Review: fresh-context security reviews, APPROVE on #2593 (d1e018345, after CHANGES), #2613 (ef10c44e7), #2617 (6148b5be7) and #2651 (06a133151). |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-606
+
+**A browser test file does not end while a process that outlives Chrome holds its pipe**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2608: a test file ends although a process outlives Chrome, and the guard names the pipe or the single timer; why Chrome's processes sometimes stay is not known; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-24 `test/sortie-flow.browser.mjs` passed on a Mac, but its process was still there 30 s later. The exit guard (B-118) ended it as failed and said "held by standard streams only". That was not true: two things that can hold a test file were hidden behind these words. 1. A pipe to a child process has the same name in Node's list as the process's own standard streams. The browser helper of every browser test reads Chrome's stderr through such a pipe and did not close it, so a process that inherited it and runs on after Chrome keeps the test file open. 2. The guard took one timer off its count, for its own, but its own is not in the list. A single timer left open was not named. |
+| **Reproduce** | `test/held-pipe.test.ts`: a stand-in for Chrome ends and leaves a process behind that holds its stderr; another file leaves one timer open. Before the fix the guard said "standard streams only" for both. |
+| **Check** | A browser test file ends although such a process runs on, and says that one did, on a Mac with its name. The guard names a pipe or a single timer that holds a file. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2608: a test file ends although a process outlives Chrome, and the guard names the pipe or the single timer; why Chrome's processes sometimes stay is not known; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24, shown: the new message caught it in the same file, on a Mac: Chrome had ended, and its crash handler and several renderers still held the pipe more than 3 s later. They were gone when looked for some minutes later. In most runs measured they let go within 0.6 s, and 12 more runs of that file showed nothing. Not shown: that they held it for the 30 s of the first case. The old message fitted a single open timer as well, and nothing else of that run was kept. Why they sometimes stay so long is not known. Of the runs on GitHub, 11 failed ones were searched; none has the message. The fix does not end such processes; they no longer hold the test, and each case is named.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/held-pipe.test.ts`. |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-607
+
+**A held Enter presses a button again and again on the Dashboard, the coding pages and the Workshop**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2625, #2635 and #2707: a held Enter and two quick clicks act once, tried with real key events in Chrome; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-24, after the review of Home (F-130-T33) saw a held Enter approve the same card 55 times when the service failed. While Enter is down the browser clicks the focused button again and again; a button with no lock acts each time. Measured in Chrome with invented data, Enter held for 1.5 s: Stop on a job's card made 30 approval cards; Pair a device on the Dashboard sent 36 requests and Remember in Lilith 36, with the service answering an error. The others in B-607-T01 were found by reading the code. |
+| **Reproduce** | On a job's page put the focus on Stop and hold Enter for a second or two: Needs you fills with cards. |
+| **Check** | A held Enter, and two quick clicks, act once on each button that B-607-T01 names. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2625, #2635 and #2707: a held Enter and two quick clicks act once, tried with real key events in Chrome; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24: opened; first step B-607-T01. 2026-12-24: B-607-T01: the guard is at the app's root; one lock in the page's request function instead of one per button, so a new button has it too. The buttons do not turn grey while they wait, as a button that turns off loses the keyboard's focus. On the same branch, from the review of Home (F-130-T34): on a phone the message box has a row for itself and its hint is whole, and the buttons of a heard question come into view on a low screen. 2026-12-24: B-607-T02: the four smaller points of the review of #2625. From its review: a terminal whose ticket request never gets an answer shows no Connect again (B-607-T03).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/one-press.browser.mjs`, `test/coding-jobs-card.browser.mjs`, `test/terminals.browser.mjs`, `test/terminals-rejoin.browser.mjs`. |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-609
+
+**Refresh pressed while the Workshop is still reading is lost**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2624: a press on Refresh during a read makes one more refresh, and an answer that never comes stops nothing; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | The Workshop's Refresh button is switched off while a read runs, so a press at that moment does nothing. Right after the Coordinator is back, the line that says the index is older stays until the next read, up to five minutes later. Seen once on Linux in test/workshop-stale-summary.browser.mjs (PR #2379). |
+| **Reproduce** | Open the Workshop, stop the Coordinator and press Refresh; while one of its reads still runs, start the Coordinator again and press Refresh: the line about the older index stays. |
+| **Check** | test/workshop-refresh-press.browser.mjs: with one answer held open, a press during the first load and one during a refresh each make one more refresh after it, two presses make one, the button shows that the press was taken, and the line goes. A filter chosen while the graph is read makes one more read, with that filter. With one answer that never comes, the page reads on. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2624: a press on Refresh during a read makes one more refresh, and an answer that never comes stops nothing; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24: opened; first step B-609-T01. That the one failure on Linux was this press is likely, not proven: its log does not show whether a read still ran. 2026-12-24: the same cause made a lane or goal chosen during a read of the graph do nothing: the filter showed the new choice over steps read without it. Fixed here too. Each read of the page now has two minutes: an answer that never comes counts as failed and no longer stops the reads after it. The same holds for each further try when the service's queue was full.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-refresh-press.browser.mjs`. |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-610
+
+**The test of the Workshop's top reads the header before its own answer is there**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2620: both tests wait for the header's late answer and no check was dropped; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | `test/workshop-top.browser.mjs` failed once on Linux (PR #2379, 2026-12-24, English case): the snapshot age and the link to the index screen were missing in the header, everything else was right, one line included. The page reads the header's data (`/api/live-index`) and the steps (`/api/live-index/graph`) with two requests. The test waited for the steps only, then read the header. |
+| **Reproduce** | Let the header's answer come a second after the steps': the test as it was fails in both languages, as on Linux. |
+| **Check** | `test/workshop-top.browser.mjs` and `test/live-index.browser.mjs` pass with that late answer, and still fail when the age or the link never comes. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2620: both tests wait for the header's late answer and no check was dropped; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24: opened; first step B-610-T01. The page is right: until its answer is there, the header shows only Refresh and the way back. Letters and wrapping play no part. The forced case showed that the page's language is a third answer of its own: in Italian the button still said Refresh. The test waits for it too. 2026-12-24: `test/live-index.browser.mjs` read the header in the same way and failed with the same late answer (an empty header). It has the same wait now.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/workshop-top.browser.mjs`, `test/live-index.browser.mjs`. |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-611
+
+**A new test file missing from a list is found only by the full run on GitHub**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2620: check:test-lists runs inside check:fast and fails for a forgotten file of each kind; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | On 2026-12-24 three PRs went red on GitHub only because a new test file was missing from a list: the type-checked JavaScript tests (B-155), the browser groups in `evals/suite.json` (B-221), the macOS-only tests (B-157). Each cost a full run of about 20 minutes. The tests that guard these lists take about a second, but `npm run check:fast`, which runs before a push, did not run them. |
+| **Reproduce** | Add a `test/*.mjs` without `// @ts-check`, a `test/*.browser.mjs` that no group lists, or a macOS-only test that `tools/macos-node-tests.mjs` does not list: `npm run check:fast` says nothing about the list. |
+| **Check** | `npm run check:test-lists`, a part of `check:fast`, fails for each of the three. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2620: check:test-lists runs inside check:fast and fails for a forgotten file of each kind; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-24: opened; first step B-611-T01. Tried with one such file of each kind: each fails. Not covered: a group's `minimumTests` that was not raised for a new file; `check:evals` does not see that either.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-24 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/typecheck-scope.test.ts`, `test/browser-suite-coverage.test.ts`, `test/macos-node-tests.test.mjs`. |
+| Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-617
+
+**On the Coding page a window goes back to its old size, and the active one stays under the others**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2698: with the Bricks fix the new size stays and is kept by the base, and the picked window lies on top; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-25 in chat, with a picture: 'resized windows go back to original size, i think this is a bug. z index too'. The cause was in Bricks' window layout: a new size that ended on another window was thrown away, and the active window had only its frame on top |
+| **Reproduce** | Let two windows of the Coding page overlap, resize one, then press the title of the one below |
+| **Check** | The new size stays and is kept by the base; the window the owner picks lies above the others |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2698: with the Bricks fix the new size stays and is kept by the base, and the picked window lies on top; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-25: opened; first step B-617-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-25 |
+| Verification | 2026-12-27, Browser/accessibility: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/terminals.browser.mjs`. |
+| Reviewed | 2026-12-25 |
+
+</details>
+
+---
+
+### B-619
+
+**nerv service stop says it stopped while a NERV started by hand keeps running**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2704: stop says that a NERV started by hand still runs and how to end it, and ends nothing; macOS test list 325 of 325, none skipped, on main 26317ac6f (run 52046187410); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Found by the reviewer of F-174-T72, 2026-12-25: on macOS, stop counts a service that launchd has not loaded as stopped already. When NERV was started by hand (nerv serve in a terminal), launchd has nothing to stop, the command ends without an error, and NERV still answers. |
+| **Reproduce** | Install the service, stop it, run nerv serve in a terminal, then nerv service stop in another: it ends well and NERV still runs. Read in src/service.ts, not tried on the owner's Mac. |
+| **Check** | After such a stop the command says that a NERV started by hand still runs, and how to end it; it ends nothing itself. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2704: stop says that a NERV started by hand still runs and how to end it, and ends nothing; macOS test list 325 of 325, none skipped, on main 26317ac6f (run 52046187410); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-26: opened; first step B-619-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | 2026-12-27, Unit/integration: pass; each step read against main by a reader who did not build it, 2026-12-26; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). Test: `test/terminal-stop-paths.test.ts`, `test/windows-service-lifecycle.test.ts`. |
+| Reviewed | 2026-12-26 |
+
+</details>
+
+---
+
+### F-262
+
+**The verification planner names its level, and records-only PRs keep skipping the heavy jobs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2389: verification.level is groups; the three CI runs its step asked for are named there (train 51456566208, code 51447531391, records only 51460029142); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | NERV runs the planner with groups and its own docs-only step. The Harness gives the planner two levels (records, groups) on by default (project-harness F-164). Owner 2026-12-22 in chat: "on on all". |
+| **Reproduce** | .harness.json has verification.enabled true with groups and no level. |
+| **Check** | After the Harness release NERV is on the groups level by name; trains, unclear and risky changes run everything; the docs-only rule stays. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2389: verification.level is groups; the three CI runs its step asked for are named there (train 51456566208, code 51447531391, records only 51460029142); full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-22: opened; first step F-262-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-22 |
+| Verification | 2026-12-27, Documentation: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). |
+| Reviewed | 2026-12-22 |
+
+</details>
+
+---
+
+### F-271
+
+**Harness 14.15.0: parallel PRs no longer conflict over maintenance reviews**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: #2548: check-harness --strict passes on 14.15.0 (three forked files held on purpose) and a review is a file of its own in docs/agents/maintenance-reviews/; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566).
+
+| | |
+|---|---|
+| **Issue** | Every reviewed change rewrote one file, docs/agents/maintenance-review.json, so parallel PRs conflicted there. Harness 14.15.0 (project-harness B-227) writes each review to a file of its own. Owner 2026-12-23 in chat: "ok, update NERV and Bricks now, others with next change". |
+| **Reproduce** | Two open PRs that each record a maintenance review conflict in docs/agents/maintenance-review.json. |
+| **Check** | check-harness matches v14.15.0, and a review is written as a new file in docs/agents/maintenance-reviews/. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: #2548: check-harness --strict passes on 14.15.0 (three forked files held on purpose) and a review is a file of its own in docs/agents/maintenance-reviews/; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). 2026-12-23: opened; first step F-271-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-23 |
+| Verification | 2026-12-27, Documentation: pass; full suite with the browser groups green on main cab506928 (merge train #2810, run 52046208566). |
 | Reviewed | 2026-12-23 |
 
 </details>
