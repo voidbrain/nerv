@@ -1,6 +1,6 @@
 // F-174-T73: asks the person at this Mac to confirm with Touch ID, an Apple Watch or the Mac's password, in the dialog
 // of macOS itself (LocalAuthentication). NERV never sees what is typed there.
-// Run: osascript -l JavaScript owner-confirm.js confirm '{"reason":"..."}'
+// Run: osascript -l JavaScript owner-confirm.js confirm, with {"reason":"..."} on its standard input
 // Output: {"ok":true} only for a yes; else {"ok":false,"why":"away" or the error number of LocalAuthentication}.
 // `silent` shows no dialog: macOS then says no by itself (for the test).
 ObjC.import('CoreGraphics');
@@ -29,7 +29,9 @@ function confirm({ reason, silent }) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- osascript calls it
-function run([command, args]) {
+function run([command]) {
   if (command !== 'confirm') throw new Error('Unknown command.');
-  return JSON.stringify(confirm(JSON.parse(args)));
+  const input = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+  const text = $.NSString.alloc.initWithDataEncoding(input, $.NSUTF8StringEncoding).js;
+  return JSON.stringify(confirm(JSON.parse(text)));
 }

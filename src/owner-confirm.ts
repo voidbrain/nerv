@@ -8,7 +8,7 @@ const ANSWER_MS = 60_000;
 
 export interface OwnerQuestion {
   folder: string;
-  /** Four digits that the page shows too, so the owner knows that the question is of their own page. */
+  /** Four digits that the service made and the page shows too, so the owner knows that the question is of their page. */
   code: string;
   what: 'open' | 'show';
 }
@@ -37,6 +37,7 @@ export function confirmAtMac(
     // By its full path: the service's PATH has folders that programs write to.
     osascript: '/usr/bin/osascript',
     timeoutMs: ANSWER_MS,
+    viaInput: true,
     ...(runner && { runner }),
   });
   return async ({ folder, code, what }) => {

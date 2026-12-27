@@ -24,7 +24,7 @@ import { encodeNote, parseNote, readWindows, type OpenTerminalRecord } from './t
 import { isOwnerTyping, PasteMode } from './terminal-paste.ts';
 import { TerminalRefused } from './terminal-refused.ts';
 import { AgentStatus, WORKING_MS } from './terminal-status.ts';
-import { asksUnguarded, mayShow, newKey, onlyHere, OwnerAtMac } from './terminal-unguarded.ts';
+import { asksUnguarded, mayShow, newKey, onlyHere, OwnerAtMac, type AskingPage } from './terminal-unguarded.ts';
 import type { WorkingAgent } from './terminal-working.ts';
 import type { TerminalEnd, TerminalOpening } from './terminal-ledger.ts';
 import type {
@@ -352,7 +352,7 @@ export class Terminals {
 
   constructor(deps: Terminals['deps']) {
     this.deps = deps;
-    this.owner = new OwnerAtMac(deps.confirm);
+    this.owner = new OwnerAtMac(deps.confirm, () => this.now());
     const env = deps.env ?? process.env;
     this.remote = new RemoteFiles({
       hosts: () => deps.sshHosts?.() ?? [],
@@ -471,15 +471,15 @@ export class Terminals {
   async open(
     input: Record<string, unknown>,
     device: string,
-    here = false,
+    page?: AskingPage,
   ): Promise<{ id: string; waits: boolean; conversation?: string; key?: string }> {
     const { agent: agentId, cols = 80, rows = 24, host: hostLabel } = input;
-    const unguarded = asksUnguarded(input, here);
+    const unguarded = asksUnguarded(input, !!page);
     // F-174-T25: a saved SSH host takes the place of the folder and the agent; its ssh runs from the home folder.
     const remote = 'host' in input;
     // F-174-T66: a folder inside a listed one, from the Files window. No agent opens there.
     const takes = unguarded
-      ? ['folder', 'unguarded', 'code']
+      ? ['folder', 'unguarded', 'question']
       : remote
         ? ['host']
         : 'within' in input
@@ -518,7 +518,7 @@ export class Terminals {
     if (this.entries.size >= MAX_TERMINALS)
       throw new TerminalRefused(409, `${MAX_TERMINALS} terminals are open: close one first.`);
     if (unguarded) {
-      await this.owner.ask(place.label, input.code, 'open');
+      await this.owner.ask(input.question, 'open', place.id, place.label, page!);
       if (this.stopped) throw new TerminalRefused(503, 'NERV is stopping.');
     }
     const env = terminalEnv(this.deps.env ?? process.env, unguarded);
@@ -636,12 +636,24 @@ export class Terminals {
     return { id, waits, ...(conversation && { conversation }), ...(entry.key && { key: entry.key }) };
   }
 
+  /** F-174-T73: the digits this page shows while the Mac asks about opening a `folder`, or showing a `terminal`. */
+  question(input: Record<string, unknown>, page?: AskingPage): { question: string; code: string } {
+    onlyHere(page);
+    const { folder, terminal } = input;
+    const opens = 'folder' in input;
+    const found = opens
+      ? this.deps.folders().find((f) => f.id === folder)
+      : [...this.entries.values()].find((e) => e.id === terminal && e.open && e.unguarded);
+    if (Object.keys(input).length !== 1 || !found) throw new TerminalRefused(400, 'Send a folder or a terminal.');
+    return this.owner.question(opens ? 'open' : 'show', found.id, page);
+  }
+
   /** F-174-T73: the key for a page that did not open this terminal without the guard itself, or before a restart. */
-  async confirm(id: string, input: Record<string, unknown>, here = false): Promise<{ key: string }> {
-    onlyHere(here);
+  async confirm(id: string, input: Record<string, unknown>, page?: AskingPage): Promise<{ key: string }> {
+    onlyHere(page);
     const entry = this.entries.get(id);
     if (!entry?.open || !entry.unguarded) throw new TerminalRefused(404, 'No such terminal.');
-    await this.owner.ask(entry.label, input.code, 'show');
+    await this.owner.ask(input.question, 'show', id, entry.label, page);
     return { key: (entry.key ??= newKey()) };
   }
 

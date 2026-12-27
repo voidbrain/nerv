@@ -28,12 +28,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     /** What the Mac's own dialog showed; it stays open until the test answers. */
     /** @type {{ code: string, answer: (yes: boolean) => void }[]} */
     const dialogs = [];
-    /** The page shows its code before the base has asked the Mac. */
+    /** The page shows the service's code before the service asks the Mac. */
     const asked = async (/** @type {number} */ n) => {
       for (let i = 0; dialogs.length < n && i < 200; i++) await delay(50);
       assert.equal(dialogs.length, n);
     };
+    let ahead = 0;
     const terminals = new Terminals({
+      clock: () => Date.now() + ahead,
       confirm: ({ code }) => new Promise((answer) => dialogs.push({ code, answer })),
       folders: () => [{ id: 'home', label: '~', path: home }],
       record: { open: async () => 'sortie', close: async () => {} },
@@ -88,6 +90,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         dialogs[0]?.answer(false);
         await until(`!/\\d{4}/.test(${at('tm-note')}?.textContent ?? '')`, 10000);
         assert.equal(commands.length, 0);
+        ahead += 15_000; // after a no, the next question waits a moment
         await press('tm-unguard');
         await until(`!!${at('tm-unguard-open')}`, 5000);
         await press('tm-unguard-open');

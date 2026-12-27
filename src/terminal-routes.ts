@@ -45,6 +45,8 @@ export async function handleTerminalRoute(
   }
   // A paired device may hold the same Mac, but it is no sign-in of the owner there.
   const here = who.deviceId === 'dashboard' && onThisMac(req);
+  // Asked again after the yes at the Mac, which takes up to a minute.
+  const page = here ? { session: who.bearer, still: () => !!signIn() && !req.socket.destroyed } : undefined;
   const input = async () => {
     const value = await readBody(req);
     if (!signIn()) throw new TerminalRefused(403, SIGN_IN);
@@ -54,7 +56,9 @@ export async function handleTerminalRoute(
   try {
     if (path === '/api/terminals' && req.method === 'GET') reply(200, await terminals.list(here));
     else if (path === '/api/terminals' && req.method === 'POST')
-      reply(201, await terminals.open(await input(), who.device, here));
+      reply(201, await terminals.open(await input(), who.device, page));
+    else if (path === '/api/terminals/question' && req.method === 'POST')
+      reply(200, terminals.question(await input(), page));
     else if (path === '/api/terminals/layout' && req.method === 'GET') reply(200, await terminals.layout(who.deviceId));
     else if (path === '/api/terminals/layout' && req.method === 'PUT') {
       await terminals.saveLayout(who.deviceId, await input());
@@ -62,7 +66,7 @@ export async function handleTerminalRoute(
     } else if (one?.[2] === '/drop' && req.method === 'POST')
       reply(200, await terminals.dropped(one[1]!, await input(), here));
     else if (one?.[2] === '/confirm' && req.method === 'POST')
-      reply(200, await terminals.confirm(one[1]!, await input(), here));
+      reply(200, await terminals.confirm(one[1]!, await input(), page));
     else if (one?.[2] === '/ticket' && req.method === 'POST') {
       // Only the window of one without the guard sends a body.
       const { key } = Number(req.headers['content-length'] ?? 0) ? await input() : {};

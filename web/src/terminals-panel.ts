@@ -54,7 +54,7 @@ import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
 import { agentUse, type AgentUse } from './terminal-use.ts';
-import { confirmCode } from './terminal-ticket.ts';
+import { macQuestion } from './terminal-ticket.ts';
 import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
@@ -920,9 +920,10 @@ export class TerminalsPanel {
   protected async open(what: Opens, instead?: SavedWindow): Promise<void> {
     const { folder, agent, host, within } = what;
     this.busy.set(true);
-    const code = what.unguarded ? confirmCode() : undefined;
-    this.note.set(code ? this.t().tmConfirmNow.replace('{code}', code) : this.t().tmOpening);
+    this.note.set(this.t().tmOpening);
     try {
+      const asks = what.unguarded && (await macQuestion(this.session, { folder }));
+      if (asks) this.note.set(this.t().tmConfirmNow.replace('{code}', asks.code));
       const { id, waits, conversation, key } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
@@ -934,7 +935,7 @@ export class TerminalsPanel {
                 ...(agent && { agent }),
                 ...(what.conversation && { conversation: what.conversation }),
                 ...(within && { within }),
-                ...(what.unguarded && { unguarded: true, code }),
+                ...(asks && { unguarded: true, question: asks.question }),
                 ...this.size,
               },
         ),

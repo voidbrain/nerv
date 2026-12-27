@@ -136,7 +136,9 @@ Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job 
     Touch ID, an Apple Watch that is set up for it, or the Mac's password), which no program can answer; NERV never sees
     what is typed. It runs with `osascript`, which every Mac has, so nothing is installed. No yes: the screen is locked,
     another user is in front, or a minute goes by. One question at a time, and the dialog and the page show the same four
-    digits, so a question that is not of the owner's page is seen as such. A base that is no Mac opens none.
+    digits, so a question that is not of the owner's page is seen as such. The service makes them, new for each question,
+    and the question counts once, for the sign-in that asked. After one without a yes the next waits ten seconds. A page
+    that signed out or left before the yes gets nothing. A base that is no Mac opens none.
   - The yes counts for the page that asked, in its memory only: a reload, another tab or a restart of NERV asks again
     before the terminal is shown, and only when the owner presses for it. "Open a terminal here", the saved SSH hosts and
     the launch buttons stay guarded: one without the guard opens in a listed folder only.

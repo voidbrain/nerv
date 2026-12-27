@@ -2,7 +2,7 @@ import { Component, DestroyRef, inject, input, output, signal } from '@angular/c
 import { BxButton } from '@voidbrain/bricks/components';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { confirmCode } from './terminal-ticket.ts';
+import { macQuestion } from './terminal-ticket.ts';
 
 /** F-174-T73: what a window of a terminal without the guard says, and the question for the person at the Mac. */
 @Component({
@@ -59,12 +59,13 @@ export class TerminalUnguarded {
   }
 
   protected async confirm(): Promise<void> {
-    const code = confirmCode();
-    this.code.set(code);
     this.refused.set('');
     try {
+      const { question, code } = await macQuestion(this.session, { terminal: this.terminal() });
+      if (this.gone) return;
+      this.code.set(code);
       const path = `terminals/${this.terminal()}/confirm`;
-      const body = JSON.stringify({ code });
+      const body = JSON.stringify({ question });
       const { key } = (await this.session.request(path, { method: 'POST', body }, true)) as { key: string };
       if (!this.gone) this.confirmed.emit(key);
     } catch (e) {
