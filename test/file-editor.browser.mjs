@@ -222,7 +222,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`location.pathname === '/workshop' && !!${at('nav-coding')}`, 20000);
         await evaluate(`${at('nav-coding')}.click()`);
         await press('tm-files');
-        await pick('relay · job-a1');
+        // A new Files window starts in the folder used last (F-174-T92), so it is open: a press would close it.
         await pick('a.md');
         await press('fv-edit');
         await press('fv-job-yes');
