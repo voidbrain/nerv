@@ -269,6 +269,7 @@ const statusOf = (e: unknown): number => (e instanceof RequestError ? (e.waits ?
 function wordOf(e: unknown, t: ReturnType<Language['t']>): string | undefined {
   const words: Record<string, string> = {
     'link': t.fwLink,
+    'listing': t.fwListing,
     'host-key': t.fwHostKey,
     'host-sign-in': t.fwHostSignIn,
     'host-unread': t.fwHostUnread,

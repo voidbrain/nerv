@@ -68,7 +68,8 @@ exception, and it is the owner's own SSH, not the Kaji line.
   without saying so. Dropping a remote file on a terminal pastes its remote path (quoted), never a local one.
 - **As built** (F-174-T26, 2026-12-27: `src/remote-files.ts`): each saved host is a place of the Files window, under "Other
   computers", and starts in its home folder; nothing above it opens. One `sftp` for each look, behind the terminals'
-  guard, ended with it after 20 seconds at most. The strictest reading of links: one is shown as a link and never opens.
+  guard, ended with it after 20 seconds at most. The strictest reading of links: one is shown as a link and never opens. In a folder where a name
+  is not plain, over two lines for example, or is listed twice, no file opens: the listing could not be trusted.
   What is closed by name on this Mac (hidden names, keys, sign-ins) is closed there. `sftp` writes a file only where it can
   seek, so not into a pipe (tried with OpenSSH 10.5): a viewed file goes through a file of the temporary folder that has
   lost its name before the first byte comes, so no other program finds it, and that is gone when the look ends.

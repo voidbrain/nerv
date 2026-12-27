@@ -46,6 +46,7 @@ const WHY = {
   gone: [404, 'It is not there.'],
   // F-174-T26, on another computer. Not 502 or 504: the page takes those for NERV itself being away.
   'link': [409, 'This is a link: NERV follows none on another computer.'],
+  'listing': [409, 'A name in this folder there is not plain, so NERV opens no file in it.'],
   'host-key': [503, 'The key of that computer is not trusted: open a terminal on it to see how to check it.'],
   'host-sign-in': [503, 'That computer did not take your sign-in.'],
   'host-unread': [503, 'That computer does not let this be read.'],

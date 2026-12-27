@@ -496,6 +496,8 @@ export const messages = {
     fwProjects: 'Repository',
     fwHosts: 'Altri computer',
     fwLinkRow: 'collegamento',
+    fwListing:
+      'In questa cartella c’è un nome insolito, per esempio su due righe: NERV non ne apre i file. Usa un terminale.',
     fwLink: '{name} passa per un collegamento: su un altro computer NERV non li segue.',
     fwHostKey:
       'NERV non conosce la chiave di {name}: apri un terminale su quel computer, che mostra come controllarla.',
@@ -2653,6 +2655,8 @@ export const messages = {
     fwProjects: 'Repositories',
     fwHosts: 'Other computers',
     fwLinkRow: 'link',
+    fwListing:
+      'A name in this folder is unusual, over two lines for example, so NERV opens no file in it. Use a terminal.',
     fwLink: '{name} goes through a link: NERV follows none on another computer.',
     fwHostKey: 'NERV does not know the key of {name}: open a terminal on that computer, which shows how to check it.',
     fwHostSignIn: '{name} did not take your sign-in. Try a terminal on that computer.',

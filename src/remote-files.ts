@@ -57,9 +57,10 @@ const word = (path: string): string => `"${(path.startsWith('-') ? `./${path}` :
 
 type Entry = FileListing['entries'][number];
 const KINDS: Record<string, Entry['kind']> = { '-': 'file', 'd': 'folder', 'l': 'link' };
-const ROW = /^([-dl])\S{9,10}\s+\S+\s+\S+\s+\S+\s+(\d+) ([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4}|\d{2}:\d{2}) (.+)$/;
+const ROW = /^([-dlbcps])\S{9,10}\s+\S+\s+\S+\s+\S+\s+(\d+) ([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{4}|\d{2}:\d{2}) (.+)$/;
 const MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec';
-const HERE = /^Remote working directory: (.*)$/gm;
+/** Only once the whole line has arrived. */
+const HERE = /^Remote working directory: (.*)\n/gm;
 const DAY_MS = 86_400_000;
 
 /** `sftp` writes the hour in place of the year for a day of the last half year. */
@@ -70,18 +71,48 @@ function dayOf(month: string, day: string, last: string, now = new Date()): stri
   return [year, m + 1, day].map((n) => String(n).padStart(2, '0')).join('-');
 }
 
+interface Look {
+  home?: string;
+  at?: string;
+  entries: Entry[];
+  /**
+   * Each line of the listing is a whole row, with a name of its own. A name there may hold a line break, and what
+   * follows it reads as a row; it may even look like the end, but not with the folder's path: no name holds a slash.
+   */
+  plain: boolean;
+}
 /** What the first commands said: the home folder, the folder asked for as it really is, and its entries. */
-function readLook(said: string): { home?: string; at?: string; entries: Entry[] } {
-  const [home, at] = [...said.matchAll(HERE)];
+function readLook(said: string): Look {
+  const [home, at, end] = [...said.matchAll(HERE)];
   const entries: Entry[] = [];
-  for (const line of at ? said.slice(at.index).split('\n') : []) {
+  const lines = at ? said.slice(at.index + at[0].length, end?.index).split('\n') : [];
+  // `sftp` repeats each command before its answer.
+  if (lines[0] === 'sftp> ls -ln') lines.shift();
+  if (lines.at(-1) === '') lines.pop();
+  if (lines.at(-1) === 'sftp> pwd') lines.pop();
+  let plain = at !== undefined && end?.[1] === at[1];
+  const names = new Set<string>();
+  for (const line of lines) {
     const [, type, size, month, day, last, name] = ROW.exec(line) ?? [];
-    if (!type || !name) continue;
-    const kind = KINDS[type]!;
+    if (!type || !name) {
+      plain = false;
+      continue;
+    }
+    if (names.has(name)) plain = false;
+    names.add(name);
+    const kind = KINDS[type];
+    // A pipe or a device: not shown.
+    if (!kind) continue;
     entries.push({ name, kind, ...(kind === 'file' && { size: Number(size) }), day: dayOf(month!, day!, last!) });
   }
-  return { home: home?.[1], at: at?.[1], entries };
+  return { home: home?.[1], at: at?.[1], entries, plain };
 }
+
+/** As a disk reads a name that tells neither capitals nor the two ways to write an accent apart. */
+const loose = (name: string): string => name.normalize('NFC').toLowerCase();
+/** Whether such a disk would take the name for that of something here that is no file. */
+const mistaken = (entries: readonly Entry[], name: string): boolean =>
+  entries.some((e) => e.name !== name && e.kind !== 'file' && loose(e.name) === loose(name));
 
 /** Why `sftp` ended, by what it and `ssh` wrote; the words themselves go nowhere. */
 function trouble(words: string, code: number | null): FilesRefused {
@@ -148,10 +179,14 @@ export class RemoteFiles {
     try {
       await unlink(at);
       let found: Entry | undefined;
-      await this.session(host, folder, file, (entries) => {
+      let sure = true;
+      await this.session(host, folder, file, ({ entries, plain }) => {
         found = entries.find((e) => e.name === name);
+        sure = plain && !mistaken(entries, name);
+        if (!sure) return '';
         return found?.kind === 'file' && found.size! <= MAX_REMOTE ? `get ${word(name)} /dev/fd/3\n` : '';
       });
+      if (!sure) throw new FilesRefused('listing');
       if (!found) throw new FilesRefused('gone');
       if (found.kind === 'link') throw new FilesRefused('link');
       if (found.kind === 'folder') return { name, missing: 'binary' };
@@ -177,7 +212,7 @@ export class RemoteFiles {
     host: SshHost,
     path: string,
     into?: FileHandle,
-    then?: (entries: Entry[]) => string,
+    then?: (look: Look) => string,
   ): Promise<{ entries: Entry[]; at: string; cut: boolean }> {
     const [program, ...args] = this.deps.guard(sftpCommand(host.alias));
     return new Promise((done, fail) => {
@@ -233,7 +268,7 @@ export class RemoteFiles {
           stop();
         } else if (!asked && [...said().matchAll(HERE)].length >= 3) {
           asked = true;
-          stdin.end(then?.(readLook(said()).entries) ?? '');
+          stdin.end(then?.(readLook(said())) ?? '');
         }
       });
       stderr.on('data', (data: Buffer) => {

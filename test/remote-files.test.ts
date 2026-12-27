@@ -173,7 +173,7 @@ test('F-174-T26: what is closed on this Mac is closed there, and no path can car
 
 test('F-174-T26: in a folder whose listing is not plain no file is read, and the words say so', script, async (t) => {
   const { there, read } = lab(t);
-  const odd = refused('listing' as FilesRefused['code']);
+  const odd = refused('listing');
   there.put('.closed', 'closed\n');
   symlinkSync(join(there.home, '.closed'), join(there.home, 'plain.txt'));
   there.put('other.txt');
