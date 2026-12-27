@@ -88,6 +88,9 @@ export function withContext(message: string, context: string): string {
 }
 /** The longest text of withContext: the page's line never counts against the owner's words. */
 export const MAX_WITH_PAGE = withContext('', 'x'.repeat(MAX_PAGE)).length + MAX_WORDS;
+
+/** B-621: the most tools `consultant.advise` takes (rpc-schemas.ts); one more and the whole call is refused. */
+export const MAX_ADVISER_TOOLS = 80;
 /** A withContext text for a reader that takes MAX_WORDS in all: over that, the owner's words alone. */
 export function wordsIfLong(text: string): string {
   return text.length > MAX_WORDS ? text.slice(text.indexOf('\n') + 1) : text;

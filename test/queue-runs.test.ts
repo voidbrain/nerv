@@ -26,6 +26,7 @@ import {
   runLine,
   runAbout,
   changeQueueAgent,
+  changeQueueLength,
   changeQueueModel,
   forecastQueues,
   queueControls,
@@ -364,6 +365,27 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
     );
     assert.throws(() => changeQueueAgent(settings, 1, 'gpt' as never, 'default', now), QueueRunError);
     assert.throws(() => changeQueueAgent({ queues: 2 }, 1, 'codex', 'default', now), /no runner of its own/);
+  });
+
+  it('F-185-T44 changes how long a queue runs, keeping its agent, its start and every other run', () => {
+    assert.deepEqual(changeQueueLength(settings, 1, { steps: 30 }, now).runs, [{ ...a, until: { steps: 30 } }, b, c]);
+    const limited = { ...settings, runs: [a, { ...b, until: { steps: 6 }, steps: ['F-001-T12'] }, c] };
+    assert.deepEqual(changeQueueLength(limited, 2, { at: AT }, now).runs![1], {
+      ...b,
+      until: { at: AT },
+      steps: ['F-001-T12'],
+    });
+    assert.deepEqual(changeQueueLength(limited, 2, undefined, now).runs![1], { ...b, steps: ['F-001-T12'] });
+    // A queue set for later ends after its start.
+    assert.deepEqual(changeQueueLength(settings, 3, { at: AT + 1 }, now).runs![2], { ...c, until: { at: AT + 1 } });
+  });
+
+  it('F-185-T44 refuses a length out of range, a time gone by, and a queue with no run of its own', () => {
+    const wrong = (e: unknown) => e instanceof QueueRunError && e.problem === 'until';
+    for (const until of [{ steps: 0 }, { steps: 1001 }, { steps: 1.5 }, { at: now }, { at: NaN }])
+      assert.throws(() => changeQueueLength(settings, 1, until, now), wrong, JSON.stringify(until));
+    assert.throws(() => changeQueueLength(settings, 3, { at: AT }, now), wrong, 'at its start');
+    assert.throws(() => changeQueueLength({ queues: 2 }, 1, { steps: 3 }, now), /no runner of its own/);
   });
 
   // F-185-T24 reworked onto F-164-T93 (owner 2026-12-16, "1800 lowers"): Pause, Resume and Stop are the queue's one

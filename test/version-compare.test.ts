@@ -583,6 +583,32 @@ describe('F-174-T32 what a side, a path or a repository cannot do', () => {
       await assert.rejects(compareFile(p.allowed, { ...request, list, n }), status(404), String(n));
   });
 
+  it('gives no text of a file that the Files window refuses by its name, between commits and in a worktree', async () => {
+    const p = project();
+    const kept = ['.npmrc', 'certs/site.pem', 'deploy/.env.example', 'id_ed25519'];
+    mkdirSync(join(p.lane, 'certs'));
+    mkdirSync(join(p.lane, 'deploy'));
+    for (const name of [...kept, 'moved.pem', 'npmrc.md']) writeFileSync(join(p.lane, name), `inside ${name}\n`);
+    save(p.lane, 'names');
+    const start = git(p.lane, 'rev-parse', 'HEAD');
+    const committed = ask('main', 'branch:work', 'since-split');
+    for (const name of kept) {
+      const got = await open(p, committed, name);
+      assert.equal(got.file.missing, 'keys', name);
+      assert.doesNotMatch(JSON.stringify(got), /inside/, name);
+    }
+    assert.equal(text((await open(p, committed, 'npmrc.md')).after), 'inside npmrc.md\n', 'only by such a name');
+    // A new name does not open what the old one kept closed, and an untracked file is no way round it.
+    renameSync(join(p.lane, 'moved.pem'), join(p.lane, 'moved.txt'));
+    git(p.lane, 'add', '-A');
+    writeFileSync(join(p.lane, 'new.key'), 'inside new.key\n');
+    for (const name of ['moved.txt', 'new.key']) {
+      const got = await open(p, ask(`commit:${start}`, 'worktree:lane'), name);
+      assert.equal(got.file.missing, 'keys', name);
+      assert.doesNotMatch(JSON.stringify(got), /inside/, name);
+    }
+  });
+
   it('refuses a file of a list that is no longer the one of these versions', async () => {
     const p = project();
     writeFileSync(join(p.lane, 'index.ts'), 'mine\n');

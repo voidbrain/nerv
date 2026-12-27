@@ -124,6 +124,7 @@ export class ChangedFileLine {
         assumed: t.vcAssumed,
         repository: t.vcRepository,
         unreadable: t.vcUnreadable,
+        keys: t.vcKeys,
       }[f.missing];
     const size = f.missing && sizeWords(f, this.language.lang());
     const commits = commitWords(f.commits);

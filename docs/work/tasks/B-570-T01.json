@@ -4,11 +4,12 @@
   "parent": "B-570",
   "title": "The short time limit only for the silent requests, and wait for the page's language",
   "goal": "The short time limit only for the silent requests, and wait for the page's language",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "With the read of the controls 400 ms late, the first test passes; only a request the test keeps silent has the short limit. The second waits for the page's language, as the other browser tests do",
     "2026-12-23: with the read of the controls 400 ms late, the test failed with the same menu as on the busy Mac; with the short limit only for the silent requests it passes, in Italian and English",
-    "2026-12-23, a third with the same cause as the second: test/workshop-chat.browser.mjs failed in Italian in 2 of 4 runs, looking for its button before the page's words had loaded; it waits for the language now"
+    "2026-12-23, a third with the same cause as the second: test/workshop-chat.browser.mjs failed in Italian in 2 of 4 runs, looking for its button before the page's words had loaded; it waits for the language now",
+    "2026-12-26, verified on main by a reader who did not build it, closed: workshop-river-queue-feedback.browser.mjs: short limit only in 'silent' mode, controls read slowed 400 ms (__controls.slow); workshop-river-queue-form and workshop-chat .browser.mjs wait for documentElement.lang (read, not run; CI on main green). The step is the tests themselves."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,9 +36,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-23",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
     "agentHours": 0
   },
   "category": "code",

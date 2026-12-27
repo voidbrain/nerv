@@ -319,7 +319,7 @@ function wideScreen() {
         <div [nervEvaColumns]="evaOld()">
           <div class="col col-left" [attr.role]="columns()" [attr.aria-label]="columns() && t().colRequests" [attr.tabindex]="columns() && 0">
             <div class="cols">
-              <nerv-sorties-panel [(selected)]="picked" />
+              <nerv-sorties-panel #sortiesPanel [(selected)]="picked" />
               <nerv-needs-panel [now]="page.now()" />
             </div>
           </div>
@@ -340,7 +340,7 @@ function wideScreen() {
               <nerv-live-index-card />
             }
             <nerv-running-agents lines />
-            <nerv-comms-panel [sortie]="picked()" />
+            <nerv-comms-panel [sortie]="picked()" [find]="sortiesPanel.q()" />
           </div>
           <div class="col col-right" [attr.role]="columns()" [attr.aria-label]="columns() && t().colStatus" [attr.tabindex]="columns() && 0">
             <nerv-away-panel [(selected)]="picked" />
@@ -354,7 +354,7 @@ function wideScreen() {
             <nerv-pilots-panel />
             <nerv-tools-panel />
             <nerv-skills-panel />
-            <nerv-lilith-panel />
+            <nerv-lilith-panel [find]="sortiesPanel.q()" />
             <div class="bases">
               <nerv-bases-panel />
             </div>

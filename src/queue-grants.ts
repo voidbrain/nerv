@@ -94,6 +94,9 @@ const SCHEMA =
   // F-268-T08: until when a queue goes on past 90% of a subscription's window (the owner's press).
   'CREATE TABLE IF NOT EXISTS queue_go_on(queue INTEGER NOT NULL, provider TEXT NOT NULL, until TEXT, approval TEXT NOT NULL, ' +
   'PRIMARY KEY(queue, provider));' +
+  // B-512-T02: how a Codex job started by hand (no queue row) ended, for the header's limit reading.
+  'CREATE TABLE IF NOT EXISTS hand_codex_ends(job_id TEXT PRIMARY KEY, state TEXT NOT NULL, ended TEXT NOT NULL, ' +
+  'cause TEXT, reset_at TEXT);' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
 
@@ -147,18 +150,26 @@ export function runnerLastStarts(db: DatabaseSync): Map<string, string> {
   }
 }
 
-/** B-512-T01: the newest Codex queue job that failed on its usage limit; null once a later one got through. */
+/**
+ * B-512-T01: the newest Codex job, in a queue or (B-512-T02) by hand, that failed on its usage limit; null once a later
+ * one got through.
+ */
 export function codexLimitHit(db: DatabaseSync): CodexLimitHit | null {
-  try {
-    const row = db
-      .prepare(
-        "SELECT ended AS at, reset_at AS resetAt, cause FROM queue_jobs WHERE runner = 'codex' AND (state = 'ended' OR cause = 'quota') AND ended IS NOT NULL ORDER BY ended DESC LIMIT 1",
-      )
-      .get() as (CodexLimitHit & { cause: string | null }) | undefined;
-    return row?.cause === 'quota' ? { at: row.at, resetAt: row.resetAt } : null;
-  } catch {
-    return null;
-  }
+  const newest = (sql: string) => {
+    try {
+      return db.prepare(sql).get() as (CodexLimitHit & { cause: string | null }) | undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const queued = newest(
+    "SELECT ended AS at, reset_at AS resetAt, cause FROM queue_jobs WHERE runner = 'codex' AND (state = 'ended' OR cause = 'quota') AND ended IS NOT NULL ORDER BY ended DESC LIMIT 1",
+  );
+  const byHand = newest(
+    "SELECT ended AS at, reset_at AS resetAt, cause FROM hand_codex_ends WHERE state = 'ended' OR cause = 'quota' ORDER BY ended DESC LIMIT 1",
+  );
+  const row = queued && byHand ? (byHand.at > queued.at ? byHand : queued) : (queued ?? byHand);
+  return row?.cause === 'quota' ? { at: row.at, resetAt: row.resetAt } : null;
 }
 
 /** B-614: whether this job goes on after its usage limit when its step starts: the card's runner and model are its own. */
@@ -559,7 +570,14 @@ export class QueueGrants {
   }
 
   /** A running job ends (the nervous process's job-end callback, or a start that threw). */
-  endJob(jobId: string, state: 'ended' | 'failed', reason: string | null, now = new Date(), end: JobEnd = {}): void {
+  endJob(
+    jobId: string,
+    state: 'ended' | 'failed',
+    reason: string | null,
+    now = new Date(),
+    end: JobEnd = {},
+    runner?: string,
+  ): void {
     // B-551-T01: a job sent back may have marked its own step done; the step is open again, so the queue retries it
     // (B-582: or leaves it out; F-268-T05: or waits for the day's credit).
     if (
@@ -574,11 +592,16 @@ export class QueueGrants {
             "(SELECT queue, batch, step FROM queue_jobs WHERE job_id = ? AND state = 'running')",
         )
         .run(now.toISOString(), jobId);
-    this.db
+    const { changes } = this.db
       .prepare(
         "UPDATE queue_jobs SET state = ?, reason = ?, ended = ?, cause = ?, reset_at = ? WHERE job_id = ? AND state = 'running'",
       )
       .run(state, reason?.slice(0, 500) ?? null, now.toISOString(), end.cause ?? null, end.resetAt ?? null, jobId);
+    // B-512-T02: a Codex job by hand has no queue row; its end is kept apart, for the header's limit reading.
+    if (!changes && runner === 'codex')
+      this.db
+        .prepare('INSERT OR IGNORE INTO hand_codex_ends(job_id, state, ended, cause, reset_at) VALUES(?, ?, ?, ?, ?)')
+        .run(jobId, state, now.toISOString(), end.cause ?? null, end.resetAt ?? null);
   }
 
   /** F-221-T01: a usage limit's reset read later (from the allowance snapshots), kept so a restart still waits for it. */

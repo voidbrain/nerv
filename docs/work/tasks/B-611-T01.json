@@ -4,11 +4,12 @@
   "parent": "B-611",
   "title": "check:fast runs the three tests that guard the lists of test files",
   "goal": "A new test file missing from a list is found before the push",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "`npm run check:test-lists` runs test/typecheck-scope.test.ts, test/browser-suite-coverage.test.ts and test/macos-node-tests.test.mjs, and is a part of `check:fast`",
     "It takes under 5 s (0.6 to 1.0 s on a Mac, 2026-12-24)",
-    "It fails for a forgotten file of each kind"
+    "It fails for a forgotten file of each kind",
+    "2026-12-26, verified on main by a reader who did not build it, closed: package.json:76-77 (check:test-lists inside check:fast); ran it: 6 pass, 0.9 s; browser-suite-coverage, typecheck-scope (B-155) and macos-node-tests (B-157) each deepEqual the forgotten files to []"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,8 +40,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Built 2026-12-24. No actual measured.",
-    "reviewed": "2026-12-24",
+    "basis": "Built 2026-12-24. No actual measured. Closed 2026-12-26 (verification).",
+    "reviewed": "2026-12-26",
     "agentHours": 0
   },
   "category": "code",
