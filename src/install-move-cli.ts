@@ -9,6 +9,8 @@ import { command, planService, type ServiceHost } from './node-lifecycle-executi
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
+import { usesHostJob } from './terminal-launchd.ts';
+import { stopAllowed } from './terminal-working.ts';
 import { stopDrain } from './update-drain.ts';
 
 const occupied = (path: string): boolean =>
@@ -68,7 +70,8 @@ export async function serviceMove(args: string[], home: string): Promise<void> {
       }
       return false;
     },
-    drain: () => stopDrain(home),
+    // F-174-T51: on a host of their own the terminals go on through the move.
+    drain: () => stopDrain(home, usesHostJob(home) ? {} : { agents: stopAllowed(home) }),
     log: (line) => console.log(line),
   });
   console.log(JSON.stringify(result, null, 2));

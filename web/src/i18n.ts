@@ -1,5 +1,8 @@
+import { guardWords } from './terminal-guard-words.ts';
+
 export const messages = {
   it: {
+    ...guardWords.it,
     next: 'Pagina successiva',
     loading: 'Caricamento pagina…',
     agent: 'AGENTE LOCALE',
@@ -471,6 +474,13 @@ export const messages = {
     tmLimit: 'limite raggiunto',
     tmAgo: '{time} fa',
     tmReopen: 'Apri di nuovo',
+    tmContinue: 'Continua la conversazione',
+    tmStartNew: 'Comincia da capo',
+    tmContinues: 'Continua la conversazione con cui è cominciata questa finestra.',
+    tmContinuesSilent: 'Se {agent} non ce l’ha più, ne apre una vuota senza dirlo.',
+    tmNoConversation: 'NERV non sa quale conversazione aveva qui {agent}, quindi non può continuarla.',
+    tmGone: '{agent} non trova più questa conversazione. Al suo posto non se n’è aperta un’altra.',
+    tmFolderGone: 'La cartella {folder} non c’è più, quindi non è partito niente.',
     tmLeave: 'Maiusc+Esc esce dal terminale',
     tmClose: 'Chiudi',
     tmAgain: 'Collega di nuovo',
@@ -521,6 +531,7 @@ export const messages = {
     fwDatabase: 'Questo file è un database SQLite.',
     fwOpenDatabase: 'Apri come database',
     fwHere: 'Apri un terminale qui',
+    fwPaste: 'Incolla il suo percorso nel terminale',
     dbTitle: 'Database',
     dbOpen: 'Apri un database',
     dbOpenHint: 'Parte del nome, o un percorso',
@@ -653,20 +664,6 @@ export const messages = {
     gitSlow: 'Git ci ha messo troppo e NERV l’ha fermato.',
     gitLarge: 'Qui è cambiato troppo per questa finestra. Usa un terminale.',
     gitFailed: 'Git non ci è riuscito.',
-    tmGuard:
-      'Da questi terminali non si scrive nelle cartelle di NERV né nei checkout principali, salvo in uno senza protezione.',
-    tmUnguard: 'Senza protezione…',
-    tmUnguardAsk:
-      'Questo terminale arriva dappertutto: anche al programma di NERV (~/.nerv-app), ai suoi dati con le chiavi e il registro, e ai checkout principali. Quello che ci gira può leggerli, cambiarli o cancellarli. Serve per lavorare su NERV: comandi nerv, git pull, sudo, vista agenti e --bg di Claude. Si apre in {folder}, dopo che hai confermato sul Mac con Touch ID o la password.',
-    tmUnguardOpen: 'Apri senza protezione',
-    tmUnguardNo: 'Annulla',
-    tmUnguarded: 'senza protezione',
-    tmConfirmNow:
-      'Conferma nella finestra di macOS, con Touch ID o la password del Mac. Deve mostrare il codice {code}: se è un altro, annulla.',
-    tmConfirmFirst: 'Questo terminale è senza protezione: per vederlo qui conferma sul Mac.',
-    tmConfirm: 'Conferma sul Mac',
-    tmUnguardedSay: 'Qui niente è protetto: un errore può cambiare o cancellare NERV e i checkout principali.',
-    tmElsewhere: 'Questi terminali sono senza protezione: si usano solo sul Mac di questa base. Qui puoi chiuderli.',
     tmMissing: 'non installato: {command}',
     tmWorktreeOnly: 'solo in un worktree',
     tmPressEnter: 'Il comando è scritto: premi Invio per avviarlo. Dalla prossima volta parte da solo.',
@@ -693,8 +690,6 @@ export const messages = {
     tmDropBusy: 'NERV sta ancora cercando i file di prima: questi non sono stati presi. Lasciali di nuovo dopo.',
     tmDropMany: 'Sono stati presi solo i primi {n} file.',
     tmMore: 'Altro',
-    tmGuardMore:
-      'Neanche con git pull. I comandi nerv, sudo, ps e top non funzionano e i programmi avviati altrove non si possono fermare: per questo usa l’app Terminale del Mac. OpenCode si avvia con opencode --standalone; se il suo servizio usa una porta sotto la 1024, qui è chiusa solo su localhost. Di Claude non funzionano la vista agenti e --bg. Protegge dagli errori, non da un programma che fa scrivere o leggere un’altra app.',
     tmMoved: 'Durante un terminale il ramo main si è spostato su un commit che origin/main non ha. Controlla:',
     tmNoPackage: 'I terminali non sono attivi su questa base: il pacchetto node-pty non è installato.',
     cjTitle: 'Lavori di codice',
@@ -2272,6 +2267,7 @@ export const messages = {
     sessionEnded: 'La sessione è terminata (dopo 12 ore, un riavvio del servizio o sessions revoke). Accedi di nuovo.',
   },
   en: {
+    ...guardWords.en,
     next: 'Next page',
     loading: 'Loading page…',
     agent: 'LOCAL AGENT',
@@ -2739,6 +2735,13 @@ export const messages = {
     tmLimit: 'limit reached',
     tmAgo: '{time} ago',
     tmReopen: 'Open again',
+    tmContinue: 'Continue the conversation',
+    tmStartNew: 'Start new',
+    tmContinues: 'It continues the conversation this window began with.',
+    tmContinuesSilent: 'If {agent} no longer has it, it opens an empty one without saying so.',
+    tmNoConversation: 'NERV does not know which conversation {agent} had here, so it cannot continue it.',
+    tmGone: '{agent} no longer finds this conversation. No other one was opened instead.',
+    tmFolderGone: 'The folder {folder} is no longer there, so nothing was started.',
     tmLeave: 'Shift+Esc leaves the terminal',
     tmClose: 'Close',
     tmAgain: 'Connect again',
@@ -2787,6 +2790,7 @@ export const messages = {
     fwDatabase: 'This file is a SQLite database.',
     fwOpenDatabase: 'Open as database',
     fwHere: 'Open a terminal here',
+    fwPaste: 'Paste its path in the terminal',
     dbTitle: 'Database',
     dbOpen: 'Open a database',
     dbOpenHint: 'Part of its name, or a path',
@@ -2919,21 +2923,6 @@ export const messages = {
     gitSlow: 'Git took too long and NERV stopped it.',
     gitLarge: 'Too much changed for this window. Use a terminal.',
     gitFailed: 'Git could not do this.',
-    tmGuard:
-      "Terminals here cannot write to NERV's own folders or the primary checkouts, except one without the guard.",
-    tmUnguard: 'Without the guard…',
-    tmUnguardAsk:
-      "This terminal reaches everything: also NERV's program (~/.nerv-app), its data with the keys and the ledger, and the primary checkouts. What runs in it can read, change or delete them. It is for work on NERV itself: nerv commands, git pull, sudo, Claude's agent view and --bg. It opens in {folder}, after you confirm at the Mac with Touch ID or its password.",
-    tmUnguardOpen: 'Open without the guard',
-    tmUnguardNo: 'Cancel',
-    tmUnguarded: 'without the guard',
-    tmConfirmNow:
-      "Confirm in the window of macOS, with Touch ID or the Mac's password. It must show the code {code}: if it shows another, cancel.",
-    tmConfirmFirst: 'This terminal has no guard: to see it here, confirm at the Mac.',
-    tmConfirm: 'Confirm at the Mac',
-    tmUnguardedSay: 'Nothing is protected here: a mistake can change or delete NERV and the primary checkouts.',
-    tmElsewhere:
-      "These terminals have no guard, so they are used only on this base's own Mac. You can close them here.",
     tmMissing: 'not installed: {command}',
     tmWorktreeOnly: 'only in a worktree',
     tmPressEnter: 'The command is typed in: press Enter to start it. From the next time it starts by itself.',
@@ -2957,8 +2946,6 @@ export const messages = {
     tmDropBusy: 'NERV is still looking for the files from before, so these were not taken. Drop them again afterwards.',
     tmDropMany: 'Only the first {n} files were taken.',
     tmMore: 'More',
-    tmGuardMore:
-      "Not even with git pull. The commands nerv, sudo, ps and top do not work, and programs started elsewhere cannot be stopped: use the Mac's Terminal app for that. Start OpenCode with opencode --standalone; if its service uses a port below 1024, only localhost is closed for it here. Claude's agent view and --bg do not work. It stops mistakes, not a program that asks another app to write or read.",
     tmMoved: 'During a terminal, main moved to a commit that origin/main does not have. Check:',
     tmNoPackage: 'Terminals are off on this base: the node-pty package is not installed.',
     cjTitle: 'Coding jobs',

@@ -144,6 +144,8 @@ export interface PackageCard {
 
 export interface CodingJobDeps {
   db: DatabaseSync;
+  /** B-598-T02: whether a request's text holds a secret, one the owner answered with included: such a task is not kept. */
+  hidesIn?: (sortieId: string, text: string) => boolean;
   allowlist: () => readonly AllowedCodingRepo[];
   /**
    * The agent's runner. F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets;
@@ -720,7 +722,7 @@ export class CodingJobs {
     this.controllers.set(runId, controller);
     if (input.goesOnFrom) this.goesOnFrom.set(runId, input.goesOnFrom);
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
-    const record = this.keepRun(input, title, summary, output, events, queue);
+    const record = this.keepRun(input, sortieId, title, summary, output, events, queue);
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       summary.ended = new Date().toISOString();
@@ -1351,6 +1353,7 @@ export class CodingJobs {
   /** F-216-T06, T08: keeps a run's row, and its actions and output as they come; gives what writes its end, once. */
   private keepRun(
     input: CodingJobStart,
+    sortieId: string,
     title: string | undefined,
     summary: CodingJobSummary,
     output: JobOutput,
@@ -1362,7 +1365,7 @@ export class CodingJobs {
         ...(title ? { title } : {}),
         ...(queue === undefined ? {} : { queue: Number(queue) }),
         ...(input.laneId ? { lane: input.laneId } : {}),
-        prompt: input.prompt,
+        ...(this.deps.hidesIn?.(sortieId, input.prompt) ? {} : { prompt: input.prompt }),
       }),
     );
     const log = this.history.log(summary.jobId, events, () => output.read(0));

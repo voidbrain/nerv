@@ -891,7 +891,7 @@ test("an agent's command is typed in and waits for Enter; once run it starts by 
   const other = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', agent: 'qwen' })).body.id;
   b.host.say({ type: 'data', id: other, data: Buffer.from(PROMPT) });
   await until(() => typed(b.host).length === 5);
-  assert.equal(typed(b.host)[4], 'qwen', 'another command waits again');
+  assert.match(typed(b.host)[4]!, /^qwen --session-id [a-f0-9-]{36}$/, 'another command waits again');
 });
 
 test('a command changed before Enter, by the arrow for the last one say, does not count as run', async (t) => {
@@ -1307,9 +1307,9 @@ async function withFiles(t: TestContext) {
   const b = await base(t, {
     env: { PATH: '/usr/bin:/bin', SHELL: '/bin/sh' },
     folders,
-    find: (asked) =>
+    find: (asked, what) =>
       filesApart(
-        'folder',
+        what,
         { home, projects: folders().slice(1), denied: [join(home, 'nerv-app')] },
         asked,
       ) as Promise<string>,
@@ -1414,4 +1414,28 @@ test('F-174-T66: a terminal opens in any folder the tree may show, inside the gu
   assert.deepEqual((await b.call('GET', '/api/terminals/layout', b.session)).body.windows, [window]);
   for (const odd of [{ within: '' }, { within: 1 }, { host: 'NERV-02' }, { show: 'files' }])
     assert.equal((await save({ ...window, ...odd })).status, 400, JSON.stringify(odd));
+});
+
+test('F-174-T85: a file of the tree answers its quoted path, when the tree may show it', noTerminal, async (t) => {
+  const b = await withFiles(t);
+  const { id } = (await b.call('POST', '/api/terminals', b.session, { folder: 'home', within: 'Desktop/parts' })).body;
+  const drop = (value: object) => b.call('POST', `/api/terminals/${id}/drop`, b.session, value);
+  writeFileSync(join(b.home, "Desktop/it's.stl"), 'invented');
+  writeFileSync(join(b.home, 'code/relay/.env'), 'KEY=invented');
+  writeFileSync(join(b.home, 'Desktop/x\x1b[201~y'), 'invented');
+  const there = `${b.home}/Desktop/it's.stl`;
+  assert.deepEqual((await drop({ place: 'desktop', path: "it's.stl" })).body.found, [
+    { label: there, text: `'${b.home}/Desktop/it'\\''s.stl' ` },
+  ]);
+  const unsafe = (await drop({ place: 'desktop', path: 'x\x1b[201~y' })).body;
+  assert.deepEqual([unsafe.found, unsafe.unsafe], [[], true]);
+  for (const [place, path, status] of [
+    ['project:relay', '.env', 400],
+    ['home', '.ssh/key', 400],
+    ['home', '../x', 400],
+    ['none', 'x', 404],
+    ['desktop', 'parts', 404],
+    ['desktop', 7, 400],
+  ] as const)
+    assert.equal((await drop({ place, path })).status, status, `${place} ${path}`);
 });

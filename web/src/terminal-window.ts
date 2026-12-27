@@ -15,9 +15,11 @@ import { BxButton } from '@voidbrain/bricks/components';
 import { BxTerminal, type TerminalSize } from '@voidbrain/bricks/terminal';
 import { isOwnerTyping, PasteMode } from '../../src/terminal-paste.ts';
 import type { AgentSays, DropAnswer, HostKeyTrouble } from '../../src/terminal-view.ts';
+import { TREE_FILE } from './files-window.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
-import { confirmCode, TicketWaiter } from './terminal-ticket.ts';
+import { TicketWaiter } from './terminal-ticket.ts';
+import { TerminalUnguarded } from './terminal-unguarded.ts';
 
 const FRAME = 32 * 1024;
 /** Files looked for in one drop. */
@@ -35,29 +37,43 @@ const REFUSED = [4401, 1013, 1003];
  */
 @Component({
   selector: 'nerv-terminal-window',
-  imports: [BxButton, BxTerminal],
+  imports: [BxButton, BxTerminal, TerminalUnguarded],
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
     <ng-content />
+    @if (unguarded()) {
+      <nerv-terminal-unguarded [terminal]="terminal()" [locked]="running() && locked()" (confirmed)="confirmed.emit($event)" />
+    }
     @if (running() && locked()) {
-      <div class="bar" role="status" data-testid="tm-state">
-        @if (code(); as c) {
-          <span>{{ t().tmConfirmNow.replace('{code}', c) }}</span>
-        } @else {
-          <span>{{ refused() || t().tmConfirmFirst }}</span>
-          <bx-button size="sm" data-testid="tm-confirm" (click)="confirm()">{{ t().tmConfirm }}</bx-button>
-        }
-      </div>
+      <!-- Nothing is connected yet: the line above asks. -->
     } @else if (!running() || lost() || joining()) {
       <div class="bar" role="status" data-testid="tm-state">
         <span>{{ !running() ? ended() || t().tmEnded : joining() ? t().tmJoining : t().tmLost }}</span>
         @if (running() && joining() !== 'host') {
           <bx-button size="sm" data-testid="tm-again" (click)="connect()">{{ t().tmAgain }}</bx-button>
         } @else {
+          @if (past()?.again) {
+            <bx-button size="sm" data-testid="tm-continue" [disabled]="busy()" (click)="continues.emit()">{{
+              t().tmContinue
+            }}</bx-button>
+          }
           <bx-button size="sm" data-testid="tm-reopen" [disabled]="busy()" (click)="reopen.emit()">{{
-            t().tmReopen
+            past() ? t().tmStartNew : t().tmReopen
           }}</bx-button>
         }
+        @if (!running() && past(); as p) {
+          <span class="which" data-testid="tm-which"
+            >{{ p.again ? t().tmContinues : of(t().tmNoConversation, p.agent) }}
+            {{ p.again === 'silent' ? of(t().tmContinuesSilent, p.agent) : '' }}</span
+          >
+        }
+      </div>
+    } @else if (past()?.gone) {
+      <div class="bar" role="status" data-testid="tm-gone">
+        <span>{{ of(t().tmGone, past()!.agent) }}</span>
+        <bx-button size="sm" data-testid="tm-new" [disabled]="busy()" (click)="reopen.emit()">{{
+          t().tmStartNew
+        }}</bx-button>
       </div>
     } @else if (watching()) {
       <div class="bar" role="status">
@@ -127,6 +143,9 @@ const REFUSED = [4401, 1013, 1003];
     .bar span {
       overflow-wrap: anywhere;
     }
+    .which {
+      flex-basis: 100%;
+    }
     .key {
       display: grid;
       gap: 8px;
@@ -182,9 +201,20 @@ export class TerminalWindow {
   readonly unguarded = input(false);
   readonly key = input<string>();
   readonly confirmed = output<string>();
+  /**
+   * F-174-T51: the agent it was opened for, by name, and whether its conversation can be continued (`TerminalList`);
+   * `gone` when the program did not find it. None for a plain shell.
+   */
+  readonly past = input<{ agent: string; again?: 'says' | 'silent'; gone?: true }>();
+  /** F-174-T85: a file of the Files window to paste here once this terminal is connected, as `TREE_FILE` says it. */
+  readonly file = input('');
+  /** That one was taken, or refused. */
+  readonly filed = output<void>();
   readonly size = output<TerminalSize>();
   readonly reopen = output<void>();
-  /** The connection ended, whatever the reason, or was made again, or SSH connected: the list may have changed. */
+  /** F-174-T51: the owner's press on Continue. */
+  readonly continues = output<void>();
+  /** The connection ended, whatever the reason, or was made again, SSH connected or a conversation is gone: the list may have changed. */
   readonly dropped = output<void>();
   /** F-174-T05: the agent's state or line changed. */
   readonly says = output<AgentSays>();
@@ -224,15 +254,13 @@ export class TerminalWindow {
   /** The emulator is being set to that size, which it reports as if the window had changed. */
   private following = false;
   /** Off while the last output is shown again: the emulator would answer the questions in it. */
-  private live = false;
+  private readonly live = signal(false);
   private gone = false;
   /** Which press of Connect is the newest: only that one connects. */
   private turn = 0;
   private readonly tickets = new TicketWaiter();
-  /** Without the guard, and the base wants the owner's yes first; the code while the Mac asks; why it was a no. */
+  /** Without the guard, and the base wants the owner's yes first. */
   protected readonly locked = signal(false);
-  protected readonly code = signal('');
-  protected readonly refused = signal('');
 
   constructor() {
     let first: ReturnType<typeof setTimeout> | undefined;
@@ -248,6 +276,14 @@ export class TerminalWindow {
     // The key may come after the window: the list can name the terminal before the answer to its opening is here.
     effect(() => {
       if (this.key()) untracked(() => this.locked() && void this.connect());
+    });
+    effect(() => {
+      const file = this.file();
+      if (!file || !(this.live() || this.lost() || this.ended())) return;
+      untracked(() => {
+        this.filed.emit();
+        this.dropFile(file);
+      });
     });
     // Before the emulator, which would send it to the program.
     this.host.addEventListener('keydown', (e) => this.leave(e), { capture: true });
@@ -267,7 +303,7 @@ export class TerminalWindow {
     this.tickets.cancel();
     const socket = this.socket;
     this.socket = undefined;
-    this.live = false;
+    this.live.set(false);
     this.pasting = new PasteMode();
     clearTimeout(this.again);
     socket?.close();
@@ -278,23 +314,6 @@ export class TerminalWindow {
     const pause = JOIN_AFTER_MS[Math.min(this.tries++, JOIN_AFTER_MS.length - 1)];
     clearTimeout(this.again);
     this.again = setTimeout(() => this.running() && void this.connect(), pause);
-  }
-
-  protected async confirm(): Promise<void> {
-    const code = confirmCode();
-    this.code.set(code);
-    this.refused.set('');
-    try {
-      const path = `terminals/${this.terminal()}/confirm`;
-      const body = JSON.stringify({ code });
-      const { key } = (await this.session.request(path, { method: 'POST', body }, true)) as { key: string };
-      if (this.gone) return;
-      this.confirmed.emit(key);
-    } catch (e) {
-      this.refused.set(e instanceof RequestError && e.status ? e.message : this.t().tmOffline);
-    } finally {
-      this.code.set('');
-    }
   }
 
   protected async connect(): Promise<void> {
@@ -367,12 +386,13 @@ export class TerminalWindow {
         | { says: AgentSays }
         | { typed: false; line?: string }
         | { connected: true }
+        | { gone: true }
         | { exit: number | null };
       if ('says' in said) {
         this.says.emit(said.says);
         return;
       }
-      if ('connected' in said) {
+      if ('connected' in said || 'gone' in said) {
         this.dropped.emit();
         return;
       }
@@ -408,7 +428,7 @@ export class TerminalWindow {
         // The emulator loads on its own: focus works once it is there.
         void write('').then(() => {
           if (this.socket !== socket) return;
-          this.live = true;
+          this.live.set(true);
           if (this.fresh()) this.screen()?.focus();
         });
         return;
@@ -418,7 +438,7 @@ export class TerminalWindow {
     socket.onclose = ({ code }) => {
       if (this.socket !== socket) return;
       this.socket = undefined;
-      this.live = false;
+      this.live.set(false);
       this.joining.set('');
       if (!this.ended()) {
         if (REFUSED.includes(code)) this.lost.set(true);
@@ -428,8 +448,12 @@ export class TerminalWindow {
     };
   }
 
+  protected of(text: string, agent: string): string {
+    return text.replaceAll('{agent}', agent);
+  }
+
   protected type(text: string): void {
-    if (!this.live || this.watching()) return;
+    if (!this.live() || this.watching()) return;
     if (!this.joining() && isOwnerTyping(text)) this.inputLost.set(false);
     const bytes = new TextEncoder().encode(text);
     // A frame over the service's limit ends the connection, so a long paste goes in parts.
@@ -443,30 +467,47 @@ export class TerminalWindow {
   }
   protected drop(event: DragEvent): void {
     event.preventDefault();
-    if (this.dropping) {
-      this.dropping.add(this.t().tmDropBusy);
-      this.said.set(this.t().tmDropBusy);
+    const file = event.dataTransfer?.getData(TREE_FILE);
+    if (file) {
+      this.dropFile(file);
       return;
     }
     const all = [...(event.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
-    if (!this.live || !all.length) {
-      this.said.set(this.live ? this.t().tmDropFiles : this.t().tmDropClosed);
-      return;
-    }
-    if (this.watching()) {
-      this.said.set(this.t().tmDropWatch);
-      return;
-    }
+    if (!this.takes(all.length)) return;
     const items = all.slice(0, MAX_DROPPED);
     // Read now: they are gone once this event is over.
     const files = items.flatMap((i) => (i.webkitGetAsEntry()?.isDirectory ? [] : (i.getAsFile() ?? [])));
     const said = new Set<string>();
     if (files.length < items.length) said.add(this.t().tmDropFolder);
     if (items.length < all.length) said.add(this.t().tmDropMany.replace('{n}', String(MAX_DROPPED)));
-    void this.paste(files, said);
+    const asks = files.map(({ name, size, lastModified }) => ({
+      name,
+      ask: JSON.stringify({ name, size, modified: lastModified }),
+    }));
+    void this.paste(asks, said);
+  }
+  /** F-174-T85: a file of the Files window; the base looks again whether that may show it. */
+  private dropFile(ask: string): void {
+    if (this.takes(1)) void this.paste([{ name: '', ask }], new Set());
+  }
+  /** Whether `files` files can be taken now; if not, it is said why. */
+  private takes(files: number): boolean {
+    const t = this.t();
+    if (this.dropping) this.dropping.add(t.tmDropBusy);
+    const why = this.dropping
+      ? t.tmDropBusy
+      : !this.live()
+        ? t.tmDropClosed
+        : !files
+          ? t.tmDropFiles
+          : this.watching()
+            ? t.tmDropWatch
+            : '';
+    if (why) this.said.set(why);
+    return !why;
   }
   /** Asks the base where the files lie, and pastes their paths together, never with an Enter. */
-  private async paste(files: File[], said: Set<string>): Promise<void> {
+  private async paste(files: { name: string; ask: string }[], said: Set<string>): Promise<void> {
     this.dropping = said;
     this.said.set('');
     try {
@@ -487,12 +528,12 @@ export class TerminalWindow {
       this.said.set([...said].join(' '));
     }
   }
-  private async find(file: File, said: Set<string>): Promise<string | undefined> {
+  private async find(file: { name: string; ask: string }, said: Set<string>): Promise<string | undefined> {
     const { found, partial, unread, silent, unsafe } = (await this.session.request(
       `terminals/${this.terminal()}/drop`,
       {
         method: 'POST',
-        body: JSON.stringify({ name: file.name, size: file.size, modified: file.lastModified }),
+        body: file.ask,
       },
     )) as DropAnswer;
     if (this.gone) return undefined;

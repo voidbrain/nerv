@@ -135,6 +135,7 @@ import { terminalPackageInstalled } from './terminal-host.ts';
 import { usesHostJob } from './terminal-launchd.ts';
 import { filesApart } from './files.ts';
 import { confirmAtMac } from './owner-confirm.ts';
+import { terminalCalls } from './terminal-calls.ts';
 import { terminalFolders, Terminals } from './terminals.ts';
 import { homedir, networkInterfaces } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
@@ -329,8 +330,13 @@ try {
       .sort((a, b) => Number(b.real) - Number(a.real))[0]?.address;
     const host = flag('--host') ?? own;
     // Every word is checked: a mistyped --read-only must not make a panel that may do more.
-    if (!name || !/^--panel\n[^-\n].*(\n--read-only|\n--host\n[^-\n].*)*$/.test(args.join('\n')))
-      throw new Error('Usage: pair --panel NAME [--read-only] [--host ADDRESS]');
+    const more = (['queues', 'resume'] as const).filter((s) => args.includes(`--${s}`));
+    if (
+      !name ||
+      !/^--panel\n[^-\n].*(\n--(read-only|queues|resume)|\n--host\n[^-\n].*)*$/.test(args.join('\n')) ||
+      (args.includes('--read-only') && more.length)
+    )
+      throw new Error('Usage: pair --panel NAME [--read-only | --queues --resume] [--host ADDRESS]');
     if (!host || !/^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(host))
       throw new Error("Give this computer's address on the home network: --host ADDRESS.");
     const config = readConfig(home);
@@ -342,7 +348,7 @@ try {
       readToken(home),
       '/api/pairing/panel-tickets',
       'POST',
-      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask'] },
+      { label: name, scopes: args.includes('--read-only') ? ['read'] : ['read', 'decide', 'ask', ...more] },
     )) as { ticket: string; port: number; fingerprint: string };
     console.log(
       'Private invitation (expires in 2 minutes; paste only into the panel):\n' +
@@ -890,28 +896,11 @@ try {
           });
           terminals = new Terminals({
             folders,
-            find: (asked) => filesApart('folder', fileRoots(), asked) as Promise<string>,
-            record: {
-              open: (opening) => runtime.recordTerminalOpen(opening),
-              close: (end) => runtime.recordTerminalClosed(end),
-              unknown: (info) => runtime.recordTerminalUnknown(info),
-            },
-            open: {
-              list: () => runtime.openTerminals(),
-              save: (entry) => runtime.saveOpenTerminal(entry),
-              forget: (id) => runtime.forgetOpenTerminal(id),
-            },
-            layouts: {
-              read: (device) => runtime.terminalLayout(device),
-              save: (device, windows) => runtime.saveTerminalLayout(device, windows),
-            },
+            find: (asked, what) => filesApart(what, fileRoots(), asked) as Promise<string>,
+            ...terminalCalls(runtime),
             sshHosts: () => runtime.sshHosts().list(),
             // F-174-T73: only macOS has the dialog; elsewhere no terminal opens without the guard.
             ...(process.platform === 'darwin' && { confirm: confirmAtMac(config.language) }),
-            commands: {
-              used: () => runtime.terminalCommandsUsed(),
-              use: (line) => runtime.terminalCommandUsed(line),
-            },
             // F-174-T72: on the owner's Mac a launchd job of its own, so the terminals go on without this service.
             startHost: startLaunchdHost({ home, sourceRoot: runningCheckout(), node: lastingNode(process.execPath) }),
             lasting: usesHostJob(home),
@@ -994,6 +983,8 @@ try {
               settings: live,
               home,
               onAttack: (detail) => attackAlert('panel-key', detail),
+              onControl: (detail) => console.log(`Panel ${detail}.`),
+              onResume: (message) => void runtime.notice(message, { level: 'info' }).catch(() => {}),
               // F-011-T09: this base's printer, else the slicing base's (as printer.status, src/executors.ts).
               printer: async () => {
                 const slicer = live().prints?.slicer;

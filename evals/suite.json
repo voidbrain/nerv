@@ -498,14 +498,15 @@
         "test/workshop-dep-status.browser.mjs",
         "test/terminal-drop.browser.mjs",
         "test/workshop-list-controls.browser.mjs",
-        "test/skills-panel.browser.mjs"
+        "test/skills-panel.browser.mjs",
+        "test/terminals-continue.browser.mjs"
       ],
       "families": [
         "workshop-graph",
         "workshop-river",
         "accessibility"
       ],
-      "minimumTests": 14
+      "minimumTests": 16
     },
     {
       "id": "browser-workshop-n",

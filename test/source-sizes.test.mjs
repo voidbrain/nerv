@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { findLongSourceFiles } from '../tools/check-source-sizes.mjs';
+import { filesOverCeiling, findLongSourceFiles, recordedCeilings } from '../tools/check-source-sizes.mjs';
 
 const dirs = [];
 afterEach(() => {
@@ -32,7 +32,37 @@ describe('F-095-T02 source file size warning', () => {
     assert.ok(found[0].bytes > 0);
   });
 
-  it('runs check-source-sizes.mjs as warn-only (exit 0)', () => {
+  it('F-203-T03: fails a file past its recorded ceiling, or past 600 with none, and passes one at it', () => {
+    const files = [
+      { path: 'src/big.ts', lines: 2000, bytes: 1 },
+      { path: 'src/grown.ts', lines: 1001, bytes: 1 },
+      { path: 'src/new.ts', lines: 601, bytes: 1 },
+      { path: 'src/same.ts', lines: 700, bytes: 1 },
+    ];
+    const ceilings = { 'src/big.ts': 2500, 'src/grown.ts': 1000, 'src/same.ts': 700 };
+    assert.deepEqual(
+      filesOverCeiling(files, ceilings).map((f) => [f.path, f.ceiling]),
+      [
+        ['src/grown.ts', 1000],
+        ['src/new.ts', 600],
+      ],
+    );
+  });
+
+  it('F-203-T03: recording only lowers a ceiling', () => {
+    const files = [
+      { path: 'src/a.ts', lines: 800, bytes: 1 },
+      { path: 'src/b.ts', lines: 900, bytes: 1 },
+      { path: 'src/c.ts', lines: 650, bytes: 1 },
+    ];
+    assert.deepEqual(recordedCeilings(files, { 'src/a.ts': 1000, 'src/b.ts': 850 }), {
+      'src/a.ts': 800,
+      'src/b.ts': 850,
+      'src/c.ts': 650,
+    });
+  });
+
+  it('runs check-source-sizes.mjs within the recorded ceilings (exit 0)', () => {
     const out = execFileSync(process.execPath, ['tools/check-source-sizes.mjs'], {
       cwd: process.cwd(),
       encoding: 'utf8',

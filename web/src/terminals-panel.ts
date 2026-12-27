@@ -17,7 +17,6 @@ import {
   BxBadge,
   BxButton,
   BxIconButton,
-  BxMeter,
   BxSelect,
   BxWindow,
   BxWindowLayout,
@@ -43,6 +42,7 @@ import {
   placed,
   withAway,
 } from '../../src/terminal-windows.ts';
+import { AgentSaysLine, AgentState } from './agent-says.ts';
 import { CompareButton } from './compare-button.ts';
 import { CompareOpener } from './compare-opener.ts';
 import { DatabaseWindow, NO_PLACE } from './database-window.ts';
@@ -53,8 +53,9 @@ import { HeldTerminals, held } from './held-terminals.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { TerminalOpener } from './terminal-opener.ts';
-import { agentUse, spanText, type AgentUse } from './terminal-use.ts';
+import { agentUse, type AgentUse } from './terminal-use.ts';
 import { confirmCode } from './terminal-ticket.ts';
+import { TerminalUnguard } from './terminal-unguard.ts';
 import { TerminalWindow } from './terminal-window.ts';
 import { UsageReading } from './usage-reading.ts';
 import {
@@ -85,6 +86,17 @@ const CLOCK_EVERY_MS = 10_000;
 const REJOINING_EVERY_MS = 2000;
 const OLDER_EVERY_MS = 10_000;
 
+/** What a new terminal opens: named, since a mixed-up folder, way or conversation would open the wrong one. */
+interface Opens {
+  folder: string;
+  agent?: string | undefined;
+  host?: string | undefined;
+  within?: string | undefined;
+  conversation?: string | undefined;
+  /** F-174-T73: without the guard. */
+  unguarded?: true;
+}
+
 /**
  * F-174-T02/T03: the terminals of this base (`/api/terminals`), each in a window of Bricks' `bx-window-layout`. Where
  * the windows stand is kept on the base for each device. A terminal goes on when the page closes; one that ended while
@@ -97,7 +109,9 @@ const OLDER_EVERY_MS = 10_000;
     BxBadge,
     BxButton,
     BxIconButton,
-    BxMeter,
+    AgentSaysLine,
+    AgentState,
+    TerminalUnguard,
     BxSelect,
     BxWindow,
     BxWindowLayout,
@@ -178,15 +192,12 @@ const OLDER_EVERY_MS = 10_000;
         </div>
         <div id="tm-unguard-ask" role="group" [attr.aria-label]="t().tmUnguardOpen" [hidden]="!asksUnguard()">
           @if (asksUnguard()) {
-            <p class="meta moved" role="status" data-testid="tm-unguard-why">{{ unguardAsk() }}</p>
-            <div class="row">
-              <bx-button size="sm" data-testid="tm-unguard-open" [disabled]="shut()" (click)="launchUnguarded()">{{
-                t().tmUnguardOpen
-              }}</bx-button>
-              <bx-button size="sm" variant="ghost" data-testid="tm-unguard-no" (click)="unguarding.set(false)">{{
-                t().tmUnguardNo
-              }}</bx-button>
-            </div>
+            <nerv-terminal-unguard
+              [folder]="name(folder())"
+              [shut]="shut()"
+              (opens)="launchUnguarded()"
+              (cancels)="unguarding.set(false)"
+            />
           }
         </div>
         @if (list() || note()) {
@@ -250,6 +261,7 @@ const OLDER_EVERY_MS = 10_000;
             [style.--area-top.px]="narrow() ? null : areaTop()"
             [style.width.px]="windowsHidden() ? frozenWidth() : null"
             [attr.inert]="windowsHidden() ? '' : null"
+            (focusin)="stands($event)"
           >
             <bx-window-layout
               [label]="t().tmTitle"
@@ -266,15 +278,7 @@ const OLDER_EVERY_MS = 10_000;
               @for (w of windows(); track w.id) {
                 <ng-template #badge>
                   @if (told(w.id); as s) {
-                    @if (s.state === 'quiet') {
-                      <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
-                        quiet(s.since)
-                      }}</bx-badge>
-                    } @else {
-                      <bx-badge [tone]="s.state === 'waiting' ? 'ok' : 'info'" data-testid="tm-badge">{{
-                        s.state === 'waiting' ? t().tmStateWaiting : t().tmStateWorking
-                      }}</bx-badge>
-                    }
+                    <nerv-agent-state [says]="s" [now]="now()" />
                   } @else if (!w.show) {
                     <bx-badge appearance="outline" tone="neutral" data-testid="tm-badge">{{
                       stateWord(w.id)
@@ -323,6 +327,8 @@ const OLDER_EVERY_MS = 10_000;
                       [shut]="shut()"
                       (open)="file($event, w.id)"
                       (terminal)="openAt($event)"
+                      [pastes]="!!pastesIn()"
+                      (paste)="pasteFile($event)"
                       (database)="opensDatabase($event)"
                     />
                   } @else if (w.show === 'file') {
@@ -339,37 +345,21 @@ const OLDER_EVERY_MS = 10_000;
                       [fresh]="fresh() === w.id"
                       [busy]="shut()"
                       [hostKey]="hostKey(w.id)"
+                      [file]="given()?.id === w.id ? given()!.file : ''"
+                      (filed)="given.set(null)"
                       (size)="size = $event"
                       (dropped)="refresh()"
                       (notTyped)="note.set($event ? t().tmNoPrompt + ' ' + $event : t().tmNotTyped)"
-                      (reopen)="open(w.folder, w.agent, w, w.host, w.within)"
+                      [past]="past(w)"
+                      (reopen)="reopen(w)"
+                      (continues)="reopen(w, w.conversation)"
                       (says)="hear(w.id, $event)"
                       [unguarded]="unguarded(w.id)"
                       [key]="keys()[w.id]"
                       (confirmed)="keep(w.id, $event)"
                     >
-                      @if (unguarded(w.id)) {
-                        <p class="bare" data-testid="tm-unguarded-say">{{ t().tmUnguardedSay }}</p>
-                      }
                       @if (told(w.id); as s) {
-                        @let u = usage(w.agent);
-                        @if (s.line || u) {
-                          <div class="says">
-                            <span class="last" data-testid="tm-line" [title]="s.line ?? ''">{{ s.line }}</span>
-                            @if (u) {
-                              <bx-meter
-                                data-testid="tm-usage"
-                                [title]="u.title"
-                                [label]="u.label"
-                                [value]="u.used"
-                                [valueText]="u.text"
-                                [tone]="u.tone"
-                              />
-                              <!-- The meter says it to a screen reader. -->
-                              <span class="use" [class.full]="u.used === 100" aria-hidden="true">{{ u.text }}</span>
-                            }
-                          </div>
-                        }
+                        <nerv-agent-says [line]="s.line ?? ''" [use]="usage(w.agent)" />
                       }
                     </nerv-terminal-window>
                   }
@@ -425,39 +415,6 @@ const OLDER_EVERY_MS = 10_000;
       margin: 0;
       font-size: 12px;
       color: var(--muted);
-    }
-    .says {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: var(--muted);
-      border-bottom: 1px solid var(--border);
-    }
-    .bare {
-      margin: 0;
-      padding: 4px 8px;
-      font-size: 12px;
-      color: var(--warn);
-      border-bottom: 1px solid var(--border);
-    }
-    .last {
-      flex: 1 1 128px;
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .use {
-      white-space: nowrap;
-    }
-    .full {
-      color: var(--danger);
-    }
-    .says bx-meter {
-      flex: 0 1 96px;
     }
     .moved {
       color: var(--warn);
@@ -563,7 +520,7 @@ export class TerminalsPanel {
   protected readonly says = signal<Record<string, AgentSays>>({});
   private readonly reading = inject(UsageReading).view;
   /** For "quiet for 2 min"; moves while an agent's window is here. */
-  private readonly now = signal(Date.now());
+  protected readonly now = signal(Date.now());
   protected readonly picked = signal('');
   /** The terminal opened just now, whose window takes the typing. */
   protected readonly fresh = signal('');
@@ -573,9 +530,6 @@ export class TerminalsPanel {
   /** F-174-T73: the owner is asked whether to open one without the guard. Never kept: each one is asked for anew. */
   protected readonly unguarding = signal(false);
   protected readonly asksUnguard = computed(() => this.unguarding() && this.list()?.mayUnguard === true);
-  protected readonly unguardAsk = computed(() =>
-    this.t().tmUnguardAsk.replace('{folder}', () => this.name(this.folder())),
-  );
   /** The owner's yes for each one without the guard, in this page alone: a reload asks again. */
   protected readonly keys = signal<Readonly<Record<string, string>>>({});
   private readonly hidden = signal(readWindowsHidden());
@@ -688,7 +642,7 @@ export class TerminalsPanel {
       const folder = opener.asked();
       if (!folder) return;
       opener.asked.set('');
-      untracked(() => void this.open(folder));
+      untracked(() => void this.open({ folder }));
     });
     const every = computed(() =>
       this.list()?.rejoining ? REJOINING_EVERY_MS : this.list()?.protocolMismatch ? OLDER_EVERY_MS : 0,
@@ -852,12 +806,6 @@ export class TerminalsPanel {
     this.now.set(Date.now());
     this.says.update((all) => ({ ...all, [id]: says }));
   }
-  /** "quiet" in its first minute, then with the time. */
-  protected quiet(since = this.now()): string {
-    const minutes = Math.floor((this.now() - since) / 60_000);
-    if (minutes < 1) return this.t().tmStateQuiet;
-    return this.t().tmStateQuietFor.replace('{time}', spanText(minutes));
-  }
   protected usage(agent?: string): AgentUse | undefined {
     return agentUse(this.reading(), agent, this.now(), this.lang());
   }
@@ -881,7 +829,7 @@ export class TerminalsPanel {
    * Reads what is open; a terminal without a window here, opened on another device say, gets one. `swap` puts a new
    * terminal in the window of one that ended.
    */
-  protected async refresh(swap?: { from: string; to: string }): Promise<void> {
+  protected async refresh(swap?: { from: string; to: string; conversation?: string }): Promise<void> {
     try {
       const list = (await this.session.request('terminals')) as TerminalList;
       // The base may not have heard from its terminals yet: what was here is not ended.
@@ -893,7 +841,14 @@ export class TerminalsPanel {
       const terminals = list.terminals.filter((x) => !this.closing.has(x.id));
       this.list.set({ ...list, terminals });
       this.says.set(Object.fromEntries(terminals.flatMap((x) => (x.says ? [[x.id, x.says]] : []))));
-      if (swap) this.change(this.windows().map((w) => (w.id === swap.from ? { ...w, id: swap.to } : w)));
+      if (swap)
+        this.change(
+          this.windows().map((w) => {
+            if (w.id !== swap.from) return w;
+            const { conversation: _before, ...rest } = w;
+            return { ...rest, id: swap.to, ...(swap.conversation && { conversation: swap.conversation }) };
+          }),
+        );
       // One that cannot be shown has no window, also not the one it had before an update.
       const windowless = new Set(terminals.filter(held).map((x) => x.id));
       if (this.windows().some((w) => windowless.has(w.id)))
@@ -913,42 +868,85 @@ export class TerminalsPanel {
   protected launch(agent?: string): Promise<void> {
     this.plus.set(false);
     this.unguarding.set(false);
-    return this.open(this.folder(), agent);
+    return this.open({ folder: this.folder(), agent });
   }
   protected launchUnguarded(): Promise<void> {
     this.plus.set(false);
     this.unguarding.set(false);
-    return this.open(this.folder(), undefined, undefined, undefined, undefined, true);
+    return this.open({ folder: this.folder(), unguarded: true });
   }
   /** F-174-T25: a new terminal on a saved computer, from the page's own buttons. */
   protected launchOn(host: string): Promise<void> {
     this.plus.set(false);
     this.unguarding.set(false);
-    return this.open('home', undefined, undefined, host);
+    return this.open({ folder: 'home', host });
+  }
+  /** F-174-T51: what the window of an agent offers once its terminal ended, or its conversation was not found. */
+  protected past(w: SavedWindow): { agent: string; again?: 'says' | 'silent'; gone?: true } | undefined {
+    const list = this.list();
+    const agent = list?.agents.find((a) => a.id === w.agent);
+    if (!list || !agent) return undefined;
+    const gone = list.terminals.find((x) => x.id === w.id)?.gone;
+    return {
+      agent: agent.name,
+      ...(w.conversation && agent.continues && { again: agent.continues }),
+      ...(gone && { gone }),
+    };
+  }
+  /**
+   * Opens a terminal again in the window of an ended one; F-174-T51: with `conversation` its agent continues that one.
+   * A terminal whose program did not find the conversation still runs, and ends first.
+   */
+  protected async reopen(w: SavedWindow, conversation?: string): Promise<void> {
+    if (this.shut()) return;
+    this.busy.set(true);
+    if (this.runs(w.id) && !(await this.end(w.id))) {
+      this.busy.set(false);
+      return;
+    }
+    await this.refresh();
+    if (!w.host && this.list() && !this.list()!.folders.some((f) => f.id === w.folder)) {
+      this.note.set(this.t().tmFolderGone.replace('{folder}', w.folder));
+      this.busy.set(false);
+      return;
+    }
+    await this.open({ folder: w.folder, agent: w.agent, host: w.host, within: w.within, conversation }, w);
   }
   /** F-174-T66: a new terminal in a folder of the Files window. */
   protected openAt({ place, path }: FileAt): Promise<void> {
     const folder = place.startsWith('project:') ? place.slice('project:'.length) : 'home';
     const within = [HOME_PLACES[place], path].filter(Boolean).join('/');
-    return this.open(folder, undefined, undefined, undefined, within);
+    return this.open({ folder, within });
+  }
+  /** F-174-T85: the terminal the owner was in last, or the newest one: the menu of a file pastes there. */
+  private readonly stood = signal('');
+  protected readonly pastesIn = computed(() => {
+    const open = this.windows().filter((w) => !w.show && this.runs(w.id));
+    return (open.find((w) => w.id === this.stood()) ?? open.at(-1))?.id;
+  });
+  /** The file on its way to a terminal, which may have to connect first. */
+  protected readonly given = signal<{ id: string; file: string } | null>(null);
+  protected stands(event: Event): void {
+    const frame = (event.target as Element).closest('nerv-terminal-window')?.closest('[data-window-id]');
+    if (frame) this.stood.set(frame.getAttribute('data-window-id')!);
+  }
+  protected pasteFile(file: string): void {
+    const id = this.pastesIn();
+    if (!id) return;
+    this.given.set({ id, file });
+    this.bring(id);
   }
   /**
    * Opens a terminal, for an agent if one is named; `instead` is the window of an ended one that it takes over, `within`
-   * the way from `folder` to the one it opens in.
+   * the way from `folder` to the one it opens in; with `conversation` the agent continues that one.
    */
-  protected async open(
-    folder: string,
-    agent?: string,
-    instead?: SavedWindow,
-    host?: string,
-    within?: string,
-    unguarded = false,
-  ): Promise<void> {
+  protected async open(what: Opens, instead?: SavedWindow): Promise<void> {
+    const { folder, agent, host, within } = what;
     this.busy.set(true);
-    const code = unguarded ? confirmCode() : undefined;
+    const code = what.unguarded ? confirmCode() : undefined;
     this.note.set(code ? this.t().tmConfirmNow.replace('{code}', code) : this.t().tmOpening);
     try {
-      const { id, waits, key } = (await this.session.request('terminals', {
+      const { id, waits, conversation, key } = (await this.session.request('terminals', {
         method: 'POST',
         // F-174-T25: a saved SSH host takes the place of the folder and the agent.
         body: JSON.stringify(
@@ -957,20 +955,28 @@ export class TerminalsPanel {
             : {
                 folder,
                 ...(agent && { agent }),
+                ...(what.conversation && { conversation: what.conversation }),
                 ...(within && { within }),
-                ...(unguarded && { unguarded, code }),
+                ...(what.unguarded && { unguarded: true, code }),
                 ...this.size,
               },
         ),
-      })) as { id: string; waits: boolean; key?: string };
+      })) as { id: string; waits: boolean; conversation?: string; key?: string };
       if (key) this.keep(id, key);
       this.note.set(waits ? this.t().tmPressEnter : '');
       this.fresh.set(id);
       this.showWindows(false);
-      await this.refresh(instead && { from: instead.id, to: id });
+      await this.refresh(instead && { from: instead.id, to: id, conversation });
       // One that ended before the list was read, an `ssh` that refused the host's key say, still shows why.
       if (!this.windows().some((w) => w.id === id) && !this.runs(id))
-        this.put({ id, folder, ...(agent && { agent }), ...(host && { host }), ...(within && { within }) });
+        this.put({
+          id,
+          folder,
+          ...(agent && { agent }),
+          ...(conversation && { conversation }),
+          ...(host && { host }),
+          ...(within && { within }),
+        });
       this.layout()?.show(id);
     } catch (e) {
       this.failed(e);
@@ -1064,20 +1070,23 @@ export class TerminalsPanel {
     afterNextRender(() => this.layout()?.show(id), { injector: this.injector });
   }
 
-  protected async close(id: string): Promise<void> {
-    if (this.runs(id)) {
-      this.closing.add(id);
-      try {
-        await this.session.request(`terminals/${id}`, { method: 'DELETE' });
-      } catch (e) {
-        // Gone already is what was asked; anything else leaves the window as it is.
-        if (!(e instanceof RequestError && e.status === 404)) {
-          this.closing.delete(id);
-          this.failed(e);
-          return;
-        }
+  /** Ends a terminal; false when the base did not. */
+  private async end(id: string): Promise<boolean> {
+    this.closing.add(id);
+    try {
+      await this.session.request(`terminals/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      // Gone already is what was asked; anything else leaves the window as it is.
+      if (!(e instanceof RequestError && e.status === 404)) {
+        this.closing.delete(id);
+        this.failed(e);
+        return false;
       }
     }
+    return true;
+  }
+  protected async close(id: string): Promise<void> {
+    if (this.runs(id) && !(await this.end(id))) return;
     this.note.set('');
     this.change(this.windows().filter((w) => w.id !== id));
     await this.refresh();
@@ -1095,12 +1104,19 @@ export class TerminalsPanel {
     return placementBand(top, window.innerHeight - top, last ? last.getBoundingClientRect().bottom : null, rows);
   }
 
-  private add({ id, folder, within, agent, host }: TerminalList['terminals'][number]): void {
-    this.put({ id, folder, ...(within && { within }), ...(agent && { agent }), ...(host && { host }) });
+  private add({ id, folder, within, agent, conversation, host }: TerminalList['terminals'][number]): void {
+    this.put({
+      id,
+      folder,
+      ...(within && { within }),
+      ...(agent && { agent }),
+      ...(conversation && { conversation }),
+      ...(host && { host }),
+    });
   }
   /** Gives a new window its place among those on screen; `from` is the Files window it was opened in. */
   private put(
-    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'host' | 'show' | 'path'>,
+    w: Pick<SavedWindow, 'id' | 'folder' | 'within' | 'agent' | 'conversation' | 'host' | 'show' | 'path'>,
     from?: string,
   ): void {
     let all = this.windows();
