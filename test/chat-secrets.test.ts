@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { it, type TestContext } from 'node:test';
-import { redactValue } from '../src/chat-secrets.ts';
+import { asksForSecret, hideParts, redactValue } from '../src/chat-secrets.ts';
 import { databasePath } from '../src/config.ts';
 import { MAX_REPLY_CHARS } from '../src/misato.ts';
 import { Runtime, type ChatReply } from '../src/runtime.ts';
@@ -304,6 +304,71 @@ for (const [asks, answer, value] of [
     assert.deepEqual(w.holding(answer), []);
   });
 
+it(
+  'an ordinary question about code hides nothing: the card names the repository, also after a restart',
+  posix,
+  async (t) => {
+    const w = await world(t, [
+      { ask: 'In which repository should the code go?' },
+      job('List the files.'),
+      { reply: 'Started on alpha.' },
+    ]);
+    const before = await w.start();
+    await before.chat('Start a coding job that lists the files', 'dashboard:b598');
+    const chat = await before.chat('alpha', 'dashboard:b598');
+    assert.equal(chat.waiting.length, 1, JSON.stringify(chat));
+    const [card] = await before.approvals(20);
+    assert.equal(card!.card.args.repoId, 'alpha');
+    assert.doesNotMatch(card!.card.reason, /A secret is hidden/);
+    const runtime = await w.start();
+    await runtime.decide(chat.waiting[0]!.approvalId, 'approve', 'dashboard');
+    await until('the job starts', () => w.follow.length === 1 && w.asked().length === 1);
+    await w.idle();
+    assert.deepEqual(w.asked(), ['List the files.']);
+    const said = (await runtime.events(chat.sortieId)).find((e) => e.kind === 'misato.answered');
+    assert.equal((said!.payload as { text: string }).text, 'alpha');
+  },
+);
+
+it('a question asks for a secret when it names one, or when the answer to "which code" reads like one', () => {
+  for (const [question, answer] of [
+    ['Which password?', 'alpha'],
+    ['Quale password uso?', 'casa'],
+    ['Which PIN opens it?', '4829'],
+    ['What is the door code?', 'alpha'],
+    ['Which code opens it?', '482913'],
+    ['Which code opens it?', 'It is 482913, thanks'],
+    ['Qual è il codice di accesso?', 'casa'],
+    ['Quale codice apre la porta?', '482913'],
+    ['Which API key should I use?', 'alpha'],
+    ['Which token?', 'Zebra-7731'],
+    ['Quale chiave uso?', 'Zebra-7731'],
+    ['What is the code for the gate?', 'alpha'],
+    ['Mi dai la chiave della cassaforte?', 'casa'],
+  ] as const)
+    assert.equal(asksForSecret(question, answer), true, `${question} ${answer}`);
+  for (const [question, answer] of [
+    ['In which repository should the code go?', 'alpha'],
+    ['In which repository should the code go?', 'alpha-2'],
+    ['In quale repository metto il codice?', 'alpha2'],
+    ['Which code should I change?', 'the function in src/main2.ts'],
+    ['Which code should I change?', 'the one of B-598-T02'],
+    ['Qual è il codice postale?', '20121'],
+    ['What is the postal code?', '20121'],
+    ['How many tokens may it use?', '200000'],
+    ['Quanti token può usare?', '200000'],
+    ['Where is the key?', 'under the vase'],
+    ['Which repository?', 'alpha'],
+  ] as const)
+    assert.equal(asksForSecret(question, answer), false, `${question} ${answer}`);
+});
+
+it('a field that names a target stays readable, unless it is the secret itself', () => {
+  const args = { repoId: 'alpha', agent: 'claude', prompt: 'Use alpha', pin: 'alpha' };
+  assert.deepEqual(hideParts({ args }, ['alpha']).args, { ...args, prompt: 'Use [redacted]', pin: '[redacted]' });
+  assert.deepEqual(hideParts({ args: { repoId: 'Zebra-7731' } }, ['Zebra-7731']).args, { repoId: '[redacted]' });
+});
+
 it('the value of a secret answer is hidden wherever the request repeats it, and nothing else is', () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-chat-secrets-'));
   const store = new Store(join(home, 'nerv.db'));
@@ -399,8 +464,21 @@ it('NERV hides a secret as people write it in a chat, and leaves ordinary text',
 });
 
 it('hiding a long text takes no time', () => {
-  for (const part of ['a', 'password ', 'la password è ', 'pin ', 'token: come ', 'password a b c d ', '1:', 'key":"'])
-    for (const text of [part.repeat(Math.ceil(16_000 / part.length))]) {
+  for (const part of [
+    'key=',
+    'token:',
+    'api key',
+    'password=',
+    'a',
+    'password ',
+    'la password è ',
+    'pin ',
+    'token: come ',
+    'password a b c d ',
+    '1:',
+    'key":"',
+  ])
+    for (const text of [part.repeat(Math.ceil(160_000 / part.length))]) {
       const from = performance.now();
       redactValue(text);
       assert.ok(performance.now() - from < 1000, part);

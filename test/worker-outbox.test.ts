@@ -411,11 +411,13 @@ test('F-026: watch polling creates remote cancellation intents; restart interrup
       'UTC',
     )[0]!;
     store.watch.claim();
-    const second = store.queueRemote(next.sortieId, 'NERV-02', 'reminders.list', {});
+    const second = store.queueRemote(next.sortieId, 'NERV-02', 'reminders.list', { query: 'Zebra-7731-invented' });
     config.watch.triggers = [];
     writeFileSync(join(home, 'config.json'), JSON.stringify(config));
     store.watchPoll();
     assert.ok(store.cancelledWorkerOutbox().some((q) => q.id === second.id));
+    // B-598-T02: never sent again, so its arguments, which can hold a secret, are gone.
+    assert.equal(store.db.prepare('SELECT args FROM kaji_outbox WHERE id=?').get(second.id)!.args, '{}');
   } finally {
     store.close();
     rmSync(home, { recursive: true, force: true });
