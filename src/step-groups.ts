@@ -4,8 +4,14 @@
  * Plain TypeScript, no I/O.
  */
 import type { RiverPlanBatch } from './batch-river.ts';
-import { SESSION_HOUR, stepHours, type ForecastNight, type ForecastSession } from './forecast.ts';
-import type { WorkGraphNode } from './live-index.ts';
+import {
+  SESSION_HOUR,
+  stepHours,
+  type ForecastNight,
+  type ForecastSession,
+  type ForecastSettings,
+} from './forecast.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { repoMark, type RepoName } from './workshop-cards.ts';
 
 export interface GroupStep {
@@ -91,6 +97,8 @@ function atTime(day: string, hour: number, minute = 0): number {
   return new Date(y!, m! - 1, d!, hour, minute).getTime();
 }
 
+const sessionId = (day: string, time?: string): string => 'session-' + day + (time ? 'T' + time : '');
+
 /** An owner session, at its kept time (F-170-T30) or the evening's; its id is the calendar's. */
 export function sessionGroup(
   s: ForecastSession,
@@ -99,7 +107,7 @@ export function sessionGroup(
   const [h, m] = s.time ? s.time.split(':').map(Number) : [SESSION_HOUR, 0];
   return {
     kind: 'session',
-    id: 'session-' + s.day + (s.time ? 'T' + s.time : ''),
+    id: sessionId(s.day, s.time),
     day: s.day,
     start: atTime(s.day, h!, m!),
     minutes: s.minutes,
@@ -131,6 +139,21 @@ export function slotFill(g: Extract<StepGroup, { kind: 'session' | 'night' }>): 
   if (g.kind === 'night') return { filled: g.hours, of: g.length };
   const filled = g.steps.reduce((sum, s) => sum + (s.hours ?? 0), 0);
   return { filled: Math.round(filled * 100) / 100, of: g.minutes / 60 };
+}
+
+/**
+ * F-181-T38 (the approved mock's picked day, "kept · 1 check done"): how many of the owner's steps kept in this session
+ * are done; the session itself lists only the open ones.
+ */
+export function checksDone(
+  session: Extract<StepGroup, { kind: 'session' }>,
+  nodes: readonly WorkGraphNode[],
+  { confirmed = {}, times = {} }: Pick<ForecastSettings, 'confirmed' | 'times'>,
+): number {
+  return nodes.filter((n) => {
+    const day = confirmed[n.id];
+    return day && n.state === 'done' && isOwnersStep(n) && sessionId(day, times[n.id]) === session.id;
+  }).length;
 }
 
 /** F-170-T16: a step's card in a session or night (🧱 Bricks CalendarItem): project icon, title, hours, one line. */

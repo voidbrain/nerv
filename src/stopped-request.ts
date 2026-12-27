@@ -94,16 +94,17 @@ export function withStopped<T extends { request: string; source?: string; action
   exchange: (row: R) => T,
 ): (T | { request: string; source: string; actions: string[] })[] {
   const stopped = stoppedRequests(db, key, since, (tool) => tools.find((known) => known.has(tool))?.get(tool)?.effect);
-  const told = (actions: string[], later = false) =>
-    actions.slice(-TOLD).map((action) => (later ? `Later, ${action}` : `I${action.slice(1)}`));
-  if (!asked.length && stopped.length)
-    return [{ request: STOPPED, source: stopped.at(-1)!.source, actions: told(stopped.flatMap((s) => s.actions)) }];
+  const now = (actions: string[]) => actions.map((action) => `I${action.slice(1)}`);
+  if (!asked.length && stopped.length) {
+    const actions = now(stopped.flatMap((s) => s.actions)).slice(-TOLD);
+    return [{ request: STOPPED, source: stopped.at(-1)!.source, actions }];
+  }
   return asked.map((row, i) => {
     const out = exchange(row);
     const until = asked[i + 1]?.sequence ?? Infinity;
-    const later = stopped.filter((s) => s.sequence > row.sequence && s.sequence < until).flatMap((s) => s.actions);
     const earlier = i ? [] : stopped.filter((s) => s.sequence < row.sequence).flatMap((s) => s.actions);
-    const actions = [...told(later, true), ...told(earlier)];
+    const later = stopped.filter((s) => s.sequence > row.sequence && s.sequence < until).flatMap((s) => s.actions);
+    const actions = [...now(earlier), ...later.map((action) => `Later, ${action}`)].slice(-TOLD);
     return actions.length ? { ...out, actions: [...actions, ...(out.actions ?? [])] } : out;
   });
 }

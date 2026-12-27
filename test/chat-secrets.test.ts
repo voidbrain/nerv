@@ -94,6 +94,8 @@ async function world(t: TestContext, script: object[]) {
         ? readFileSync(agentLog, 'utf8')
             .trim()
             .split('\n')
+            // The file is there before its first line.
+            .filter(Boolean)
             .map((l) => (JSON.parse(l) as { prompt: string }).prompt)
         : [],
     idle: () => until('the job ends', async () => !(await runtime!.codingJobList()).some((j) => j.state === 'running')),
@@ -473,6 +475,71 @@ it('NERV hides a secret as people write it in a chat, and leaves ordinary text',
     assert.equal(redactValue(said), said);
 });
 
+it('B-598-T04: NERV hides a secret with words before the colon, a code that opens something, and a name with its password', () => {
+  for (const [said, ...values] of [
+    ['la password per la stampante: Gufo-5521', 'Gufo'],
+    ['password del router di casa : gufo5521', 'gufo'],
+    ['Password della stampante: gufo', 'gufo'],
+    ['the password for the printer: Owl-5521', 'Owl'],
+    ['passphrase of the backup disk: "brown owl 5521"', 'brown', '5521'],
+    ['il codice del portone 73915', '73915'],
+    ['Codice del cancello: 73915#', '73915'],
+    ["il codice dell'allarme di casa è 73915", '73915'],
+    ['codice per la cassaforte A7391', 'A7391'],
+    ['the gate code is 73915', '73915'],
+    ['alarm code 73915', '73915'],
+    ['the code for the front door is 73915', '73915'],
+    ['le credenziali della stampante sono gufo / Nido-5521', 'gufo', 'Nido'],
+    ['credenziali: gufo/nido5521', 'gufo', 'nido'],
+    ['credenziali: gufo/Nido12xy', 'gufo', 'Nido'],
+    ['credenziali: gufo/Nido_12', 'gufo', 'Nido'],
+    ['credentials: owl/Ne5st', 'owl', 'Ne5st'],
+    ['le credenziali sono gufo/Nido12xy', 'gufo', 'Nido'],
+    ['The credentials are owl / Nest-5521.', 'owl', 'Nest'],
+    ['credentials for the printer: owl:Nest-5521', 'owl', 'Nest'],
+    ['il codice della porta è 73915', '73915'],
+    ['codice della porta: 73915', '73915'],
+    ['la password del wifi: Gufo', 'Gufo'],
+    ['la password del wifi: guFo e basta', 'guFo'],
+  ] as const) {
+    const kept = redactValue(said);
+    for (const value of values) assert.ok(!kept.includes(value), `${said} -> ${kept}`);
+    assert.match(kept, /\[redacted\]/);
+    assert.equal(redactValue(kept), kept, 'hiding again changes nothing');
+  }
+  for (const said of [
+    'Password per la stampante: come la cambio?',
+    'Password del router: Dove la trovo?',
+    'Password for the printer: how do I change it?',
+    'la password della stampante: scaduta',
+    'password reset page: https://example.invalid/Reset1',
+    'password manager: Bitwarden',
+    'il codice della porta non funziona',
+    'il codice della porta è cambiato nel 2024',
+    'the code of the login page has 1200 lines',
+    'the door code is wrong',
+    'access codes 2024 report',
+    'codice di sicurezza: vedi B-598-T04',
+    'le credenziali sono sbagliate / scadute',
+    'le credenziali sono in /etc/nerv/Casa1',
+    'credentials in src/Config2.ts',
+    'The credentials are at https://example.invalid/Page1',
+    'credenziali: https://example.invalid/Page1',
+    // A port, a line, a version, a file; who reads them; a sentence after the colon.
+    'il codice della porta 8080',
+    'il codice della porta COM3 non risponde',
+    'codice per la porta USB2.0',
+    'the code for the login at line 1200',
+    'code for login v1.2.3',
+    'main entry code src/main.ts2',
+    'credentials are read/Written by NERV',
+    'credentials are client/Server1',
+    'credentials: client/Server1',
+    'la password del wifi: Marco la sa',
+  ])
+    assert.equal(redactValue(said), said);
+});
+
 it('hiding a long text takes no time', () => {
   for (const part of [
     'key=',
@@ -487,6 +554,12 @@ it('hiding a long text takes no time', () => {
     'password a b c d ',
     '1:',
     'key":"',
+    'password per la stampante: ',
+    'password a b c d: ',
+    'codice della porta ',
+    'codice della porta di casa è ',
+    'credenziali sono a / ',
+    'credenziali a b c d: ',
   ])
     for (const text of [part.repeat(Math.ceil(160_000 / part.length))]) {
       const from = performance.now();

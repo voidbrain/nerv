@@ -3,8 +3,11 @@
  * sweep of a coding repository (the repository's own tools/worktree-sweep.mjs, with --apply).
  */
 import { execFile, type ExecFileException } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, realpathSync, statfsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statfsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { promisify } from 'node:util';
+import { repositoryGitEnvAsync } from './coding-job-git-env.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { databasePath } from './config.ts';
 
@@ -44,6 +47,7 @@ export function shortOfSpace(home: string, source: string, free = () => freeGB(s
 
 const SWEEP_MINUTES = 30;
 const MAX_WHY = 200;
+const MAX_LINE = 2000;
 const MAX_OUTPUT_MB = 16;
 
 /** The repository's folder as given and as it really is; read before the sweep, since it can be gone after it. */
@@ -108,20 +112,111 @@ function sweepFailure(error: ExecFileException, stderr: string, folders: readonl
   return end + (said && `: ${said.length > MAX_WHY ? `${said.slice(0, MAX_WHY - 1)}…` : said}`);
 }
 
+/** B-559-T02: a sweep that failed, with what it had said about leftovers until then. */
+export class SweepFailed extends Error {
+  readonly lines: readonly string[];
+  constructor(why: string, lines: readonly string[]) {
+    super(why);
+    this.lines = lines;
+  }
+}
+
 /**
- * Runs `node tools/worktree-sweep.mjs --apply` in the repository; a repository without the tool is left alone. A sweep
- * that fails rejects with why.
+ * B-559-T02: what a sweep printed about the leftovers in the temporary folder: every line after the worktrees' sum, a
+ * path as its last name only. The lines that count one batch are left out, for the entry's own line follows; when none
+ * does, because the sweep was stopped, they are added up.
  */
-export function sweepRepo(localPath: string): Promise<void> {
+function leftoverLines(stdout: string): string[] {
+  const lines = stdout.split(/\r?\n/).filter(Boolean);
+  const sum = lines.findIndex((line) => /^\d+ worktree\(s\), /.test(line));
+  const said: string[] = [];
+  const batches = new Map<string, number>();
+  for (const line of sum < 0 ? [] : lines.slice(sum + 1)) {
+    const batch = /^(\S+\*): (\d+) removed$/.exec(line);
+    if (batch) batches.set(batch[1]!, (batches.get(batch[1]!) ?? 0) + Number(batch[2]));
+    else
+      said.push(
+        redactOutput(line.slice(0, MAX_LINE))
+          .replace(/(?<![\w.~-])\/\S*\//g, '')
+          .replace(/\p{Cc}/gu, ' '),
+      );
+  }
+  for (const [name, removed] of batches)
+    if (!said.some((line) => line.startsWith(`${name} `))) said.push(`${name}: ${removed} removed`);
+  return said;
+}
+
+const NOT_JUDGED = /^\d+ worktrees? kept, not judged: /;
+/** B-559-T02: why the sweep could not judge some worktrees, when `line` says so. */
+export const notJudged = (line: string): string | undefined =>
+  NOT_JUDGED.test(line) ? line.replace(NOT_JUDGED, '') : undefined;
+/** The line that says how many worktrees the sweep kept because it could not judge them; none when it judged all. */
+function unjudgedLine(stdout: string, folders: readonly string[]): string[] {
+  const whys = stdout.split(/\r?\n/).flatMap((line) => {
+    // "path  [branch]  size  state: kept"
+    const state = /^.*? {2}\[[^\]]*\] {2}.*? {2}(.*): kept$/.exec(line)?.[1] ?? '';
+    const unread =
+      /^cannot be judged: |^whether .* links to it cannot be read|^processes cannot be |^the job database .* cannot be read/;
+    return unread.test(state) ? [state.replace(/^cannot be judged: /, '')] : [];
+  });
+  if (!whys.length) return [];
+  const why = [...new Set(whys)]
+    .slice(0, 3)
+    .map((w) => withoutPaths(w.slice(0, 10 * MAX_WHY), folders).slice(0, MAX_WHY));
+  return [`${whys.length} worktree${whys.length === 1 ? '' : 's'} kept, not judged: ${[...new Set(why)].join('; ')}`];
+}
+
+const OTHER_COPY = 'its tools/worktree-sweep.mjs is not the one on origin/';
+/** B-559-T02: the branch whose tool is another one than the copy that ran, when a line says so. */
+export const otherCopy = (lines: readonly string[]): string | undefined =>
+  lines.find((line) => line.startsWith(OTHER_COPY))?.slice(OTHER_COPY.length);
+/**
+ * A sweep runs from the repository's own folder, which can be far behind: its copy of the tool against the branch as
+ * last fetched, by the names of the two blobs; nothing is fetched or written. What cannot be compared says nothing.
+ */
+async function otherCopyLine(localPath: string, tool: string, branch: string): Promise<string[]> {
+  try {
+    const bytes = readFileSync(tool);
+    const env = await repositoryGitEnvAsync(localPath);
+    const args = ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}:tools/worktree-sweep.mjs`];
+    const theirs = (await promisify(execFile)('git', args, { cwd: localPath, env })).stdout.trim();
+    const blob = (b: Buffer) =>
+      createHash(theirs.length === 64 ? 'sha256' : 'sha1')
+        .update(`blob ${b.length}\0`)
+        .update(b)
+        .digest('hex');
+    // Windows can check a file out with its own line ends.
+    const same = blob(bytes) === theirs || blob(Buffer.from(bytes.toString().replaceAll('\r\n', '\n'))) === theirs;
+    return same ? [] : [OTHER_COPY + branch];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Runs `node tools/worktree-sweep.mjs --apply` in the repository and gives what it said about leftovers, the worktrees
+ * it could not judge, and whether its copy is not the one on origin's `branch`; undefined for a repository without the
+ * tool, which is left alone. A sweep that fails rejects with why (SweepFailed).
+ */
+export async function sweepRepo(
+  localPath: string,
+  timeout = SWEEP_MINUTES * 60_000,
+  branch = 'main',
+): Promise<string[] | undefined> {
   const tool = join(localPath, 'tools', 'worktree-sweep.mjs');
-  if (!existsSync(tool)) return Promise.resolve();
+  if (!existsSync(tool)) return undefined;
   const folders = foldersOf(localPath);
+  const copy = await otherCopyLine(localPath, tool, branch);
   return new Promise((resolve, reject) => {
     execFile(
       process.execPath,
       [tool, '--apply'],
-      { cwd: localPath, timeout: SWEEP_MINUTES * 60_000, maxBuffer: MAX_OUTPUT_MB * 1024 * 1024 },
-      (error, _stdout, stderr) => (error ? reject(new Error(sweepFailure(error, stderr, folders))) : resolve()),
+      { cwd: localPath, timeout, maxBuffer: MAX_OUTPUT_MB * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        const lines = [...copy, ...unjudgedLine(stdout, folders), ...leftoverLines(stdout)];
+        if (error) reject(new SweepFailed(sweepFailure(error, stderr, folders), lines));
+        else resolve(lines);
+      },
     );
   });
 }

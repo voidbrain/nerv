@@ -15,12 +15,26 @@ const START_OF_WORD = String.raw`(?<![\p{L}\p{N}_])`;
 const VALUE = String.raw`(?!["'«]?\[redacted\])(?:"[^"\n]+"|«[^»\n]+»|\S+)`;
 /** "of the router": what may stand between a secret's name and "is". */
 const OF = String.raw`(?:\s{1,5}[\p{L}'’-]{1,20}){1,5}`;
+/** What a code or a key opens. */
+const LOCK =
+  '(?:access|door|gate|alarm|safe|security|verification|unlock|login|entry|private|accesso|porta|portone|cancello|allarme|cassaforte|sicurezza|verifica|sblocco|privat[ao])';
+/** "The code of the front door", "the gate code", and "of the house" after it. */
+const LOCK_CODE = anyCase(
+  `(?:${LOCK} code|(?:code|codice) (?:(?:of|for|to|di|per|del|della|dell['’]|al|alla|the|la|il|l['’]|my|mi[ao]|front|back|main) ?){0,4}${LOCK})(?:\\s{1,5}(?:di|del|della|of|for|at)(?:\\s{1,5}[\\p{L}'’-]{1,20}){1,3})?`,
+);
+/** The same with nothing between the code and what it opens ("alarm code 73915"). */
+const LOCK_CODE_BARE = LOCK_CODE.replaceAll('login|entry|', '')
+  .replaceAll('porta|', '')
+  .replace('(?:di|del|della|of|for|at)', '(?:di|del|della|of)');
 /** What people say of a password that is not the password. */
 const SAID_OF_ONE = anyCase(
   '(?:sbagliat[ao]|errat[ao]|giust[ao]|corrett[ao]|scadut[ao]|cambiat[ao]|salvat[ao]|vecchi[ao]|nuov[ao]|debole|sicur[ao]|obbligatori[ao]|' +
     'richiest[ao]|necessari[ao]|vuot[ao]|stat[ao]|sempre|ancora|già|solo|troppo|molto|poco|non|un|una|la|il|lo|quella|quello|nel|nella|in|su|da|per|' +
     'wrong|right|correct|incorrect|expired|changed|saved|old|new|weak|strong|required|needed|missing|empty|invalid|valid|safe|always|still|already|' +
     'only|too|very|not|no|a|an|the|in|on|for|from|being|used|stored|kept|hidden|set|ok)',
+);
+const ASKING = anyCase(
+  '(?:quant[oaie]|come|cosa|che|chi|dove|quando|perch[eé]|qual[ei]?|how|what|where|when|why|who|which)',
 );
 /**
  * B-598-T02: how people write a secret in a chat. Not for code or a job's output, where such words are ordinary. A look
@@ -35,11 +49,17 @@ const TYPED_PATTERNS: RegExp[] = [
   `(${anyCase('api[ -]?key')}\\s{1,5})(?=\\S{0,200}\\d)(?=\\S{0,200}[A-Za-z])(?=\\S{8})${VALUE}`,
   `(${anyCase('pin')}(?:(?:${OF})?\\s{1,5}${IS}|\\s{0,5}[=:])?\\s{0,5})\\d{4,12}(?!\\d)`,
   `(${CODE}(?:(?:${OF})?\\s{1,5}${IS}|\\s{0,5}[=:])?\\s{1,5})(?=\\S{0,200}\\d)(?=\\S{4})${VALUE}`,
+  // B-598-T04: "the password for the printer: …", the code of a door, and a name with its password.
+  `(${PASSWORD}(?!\\s{1,5}${anyCase('(?:manager|policy|rules?|length)')})${OF}\\s{0,5}:\\s{0,5})(?!${anyCase('https?:')}|${ASKING}(?![\\p{L}\\p{N}])|${SAID_OF_ONE}(?![\\p{L}\\p{N}]))(?=\\S{0,200}[\\d@#$%^&*_+=~]|\\S{1,200}\\p{Lu}|["«]|\\S{4,200}\\s{0,5}(?:\\n|$))${VALUE}`,
+  `(${LOCK_CODE}(?:\\s{1,5}${IS}|\\s{0,5}:)\\s{1,5})(?![A-Z]-\\d)(?=\\S{0,200}\\d)(?=\\S{4})${VALUE}`,
+  `(${LOCK_CODE_BARE}\\s{1,5})(?![A-Z]-\\d|\\S{0,200}[/.]\\S)(?=\\S{0,200}\\d)(?=\\S{4})${VALUE}`,
+  `(${anyCase('(?:credenziali|credentials)')}(?:${OF})?(?:\\s{1,5}${anyCase('(?:sono|are)')}\\s|\\s{0,5}:)\\s{0,5})(?!${anyCase('https?:')})[^\\s/:|]{1,80}(?:\\s{1,3}[/|]\\s{1,3}|[|:])(?=\\S{0,200}[\\d\\p{Lu}@#$%^&*_+=~])\\S{4,}`,
+  // The same pair with a bare slash, told from a path or a choice.
+  `(${anyCase('(?:credenziali|credentials)')}(?:${OF})?(?:\\s{1,5}${anyCase('(?:sono|are)')}\\s|\\s{0,5}:)\\s{0,5})(?!${anyCase('https?:')})[^\\s/:|]{1,80}/(?=\\S{0,200}(?:\\d{2}|\\p{L}\\d\\p{L}|[@#$%^&*+=~]))\\S{4,}`,
 ].map((source) => new RegExp(START_OF_WORD + source, 'gu'));
 
 /** "Token: how many …?": a question after a secret's name, all of it words. */
-const QUESTION =
-  /^(?:quant[oaie]|come|cosa|che|chi|dove|quando|perch[eé]|qual[ei]?|how|what|where|when|why|who|which)(?![\p{L}\p{N}])[\p{L}'’, ]*\?/iu;
+const QUESTION = new RegExp(`^${ASKING}(?![\\p{L}\\p{N}])[\\p{L}'’, ]*\\?`, 'iu');
 
 /**
  * B-598-T02: `redactOutput` for what people and models say in a conversation: it knows more ways to say a secret, and
@@ -81,8 +101,6 @@ const NAMES_SECRET =
   /(?<![\p{L}\p{N}])(?:passwords?|passwd|pwd|passphrase|passcode|parol[ae] d['’]ordine|secrets?|segret[oaie]|credentials?|credenzial[ei]|api[ _-]?(?:keys?|tokens?|codes?)|pin|otp)(?![\p{L}\p{N}])/iu;
 /** Ordinary words too (code to write, tokens to count, a key to press): a secret when the question says what they open. */
 const OPENER = '(?:codes?|codic[ei]|keys?|chiav[ei]|tokens?)';
-const LOCK =
-  '(?:access|door|gate|alarm|safe|security|verification|unlock|login|entry|private|accesso|porta|portone|cancello|allarme|cassaforte|sicurezza|verifica|sblocco|privat[ao])';
 const NAMES_OPENER = new RegExp(
   `(?<![\\p{L}\\p{N}])(?:${LOCK} ${OPENER}|${OPENER} (?:(?:of|for|to|di|per|del|della|dell['’]|al|alla|the|la|il|l['’]|my|your|mi[ao]|tu[ao]) ?){0,3}${LOCK})(?![\\p{L}\\p{N}])`,
   'iu',

@@ -13,6 +13,7 @@ import {
 import { isPendingPrinterStatus } from './printer-status.ts';
 import { randomUUID } from 'node:crypto';
 import { sortieRef } from './brief.ts';
+import { actionLine, StartedElsewhere } from './action-line.ts';
 import { GrantDenied } from './ledger-approvals.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
@@ -647,7 +648,7 @@ export class StoreSorties {
     this.runningActions.add(actionId);
     const settled = (outcome: RunOutcome): RunOutcome => {
       this.runningActions.delete(actionId);
-      if (this.host.store.leftToNextStart(actionId)) return outcome;
+      if ('elsewhere' in outcome || this.host.store.leftToNextStart(actionId)) return outcome;
       try {
         this.settleRun(sortieId, tool, outcome);
       } catch (e) {
@@ -1241,6 +1242,7 @@ export class StoreSorties {
     const failed = (e: unknown): RunOutcome => ({
       error: e instanceof Error ? e.message : 'Executor failed.',
       ...(e instanceof OutcomeUnknown ? { unknown: true } : {}),
+      ...(e instanceof StartedElsewhere ? { elsewhere: true } : {}),
     });
     let raw: unknown;
     try {
@@ -1251,20 +1253,13 @@ export class StoreSorties {
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
         ...(approvalId ? { approvalId } : {}),
-        line: {
-          wait: (ms) => this.host.ledger.waitInLine(actionId, ms),
-          leave: () =>
-            !this.host.store.stopping() &&
-            this.host.store.queueGrantHolds(approvalId) &&
-            this.host.ledger.leaveLine(actionId),
-          late: (outcome) => {
-            try {
-              this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
-            } catch (e) {
-              console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
-            }
-          },
-        },
+        line: actionLine(this.host, { sortieId, actionId, tool, approvalId }, (outcome) => {
+          try {
+            this.ran(sortieId, actionId, tool, outcome, execT0, deferRemote);
+          } catch (e) {
+            console.error(`${tool} in ${sortieId}: its late result was not recorded: ${String(e)}`);
+          }
+        }),
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -1304,6 +1299,7 @@ export class StoreSorties {
   ): RunOutcome {
     if (this.host.store.leftToNextStart(actionId)) return ranOutcome;
     if (this.host.ledger.waits(actionId)) this.host.ledger.dropFromLine(actionId);
+    if ('elsewhere' in ranOutcome) return ranOutcome;
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
     // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.

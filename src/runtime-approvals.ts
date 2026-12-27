@@ -7,7 +7,7 @@ import type { ProcessClient } from './process-client.ts';
 import type { Effect, Pattern } from './policy.ts';
 import { cutText } from './chat-secrets.ts';
 import { ownerLanguage, readConfig } from './config.ts';
-import { GITHUB_WRITE_TOOLS, parsePrTarget } from './github-actions.ts';
+import { cardTarget, HEAD_BOUND_TOOLS } from './github-actions.ts';
 import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
@@ -416,7 +416,7 @@ export class RuntimeApprovals {
     const refuse = (why: string) => new RpcFault(REFUSED_BEFORE_GATE, why.slice(0, 500));
     try {
       const allowlist = this.host.home ? (readConfig(this.host.home).codingRepos ?? []).map((r) => r.id) : [];
-      const target = parsePrTarget(action.args, allowlist);
+      const target = cardTarget(action.tool, action.args, allowlist);
       if (!this.host.githubPr) throw new Error('PR states cannot be read here.');
       const view = await this.host.githubPr(target.repo, target.pr, { fresh: true });
       if (view.state !== 'ready') throw new Error(view.reason);
@@ -439,7 +439,7 @@ export class RuntimeApprovals {
 
   async gate(sortieId: string, proposed: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
     let action = proposed;
-    if (GITHUB_WRITE_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
+    if (HEAD_BOUND_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
     const startsPrint =
       action.tool === 'printer.start' || (action.tool === 'kaji.run' && action.args.tool === 'printer.start');
     const { pattern, effect, intent, cloudAllowed, plate, start } = (await this.host.nervous.call('actions.preview', {

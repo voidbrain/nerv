@@ -1,8 +1,9 @@
 import type { Tool, Trust } from './policy.ts';
+import { GITHUB_LIMITS, OutcomeUnknown, type ActionLine } from './late-action.ts';
 import { DOCUMENTS_IN } from './outside-text.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
-import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
+import { askToLand, parsePrTarget, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
 import { requestLanguage, type ToolDoc } from './misato.ts';
@@ -319,7 +320,7 @@ export const builtinTools: Tool[] = [
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
-  // job's own worktree and branch) and approve the job's PR (gh pr review --approve). No tool merges: merge-when-green.
+  // job's own worktree and branch) and approve the job's PR (src/approve-pr.ts). No tool merges: merge-when-green.
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
@@ -540,13 +541,13 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'lists.set_done',
     effect: 'write-local',
-    about: 'Marks an item done or undone in a named list by item text or id.',
+    about: 'Marks an item done or undone in a named list.',
     args: '{"list": list name, "item": item text or id, "done": boolean}',
   },
   {
     name: 'lists.remove_item',
     effect: 'write-local',
-    about: 'Removes an item from a named list by item text or id.',
+    about: 'Removes an item from a named list.',
     args: '{"list": list name, "item": item text or id}',
   },
   {
@@ -571,14 +572,14 @@ const rawToolDocs: ToolDoc[] = [
     name: 'gmail.send',
     effect: 'irreversible',
     about: 'Sends a Gmail draft or message as a Blue action and reads back the sent message.',
-    args: '{"draftId"?: string, "to"?: string, "subject"?: string, "body"?: string}',
+    args: '{"draftId"?, "to"?, "subject"?, "body"?: strings}',
   },
   {
     name: 'fpv.blackbox_report',
     effect: 'read',
     about:
       'Analyzes a decoded Betaflight blackbox CSV locally: per-axis spectrum, per-motor stats, ranked causes and limits.',
-    args: '{"csv": decoded Betaflight CSV text}',
+    args: '{"csv": the CSV text}',
   },
   {
     name: 'fpv.import_build',
@@ -607,8 +608,8 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'docs.show',
     effect: 'read',
-    about: 'Shows a saved document verbatim by id or title (and optional category).',
-    args: '{"id"?: document id, "title"?: document title, "category"?: category name}',
+    about: 'Shows a saved document verbatim by id or title.',
+    args: '{"id"?, "title"?, "category"?: strings}',
   },
   {
     name: 'docs.compute',
@@ -622,7 +623,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-local',
     about:
       "Proposes saving a recipe or other document in a category (local-only by default), always on the owner's approval card first.",
-    args: '{"title": document title, "category": category name, "body": verbatim document text}',
+    args: '{"title": string, "category": string, "body": verbatim text}',
   },
   {
     name: 'docs.edit',
@@ -640,21 +641,21 @@ const rawToolDocs: ToolDoc[] = [
     name: 'sorties.explain',
     effect: 'read',
     about:
-      "Reads a sortie's ledger record by short ID, or lists recent ones with no ref: decision, ballot (each seat's vote and reason), peer seats, consultant advice, approver, time.",
+      "Reads a sortie's ledger record by short ID, or lists recent ones with no ref: decision, each seat's vote and reason, consultant advice, approver, time.",
     args: '{"ref"?: "S-1A2B" or hex prefix, "limit"?: 1 to 20}',
   },
   {
     name: 'approvals.list',
     effect: 'read',
     about:
-      'Lists what waits for the owner: pending approval cards (sortie short ID, title, tool, arguments, Pattern, reason, ballot verdicts, expiry) and open clarification questions.',
+      'Lists what waits for the owner: pending approval cards (sortie ID, tool, arguments, reason, verdicts, expiry) and open clarification questions.',
     args: 'none, {}',
   },
   {
     name: 'agency.status',
     effect: 'read',
     about:
-      "Reads this base's health (state, degraded reasons, model routes, pending reminders) and each enrolled base's status (id, name, this or main base, online, last seen, health and reasons, channel).",
+      "Reads this base's health (state, degraded reasons, model routes, pending reminders) and each enrolled base's (name, this or main base, online, last seen, health, channel).",
     args: '{"base"?: base id or name}',
   },
   {
@@ -701,7 +702,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'pilots.merge',
     effect: 'write-local',
     about: 'Proposes merging two overlapping pilots, keeping versioned lineage. Owner approval first.',
-    args: '{"sourceIds": [leftId, rightId], "id": target pilot id, "name"?: string, "domain"?: string, "keywords"?: [words]}',
+    args: '{"sourceIds": [leftId, rightId], "id": target pilot id, "name"?, "domain"?: strings, "keywords"?: [words]}',
   },
   {
     name: 'pilots.tools',
@@ -719,21 +720,21 @@ const rawToolDocs: ToolDoc[] = [
     name: 'batteries.chat',
     effect: 'write-local',
     about:
-      'Sets battery charge state (charged, discharged, stored) from an Italian or English phrase; asks when a battery number is ambiguous across series.',
-    args: '{"phrase": Italian or English battery phrase}',
+      'Sets battery charge state (charged, discharged, stored); asks when a battery number is ambiguous across series.',
+    args: '{"phrase": Italian or English}',
   },
   {
     name: 'fleet.chat',
     effect: 'write-local',
     about:
-      'Records FPV crashes, answers last-crash and spare-count questions, adds a drone with parts, replaces a part, sets new/used spare stock, adds a drone model ("nuovo modello di drone X"), links a drone to it ("il drone Smoke è un X"), adds or shares a printed part ("parte stampata per X: piedini, file x/foot.stl, 4 pezzi, profilo P"), or records a battery damage note, from an Italian or English phrase; asks back (needsAnswer) when drone, position, model, file or profile is ambiguous or unknown. Local fleet and battery data only.',
-    args: '{"phrase": Italian or English fleet or battery damage phrase}',
+      'Records FPV crashes, answers last-crash and spare-count questions, adds a drone with parts, replaces a part, sets new/used spare stock, adds a drone model ("nuovo modello di drone X"), links a drone to it ("il drone Smoke è un X"), adds or shares a printed part ("parte stampata per X: piedini, file x/foot.stl, 4 pezzi, profilo P"), or records a battery damage note; asks back (needsAnswer) when drone, position, model, file or profile is ambiguous or unknown. Local fleet and battery data only.',
+    args: '{"phrase": Italian or English}',
   },
   {
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Resolves part, file, count and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
+      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Finds its file and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
     args: '{"phrase": the owner\'s Italian or English print request}',
   },
   {
@@ -752,7 +753,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'pantry.purchase',
     effect: 'write-local',
     about: 'Logs an ingredient purchase from a phrase ("ho comprato la farina") or an item name, with its date.',
-    args: '{"phrase"?: string, "item"?: string, "purchasedAt"?: ISO timestamp}',
+    args: '{"phrase"?, "item"?: strings, "purchasedAt"?: ISO timestamp}',
   },
   {
     name: 'pantry.shelf_life',
@@ -796,28 +797,28 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.reorder_pr',
     effect: 'write-external',
     about:
-      "Opens the coordinator's solution-order reorder PR after the owner's Orange card, re-validated against the card's base; never merges.",
+      "Opens the coordinator's solution-order reorder PR after the owner's card, re-validated against the card's base; never merges.",
     args: '{"refs": string[], "base": string, "deps"?: {ref: string[]}, "added"?: string[]}',
   },
   {
     name: 'solution.positions_pr',
     effect: 'write-external',
     about:
-      "Opens the coordinator PR for Now pins, area positions and area order after the owner's Orange card, re-validated against the Workshop's bases; never merges.",
-    args: '{"positions"?: {"now": string[], "areas": {area: string[]}}, "positionsBase"?: string, "areaOrder"?: string[], "areasBase"?: string}',
+      "Opens the coordinator PR for Now pins, area positions and area order after the owner's card, re-validated against the Workshop's bases; never merges.",
+    args: '{"positions"?: {"now": string[], "areas": {area: string[]}}, "areaOrder"?: string[], "positionsBase"?, "areasBase"?: strings}',
   },
   {
     name: 'solution.area_edit_pr',
     effect: 'write-external',
     about:
-      "Renames, adds or removes a project's area, or moves a step to another, after the owner's Orange card: a PR per repo touched; never merges.",
-    args: '{"repo": string, "op": {"kind": "rename"|"add"|"remove"|"move-step", "area"?: string, "to"?: string, "title"?: string, "after"?: string, "solutionAfter"?: string, "moveTo"?: string, "step"?: string, "from"?: string}}',
+      "Renames, adds or removes a project's area, or moves a step to another, after the owner's card: a PR per repo touched; never merges.",
+    args: '{"repo": string, "op": {"kind": "rename"|"add"|"remove"|"move-step", "area"?, "to"?, "title"?, "after"?, "solutionAfter"?, "moveTo"?, "step"?, "from"?: strings}}',
   },
   {
     name: 'solution.notes_pr',
     effect: 'write-external',
     about:
-      "Writes the owner's notes into their steps' task files as dated owner evidence after the owner's Orange card: a PR per repo; never merges.",
+      "Writes the owner's notes into their steps' task files as dated owner evidence after the owner's card: a PR per repo; never merges.",
     args: '{"notes": [{"ref": "repo:ID-Tnn", "text": string, "updated": ISO date}]}',
   },
   {
@@ -837,8 +838,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
-      "Drafts a new record with its first step in the picked project (from a Workshop search miss or an accepted Gap proposal), or one per finding accepted in a Summary panel, after the owner's Orange card: one PR with the next free IDs; never merges.",
-    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [as the Summary panel sends them]}',
+      "Drafts a new record with its first step in the picked project (a search miss or an accepted Gap), or one per accepted Summary finding, after the owner's card: one PR with the next free IDs; never merges.",
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex, "evidence": string}} or {"repo": string, "findings": [as the Summary panel sends them]}',
   },
   {
     name: 'coding.start_job',
@@ -861,14 +862,14 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about: "Approves a coding job's open PR with the owner's gh login after approval. Never merges.",
-    args: '{"jobId": string}',
+    about: "Approves a job's PR at that head after the owner's card; never merges.",
+    args: '"jobId", + as github.update_branch',
   },
   {
     name: 'bambu.handoff',
     effect: 'write-external',
     about: "Opens a sliced .gcode.3mf in Bambu Connect after the owner's approval card; returns the owner checklist.",
-    args: '{"gcode3mfPath": string, "profileName": string, "printTimeText"?: string, "filamentGrams"?: number, "printerName"?: string, "plateType"?: string, "nozzleSize"?: string, "amsMapping"?: string, "sourceFile"?: string, "repeats"?: integer}',
+    args: '{"gcode3mfPath": string, "profileName": string, "printTimeText"?, "printerName"?, "plateType"?, "nozzleSize"?, "amsMapping"?, "sourceFile"?: strings, "filamentGrams"?: number, "repeats"?: integer}',
   },
   {
     name: 'printer.start',
@@ -1134,8 +1135,8 @@ export async function bindBrowserClick(backend: ReminderBackend, args: Record<st
  * (120 s), gh (60 s), naming the PR in its step's record or deleting the branch (120 s) and the git calls around them.
  */
 export const PR_LIMITS = { waitMs: 300_000, runMs: 360_000 };
-/** Nobody knows whether the action took effect: it did not answer in time, or stopped before it answered. */
-export class OutcomeUnknown extends Error {}
+export { GITHUB_LIMITS, OutcomeUnknown, type ActionLine };
+const GITHUB_MS = GITHUB_LIMITS.waitMs + GITHUB_LIMITS.runMs + 10_000;
 /** Both and a margin, so that src/pr-worker.ts always answers first. */
 export const PR_WORKER_MS = PR_LIMITS.waitMs + PR_LIMITS.runMs + 10_000;
 /**
@@ -1167,6 +1168,11 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'solution.notes_pr': PR_WORKER_MS,
   'solution.runner_pr': PR_WORKER_MS,
   'solution.new_record_pr': PR_WORKER_MS,
+  'github.update_branch': GITHUB_MS,
+  'github.rerun_failed': GITHUB_MS,
+  'github.land_pr': GITHUB_MS,
+  'github.train_add': GITHUB_MS,
+  'coding.approve_pr': GITHUB_MS,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1180,14 +1186,6 @@ export function gateCallTimeoutMs(tool: string | undefined): number | undefined 
   if (tool === undefined) return Math.max(...Object.values(LATE_EXECUTOR_MS)) + 30_000;
   if (!(tool in LATE_EXECUTOR_MS)) return undefined;
   return lateExecutorMs(tool) + (tool === 'browser.click' ? 20_000 : 0) + 10_000;
-}
-export interface ActionLine {
-  /** It waits, at most this long: stopping it now means that it never happened. */
-  wait(ms: number): void;
-  /** It starts now; false when it was stopped, or NERV is stopping: it must not start. */
-  leave(): boolean;
-  /** What it came to after its time was over and its outcome was called unknown. */
-  late(outcome: { result: unknown } | { error: string }): void;
 }
 /** `ownerApproved`: the grant came from the owner approving this action's card (F-089-T06). */
 export interface ExecuteContext {
@@ -1962,15 +1960,7 @@ function executeRaw(
       );
     }
     case 'github.update_branch':
-    case 'github.rerun_failed': {
-      const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
-      const target = parsePrTarget(
-        args,
-        repos.map((r) => r.id),
-      );
-      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
-      return tool === 'github.update_branch' ? updateBranch(target, base) : rerunFailed(target, base);
-    }
+    case 'github.rerun_failed':
     case 'github.land_pr':
     case 'github.train_add': {
       const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
@@ -1978,19 +1968,15 @@ function executeRaw(
         args,
         repos.map((r) => r.id),
       );
+      const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
+      if (tool === 'github.update_branch') return updateBranch(target, base, context.line);
+      if (tool === 'github.rerun_failed') return rerunFailed(target, base, context.line);
       if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
-      // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
-      readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
-      const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
-      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state } satisfies Pick<
-        import('./lander.ts').LandingRow,
-        'repo' | 'pr' | 'head' | 'state'
-      >;
+      return askToLand(backend.lander, target, base, tool === 'github.land_pr' ? 'one' : 'train', context.line);
     }
     case 'coding.approve_pr': {
-      only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
-      return backend.codingJobs.approvePr(text(args, 'jobId'));
+      return backend.codingJobs.approvePr(args, context.line);
     }
     case 'queue.start_batch': {
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');

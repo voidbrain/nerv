@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 155 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 156 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -22142,6 +22142,42 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Decisions | — |
 | Opened | 2026-12-26 |
 | Verification | Test: test/windows-service-lifecycle.test.ts, test/node-bootstrap-races.test.ts, test/chat-page-words.test.ts, test/terminal-hang-up.test.ts |
+| Reviewed | 2026-12-26 |
+
+</details>
+
+---
+
+### B-621
+
+**No adviser was asked once NERV had more than 80 tools**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: every step is closed; the record's Check read on main a5a9a2339 (CI green, run 52155936656) by a reader who did not build it: test/consultant.test.ts passes (9). Review: a fresh-context read of PR #2775, nothing to fix; one note, not part of this bug: an adviser of another base (useRemoteConsultant) that fails is not logged, and nothing in NERV sets one today.
+
+| | |
+|---|---|
+| **Issue** | Since 2026-12-05 no pilot or consultant advised Misato in 41 requests, and nothing said so. NERV sends an adviser every tool it has (69 built in, plus the granted ones of other apps); the call takes at most 80, so it was refused before any model was asked, and the refusal was dropped. |
+| **Reproduce** | Grant tools of other apps until built-in and granted ones are more than 80, set roles.consultant, ask Misato anything: no misato.consult event. |
+| **Check** | With more than 80 tools the adviser is asked and gets the 80 closest to the request; a failed adviser call leaves one line in the service's log, without the request. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: every step is closed; the record's Check read on main a5a9a2339 (CI green, run 52155936656) by a reader who did not build it: test/consultant.test.ts passes (9). Review: a fresh-context read of PR #2775, nothing to fix; one note, not part of this bug: an adviser of another base (useRemoteConsultant) that fails is not logged, and nothing in NERV sets one today. 2026-12-26: opened; first step B-621-T01. 2026-12-27, read against the Check on main d3a794dfc (CI green, run 52126037399) by a reader who did not build it: it holds. With more than 80 tools the adviser is asked and gets 80, the ones the request names among them, and a failed call leaves one line without the request (test/consultant.test.ts, 9 pass); six live answers on 2026-12-27 are in B-621-T01. Nothing is left; the record can be closed.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | Pending |
 | Reviewed | 2026-12-26 |
 
 </details>

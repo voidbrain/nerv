@@ -10,7 +10,8 @@
     "TLS is required, but for 127.0.0.1 through an SSH forward; a server without TLS elsewhere is refused with the reason",
     "Each statement runs in a read-only transaction, one statement for each Run, with the limits of the SQLite window (F-174-T18: 1,000 rows, 5 MB, 10 seconds); a query ends when its window closes; at most 2 open connections",
     "Tables, columns, keys and rows as for SQLite; an error is redacted before it reaches the page; the ledger holds the label and counts, never the statement or the rows",
-    "A failing test first against a local throwaway server or a stand-in, never a database of the owner: a DELETE inside a WITH is refused by the engine"
+    "A failing test first against a local throwaway server or a stand-in, never a database of the owner: a DELETE inside a WITH is refused by the engine",
+    "From F-174-T82, closed 2026-12-27 for SQLite: writes to these servers, after \"Allow writes\" and a card for each statement (docs/decisions/coding-database-panel.md, section 3), are not in this read-only step; before it closes they have a step of their own, planned after it"
   ],
   "dependsOn": [
     "F-174-T18",

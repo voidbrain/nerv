@@ -1161,7 +1161,8 @@ test(
         // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
         // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
         // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
-        assert.equal(recorded.length, win32 ? 143 : 147);
+        // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
+        assert.equal(recorded.length, win32 ? 144 : 148);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1226,8 +1227,9 @@ test(
     // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
     // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
     // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
+    // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
     // B-615-T01 (deliberate): the planner's print phrases are eight more model cases.
-    assert.equal(listed.stdout.trim().split('\n').length, 370);
+    assert.equal(listed.stdout.trim().split('\n').length, 371);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1609,8 +1611,9 @@ test(
       // F-216-T10, F-216-T09 (deliberate): browser-workshop-q..u are five more system cases.
       // B-369-T04 (deliberate): browser-workshop-p and v..z are six more system cases.
       // B-369-T05 (deliberate): browser-workshop-aa..ad are four more system cases.
+      // B-369-T09 (deliberate): browser-workshop-ae is one more system case.
       // B-615-T01 (deliberate): the planner's print phrases add eight model cases (356).
-      assert.equal(scenarioChanged.pendingLines.length, 360);
+      assert.equal(scenarioChanged.pendingLines.length, 361);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

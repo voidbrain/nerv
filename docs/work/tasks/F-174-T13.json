@@ -35,7 +35,6 @@
     "src/cli.ts",
     "web/src/files-window.ts",
     "web/src/file-window.ts",
-    "web/src/code-theme.ts",
     "web/src/terminals-panel.ts",
     "test/files.test.ts",
     "test/coding-job-output.test.ts",

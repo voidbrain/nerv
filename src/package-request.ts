@@ -23,8 +23,14 @@ const NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
 /** An exact semantic version: no range, tag, URL or path. */
 const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
-/** The last request line of an agent's final text, checked; undefined when the job asked for nothing. */
-export function parsePackageRequest(text: string): PackageRequest | { error: string } | undefined {
+/**
+ * The last request line of an agent's final text, checked; undefined when the job asked for nothing. `hide` hides a
+ * secret in its why (B-598-T03), before it is cut: a part of one no longer looks like one.
+ */
+export function parsePackageRequest(
+  text: string,
+  hide: (why: string) => string = (why) => why,
+): PackageRequest | { error: string } | undefined {
   const line = text
     .split('\n')
     .map((l) => l.trim())
@@ -52,7 +58,7 @@ export function parsePackageRequest(text: string): PackageRequest | { error: str
   if (r.dev !== undefined && typeof r.dev !== 'boolean') return { error: 'dev is true or false' };
   const why =
     typeof r.why === 'string'
-      ? r.why
+      ? hide(r.why)
           .replace(/[\u0000-\u001f\u007f]+/g, ' ')
           .trim()
           .slice(0, 200)

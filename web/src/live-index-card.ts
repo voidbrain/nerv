@@ -1347,7 +1347,7 @@ export class LiveIndexCard implements OnInit {
   protected readonly riverTools = inject(RiverTools);
   /** F-166-T28: a Summary area row shows that area alone in the Workshop. */
   protected openAreaFromSummary(ref: string): void {
-    this.pickedAreas.set([ref]);
+    this.pickedAreas.set(ref ? [ref] : []);
     this.switchTab('graph');
   }
 

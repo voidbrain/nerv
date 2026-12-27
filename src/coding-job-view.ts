@@ -1,7 +1,7 @@
 import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv, SUBMODULES_TOO } from './coding-job.ts';
 import { redactDiff, redactFile, redactOutput } from './coding-job-output.ts';
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFileSync } from 'node:child_process';
+import { ghCall } from './gh-call.ts';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -29,7 +29,7 @@ export interface CodingJobView {
   /** F-090-T12: what the job view's Open PR card (coding.push_pr) needs. */
   baseBranch: string;
   worktreePath: string;
-  /** F-191-T19: the commit the diff describes; the Open PR card approves this one. */
+  /** F-191-T19: the commit the diff describes; the PR cards approve this one. */
   head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
@@ -98,11 +98,9 @@ export const defaultGh: GhRunner = (args, cwd) =>
   });
 
 /** B-436-T02: `defaultGh` as an asynchronous child process (same limit and environment), for a caller on a timer. */
-export async function defaultGhAsync(args: string[], cwd: string): Promise<string> {
+export async function defaultGhAsync(args: string[], cwd: string, timeout = 30_000): Promise<string> {
   const env = repositoryGitEnv(cwd, gitCommandEnv());
-  const run = promisify(execFile)('gh', args, { cwd, encoding: 'utf8', timeout: 30_000, env });
-  run.child.stdin?.end();
-  return (await run).stdout;
+  return ghCall(args, { cwd, env, timeout });
 }
 
 /** B-390: git about the job never follows the Git folders the job could rewrite (`jobWorktreeGitEnv`). */
