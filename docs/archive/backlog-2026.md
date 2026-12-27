@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 154 |
+| [2026-12-21 – 2026-12-27](#archive-week-2026-12-21) | 13 | 155 |
 | [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
@@ -22107,6 +22107,42 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-24 |
 | Verification | Test: test/b612-hidden-queue.test.ts, test/queue-runs.test.ts, test/queue-controls.test.ts |
 | Reviewed | 2026-12-24 |
+
+</details>
+
+---
+
+### B-620
+
+**Three tests fail now and then because they wait a fixed time**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green).
+
+| | |
+|---|---|
+| **Issue** | On a slow or busy machine these tests fail with nothing wrong in the code: test/node-bootstrap-races.test.ts (F-005, 'Bootstrap barrier timed out', Windows, 2026-12-26 on PR #2739), test/windows-service-lifecycle.test.ts:619 and test/chat-page-words.test.ts:205. Each one costs a rerun and holds a merge. |
+| **Reproduce** | Run each file while the machine is busy, or with its slow part delayed by hand: the test fails although the code did not change. |
+| **Check** | Each test waits for the event it needs, not for a time; with the slow part delayed by 5 s all three pass. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-27: Every step is closed on main 360151ab8 (CI run 52107330673, all green). 2026-12-26: opened; first step B-620-T01. 2026-12-26, B-620-T01: two more failed that day, each on a merge run: test/resume.test.ts:183 (Windows, #2742: it asked for `S-FFFF`, an id that a sortie had got by chance) and test/workshop-river-landing-read.browser.mjs:103 (#2744: it read the line at once instead of waiting for it). Changed: resume asks for an id no sortie has, the River test waits for its line, the bootstrap barrier waits up to 60 s instead of 15, the Windows look has 1 s instead of 0.1. test/chat-page-words.test.ts passed 9 of 9 on a busy Mac and is unchanged: read its error the next time it fails. Open then: the 5 s delay of the check was not tried, and chat-page-words had no known cause. 2026-12-26: test/terminal-hang-up.test.ts:94 (macOS run on main, red again after F-174-T77). Run 25 times on the real runner: one shell ended with 1, not 129. First read as a shell closed before it ran (all three now write a line and the fixed wait is gone), but 25 more runs still had one. It was a fault of the product: when the terminal's first process heard of the hang-up within about 0.3 ms after its shell had ended by it, the shell's code was lost (27 of 503 closes on a Mac). Its handler is no job of that shell any more (`&!` in `src/terminal-pty.ts`): 502 of 502 right, and a test of its own. tools/macos-node-tests.mjs cut the end of its own output with process.exit, so the values were missing from the log. 2026-12-26, B-620-T01 (branch coding/b-620-t01-58bc8a10): the 5 s delay tried on a Mac, by hand and not committed. The bootstrap races pass with every command 5 s late, chat-page-words with every model answer 5 s late (its old failure still has no known cause). The Windows test did not pass with a late doctor: its 1 s limit held for every look. Now only the look that must miss has a short limit, and the hang ends when that look gives up, not after 250 ms; it passes with the first answer and each one after the miss 5 s late. A doctor that is always 5 s late is refused by the product's own startup check (5 s a try), not by the test. Test: test/windows-service-lifecycle.test.ts (B-589), test/node-bootstrap-races.test.ts, test/chat-page-words.test.ts. Not run on Windows here: CI does.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-26 |
+| Verification | Test: test/windows-service-lifecycle.test.ts, test/node-bootstrap-races.test.ts, test/chat-page-words.test.ts, test/terminal-hang-up.test.ts |
+| Reviewed | 2026-12-26 |
 
 </details>
 
