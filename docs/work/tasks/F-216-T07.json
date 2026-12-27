@@ -4,13 +4,14 @@
   "parent": "F-216",
   "title": "A secret split over two of a claude job's text messages shows in neither the raw output nor the actions",
   "goal": "A secret split over two of a claude job's text messages shows in neither the raw output nor the actions",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-22, from the review of F-216-T02: each text block of a claude job goes to the raw output with a line break after it, and each is an action of its own. A secret cut in two between them is hidden by no pattern when no name comes before it (by reading, not tested): the raw output shows both halves. In one real run each text block came as its own message, so two cannot simply be joined",
     "A failing test first, invented values: a token cut in two over two text messages, with and without a name before it, in the raw output and in the actions' titles; the B-550 tests stay as they are and pass",
     "If a case cannot be hidden without hiding ordinary words, it is named and accepted in the record",
     "2026-12-26, implemented: the text messages of a claude job (CLI and Agent SDK) pass one reader (SplitSecrets, src/coding-job-output.ts) before the raw output and before the titles of the actions: it hides an unfinished token at the end of a message, and in the next message the rest of a secret that began in the one before, also over three messages. Tests in test/job-actions-stream.test.ts, committed failing first (11 kinds of secret, with and without a name before; a private key; ordinary words that must stay), and one in test/claude-sdk-runner.test.ts that fails without the change. The B-550 tests pass unchanged",
-    "2026-12-26, cases left, for hiding them would hide ordinary words: the rest of a value whose first part is already whole, or that follows only a name, when it is letters alone in one case (\"password:\" then \"hunter\", also \"Hunter\"); a second word of an unquoted password of several words; the letters of an sk- key cut before its first digit (sk-abc), and the first letters of a token cut inside its own start (\"gh\", then \"p_…\"), whose rest is hidden; a cut web-address password of digits alone, which reads like a port. Not covered here: the last message as the inbox notice and the job summary show it is read by itself, so the second half of a split secret can stand there (src/coding-agents.ts, src/claude-sdk-runner.ts)"
+    "2026-12-26, cases left, for hiding them would hide ordinary words: the rest of a value whose first part is already whole, or that follows only a name, when it is letters alone in one case (\"password:\" then \"hunter\", also \"Hunter\"); a second word of an unquoted password of several words; the letters of an sk- key cut before its first digit (sk-abc), and the first letters of a token cut inside its own start (\"gh\", then \"p_…\"), whose rest is hidden; a cut web-address password of digits alone, which reads like a port. Not covered here: the last message as the inbox notice and the job summary show it is read by itself, so the second half of a split secret can stand there (src/coding-agents.ts, src/claude-sdk-runner.ts)",
+    "2026-12-27, verified on main by a reader who did not build it, closed: SplitSecrets in src/coding-job-output.ts; test/job-actions-stream.test.ts (a secret cut over two and three messages, with and without a name before, a private key, ordinary words that stay, in the raw output and the titles) and test/claude-sdk-runner.test.ts. The cases that cannot be hidden are named above; the job's last message is F-216-T22."
   ],
   "dependsOn": [
     "F-216-T02"
@@ -41,9 +42,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h left: built",
-    "basis": "Built 2026-12-26. Not a measurement.",
-    "reviewed": "2026-12-26",
+    "estimate": "0 remaining",
+    "basis": "Built 2026-12-26. Not a measurement. Closed 2026-12-27 (verification).",
+    "reviewed": "2026-12-27",
     "agentHours": 0
   },
   "category": "code",
@@ -55,6 +56,10 @@
     {
       "pr": 2788,
       "note": "recorded"
+    },
+    {
+      "pr": 2844,
+      "note": "Verified on main and closed"
     }
   ]
 }

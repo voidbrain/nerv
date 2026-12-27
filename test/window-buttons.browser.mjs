@@ -187,7 +187,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         await picture('bar');
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('.bx-wl-bar', {})), { violations: [], undecided: [] });
+        // axe cannot always tell what is behind the small badge of a chip: its contrast is measured right below.
+        const below = { '[data-testid="tm-badge"]': 'measured by textContrast' };
+        assert.deepEqual(await evaluate(axeRun('.bx-wl-bar', below)), { violations: [], undecided: [] });
         assert.deepEqual(await evaluate(textContrast('.bx-wl-bar')), []);
         await evaluate(`${chip(shell)}.focus()`);
         await press('Enter');

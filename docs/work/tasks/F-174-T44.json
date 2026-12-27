@@ -4,13 +4,14 @@
   "parent": "F-174",
   "title": "One terminal in several views: one types and sets the size, the others watch",
   "goal": "One terminal in several views: one types and sets the size, the others watch",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-23 about 00:47 in chat: \"possibilities of multi windows / screens?\"; then, to the idea: \"ok all three, show me the pictures\"",
     "A failing test first. Today a session takes up to 8 viewers, each may type and the last resize wins (src/terminals.ts on F-174-T02's and F-174-T29's branches)",
     "The view the owner last pressed \"Type here\" in, or the only one, types and sets the size; the others show the same text, scaled or scrolled, with \"Type here\". The server refuses keys and sizes from the others",
     "When the typing view goes away, the next one that asks gets it; the program is never restarted. A paired phone follows the same rule and does not shrink the Mac's window by looking",
-    "Built 2026-12-27 on branch coding/f-174-t44-abbc1257: a view left alone after the typing one went away still asks with \"Type here\", so a phone never takes the size by looking; after a restart of NERV the first view to connect again types. The page is not yet seen in a browser: its browser test runs in CI, and no screenshot was made"
+    "Built 2026-12-27 on branch coding/f-174-t44-abbc1257: a view left alone after the typing one went away still asks with \"Type here\", so a phone never takes the size by looking; after a restart of NERV the first view to connect again types. The page is not yet seen in a browser: its browser test runs in CI, and no screenshot was made",
+    "2026-12-27, verified on main by a reader who did not build it, closed: src/terminals.ts; test/terminals.test.ts: keys and sizes of a watching view are refused, Type here moves both, the next that asks gets it, the program starts once, a paired phone that looks changes nothing; test/terminals.browser.mjs in English and Italian with axe, and its page looked at in a picture: the notice, Type here and the other view's size, scrolled."
   ],
   "dependsOn": [
     "F-174-T02"
@@ -34,7 +35,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Built 2026-12-27.",
+    "basis": "Estimated 2026-12-23 at agent speed. Not a measurement. Built 2026-12-27. Closed 2026-12-27 (verification).",
     "reviewed": "2026-12-27",
     "agentHours": 0,
     "baselineAgentHours": 1.5,
@@ -49,6 +50,10 @@
     {
       "pr": 2806,
       "note": "opened by NERV"
+    },
+    {
+      "pr": 2842,
+      "note": "Verified on main and closed"
     }
   ],
   "areas": [

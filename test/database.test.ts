@@ -195,9 +195,12 @@ test('what follows the statement is read once, whatever it holds', async (t) => 
 test('a database that is written meanwhile shows what was just written', async (t) => {
   const m = mac(t);
   const db = new DatabaseSync(join(m.data, 'nerv.sqlite'));
-  t.after(() => db.close());
-  db.exec("INSERT INTO sortie VALUES ('s-2')");
-  assert.equal((await m.query('SELECT * FROM sortie', 'nerv', 'nerv.sqlite')).rows.length, 2);
+  try {
+    db.exec("INSERT INTO sortie VALUES ('s-2')");
+    assert.equal((await m.query('SELECT * FROM sortie', 'nerv', 'nerv.sqlite')).rows.length, 2);
+  } finally {
+    db.close(); // Before the folder goes: Windows removes no file that is open.
+  }
 });
 
 test('a mistake in the statement says what SQLite says', async (t) => {
