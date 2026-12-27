@@ -4,10 +4,13 @@
   "parent": "B-564",
   "title": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
   "goal": "Failing test first: what the job runner does after a job runs its git calls without blocking the event loop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first through CodingJobs with the recorder of test/coding-job-event-loop.test.ts: after a job ends, jobBranchCommits (proposePr in src/coding-job-runner.ts and leaveOwnerCheck in src/design-doc-check.ts) and the list of changed files in leaveOwnerCheck still run git synchronously, found by reading on 2026-12-23. They become child processes the event loop does not wait for; the Open PR card and the owner's check stay the same.",
-    "The start guard of B-516-T07 relies on these calls blocking the nervous process between the job's end and its Open PR card. Before they stop blocking, the job keeps the repository until its card exists (or B-516-T08's hold does it); test/queue-start-two-processes.test.ts covers both."
+    "The start guard of B-516-T07 relies on these calls blocking the nervous process between the job's end and its Open PR card. Before they stop blocking, the job keeps the repository until its card exists (or B-516-T08's hold does it); test/queue-start-two-processes.test.ts covers both.",
+    "2026-12-27 (Q-03, batch 55), implemented on branch coding/b-564-t03-11b214bb, 0 h remain; tests committed first, failing with 17 blocking git calls and a repository freed before its card: jobBranchCommits, the changed files of leaveOwnerCheck and also testFirstRefusal (the check of a \"Failing test first\" step, which used the same calls) are child processes the event loop does not wait for. The job lets the repository go only after its Open PR card is written, whatever happens on the way (src/coding-job-runner.ts).",
+    "Changed requirement in test/queue-start-two-processes.test.ts: a pass between a job's end and its card now finds the repository held and starts nothing; before, it asked and was answered held. The guard of B-516-T07 stays for a pass that read the cards too early, and the test asks it directly.",
+    "Seen, not changed: under a queue's standing grant the push check (standingPushRefusal, called by proposeCodingPr in src/store.ts) and the count of a lane job's commits (onEnded in src/store.ts) still run git synchronously after a job."
   ],
   "dependsOn": [
     "B-564-T02"
@@ -17,6 +20,8 @@
     "src/coding-job.ts",
     "src/design-doc-check.ts",
     "test/coding-job-event-loop.test.ts",
+    "src/queue-start.ts",
+    "test/queue-start-two-processes.test.ts",
     "docs/work/tasks/B-564-T03.json"
   ],
   "capabilities": [
@@ -31,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-22 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-22",
-    "agentHours": 2
+    "reviewed": "2026-12-27",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [],

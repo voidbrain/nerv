@@ -855,7 +855,7 @@ export class CodingJobs {
           // B-551-T02: with no fix because the job skipped the step, it ends skipped: no PR and no retry.
           const completed = res.status === 'completed' && !res.limit && !asked && res.testResult.passed;
           const { stepId } = input;
-          const lacking = completed && stepId ? this.testFirst(repo, stepId, res.branch) : null;
+          const lacking = completed && stepId ? await this.testFirst(repo, stepId, res.branch) : null;
           const skipped = lacking?.cause === 'fix-missing' && queue !== undefined ? this.skippedStep(queueRow) : null;
           const refusal = skipped ? null : lacking;
           const skippedNote = skipped ? (skipped.note ? `skipped: ${skipped.note}` : 'skipped') : null;
@@ -879,15 +879,35 @@ export class CodingJobs {
             return res;
           }
           // B-464: a design document the job wrote gets an owner-check step on its branch, before its PR is proposed.
-          // B-564-T02: while the job still holds the repository, because a queue's start can come in between.
-          if (completed && !sentBack && !skipped && stepId) await this.ownerCheck(repo, res, stepId);
-          this.jobs.finish(
-            `coding-${runId}`,
-            !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
-              ? res.status
-              : 'failed',
-            `${sentBack ?? skippedNote ?? detail} ${actedBy}`,
-          );
+          // B-564-T02, B-564-T03: both while the job still holds the repository, because a queue's start can come in between.
+          const upTo = wentOn(runId) ? 'up to ' : '';
+          const tokensText =
+            res.reachedLimit && !res.spend.tokens
+              ? 'tokens not measured'
+              : res.spend.tokensUnknown && !res.spend.tokens
+                ? 'tokens unknown'
+                : `${upTo}${res.spend.tokens} tokens`;
+          const line =
+            `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
+            `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+            `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
+          let proposed = false;
+          try {
+            if (completed && !sentBack && !skipped) {
+              if (stepId) await this.ownerCheck(repo, res, stepId);
+              // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
+              const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
+              proposed = await this.proposePr(repo, jobId, stepId, res, actedBy, jobLine);
+            }
+          } finally {
+            this.jobs.finish(
+              `coding-${runId}`,
+              !sentBack && (res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started')
+                ? res.status
+                : 'failed',
+              `${sentBack ?? skippedNote ?? detail} ${actedBy}`,
+            );
+          }
           if (sentBack) {
             const line = `Coding job ${runId} (${repo.id}) sent back, no PR: ${sentBack}`;
             this.deps.notify(line, actor, notice('failed', sentBack));
@@ -954,21 +974,8 @@ export class CodingJobs {
               notice('skipped', skipped.note || res.testResult.summary),
             );
           else {
-            const upTo = wentOn(runId) ? 'up to ' : '';
-            const tokensText =
-              res.reachedLimit && !res.spend.tokens
-                ? 'tokens not measured'
-                : res.spend.tokensUnknown && !res.spend.tokens
-                  ? 'tokens unknown'
-                  : `${upTo}${res.spend.tokens} tokens`;
-            const line =
-              `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
-              `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${tokensText}${res.spend.costUsd ? `, ${upTo}$${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}${this.afterLimit(input, res)}`;
             const done = res.status === 'completed' && res.testResult.passed;
-            // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
-            const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
-            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
+            if (!proposed)
               this.deps.notify(
                 line,
                 actor,
@@ -1183,10 +1190,14 @@ export class CodingJobs {
   }
 
   /** B-476-T01, B-551-T01: why the job's branch is no 'Failing test first' step's work; null for any other step. */
-  private testFirst(repo: AllowedCodingRepo, stepId: string, branch: string): ReturnType<typeof testFirstRefusal> {
+  private async testFirst(
+    repo: AllowedCodingRepo,
+    stepId: string,
+    branch: string,
+  ): ReturnType<typeof testFirstRefusal> {
     if (!/^Failing test first\b/i.test(stepTitle(repo.localPath, stepId) ?? '')) return null;
     try {
-      return testFirstRefusal(repo, branch, isTestOnlyStep(stepResources(repo.localPath, stepId)));
+      return await testFirstRefusal(repo, branch, isTestOnlyStep(stepResources(repo.localPath, stepId)));
     } catch {
       // The branch cannot be read: proposePr says so on its own line, as before.
       return null;
@@ -1207,17 +1218,17 @@ export class CodingJobs {
    * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
    * stopped run (B-383): the owner opens that one from the job view if they want it.
    */
-  private proposePr(
+  private async proposePr(
     repo: AllowedCodingRepo,
     jobId: string,
     stepId: string | undefined,
     res: CodingJobResult,
     actedBy: string,
     line: CodingJobLine,
-  ): boolean {
+  ): Promise<boolean> {
     if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
     try {
-      const branch = jobBranchCommits(repo, res.branch);
+      const branch = await jobBranchCommits(repo, res.branch);
       if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
       this.deps.proposePr({
         jobId,
