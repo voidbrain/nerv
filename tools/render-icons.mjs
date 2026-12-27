@@ -1,16 +1,13 @@
 // Renders the PWA icons in web/public/icons/ from web/public/mark.svg (F-004-T01) with headless Chrome.
 // The mark is the owner's choice; the icons only place it on the `--bg` surface. Rerun after changing either:
-//   node tools/render-icons.mjs        (CHROME_BIN overrides the Chrome path)
+//   node tools/render-icons.mjs        (which browser: tools/test-chrome.mjs)
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { testChrome } from './test-chrome.mjs';
 
-const chrome =
-  process.env.CHROME_BIN ||
-  ['/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(
-    existsSync,
-  );
+const chrome = testChrome();
 if (!chrome) throw new Error('Install Chrome/Chromium or set CHROME_BIN.');
 const bg = /--bg:(#[0-9a-f]{6})/.exec(readFileSync('web/src/styles.css', 'utf8'))?.[1];
 if (!bg) throw new Error('No --bg token in web/src/styles.css.');
