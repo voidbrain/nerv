@@ -578,8 +578,8 @@ export class DatabaseWindow {
       this.said.set(`${found} · ${t.dbTook.replace('{ms}', String(got.ms))}`);
     } catch (e) {
       if (signal.aborted) return;
-      const { dbPrimary, dbPhone } = this.t();
-      const why = { primary: dbPrimary, phone: dbPhone, own: '' }[this.why() || 'own'];
+      const { dbCheckout, dbPhone } = this.t();
+      const why = { primary: dbCheckout, phone: dbPhone, own: '' }[this.why() || 'own'];
       if (!(e instanceof RequestError && e.code === 'write')) this.said.set(this.problem(e));
       else if (!this.writable()) this.said.set(why || this.problem(e));
       else if (this.grant()) await this.plan(this.sql(), signal);
@@ -693,7 +693,7 @@ export class DatabaseWindow {
       closed: t.dbClosed,
       using: t.dbUsing,
       never: t.dbNever,
-      primary: t.dbPrimary,
+      primary: t.dbCheckout,
       phone: t.dbPhone,
       long: t.dbLong,
       unnoted: t.dbUnnoted,

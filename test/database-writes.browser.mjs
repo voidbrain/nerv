@@ -127,7 +127,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ).json();
         await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
         const at = (/** @type {string} */ id) => `document.querySelector('[data-testid="${id}"]')`;
-        const press = (/** @type {string} */ id) => evaluate(`${at(id)}.querySelector('button').click()`);
+        const press = async (/** @type {string} */ id) => {
+          await until(`!!${at(id)}?.querySelector('button:not(:disabled)')`, 15000);
+          await evaluate(`${at(id)}.querySelector('button').click()`);
+        };
         await until(`!!${at('tm-database')}`, 30000);
         await press('tm-database');
         const field = `${at('db-open')}?.querySelector('input')`;
