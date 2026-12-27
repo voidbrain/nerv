@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "What a stopped request already did stays in Misato's context",
   "goal": "After a stop the owner can still say \"delete the one you just added\"",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "2026-12-27, from the review of F-130-T50: a request stopped before its answer is left out of Misato's context whole, so a reminder it had already added is unknown to the next question",
     "Failing test first: what already ran in a stopped request is in the next question's context as an action (the tool and what it made), without the owner's words; what did not run, or may have run, is not told as done",
-    "The words taken back stay out of every later question and digest, as in F-011-T18; a stopped request in which nothing ran leaves nothing"
+    "The words taken back stay out of every later question and digest, as in F-011-T18; a stopped request in which nothing ran leaves nothing",
+    "Review 2026-12-27: the next question reads the tool, the kind and the ID of what was made, never its name or another word of the result; only of tools NERV knows now that do not only read, and only when something changed (fleet.chat tells that in words only, so it is left out). It is added to the answered exchange before it, so stopped requests take none of the three places; with no answered exchange it is one of its own. The last three stopped requests that changed something. src/stopped-request.ts, test/stopped-request-actions.test.ts"
   ],
   "dependsOn": [
     "F-130-T50"

@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Ledger } from './ledger.ts';
 import { saidIn, type SaidPage } from './older-messages.ts';
 import type { ProcessClient } from './process-client.ts';
+import { STOPPED } from './stopped-request.ts';
 import type { TraceEvent } from './trace-event.ts';
 
 /** The events that are words of the owner or of Misato. */
@@ -74,11 +75,13 @@ export async function stillSeen(
     reply?: string;
     source?: string;
   }[];
-  return turns.map(({ request, reply, source }) => ({
-    request,
-    ...(reply ? { reply } : {}),
-    ...(source ? { sortieId: source } : {}),
-  }));
+  return turns
+    .filter((t) => t.request !== STOPPED)
+    .map(({ request, reply, source }) => ({
+      request,
+      ...(reply ? { reply } : {}),
+      ...(source ? { sortieId: source } : {}),
+    }));
 }
 
 /** F-250-T03: a page of what was said with Misato, before `before`; the newest page also says what she still sees. */

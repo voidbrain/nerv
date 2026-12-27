@@ -1,6 +1,7 @@
 import { promptArgs } from './printer-control.ts';
 import { LedgerQueries } from './ledger-queries.ts';
 import { LedgerApprovals, NOT_TAKEN_BACK } from './ledger-approvals.ts';
+import { withStopped } from './stopped-request.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { overlappingDomains } from './pilots.ts';
 import type { DatabaseSync } from 'node:sqlite';
@@ -892,13 +893,13 @@ export class Ledger {
       throw new Error('Invalid conversation.');
     const rows = this.db
       .prepare(
-        `SELECT sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
+        `SELECT sequence,sortie_id,payload FROM events WHERE kind='misato.request' AND CASE WHEN json_valid(payload) THEN json_extract(payload,'$.conversation') END=? AND created>? AND ${NOT_TAKEN_BACK} ORDER BY sequence DESC LIMIT ?`,
       )
-      .all(key, iso(now, -withinMs), limit) as { sortie_id: string; payload: string }[];
+      .all(key, iso(now, -withinMs), limit) as { sequence: number; sortie_id: string; payload: string }[];
     const hidden = this.db.prepare(
       "SELECT 1 FROM events WHERE sortie_id=? AND kind IN ('misato.request','misato.reply','action.done') AND json_extract(payload,'$.hidden')=1 LIMIT 1",
     );
-    return rows.reverse().map((r) => ({
+    return withStopped(this.db, key, iso(now, -withinMs), [this.tools, this.external], rows.reverse(), (r) => ({
       ...this.exchange(r.sortie_id, r.payload),
       ...(hidden.get(r.sortie_id) ? { secretGone: true as const } : {}),
     }));
