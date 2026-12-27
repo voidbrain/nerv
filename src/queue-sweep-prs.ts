@@ -27,6 +27,8 @@ const ON_ITS_PR = 'PR #';
 /** The notes NERV writes itself: its proposal, and what came of it before that. */
 const OWN_NOTE = /^sweep(: nothing to close| proposal:|: #|: left open)/;
 const BEFORE = ' · ';
+/** A step's repository, letter for letter (LIKE takes _ for any letter, and A for a). */
+const REPO = "substr(step, 1, instr(step, ':') - 1)";
 const NOT_STOPPED = "queue NOT IN (SELECT queue FROM queue_controls WHERE control = 'stopped')";
 
 export class SweepPrs {
@@ -36,7 +38,7 @@ export class SweepPrs {
     this.db = db;
     db.exec(
       'CREATE TABLE IF NOT EXISTS queue_sweep_prs(step TEXT NOT NULL, pr INTEGER NOT NULL, queue INTEGER NOT NULL, ' +
-        "batch INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('waiting','opening','opened','left')), branch TEXT, " +
+        "batch INTEGER NOT NULL, state TEXT NOT NULL CHECK(state IN ('waiting','opening','opened','left','closed')), branch TEXT, " +
         'approval TEXT, sweep_pr INTEGER, why TEXT, updated TEXT NOT NULL, PRIMARY KEY(step, pr))',
     );
   }
@@ -75,10 +77,10 @@ export class SweepPrs {
   waiting(repo: string): SweepRow[] {
     const rows = this.db
       .prepare(
-        `SELECT step, pr FROM queue_sweep_prs WHERE state = 'waiting' AND step LIKE ? AND ${NOT_STOPPED} ` +
+        `SELECT step, pr FROM queue_sweep_prs WHERE state = 'waiting' AND ${REPO} = ? AND ${NOT_STOPPED} ` +
           'ORDER BY updated, step',
       )
-      .all(`${repo}:%`) as unknown as SweepRow[];
+      .all(repo) as unknown as SweepRow[];
     // One step once, whatever its number of PRs.
     return [...new Map(rows.map((r) => [r.step, { step: r.step, pr: r.pr }])).values()];
   }
@@ -87,9 +89,9 @@ export class SweepPrs {
   unanswered(repo: string, now: Date): { branch: string; approval: string; due: boolean }[] {
     const rows = this.db
       .prepare(
-        "SELECT branch, approval, MAX(updated) AS at FROM queue_sweep_prs WHERE state = 'opening' AND step LIKE ? GROUP BY branch",
+        "SELECT branch, approval, MAX(updated) AS at FROM queue_sweep_prs WHERE state = 'opening' AND ${REPO} = ? GROUP BY branch",
       )
-      .all(`${repo}:%`) as { branch: string; approval: string; at: string }[];
+      .all(repo) as { branch: string; approval: string; at: string }[];
     return rows.map(({ at, ...r }) => ({ ...r, due: now.getTime() - Date.parse(at) >= UNANSWERED_MS }));
   }
 
@@ -108,12 +110,29 @@ export class SweepPrs {
 
   /** The PR is open: its batches' sweeps are done and name it. */
   opened(branch: string, pr: number, now: Date): void {
-    this.end("state = 'opened', sweep_pr = ?", [pr], branch, now);
+    transaction(this.db, () => {
+      // The step's rows for its other PRs go with it.
+      this.db
+        .prepare(
+          "UPDATE queue_sweep_prs SET state = 'closed', why = NULL, updated = ? WHERE state IN ('waiting', 'left') " +
+            "AND step IN (SELECT step FROM queue_sweep_prs WHERE state = 'opening' AND branch = ?)",
+        )
+        .run(now.toISOString(), branch);
+      this.end("state = 'opened', sweep_pr = ?", [pr], branch, now);
+    });
   }
 
   /** The PR did not open: its steps wait again. */
   back(branch: string, now: Date): void {
     this.end("state = 'waiting', branch = NULL, approval = NULL", [], branch, now);
+  }
+
+  /** Steps already closed on main, by whatever PR: nothing is left to say of them. */
+  closed(rows: readonly SweepRow[], now: Date): void {
+    const put = this.db.prepare(
+      "UPDATE queue_sweep_prs SET state = 'closed', updated = ? WHERE step = ? AND pr = ? AND state = 'waiting'",
+    );
+    for (const r of rows) put.run(now.toISOString(), r.step, r.pr);
   }
 
   /** These steps are for a person: why is said in their batch's sweep. */
