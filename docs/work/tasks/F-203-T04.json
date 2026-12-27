@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-203-T04",
+  "parent": "F-203",
+  "title": "Split web/src/database-window.ts",
+  "goal": "The Database window is in files of one purpose each, and its raised size ceiling goes",
+  "status": "planned",
+  "acceptance": [
+    "The sixth group raised the file's ceiling from 651 to 842 lines when it joined F-174-T82 and F-174-T92 (tools/source-size-ceilings.json); a raised ceiling does not stay",
+    "The window's parts (the choice of a database, the tables, the query with its card) are in files of their own, and the file is no longer than the 651 lines it had before, or under 600 with no ceiling at all",
+    "Nothing changes for the owner: the browser tests database-window, database-writes, open-database and window-start pass unchanged"
+  ],
+  "dependsOn": [
+    "F-174-T82",
+    "F-174-T92"
+  ],
+  "resources": [
+    "web/src/database-window.ts",
+    "web/src/database-write-card.ts",
+    "tools/source-size-ceilings.json",
+    "test/database-window.browser.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-27 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-27",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
