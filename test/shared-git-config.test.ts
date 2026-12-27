@@ -25,10 +25,13 @@ import {
   testFirstRefusal,
 } from '../src/coding-job.ts';
 import { checkCoordinatorLiveness } from '../src/coordinator-liveness.ts';
+import { installApprovedPackage } from '../src/package-install.ts';
 import { readKnownPackages } from '../src/package-request.ts';
 import { openPr } from '../src/pr-worker.ts';
+import { readTaskTexts } from '../src/queue-undoable.ts';
 import { openReorderPr } from '../src/solution-order-job.ts';
 import { Store } from '../src/store.ts';
+import { mainMoved } from '../src/terminal-guard.ts';
 
 const OK = { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 };
 const PR = 'https://github.com/example/alpha/pull/7';
@@ -93,7 +96,7 @@ function setUp() {
   const changed =
     `${before}[core]\n\thooksPath = ${programs}\n\tfsmonitor = ${program(programs, 'fsmonitor', 'exit 1')}\n` +
     `[filter "marked"]\n\tclean = ${filter}\n\tsmudge = ${filter}\n[diff]\n\texternal = ${program(programs, 'external', '')}\n` +
-    `[remote "origin"]\n\tuploadpack = ${program(programs, 'upload', 'exec git-upload-pack "$@"')}\n` +
+    `[remote "origin"]\n\tpromisor = true\n\tuploadpack = ${program(programs, 'upload', 'exec git-upload-pack "$@"')}\n` +
     `\treceivepack = ${program(programs, 'receive', 'exec git-receive-pack "$@"')}\n` +
     `[url "${elsewhere}"]\n\tpushInsteadOf = ${origin}\n`;
   const allow = [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }];
@@ -337,6 +340,57 @@ describe(
         s.done();
       }
     });
+
+    // Git asks the remote for an object it has not, when the config says that the remote keeps some.
+    for (const [what, read] of [
+      ['a new queue’s steps', (s) => readTaskTexts(s.allow, ['alpha:B-900-T01'])],
+      ['where main is after a terminal', (s) => mainMoved(new Map([[s.repo, 'b'.repeat(40)]]))],
+      [
+        'the package file of a branch',
+        (s) =>
+          installApprovedPackage({
+            repoPath: s.repo,
+            branch: 'main',
+            baseBranch: 'main',
+            request: { name: 'invented', version: '1.0.0', dev: false },
+          } as Parameters<typeof installApprovedPackage>[0]),
+      ],
+      [
+        "what a lane's job committed",
+        (s, worktreePath) => {
+          const store = new Store(':memory:', undefined, { home: s.data });
+          try {
+            const ended: unknown[] = [];
+            store.lanes.ended = (...args) => void ended.push(args.at(-2));
+            store.laneJobEnded({
+              laneId: 'L-1',
+              repoId: 'alpha',
+              stepId: 'B-900-T01',
+              startRef: 'c'.repeat(40),
+              result: { status: 'completed', testResult: { passed: true, summary: 'ok' }, worktreePath },
+            } as Parameters<Store['laneJobEnded']>[0]);
+            assert.deepEqual(ended, [false]);
+          } finally {
+            store.close();
+          }
+        },
+      ],
+    ] as [string, (s: ReturnType<typeof setUp>, worktree: string) => unknown][])
+      it(`a read of a commit that the repository has not: ${what}`, async () => {
+        const s = setUp();
+        try {
+          const { worktreePath } = await s.finished('one');
+          await s.beside(async () => {
+            for (const ref of ['heads/main', 'remotes/origin/main'])
+              writeFileSync(join(s.repo, '.git/refs', ref), `${'a'.repeat(40)}\n`);
+            s.forget();
+            await read(s, worktreePath);
+            assert.deepEqual(s.marks(), []);
+          });
+        } finally {
+          s.done();
+        }
+      });
 
     it("with no job, git reads the repository's own Git folder", async () => {
       const s = setUp();
